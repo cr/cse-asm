@@ -420,7 +420,7 @@ for the hardware's 80 × 50 `$D05B` = `$00`, § vic_reset).
 
 **Depends on:** cse_io (io_sync, scr_lo, scr_hi, _io_scr_setup; m65
 also io_geometry, io_kbd_flush, `_io_row_x` — the DMA helpers take a
-row's address, bank and colour offset from it), zp (_io_scr; c64
+row's address, bank and colour offset from it — and `_bit_tab`), zp (_io_scr; c64
 scr_src; m65 `_io_col`, `io_colour`, `scr_width`), m65 the geometry in
 cse_io's BSS (`scr_height`, `scr_last_row`, `scr_size`, through
 platform.inc's operand defines), KERNAL (m65: `CHROUT` directly).

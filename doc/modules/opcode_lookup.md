@@ -28,8 +28,8 @@ accepts the mode; C=1 (A undefined) if not.
 
 **ZP:** none of its own (reads `asm_pidx`, `asm_base`, `asm_mode`).
 
-**RODATA (8 bytes):** `_bit_tab` (8) — bit masks for the mode's bit
-within its mask plane.
+**RODATA:** none; the mode's bit within its mask plane is cse_io's
+`_bit_tab`.
 
 **KDATA (generated, per CPU set):** `mn_modes_lo`, `mn_modes_hi`
 (and `mn_modes_x` on `MEGA_SUPPORT`), `asm_row`, `asm_delta`,
@@ -37,8 +37,8 @@ within its mask plane.
 `asm_line`'s bank-out covers the lookup.
 
 **Depends on:** mn_modes (`mn_modes_lo`, `mn_modes_hi`; `mn_modes_x` on
-m65), mn_asm_tables (`asm_row`, `asm_delta`), zp (`asm_pidx`, `asm_base`,
-`asm_mode`)
+m65), mn_asm_tables (`asm_row`, `asm_delta`), cse_io (`_bit_tab`), zp
+(`asm_pidx`, `asm_base`, `asm_mode`)
 
 ## Design
 

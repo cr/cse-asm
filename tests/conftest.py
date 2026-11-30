@@ -554,7 +554,7 @@ def as_syms():
 
 # ── dasm test binaries ───────────────────────────────────────────────────────
 #
-# Links: dasm.s + dasm_tables.s + dasm_test_stub.s
+# Links: dasm.s + dasm_tables.s + cse_io.s (`_bit_tab`) + dasm_test_stub.s
 # The stub provides banking helpers; ZP comes from zp.s.
 # One binary per CPU set (Principle 10), built with the set's PROD_DEFS
 # (the CMOS mode's among them).
@@ -564,10 +564,18 @@ _DASM_SOURCES = [
     SRC / "dasm.s",
     SRC / "dasm_tables.s",
     SRC / "mem.s",                 # provides real kernal_bank_out/in
+    SRC / "cse_io.s",              # _bit_tab (the subset view's bit)
     DEV / "dasm_test_stub.s",
 ]
 
-_DASM = {c: Bundle(_variant_stem("dasm", c), _DASM_SOURCES, PROD_DEFS[c],
+
+def _dasm_sources(config):
+    # m65: cse_io.s's KCALLs go through kc_thunks.s's thunks
+    thunks = [SRC / "kc_thunks.s"] if config in M65_CONFIGS else []
+    return _DASM_SOURCES + thunks
+
+
+_DASM = {c: Bundle(_variant_stem("dasm", c), _dasm_sources(c), PROD_DEFS[c],
                    tag=f"dasm_{c}", deps=[SRC / "dasm_mne_idx.s"],
                    platform=_bundle_layout(c)[0], cfg=_bundle_layout(c)[1])
          for c in PROD_DEFS}

@@ -2197,7 +2197,7 @@ get their own small binary.
 |--------|---------|------|-------|
 | `asm_core` (`asm_syms`, `asm_6510_syms`, `asm_6502_syms`, `AsmCoreSymbols(config)`) | zp, strings, cse_io (`io_is_blank`, `pet_to_scr`), opcode_lookup, asm_line, asm_err, addr_mode, expr, symtab, mem, mn_modes, mn_asm_tables, mn_classify + mn7, mn7_tables (6510, 65c02, 45gs02) or mn6, mn6_tables (6502) | `asm_core_test_stub.s` (linker symbols; `log_warn` mock); the `45gs02` variant links with `dev/m65_test.cfg` | test_addr_mode, test_asm_line, test_opcode_lookup, test_expr, test_asm_err, test_asm_m65, test_expr_m65, test_dasm_m65 (round trips), test_mn_classify (m65 keys) |
 | `asm_src` (`as_syms`) | asm_core's modules (mn7 set) + asm_src; cse_io's own output (`io_putc`, `io_utoa`, …) writes the bundle's screen | `asm_src_test_stub.s` (source reader, `newline` and `log_*` mocks); `dev/asm_src_test.cfg` | test_asm_src |
-| `dasm` (`dasm_syms`, `dasm_bundle(config)`) | zp, dasm, dasm_tables, mem | `dasm_test_stub.s` (linker scaffolding only); the `45gs02` variant links with `dev/m65_test.cfg` | test_dasm, test_dasm_m65 |
+| `dasm` (`dasm_syms`, `dasm_bundle(config)`) | zp, dasm, dasm_tables, mem, cse_io (`_bit_tab`; kc_thunks on m65) | `dasm_test_stub.s` (linker scaffolding only); the `45gs02` variant links with `dev/m65_test.cfg` | test_dasm, test_dasm_m65 |
 | `log` (`log_syms`) | zp, strings, cse_io, screen, log | `cse_io_test_stub.s` (shared `kplot_stub`) | test_log |
 | `mem` (`mem_syms`) | zp, mem | (none; `__BORDER_RUN__` via `ld65 -D`) | test_mem |
 | `gap_buffer` (`gb_syms`) | zp, strings, mem, symtab, gap_buffer | (none; `__BORDER_RUN__`, `__BUF_FLOOR__` via `ld65 -D`) | test_gap_buffer |

@@ -40,6 +40,7 @@
         .import dasm_cpu_map_lo, dasm_cpu_map_hi
 .ifdef DASM_SUBSET_CPU
         .import dasm_view_bm
+        .import _bit_tab                ; cse_io.s: an opcode's bit (opcode & 7)
 .endif
 .ifdef MEGA_SUPPORT
         .import dasm_q_map
@@ -668,8 +669,3 @@ _dasm_paren:
         .byte $28, $29, $5B, $5D        ; ( ) [ ]
 .endif
 
-.ifdef DASM_SUBSET_CPU
-; Bit masks for an opcode's bit within its bitmap byte (opcode & 7).
-_bit_tab:
-        .byte $01, $02, $04, $08, $10, $20, $40, $80
-.endif

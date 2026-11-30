@@ -26,13 +26,7 @@
         .import   mn_modes_x            ; modes 16-19 (m65)
 .endif
         .import   asm_row, asm_delta
-
-; ── RODATA ────────────────────────────────────────────────────────────────────
-.segment "RODATA"
-
-; Bit masks for the mode's bit within its mask plane (mode & 7).
-_bit_tab:
-        .byte $01, $02, $04, $08, $10, $20, $40, $80
+        .import   _bit_tab              ; cse_io.s: the mode's bit (mode & 7)
 
 .segment "CODE"
 

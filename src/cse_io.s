@@ -32,6 +32,7 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
 .endif
 
         .export dec_pow_lo, dec_pow_hi
+        .export _bit_tab        ; 1 << n (dasm, opcode_lookup; screen on m65)
 
         .importzp _io_tmp, _io_scr
 .ifdef PLATFORM_M65
@@ -75,6 +76,9 @@ scr_hi: .res 50
 ; Powers of 10 (high→low): io_utoa's index is dec_buf's position
 dec_pow_lo:     .byte <10000, <1000, <100, <10, <1
 dec_pow_hi:     .byte >10000, >1000, >100, >10, >1
+
+; 1 << n for n = 0-7: a bit's mask within its byte (cse_io.md § RODATA)
+_bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
 
 ; ── CODE ────────────────────────────────────────────────────
 .segment "CODE"

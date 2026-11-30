@@ -128,6 +128,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 | `scr_hi[25]` | 25 | High bytes of same | **Exported** — same importers as `scr_lo`. |
 | `dec_pow_lo[5]` | 5 | Powers of 10, high to low: <10000, <1000, <100, <10, <1 (the index is `dec_buf`'s digit position) | **Exported**, no importer; only `io_utoa` uses them. |
 | `dec_pow_hi[5]` | 5 | Powers of 10: >10000, >1000, >100, >10, >1 | **Exported** — as `dec_pow_lo`. |
+| `_bit_tab[8]` | 8 | `1 << n` for n = 0–7: $01, $02, …, $80 | **Exported** — imported by opcode_lookup.s (a mode's bit in its mask plane), dasm.s where `DASM_SUBSET_CPU` (an opcode's bit in the view bitmap), screen.s on m65 (`theme_apply`: the background's bit in `hl_reads`). |
 
 ### io_init
 **In:** none

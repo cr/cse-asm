@@ -21,6 +21,7 @@
         .export colour_fill, hl_pal, row_copy, strip_copy, theme_apply
         .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
         .import io_geometry, io_kbd_flush, _io_row_x
+        .import _bit_tab                ; theme_apply's background bit
         .importzp _io_col
 .endif
         .import io_sync
@@ -218,11 +219,7 @@ THEME_LEN = * - theme_defaults
         txa
         and #7
         tax
-        sec                     ; 1 << (the background & 7)
-        lda #0
-@bit:   rol
-        dex
-        bpl @bit
+        lda _bit_tab,x          ; 1 << (the background & 7)
         sta sj_tmp              ; the background's bit
         ldx #HL_CLASSES - 1
 @cls:   lda hl_reads,y
