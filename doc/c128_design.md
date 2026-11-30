@@ -151,32 +151,34 @@ numbers.**  Its parts:
 | **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the image's low half `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside `KCALL`, inside the IRQ handler's calls |
 | **User** | the program's | the run premise's bank 15 (`$00`) at a fresh start **(open: or `$0E`, BASIC out, RAM 0 to `$BFFF` — the C64 build's `$36`)**; afterwards whatever the program set | user code runs |
 | **Far read under the image** | `$3E` / `$7E` | RAM 0 / RAM 1 everywhere, I/O | one instruction in a common-RAM far routine |
+| **Far read under I/O** | `$6B` | bank 9 with I/O out: the image's `$D000–$DFFF` | one instruction in a far routine, for `FDATA` ([§ 3.5](#35-segments)) |
 
 The virtual cartridge replaces `$6A` by `$7E` (RAM 1 everywhere, I/O)
 and keeps `$0A` for the KERNAL ([§ 3.4](#34-the-virtual-cartridge)).
 
 ### 3.2 The image
 
-    $8000–$BFFF  low half, 16 K    code that runs with the KERNAL mapped: the KCALL bodies, the
-                                   IRQ handler, cse_io, disk, the exit and cold start; then the
-                                   hottest code (the assembler's line path, the editor's walkers)
-    $C000–$CFFF  high half, 4 K    everything else: assembler, editor, dasm, debugger, repl,
-    $D000–$DFFF  (I/O window)      — 4 K of the image unreachable while I/O is in; empty
-    $E000–$FFF9  high half, 8 K    help text, tables (KDATA is RODATA here: nothing to copy)
-    $FFFA–$FFFF  vectors           NMI → cse_nmi_handler, reset, IRQ/BRK → the IRQ/BRK entry
+    $8000–$BFFF  low half, 16 K    CARTHDR; CODE and RODATA — the stable piece: everything with
+                                   a KCALL site or an interrupt entry (cse_io, disk, main, screen,
+                                   mem), and what the other areas do not hold
+    $C000–$CFFF  high half, 4 K    KCODE and KDATA — the cold code and the tables read beside it
+    $D000–$DFFF  under I/O, 4 K    FDATA — the help text: reached through far pointers with I/O out
+    $E000–$FFF9  high half, 8 K    XCODE — the hot KERNAL-free code: assembler, disassembler,
+                                   expressions, symbols, editor, gap buffer
+    $FFFA–$FFFF  VECTORS           NMI → cse_nmi_handler, reset, IRQ/BRK → the IRQ/BRK entry
 
-28 K usable in two flat pieces.  The C64 build's static part is
-19.8 K (BORDER 431, CODE 14 657, RODATA 1 304, KDATA 400, KCODE
-2 995; the 6502 release); the c128 additions — run-time geometry,
-the VDC body, the far and KCALL bodies, the stubs' installer — are
-estimated at 3 K: ~23 K, 5 K spare.  The window under I/O is the
-only overflow valve (cold data read with I/O briefly out); the design
-does not plan to need it.
+The segments and their classes are [§ 3.5](#35-segments)'s; nothing
+is copied at start (KDATA is where it is read).  The C64 build's
+static part is 19.8 K (BORDER 431, CODE 14 657, RODATA 1 304, KDATA
+400, KCODE 2 995; the 6502 release); the c128 additions — run-time
+geometry, the VDC body, the far and KCALL bodies, the stubs'
+installer — are estimated at 3 K: ~23 K of the image's 32 K, with
+room in every area ([§ 3.5](#35-segments), *Packing*).
 
 The placement rule: a `$C000–$FFFF` switch (`$6A` ↔ `$0A`) only in
-the low half; a RAM-bank switch anywhere.  The build enforces it the
-way `test_platform_audit.py` enforces the base-page rule: every
-`KCALL` site and the IRQ handler link into the low half.
+the low half; a RAM-bank or I/O switch anywhere.  The build enforces
+it the way `test_platform_audit.py` enforces the base-page rule:
+every `KCALL` site and the IRQ handler link into the low half.
 
 ### 3.3 RAM
 
@@ -219,6 +221,101 @@ differs, because RAM 1 vanishes where ROM would not:
 Two `.ifdef` bodies in platform.inc (`CSE_CRT`), one layout, one
 link script, one set of tests.  An EPROM in U36 or on the port turns
 the shipping build into the end state by two configuration bytes.
+
+### 3.5 Segments
+
+A segment is named for **what must be true to reach its bytes**, not
+for where a platform puts them.  Four visibility levels, every
+segment in exactly one:
+
+| Level | Reachable | Static (ROM-able) | State (RAM) |
+|---|---|---|---|
+| **V0 border** | from the user's machine and from CSE's | `BORDER` | — |
+| **V1 stable** | while the KERNAL is mapped | `CODE`, `RODATA` | `ZEROPAGE`, `BSS` |
+| **V2 exclusive** | only in CSE's own configuration, the KERNAL out | `XCODE` (hot), `KCODE` (cold), `KDATA` | `KBSS` |
+| **V3 far** | only through a far pointer | `FDATA` | `IOBSS` |
+
+Beside them the install-time segments: `LOADER`, `EXEHDR`, `LOADADDR`
+(a PRG), `CARTHDR` (a cartridge's header and bootstrap), `VECTORS`
+(an image that owns `$FFFA–$FFFF`).
+
+Against today's set ([build_system.md](build_system.md)):
+
+- **`XCODE` is new**: hot code that never runs with the KERNAL
+  mapped — no `KCALL` site, no interrupt entry.  `KCODE` has meant
+  "cold *and* KERNAL-free"; on the C128 most hot code is KERNAL-free
+  too, so the constraint is the class and the frequency a packing
+  preference inside it.
+- **`BORDER` takes in the m65's `STUB`**: one class, the code both
+  machines must see.
+- **`FDATA` generalises the m65's `HELP`**: data no instruction
+  addresses directly.
+- **`KBSS` and `IOBSS` become segments** (today home constants in
+  platform.inc: the symbol table, the name heap, the cold-ZP
+  snapshot, the editor's prompt and undo record; the REPL screen
+  save), so the linker bounds them and `make size` lists them.
+
+**Placement.**  One linker config per build maps the classes to its
+places; a class a build does not constrain shares the area of the
+level above it:
+
+| | c64 PRG | c64 CRT (R5) | c128 RAM installation | c128 ROM | m65 PRG |
+|---|---|---|---|---|---|
+| `BORDER` | RAM below `$A000` | pages 2–3 | common RAM | common RAM | `0.1FA0` |
+| `CODE`, `RODATA` | below `$D000` | cartridge bank 0 | `1.8000–1.BFFF` | low half | CSE's window |
+| `XCODE` | with `CODE` | bank 0 | `1.E000–1.FFF9` | `$E000–$FFF9` | CSE's window |
+| `KCODE`, `KDATA` | under the KERNAL | the cold bank | `1.C000–1.CFFF` | `$C000–$CFFF` | CSE's window |
+| `FDATA` | — | a far bank | `1.D000–1.DFFF`, I/O out | `$D000–$DFFF`, I/O out | the reserve `3.C000` |
+| `VECTORS` | (shadows, written at run time) | — | `1.FFFA` | `$FFFA` | — |
+| `BSS` | below `$D000` | `$C000–$CFFF` | `1.0500+` | the same | CSE's window |
+| `KBSS` | under the KERNAL | the same | with `BSS` | the same | CSE's window |
+| `IOBSS` | under the I/O | the same | with `BSS`; the VDC in 80 columns | the same | the data window |
+
+So the c128 image flows **around** the I/O hole (`KCODE` and `KDATA`
+below it, `XCODE` above) and **under** it (`FDATA`, through a far
+pointer whose configuration byte has I/O out: `$6B`, on the RAM
+installation `$7F`; CSE's IRQ handler restores the `$FF00` it
+interrupted, so such a read needs no `sei`), and the C64's region
+under the KERNAL is the same V2 class in its C64 place.
+
+**Gates.**  The crossings between levels are the existing macros:
+`KCALL` (V1 → the KERNAL), `CCALL` (V1 → cold V2: the KERNAL out
+around the call on the c64 PRG, a bank switch on a C64 cartridge, a
+plain `jsr` on c128 and m65), `FAR_*` (→ V3), the border's entries
+(V0).  One rule differs by platform: on c128 and m65 V2 code may call
+V1 code that makes KERNAL calls — the switch happens in the stable
+piece and is undone before the return; on the c64 PRG it may not,
+unless the callee banks the KERNAL in around its own call, as
+`io_sync` does.
+
+**Packing** (c128; sizes from the 6502 release's map, the c128
+additions in `CODE`):
+
+| Area | Size | Tenants | Fill |
+|---|---|---|---|
+| `$8000–$BFFF` | 16 384 | `CARTHDR`; `CODE`: cse_io, disk, main, screen, mem, repl, debugger, breakpoints, log, the c128 additions; `RODATA` | ~12 K |
+| `$C000–$CFFF` | 4 096 | `KCODE` 2 995 + `KDATA` 400 (681 with the 6510 set) | 3.4–3.7 K |
+| `$D000–$DFFF` | 4 096 | `FDATA`: the help text (2.2 K) | ~2 K |
+| `$E000–$FFF9` | 8 186 | `XCODE`: asm_src, expr, addr_mode, symtab, dasm, asm_line, mn_classify, opcode_lookup, asm_err, editor, gap_buffer | ~7.1 K |
+
+ld65 places a segment in one area, so the grain of the flow is the
+segment: when an area overflows, a KERNAL-free module moves between
+`CODE` and `XCODE` — legal in that direction for every module without
+a `KCALL` site.  Seven modules have one today (cse_io, disk, screen,
+main, mem, debugger, repl); they are `CODE` by construction.
+
+**Enforcement.**  One audit beside the platform audits: no `KCALL` /
+`KJMP` expansion and no interrupt entry inside `XCODE` or `KCODE`
+(from the listings, as `dev/macro_cost.py` reads its sites); the
+harness stops a run that reaches V2 code with the KERNAL mapped, as
+C64Emu does for KCODE today.  Each area's bound fails the link.
+
+**Cost.**  The c64 and m65 builds place `XCODE` beside `CODE` and
+`KBSS` / `IOBSS` at today's homes: addresses move, sizes do not.  The
+segmentation lands as its own cycle before C1 ([§ 7](#7-plan)), its
+contracts in [build_system.md](build_system.md) and
+[memory_design.md](memory_design.md), its gate the c64 and m65 size
+budgets unchanged and the new audit green.
 
 ## 4. Mechanics
 
@@ -367,6 +464,7 @@ m65 release PRGs byte-identical throughout:
 | Milestone | Gate |
 |---|---|
 | **C0 — facts and harness** | `tests/xmega65.py`'s sibling for `x128` (headless, uartmon-less: monitor over a socket), `tests/c128emu/` on `emu_base.py` with the MMU (configurations, common RAM, page pointers), the VDC as a register file, the C128 KERNAL ROMs from VICE; § 6 recorded and replayed; the open rulings closed |
+| **S — the segments** | [§ 3.5](#35-segments) on the c64 and m65 builds: `XCODE`, `BORDER` for the m65's stub, `FDATA` for its help text, `KBSS` and `IOBSS` as segments; the KERNAL-free audit; the size budgets unchanged |
 | **C1 — the image and the stubs** | `make release PLATFORM=c128` links the image (`src/c128_cse.cfg`: low half, high half, the RAM region); the loader installs the virtual cartridge; the stubs in common RAM; the IRQ handler; `KCALL`; the REPL prompt in 40 columns on the harness, keys through `GETIN` |
 | **C2 — the user's machine** | base page via P0; bank state captured and installed; the two stubs; `FAR_SIZE` 3 and the far routines; `FAR_USER`; `m`, `d`, `.`, `j`, `g`, breakpoints and stepping against a program in bank 0; `i` with two banks |
 | **C3 — display and editor, 40 columns** | the driver seam with the VIC body; the C64's screen behaviour on the harness; the editor with the run-time geometry; the screen save |
