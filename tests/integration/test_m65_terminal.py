@@ -118,6 +118,13 @@ def test_io_puthex2_and_clear_eol_in_the_mode(emu):
     set_cursor(emu, 3, 12)
     emu.jsr(emu.sym("io_clear_eol"), b=CSE_BP)
     assert all(cell(emu, 3, c, name) == 0x20 for c in range(12, width))
+    # a pair started in the last column clamps there, as io_putc does
+    emu.memory.write_flat(flat(MODES[name][3], 0x0800 + 4 * width), 0x2A)
+    set_cursor(emu, 3, width - 1)
+    emu.jsr(emu.sym("io_puthex2"), a=0xA5, b=CSE_BP)
+    assert cell(emu, 3, width - 1, name) == 0x35
+    assert cell(emu, 4, 0, name) == 0x2A
+    assert emu.memory[emu.cell("io_cx")] == width - 1
 
 
 def test_io_sync_puts_the_kernals_cursor_at_cses(emu_each):

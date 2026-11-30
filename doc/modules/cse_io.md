@@ -25,8 +25,8 @@ screen's bank; the cursor is CSE's own `IO_CX` / `IO_CY` in its base
 page (no KERNAL cell), told to the KERNAL by `io_sync` (`PLOT`).
 `io_init` also runs `io_geometry`.  Every width and height is the
 run-time geometry (`WIDTH`, `LAST_COL`, `HEIGHT`, `LAST_ROW`):
-`io_putc` clamps at the current last column, `io_clear_eol` clears to
-it.  Every routine that reads or writes through a far pointer
+`io_putc` and `io_puthex2` clamp at the current last column,
+`io_clear_eol` clears to it.  Every routine that reads or writes through a far pointer
 (`FAR_STA` / `FAR_LDA`: the output routines, `io_puts`) also clobbers
 Z, and every one that sets the row through `_io_scr_setup` (the output
 routines) also `_io_col`.
@@ -220,7 +220,10 @@ not one: `io_puts` would read `3.1Fxx` or bank 3 instead.
 **Behavior:**
 1. Compute screen address from scr_lo/scr_hi[CUR_ROW]
 2. Write the digit of v >> 4 at CUR_COL
-3. Write the digit of v & $0F at CUR_COL + 1
+3. Write the digit of v & $0F at CUR_COL + 1, clamped at 39 as
+   `io_putc` clamps: a pair started in the last column writes its
+   high digit there and then its low digit over it — nothing reaches
+   the next row
 4. Advance CUR_COL by 2 (clamped at 39)
 
 **Output screen codes:** $30–$39 for 0–9, $01–$06 for a–f

@@ -354,7 +354,8 @@ io_puthex2:
         lsr
         ldy IO_CX
         jsr _hex_digit          ; hi nibble
-        pla                     ; recover byte
+        jsr _col_clamp          ; at the last column the lo nibble
+        pla                     ;   overwrites it, as io_putc does
         jsr _hex_digit          ; lo nibble
         jmp _col_clamp
 

@@ -269,6 +269,17 @@ def test_puthex2(io, val, scr):
     assert cpu.memory[0xD3] == 2
 
 
+def test_puthex2_clamps_at_39_as_putc_does(io):
+    """A pair started in the last column: the low digit overwrites the
+    high one there, the next row's first cell is untouched."""
+    cpu = make_cpu(io)
+    cpu.memory[0xD3] = 39
+    jsr(cpu, io.io_puthex2, a=0xA9)
+    assert cpu.memory[SCREEN + 39] == 0x39
+    assert cpu.memory[SCREEN + 40] == 0x20
+    assert cpu.memory[0xD3] == 39
+
+
 @pytest.mark.parametrize("val,text", [(0x1234, b"1234"), (0xABCD, b"ABCD")])
 def test_puthex4(io, val, text):
     cpu = make_cpu(io)
