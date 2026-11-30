@@ -384,3 +384,93 @@ Cost line (estimate, to be measured by C1): the image ~23 K of 28 K;
 RAM 6 K + source; common RAM ~60 B (ROM) / ~100 B (RAM
 installation); a far byte ~40 cycles (write), ~45 (read under the
 image); a `KCALL` +~30 cycles; a full 40 × 25 redraw ~40 ms at 1 MHz.
+
+## 8. Cartridges on the three platforms
+
+What the C128 made visible is not C128-specific.  Without the bank
+numbers four ideas remain: CSE is an **image** with **installations**
+(ROM or RAM); code that must survive a switch lives in the **stable
+piece** the switch does not reach; the user's machine — the
+cartridge's visibility included — is **captured state**; RAM holds
+only state and the source.  Each platform answers the same question,
+*where can static bytes live so that the program does not pay for
+them*, with what its hardware offers:
+
+| | RAM | The cartridge is | End state |
+|---|---|---|---|
+| c64 | scarce | a place to run, against the grain | a banked ROM that hides itself; the user gets the machine minus the state under the KERNAL and the source |
+| c128 | ample, by design | a place to run, by design | the flat image in bank 9; ~6 K + source of RAM ([§ 3](#3-memory-design)) |
+| m65 | abundant | a boot medium | installed once into bank 3, where the build already lives |
+
+### 8.1 c64: execute in place
+
+The C64 cartridge is the C128's bank 13 without the rest of the
+family — 16 K at `$8000–$BFFF` beside the KERNAL — and that is CSE's
+posture on the C64 today: KERNAL-cooperating, the KERNAL's IRQ
+running, the state hidden under the KERNAL
+([memory_design.md § Memory Map — Cartridge (CRT)](memory_design.md#memory-map--cartridge-crt),
+[TODO § R5](TODO.md#r5--cartridge-rom-crt)).  What the platform
+lacks, and what CSE does about it:
+
+- **No second unit.**  Ultimax maps ROM at `$E000` but takes
+  `$1000–$7FFF` away: there is no "the cartridge is the system".
+  The vectors stay the KERNAL's and the page-3 hooks, as now.
+- **A 16 K window for a 20 K image.**  Banked, then, and with the
+  common types both halves switch together: no stable piece inside
+  the window, every cross-bank call through a RAM trampoline.  The
+  hot / cold split that KCODE already draws is the bank boundary.
+- **The cartridge hides the user's RAM.**  The C128's stubs, by
+  other registers: "cartridge off · `rti`" and "cartridge on · `jmp`"
+  in the free bytes of pages 2–3 (`$02A7–$02FF`, `$0334–$03FF`), and
+  a `far_lda` beside them for reads of `$8000–$BFFF`.  While user
+  code runs the cartridge is electrically absent, and its visibility
+  is part of the program's bank state with `$01`.
+
+Two consequences.  The cartridge must be able to switch itself off
+in software — the EasyFlash class (`$DE00` bank, `$DE02` GAME /
+EXROM), not Ocean, whose lines are wired.  And its registers sit in
+I/O, so the stubs handle a program that has banked I/O out (`$01`
+bit 2) before they can reach them.  The prize is larger than the PRG
+build's: `$0800–$CFFF` and the RAM beneath the cartridge window are
+the user's, against today's workspace below CSE's 20 K.
+
+### 8.2 m65: banked storage, flat execution
+
+The 45GS02 could run a cartridge in place: the expansion port is
+megabyte `$40` of the flat address space, and `MAP` reaches any
+megabyte, so a CSE map whose code window points at `$400.8000`
+instead of `3.2000` is a legal map — the m65's counterpart of the
+C128's bank 9.  The port is what does not follow
+([TODO § Analysis tasks](TODO.md#analysis-tasks-own-cycles-their-results-are-doc-deltas),
+A3's record):
+
+- **The port is a C64 port, electrically.**  A cartridge ROM is not
+  enabled by its address but by two select lines, and the MEGA65's
+  port controller asserts them as a C64's PLA would: /ROML for
+  `$400.8000–$400.9FFF`, /ROMH for `$400.A000–$400.BFFF` and again
+  for `$400.E000–$400.FFFF` (the same chip, mirrored).  An unbanked
+  cartridge therefore shows 8 K + 8 K, whatever the size of its
+  ROM; `$400.C000–$400.DFFF` selects neither.  The megabyte is flat
+  only as an address range — xmega65 shows a 32 K image flat there,
+  the hardware 16 K of it.
+- **16 K is half the build.**  The m65 build is about 30 K, so in
+  place it would be banked through the cartridge's own register,
+  like a C64 cartridge: `MAP` cannot reach ROM the select lines
+  never enable.
+- **The standard treats the cartridge as a boot source.**  The reset
+  path copies 8 K from `$400.8000` to `0.8000` and jumps there with
+  only the KERNAL mapped; nothing in it maps the cartridge.
+- **The port's bus is slow.**  An access to megabyte `$40` is a C64
+  bus cycle, not a 40 MHz one **(record)**: code run in place would
+  run at a fraction of the machine's speed.
+
+None of this is a loss, because the m65 build already is a virtual
+cartridge in this document's sense: its code and static data live in
+bank 3 — where the machine keeps system software — and the user's
+banks are untouched ([memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode)).
+The m65 cartridge is therefore an **installer**: a bootstrap in the
+ROM's 8 K that pages through a banked cartridge once, copies the
+image into bank 3 and starts it
+([TODO § The m65 cartridge](TODO.md#the-m65-cartridge-later-release)).
+Banked storage, flat execution: the banking never reaches the
+running program, which stays the PRG build's, at full speed.
