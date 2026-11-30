@@ -1,0 +1,386 @@
+# C128 Design — principles, memory design and plan for the native C128 build
+
+The native C128 build (`PLATFORM_C128`, roadmap R3/R4 in
+[TODO.md § Roadmap](TODO.md#roadmap)): why it is shaped the way it
+is, where every byte of it lives, and the milestones that get it
+there.  This is a design document, not yet a specification: the
+seams it changes are stated here in prose and become contracts in
+[platform_layer.md](platform_layer.md) and
+[memory_design.md](memory_design.md) with the Step-1 delta of each
+milestone ([README.md § The CDD Method](README.md#the-cdd-method)).
+The C128 facts it rests on are from the *Commodore 128 Programmer's
+Reference Guide* as remembered; each one marked **(record)** is
+confirmed on `x128` by milestone C0 before any code depends on it,
+the way `m65_mem.json` confirmed the MEGA65's.
+
+Rulings (operator, 2026-11-30):
+
+- **No universal C64/C128 binary**, permanently.  The c128 build is a
+  build of its own, as m65 is; R3's wording follows this document.
+- **No 6502-only c128 build.**  The 8502 is a 6510: the c128 build
+  carries the 6510 CPU set.
+- **M65-shaped.**  CSE has its own base page and its own
+  configurations; the user's machine is captured and restored as bank
+  state, never swapped byte by byte.
+- **40/80 columns is a release feature**, integral to the design from
+  the first line; 40 columns is built first.
+- **CSE breathes the platform's design.**  The C128 gives a program
+  128 K of RAM by design, through the KERNAL's own crossing rules;
+  CSE is to take as little of it as possible — the source text and
+  the persistent state that cannot be avoided — and to put its static
+  code and data where the machine puts a cartridge's.
+
+## 1. The machine as the KERNAL defines it
+
+The MMU allows 256 configurations of `$FF00`; the KERNAL names
+sixteen of them **banks** and speaks only in those numbers (`GETCFG`,
+`SETBNK`, `JSRFAR`, `INDFET` all take a bank number):
+
+| Bank | `$FF00` | Configuration |
+|---|---|---|
+| 0 | `$3F` | RAM 0, no ROM, no I/O |
+| 1 | `$7F` | RAM 1, no ROM, no I/O |
+| 2, 3 | `$BF`, `$FF` | RAM 2, 3 — alias 0, 1 on a 128 K machine |
+| 4–7 | `$16` … | internal function ROM in both halves over RAM 0–3 |
+| 8–11 | `$2A` … | external function ROM in both halves over RAM 0–3 |
+| 12 | `$06` | internal function ROM low half + KERNAL + I/O, RAM 0 |
+| 13 | `$0A` | external function ROM low half + KERNAL + I/O, RAM 0 |
+| 14 | `$01` | all ROMs, character ROM in place of I/O, RAM 0 |
+| **15** | **`$00`** | all ROMs + I/O over RAM 0 — the system bank |
+
+`$FF00`: bit 0 I/O out, bit 1 RAM at `$4000–$7FFF`, bits 2–3 the
+`$8000–$BFFF` unit (00 BASIC hi + monitor, 01 internal ROM, 10
+external ROM, 11 RAM), bits 4–5 the `$C000–$FFFF` unit (00 KERNAL +
+editor + character ROM, 01 / 10 function ROM, 11 RAM), bits 6–7 the
+RAM bank.  `$FF00–$FF04` are visible in every configuration; a write
+to `$FF01–$FF04` loads the preconfiguration register `$D501–$D504`
+of the same index into `$FF00`, the written value ignored.  Common
+RAM (`$D506`): 1 K at the bottom by default, `$0000–$03FF` always
+bank 0's.  The page-0 and page-1 pointers (`$D507–$D50A`) relocate
+the CPU's zero page and stack to any page of either bank **(record:
+the swap of the physical page, the bank bit)**.
+
+The KERNAL's model, in one sentence: **code in bank 15's 16 K, data
+anywhere, every crossing through common RAM, in units of bank
+numbers.**  Its parts:
+
+- The system — KERNAL, editor, BASIC — runs in bank 15, where the
+  only RAM is `$0000–$3FFF`.  BASIC's program text lives in bank 0
+  from `$1C01`, its variables in bank 1 from `$0400`: the two big
+  banks are *data reached across*, never a place where system-aware
+  code runs.  A compliant program runs in bank 15 (`$1300–$1BFF`, or
+  `$1C00+` with the text start moved) or takes over interrupts and
+  runs in an all-RAM bank.
+- A bank switch may execute only from memory that exists identically
+  before and after — common RAM in practice.  The KERNAL copies its
+  own switching code there at reset (`$02A2–$02FF`); BASIC's `CHRGET`
+  at `$0380` is there for the same reason.
+- Crossings go through the far routines in that common RAM:
+  `JSRFAR` / `JMPFAR` (`$FF6E` / `$FF71`: `$02` bank, `$03/$04`
+  address, `$05–$08` SR A X Y; returns in bank 15 **(record)**),
+  `INDFET` / `INDSTA` / `INDCMP` (`$FF74` / `$FF77` / `$FF7A`: A or
+  the routine's own operand byte = the zero-page address of a pointer,
+  X = bank, Y = index — pointer identity as a byte, resolved by
+  self-modifying code in the one-copy common RAM; ~100 cycles a
+  byte), `SETBNK` (`$FF68`: A = data bank, X = filename bank for the
+  next `LOAD` / `SAVE` / `OPEN`).
+- The interrupt entry pushes A X Y and `$FF00`, sets bank 15, and
+  dispatches through `$0314` / `$0316` / `$0318`; the return path
+  pulls `$FF00` back **(record)**.  It does not touch the page
+  pointers or common RAM.  An interrupt while the KERNAL is unmapped
+  fetches its vector from RAM — whoever runs there owns it.
+- Cartridges are **function ROMs**: the internal socket (U36) and
+  the external port, twins of 32 K in two 16 K halves mapped by the
+  two ROM units independently.  Banks 12 and 13 are the cartridge as
+  a KERNAL-cooperating program (16 K at `$8000` beside the KERNAL);
+  banks 4–11 are the cartridge as the system (both halves, its own
+  vectors at `$FFFA–$FFFF`, no KERNAL).  At reset the KERNAL scans
+  both slots for `CBM` at `$8007` / `$C007`, records them in the
+  Physical Address Table (`$0AC1–$0AC4`) and calls each cold-start
+  entry (`$8000`) through `JSRFAR`; `$8003` is the warm start,
+  `$8006` an ID byte **(record)**.  A C64 cartridge (GAME or EXROM
+  low) puts the machine into C64 mode instead.
+
+## 2. Principles
+
+1. **CSE is a cartridge.**  Its code and static data form one 32 K
+   function-ROM image for bank 9 (external ROM in both halves over
+   RAM 1), whether burnt into an EPROM or — the shipping form, since
+   no cartridges will be made — loaded into the same addresses of
+   RAM 1 (the *virtual cartridge*, [§ 3.4](#34-the-virtual-cartridge)).
+   The image is flat: no bank register, both halves visible at once.
+2. **The user gets bank 0 whole**, as `RUN` leaves it, and bank 1
+   above CSE's state and source text.  CSE's RAM is the state that
+   cannot be static (~6 K) and the source.  Nothing of CSE's is hidden
+   under the KERNAL; nothing of the user's is swapped.
+3. **While CSE runs, CSE is the system.**  Its configuration maps no
+   KERNAL; the vectors are its own; its IRQ handler calls the
+   KERNAL's tick and key scan.  The KERNAL is mapped only for the
+   duration of a call, and then in **its own machine**: bank 13 —
+   KERNAL, I/O, RAM 0, the low half of the image — so every entry
+   works, `CINT` and `SWAPPER` included.
+4. **Every crossing obeys the KERNAL's rule.**  A switch of the
+   `$C000–$FFFF` unit executes only in the image's low half, which
+   stays mapped across it; a switch of the RAM bank executes anywhere
+   in the image, which no RAM bank moves; whatever must survive both
+   the user's configuration and CSE's executes in common RAM — a few
+   dozen bytes of stubs, the C128 analogue of the m65's resident stub.
+5. **The user's machine is state, not convention.**  `$FF00`, the
+   preconfiguration registers, the RAM configuration register, the
+   page pointers and `$D030` are captured at every break and
+   installed at every resume; CSE writes none of them for its own use
+   except `$FF00` and the page-0 pointer, which it owns while it runs.
+6. **The screen is a driver, the geometry is state.**  The VDC is
+   not memory, so a screen cell is reached through screen.s's
+   driver with a body per display (VIC far store, VDC port), selected
+   at run time by the mode; width, height and the row tables are the
+   run-time cells the m65 build already has.  40 columns is the first
+   body, 80 the second, the seam is designed for both from the start.
+7. **One image, two installations.**  The ROM and the RAM
+   installation differ in two configuration bytes and the bodies of
+   two macros; everything else — layout, vectors, handlers, far
+   access, stubs — is one tested behaviour.
+
+## 3. Memory design
+
+### 3.1 Configurations
+
+| Name | `$FF00` | CPU view | When |
+|---|---|---|---|
+| **CSE** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
+| **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the image's low half `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside `KCALL`, inside the IRQ handler's calls |
+| **User** | the program's | the run premise's bank 15 (`$00`) at a fresh start **(open: or `$0E`, BASIC out, RAM 0 to `$BFFF` — the C64 build's `$36`)**; afterwards whatever the program set | user code runs |
+| **Far read under the image** | `$3E` / `$7E` | RAM 0 / RAM 1 everywhere, I/O | one instruction in a common-RAM far routine |
+
+The virtual cartridge replaces `$6A` by `$7E` (RAM 1 everywhere, I/O)
+and keeps `$0A` for the KERNAL ([§ 3.4](#34-the-virtual-cartridge)).
+
+### 3.2 The image
+
+    $8000–$BFFF  low half, 16 K    code that runs with the KERNAL mapped: the KCALL bodies, the
+                                   IRQ handler, cse_io, disk, the exit and cold start; then the
+                                   hottest code (the assembler's line path, the editor's walkers)
+    $C000–$CFFF  high half, 4 K    everything else: assembler, editor, dasm, debugger, repl,
+    $D000–$DFFF  (I/O window)      — 4 K of the image unreachable while I/O is in; empty
+    $E000–$FFF9  high half, 8 K    help text, tables (KDATA is RODATA here: nothing to copy)
+    $FFFA–$FFFF  vectors           NMI → cse_nmi_handler, reset, IRQ/BRK → the IRQ/BRK entry
+
+28 K usable in two flat pieces.  The C64 build's static part is
+19.8 K (BORDER 431, CODE 14 657, RODATA 1 304, KDATA 400, KCODE
+2 995; the 6502 release); the c128 additions — run-time geometry,
+the VDC body, the far and KCALL bodies, the stubs' installer — are
+estimated at 3 K: ~23 K, 5 K spare.  The window under I/O is the
+only overflow valve (cold data read with I/O briefly out); the design
+does not plan to need it.
+
+The placement rule: a `$C000–$FFFF` switch (`$6A` ↔ `$0A`) only in
+the low half; a RAM-bank switch anywhere.  The build enforces it the
+way `test_platform_audit.py` enforces the base-page rule: every
+`KCALL` site and the IRQ handler link into the low half.
+
+### 3.3 RAM
+
+    Bank 0 — the user's, whole
+      0.0000–0.03FF  the KERNAL's: zero page, stack (shared with CSE, the C64's stack contract),
+                     pages 2–3; CSE's stubs in a hole of pages 2–3 (~60 B; record which, fallback
+                     one page of bank 0 as the m65's 0.1F00)
+      0.0400–0.1BFF  the KERNAL's and BASIC's low memory, as the run premise leaves it
+      0.1C00–0.FEFF  the user's program (workstart = $1C00, BASIC 7's text start)
+      0.FF05–0.FFFF  RAM beneath the KERNAL, the user's in an all-RAM configuration
+
+    Bank 1 — CSE's state, then the source, then the user's
+      1.0400–1.04FF  CSE's base page (the page-0 pointer → here while kernel code runs;
+                     physical page 0 shows here: the live user ZP for the user-ZP view)
+      1.0500–1.1BFF  BSS, the breakpoint table, the symbol table (1 536), the name heap (2 304),
+                     the 40-column screen save (1 000)                                 ≈ 5.7 K
+      1.1C00–        the source text ↑, the clipboard; workend-like bound = the user's start
+      …–1.FFFF       the user's (1.8000–1.FFFF under the image while CSE runs)
+
+~6 K fixed plus the source.  Gone from the C64's RAM budget: the
+code (20 K), KDATA and KCODE (ROM), the cold-ZP snapshot (CSE never
+writes physical page 0, so nothing is restored at exit), and in
+80 columns the screen save, which the VDC's block copy moves into the
+VDC's own spare 12 K.  `i` shows two banks: bank 0 entire, bank 1
+from the source's top.
+
+### 3.4 The virtual cartridge
+
+The shipped build loads the identical image into `1.8000–1.FFFF` and
+runs under `$7E`.  Same addresses, same vectors (`1.FFFA–1.FFFF` are
+the image's), same IRQ posture, same `far_lda`, same stubs.  What
+differs, because RAM 1 vanishes where ROM would not:
+
+| | ROM (`$6A`) | RAM (`$7E`) |
+|---|---|---|
+| `KCALL` body | inline in the low half: `$0A` around the call | a ~16-byte common-RAM trampoline: the low half is RAM 1, gone under `$0A` |
+| `far_sta` to bank 0 | a ROM routine (RAM bank switched from ROM; writes pass through under the image **(record)**) | in common RAM beside `far_lda` |
+| Cost to the user | 6 K + source of bank 1 | the top 32 K of bank 1 as well |
+
+Two `.ifdef` bodies in platform.inc (`CSE_CRT`), one layout, one
+link script, one set of tests.  An EPROM in U36 or on the port turns
+the shipping build into the end state by two configuration bytes.
+
+## 4. Mechanics
+
+**Interrupts while CSE runs.**  The vectors are the image's, so CSE
+is the IRQ handler: acknowledge the KERNAL's IRQ source (the VIC
+raster **(record)**), `KCALL UDTIM`, `KCALL SCNKEY` — the C64
+KERNAL's IRQ in three calls.  No early entry, no RAM-vector shadows,
+no `kernal_bank_out` regime: nothing of CSE's is under a ROM it has
+mapped.  BRK and NMI from kernel code reach the handlers in ROM
+directly.  While user code runs the KERNAL's own chain runs; CSE
+touches `$0314` not at all.
+
+**`KCALL entry`.**  In the low half: `pha` · `lda #$0A` · `sta $FF00`
+· page-0 pointer ← 0 · `pla` · `jsr entry` · `pha` · `lda #$6A` ·
+`sta $FF00` · page-0 pointer ← `CSE_BP` · `pla`.  A, X, Y and C pass
+through; the KERNAL sees RAM 0 above `$03FF` (its screen, its `$0A00`
+cells, the function-key definitions at `$1000`) and its own zero
+page.  The preconfiguration registers are never written.  Which
+entries could skip the switch (pure zero-page + common RAM + I/O
+routines: `PLOT`, the `SETxxx` family, the IEC byte stream) is a
+per-call optimisation the recordings decide.
+
+**User → CSE.**  The KERNAL's prologue (bank 15) reaches `$0316` /
+`$0318`, each pointing at an 8-byte common-RAM stub: `lda #$0A` ·
+`sta $FF00` · `jmp rom_entry`.  Bank 13 brings the low half in while
+the stub stays visible; the ROM entry captures the bank state (the
+KERNAL pushed `$FF00`; the stub reads the RCR, the page pointers,
+`$D030`), then switches to `$6A` itself.  `FRAME_DEPTH` = 4 (CFG Y X
+A · P PCL PCH) **(record)**.
+
+**CSE → user.**  `PLAT_TO_USER` installs the captured RCR, page
+pointers and `$D030`, pushes the user's A, loads A with the user's
+`$FF00` and jumps to a 5-byte common stub: `sta $FF00` · `pla` ·
+`rti`.  The program continues in whatever configuration it had.  `Q`
+is the same stub with a frame built for BASIC's warm start in bank 15.
+
+**Far access.**  The pointer is 3 bytes (`FAR_SIZE`: lo, hi, the
+configuration byte for the access); `FAR_BANK name, bank` stores a
+configuration, `FAR_USER name` the program's captured `$FF00`, so `m`,
+`d` and `.` see what the program's CPU sees (ROM where it has ROM;
+writes reach the RAM beneath).  Pointer identity travels in X as on
+m65: `FAR_STA name` = `ldx #name` · `jsr far_sta`, the routine copying
+the pointer via `zp,x` into a fixed cell and switching the RAM bank
+around the store (~40 cycles).  The asymmetry of ROM: a *write* to
+RAM under the image's own addresses passes through, so `far_sta` is a
+ROM routine; a *read* of `0.8000–0.FFFF` cannot see past the image,
+and the code that maps it out cannot be in it — `far_lda` / `far_ora`
+are ~20 B in common RAM, the KERNAL's `INDFET` shape.  Should
+`INDFET` return to the caller's configuration rather than bank 15
+**(record)**, CSE uses the KERNAL's and owns even less.  Screen,
+source and CSE's state are below `$8000`: the hot paths never take
+the slow road.  Which pointers are far on c128: the user-memory and
+the VIC-screen pointers; the source pointers are CSE-local (bank 1,
+native `(zp),y`) — `FAR_PTR` gains the pointer's home so the macro
+can expand natively where the home is CSE's own, byte-identical on
+c64 and m65.
+
+**Base page.**  The page-0 pointer puts CSE's zero page at `1.0400`
+while kernel code runs and back at physical page 0 for the user and
+inside every `KCALL`: the m65's `B` register, by another name.
+`BP_ABS(sym)` = `sym` (every `$00xx` CPU address is relocated,
+absolute mode included).  The user-ZP view of `m` and the step engine
+reads the live page at `1.0400` **(record: the swap)**.  The fallback,
+should the swap semantics prove hostile, is the C64's `zp_exchange`
+with CSE's zero page in physical page 0 — the primitives exist.
+
+**Display.**  40 columns: VIC screen at `0.0400`, colour at `$D800`,
+the C64 bodies behind the driver with a far store.  80 columns: the
+VDC through `$D600` / `$D601` (registers 18/19 address, 31 data,
+auto-increment; attributes in a second block), the KERNAL's `SWAPPER`
+and `$D030` bit 0 (2 MHz) for the mode, the screen save and the help
+stash as VDC block copies (register 24 bit 7, 30 count, 32/33
+source) into the VDC's spare 12 K.  The geometry (`WIDTH`, `HEIGHT`,
+`scr_lo` / `scr_hi`, `LINE_MAX`) is the m65's run-time state, read
+after every mode change; `SCREEN_WIDTH_MAX` 80, `MEM_ROW_MAX` 16 as on
+m65.
+
+**Disk.**  `PLAT_SETBNK` before each `OPEN` and `LOAD`: data bank 0
+(`l` lands in the user's bank), filename bank 1 (CSE's).  The D71 is
+the distribution; the 1571's two sides hold the image and the
+examples.
+
+**Keys.**  `GETIN` through `KCALL`, the function-key macros defined
+away for CSE (the editor's `PFKEY`) and the program's definitions
+restored with its bank state; TAB, HELP, ESC, the keypad and the
+40/80 key as the hardware presents them **(record)**.
+
+## 5. What this changes in the seams
+
+Against [platform_layer.md](platform_layer.md)'s table, the c128
+column:
+
+| Seam | c128 |
+|---|---|
+| KERNAL calls | `KCALL` = the bank-13 wrapper above (two bodies: ROM inline / RAM trampoline); `KJMP` = `KCALL` · `rts` |
+| Base page | page-0 pointer → `1.0400`; `BP_PAGE` `$00`, `BP_ABS(sym)` = `sym` |
+| Stack | shared page 1; `STACK_TOP` the run premise's **(record)** |
+| Banking | no `kernal_bank_out` / `_in` on c128 (`rts`); nothing under a mapped ROM; `kernal_out` means nothing, as on m65 |
+| Far memory | `FAR_SIZE` 3; `far_sta` (ROM / common), `far_lda` / `far_ora` (common); `FAR_USER` = the captured `$FF00` |
+| User transitions | the two common stubs; bank state = `$FF00`, PCRs, RCR, P0/P1, `$D030` |
+| Vectors | the image's own while CSE runs; `$0316` / `$0318` → the stubs; `$0314` untouched |
+| Interrupt frame | `FRAME_DEPTH` 4 |
+| IRQ early entry | none (c64 only, as today) |
+| Cold start and exit | the cold-start entry at `$8000` (`PHOENIX` auto-start on the ROM; the loader's `SYS` on the RAM build); `Q` = the stub with a bank-15 frame |
+| Terminal | `IO_CX` / `IO_CY` CSE's own cells; `IO_STOP_DOWN` the KERNAL's STOP cell through common RAM; keys via `GETIN` |
+| Display | the driver seam (`SCR_LDA` / `SCR_STA`, two run-time bodies); the m65's run-time geometry; `screen_mode_set` via `SWAPPER` |
+| Screen save | VIC: 1 000 B in CSE's state; VDC: a block copy inside the VDC |
+| Disk bank | `PLAT_SETBNK` with data bank 0, filename bank 1 |
+| Info map | bank 0 entire; bank 1 from the source's top; `b.aaaa-bbbb` rows as on m65 |
+| Loader | RAM build: `$1C01` BASIC 7 stub, common RAM raised to 16 K for the copy into `1.8000+`, restored, entry through the stub; ROM build: none |
+
+New on c128 and nowhere else: the display driver's VDC body, the
+stubs' installer, the 3-byte far pointer.  New on c128 and useful
+elsewhere: `FAR_PTR`'s home attribute.
+
+## 6. Facts to record (C0)
+
+On `x128` with VICE's C128 ROMs, into `tests/fixtures/golden/c128_*.json`
+by `dev/capture_c128_*.py`, replayed by the C128 harness
+([§ 7](#7-plan), C0):
+
+- The page-0 pointer: the swap of the physical page, the bank bit,
+  the write order of `$D508` / `$D507`, interaction with common RAM.
+- `$FF01–$FF04` loads with A kept; write-through to RAM under every
+  ROM unit, in the selected RAM bank.
+- The interrupt prologue and return path: frame shape, the pushed
+  `$FF00`, the NMI entry's shape; the IRQ source and its acknowledge.
+- `JSRFAR`'s and `INDFET`'s return configuration; the common-RAM
+  routines' addresses and operand bytes.
+- The run premise at a `RUN`-started PRG's `SYS`: SP, `$FF00`, the
+  PCRs' reset values, RCR, `$D030`, P0/P1.
+- Free bytes in pages 2–3.
+- The function-ROM header and the reset scan (for the ROM
+  installation's auto-start).
+- The VDC: a port write's timing against status bit 7; block copy.
+- The keys through `GETIN`; `PFKEY`; `SWAPPER`'s effect on the
+  editor's cells; the blink cell.
+
+## 7. Plan
+
+Milestones in the shape of the m65's P0–P5 ([TODO.md § M65 slice 2](TODO.md#m65-slice-2--the-mega65-platform-r7-platform-layer)),
+each a CDD cycle with its Step-1 delta in platform_layer.md,
+memory_design.md and the module docs, its own gate, and the C64 and
+m65 release PRGs byte-identical throughout:
+
+| Milestone | Gate |
+|---|---|
+| **C0 — facts and harness** | `tests/xmega65.py`'s sibling for `x128` (headless, uartmon-less: monitor over a socket), `tests/c128emu/` on `emu_base.py` with the MMU (configurations, common RAM, page pointers), the VDC as a register file, the C128 KERNAL ROMs from VICE; § 6 recorded and replayed; the open rulings closed |
+| **C1 — the image and the stubs** | `make release PLATFORM=c128` links the image (`src/c128_cse.cfg`: low half, high half, the RAM region); the loader installs the virtual cartridge; the stubs in common RAM; the IRQ handler; `KCALL`; the REPL prompt in 40 columns on the harness, keys through `GETIN` |
+| **C2 — the user's machine** | base page via P0; bank state captured and installed; the two stubs; `FAR_SIZE` 3 and the far routines; `FAR_USER`; `m`, `d`, `.`, `j`, `g`, breakpoints and stepping against a program in bank 0; `i` with two banks |
+| **C3 — display and editor, 40 columns** | the driver seam with the VIC body; the C64's screen behaviour on the harness; the editor with the run-time geometry; the screen save |
+| **C4 — disk** | `PLAT_SETBNK`; `l`, `s`, the directory, `@`; the D71 (`c1541 -format … d71`); `make disk PLATFORM=c128` |
+| **C5 — 80 columns** | the VDC body; `SWAPPER`, `$D030`; the geometry after a mode change; the VDC screen save and stash; 2 MHz while 80 columns; Tier X on `x128`: the walk of README's examples in both modes |
+| **Later** | the ROM installation's auto-start and the `CSE_CRT` build; an EPROM for U36 |
+
+Open rulings, to be taken with C0's facts: the user's run-premise
+configuration (`$00` as `RUN` leaves it, or `$0E` as the C64 build
+unmaps BASIC); the stubs' home (a pages-2–3 hole or a page of bank
+0); the KERNAL's `INDFET` for `far_lda` if it returns to the caller;
+the page-0 pointer against the `zp_exchange` fallback.
+
+Cost line (estimate, to be measured by C1): the image ~23 K of 28 K;
+RAM 6 K + source; common RAM ~60 B (ROM) / ~100 B (RAM
+installation); a far byte ~40 cycles (write), ~45 (read under the
+image); a `KCALL` +~30 cycles; a full 40 × 25 redraw ~40 ms at 1 MHz.
