@@ -2484,14 +2484,14 @@ byte for byte except the loosenings named):
 | S5 ✓ | `_au_is_end`'s CR test (dead: no reader stores a CR), and asm_src's copy of the chain calls it | −17 / −17 / −17 | **loosening**: CR leaves addr_mode.md's terminator list; test_addr_mode's `"A\r"` case retires first |
 | S6 ✓ | one `_bit_tab` in cse_io.s (dasm, opcode_lookup; screen.s on m65) | −8 / 0 / −12 | the dasm test bundle links it |
 | S7 | `cse_exit_to_basic` through the KERNAL's warm start `$FE66` (ruling 3): `RESTOR`, the zero-page restore, `jmp $FE66` | −9 / −9 / — | **behaviour**: `Q` also runs IOINIT (CIA masks and ports, SID volume 0); the exit test pins it first |
-| S8 | `setup_interrupts` as a loop | −3 / −3 / — | write order changes |
+| S8 | `setup_interrupts` as a loop over one table, `$FFFA–$FFFF` as one run (ruling 4) | −7 / −7 / — | write order changes; `$FFFC–$FFFD` under the KERNAL written |
 | S9 | `list_directory` takes `cur_device` and `_open_lfn` | −12 / −12 / −6, BSS −1 | **loosening**: "In: A = device" goes; test_disk.py's unit-9 case sets `cur_device` first |
 | S10 ✓ | `pet_to_scr`'s two tails; `io_putdec`'s pointer add | −8 / −8 / −8 | a link-time assert that `dec_buf` does not cross a page |
 | S11 | m65: `FAR_BANK` without the megabyte clear at the 12 expansions no `FAR_USER` / `FAR_CUR` reaches | — / — / −48 | a macro variant; the invariant into platform_layer.md and zp.md |
 | S12 | m65: `KC_BRANCH` → plain branches (all three reach since the thunks) | — / — / −9 | the macro and its doc entry go |
 | S13 | m65: `FAR_LDA` / `FAR_STA` thunks at the cold sites; `SRC_BANKS`' second load | — / — / ≈ −86 | +12 cycles an access: the editor's row painters and `ed_read_line` stay inline |
 | S14 | c64: `info_line` + `free_line` into `KCODE` (their only callers are there) | floor −30 | no glue |
-| | **Sum** | **≈ −112 / −104 / −283**, floor −30 more | no block and no page won on the C64 by itself (146 B wins the page) |
+| | **Sum** | **≈ −116 / −108 / −283**, floor −30 more | no block and no page won on the C64 by itself (146 B wins the page) |
 
 Refuted or already done, struck from the lists with this cycle: the
 m65's four JSR-variant OVER checks (one check since Code review 2);
@@ -2520,12 +2520,16 @@ questions:
    KERNAL's vector, not CSE's handler on a half-restored page), then
    the restore, then `jmp $FE66`: −9 / −9 / — in all.
 4. *`setup_interrupts` writing the RAM under the reset vector* —
-   **open** (the operator asked for the background).
+   **the lead's discretion: taken.**  The loop writes `$FFFA–$FFFF` as
+   one run; the two bytes between the shadows, never fetched (a reset
+   maps the ROM first), hold the KERNAL's reset entry.
+   memory_design.md's "`$FFFC–$FFFD` (untouched)" row says so with S8.
 5. *The cold area's room* — **no**, kept for the file family; the
    candidates are filed ([§ Planned › Size
    optimization](#size-optimization)).  S14 moves now.
-6. *The m65 thunks at the editor's row painters* — **open** (the
-   operator asked how much slower).
+6. *The m65 thunks at the editor's row painters* — **no**: not
+   worth the bytes; the painters stay inline and quick.  Filed for a
+   later size hunt ([§ Planned › Size optimization](#size-optimization)).
 7. *Q3 and Q4* — **now**: `io_puthex2` is bounded and the undo's
    insert gets its room check, each in its own cycle, test first.
 8. *Q2's extent* — **the defects first** (the tests that cannot
@@ -4341,6 +4345,13 @@ shape; *project-specific* items belong to CSE alone.
   without a warning; their continuations differ, and the old estimate
   for the three-gate form (~20–30 B, `cmd_asm` / `cmd_load` /
   `cmd_reset`) predates the current shapes.
+
+- [ ] **m65: far-access thunks at the editor's row painters, kept for
+  later** (M0's survey, 2026-11-30; the operator: not worth it now).
+  The 21 `FAR_STA ed_scr` and 9 `FAR_LDA ed_scr` sites as two thunks:
+  −36 B more on m65 for +12 cycles a cell — about 0.6 ms on a full
+  80 × 25 redraw, 1.2 ms at 80 × 50.  Take it when the m65's window
+  is short of room, not before.
 
 - [ ] **Cold-area candidates, kept for later** (M0's survey,
   2026-11-30; the operator: not now — the room under the KERNAL, 523 B
