@@ -2423,8 +2423,8 @@ CDD cycles, test first):
 |---|---|---|---|
 | Q1 | the ca65 warning in debugger.s | the unnamed label moves into the m65 block | 0 |
 | Q2 | tests-as-corpus, the two probes, the re-review's gaps, M65Emu's jiffy clock | test and harness work only; the list is long — one cycle per test file | 0 B; suite time to watch (57 s of 60) |
-| Q3 | `io_puthex2` past the last column | unreachable today: **the operator's call** — bound it (a few bytes on every build) or close it with its reopen condition | 0 or ~+6 |
-| Q4 | the refused undo of a last-lines cut | not reached by keys: **the operator's call** — a room check before `@u_eof`'s insert (cold code) or stay filed | 0 or ~+8 KCODE |
+| Q3 | `io_puthex2` past the last column | bounded now (ruling 7), as `io_putc` clamps | ~+6 on every build |
+| Q4 | the refused undo of a last-lines cut | a room check before `@u_eof`'s insert (ruling 7); reached in the test by a poked undo record, as the prober reached it | ~+8 cold code |
 | Q5 | the two doc-leftover lists | doc-only cycles; help.txt's lines are PRG text on m65 | m65 + a few |
 
 **Track B — shape** (W1–W3, [§ Aligned with the C128 and the
@@ -2483,7 +2483,7 @@ byte for byte except the loosenings named):
 | S4 ✓ | `ed_save_*` alias `disk_seq_*` (`_seq_stats` goes); `rp_next_hi` alias `rp_hexbuf` | −14 / −14 / −14, BSS −6 | exported names kept |
 | S5 ✓ | `_au_is_end`'s CR test (dead: no reader stores a CR), and asm_src's copy of the chain calls it | −17 / −17 / −17 | **loosening**: CR leaves addr_mode.md's terminator list; test_addr_mode's `"A\r"` case retires first |
 | S6 ✓ | one `_bit_tab` in cse_io.s (dasm, opcode_lookup; screen.s on m65) | −8 / 0 / −12 | the dasm test bundle links it |
-| S7 | `cse_exit_to_basic`: the store CINT repeats, one `lda #0` | −5 / −5 / — | exit state identical |
+| S7 | `cse_exit_to_basic` through the KERNAL's warm start `$FE66` (ruling 3): `RESTOR`, the zero-page restore, `jmp $FE66` | −9 / −9 / — | **behaviour**: `Q` also runs IOINIT (CIA masks and ports, SID volume 0); the exit test pins it first |
 | S8 | `setup_interrupts` as a loop | −3 / −3 / — | write order changes |
 | S9 | `list_directory` takes `cur_device` and `_open_lfn` | −12 / −12 / −6, BSS −1 | **loosening**: "In: A = device" goes; test_disk.py's unit-9 case sets `cur_device` first |
 | S10 ✓ | `pet_to_scr`'s two tails; `io_putdec`'s pointer add | −8 / −8 / −8 | a link-time assert that `dec_buf` does not cross a page |
@@ -2491,7 +2491,7 @@ byte for byte except the loosenings named):
 | S12 | m65: `KC_BRANCH` → plain branches (all three reach since the thunks) | — / — / −9 | the macro and its doc entry go |
 | S13 | m65: `FAR_LDA` / `FAR_STA` thunks at the cold sites; `SRC_BANKS`' second load | — / — / ≈ −86 | +12 cycles an access: the editor's row painters and `ed_read_line` stay inline |
 | S14 | c64: `info_line` + `free_line` into `KCODE` (their only callers are there) | floor −30 | no glue |
-| | **Sum** | **≈ −108 / −100 / −283**, floor −30 more | no block and no page won on the C64 by itself (146 B wins the page) |
+| | **Sum** | **≈ −112 / −104 / −283**, floor −30 more | no block and no page won on the C64 by itself (146 B wins the page) |
 
 Refuted or already done, struck from the lists with this cycle: the
 m65's four JSR-variant OVER checks (one check since Code review 2);
@@ -2505,34 +2505,32 @@ on A8's two-byte slot index, which `abs,x` does not survive) and the
 five single-caller procs inlined (−12 on top).  That is also where
 the C64's page is won.
 
-**The operator's decisions** (each recommended as marked; none is
-taken without a ruling):
+**The operator's rulings (2026-11-30)** on the survey's eight
+questions:
 
-1. *Scope.*  The filed items only, no full survey — there is no
-   trigger, and three rounds ran in the last week.  **Recommended.**
-2. *LF as an operand's end* (−8 more in S5): a loaded source with
-   `$0A` bytes would then report `;?syntax` where it ends the operand
-   today.  **Recommended: keep LF.**
-3. *Exit through `$FE66`* (−7 more in S7): IOINIT then runs at `Q` —
-   the SID's volume to 0, the CIAs' interrupt masks and ports reset,
-   `$DD00` forced.  **Recommended: no.**
-4. *`setup_interrupts` writing the RAM under the reset vector* (−4
-   more in S8).  **Recommended: no.**
-5. *The cold area's room.*  523 B are free under the KERNAL (6510).
-   `cmd_dot` + `dot_assemble` (244 B) and `cmd_reg` + `reg_fields`
-   (214 B) could move there for 9 B of glue each and raise the floor
-   by nearly two pages — but M2 and M3's directive logic is cold and
-   KERNAL-free (W6) and wants that room.  **Recommended: keep it for
-   the file family; move only S14 now.**
-6. *The m65 thunks at the editor's row painters* (S13): −36 B more
-   for +12 cycles a cell on every redraw.  **Recommended: no.**
-7. *Q3 and Q4*: bound and fix now, or close each with its reopen
-   condition.  **Recommended: close both with the condition** — the
-   C64 pays for neither today, and neither is reachable.
-8. *Q2's extent*: the whole tests-as-corpus list in M0, or the
-   observability defects first (the tests that cannot fail) and the
-   unread files as a Maintenance item.  **Recommended: the defects
-   first.**
+1. *Scope* — **the filed items only**, no full survey.
+2. *LF as an operand's end* — **stays** (S5 drops the CR test only).
+3. *Exit through `$FE66`* — **yes**: `Q` uses the KERNAL where it
+   can and is a warm start, not a reset (on the m65 it has to be one).
+   `$FE66` is the KERNAL's own STOP + RESTORE path — `RESTOR`,
+   `IOINIT`, `CINT`'s body, `jmp ($A002)` — so `Q` now also leaves
+   the CIAs' interrupt masks, the ports and the SID's volume as a
+   warm start does.  S7's shape: `KCALL RESTOR` stays *before* the
+   zero-page restore (an NMI during the restore must find the
+   KERNAL's vector, not CSE's handler on a half-restored page), then
+   the restore, then `jmp $FE66`: −9 / −9 / — in all.
+4. *`setup_interrupts` writing the RAM under the reset vector* —
+   **open** (the operator asked for the background).
+5. *The cold area's room* — **no**, kept for the file family; the
+   candidates are filed ([§ Planned › Size
+   optimization](#size-optimization)).  S14 moves now.
+6. *The m65 thunks at the editor's row painters* — **open** (the
+   operator asked how much slower).
+7. *Q3 and Q4* — **now**: `io_puthex2` is bounded and the undo's
+   insert gets its room check, each in its own cycle, test first.
+8. *Q2's extent* — **the defects first** (the tests that cannot
+   fail); the unread test files are a Maintenance item
+   ([§ Planned › Tests and harness](#tests-and-harness)).
 
 **Order.**  Track A's Q1, then track B (W2, W1, W3 with the ZP
 compaction — the shape the round then works in), then track C in two
@@ -3409,7 +3407,9 @@ CDD Log, *v1.1 release*).
 
 ### Docs
 
-- [ ] **A ca65 warning on every C64 assembly of debugger.s** (seen
+- [x] **A ca65 warning on every C64 assembly of debugger.s** —
+  **fixed 2026-11-30** (M0's Q1): the label sits inside the
+  `MEGA_SUPPORT` block; 0 B on every build.  The original entry: (seen
   2026-11-29, since 969cace at the latest): the unnamed label `:` at
   debugger.s:597 is referenced only under `PLATFORM_M65` (the prefixed
   opcode's `bne :+`), so the C64 builds print `No reference to unnamed
@@ -4283,6 +4283,13 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Tests and harness
 
+- [ ] **Test files nobody has read as a corpus** (M0's ruling 8,
+  2026-11-30; from the Maintenance pass of 2026-11-28): for the next
+  CDD Maintenance round — test_kernel_transition.py from line 640,
+  test_m65_debugger.py 140–440 and 720–960, the rest of
+  test_loader.py, tests/emulator's flat, map-record, step and help
+  files.  Read each test for what would make it fail.
+
 (None open.)
 
 ### Size optimization
@@ -4334,6 +4341,19 @@ shape; *project-specific* items belong to CSE alone.
   without a warning; their continuations differ, and the old estimate
   for the three-gate form (~20–30 B, `cmd_asm` / `cmd_load` /
   `cmd_reset`) predates the current shapes.
+
+- [ ] **Cold-area candidates, kept for later** (M0's survey,
+  2026-11-30; the operator: not now — the room under the KERNAL, 523 B
+  on the 6510, is the file family's).  KERNAL-free, cold, without a
+  stack escape, each behind one resident thunk of ~9 B: `cmd_dot` +
+  `dot_assemble` (244 B), `cmd_reg` + `reg_fields` (214 B),
+  `seq_ok_done` + `print_seq_stats` + `warn_long_lines` (164 B),
+  `enter_editor` + `leave_editor` + `copy_1000` (174 B, two `CCALL`s).
+  Moving one raises the runtime floor by its size and costs the glue
+  in the PRG.  Not movable: the commands that leave through
+  `try_expr_or_err` / `_require_eoi_or_err` (a popped frame skips
+  `cold_leave`) and whatever calls the KERNAL.  Revisit after M3, with
+  what the file family left of the room.
 
 ### Architecture
 

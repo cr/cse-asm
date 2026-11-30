@@ -594,7 +594,9 @@ brk_stub:
         bne :+
   .endif
         lda _dasm_in            ; the opcode (Z for BRK)
-:
+  .ifdef MEGA_SUPPORT
+:                               ; (the prefix's branch target: m65 only)
+  .endif
 .endif
         bne @dispatch
         rts                     ; BRK $00: both slots 0 (caller stops)
