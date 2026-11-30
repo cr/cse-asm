@@ -486,3 +486,69 @@ image into bank 3 and starts it
 ([TODO § The m65 cartridge](TODO.md#the-m65-cartridge-later-release)).
 Banked storage, flat execution: the banking never reaches the
 running program, which stays the PRG build's, at full speed.
+
+## 9. Further out
+
+Ideas with no milestone: recorded so that a later round starts from
+a position, not from a search.
+
+### 9.1 C128-format cartridges on the MEGA65
+
+**The idea.**  Purely electrical: the MEGA65's core decodes megabyte
+`$40` the way a C128 decodes its external function ROM — /ROML for
+`$400.8000–$400.BFFF`, /ROMH for `$400.C000–$400.FFFF` except the
+two I/O pages `$DE00` / `$DF00` — so that cartridges of the existing
+C128 formats work as MEGA65 cartridges.  Not C128 software: the
+C128's boards and its CRT container, carrying MEGA65 code.
+
+**What it would reuse.**  The boards: a plain function-ROM board (a
+16 K ROM on each select line, no logic) shows 32 K flat, and the
+banked C128 designs whose registers sit in the `$DE00` page (Magic
+Desk 128, GMod2-C128 **(check VICE's list)**) give many flat 16 K
+banks — "a bank per cartridge, or several" without a new connector.
+The file format: VICE's C128 CRT container, which the MEGA65 draft
+already copies with the signature `MEGA65 CARTRIDGE`; the draft's
+CRT type 0 is defined as "see C128 generic".  A C128 function ROM
+leaves GAME and EXROM high, which is the draft's condition for
+staying in the MEGA65 core.  One gain over the C128: only the two
+I/O pages are carved out of the high ROM, not the 4 K the C128's I/O
+block hides.
+
+**What stays MEGA65's.**  `M65` at `$8007` and the 8 K bootstrap the
+ROM copies to `0.8000` ([§ 8.2](#82-m65-banked-storage-flat-execution)).
+`CBM` (C128) and `M65` claim the same three bytes: a cartridge
+without logic boots one machine or the other, so CSE's two images
+could share a board design, not an EPROM set.
+
+**Upstream, surveyed 2026-11-30** (wiki, GitHub and the developer
+blog; the MEGA65 Discord, where the developers mostly talk, was not
+searchable):
+
+| Where | State | Content |
+|---|---|---|
+| [Wiki: MEGA65 Style Cartridge (Work in Progress)](https://mega65.atlassian.net/wiki/spaces/MEGA65/pages/36962324/MEGA65+Style+Cartridge+Work+in+Progress) | by Oliver Graf (lydon42), updated 2024-08-05 | cart memory at `$400.xxxx`, the 8 K boot copy, "everything else is up to the cartridge"; CRT types 0 generic (C128-shaped), 1 EasyFlash, 2 Gmod2 |
+| [mega65-rom-public #62](https://github.com/MEGA65/mega65-rom-public/issues/62) | closed 2023-12-03 | the boot protocol; a large cartridge copies itself into RAM |
+| [mega65-core #711](https://github.com/MEGA65/mega65-core/issues/711) | closed 2024-08-09 | detection only; what follows "does not need to go into the Factory Core" |
+| [mega65-core #966](https://github.com/MEGA65/mega65-core/issues/966) | open since 2026-11-05, no reply | Ultimax write cycles; its fuller fix wants cartridges that decode addresses themselves and add RAM — the nearest live thread |
+| [mega65-core #780](https://github.com/MEGA65/mega65-core/issues/780) | closed 2026-09-06 | R7 board change requests: two small port items, no decision, no R7 planned |
+
+No thread proposes a flat, bank-sized cartridge.  The ask, should we
+make it, is one sentence — *decode megabyte `$40` as a C128 decodes
+its external function ROM, as the draft's type 0 already says* — in
+one mega65-core issue that links #966, with two questions beside it:
+what a self-decoding cartridge sees on `$400.0000–$400.7FFF`, and
+the bus speed of a megabyte-`$40` access.
+
+**Before anyone files it.**  Re-read the core's port controller: our
+reading (A3) and a 2018 developer post disagree on today's decode,
+and the size of the change is a guess until then.  The C64 decode
+stays for C64 cartridges and GO64 — this is a second personality,
+not a replacement — and the port logic has needed timing fixes on
+every board revision, so a small diff carries a real test burden.
+
+**Our position (2026-11-30).**  No pressure.  The m65 PRG already
+hides in the system's ROM shadow — bank 3, the user's banks
+untouched — and an installer cartridge needs nothing from the core.
+The argument for the change is the platform's, not CSE's: the
+cheapest possible MEGA65 cartridge would be two EPROMs and no logic.
+CSE would be a ready test case.
