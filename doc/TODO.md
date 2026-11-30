@@ -2301,8 +2301,8 @@ would cost workspace beyond its estimate comes back for a decision.
 The operator's choice of 2026-11-29, after v1.1's tag: v1.2 tightens
 the **edit–assemble–debug loop, the assembler first**.  This is a
 roadmap, not yet a plan: no item here has its Step-1 doc delta or its
-cost line — each gets both when its own CDD cycle opens, and the
-order below is a suggestion.  An item that already has an entry in
+cost line — each gets both when its own CDD cycle opens; the order
+is [§ Milestones](#milestones-operator-2026-11-30)'.  An item that already has an entry in
 § Planned or § Ideas is pointed at, not copied; it leaves there by
 its cycle as always.
 
@@ -2327,6 +2327,83 @@ its cost against its use before its cycle opens.  The size round
 below stays the first move — it is discipline, not a gate.  (The RAM
 under the I/O beyond the screen save, `$D3E8–$DFFF`, is the user's by
 the README's promise: no reserve of CSE's.)
+
+### Milestones (operator, 2026-11-30)
+
+The items below, grouped in dependency order.  A milestone is a run
+of CDD cycles, one per item; which of its items land on the C64 is
+decided item by item at the cycle's Step 1 (the C64's bound, above).
+
+| | Milestone | Items | Why here |
+|---|---|---|---|
+| **M0** | Room and shape | the C64 size round; the queue v1.1 shipped over (§ Before the features) | the code the later milestones open is reviewed and reshaped first |
+| **M1** | Symbols | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
+| **M2** | Files, core | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
+| **M3** | Files, data | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
+| **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
+| **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
+| | Stretch | D3, A2(a) | after the file family |
+
+### Aligned with the C128 and the cartridges
+
+The C128 and cartridge architecture evolves in the background
+([§ R3](#r3--the-native-c128-build)); these of its requirements are
+taken now, because the milestone named opens the same code anyway
+and the c64 and m65 builds pay nothing, or a few bytes, for them.
+W1, W2 and W4 are pieces of R3's milestone S; each W item is done in
+the cycle of the item it rides on, or one of its own beside it, and
+takes the planned mark off the passage it implements.
+
+- [ ] **W1 (M0). The KERNAL-free audit, and `XCODE`.**  A static
+  check that no `KCALL` / `KJMP` expansion and no interrupt entry
+  lies in `KCODE`, and the hot KERNAL-free modules tagged `XCODE`
+  (placed beside `CODE` on both builds: addresses move, sizes do not)
+  ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)).
+  Its use now: "what may move under the KERNAL" becomes a checked
+  property, which the size round's hunt for cold code needs.
+- [ ] **W2 (M0). `BORDER` takes in the m65's `STUB`, `FDATA` its
+  `HELP`.**  Two segment renames, in the m65 linker configs and the
+  two modules.
+- [ ] **W3 (M0). `FAR_PTR` gains the pointer's home.**  The ZP
+  compaction rewrites zp.s anyway; the fifteen declarations say
+  whether the pointer reaches user memory, the screen, the source or
+  CSE's own data ([platform_layer.md § Far memory](platform_layer.md#far-memory),
+  the c128 paragraph).  No byte on either build; on c128 it lets an
+  access to CSE's own bank expand natively.
+- [ ] **W4 (M1). `KBSS` and `IOBSS` become segments.**  A8 moves the
+  symbol table and the heap on m65 and re-lays them on the C64; with
+  the homes as segments the linker bounds them and the next such
+  move is a config edit.
+- [ ] **W5 (M1). The m65's bulk buffers under the monitor ROM are the
+  far-state class.**  A8(a) is this move already; it is specified as
+  `IOBSS` / `FDATA` at `3.0000`, not as a one-off.
+- [ ] **W6 (M2). One file-stream layer in disk.s.**  A1, A3 and A5
+  each open, read or write a file: they share one set of stream
+  primitives, which alone hold the `KCALL` sites, set the disk bank
+  at every open (`PLAT_SETBNK`) and take the name from RAM — the
+  directory's `"$"` is the one name handed to the KERNAL from
+  read-only data today (`str_dname`), a few bytes to copy.  The
+  directive logic above the layer is then KERNAL-free, which is what
+  the C64 needs to put it in the cold area and what a C128 or ROM
+  build needs to run it at all
+  ([platform_layer.md § Disk bank](platform_layer.md#disk-bank)).
+- [ ] **W7 (M4). `SCR_LDA` / `SCR_STA` at the screen-cell sites.**
+  L2 and L5 open screen.s and the REPL's rows; the macros expand to
+  today's bytes ([platform_layer.md § Display](platform_layer.md#display),
+  the c128 paragraph).  About fifty sites name a screen pointer; the
+  cycle sorts the true screen accesses from the pointer's other uses
+  (gap_buffer.s borrows `ed_scr` as a copy pointer).
+- [ ] **W8 (M5). The machine-state record as rows.**  "The rest of
+  the machine state across a break" adds three fields on m65; shaped
+  as rows a platform adds to, the C128's bank state is five more of
+  the same record ([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
+- [ ] **In the background, any time: R3's milestone C0** — the C128
+  facts and harness.  It touches only `tests/` and `dev/`, so it runs
+  in a worktree of its own beside any milestone.
+
+Not taken now — they need the platform itself: the base page, the
+bank-13 KERNAL call, the bank state, the image's layout, the VDC
+body, the loader.
 
 ### The assembler (the focus)
 
