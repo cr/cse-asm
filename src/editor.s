@@ -1761,22 +1761,40 @@ _goto:  lda cb_sl
         jsr _to_line
         jsr _line_end
         jsr @u_rec0
-        beq :+                  ; all of them: no CR before
-        lda #$0D
-        jsr gb_insert
-        bcc @r0
+        beq @u_put              ; all of them: no CR before
+        ; The room first (gb_clip_put's: the gap and the pages the text
+        ; can grow) for the CR and the clipboard both — else the CR's
+        ; insert could drop the clipboard: refused, nothing changed.
+        ; Room > the clipboard's length (buf_base - clip_base) when
+        ; T - 1 + the pages ≥ buf_base, T = clip_base + the gap (≤ gap_hi:
+        ; no carry) and buf_base page-aligned: the high bytes decide.
+        lda gap_lo              ; ed_tmp = gap_lo - clip_base
+        sec
+        sbc clip_base
+        sta ed_tmp
+        lda gap_lo+1
+        sbc clip_base+1
+        sta ed_tmp+1
+        lda gap_hi              ; T - 1 = gap_hi - ed_tmp - 1: its high
+        clc                     ;   byte (T ≥ 1: C = 1 after)
+        sbc ed_tmp
+        lda gap_hi+1
+        sbc ed_tmp+1
+        adc clip_base+1         ; + the pages (clip_base's high byte + 1,
+        bcs @u_cr               ;   past 64 K: room enough)
+        sbc #>BUF_FLOOR         ;   - BUF_FLOOR's - 1, C = 0)
+        cmp buf_base+1
+        bcc @r0                 ; no room: refused
+@u_cr:  lda #$0D
+        jsr gb_insert           ; (it fits: the clipboard stays)
         inc ed_cur_line
-        bne :+
+        bne @u_put
         inc ed_cur_line+1
-:       jsr @put
-        php
-        bcs :+                  ; refused: the CR taken back, if any
-        jsr @u_rec0
-        beq @u_e1
-:       jsr gb_backspace
+@u_put: jsr @put                ; (after the CR: it fits)
+        bcc @r0
+        jsr gb_backspace        ; their last CR off
         jsr @prev
-@u_e1:  plp
-        bcs @u_at
+        jmp @u_at
 @r0:    jsr _goto               ; nothing to undo, or refused: the cursor back
         clc
         rts

@@ -733,7 +733,12 @@ the mark, find, go-to, page / top / end, leaving the editor and coming
 back (an empty text excepted: it gets its seed tab, an edit), `a` and
 `s` keep it.  A refused undo — nothing to undo, or a cut's lines that
 no longer fit (the room the cut freed can be a page short) — blips
-and keeps the undo, the cursor where it was.  In quote mode (F3), C=+Z types its
+and keeps the undo, the cursor where it was, and changes nothing else:
+the text, the clipboard, `ed_dirty`, the buffer's bases.  A cut of the
+last lines needs one byte more, the CR before them: the room for the
+CR and the clipboard's bytes both (`gb_clip_put`'s: the gap and the
+pages the text can grow) is checked before the CR goes in, so the
+CR's insert never drops the clipboard to grow.  In quote mode (F3), C=+Z types its
 graphic as the other C= letters do.  `ed_undo` (zp.md; c64 `$7F`) is
 0 or 1 for nothing, 2 a cut, 3 a cut of the last lines, 4 a paste, 5
 a move up, 6 a move down; the operations record themselves at their

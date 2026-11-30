@@ -825,6 +825,24 @@ class TestClipboardFullBuffer:
         assert m[e.sym("ed_undo")] == 2
         assert (ed.word("ed_cur_line"), ed.cell("ed_cur_col")) == where   # the cursor kept
 
+    def test_a_refused_undo_of_a_last_lines_cut_changes_nothing(self, cse_prg):
+        """§ Clipboard and line moves, Undo: a cut of the last lines comes
+        back after a CR; without room for the CR and the lines both, the
+        undo is refused before the CR — the clipboard, ed_dirty, the bases
+        and the undo kept (a record poked: no key sequence reaches it)."""
+        ed, text = self._full(cse_prg)
+        e, m = ed.emu, ed.emu.memory
+        rec = _platform_const("UNDO_REC")
+        m[rec], m[rec + 1] = m[e.sym("ed_cur_line")], m[e.sym("ed_cur_line") + 1]
+        m[e.sym("ed_undo")] = 3
+        m[e.sym("ed_dirty")] = 0
+        bases = [ed.word(n) for n in ("buf_base", "clip_base")]
+        assert ed.press(bytes([editor_clip.UNDO])) == 1
+        assert ed.buffer() == text
+        assert self.clip(ed) == self.CLIP
+        assert (m[e.sym("ed_dirty")], m[e.sym("ed_undo")]) == (0, 3)
+        assert [ed.word(n) for n in ("buf_base", "clip_base")] == bases
+
     def test_a_refused_cut_keeps_the_cursor_and_the_mark(self, cse_prg):
         """§ Keystroke dispatch (refused: nothing changes): a cut the
         clipboard cannot hold leaves the cursor and the mark."""
