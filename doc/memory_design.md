@@ -300,7 +300,7 @@ growing into the vectors fails the link (test_makefile_guards.py checks
 KHIGH ends at or below the vectors and starts above the KBSS blocks,
 in `c64_cse.cfg.in`).  The 6510's KDATA is 681 B and the 6502's
 400 B (`make size` lists them), so KCODE has 3 518 / 3 799 B; it holds
-2 983 B, 535 / 816 B free.
+3 052 B, 466 / 747 B free.
 
 **Cold code (KCODE).**  Code that runs seldom and calls no KERNAL
 routine — nor anything that does — lives in the RAM under the KERNAL,
@@ -326,7 +326,8 @@ tenants: the editor's clipboard, line- and block-move keys
 page, top and end keys (`ed_prompt_key`, the search, editor.md § Find
 and go-to), the gap buffer's clipboard routines (gap_buffer.md), and
 the memory map's body, `cmd_info_cold`, with its `info_map` rows
-(repl.md § cmd_info), behind the resident entry `cmd_info`, the
+(repl.md § cmd_info), behind the resident entry `cmd_info`, with
+log.s's `info_line` and `free_line`, which only those rows call, the
 hunt / fill / transfer commands `h`, `f`, `T` (`cold_cmd`, behind
 `exec_line`'s resident `@h_cold`), and the undo, C=+Z (in
 `ed_clip_key`).  On m65

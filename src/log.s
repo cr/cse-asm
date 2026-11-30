@@ -202,12 +202,14 @@ puts_imm:
 ; Callers: asm_src.s (seg_line), repl.s (prg_line, free_line, info_line).
 ; ═══════════════════════════════════════════════════════════
 
-info_line:
+.segment "KCODE"                ; cold: only repl.s's cold `i` rows call it
+info_line:                      ;   (memory_design.md § Banked layout)
         jsr info_line_head
         lda rp_ptr
         ldx rp_ptr+1
         jsr io_puts
         jmp info_line_tail
+.segment "CODE"
 
 info_line_head:
         ldy #LOG_INFO           ; "; " on a fresh row (auto-advance
@@ -244,6 +246,7 @@ info_line_head:
         lda #' '
         jmp io_putc
 
+.segment "KCODE"                ; cold, as info_line
 free_line:
         ; compute rp_save2 from _info_mode (0=highlight, 1=no highlight)
         lda _info_mode
@@ -252,6 +255,7 @@ free_line:
         jsr _range_core         ; head + "NNNNNb"
         puts str_free_suf       ; " free"
         jmp info_line_tail
+.segment "CODE"
 
 prg_line:
         lda #<str_tag_prg

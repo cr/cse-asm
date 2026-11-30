@@ -108,6 +108,13 @@ too, on every entry).  `rp_addr` is not modified.
 | `free_line` | inclusive end | `"b free"` | repl.s `cmd_info` |
 
 ### info_line / info_line_head / info_line_tail
+`info_line` and `free_line` are cold code (`KCODE`,
+[memory_design.md § Banked layout](../memory_design.md#banked-layout-e000ffff)):
+their only callers are the cold rows of `i` (repl.s's `cmd_info_cold`,
+`info_rows`).  `info_line_head`, `info_line_tail`, `seg_line` and
+`prg_line` are resident — the assembler's segment row and `l` / `s`
+use them.
+
 **In:**  `rp_addr` (lo), `rp_cnt` (hi), `rp_ptr2` (tag string),
 `rp_ptr` (desc string, for `info_line`), `rp_save2` (highlight flag,
 for `info_line_tail`)
