@@ -42,7 +42,6 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
 ; ── BSS ─────────────────────────────────────────────────────
 .segment "BSS"
 dec_buf:  .res 6       ; io_utoa: 5-digit PETSCII decimal + NUL
-        .assert >dec_buf = >(dec_buf + 5), error, "io_putdec: dec_buf crosses a page"
 .ifdef PLATFORM_M65
 ; the geometry beyond the base page's hot cells (io_geometry sets it)
         .export scr_height, scr_last_row, scr_ed_rows, scr_ed_last, scr_bank, scr_size
@@ -388,9 +387,11 @@ io_putdec:
 io_putdec_pd:
         jsr io_utoa            ; A = offset
         clc
-        adc #<dec_buf          ; (no carry: dec_buf is in one page)
+        adc #<dec_buf
         ldx #>dec_buf
-        jmp io_puts
+        bcc :+                 ; (dec_buf may cross a page: BSS moves
+        inx                    ;   with every byte of code)
+:       jmp io_puts
 
 io_utoa:
         php                    ; save C flag for wrapper
