@@ -2405,6 +2405,143 @@ Not taken now — they need the platform itself: the base page, the
 bank-13 KERNAL call, the bank state, the image's layout, the VDC
 body, the loader.
 
+### M0 — room and shape: the delta (2026-11-30, awaiting the operator's Go)
+
+The survey of 2026-11-30, read-only, on `dev` at b205b3a.  The size
+trend shows no trigger (+8 / +8 / +12 B since the baseline of
+2026-11-29), so this is not a full every-module round: three agents
+verified the items already filed (§ Before the features, § Planned ›
+Size optimization and › Architecture) and the W1–W3 shape against the
+live code, and the lead re-read the findings marked ✓ below.  Bytes
+are instruction counts from listings, 6510 / 6502 / m65; each item is
+verified again in its own cycle before it lands.  Nothing has moved.
+
+**Track A — the queue v1.1 shipped over** (§ Pre-release; ordinary
+CDD cycles, test first):
+
+| | Item | Shape | Cost |
+|---|---|---|---|
+| Q1 | the ca65 warning in debugger.s | the unnamed label moves into the m65 block | 0 |
+| Q2 | tests-as-corpus, the two probes, the re-review's gaps, M65Emu's jiffy clock | test and harness work only; the list is long — one cycle per test file | 0 B; suite time to watch (57 s of 60) |
+| Q3 | `io_puthex2` past the last column | unreachable today: **the operator's call** — bound it (a few bytes on every build) or close it with its reopen condition | 0 or ~+6 |
+| Q4 | the refused undo of a last-lines cut | not reached by keys: **the operator's call** — a room check before `@u_eof`'s insert (cold code) or stay filed | 0 or ~+8 KCODE |
+| Q5 | the two doc-leftover lists | doc-only cycles; help.txt's lines are PRG text on m65 | m65 + a few |
+
+**Track B — shape** (W1–W3, [§ Aligned with the C128 and the
+cartridges](#aligned-with-the-c128-and-the-cartridges); no byte on any
+build; Step 1 takes the planned mark off what it implements in
+[build_system.md § Segments by visibility](build_system.md#segments-by-visibility)):
+
+- **W2.** `STUB` → `BORDER` and `HELP` → `FDATA` on m65: two configs
+  (`src/m65_cse.cfg`, `dev/m65_test.cfg`), mem.s, help_text.s and its
+  generator, loader.s's `__STUB_*__` / `__HELP_*__`, the M65Emu
+  harness, test_help_text.py, the raw-byte audit's segment set, five
+  docs.  `SEG_BORDER` keeps emitting `CODE` on m65 (the handlers must
+  not land in the stub's `$60` bytes), and the test config's renamed
+  segment takes no `define`.
+- **W1.** `XCODE` for the hot KERNAL-free modules (asm_src, asm_line,
+  addr_mode, opcode_lookup, expr, symtab, mn6 / mn7, dasm, editor,
+  gap_buffer, hilite: 7 144 / 7 104 / 8 765 B of `CODE`), placed after
+  `CODE` in six linker configs.  What reads the segment order and
+  moves with it: loader.s's copy sums (c64 and m65), `compute_layout.py`'s
+  `code_size`, test_loader.py, the M65Emu harness, test_m65_boot.py,
+  test_kernel_transition.py's segment set, `size_report.py`'s
+  per-module table.  The audit: KERNAL-call expansions per segment
+  from the listings (`dev/macro_cost.py`'s reader plus a segment
+  tracker), none in `KCODE` or `XCODE`.  Found: no cold routine
+  reaches a KERNAL call today except through `io_sync`, which banks
+  for itself; on the C64 only cse_io, disk and main hold a call site
+  (the planned text's "seven modules" is both platforms' union, and
+  omits kc_thunks and the loader — corrected with this cycle).
+- **W3.** `FAR_PTR name, home`.  Eight pointers have one home
+  (`_io_scr`, `_io_col` screen; `_dasm_ptr`, `asm_pc`, `lens_ptr`
+  user; `gap_lo`, `gap_hi`, `buf_base`, `ed_top_ptr` source;
+  `disk_ptr` CSE) and seven are shared between homes by site
+  (`rp_ptr`, `rp_ptr2`, `asm_out`, `_io_tmp`, `ed_scr`, `ed_tmp`,
+  `read_ptr`): those are declared `MIXED`, and their home stays what
+  each set site's `FAR_BANK` / `FAR_USER` already says.  The four
+  source pointers are the gap buffer's hot ones — the gain the C128
+  wants.  With it, zp.md's three stale notes (`asm_pc` "no set site",
+  `_io_tmp` in `@putc_inv`, `rp_ptr2`'s segment line).
+- **ZP compaction (c64)**, with W3 while zp.s is open: the seven
+  hole bytes become one block at `$79–$7F` (and `$28–$29` more if S1
+  lands).  It breaks `.assert __ZP_LAST__ = ZP_FILL_END` (keep the
+  tail reserved) and moves the addresses cited in zp.md, main.md,
+  editor.md, gap_buffer.md, userland_contract.md, memory_design.md;
+  no test depends on a cell's address.  The entry's "recorded hashes"
+  cost is stale (there is no PRG hash).  `cur_project_name` stays in
+  zero page.
+
+**Track C — the size round** (a CDD Code Review round; behaviour
+byte for byte except the loosenings named):
+
+| | Item | 6510 / 6502 / m65 | Notes |
+|---|---|---|---|
+| S1 ✓ | `asm_ptr` = `expr_ptr` (never live with different values) | −17 / −17 / −17 | zp.md, addr_mode.md; +12 cycles an operand in the `jsr` form, −10 B and no cycles inline |
+| S2 ✓ | `a`'s gate enters `cmd_jmp`'s; `warn_if_debug`'s dead guard | −14 / −14 / −14 | `cmd_jmp` gains an entry |
+| S3 ✓ | `exec_line`'s cancel tails shared; on m65 the C64 code left assembled after two `.endif`s (`@h_at`, `@h_j`) | −10 / −10 / −52 | handler order only |
+| S4 ✓ | `ed_save_*` alias `disk_seq_*` (`_seq_stats` goes); `rp_next_hi` alias `rp_hexbuf` | −14 / −14 / −14, BSS −6 | exported names kept |
+| S5 ✓ | `_au_is_end`'s CR test (dead: no reader stores a CR), and asm_src's copy of the chain calls it | −17 / −17 / −17 | **loosening**: CR leaves addr_mode.md's terminator list; test_addr_mode's `"A\r"` case retires first |
+| S6 ✓ | one `_bit_tab` in cse_io.s (dasm, opcode_lookup; screen.s on m65) | −8 / 0 / −12 | the dasm test bundle links it |
+| S7 | `cse_exit_to_basic`: the store CINT repeats, one `lda #0` | −5 / −5 / — | exit state identical |
+| S8 | `setup_interrupts` as a loop | −3 / −3 / — | write order changes |
+| S9 | `list_directory` takes `cur_device` and `_open_lfn` | −12 / −12 / −6, BSS −1 | **loosening**: "In: A = device" goes; test_disk.py's unit-9 case sets `cur_device` first |
+| S10 ✓ | `pet_to_scr`'s two tails; `io_putdec`'s pointer add | −8 / −8 / −8 | a link-time assert that `dec_buf` does not cross a page |
+| S11 | m65: `FAR_BANK` without the megabyte clear at the 12 expansions no `FAR_USER` / `FAR_CUR` reaches | — / — / −48 | a macro variant; the invariant into platform_layer.md and zp.md |
+| S12 | m65: `KC_BRANCH` → plain branches (all three reach since the thunks) | — / — / −9 | the macro and its doc entry go |
+| S13 | m65: `FAR_LDA` / `FAR_STA` thunks at the cold sites; `SRC_BANKS`' second load | — / — / ≈ −86 | +12 cycles an access: the editor's row painters and `ed_read_line` stay inline |
+| S14 | c64: `info_line` + `free_line` into `KCODE` (their only callers are there) | floor −30 | no glue |
+| | **Sum** | **≈ −108 / −100 / −283**, floor −30 more | no block and no page won on the C64 by itself (146 B wins the page) |
+
+Refuted or already done, struck from the lists with this cycle: the
+m65's four JSR-variant OVER checks (one check since Code review 2);
+`io_colour` folded into `theme_fg` (log.s sets it per level — the
+"always the foreground" note is stale); the symbol probe's "5×" (a
+probe step ~100 → ~36 cycles, 2.7×).
+
+**Moved to M1, with A8 and W4** — symtab.s is opened once: the
+struct-of-arrays layout (≈ −42 / −42 / −35; on m65 its shape depends
+on A8's two-byte slot index, which `abs,x` does not survive) and the
+five single-caller procs inlined (−12 on top).  That is also where
+the C64's page is won.
+
+**The operator's decisions** (each recommended as marked; none is
+taken without a ruling):
+
+1. *Scope.*  The filed items only, no full survey — there is no
+   trigger, and three rounds ran in the last week.  **Recommended.**
+2. *LF as an operand's end* (−8 more in S5): a loaded source with
+   `$0A` bytes would then report `;?syntax` where it ends the operand
+   today.  **Recommended: keep LF.**
+3. *Exit through `$FE66`* (−7 more in S7): IOINIT then runs at `Q` —
+   the SID's volume to 0, the CIAs' interrupt masks and ports reset,
+   `$DD00` forced.  **Recommended: no.**
+4. *`setup_interrupts` writing the RAM under the reset vector* (−4
+   more in S8).  **Recommended: no.**
+5. *The cold area's room.*  523 B are free under the KERNAL (6510).
+   `cmd_dot` + `dot_assemble` (244 B) and `cmd_reg` + `reg_fields`
+   (214 B) could move there for 9 B of glue each and raise the floor
+   by nearly two pages — but M2 and M3's directive logic is cold and
+   KERNAL-free (W6) and wants that room.  **Recommended: keep it for
+   the file family; move only S14 now.**
+6. *The m65 thunks at the editor's row painters* (S13): −36 B more
+   for +12 cycles a cell on every redraw.  **Recommended: no.**
+7. *Q3 and Q4*: bound and fix now, or close each with its reopen
+   condition.  **Recommended: close both with the condition** — the
+   C64 pays for neither today, and neither is reachable.
+8. *Q2's extent*: the whole tests-as-corpus list in M0, or the
+   observability defects first (the tests that cannot fail) and the
+   unread files as a Maintenance item.  **Recommended: the defects
+   first.**
+
+**Order.**  Track A's Q1, then track B (W2, W1, W3 with the ZP
+compaction — the shape the round then works in), then track C in two
+waves of worktree agents (S1–S10, S14 on the C64-facing modules; then
+S11–S13 on their base), landed one commit at a time with the block
+check; Q2 and Q5 beside them, since they touch no `src/`.  Gates as
+the Method has them: this delta's Go; each track-B cycle's Step 2 and
+Step 3; the round's landing and its verification; the record.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
