@@ -120,6 +120,41 @@ def test_raw_byte_audit(tmp_path, text, flagged):
 
 # ── the KERNAL-call check (platform_layer.md § KERNAL calls) ──
 
+def test_no_kernal_call_macro_in_cold_code():
+    """platform_layer.md § Gates, the KERNAL-free check: no KERNAL-call
+    macro stands inside a `KCODE` segment, in any platform's branch —
+    cold code never holds a call site (memory_design.md § Banked
+    layout)."""
+    assert AUDIT.kernal_free_count() == {}
+
+
+def test_the_kernal_call_macros_are_the_documented_family():
+    """The macros of platform.inc that make a KERNAL call, derived from
+    their bodies: the call macros themselves and whatever expands to
+    one.  A new wrapper joins the family here and in § Gates."""
+    assert AUDIT.kernal_call_macros() == {
+        "KCALL", "KJMP", "KCALL_B0", "KC_THUNK",
+        "IO_STOP_DOWN", "PLAT_SETBNK", "PLAT_COLD_START"}
+
+
+@pytest.mark.parametrize("text,flagged", [
+    ('.segment "KCODE"\n        KCALL GETIN\n', True),
+    ('.segment "CODE"\n        KCALL GETIN\n', False),
+    ('.segment "KCODE"\n.ifdef PLATFORM_M65\n        KJMP PLOT\n.endif\n', True),
+    ('.segment "KCODE"\n@l:     IO_STOP_DOWN\n', True),         # a wrapper, after a label
+    ('.segment "KCODE"\n        jsr io_getc\n', False),          # a call is the harness's half
+    ('.segment "KCODE"\n        rts\n.segment "CODE"\n        PLAT_SETBNK\n', False),
+    ('.segment "KCODE"\n        rts\n.code\n        KCALL GETIN\n', False),
+    ('.segment "KCODE"\n        rts\n        SEG_BORDER\n        KCALL GETIN\n', False),
+    # a file's own macro that wraps a call is a site where it is used
+    ('.macro GETK\n        KCALL GETIN\n.endmacro\n.segment "KCODE"\n        GETK\n', True),
+    ('.macro GETK\n        KCALL GETIN\n.endmacro\n.segment "KCODE"\n        rts\n', False),
+])
+def test_kernal_free_check(tmp_path, text, flagged):
+    (tmp_path / "m.s").write_text(text)
+    assert bool(AUDIT.kernal_free_sites(tmp_path / "m.s")) == flagged
+
+
 def test_no_bare_kernal_call():
     """Every call of a KERNAL jump-table entry is a KCALL / KJMP; a bare
     `jsr` would run the entry with B = CSE_BP on m65.  loader.s, whose

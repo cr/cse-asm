@@ -409,6 +409,99 @@ def kernal_call_count(src=SRC):
             and (s := kernal_call_sites(f, entries))}
 
 
+
+# ── the KERNAL-free check (platform_layer.md § Gates) ───────────────
+# Cold code (KCODE) holds no KERNAL call site: no KERNAL-call macro
+# stands inside the segment, in any platform's branch.  What the cold
+# code *calls* is the harness's half (C64Emu, testing.md).
+
+KERNAL_FREE_SEGMENTS = {"KCODE"}
+_KERNAL_CALL_BASE = {"KCALL", "KJMP", "KCALL_B0", "KC_THUNK"}
+_KERNAL_TARGET = re.compile(r"^(?:jsr|jmp)\s+\(?(\w+)\)?\s*$", re.I)
+
+
+def _statements(text):
+    """(line number, raw line, first word, rest) of each statement,
+    comments and leading labels dropped."""
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = strip_comment(raw)
+        while _LABEL.match(line):
+            line = _LABEL.sub("", line, count=1)
+        line = line.strip()
+        if line and not _EQUATE.match(line):
+            word = line.split(None, 1)[0]
+            yield n, raw, word, line[len(word):].strip()
+
+
+def _makes_kernal_call(word, rest, family, entries):
+    if word.upper() in family:
+        return True
+    m = _KERNAL_TARGET.match(f"{word} {rest}")
+    return bool(m and (m.group(1) in entries or m.group(1).startswith("KERNAL_")))
+
+
+def _macro_family(text, family, entries):
+    """`family` plus the macros `text` defines whose body makes a
+    KERNAL call (a family member, or a bare transfer to a jump-table
+    entry or a KERNAL_* address), to closure."""
+    bodies, name = {}, None
+    for _, _, word, rest in _statements(text):
+        low = word.lower()
+        if low in (".macro", ".mac"):
+            name = rest.split()[0].upper() if rest else None
+            bodies[name] = []
+        elif low in (".endmacro", ".endmac"):
+            name = None
+        elif name:
+            bodies[name].append((word, rest))
+    family = set(family)
+    while True:
+        grown = {n for n, body in bodies.items() if n and n not in family
+                 and any(_makes_kernal_call(w, r, family, entries) for w, r in body)}
+        if not grown:
+            return family
+        family |= grown
+
+
+def kernal_call_macros(src=SRC):
+    """The macros of platform.inc that make a KERNAL call."""
+    return _macro_family((src / "platform.inc").read_text(),
+                         _KERNAL_CALL_BASE, kernal_entries(src))
+
+
+def kernal_free_sites(path, family=None):
+    """[(line number, text)] of a KERNAL-call macro inside a KERNAL-free
+    segment.  The file's own macros that wrap a call count where they
+    are used."""
+    text = path.read_text(errors="replace")
+    entries = kernal_entries()
+    family = _macro_family(text, kernal_call_macros() if family is None else family,
+                           entries)
+    out, seg, in_macro = [], None, False
+    for n, raw, word, rest in _statements(text):
+        low = word.lower()
+        if low in (".macro", ".mac"):
+            in_macro = True
+        elif low in (".endmacro", ".endmac"):
+            in_macro = False
+        elif in_macro:
+            continue
+        elif low == ".segment":
+            seg = rest.strip('"')
+        elif low in _SEG_DIRECTIVES:
+            seg = _SEG_DIRECTIVES[low]
+        elif word.upper() == "SEG_BORDER":
+            seg = "BORDER"
+        elif seg in KERNAL_FREE_SEGMENTS and word.upper() in family:
+            out.append((n, raw.strip()))
+    return out
+
+
+def kernal_free_count(src=SRC):
+    family = kernal_call_macros(src)
+    return {f.name: len(s) for f in sorted(src.glob("*.s"))
+            if (s := kernal_free_sites(f, family))}
+
 def main(argv):
     total = 0
     for f in audited_files():
@@ -432,6 +525,9 @@ def main(argv):
     for name in raw_byte_count():
         for n, text in raw_byte_sites(SRC / name):
             print(f"raw byte: {name}:{n}: {text[:60]}")
+    for name in kernal_free_count():
+        for n, text in kernal_free_sites(SRC / name):
+            print(f"KERNAL call in cold code: {name}:{n}: {text[:60]}")
     return 0
 
 

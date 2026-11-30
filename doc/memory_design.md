@@ -310,6 +310,10 @@ KERNAL routine (`io_getc`, the disk and the screen-mode routines do;
 `io_sync` banks the KERNAL in around its PLOT itself, so `newline` and
 the log row writers are open to cold code); an interrupt meanwhile
 goes through the RAM vector shadows, as for any banked-out window.
+The rule's first half is held statically — the KERNAL-free check
+refuses a KERNAL-call macro inside a `KCODE` segment
+([platform_layer.md § Gates](platform_layer.md#gates)) — and the rest,
+what the cold code calls, at run time by the harness.
 Cold code that outgrows KHIGH fails the link; C64Emu stops a test that
 calls into KCODE with the KERNAL in, or runs the RAM under the KERNAL
 outside KCODE with it out

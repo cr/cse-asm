@@ -794,12 +794,14 @@ additions in `CODE`):
 ld65 places a segment in one area, so the grain of the flow is the
 segment: when an area overflows, a KERNAL-free module moves between
 `CODE` and `XCODE` — legal in that direction for every module without
-a `KCALL` site.  Seven modules have one today (cse_io, disk, screen,
-main, mem, debugger, repl); they are `CODE` by construction.
+a `KCALL` site.  On the C64 three modules have one (cse_io, disk,
+main); on m65 also debugger, mem, repl and screen, and kc_thunks,
+whose bodies are the calls.  They are `CODE` by construction.
 
-**Enforcement.**  One audit beside the platform audits: no `KCALL` /
-`KJMP` expansion and no interrupt entry inside `XCODE` or `KCODE`
-(from the listings, as `dev/macro_cost.py` reads its sites); the
+**Enforcement.**  The KERNAL-free check
+([platform_layer.md § Gates](platform_layer.md#gates)) holds `KCODE`
+since v1.2's W1 — no KERNAL-call macro inside the segment — and takes
+in `XCODE`, and the interrupt entries, with that segment; the
 harness stops a run that reaches V2 code with the KERNAL mapped, as
 C64Emu does for KCODE today.  Each area's bound fails the link.
 

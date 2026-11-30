@@ -2361,6 +2361,16 @@ takes the planned mark off the passage it implements.
   ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)).
   Its use now: "what may move under the KERNAL" becomes a checked
   property, which the size round's hunt for cold code needs.
+  **The check: done 2026-11-30** — the KERNAL-free check in
+  `dev/audit_platform_literals.py` (source level, every `.ifdef`
+  branch; the KERNAL-call macros derived from platform.inc's bodies
+  and pinned to § Gates' list; a file's own wrapper counts where it is
+  used), zero sites, 0 B.  **`XCODE`: open** — the lead recommends it
+  with R3's milestone S proper, when a linker config with separate
+  areas exists (it is wide — six configs, both loaders' sums, the
+  layout tool, five tests, twelve modules — and buys nothing in
+  v1.2); the operator's call.  The interrupt entries join the check
+  with that segment.
 - [x] **W2 (M0). `BORDER` takes in the m65's `STUB`, `FDATA` its
   `HELP`.**  Two segment renames, in the m65 linker configs and the
   two modules.  **Done 2026-11-30**: the configs, mem.s, help_text.s
