@@ -13,7 +13,8 @@
 
 ### mode_parse
 **In:** `asm_ptr` (ZP, pointer to the operand text, PETSCII,
-NUL-terminated), Y = 0 (offset); `_au_no_acc` (BSS, set by the
+NUL-terminated; `expr_ptr`'s alias, so the evaluator reads and
+advances it in place), Y = 0 (offset); `_au_no_acc` (BSS, set by the
 caller); `asm_pass` (asm_err.s) and `asm_pc` for the forward-reference
 rule; KERNAL banked out (it calls `expr_eval_nb`).
 **Out:** X = mode index (0–15 on C64 builds; 0–19 on the m65 build —
@@ -37,7 +38,7 @@ position-pinning witness.
 symbol on pass 0, § Forward-reference handling) — neither returns
 ([asm_err.md](asm_err.md)).
 **Clobbers:** A, X, Y; `asm_opr`, `asm_tmp2` (ZPREL, in a set with
-the digit zones), `_au_far` (m65), `expr_ptr`, `expr_val`, `expr_wide`
+the digit zones), `_au_far` (m65), `expr_val`, `expr_wide`
 and everything `expr_eval_nb` clobbers ([expr.md](expr.md)); on the
 pass-1 shadow path also `sym_name` and what `sym_lookup` / `log_warn`
 clobber.
@@ -70,8 +71,8 @@ mask.
 
 ### Memory
 
-**ZP:** none of its own; it uses `asm_ptr`, `asm_opr`, `asm_tmp2`
-(where `HAS_ZONE_D`), `expr_ptr`, `expr_val`, `expr_wide`, `asm_pc`,
+**ZP:** none of its own; it uses `asm_ptr` (= `expr_ptr`), `asm_opr`,
+`asm_tmp2` (where `HAS_ZONE_D`), `expr_val`, `expr_wide`, `asm_pc`,
 `sym_name` ([zp.md](zp.md)).
 
 **RODATA (2 bytes):** `_str_A` — `"A"`, the `sym_lookup` probe for the

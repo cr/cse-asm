@@ -6,7 +6,7 @@
 ; need.  The linker places this segment at $02 on c64 (c64_cse.cfg.in,
 ; c64_trial.cfg) and at $00 of CSE's base page on m65 (m65_cse.cfg).
 ;
-; c64 total: 126 bytes ($02–$7F), none past the segment's end (7 held
+; c64 total: 126 bytes ($02–$7F), none past the segment's end (9 held
 ; holes, zp.md; see the tail below).
 ; Allocation table and user-ZP rules: doc/modules/zp.md.
 ;
@@ -143,8 +143,13 @@ mn7_h_tmp:                      ; mn7: c3>>2 during fingerprint check
 mn6_h_tmp:      .res 1          ; mn6: c1*8 during hash computation
 
 ; ── addr_mode.s: mode parser I/O ──────────────────────────────────────── $28
+; asm_ptr, the argument pointer, is expr_ptr: the operand's expressions
+; are read through it in place (addr_mode.md § Interface).
         .exportzp asm_ptr, asm_opr
-asm_ptr:        .res 2          ; pointer to argument string
+asm_ptr         = expr_ptr      ; pointer to argument string
+.ifdef PLATFORM_C64
+                .res 2          ; $28-$29 unallocated (was asm_ptr; held so later addresses stay put)
+.endif
 asm_opr:        .res 2          ; output operand bytes (lo, hi)
 
 ; ── main.s: the key being dispatched ─────────────────────────────────── $2C

@@ -47,7 +47,7 @@
         .import sym_lookup              ; for ACC-shadow detection
         .import log_warn                ; emit ";!a shadow" directly on detection
         .import s_a_shadow              ; warning string (strings.s)
-        .importzp expr_ptr, expr_val, expr_wide
+        .importzp expr_val, expr_wide
         .importzp asm_pc                ; for forward-ref dummy value
         .importzp asm_ptr, asm_opr
         .include "cpu_set.inc"          ; MODE_*, the set's HAS_ZONE_D
@@ -222,22 +222,21 @@ _au_commit:
 
 ; ─── _au_read_val ────────────────────────────────────────────────────────────
 ; Parse an operand value via expr_eval_nb from asm_ptr + Y; store the
-; result in asm_opr.
+; result in asm_opr.  asm_ptr is expr_ptr (zp.s): the evaluator reads
+; and advances the argument pointer itself.
 ;
 ; Out:  A = 0 (ZP/narrow) or 1 (ABS/wide), Z from it
 ;       asm_opr[0..1] = little-endian value from expr_val
 ;       asm_ptr past the consumed expression; Y = 0
 ; Error (bad expression): jmp asm_expr_error (pass 0 undefined: dummy value)
 _au_read_val:
-        tya                     ; expr_ptr = asm_ptr + Y (the hot path:
-        clc                     ;   no _au_commit, asm_ptr is set below)
+        tya                     ; asm_ptr += Y: _au_commit inline (the
+        clc                     ;   hot path, no jsr)
         adc asm_ptr
-        sta expr_ptr
-        lda asm_ptr+1
-        adc #0
-        sta expr_ptr+1
-
-        jsr expr_eval_nb
+        sta asm_ptr
+        bcc :+
+        inc asm_ptr+1
+:       jsr expr_eval_nb
 
         ; Check for error (A >= 2)
         cmp #2
@@ -266,13 +265,6 @@ _au_read_val:
         sta asm_opr
         lda expr_val+1
         sta asm_opr+1
-
-        ; Sync expr_ptr → asm_ptr (expr_eval advanced past expression)
-        lda expr_ptr
-        sta asm_ptr
-        lda expr_ptr+1
-        sta asm_ptr+1
-
         ldy #0
         txa                     ; A = 0 (ZP) or 1 (ABS)
         rts
