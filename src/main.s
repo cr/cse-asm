@@ -452,20 +452,17 @@ cse_exit_to_basic:
 .ifdef PLATFORM_C64
         sei
         lda #$00
-        sta CHARSET_LOCK
         sta KEY_REPEAT          ; the KERNAL's 0 (CINT leaves it)
-        KCALL RESTOR
+        sta BASIC_START - 1     ; BASIC's program starts clean
+        KCALL RESTOR            ; before the ZP: an NMI finds the KERNAL's
         BANK_FORCE_OUT          ; COLD_ZP is under the KERNAL
         ldx #$7E
 @rzp:   lda COLD_ZP,x           ; $7F down to $02, then $01 last
         sta CPU_PORT,x
         dex
         bpl @rzp
-        cli
-        lda #0
-        sta BASIC_START - 1
-        KCALL CINT             ; KERNAL CINT
-        jmp (BASIC_WARM)
+        jmp KERNAL_WARM         ; RESTOR, IOINIT, CINT's body (CHARSET_LOCK
+                                ;   0), BASIC's warm start (its cli)
 .endif
 
 ; ── run_line — line_buf through exec_line, then its run ─────

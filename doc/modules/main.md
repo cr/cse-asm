@@ -243,7 +243,7 @@ interrupted), `Q`'s `TestExitToBasic`.
 |---|---|---|---|---|---|
 | `$01` (KERNAL in), `kernal_out = 0` | reset | reset | — | reset | `$01` from `COLD_ZP` |
 | `state = ST_REPL` | reset | reset | — | reset | — |
-| the screen, the prompt row | reset | reset | — | reset | CINT |
+| the screen, the prompt row | reset | reset | — | reset | CINT's body (`$FE66`) |
 | `ed_prompt`, `fk_chain`, `run_user_pending`; m65 `esc_armed`, `expr_reset`, CSE's `SYSFLAGS` bits (`io_cse_keys`) | reset | reset | — | reset | — |
 | the REPL's CPU (`asm_abort`) | reset | reset | — | reset | — |
 | the KERNAL's channels, CSE's files (`disk_abort`) | reset | reset | — | reset | — |
@@ -781,15 +781,21 @@ out, I/O in) keeps its I/O — and RTIs the original frame.
 
 `cse_exit_to_basic` (reached when `main_loop` finds `state =
 ST_STOP`, set by `Q`):
-`sei`; `$0291 = 0` (charset toggle allowed again) and `KEY_REPEAT`
-(`$028A`) = 0 (the KERNAL's power-on default: only the cursor keys,
-INST/DEL and space repeat; CINT does not reset it); KERNAL RESTOR
-(`$FF8A`: the $0314–$0333 vectors back to the KERNAL's — the
-$FFFA/$FFFE RAM shadows keep CSE's addresses but are not seen while
-the KERNAL is mapped); KERNAL out to read `COLD_ZP`; `$02–$7F`
-restored from it, then `$01`; `cli`; `$0800 = 0` (the byte before
-BASIC's program start, so the program link chain is clean); CINT
-(`$FF81`); `jmp ($A002)` (BASIC warm start).
+`sei`; `KEY_REPEAT` (`$028A`) = 0 (the KERNAL's power-on default:
+only the cursor keys, INST/DEL and space repeat; CINT does not reset
+it) and `$0800 = 0` (the byte before BASIC's program start, so the
+program link chain is clean), one `lda #0`; KERNAL RESTOR (`$FF8A`:
+the $0314–$0333 vectors back to the KERNAL's — the $FFFA–$FFFF RAM
+shadows keep CSE's addresses but are not seen while the KERNAL is
+mapped), *before* the zero page: an NMI during the restore finds the
+KERNAL's vector, not CSE's handler on a half-restored page; KERNAL
+out to read `COLD_ZP`; `$02–$7F` restored from it, then `$01`;
+`jmp KERNAL_WARM` (`$FE66`), the KERNAL's own warm start — the one
+RUN/STOP+RESTORE takes: RESTOR again, IOINIT (the CIAs' interrupt
+masks, timers and ports, `$DD00`'s VIC bank, the SID's volume 0, `$01`
+the KERNAL's), CINT's body (the screen; `$0291` = 0, the charset
+toggle allowed again) and `jmp ($A002)` (BASIC's warm start, whose
+`cli` ends the `sei`).  A warm start, not a reset: memory stays.
 
 **On m65:** `cse_exit_to_basic` writes the quit marker, `$51 $AE` at
 `0.1EFD–0.1EFE` (`QUIT_HANDOFF`), then `hyppo_reset`

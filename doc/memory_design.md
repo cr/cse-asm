@@ -175,9 +175,11 @@ early-entry code; there are no separate trampolines.  Mechanism:
 [§ IRQ early-entry bank-out](modules/main.md#irq-early-entry-bank-out).
 
 **Exit obligation.**  `cse_exit_to_basic` puts the machine back as
-BASIC expects it: KERNAL vectors reset by RESTOR, $01–$7F restored
-from the cold-init snapshot, the keyboard bytes `$028A` and `$0291`
-back to the KERNAL's 0, screen reinitialised, BASIC warm start.
+BASIC expects it: KERNAL vectors reset by RESTOR (before the zero
+page), $01–$7F restored from the cold-init snapshot, `$028A` back to
+the KERNAL's 0, then the KERNAL's own warm start (`$FE66`, the
+STOP+RESTORE path: RESTOR, IOINIT — CIAs, ports, SID volume —, CINT's
+body with `$0291` = 0, BASIC warm start).  A warm start, not a reset.
 Sequence: [main.md § Exit path](modules/main.md#exit-path).
 
 ## User Code Contract

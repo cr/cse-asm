@@ -559,7 +559,10 @@ The names and the address arguments: [Files and disks](#files-and-disks).
 `k`, `Q` and a source `l` first warn `;!unsaved` when the source has
 unsaved edits.  Any key other than `y` cancels.
 
-`Q` returns to BASIC on the C64.  On the MEGA65 it resets the
+`Q` returns to BASIC on the C64 through the KERNAL's warm start, the
+one RUN/STOP+RESTORE takes: the screen, the interrupt timers, the I/O
+ports and the SID's volume are reset, your program in memory stays.
+On the MEGA65 it resets the
 machine into BASIC 65, as at power-on: your program in bank 0
 survives, the source text does not.
 

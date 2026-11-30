@@ -65,12 +65,12 @@ SID_VOL         = $D418
 
 ; ── KERNAL jump-table entries only the C64 exit calls ────────────────
 RESTOR          = $FF8A
-CINT            = $FF81
 
 ; ── KERNAL internals called directly ─────────────────────────────────
 KERNAL_IRQ_BODY = $EA31         ; the IRQ body (the early entry's target)
 KERNAL_COLD     = $FCE2         ; cold start (PLAT_COLD_START)
-BASIC_WARM      = $A002         ; BASIC's warm-start vector (jmp (BASIC_WARM))
+KERNAL_WARM     = $FE66         ; warm start, STOP+RESTORE's (`Q`): RESTOR,
+                                ;   IOINIT, CINT's body, jmp ($A002)
 
 ; ── KERNAL cells ─────────────────────────────────────────────────────
 ST              = $90           ; I/O status

@@ -1336,8 +1336,9 @@ class TestExitToBasic:
     """main.md § Exit path: `Q`/y leaves through cse_exit_to_basic —
     KERNAL vectors restored, $01-$7F back from the cold-init snapshot,
     the keyboard bytes $028A/$0291 the KERNAL's 0 again (CSE's $028A =
-    $80 repeats every key), the byte before TXTTAB zeroed, BASIC warm
-    start entered."""
+    $80 repeats every key), the byte before TXTTAB zeroed, then the
+    KERNAL's own warm start ($FE66, STOP+RESTORE's: RESTOR, IOINIT,
+    CINT's body, BASIC's warm start) — a warm start, not a reset."""
 
     def test_q_yes_restores_and_enters_basic(self, session):
         s, e = session, session.e
@@ -1348,23 +1349,27 @@ class TestExitToBasic:
         cold = [e.memory.ram[COLD_ZP + i] for i in range(0x7F)]
         warm = e.memory.rom_basic[2] | (e.memory.rom_basic[3] << 8)
         e.memory[0x0800] = 0x55
+        e.memory[0xD418] = 0x0F             # the SID's volume: IOINIT's 0
         assert e.memory[0x028A] == 0x80
         s.start("Q")
         e.inject_keys(b"Y")
         cpu = e._cpu
+        seen = False
         for _ in range(3_000_000):
             if cpu.pc == warm:
                 break
-            if cpu.pc == 0xFF5E:            # CINT waits for raster line 0;
-                e.memory[0xD012] = 0        # C64Emu's VIC is flat RAM
+            seen = seen or cpu.pc == 0xFE66
             cpu.step()
             e._steps += 1
             if e._pending:
                 e._dispatch_pending()
         assert cpu.pc == warm, f"BASIC warm start not reached (${cpu.pc:04X})"
-        # $02-$7F come back from the snapshot ($01 too, but the KERNAL
-        # init that follows sets its own default $01 afterwards).
+        assert seen, "the KERNAL's warm start $FE66 not entered"
+        # $02-$7F come back from the snapshot ($01 too, but IOINIT sets
+        # its own: the port's outputs, BASIC, KERNAL and I/O in).
         assert [e.memory.ram[0x01 + i] for i in range(1, 0x7F)] == cold[1:]
+        assert e.memory.ram[0x01] & 0x07 == 0x07
+        assert e.memory[0xD418] == 0, "IOINIT ran (the SID's volume 0)"
         assert (e.memory[0x028A], e.memory[0x0291]) == (0, 0)
         assert e.read_word(0x0316) == 0xFE66            # KERNAL BRK
         assert e.read_word(0x0318) == 0xFE47            # KERNAL NMI
