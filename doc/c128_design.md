@@ -444,19 +444,31 @@ C128's bank 9.  The port is what does not follow
 ([TODO § Analysis tasks](TODO.md#analysis-tasks-own-cycles-their-results-are-doc-deltas),
 A3's record):
 
-- **The port is a C64 port, electrically.**  A cartridge ROM is not
-  enabled by its address but by two select lines, and the MEGA65's
-  port controller asserts them as a C64's PLA would: /ROML for
-  `$400.8000–$400.9FFF`, /ROMH for `$400.A000–$400.BFFF` and again
-  for `$400.E000–$400.FFFF` (the same chip, mirrored).  An unbanked
-  cartridge therefore shows 8 K + 8 K, whatever the size of its
-  ROM; `$400.C000–$400.DFFF` selects neither.  The megabyte is flat
-  only as an address range — xmega65 shows a 32 K image flat there,
-  the hardware 16 K of it.
-- **16 K is half the build.**  The m65 build is about 30 K, so in
-  place it would be banked through the cartridge's own register,
-  like a C64 cartridge: `MAP` cannot reach ROM the select lines
-  never enable.
+- **The core decodes the port as a C64 does.**  A cartridge ROM is
+  not enabled by its address but by two select lines, and the
+  MEGA65's port controller asserts them as a C64's PLA would: /ROML
+  for `$400.8000–$400.9FFF`, /ROMH for `$400.A000–$400.BFFF` and
+  again for `$400.E000–$400.FFFF` (the same chip, mirrored).  An
+  unbanked cartridge therefore shows 8 K + 8 K, whatever the size of
+  its ROM; `$400.C000–$400.DFFF` selects neither.  xmega65 shows a
+  32 K image flat there, the hardware 16 K of it.
+
+  **The connector is not the limit.**  The C128 has the same 44 pins
+  and shows 16 K + 16 K through them, because in C128 mode its MMU
+  asserts /ROML for the whole of `$8000–$BFFF` and /ROMH for the whole
+  of `$C000–$FFFF`: the same two lines, wider ranges, 16 K ROMs behind
+  them.  The MEGA65's core could decode megabyte `$40` that way — the
+  wiki draft's CRT type 0 is defined so ("see C128 generic") — and,
+  with sixteen address lines on the port, could present all of
+  `$400.0000–$400.FFFF` to a cartridge that decodes addresses itself.
+  That is a change to the core, not to the board.  (The sources
+  disagree on today's decode — a 2018 developer post has /ROML over
+  `$8000–$BFFF` in the port's window: the core's VHDL is re-read
+  before anything is built on either.)
+- **16 K is half the build.**  The m65 build is about 30 K, so under
+  today's decode it would in place be banked through the cartridge's
+  own register, like a C64 cartridge: `MAP` cannot reach ROM the
+  select lines never enable.
 - **The standard treats the cartridge as a boot source.**  The reset
   path copies 8 K from `$400.8000` to `0.8000` and jumps there with
   only the KERNAL mapped; nothing in it maps the cartridge.
