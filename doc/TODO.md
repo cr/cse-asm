@@ -2585,7 +2585,11 @@ The m65's 4 K take these without a size round.
   filed as an Idea (§ Ideas › Features); A1 and L1 give the
   multi-file workflow without them.
 - The m65 cartridge, the C128 (R3 / R4) and the C64 cartridge (R5):
-  milestones of their own, not features.
+  milestones of their own, not features.  The C128 and the cartridge
+  architecture evolve in the background meanwhile (operator,
+  2026-11-30): their design stands in the specification documents as
+  planned sections ([§ R3](#r3--the-native-c128-build)), and v1.2's
+  internal work aligns to it where it touches the same ground.
 
 ## Next
 
@@ -3776,6 +3780,9 @@ Planned and Ideas › Done — Architecture).
   2026-11-19).  Its scope is *Later release: the m65 cartridge* under
   slice 2's P3 record, its facts A3's record ([§ Analysis
   tasks](#analysis-tasks-own-cycles-their-results-are-doc-deltas)).
+  Its shape, planned: an installer into bank 3 — banked storage, flat
+  execution
+  ([memory_design.md § m65: banked storage, flat execution](memory_design.md#m65-banked-storage-flat-execution)).
 
 ### Shared files with bbbc64
 
@@ -4185,28 +4192,114 @@ at boot.  Two-pass link auto-computes runtime start address.
 Workspace at $0800, ~33 KB free.  Exomizer SFX compression for
 D64 distribution (~38% smaller).
 
-### R3 — Universal C64/C128 binary
+### R3 — The native C128 build
 
-Single PRG runs on both machines.  Machine differences are the
-platform layer's seams ([platform_layer.md § The
-seams](platform_layer.md#the-seams)); the C128 is a reserved third
-column (`PLATFORM_C128`), added as bodies, not a refactor.  A
-per-platform define means a separate build, not a single PRG: the
-analysis picks one.
+A build of its own for the C128 in C128 mode, **in the background**:
+not part of v1.2's feature work, it evolves beside it while the
+internal architecture aligns to it — the segments first (milestone
+S), which every build gains from.  Its design stands, marked planned
+([README.md § Planned sections](README.md#planned-sections)), where
+its contracts will: the memory design in
+[memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode),
+the seams in [platform_layer.md](platform_layer.md)'s c128 paragraphs,
+the build and the segments in
+[build_system.md § The c128 builds](build_system.md#the-c128-builds)
+and [§ Segments by visibility](build_system.md#segments-by-visibility),
+the cartridge forms in
+[memory_design.md § Memory Map — Cartridge](memory_design.md#memory-map--cartridge-crt).
 
-### R4 — 80-column VDC mode (C128 only)
+**Rulings (operator, 2026-11-30).**
 
-Self-contained VDC display driver, same interface as VIC-II routines.
+- **No universal C64/C128 binary**, permanently.  The c128 build is a
+  build of its own, as m65 is; this entry replaces "Universal C64/C128 binary".
+- **No 6502-only c128 build.**  The 8502 is a 6510: the c128 build
+  carries the 6510 CPU set.
+- **M65-shaped.**  CSE has its own base page and its own
+  configurations; the user's machine is captured and restored as bank
+  state, never swapped byte by byte.
+- **40/80 columns is a release feature**, integral to the design from
+  the first line; 40 columns is built first.
+- **CSE breathes the platform's design.**  The C128 gives a program
+  128 K of RAM by design, through the KERNAL's own crossing rules;
+  CSE is to take as little of it as possible — the source text and
+  the persistent state that cannot be avoided — and to put its static
+  code and data where the machine puts a cartridge's.
+
+**Milestones**, in the shape of the m65's P0–P5
+([§ M65 slice 2](#m65-slice-2--the-mega65-platform-r7-platform-layer)),
+each a CDD cycle whose Step 1 takes the planned mark off the passages
+it implements, with its own gate and the c64 and m65 size budgets
+held throughout:
+
+| Milestone | Gate |
+|---|---|
+| **C0 — facts and harness** | `tests/xmega65.py`'s sibling for `x128` (headless, uartmon-less: monitor over a socket), `tests/c128emu/` on `emu_base.py` with the MMU (configurations, common RAM, page pointers), the VDC as a register file, the C128 KERNAL ROMs from VICE; the facts below recorded and replayed; the open rulings closed |
+| **S — the segments** | [build_system.md § Segments by visibility](build_system.md#segments-by-visibility) on the c64 and m65 builds: `XCODE`, `BORDER` for the m65's stub, `FDATA` for its help text, `KBSS` and `IOBSS` as segments; the KERNAL-free audit; the size budgets unchanged |
+| **C1 — the image and the stubs** | `make release PLATFORM=c128` links the image (`src/c128_cse.cfg`: low half, high half, the RAM region); the loader installs the virtual cartridge; the stubs in common RAM; the IRQ handler; `KCALL`; the REPL prompt in 40 columns on the harness, keys through `GETIN` |
+| **C2 — the user's machine** | base page via P0; bank state captured and installed; the two stubs; `FAR_SIZE` 3 and the far routines; `FAR_USER`; `m`, `d`, `.`, `j`, `g`, breakpoints and stepping against a program in bank 0; `i` with two banks |
+| **C3 — display and editor, 40 columns** | the driver seam with the VIC body; the C64's screen behaviour on the harness; the editor with the run-time geometry; the screen save |
+| **C4 — disk** | `PLAT_SETBNK`; `l`, `s`, the directory, `@`; the D71 (`c1541 -format … d71`); `make disk PLATFORM=c128` |
+| **C5 — 80 columns** | the VDC body; `SWAPPER`, `$D030`; the geometry after a mode change; the VDC screen save and stash; 2 MHz while 80 columns; Tier X on `x128`: the walk of README's examples in both modes |
+| **Later** | the ROM installation's auto-start and the `CSE_CRT` build; an EPROM for U36 |
+
+
+Open rulings, to be taken with C0's facts: the user's run-premise
+configuration (`$00` as `RUN` leaves it, or `$0E` as the C64 build
+unmaps BASIC); the stubs' home (a pages-2–3 hole or a page of bank
+0); the KERNAL's `INDFET` for `far_lda` if it returns to the caller;
+the page-0 pointer against the `zp_exchange` fallback.
+
+Cost line (estimate, to be measured by C1): the image ~23 K of 28 K;
+RAM 6 K + source; common RAM ~60 B (ROM) / ~100 B (RAM
+installation); a far byte ~40 cycles (write), ~45 (read under the
+image); a `KCALL` +~30 cycles; a full 40 × 25 redraw ~40 ms at 1 MHz.
+
+**Facts to record (C0)** — on `x128` with VICE's C128 ROMs, into
+`tests/fixtures/golden/c128_*.json` by `dev/capture_c128_*.py`,
+replayed by the C128 harness; each is a **(record)** mark in the
+planned passages:
+
+- The page-0 pointer: the swap of the physical page, the bank bit,
+  the write order of `$D508` / `$D507`, interaction with common RAM.
+- `$FF01–$FF04` loads with A kept; write-through to RAM under every
+  ROM unit, in the selected RAM bank.
+- The interrupt prologue and return path: frame shape, the pushed
+  `$FF00`, the NMI entry's shape; the IRQ source and its acknowledge.
+- `JSRFAR`'s and `INDFET`'s return configuration; the common-RAM
+  routines' addresses and operand bytes.
+- The run premise at a `RUN`-started PRG's `SYS`: SP, `$FF00`, the
+  PCRs' reset values, RCR, `$D030`, P0/P1.
+- Free bytes in pages 2–3.
+- The function-ROM header and the reset scan (for the ROM
+  installation's auto-start).
+- The VDC: a port write's timing against status bit 7; block copy.
+- The keys through `GETIN`; `PFKEY`; `SWAPPER`'s effect on the
+  editor's cells; the blink cell.
+
+### R4 — 80 columns on the C128 (VDC)
+
+Part of R3 (operator, 2026-11-30): 40 / 80 switching is a release
+feature and integral to the display seam from its first line
+([platform_layer.md § Display](platform_layer.md#display), the c128
+paragraph); 40 columns is built first (C3), the VDC body is
+milestone C5.
 
 ### R5 — Cartridge ROM (CRT)
 
-Build target for at least one CRT layout.  Candidates: Ocean Type 1
-(simple banked ROM, wide emulator support) or EasyFlash (2×64 banks,
-writable, real-hardware friendly).  Dual linker configs — one for
-PRG, one for CRT.  Instant boot, no loader needed.  R2 (relocating
-startup) provides the foundation: CODE+RODATA already position-
-independent relative to their link address.  The harness side
-(C64Emu's REU and cartridge emulation) comes with it.
+A C64 cartridge build, **in the background** with R3: the design
+stands, marked planned, in
+[memory_design.md § Memory Map — Cartridge](memory_design.md#memory-map--cartridge-crt)
+(c64: execute in place) and
+[build_system.md § Segments by visibility](build_system.md#segments-by-visibility)
+(the c64 CRT column).  The cartridge must switch itself off in
+software around user code, so the type is of the EasyFlash class
+(`$DE00` bank, `$DE02` GAME / EXROM; 2 × 64 banks, writable,
+real-hardware friendly) — not Ocean, whose lines are wired
+(2026-11-30; before: "Ocean Type 1 or EasyFlash").  Dual linker
+configs — one for PRG, one for CRT.  Instant boot, no loader.  R2
+(relocating startup) provides the foundation: CODE+RODATA already
+position-independent relative to their link address.  The harness
+side (C64Emu's REU and cartridge emulation) comes with it.
 
 ### R6 — Port C to asm (done)
 
@@ -4238,6 +4331,70 @@ later adds the C128 to it.
 ## Ideas
 
 Exploratory, not yet scoped.
+
+### C128-format cartridges on the MEGA65
+
+Recorded 2026-11-30 so that a later round starts from a position,
+not from a search.
+
+**The idea.**  Purely electrical: the MEGA65's core decodes megabyte
+`$40` the way a C128 decodes its external function ROM — /ROML for
+`$400.8000–$400.BFFF`, /ROMH for `$400.C000–$400.FFFF` except the
+two I/O pages `$DE00` / `$DF00` — so that cartridges of the existing
+C128 formats work as MEGA65 cartridges.  Not C128 software: the
+C128's boards and its CRT container, carrying MEGA65 code.
+
+**What it would reuse.**  The boards: a plain function-ROM board (a
+16 K ROM on each select line, no logic) shows 32 K flat, and the
+banked C128 designs whose registers sit in the `$DE00` page (Magic
+Desk 128, GMod2-C128 **(check VICE's list)**) give many flat 16 K
+banks — "a bank per cartridge, or several" without a new connector.
+The file format: VICE's C128 CRT container, which the MEGA65 draft
+already copies with the signature `MEGA65 CARTRIDGE`; the draft's
+CRT type 0 is defined as "see C128 generic".  A C128 function ROM
+leaves GAME and EXROM high, which is the draft's condition for
+staying in the MEGA65 core.  One gain over the C128: only the two
+I/O pages are carved out of the high ROM, not the 4 K the C128's I/O
+block hides.
+
+**What stays MEGA65's.**  `M65` at `$8007` and the 8 K bootstrap the
+ROM copies to `0.8000` ([memory_design.md § m65: banked storage, flat execution](memory_design.md#m65-banked-storage-flat-execution)).
+`CBM` (C128) and `M65` claim the same three bytes: a cartridge
+without logic boots one machine or the other, so CSE's two images
+could share a board design, not an EPROM set.
+
+**Upstream, surveyed 2026-11-30** (wiki, GitHub and the developer
+blog; the MEGA65 Discord, where the developers mostly talk, was not
+searchable):
+
+| Where | State | Content |
+|---|---|---|
+| [Wiki: MEGA65 Style Cartridge (Work in Progress)](https://mega65.atlassian.net/wiki/spaces/MEGA65/pages/36962324/MEGA65+Style+Cartridge+Work+in+Progress) | by Oliver Graf (lydon42), updated 2024-08-05 | cart memory at `$400.xxxx`, the 8 K boot copy, "everything else is up to the cartridge"; CRT types 0 generic (C128-shaped), 1 EasyFlash, 2 Gmod2 |
+| [mega65-rom-public #62](https://github.com/MEGA65/mega65-rom-public/issues/62) | closed 2023-12-03 | the boot protocol; a large cartridge copies itself into RAM |
+| [mega65-core #711](https://github.com/MEGA65/mega65-core/issues/711) | closed 2024-08-09 | detection only; what follows "does not need to go into the Factory Core" |
+| [mega65-core #966](https://github.com/MEGA65/mega65-core/issues/966) | open since 2026-11-05, no reply | Ultimax write cycles; its fuller fix wants cartridges that decode addresses themselves and add RAM — the nearest live thread |
+| [mega65-core #780](https://github.com/MEGA65/mega65-core/issues/780) | closed 2026-09-06 | R7 board change requests: two small port items, no decision, no R7 planned |
+
+No thread proposes a flat, bank-sized cartridge.  The ask, should we
+make it, is one sentence — *decode megabyte `$40` as a C128 decodes
+its external function ROM, as the draft's type 0 already says* — in
+one mega65-core issue that links #966, with two questions beside it:
+what a self-decoding cartridge sees on `$400.0000–$400.7FFF`, and
+the bus speed of a megabyte-`$40` access.
+
+**Before anyone files it.**  Re-read the core's port controller: our
+reading (A3) and a 2018 developer post disagree on today's decode,
+and the size of the change is a guess until then.  The C64 decode
+stays for C64 cartridges and GO64 — this is a second personality,
+not a replacement — and the port logic has needed timing fixes on
+every board revision, so a small diff carries a real test burden.
+
+**Our position (2026-11-30).**  No pressure.  The m65 PRG already
+hides in the system's ROM shadow — bank 3, the user's banks
+untouched — and an installer cartridge needs nothing from the core.
+The argument for the change is the platform's, not CSE's: the
+cheapest possible MEGA65 cartridge would be two EPROMs and no logic.
+CSE would be a ready test case.
 
 ### The machine state across a break (m65, after Phase S)
 

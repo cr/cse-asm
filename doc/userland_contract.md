@@ -489,6 +489,22 @@ hold, bank 1 is cleared.
 The state tiers on m65 are [§ 2 On m65](#on-m65)'s, the vector and
 map hazards [§ 5.4](#54-on-m65)'s.
 
+### On c128: memory regions
+
+> **Planned — not implemented.**  The native C128 build
+> ([TODO § R3](TODO.md#r3--the-native-c128-build)), under development
+> in the background ([README.md § Planned sections](README.md#planned-sections)).
+
+A program under the c128 build has **bank 0 whole**, as `RUN` leaves
+it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
+the ROMs in its all-RAM configurations — and **bank 1 above the
+source text's top**; CSE's state is the ~6 K below the source
+([memory_design.md § RAM (c128)](memory_design.md#ram-c128)).  Its
+machine is state, not convention: `$FF00`, the preconfiguration
+registers, the RAM configuration register, the page pointers and
+`$D030` are captured at every break and installed at every resume
+([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
+
 ## 4. Stack contract
 
 CSE and user code **share** the single 6502 stack page.  There is no

@@ -236,6 +236,34 @@ report.
 
 ---
 
+### Planned sections
+
+A passage may describe a feature that is **not implemented and not
+yet a milestone's work** — the native C128 build and the cartridges
+are the standing case — in the place where its contract will stand,
+so that the architecture around it can align to where it is heading.
+Such a passage is marked, and the mark keeps it out of the delta:
+
+- a **section** opens with the banner `> **Planned — not
+  implemented.**`, naming the feature and its TODO entry;
+- a **paragraph or table row** inside an implemented section carries
+  the tag *(planned)*.
+
+A planned passage is **not a delta**.  A CDD Analysis (Step 2) does
+not compare it with the code, no test is owed for it, and another
+change's Step 5 leaves it alone.  CDD Maintenance checks its links,
+its template conformance, and that the TODO entry it names exists and
+still says what the passage assumes.  A machine fact in it that rests
+on memory carries **(record)** until its source is named
+([platform_layer.md § Platform references](platform_layer.md#platform-references)).
+
+A milestone's Step 1 **removes the mark** from the passages it will
+implement, restating them to contract precision: from then on they
+are specification, and their distance from the code is that
+milestone's delta.  Until then a planned passage may be revised
+freely as the design evolves — it records the current intent, and
+[TODO.md](TODO.md) records the rulings behind it.
+
 ## CDD Maintenance
 
 The CDD Method protects the corpus during active development.  CDD
@@ -1381,7 +1409,7 @@ rename at the cost of a single comparison byte at the consumer.
 | [architecture.md](architecture.md) | Module map, dependency graph, module summaries → `modules/` |
 | [glossary.md](glossary.md) | Shared terminology (instruction, operand, label, ZP, PETSCII, ...) |
 | [project_layout.md](project_layout.md) | Directory structure |
-| [memory_design.md](memory_design.md) | Memory maps (C64 PRG/CRT, m65), ZP layout, stack contract, banking |
+| [memory_design.md](memory_design.md) | Memory maps (C64 PRG, m65; planned: c128, the cartridges), ZP layout, stack contract, banking |
 | [design_cse_as_kernel.md](design_cse_as_kernel.md) | Cross-cutting design: CSE-as-kernel framing, RTI/BRK transitions, vector ownership |
 | [userland_contract.md](userland_contract.md) | What user code may rely on / must preserve: three-tier state contract, kernel-as-terminal, vector/banking hazards |
 | [platform_layer.md](platform_layer.md) | The platform driver layer: the seams between CSE and the machine (KERNAL entries and cells, banking, maps, interrupt frame, screen, keyboard, loader) with each seam's contract per platform (c64, m65, c128) |

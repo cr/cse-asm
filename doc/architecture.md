@@ -26,8 +26,12 @@ Vocabulary distinction (also in [glossary.md](glossary.md)):
 Full design: [design_cse_as_kernel.md](design_cse_as_kernel.md).
 Contract user code may rely on / must preserve:
 [userland_contract.md](userland_contract.md).
-The native C128 build's design — principles, memory design, plan — is
-[c128_design.md](c128_design.md).
+The native C128 build and the cartridges are planned
+([README.md § Planned sections](README.md#planned-sections)): their
+memory design is [memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode)
+and [§ Memory Map — Cartridge](memory_design.md#memory-map--cartridge-crt),
+their seams the c128 paragraphs of [platform_layer.md](platform_layer.md),
+their plan [TODO § R3](TODO.md#r3--the-native-c128-build).
 
 ## Layer Diagram
 

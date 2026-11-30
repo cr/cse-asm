@@ -499,6 +499,9 @@ m65-45gs02 PRG and its D81; `conftest.PROD_DEFS` holds its defines
 beside the C64 sets' and the CMOS mode's, and its test bundles run on
 M65Emu's `MPU45GS02` (its far stores need the 45GS02).
 
+*(planned)* A third platform's build, c128-6510, is
+[§ The c128 builds](#the-c128-builds)'s.
+
 ### The m65 builds
 
 The m65 build is a native MEGA65 program: it runs in MEGA65
@@ -657,6 +660,141 @@ starts xmega65 without `-headless`
 
 **Gates.**  Each region the m65 PRG runs in is bounded by the linker
 as above, and its size is in `BUDGET` ([§ Size gate](#size-gate)).
+
+### The c128 builds
+
+> **Planned — not implemented.**  The native C128 build
+> ([TODO § R3](TODO.md#r3--the-native-c128-build)), under development
+> in the background ([README.md § Planned sections](README.md#planned-sections)).
+
+One build, **c128-6510**: `PLATFORM=c128`, `CPU=6510` — the defines
+`PLATFORM_C128` `CPU_6510` `CPU_CEIL=1`, the CPU set {6502, 6510},
+the classifier `mn7`.  The 8502 is a 6510, so there is no 6502-only
+c128 build, and no universal C64 / C128 binary: the c128 build is a
+build of its own, as m65 is.
+
+Its product is one **image** — a 32 K function-ROM image for bank 9
+([memory_design.md § The image (c128)](memory_design.md#the-image-c128))
+— in two **installations**:
+
+| Installation | Define | Product | Start |
+|---|---|---|---|
+| RAM (the shipping form) | — | a PRG: a BASIC 7 `SYS` stub at `$1C01`, the loader, the image; on a D71 with the examples | the loader copies the image to `1.8000–1.FFFF` |
+| ROM | `CSE_CRT` | the 32 K image for an EPROM (U36 or the port), and its `.CRT` | the KERNAL's reset scan calls the header's cold-start entry |
+
+They differ in two configuration bytes and the bodies of two macros
+([memory_design.md § The virtual cartridge (c128)](memory_design.md#the-virtual-cartridge-c128));
+layout, vectors, handlers and tests are one.
+
+The linker config (`src/c128_cse.cfg`) is fixed, as the m65's: one
+MEMORY area per place — the image's four (`$8000–$BFFF`,
+`$C000–$CFFF`, `$D000–$DFFF` under the I/O, `$E000–$FFF9`) and its
+vectors, CSE's state at the bottom of bank 1, the stubs' home in
+common RAM — each bounded, so an overflow fails the link; no layout
+pass.  Which segment goes where is
+[§ Segments by visibility](#segments-by-visibility).
+
+### Segments by visibility
+
+> **Planned — not implemented.**  The segment set of every build — the c64 and
+> m65 builds restated, the c128 build and the cartridges added
+> ([TODO § R3](TODO.md#r3--the-native-c128-build), milestone S); under
+> development in the background ([README.md § Planned sections](README.md#planned-sections)).
+> Until then the segments are [§ Main build pipeline](#main-build-pipeline)'s
+> and [§ The m65 builds](#the-m65-builds)'.
+
+A segment is named for **what must be true to reach its bytes**, not
+for where a platform puts them.  Four visibility levels, every
+segment in exactly one:
+
+| Level | Reachable | Static (ROM-able) | State (RAM) |
+|---|---|---|---|
+| **V0 border** | from the user's machine and from CSE's | `BORDER` | — |
+| **V1 stable** | while the KERNAL is mapped | `CODE`, `RODATA` | `ZEROPAGE`, `BSS` |
+| **V2 exclusive** | only in CSE's own configuration, the KERNAL out | `XCODE` (hot), `KCODE` (cold), `KDATA` | `KBSS` |
+| **V3 far** | only through a far pointer | `FDATA` | `IOBSS` |
+
+Beside them the install-time segments: `LOADER`, `EXEHDR`, `LOADADDR`
+(a PRG), `CARTHDR` (a cartridge's header and bootstrap), `VECTORS`
+(an image that owns `$FFFA–$FFFF`).
+
+Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65 builds](#the-m65-builds)):
+
+- **`XCODE` is new**: hot code that never runs with the KERNAL
+  mapped — no `KCALL` site, no interrupt entry.  `KCODE` has meant
+  "cold *and* KERNAL-free"; on the C128 most hot code is KERNAL-free
+  too, so the constraint is the class and the frequency a packing
+  preference inside it.
+- **`BORDER` takes in the m65's `STUB`**: one class, the code both
+  machines must see.
+- **`FDATA` generalises the m65's `HELP`**: data no instruction
+  addresses directly.
+- **`KBSS` and `IOBSS` become segments** (today home constants in
+  platform.inc: the symbol table, the name heap, the cold-ZP
+  snapshot, the editor's prompt and undo record; the REPL screen
+  save), so the linker bounds them and `make size` lists them.
+
+**Placement.**  One linker config per build maps the classes to its
+places; a class a build does not constrain shares the area of the
+level above it:
+
+| | c64 PRG | c64 CRT (R5) | c128 RAM installation | c128 ROM | m65 PRG |
+|---|---|---|---|---|---|
+| `BORDER` | RAM below `$A000` | pages 2–3 | common RAM | common RAM | `0.1FA0` |
+| `CODE`, `RODATA` | below `$D000` | cartridge bank 0 | `1.8000–1.BFFF` | low half | CSE's window |
+| `XCODE` | with `CODE` | bank 0 | `1.E000–1.FFF9` | `$E000–$FFF9` | CSE's window |
+| `KCODE`, `KDATA` | under the KERNAL | the cold bank | `1.C000–1.CFFF` | `$C000–$CFFF` | CSE's window |
+| `FDATA` | — | a far bank | `1.D000–1.DFFF`, I/O out | `$D000–$DFFF`, I/O out | the reserve `3.C000` |
+| `VECTORS` | (shadows, written at run time) | — | `1.FFFA` | `$FFFA` | — |
+| `BSS` | below `$D000` | `$C000–$CFFF` | `1.0500+` | the same | CSE's window |
+| `KBSS` | under the KERNAL | the same | with `BSS` | the same | CSE's window |
+| `IOBSS` | under the I/O | the same | with `BSS`; the VDC in 80 columns | the same | the data window |
+
+So the c128 image ([memory_design.md § The image (c128)](memory_design.md#the-image-c128)) flows **around** the I/O hole (`KCODE` and `KDATA`
+below it, `XCODE` above) and **under** it (`FDATA`, through a far
+pointer whose configuration byte has I/O out: `$6B`, on the RAM
+installation `$7F`; CSE's IRQ handler restores the `$FF00` it
+interrupted, so such a read needs no `sei`), and the C64's region
+under the KERNAL is the same V2 class in its C64 place.
+
+**Gates.**  The crossings between levels are the existing macros:
+`KCALL` (V1 → the KERNAL), `CCALL` (V1 → cold V2: the KERNAL out
+around the call on the c64 PRG, a bank switch on a C64 cartridge, a
+plain `jsr` on c128 and m65), `FAR_*` (→ V3), the border's entries
+(V0).  One rule differs by platform: on c128 and m65 V2 code may call
+V1 code that makes KERNAL calls — the switch happens in the stable
+piece and is undone before the return; on the c64 PRG it may not,
+unless the callee banks the KERNAL in around its own call, as
+`io_sync` does.
+
+**Packing** (c128; sizes from the 6502 release's map, the c128
+additions in `CODE`):
+
+| Area | Size | Tenants | Fill |
+|---|---|---|---|
+| `$8000–$BFFF` | 16 384 | `CARTHDR`; `CODE`: cse_io, disk, main, screen, mem, repl, debugger, breakpoints, log, the c128 additions; `RODATA` | ~12 K |
+| `$C000–$CFFF` | 4 096 | `KCODE` 2 995 + `KDATA` 400 (681 with the 6510 set) | 3.4–3.7 K |
+| `$D000–$DFFF` | 4 096 | `FDATA`: the help text (2.2 K) | ~2 K |
+| `$E000–$FFF9` | 8 186 | `XCODE`: asm_src, expr, addr_mode, symtab, dasm, asm_line, mn_classify, opcode_lookup, asm_err, editor, gap_buffer | ~7.1 K |
+
+ld65 places a segment in one area, so the grain of the flow is the
+segment: when an area overflows, a KERNAL-free module moves between
+`CODE` and `XCODE` — legal in that direction for every module without
+a `KCALL` site.  Seven modules have one today (cse_io, disk, screen,
+main, mem, debugger, repl); they are `CODE` by construction.
+
+**Enforcement.**  One audit beside the platform audits: no `KCALL` /
+`KJMP` expansion and no interrupt entry inside `XCODE` or `KCODE`
+(from the listings, as `dev/macro_cost.py` reads its sites); the
+harness stops a run that reaches V2 code with the KERNAL mapped, as
+C64Emu does for KCODE today.  Each area's bound fails the link.
+
+**Cost.**  The c64 and m65 builds place `XCODE` beside `CODE` and
+`KBSS` / `IOBSS` at today's homes: addresses move, sizes do not.  The
+segmentation lands as its own cycle before the c128 build's first
+code ([TODO § R3](TODO.md#r3--the-native-c128-build), milestone S),
+its contracts here and in [memory_design.md](memory_design.md), its
+gate the c64 and m65 size budgets unchanged and the new audit green.
 
 ## Table generation
 
