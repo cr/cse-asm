@@ -497,8 +497,9 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 A program under the c128 build has **bank 0 whole**, as `RUN` leaves
 it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
-the ROMs in its all-RAM configurations — and **bank 1 above the
-source text's top**; CSE's state is the ~6 K below the source
+the ROMs in its all-RAM configurations — and **bank 1 below the
+source text**, which grows down from CSE's floor.  CSE hangs from the
+top of bank 1, and nothing of it but the source lies below `1.8000`
 ([memory_design.md § RAM (c128)](memory_design.md#ram-c128)).  Its
 machine is state, not convention: `$FF00`, the preconfiguration
 registers, the RAM configuration register, the page pointers and

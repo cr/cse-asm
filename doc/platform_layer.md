@@ -322,13 +322,13 @@ port): the port is reached only through the CPU view, with absolute
 addressing, and a far pointer never shows it.
 
 **c128** *(planned).*  The MMU's page-0 pointer (`$D507` / `$D508`)
-is the C128's `B` register: it puts CSE's zero page at `1.0400`
-(`CSE_BP`) while kernel code runs and back at physical page 0 for
+is the C128's `B` register: it puts CSE's zero page at a page of
+CSE's state in bank 1 (`CSE_BP`) while kernel code runs and back at physical page 0 for
 the user and inside every `KCALL` — the transitions switch a pointer,
 not bytes.  `BP_PAGE` = `$00`, `BP_ABS(sym)` = `sym`: every `$00xx`
 CPU address is relocated, absolute mode included.  The user-ZP view
 of `m` and the step engine reads the live page where the pointer's
-swap shows it, `1.0400` **(record: the swap of the physical page, the
+swap shows it, at `CSE_BP`'s page **(record: the swap of the physical page, the
 bank bit, the write order of the two registers, common RAM's part)**.
 The fallback, should the swap prove hostile, is the c64 body:
 `zp_exchange` with CSE's zero page in physical page 0.
@@ -921,8 +921,8 @@ the same way into the directory buffer — the screen at `2.D000`, its
 colour at `HELP_COLOUR` (`2.E000`) (`screen_stash` / `screen_unstash`),
 in the REPL and in the editor alike.
 
-**c128** *(planned).*  40 columns: 1 000 bytes in CSE's state
-(`IOBSS`).  80 columns: the VDC's block copy (register 24 bit 7, 30
+**c128** *(planned).*  40 columns: 1 000 bytes of `IOBSS` — under the
+I/O on the RAM installation, in CSE's state on the ROM one.  80 columns: the VDC's block copy (register 24 bit 7, 30
 the count, 32 / 33 the source) into the VDC's own spare 12 K, the
 help popup's stash likewise — no CPU memory.
 
@@ -958,8 +958,9 @@ and data windows — each written with its bank, `b.aaaa-bbbb`
 ([glossary.md](glossary.md)).
 
 **c128** *(planned).*  Two banks: bank 0 entire, as the user's; bank
-1 from the source's top; CSE's state and, on the RAM installation,
-the image as CSE's rows — `b.aaaa-bbbb`, as on m65.
+1 up to the source text; above it the source, CSE's state and, on
+the RAM installation, the image as CSE's rows — `b.aaaa-bbbb`, as on
+m65.
 
 ### Loader
 
@@ -969,7 +970,7 @@ body per platform: the C64's copy loop; the m65's gate and install
 
 **c128** *(planned).*  The RAM installation's loader: a BASIC 7 `SYS`
 stub at `$1C01`; common RAM raised to 16 K for the copy of the image
-into `1.8000–1.FFFF`, then restored; the stubs installed; entry
+to the top of bank 1, then restored; the stubs installed; entry
 through the cold-start entry.  The ROM installation has no loader.
 
 ## Pending bodies

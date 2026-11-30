@@ -61,6 +61,17 @@ RUNTIME_FLOOR = {
     "c64-6510": (ROOT / "build/release/6510/cse.map", 0x8D00),
 }
 
+# No floor is ever lowered below this line: below $8000 the C64 holds
+# only the user's program, the source text and its structures
+# (memory_design.md § Design Principles, 1).
+RUNTIME_FLOOR_MIN = 0x8000
+
+
+def test_no_floor_below_the_line():
+    for build, (_, floor) in RUNTIME_FLOOR.items():
+        assert floor >= RUNTIME_FLOOR_MIN, (
+            f"{build}: floor ${floor:04X} is below ${RUNTIME_FLOOR_MIN:04X}")
+
 
 def _code_run(map_path):
     """The runtime's start: BORDER's run address (its first segment,

@@ -1053,7 +1053,9 @@ whole map, your source text and CSE included.
 | KERNAL ROM | `$e000`–`$ffff` | and, in the RAM behind it, CSE's symbol table, tables and seldom-used code |
 
 CSE banks the BASIC ROM out, so the workspace runs unbroken from
-`$0800` up to the source text.
+`$0800` up to the source text.  CSE itself never reaches below
+`$8000`: your program and its source share at least `$0800`–`$7fff`,
+30 K, in every version.
 
 ### The MEGA65's memory
 

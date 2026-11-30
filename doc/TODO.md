@@ -2315,6 +2315,19 @@ features, or an m65-only landing.  The assembler items are disk-code
 heavy (hundreds of bytes each) and will not fit the C64 without the
 round.
 
+**The C64's bound (operator, 2026-11-30).**  The hard limit is not
+the block budget but the line at `$8000`
+([memory_design.md § Design Principles](memory_design.md#design-principles), 1):
+the runtime start is `$8D00` today, so the resident code has 13 pages
+and the slack — 3 438 B on the 6510 build — before CSE would reach
+below it, and that reserve is paid from consciously.  The C64 is a
+small machine that gains from a sensibly reduced feature set: **not
+every v1.2 feature lands there**, and each is weighed for the C64 by
+its cost against its use before its cycle opens.  The size round
+below stays the first move — it is discipline, not a gate.  (The RAM
+under the I/O beyond the screen save, `$D3E8–$DFFF`, is the user's by
+the README's promise: no reserve of CSE's.)
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -4224,6 +4237,11 @@ the cartridge forms in
   CSE is to take as little of it as possible — the source text and
   the persistent state that cannot be avoided — and to put its static
   code and data where the machine puts a cartridge's.
+- **Top-down, and the line at `$8000`** (same day).  CSE hangs from
+  the top of bank 1 and grows downward, the source growing down from
+  its floor, as on the C64; nothing of CSE's but the source lies
+  below `1.8000`.  The RAM installation is therefore a packed link
+  with a floating floor, not the image at the ROM's addresses.
 
 **Milestones**, in the shape of the m65's P0–P5
 ([§ M65 slice 2](#m65-slice-2--the-mega65-platform-r7-platform-layer)),

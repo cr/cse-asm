@@ -21,8 +21,15 @@ they state where the native C128 build and the cartridges are heading.
 ## Design Principles
 
 1. **CSE stays out of the developer's way.** The developer's mental
-   model: "my program lives at `workstart` and up."  CSE code lives
-   above the workspace.
+   model: "my program lives at `workstart` and up."  CSE hangs from
+   the top of its memory and grows downward; everything below it is
+   the developer's.  On the C64 the line is **`$8000`** (operator,
+   2026-11-30): nothing of CSE's but the source text and its
+   structures — the gap buffer, the clipboard — lies below it, in any
+   version.  *Your program and its source share `$0800–$7FFF`*, 30 K,
+   whatever CSE grows to; the room between the line and today's
+   runtime start is CSE's reserve, spent feature by feature
+   ([build_system.md § Size gate](build_system.md#size-gate)).
 
 2. **ROM-ready architecture.** Code and RODATA are separable from
    mutable state.  No self-modifying code.  Constants in RODATA,
@@ -218,7 +225,8 @@ $00–$7F is the user's: CSE swaps it out and in at every transition
 top of main RAM below $D000.  The start address is fixed at link
 time by the build ([build_system.md § Main build pipeline
 pipeline](build_system.md#main-build-pipeline)), so it moves as the
-code grows or shrinks; the workspace takes everything below it.
+code grows or shrinks; the workspace takes everything below it.  It
+never goes below `$8000` ([§ Design Principles](#design-principles), 1).
 `make size` prints the start, the segment sizes and the slack for a
 build, and the `i` command shows the workspace at run time.
 
@@ -552,8 +560,8 @@ CSE's c128 image is an external function ROM for bank 9
 ([§ The image (c128)](#the-image-c128)): flat, both halves visible at
 once, no bank register.  The ROM installation is that image in an
 EPROM, in U36 or on the port, started by the KERNAL's reset scan; the
-shipping build loads the same image into RAM 1
-([§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
+shipping build links the same source for RAM 1, packed against its
+top ([§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
 
 ### m65: banked storage, flat execution
 
@@ -912,12 +920,17 @@ numbers** — its entries are
 1. **CSE is a cartridge.**  Its code and static data form one 32 K
    function-ROM image for bank 9 (external ROM in both halves over
    RAM 1), whether burnt into an EPROM or — the shipping form, since
-   no cartridges will be made — loaded into the same addresses of
-   RAM 1 (the *virtual cartridge*, [§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
+   no cartridges will be made — loaded into RAM 1, packed against its
+   top (the *virtual cartridge*, [§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
    The image is flat: no bank register, both halves visible at once.
 2. **The user gets bank 0 whole**, as `RUN` leaves it, and bank 1
-   above CSE's state and source text.  CSE's RAM is the state that
-   cannot be static (~6 K) and the source.  Nothing of CSE's is hidden
+   below CSE.  CSE hangs from the top of bank 1 and grows downward,
+   as on the C64 ([§ Design Principles](#design-principles), 1): the
+   source text grows down from its floor, everything below is the
+   user's, and nothing of CSE's but the source lies below `1.8000` —
+   *bank 0 is your program's, bank 1 below `$8000` your source's*.
+   CSE's RAM is the state that cannot be static (~6 K), the source,
+   and on the RAM installation the image.  Nothing of CSE's is hidden
    under the KERNAL; nothing of the user's is swapped.
 3. **While CSE runs, CSE is the system.**  Its configuration maps no
    KERNAL; the vectors are its own; its IRQ handler calls the
@@ -944,9 +957,11 @@ numbers** — its entries are
    run-time cells the m65 build already has.  40 columns is the first
    body, 80 the second, the seam is designed for both from the start.
 7. **One image, two installations.**  The ROM and the RAM
-   installation differ in two configuration bytes and the bodies of
-   two macros; everything else — layout, vectors, handlers, far
-   access, stubs — is one tested behaviour.
+   installation differ in two configuration bytes, the bodies of two
+   macros, and where the link puts what the ROM's geometry does not
+   bind (the RAM installation packs it down from the top, so that
+   unused RAM is the user's); vectors, handlers, far access and stubs
+   are one tested behaviour.
 
 ### Configurations (c128)
 
@@ -983,7 +998,10 @@ room in every area ([build_system.md § Segments by visibility](build_system.md#
 The placement rule: a `$C000–$FFFF` switch (`$6A` ↔ `$0A`) only in
 the low half; a RAM-bank or I/O switch anywhere.  The build enforces
 it the way `test_platform_audit.py` enforces the base-page rule:
-every `KCALL` site and the IRQ handler link into the low half.
+every `KCALL` site and the IRQ handler link into the low half.  This
+is the ROM installation's layout; the RAM installation keeps the
+areas above `$C000` and packs the rest
+([§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
 
 ### RAM (c128)
 
@@ -995,37 +1013,60 @@ every `KCALL` site and the IRQ handler link into the low half.
       0.1C00–0.FEFF  the user's program (workstart = $1C00, BASIC 7's text start)
       0.FF05–0.FFFF  RAM beneath the KERNAL, the user's in an all-RAM configuration
 
-    Bank 1 — CSE's state, then the source, then the user's
-      1.0400–1.04FF  CSE's base page (the page-0 pointer → here while kernel code runs;
-                     physical page 0 shows here: the live user ZP for the user-ZP view)
-      1.0500–1.1BFF  BSS, the breakpoint table, the symbol table (1 536), the name heap (2 304),
-                     the 40-column screen save (1 000)                                 ≈ 5.7 K
-      1.1C00–        the source text ↑, the clipboard; workend-like bound = the user's start
-      …–1.FFFF       the user's (1.8000–1.FFFF under the image while CSE runs)
+    Bank 1, the RAM installation — the user's, the source, then CSE hanging from the top
+      1.0400–        the user's
+      …–floor        the source text ↓ (grows down from CSE's floor), the clipboard below it
+      floor–1.BFFF   CSE's state (the base page, BSS, the breakpoint table, the symbol table
+                     1 536, the name heap 2 304: ≈ 4.8 K), then the code not bound above $C000
+      1.C000–1.CFFF  KCODE, KDATA
+      1.D000–1.DFFF  under the I/O: FDATA (the help text) and the 40-column screen save
+      1.E000–1.FFF9  XCODE; 1.FFFA–1.FFFF the vectors
 
-~6 K fixed plus the source.  Gone from the C64's RAM budget: the
-code (20 K), KDATA and KCODE (ROM), the cold-ZP snapshot (CSE never
-writes physical page 0, so nothing is restored at exit), and in
-80 columns the screen save, which the VDC's block copy moves into the
-VDC's own spare 12 K.  `i` shows two banks: bank 0 entire, bank 1
-from the source's top.
+    Bank 1, the ROM installation — the image is not RAM
+      1.0400–        the user's
+      …–floor        the source text ↓, the clipboard below it
+      floor–1.7FFF   CSE's state, hanging from the highest RAM the image leaves in view (≈ 5.8 K)
+      1.8000–1.FFFF  the user's (the RAM beneath the image)
+
+CSE hangs from the top and grows down; everything below its floor is
+the user's and the source's.  The floor is page-aligned and computed
+by the layout pass, as the C64's runtime start is, and **never below
+`1.8000`**: the C64's line, for the same story.  On the estimates of
+[§ The image (c128)](#the-image-c128) the RAM installation's floor is
+about `1.8300` — some 32.5 K below it, and about three pages of
+reserve above the line, paid from as consciously as the C64's 13.
+The help text costs none of it: it lies in the I/O hole, which no
+code can use.  The ROM installation's floor is about `1.6900`.
+
+CSE's base page is a page of its state (`CSE_BP`: the page-0 pointer
+→ there while kernel code runs; physical page 0 shows there — the
+live user ZP for the user-ZP view).  Gone from the C64's RAM budget:
+the cold-ZP snapshot (CSE never writes physical page 0, so nothing is
+restored at exit) and, in 80 columns, the screen save, which the
+VDC's block copy moves into the VDC's own spare 12 K; on the ROM
+installation also the code (20 K), KDATA and KCODE.  `i` shows two
+banks: bank 0 entire, bank 1 up to the source text.
 
 ### The virtual cartridge (c128)
 
-The shipped build loads the identical image into `1.8000–1.FFFF` and
-runs under `$7E`.  Same addresses, same vectors (`1.FFFA–1.FFFF` are
-the image's), same IRQ posture, same `far_lda`, same stubs.  What
-differs, because RAM 1 vanishes where ROM would not:
+The shipped build is a second link of the same source.  What the
+ROM's geometry binds stays where it is — the areas above `$C000`, the
+vectors at `1.FFFA–1.FFFF` — and the rest is packed down below
+`$C000` with CSE's state under it, to a floor the layout pass
+computes.  It runs under `$7E`.  Same vectors, same IRQ posture, same
+`far_lda`, same stubs.  What differs, because RAM 1 vanishes where
+ROM would not, and because RAM CSE does not use is the user's:
 
 | | ROM (`$6A`) | RAM (`$7E`) |
 |---|---|---|
 | `KCALL` body | inline in the low half: `$0A` around the call | a ~16-byte common-RAM trampoline: the low half is RAM 1, gone under `$0A` |
 | `far_sta` to bank 0 | a ROM routine (RAM bank switched from ROM; writes pass through under the image **(record)**) | in common RAM beside `far_lda` |
-| Cost to the user | 6 K + source of bank 1 | the top 32 K of bank 1 as well |
+| Layout | the image at the ROM's addresses; the state hanging from `1.7FFF` | packed down from `1.FFFF`: a floating floor, never below `1.8000` |
+| Cost to the user | ≈ 5.8 K of bank 1 | ≈ 31 K at the top of bank 1 (estimate) |
 
-Two `.ifdef` bodies in platform.inc (`CSE_CRT`), one layout, one
-link script, one set of tests.  An EPROM in U36 or on the port turns
-the shipping build into the end state by two configuration bytes.
+Two `.ifdef` bodies in platform.inc (`CSE_CRT`), two linker configs
+from one source, one set of tests.  An EPROM in U36 or on the port
+turns the shipping build into the end state.
 
 ## Loader Module (loader.s)
 

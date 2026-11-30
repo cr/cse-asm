@@ -679,19 +679,25 @@ Its product is one **image** — a 32 K function-ROM image for bank 9
 
 | Installation | Define | Product | Start |
 |---|---|---|---|
-| RAM (the shipping form) | — | a PRG: a BASIC 7 `SYS` stub at `$1C01`, the loader, the image; on a D71 with the examples | the loader copies the image to `1.8000–1.FFFF` |
+| RAM (the shipping form) | — | a PRG: a BASIC 7 `SYS` stub at `$1C01`, the loader, the image; on a D71 with the examples | the loader copies the image to the top of bank 1 |
 | ROM | `CSE_CRT` | the 32 K image for an EPROM (U36 or the port), and its `.CRT` | the KERNAL's reset scan calls the header's cold-start entry |
 
 They differ in two configuration bytes and the bodies of two macros
 ([memory_design.md § The virtual cartridge (c128)](memory_design.md#the-virtual-cartridge-c128));
 layout, vectors, handlers and tests are one.
 
-The linker config (`src/c128_cse.cfg`) is fixed, as the m65's: one
-MEMORY area per place — the image's four (`$8000–$BFFF`,
-`$C000–$CFFF`, `$D000–$DFFF` under the I/O, `$E000–$FFF9`) and its
-vectors, CSE's state at the bottom of bank 1, the stubs' home in
-common RAM — each bounded, so an overflow fails the link; no layout
-pass.  Which segment goes where is
+Two linker configs from one source.  The ROM installation's is
+fixed, as the m65's: one MEMORY area per place — the image's four
+(`$8000–$BFFF`, `$C000–$CFFF`, `$D000–$DFFF` under the I/O,
+`$E000–$FFF9`) and its vectors, CSE's state hanging from `1.7FFF`,
+the stubs' home in common RAM — each bounded, so an overflow fails
+the link.  The RAM installation's keeps the areas above `$C000` and
+has a **layout pass**, the C64's (`compute_layout.py`): what the ROM
+does not bind is packed down below `$C000` with the state under it,
+and the pass computes the floor, page-aligned.  A floor gate holds it
+at or above `1.8000`, as the C64's
+([§ Size gate](#size-gate); [memory_design.md § RAM (c128)](memory_design.md#ram-c128)).
+Which segment goes where is
 [§ Segments by visibility](#segments-by-visibility).
 
 ### Segments by visibility
@@ -741,14 +747,14 @@ level above it:
 | | c64 PRG | c64 CRT (R5) | c128 RAM installation | c128 ROM | m65 PRG |
 |---|---|---|---|---|---|
 | `BORDER` | RAM below `$A000` | pages 2–3 | common RAM | common RAM | `0.1FA0` |
-| `CODE`, `RODATA` | below `$D000` | cartridge bank 0 | `1.8000–1.BFFF` | low half | CSE's window |
+| `CODE`, `RODATA` | below `$D000` | cartridge bank 0 | packed below `1.C000` | low half | CSE's window |
 | `XCODE` | with `CODE` | bank 0 | `1.E000–1.FFF9` | `$E000–$FFF9` | CSE's window |
 | `KCODE`, `KDATA` | under the KERNAL | the cold bank | `1.C000–1.CFFF` | `$C000–$CFFF` | CSE's window |
 | `FDATA` | — | a far bank | `1.D000–1.DFFF`, I/O out | `$D000–$DFFF`, I/O out | the reserve `3.C000` |
 | `VECTORS` | (shadows, written at run time) | — | `1.FFFA` | `$FFFA` | — |
-| `BSS` | below `$D000` | `$C000–$CFFF` | `1.0500+` | the same | CSE's window |
+| `BSS` | below `$D000` | `$C000–$CFFF` | below `CODE`, down to the floor | down from `1.7FFF` | CSE's window |
 | `KBSS` | under the KERNAL | the same | with `BSS` | the same | CSE's window |
-| `IOBSS` | under the I/O | the same | with `BSS`; the VDC in 80 columns | the same | the data window |
+| `IOBSS` | under the I/O | the same | under the I/O; the VDC in 80 columns | with `BSS`; the VDC in 80 columns | the data window |
 
 So the c128 image ([memory_design.md § The image (c128)](memory_design.md#the-image-c128)) flows **around** the I/O hole (`KCODE` and `KDATA`
 below it, `XCODE` above) and **under** it (`FDATA`, through a far
@@ -895,7 +901,12 @@ blocks:
   d673728).  It is a ratchet too: a
   won page raises the floor at the round's close, as *Shrink*;
   lowering it is a decision of its own, in a commit of its own, as a
-  budget raise is.
+  budget raise is — and never below `RUNTIME_FLOOR_MIN`, `$8000`: the
+  line below which only the source and its structures lie
+  ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
+  The pages between the floor and that line are the C64's whole
+  reserve (13, with the floor at `$8D00`); a feature that lowers the
+  floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %
   or 64 B was a Scope Creep round before the commit
