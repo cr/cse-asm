@@ -976,8 +976,8 @@ Commands that change state the user may want to keep ask first, after
 showing why:
 
 1. **Warning rows** via `warn_if_unsaved` (`;!unsaved` when
-   `ed_dirty` ≠ 0) and/or `warn_if_debug` (`;!debug` when
-   `dbg_reason` ≠ 0), at LOG_WARN.  Both are no-ops otherwise.
+   `ed_dirty` ≠ 0; a no-op otherwise) and/or `warn_if_debug`
+   (`;!debug`, run only in a resumable session), at LOG_WARN.
 2. **The prompt** via `query_user(A/X = stem)`, which prints
    `;!<stem>? y/n` at LOG_WARN, clears the rest of its row (the row
    may hold an older line: RETURN on a recalled row) and waits for a
@@ -1025,6 +1025,14 @@ string is just the verb stem (`"del src"`, `"quit"`, `"init"`,
 
 **`warn_if_unsaved`** / **`warn_if_debug`** — see above; tail-call
 `log_warn`.
+
+**The end-debug gate** — one copy, in `cmd_jmp`: the session check
+(`dbg_reason` ≥ `DBG_BRK`), `warn_if_debug`, then at its entry
+`debug_ask` the `query_user` (A/X = the stem), `warm_cont` := 1 and
+`cse_end_debug` on yes, `cur_unstash` + `nl_clear` on no.  `a` makes
+its own session check and `warn_if_debug`, stashes the current
+address (`cur_stash`: the cancel's `cur_unstash` then changes
+nothing) and enters `debug_ask` with `"asm"`.
 
 **The shared message tails** — each a `jmp` (or a `jsr`) target that
 prints one whole row: `_syntax_err` (`;?syntax`), `_range_err`

@@ -1353,17 +1353,15 @@ warn_if_unsaved:
 @done:  rts
 
 ; ───────────────────────────────────────────────────────────
-; warn_if_debug — emit ";!debug" at LOG_WARN when a debug session
-; is active.  No-op when dbg_reason == 0.
+; warn_if_debug — emit ";!debug" at LOG_WARN.  Its callers (the
+; `j` / `g` / `a` gate, cmd_jmp) run it only when a resumable session
+; is active (dbg_reason ≥ DBG_BRK).
 ;   Clobbers A, X, Y.
 ; ───────────────────────────────────────────────────────────
 warn_if_debug:
-        lda dbg_reason
-        beq @done
         lda #<str_debug
         ldx #>str_debug
         jmp log_warn            ; tail-call
-@done:  rts
 
 ; ───────────────────────────────────────────────────────────
 ; skip_sp_ptr1 — skip spaces at (rp_ptr), advancing rp_ptr
@@ -3676,16 +3674,21 @@ hygiene_after_userland:
 ; On cancel: nl_clear and return to repl.  On DBG_NONE / DBG_RTS
 ; the gate is transparent — j/g proceed immediately.
 ;
+; debug_ask — the gate's question, shared by `a` (exec_line): In A/X =
+; the command's stem, ";!debug" already printed, cur_save stashed (the
+; cancel's cur_unstash then changes nothing).
+;
 ; Per debugger.md § dbg_reason × command matrix.
 ; ═══════════════════════════════════════════════════════════
 .proc cmd_jmp
         lda dbg_reason
         cmp #DBG_BRK
-        bcc @run                ; DBG_NONE / DBG_RTS — no gate
+        bcc run                 ; DBG_NONE / DBG_RTS — no gate
         ; Active resumable session — warn + ask + end-debug-replay.
         jsr warn_if_debug
         lda #<str_go
         ldx #>str_go
+debug_ask:
         jsr query_user
         bcc @cancel
         lda #1
@@ -3694,7 +3697,7 @@ hygiene_after_userland:
 @cancel:
         jsr cur_unstash         ; nothing changes (repl.md § `j`)
         jmp nl_clear
-@run:
+run:
 .ifdef PLATFORM_M65
         jsr start_bank          ; run_bank: a flat address's, or 0
         bcc :+
@@ -5559,15 +5562,10 @@ cmd_info_full:                  ; `i`: C=0, the full map
         cmp #DBG_BRK
         bcc @a_run
         jsr warn_if_debug
+        jsr cur_stash           ; cmd_jmp's cancel restores it: no change
         lda #<str_asm
         ldx #>str_asm
-        jsr query_user
-        bcc @a_cancel
-        lda #1
-        sta warm_cont           ; replay line_buf after end-debug
-        jmp cse_end_debug
-@a_cancel:
-        jmp nl_clear
+        jmp cmd_jmp::debug_ask  ; `j`'s gate: y ends the session, replays
 @a_run:
         lda #<str_asm_ing
         ldx #>str_asm_ing

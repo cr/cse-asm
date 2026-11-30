@@ -1310,6 +1310,17 @@ class TestQueryUserOutcomes:
         s.keys(b"Y")
         assert s.v("dbg_reason") == DBG_NONE and "; asm..." in s.screen()
 
+    def test_a_gate_cancel_changes_nothing(self, session):
+        s = session
+        _insert_source(s, "MAIN RTS\r")
+        _brk_session(s)
+        cur = s.w("cur_addr")
+        s.start("a")
+        s.keys(b"N")
+        assert ";!debug" in s.screen() and "asm? y/n" in s.screen()
+        assert s.v("dbg_reason") == DBG_BRK and s.w("cur_addr") == cur
+        assert "; asm..." not in s.screen()
+
     def test_l_gate_cancel_keeps_source(self, session):
         s = session
         _insert_source(s, "MAIN RTS\r")
