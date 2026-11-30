@@ -284,7 +284,7 @@ def stack_top_count(src=SRC):
 
 # ── the raw-byte audit (platform_layer.md § Raw-byte instructions) ──
 
-_EXEC_SEGMENTS = {None, "CODE", "LOADER", "STUB"}
+_EXEC_SEGMENTS = {None, "CODE", "LOADER", "BORDER"}   # BORDER: the m65's resident stub
 _SEG_DIRECTIVES = {".code": "CODE", ".rodata": "RODATA", ".data": "DATA",
                    ".bss": "BSS", ".zeropage": "ZEROPAGE"}
 _DATA = {".byte", ".byt", ".word", ".addr", ".dbyt", ".dword", ".faraddr",

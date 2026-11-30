@@ -7,7 +7,7 @@
 ; cursor keys scroll it, HELP / ESC / RUN/STOP close it and the screen
 ; is as it was.  m65 only (the Makefile builds it for PLATFORM=m65).
 ;
-; The text is the HELP segment, in the reserve 3.C000 (the CSE map shows
+; The text is the FDATA segment, in the reserve 3.C000 (the CSE map shows
 ; the interface ROM there), read through a far pointer (help.md § Where
 ; it lives); the code and the window's labels are CSE's window's.
 

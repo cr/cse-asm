@@ -538,11 +538,19 @@ link instead of overwriting the neighbour:
 |---|---|---|---|---|
 | `LOADADDR`, `EXEHDR` | `$1FFF` (the load address), `$2001` | bank 0, the PRG image | — | the file |
 | `LOADER` | `$200D` | bank 0, the PRG image (discarded) | — | the file |
-| `STUB` | `$1FA0` | `0.1FA0` | `$0060` (to `0.1FFF`) | the file, copied by the loader |
+| `BORDER` | `$1FA0` | `0.1FA0`: the resident stub (the memory area `STUB`) | `$0060` (to `0.1FFF`) | the file, copied by the loader |
 | `ZEROPAGE` | `$00` (base-page offsets) | CSE's base page `0.1F00` (`B = $1F`) | `$00A0`, below the resident stub (`0.1FA0`) | cleared by the loader |
 | `CODE`, `RODATA`, `KDATA`, `KCODE` | `$2000`, in that order | `3.2000` | with `BSS`: `$7F00` (CSE's window `CSEWIN`, to `SYM_TABLE`) | the file, DMA'd by the loader as one block |
 | `BSS` | after `KCODE` | CSE's window | (the same area) | cleared by the loader |
-| `HELP` | `$C000` (a far pointer's offset) | the reserve `3.C000` | `$1000` (`RESERVE`) | the file, DMA'd by the loader |
+| `FDATA` | `$C000` (a far pointer's offset) | the reserve `3.C000` | `$1000` (`RESERVE`) | the file, DMA'd by the loader |
+
+`BORDER` and `FDATA` are named for what reaches them
+([§ Segments by visibility](#segments-by-visibility)): `BORDER` is the
+code both the program's machine and CSE's must see — on m65 the
+resident stub, and nothing else: the border's *logic*, which
+`SEG_BORDER` marks in the sources, is `CODE` on m65, since the stub
+has mapped CSE's window by the time it runs — and `FDATA` is data
+reached only through a far pointer.
 
 CSE's window spans both halves of the CSE map — the code window
 `$2000–$7FFF` and the data window `$8000–$BFFF` show bank 3 with one
@@ -552,7 +560,7 @@ placement per window.  `KCODE` marks cold code — code that could live
 somewhere harder to reach (glossary); m65 has room for it in the open,
 so it follows KDATA in CSE's window and its callers `jsr` it directly.
 The m65 test bundles' config (`dev/m65_test.cfg`) has the segment
-too.  The help popup's text (`HELP`, [help.md](modules/help.md)) lives
+too.  The help popup's text (`FDATA`, [help.md](modules/help.md)) lives
 in the reserve `3.C000`, which the CSE map does not show (`$C000` is
 the interface ROM): read through a far pointer, it takes no room in
 CSE's window.
@@ -731,9 +739,9 @@ Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65
   "cold *and* KERNAL-free"; on the C128 most hot code is KERNAL-free
   too, so the constraint is the class and the frequency a packing
   preference inside it.
-- **`BORDER` takes in the m65's `STUB`**: one class, the code both
-  machines must see.
-- **`FDATA` generalises the m65's `HELP`**: data no instruction
+- **`BORDER` and `FDATA` are in place on m65** (v1.2's W2:
+  [§ The m65 builds](#the-m65-builds)) — the resident stub, the code
+  both machines must see, and the help text, data no instruction
   addresses directly.
 - **`KBSS` and `IOBSS` become segments** (today home constants in
   platform.inc: the symbol table, the name heap, the cold-ZP

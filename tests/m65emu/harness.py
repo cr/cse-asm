@@ -238,7 +238,7 @@ class M65Emu(EmuBase):
         EmuBase's load_prg(), which M65Emu shares with C64Emu, copies
         segments within bank 0: the stub
         at STUB_BASE, CSE's base page cleared but for the stub's cold
-        target (_main), CODE + RODATA + KDATA + KCODE and HELP (to 3.C000) in bank 3, the quit marker cleared, BSS cleared,
+        target (_main), CODE + RODATA + KDATA + KCODE and FDATA (to 3.C000) in bank 3, the quit marker cleared, BSS cleared,
         banks 2-3 writable, SP at STACK_TOP, interrupts off, the CSE map
         and B = CSE_BP with A X Y Z as the stub's cold entry leaves them
         (A and X its dispatch index 4, pushed and pulled: the byte stays at
@@ -247,9 +247,9 @@ class M65Emu(EmuBase):
         Return the load address."""
         load_addr = self.place_prg(prg_path, map_path)
         mem, cpu, s = self._mem, self._cpu, self.sym
-        stub = s("__STUB_RUN__")
-        self._ram[stub:stub + s("__STUB_SIZE__")] = \
-            self._ram[s("__STUB_LOAD__"):s("__STUB_LOAD__") + s("__STUB_SIZE__")]
+        stub = s("__BORDER_RUN__")
+        self._ram[stub:stub + s("__BORDER_SIZE__")] = \
+            self._ram[s("__BORDER_LOAD__"):s("__BORDER_LOAD__") + s("__BORDER_SIZE__")]
         self._ram[CSE_BP << 8:(CSE_BP << 8) + BP_CLEARED] = bytes(BP_CLEARED)
         self._ram[0x1EFD] = 0                       # the quit marker (QUIT_HANDOFF) cleared
         self.write_word(CSE_BP << 8 | s("stub_cold_target"), s("_main"))
@@ -258,7 +258,7 @@ class M65Emu(EmuBase):
                 (s("__CODE_LOAD__"), s("__CODE_RUN__"),
                  s("__CODE_SIZE__") + s("__RODATA_SIZE__") + s("__KDATA_SIZE__")
                  + s("__KCODE_SIZE__")),
-                (s("__HELP_LOAD__"), s("__HELP_RUN__"), s("__HELP_SIZE__"))]:
+                (s("__FDATA_LOAD__"), s("__FDATA_RUN__"), s("__FDATA_SIZE__"))]:
             mem.load(flat(BANK_CSE, run), bytes(self._ram[load:load + size]))
         mem.load(flat(BANK_CSE, s("__BSS_RUN__")), bytes(s("__BSS_SIZE__")))
         cpu.sp = 0x0100 | STACK_TOP

@@ -109,7 +109,7 @@ def render(lines):
            "",
            f"HELP_LINES = {len(lines)}",
            "",
-           '.segment "HELP"                 ; the reserve 3.C000 (help.md § Where it lives)',
+           '.segment "FDATA"                ; the reserve 3.C000 (help.md § Where it lives)',
            "help_text:"]
     for line, header in zip(lines, headers(lines)):
         codes = encode_marked(line, header)

@@ -188,7 +188,7 @@ with its left corner before it.
 
 ### Where it lives
 
-`help_text` is the `HELP` segment, which the loader copies to the
+`help_text` is the `FDATA` segment, which the loader copies to the
 reserve `3.C000` — bank 3, but not in the CSE map (`$C000` is the
 interface ROM) — so `help_draw` reads it through `rp_ptr` as a far
 pointer (`FAR_BANK rp_ptr, BANK_CSE`, `FAR_LDA`).  The text takes no

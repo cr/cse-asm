@@ -162,6 +162,27 @@ def test_m65_config_bounds_each_region():
     assert 0xC000 <= res[0] and sum(res) <= 0xD000
 
 
+def _segments(text):
+    """A linker config's SEGMENTS block: name -> its attribute text."""
+    block = text[text.index("SEGMENTS {"):]
+    return {m.group(1): m.group(2)
+            for m in re.finditer(r"^\s*(\w+):\s*([^;]*);", block, re.M)}
+
+
+def test_m65_config_names_its_segments_by_visibility():
+    """build_system.md § The m65 builds: the resident stub is the
+    `BORDER` segment, run in the STUB area; the help text is `FDATA`,
+    run in the reserve.  The test bundles' config has `BORDER` too,
+    without `define` (the test stubs export `__BORDER_RUN__`)."""
+    segs = _segments(M65_CFG.read_text())
+    assert "STUB" not in segs and "HELP" not in segs
+    assert re.search(r"run\s*=\s*STUB\b", segs["BORDER"])
+    assert re.search(r"run\s*=\s*RESERVE\b", segs["FDATA"])
+    test_segs = _segments((ROOT / "dev" / "m65_test.cfg").read_text())
+    assert "STUB" not in test_segs
+    assert "define" not in test_segs["BORDER"]
+
+
 # ── INTROSPECT ────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("value, on", [("1", True), ("yes", False)])

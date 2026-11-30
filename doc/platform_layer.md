@@ -1002,7 +1002,8 @@ register ([§ Constants](#constants)): neither is a raw-byte
 instruction.
 
 The raw-byte audit ([§ Gates](#gates)) checks the rule in the source.
-A `.byte` line in an executable segment (`CODE`, `LOADER`, `STUB`)
+A `.byte` line in an executable segment (`CODE`, `LOADER`, the m65's
+`BORDER`)
 or in a macro body is an *opcode position* when the statement before
 it is an instruction that can fall through — anything but `rts`,
 `rti`, `jmp` and `brk`; a label between does not matter, since the

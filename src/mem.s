@@ -468,7 +468,7 @@ far_write_ok:
 ; ═════════════════════════════════════════════════════════════
 ; The resident stub (m65 only) — doc/modules/mem.md § The resident
 ; stub.  CSE's only code in bank 0, at STUB_BASE (0.1FA0), visible in
-; both maps; the loader copies the STUB segment there.  Its CSE entry
+; both maps; the loader copies the BORDER segment there.  Its CSE entry
 ; captures a program's bank state (userland breaks only), maps the CSE
 ; map — megabytes too: they outlast a one-MAP switch (book 14-40) —
 ; sets B = CSE_BP and jumps through a target in CSE's base page,
@@ -481,7 +481,8 @@ far_write_ok:
         .importzp in_userland, stub_brk_target, stub_x
         .assert MAP_CSE_A = 0 && MAP_CSE_Y = 0, error, "stub_cold relies on A = Y = 0"
 
-.segment "STUB"
+.segment "BORDER"               ; m65: the resident stub and nothing else
+                                ; (build_system.md § The m65 builds)
 
 ; NMI / BRK through the KERNAL's vectors, in the program's map or the
 ; CSE map; its frame on the stack, B = 0 (its entry set it).  RESTORE

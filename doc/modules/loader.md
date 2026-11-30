@@ -44,7 +44,7 @@ through the resident stub's cold entry.
 **State:** none — the loader runs once and is overwritten.
 **Depends on:** main (`_main`) — the loader's final `jmp` target after
 relocation is complete (on m65: the address it writes into the
-stub's cold target); on m65 also mem (the `STUB` segment's image,
+stub's cold target); on m65 also mem (the `BORDER` segment's image,
 which it copies to `STUB_BASE`, and `stub_cold`), screen
 (`theme_defaults`, which it patches from the boot stub's hand-off), the
 Hypervisor's
@@ -59,9 +59,9 @@ linker-supplied symbols — c64: `__BORDER_LOAD__`, `__BORDER_RUN__`,
 `__CODE_LOAD__`, `__CODE_RUN__`, `__CODE_SIZE__`, `__RODATA_SIZE__`,
 `__KDATA_SIZE__` and `__KCODE_SIZE__` (KDATA and KCODE ride in the
 install's one block), `__BSS_RUN__`, `__BSS_SIZE__`, for the stub
-copy `__STUB_LOAD__`, `__STUB_RUN__`, `__STUB_SIZE__`, for the help
-text's copy to the reserve `__HELP_LOAD__`, `__HELP_RUN__`,
-`__HELP_SIZE__`.
+copy `__BORDER_LOAD__`, `__BORDER_RUN__`, `__BORDER_SIZE__`, for the
+help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
+`__FDATA_SIZE__`.
 
 ## Test contract
 
@@ -149,7 +149,7 @@ image in bank 0):
    reaches the loader; at `0.1EF0` and `0.1600` they stay).  The
    loader leaves the bytes in place — user memory — so `RUN "CSE"`
    again in the same session starts in the stub's colours.  It clears
-3. Copy the `STUB` image to `STUB_BASE`; clear the quit marker
+3. Copy the `BORDER` image (the stub) to `STUB_BASE`; clear the quit marker
    (`QUIT_HANDOFF`, `0.1EFD`: a marker a quit left cannot stop a later
    boot of the D81, [main.md § Exit path](main.md#exit-path)); clear
    CSE's base page below the stub (`0.1F00–0.1F9F`, to `ZP_FILL_END`);
@@ -161,7 +161,7 @@ image in bank 0):
    KCODE → `3.2000` as one block (they follow each other in the image
    and in CSE's window, so one copy of `__CODE_SIZE__ +
    __RODATA_SIZE__ + __KDATA_SIZE__ + __KCODE_SIZE__` bytes places
-   them); the help text (`HELP`) → the reserve `3.C000`; BSS → zero.
+   them); the help text (`FDATA`) → the reserve `3.C000`; BSS → zero.
    The job list is data in the LOADER segment.
 6. `ldx #4` · `jmp stub_cold` (X selects the stub's cold target),
    which `MAP`s the CSE map, sets `B = CSE_BP` and jumps to `_main`

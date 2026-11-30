@@ -109,6 +109,9 @@ def test_no_raw_45gs02_opcode_outside_m45_ops():
     ("        rts\ntbl:    .byte $5C, $D2\n", False),       # data
     ("        bne @x\n        .byte $D2\n", True),          # a branch falls through
     ("        brk\n        .byte $42       ; signature\n", False),
+    # the m65's resident stub is the BORDER segment: executable, audited
+    ('.segment "BORDER"\n        lda #1\n        .byte $5C\n', True),
+    ('.segment "RODATA"\n        lda #1\n        .byte $5C\n', False),
 ])
 def test_raw_byte_audit(tmp_path, text, flagged):
     (tmp_path / "m.s").write_text(text)

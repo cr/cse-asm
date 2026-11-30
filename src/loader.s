@@ -163,11 +163,11 @@ zero_pages:
         .import stub_cold
         .import theme_defaults                  ; screen.s (RODATA)
         .importzp stub_cold_target              ; CSE's base page (zp.s)
-        .import __STUB_LOAD__, __STUB_RUN__, __STUB_SIZE__
+        .import __BORDER_LOAD__, __BORDER_RUN__, __BORDER_SIZE__
         .import __CODE_LOAD__, __CODE_RUN__, __CODE_SIZE__
         .import __RODATA_SIZE__
         .import __KDATA_SIZE__, __KCODE_SIZE__
-        .import __HELP_LOAD__, __HELP_RUN__, __HELP_SIZE__
+        .import __FDATA_LOAD__, __FDATA_RUN__, __FDATA_SIZE__
         .import __BSS_RUN__, __BSS_SIZE__
 
 .segment "LOADER"
@@ -211,9 +211,9 @@ loader_entry:
 
         ; ── 3. The stub to STUB_BASE, CSE's base page cleared, the
         ;       stub's cold target = _main
-        ldx #<__STUB_SIZE__
-@stub:  lda __STUB_LOAD__ - 1,x
-        sta __STUB_RUN__ - 1,x
+        ldx #<__BORDER_SIZE__
+@stub:  lda __BORDER_LOAD__ - 1,x
+        sta __BORDER_RUN__ - 1,x
         dex
         bne @stub
         lda #0
@@ -284,7 +284,7 @@ refusal:
         .byte "cse needs MEGA65 ROM 920413+ (Hyppo 1.2+)", $0D, 0
 
 ; The install: CODE + RODATA + KDATA + KCODE (one block, in the image
-; and in CSE's window) and HELP (to the reserve 3.C000) from the PRG image
+; and in CSE's window) and FDATA (the help text, to the reserve 3.C000) from the PRG image
 ; (bank 0) to bank 3, then BSS cleared — three chained F018B jobs.
 install_jobs:
         .byte DMA_OPT_F018B, $00
@@ -298,10 +298,10 @@ install_jobs:
         .word 0
         .byte $00                               ; options: none
         .byte DMA_COPY | DMA_CHAIN
-        .word __HELP_SIZE__
-        .word __HELP_LOAD__
+        .word __FDATA_SIZE__
+        .word __FDATA_LOAD__
         .byte BANK_USER
-        .word __HELP_RUN__
+        .word __FDATA_RUN__
         .byte BANK_CSE
         .byte $00
         .word 0

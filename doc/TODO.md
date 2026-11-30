@@ -2361,9 +2361,14 @@ takes the planned mark off the passage it implements.
   ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)).
   Its use now: "what may move under the KERNAL" becomes a checked
   property, which the size round's hunt for cold code needs.
-- [ ] **W2 (M0). `BORDER` takes in the m65's `STUB`, `FDATA` its
+- [x] **W2 (M0). `BORDER` takes in the m65's `STUB`, `FDATA` its
   `HELP`.**  Two segment renames, in the m65 linker configs and the
-  two modules.
+  two modules.  **Done 2026-11-30**: the configs, mem.s, help_text.s
+  and its generator, loader.s's linker symbols, the M65Emu harness,
+  the raw-byte audit's segment set; three tests first
+  (test_help_text, test_makefile_guards' config check, the audit's
+  `BORDER` case); sizes unchanged, suite 1 544, Tier X 41.  The memory
+  area keeps the name `STUB`; `SEG_BORDER` still emits `CODE` on m65.
 - [ ] **W3 (M0). `FAR_PTR` gains the pointer's home.**  The ZP
   compaction rewrites zp.s anyway; the fifteen declarations say
   whether the pointer reaches user memory, the screen, the source or
@@ -2414,7 +2419,15 @@ verified the items already filed (§ Before the features, § Planned ›
 Size optimization and › Architecture) and the W1–W3 shape against the
 live code, and the lead re-read the findings marked ✓ below.  Bytes
 are instruction counts from listings, 6510 / 6502 / m65; each item is
-verified again in its own cycle before it lands.  Nothing has moved.
+verified again in its own cycle before it lands.  Two bug fixes of
+the same afternoon are not on `dev`: they live on
+`bugfix/crt-emulation-dup-sym`, cut from `main` (the m65's
+CRT-emulation bits; `dup sym`, with the 6510's budget at 80 blocks),
+and reach `dev` when `main` does.  Then the builds become **20 241 /
+19 966 / 29 634 B** (from 20 214 / 19 939 / 29 601), the 6502 two
+bytes under its 78 blocks, the 6510's slack 3 410 B, and the items in
+symtab.s, asm_src.s and strings.s are re-read against that code
+first.
 
 **Track A — the queue v1.1 shipped over** (§ Pre-release; ordinary
 CDD cycles, test first):
