@@ -102,7 +102,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 
 | Name | Size | Purpose | Consumers |
 |------|------|---------|-----------|
-| `dec_buf` | 6 | `io_utoa` output: 5 PETSCII digits + NUL at [5] | **Exported** — `io_putdec` / `io_putdec_pd` print from it; asm_src.s reads it directly after `io_utoa` (the `.bas` SYS line). |
+| `dec_buf` | 6 | `io_utoa` output: 5 PETSCII digits + NUL at [5]; within one page (a link-time `.assert`: `io_putdec` adds the offset to the low byte alone) | **Exported** — `io_putdec` / `io_putdec_pd` print from it; asm_src.s reads it directly after `io_utoa` (the `.bas` SYS line). |
 | `scr_height`, `scr_last_row`, `scr_ed_rows`, `scr_ed_last`, `scr_bank` | 1 each | m65 only: the geometry ([§ io_geometry](#io_geometry-m65)) | **Exported** — screen.s, help.s, main.s and repl.s by name; every module through platform.inc's operand defines (`HEIGHT`, `LAST_ROW`, `ED_ROWS`, `ED_LAST`). |
 | `scr_size` | 2 | m65 only: width × height | **Exported** — as above. |
 | `scr_lo`, `scr_hi` | 50 each | m65 only: the row tables, filled by `io_geometry` (RODATA on c64, below) | **Exported** — as on c64. |
