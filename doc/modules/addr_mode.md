@@ -57,6 +57,14 @@ assembler's per-mnemonic sweep), and by `TestModeParseStopContract`'s
 offsets.
 **Clobbers:** A
 
+### _au_ws_end
+**In:** `asm_ptr`, Y = current offset.  **Out:** Y past white space
+(`asm_skip_ws`); A = the byte there; C = 1 when it ends an operand —
+NUL, LF or `;` (`_au_is_end`, § Design), C = 0 otherwise.  X kept.
+**Clobbers:** A.  Exported for asm_src, whose directive lines end
+where an operand does (it reads them through `expr_ptr`, which
+`asm_ptr` is).
+
 ### _au_commit
 **In:** `asm_ptr`, Y = offset.  **Out:** `asm_ptr` += Y, Y = 0.
 **Clobbers:** A.  Exported for asm_line, which commits the mnemonic
@@ -181,7 +189,7 @@ caller (asm_line) before the call:
 
 "Exactly `A` followed by end-of-expr" means: optional leading
 whitespace, `A`, then whitespace or an end-of-expression mark —
-NUL, CR, LF, `;` (the same set `_au_is_end` tests).  The test is
+NUL, LF, `;` (the same set `_au_is_end` tests).  The test is
 relative to wherever the operand starts, not to offset 0 of the
 argument string.
 
@@ -240,7 +248,9 @@ use (`;?N: bad insn` otherwise).
   `$hex`, `%binary`, decimal, characters (`"c"`), labels, `*`
   (m65 also `H.AAAA`), and operators.
 - Whitespace: space ($20) and the tabs $A0 and $09 (`io_is_blank`).
-- End-of-expression (`_au_is_end`): NUL, CR ($0D), LF ($0A), `;`; the
+- End-of-expression (`_au_is_end`): NUL, LF ($0A), `;` (no line holds
+  a CR: the editor's line reader ends a line at one, a REPL line is
+  read from the screen); the
   same set after an operand (`_au_check_end`), where a `#` is
   `;?syntax`.  A, X, Y kept.
 - On syntax error: `jmp asm_syntax_error` (in asm_err.s) — writes

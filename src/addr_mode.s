@@ -7,7 +7,7 @@
 ; labels, * (PC), and arithmetic expressions.
 ;
 ; Whitespace (space $20, tab $A0, $09) is tolerated between tokens.
-; End-of-expression: null ($00), CR ($0D), LF ($0A), ';'.
+; End-of-expression: null ($00), LF ($0A), ';'.
 ; '#' terminates when it appears after the operand; at the start of the
 ; argument it is the IMM prefix ('#$nn', '# 5') – a '#' followed only by
 ; whitespace and an end mark is a comment → IMP.
@@ -37,6 +37,7 @@
         .export mode_parse              ; main entry point
         .export asm_skip_ws             ; used by asm_line.s
         .export _au_commit              ; used by asm_line.s
+        .export _au_ws_end              ; used by asm_src.s
         .export _au_no_acc              ; caller-set: nonzero → 'A' is a label
         .import io_is_blank             ; cse_io.s
         .import asm_syntax_error        ; provided by caller / test stub
@@ -58,7 +59,6 @@
 
 ; ── PETSCII character constants ──────────────────────────────────────────────
 SC_LF   = $0A   ; line feed
-SC_CR   = $0D   ; carriage return
 SC_A    = $41   ; 'A'  (accumulator)
 SC_X    = $58   ; 'X'
 SC_Y    = $59   ; 'Y'
@@ -121,8 +121,9 @@ asm_skip_ws:
         rts
 
 ; ─── _au_ws_end / _au_is_end ─────────────────────────────────────────────────
-; _au_is_end: is A (N/Z from it) an end of the expression — NUL, LF, CR,
-; ';'?  C=1 yes, C=0 no.  A, X, Y kept.
+; _au_is_end: is A (N/Z from it) an end of the expression — NUL, LF,
+; ';'?  C=1 yes, C=0 no.  A, X, Y kept.  (No line holds a CR: the
+; editor's reader ends a line at one, the REPL's comes from the screen.)
 ; '#' is NOT an end: it is the IMM prefix at the start of mode_parse
 ; alone (assembler_syntax.md: ';' is the only comment marker).
 _au_next_end:
@@ -133,8 +134,6 @@ _au_is_end:
         beq @yes                ; $00 (null)
         cmp #SC_LF
         beq @yes
-        cmp #SC_CR
-        beq @yes
         cmp #SC_SEMI            ; ';'
         beq @yes
         clc
@@ -143,7 +142,7 @@ _au_is_end:
         rts
 
 ; ─── _au_check_end ───────────────────────────────────────────────────────────
-; Skip whitespace, then require end-of-expression (null, LF, CR, ';').
+; Skip whitespace, then require end-of-expression (null, LF, ';').
 ; Jumps to asm_syntax_error if any other (non-comment) character follows.
 ; Ends every successfully-parsed operand: X (the mode) kept.
 _au_rpar_end:
@@ -298,7 +297,7 @@ mode_parse:
         jsr _au_commit          ; 'A' at (asm_ptr),0
         iny
         lda (asm_ptr),y         ; Y=1: char after 'A' (Z set for NUL)
-        jsr _au_is_end          ; NUL, CR, LF, ';' (A kept)
+        jsr _au_is_end          ; NUL, LF, ';' (A kept)
         bcs @is_acc
         jsr io_is_blank         ; space, $A0, $09
         beq @is_acc

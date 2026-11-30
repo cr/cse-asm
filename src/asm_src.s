@@ -28,6 +28,7 @@
 
         .import         io_is_blank, pet_to_scr             ; cse_io.s
         .import         asm_line                            ; asm_line.s
+        .import         _au_ws_end                          ; addr_mode.s
         .import         asm_err_code, asm_pass              ; asm_err.s
         .import         expr_error_str, expr_eval, expr_fwd ; expr.s
         .import         expr_skip_ws, expr_adv, expr_add_y  ; expr.s
@@ -1125,15 +1126,9 @@ BASIC_REM = $8F
         lda asm_errors
         cmp _dir_errs
         bne @rts
-        jsr expr_skip_ws
-        tax                     ; (expr_skip_ws's Z is its compare's)
-        beq @rts                ; NUL
-        cmp #$0D                ; CR, LF: the line's end too (as
-        beq @rts                ;   addr_mode's _au_is_end)
-        cmp #$0A
-        beq @rts
-        cmp #';'
-        beq @rts
+        ldy #0                  ; (asm_ptr is expr_ptr: zp.s)
+        jsr _au_ws_end          ; white space, then NUL, LF or ';': an
+        bcs @rts                ;   operand's end (addr_mode)
         jmp _bad_val_err
 
 ; ── 3. Instruction ─────────────────────────────────────────────────────────

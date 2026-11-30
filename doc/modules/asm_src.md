@@ -98,7 +98,7 @@ save line — is in
 the error and warning lines are specified in
 [§ Error and warning lines](#error-and-warning-lines) below.
 
-**Depends on:** asm_line (`asm_line`), asm_err (`asm_err_code`,
+**Depends on:** asm_line (`asm_line`), addr_mode (`_au_ws_end`), asm_err (`asm_err_code`,
 `asm_pass`), expr (`expr_eval`, `expr_error_str`, `expr_fwd`, the
 scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `fold_char_a`, `is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`sym_define`, `sym_clear`,
@@ -110,7 +110,7 @@ scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `dec_buf`), screen
 (`newline`), strings (`str_tag_org`, `str_range`, `str_cpu_err`,
 `err_overflow`, the `s_*` messages), zp (`kernal_out`, `asm_*`,
-`expr_*`, `sym_*`, `_as_wsize`,
+`expr_*` (`asm_ptr` its alias), `sym_*`, `_as_wsize`,
 `cur_project_name` (BSS on m65), `rp_addr`, `rp_cnt`, `rp_save2`,
 `rp_ptr2`).
 
@@ -367,7 +367,8 @@ same index of `_dir_lo`/`_dir_hi` is entered by the RTS trick; it
 returns to `process_line`.  An unknown word is `bad insn`
 (`_bad_insn_err`).  On pass 1, when the handler reported nothing
 (`asm_errors` unchanged, `_dir_errs`), `process_line` checks the line's
-end at `expr_ptr`: whitespace, then NUL, CR, LF or `;`, else
+end at `expr_ptr`: whitespace, then NUL, LF or `;` (addr_mode's
+`_au_ws_end`, an operand's end), else
 `bad val` — so a handler leaves `expr_ptr` just past what it read
 (`set_cpu` past the name, `emit_bas` past the string and its quote).
 Adding a directive means adding its name to `_dir_names` and its handler

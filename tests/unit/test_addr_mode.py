@@ -67,7 +67,6 @@ CASES = [
     ("A",              ACC,   0x00, 0x00),
     ("A ; comment",    ACC,   0x00, 0x00),
     (" A",             ACC,   0x00, 0x00),  # relative to the operand start
-    ("A\r",            ACC,   0x00, 0x00),
     ("#$42",           IMM,   0x42, 0x00),
     ("# $A0",          IMM,   0xA0, 0x00),  # a blank after '#'
     ("$42",            ZP,    0x42, 0x00),
