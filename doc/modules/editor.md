@@ -96,10 +96,14 @@ REPL's `l` branches on Z).
 and what `disk_load_seq` clobbers.
 
 ### ed_save_bytes / ed_save_lines
-uint16 BSS, exported: byte and line counts of the last successful
-SEQ save or load (lines = CRs + 1), printed by the REPL's
-`print_seq_stats` as `Nl Mb`.  repl.s's `i` command also writes them
-(line count and allocated buffer size) to reuse that printer.
+uint16, exported: aliases of disk.s's `disk_seq_bytes` /
+`disk_seq_lines` (no BSS of their own) — the byte and line counts
+(lines = CRs + 1) of the last transfer on LFN 2, cleared at each of
+its opens ([disk.md](disk.md)).  Read by the REPL's
+`print_seq_stats` as `Nl Mb` right after a successful SEQ save or
+load, when they are that transfer's.  repl.s's `i` command also
+writes them (line count and allocated buffer size) to reuse that
+printer; no transfer is open then.
 
 `ed_init` (full reset: `gb_init`, cursor/scroll zeroed,
 `update_workend`) is internal; `ed_new` and `ed_load_source` call
@@ -158,8 +162,6 @@ layout](gap_buffer.md#buffer-layout)).
 |------|------|------|
 | `ed_cur_line` | 2 | cursor line (0-based) |
 | `ed_top_line` | 2 | line number at screen row 0 (`ed_cur_line`, `ed_mark1`, `ed_top_line` — on m65 with `ed_cur_col` between: one run, `ed_init`'s loop zeroes it; on c64 `ed_init` zeroes the ZP `ed_cur_col` beside the loop) |
-| `ed_save_bytes` | 2 | bytes from last file op |
-| `ed_save_lines` | 2 | lines from last file op (right after `ed_save_bytes`: `_seq_stats` copies disk.s's two counts in one loop) |
 | `_load_overflow` | 1 | sticky flag: set if `gb_insert` failed during `ed_load_source` |
 | `repl_cur_x` | 1 | saved REPL cursor column |
 | `repl_cur_y` | 1 | saved REPL cursor row |
@@ -179,7 +181,7 @@ too, declared inside their `.proc`; CODE is never written
 ([memory_design.md § Design Principles](../memory_design.md#design-principles)).
 The cursor moves keep their aimed-for column on the stack.
 
-**BSS (38 bytes; 60 on m65):** the table's 32 and the six; m65 adds
+**BSS (34 bytes; 56 on m65):** the table's 28 and the six; m65 adds
 `ed_cur_col` (1, zp.s's `$57` on c64), `ED_PROMPT` (16), `UNDO_REC` (4) and `rl_end` (1, the column
 `ed_render_line`'s text ends at: `hl_row`'s lex limit), which the c64 keeps under the
 KERNAL (§ Find and go-to, § Clipboard and line moves).
@@ -205,7 +207,6 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_ed_cur_row` | — | X = `ed_cur_line − ed_top_line` (low byte), A = its high byte (N/Z), C=0 when negative | the cursor's screen row |
 | `_top_cur` / `_top_from_scr` | — / `ed_scr` | `ed_top_ptr`, `ed_top_line` / `ed_top_ptr` | the cursor's line the view's top / `ed_top_ptr = ed_scr` |
 | `_sel_snap` | — | `sel_l0`, `sel_m0` | `ed_cur_line` and `ed_mark1` at the key's start |
-| `_seq_stats` | — | A = X = 0, Z=1 | `ed_save_bytes` / `ed_save_lines` = disk.s's `disk_seq_bytes` / `disk_seq_lines`: the save's and load's success tail |
 | `visual_col` | — | A = column | visual column of the cursor (0..254) |
 | `line_vwidth` | `ed_scr` = line start | A = width | visual width up to CR/EOF; `$FF` on 8-bit overflow |
 | `ed_clip_key` | X = the key's index in `clip_keys` | C=1 done, C=0 refused | the thirteen C= keys (`clip_keys`: B X C K J V F G U D T E Z) through a jump table (§ Clipboard and line moves, § Find and go-to, § Page, top and end) |

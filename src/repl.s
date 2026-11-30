@@ -209,9 +209,9 @@ FILENAME_MAX  = 16
 ;   rp_save (1) — saved byte (olen, cols, etc.)
 ;   rp_save2(1) — secondary scratch
 ;   rp_cnt  (2) — 16-bit counter
-;   rp_next_lo (zp.s) / rp_next_hi (BSS below) (2+2) — secondary
-;                          16-bit scratch pair; save/load use them
-;                          for name pointers and addresses
+;   rp_next_lo (zp.s) / rp_next_hi (BSS below, = rp_hexbuf) (2+2) —
+;                          secondary 16-bit scratch pair; save/load use
+;                          them for name pointers and addresses
 ; ═══════════════════════════════════════════════════════════
 
 ; ── BSS ────────────────────────────────────────────────────
@@ -256,10 +256,11 @@ _verbatim_type:    .res 1          ; 0 / 's' / 'p' from strip_and_classify
 _arg_count:        .res 1          ; 0, 1, or 2 — numeric args in last parse
 
 line_buf:       .res 2 + SCREEN_WIDTH_MAX
-rp_next_hi:     .res 2          ; 16-bit scratch pair (rp_next_lo lives in zp.s)
 rp_opc:         .res 1          ; saved opcode (cmd_dot / emit_hex_cols)
 rp_dis_bp:      .res 1          ; cmd_step: disabled bp slot*SLOT_SIZE ($FF=none)
 rp_hexbuf:      .res INSN_MAX    ; cmd_dot hex byte parse
+rp_next_hi = rp_hexbuf          ; cmd_write's PRG size (rp_next_lo lives in
+                                ;   zp.s): never live with cmd_dot's bytes
 cold_preview_done: .res 1       ; cold-preview marker.  Set by
                                 ; cmd_step's cold-preview branch
                                 ; (alongside dbg_reason promotion to

@@ -47,6 +47,10 @@
 .endif
         .import disk_save_seq, disk_load_seq
         .import disk_seq_bytes, disk_seq_lines
+; The last SEQ load's or save's counts (repl.s's print_seq_stats): disk.s's
+; own, cleared at each open; `i` writes the source's there too.
+ed_save_bytes = disk_seq_bytes
+ed_save_lines = disk_seq_lines
         .importzp state, ed_dirty                     ; zp.s
 .ifdef PLATFORM_C64
         .importzp cur_project_name, ed_prompt         ; zp.s
@@ -131,8 +135,6 @@ ed_cur_col:     .res 1          ; cursor visual column (0-based; c64: zp.s)
 ed_top_line:    .res 2          ; line number at screen row 0
 ; ed_total_lines lives in gap_buffer.s (L3) — line count is
 ; gap-buffer state, updated on CR insert/delete.  ed_dirty lives in zp.s.
-ed_save_bytes: .res 2          ; bytes from last file op
-ed_save_lines: .res 2          ; lines from last file op
 _load_overflow: .res 1         ; sticky: set if any insert during load
                                 ; failed because the gap buffer is full
                                 ; (file > workspace).  Read by
@@ -328,20 +330,6 @@ _sel_snap:
         dex
         bpl @c
         rts
-
-; ── _seq_stats — ed_save_bytes / ed_save_lines = disk.s's counts of the
-; last SEQ save or load; A = X = 0, Z=1 (their success return).
-_seq_stats:
-        ldx #3
-@c:     lda disk_seq_bytes,x
-        sta ed_save_bytes,x
-        dex
-        bpl @c
-        inx
-        txa
-        rts
-        .assert disk_seq_lines = disk_seq_bytes + 2, error, "_seq_stats: disk.s's counts in a row"
-        .assert ed_save_lines = ed_save_bytes + 2, error, "_seq_stats: the counts in a row"
 
 ; ── ed_init — reset full editor state (ed_new falls in) ──────
 ; Wrapper that calls gb_init (L3 — resets gap-buffer state), zeros
@@ -2733,11 +2721,7 @@ _find_here:
         jsr disk_save_seq      ; A = error, X = 0 (Z is X's: test A)
         cmp #0
         bne @err
-
-        ; Success
-        lda #0
-        sta ed_dirty
-        jmp _seq_stats          ; the counts; A = X = 0
+        sta ed_dirty            ; success: A = X = 0, Z = 1
 @err:   rts                     ; A = error code (Z=0), X = 0
 .endproc
 
@@ -2802,13 +2786,14 @@ _find_here:
         jmp @rewind
 
 @at_start:                      ; the cursor and the view at line 1
-        lda #0                  ;   col 0 (ed_init's), the top the start
-        sta ed_dirty
-        lda buf_base
+        lda buf_base            ;   col 0 (ed_init's), the top the start
         sta ed_top_ptr
         lda buf_base+1
         sta ed_top_ptr+1
-        jmp _seq_stats          ; the counts; A = X = 0
+        lda #0
+        sta ed_dirty
+        tax                     ; success: A = X = 0, Z = 1
+        rts
 
 @empty:
         lda #1                  ; error: empty file

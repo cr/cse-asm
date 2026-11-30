@@ -236,8 +236,8 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | Variable | Size | Purpose |
 |----------|------|---------|
 | `callback` | 2 | SEQ I/O function pointer (first, 2-aligned — § Caveats) |
-| `disk_seq_bytes` | 2 | Bytes transferred (last SEQ op; exported) |
-| `disk_seq_lines` | 2 | Lines transferred (last SEQ op; exported) |
+| `disk_seq_bytes` | 2 | Bytes transferred (last SEQ op; exported; editor.s's `ed_save_bytes` is this cell, and repl.s's `i` writes it) |
+| `disk_seq_lines` | 2 | Lines transferred (last SEQ op; exported; editor.s's `ed_save_lines`, likewise) |
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
 | `open_buf` | 28 | Filename build buffer for CBM open |
 | `eof_flag` | 1 | READST value after the last CHRIN of a SEQ read |

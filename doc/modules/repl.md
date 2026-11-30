@@ -98,7 +98,8 @@ rows — the two `zp` stretches, low, work and the `ext` banks).  On
 m65 `info_bank` is 0 again on return.
 **Clobbers:** A, X, Y, `rp_ptr`, `rp_ptr2`, `rp_tmp`, `rp_addr`,
 `rp_cnt`, `rp_save2`, `rp_opc`, `_io_tmp`; with source loaded also
-`ed_save_lines` / `ed_save_bytes`.
+`ed_save_lines` / `ed_save_bytes` (disk.s's `disk_seq_lines` /
+`disk_seq_bytes`).
 
 The body is cold code, `cmd_info_cold`, in the
 KCODE segment.  On the C64 `cmd_info` is a resident entry that runs it
@@ -215,7 +216,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (93 bytes; 178 on m65):** on m65 the rows below marked m65
+**BSS (91 bytes; 176 on m65):** on m65 the rows below marked m65
 (29 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -238,10 +239,9 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
 | `_arg_count` | 1 | Numeric argument count from the last `l`/`s` parse (0–2) |
 | `line_buf` | 42 (m65 82) | Screen line capture buffer: the widest row, its NUL and a spare |
-| `rp_next_hi` | 2 | 16-bit scratch pair (`rp_next_lo` is in zp.s) |
 | `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end) |
 | `rp_dis_bp` | 1 | `cmd_step`: disabled breakpoint slot × `SLOT_SIZE` (4, m65 6; $FF = none) |
-| `rp_hexbuf` | 3 (m65 5; `INSN_MAX`) | `cmd_dot` hex byte parse: up to `INSN_MAX` pairs, the longest instruction |
+| `rp_hexbuf` | 3 (m65 5; `INSN_MAX`) | `cmd_dot` hex byte parse: up to `INSN_MAX` pairs, the longest instruction.  Its first two bytes are also `rp_next_hi`, `cmd_write`'s PRG size (the high half of the scratch pair whose low half, `rp_next_lo`, is in zp.s): the two are never live at once |
 | `cold_preview_done` | 1 | Cold-preview marker |
 | `hft_rec` | 4 (m65 10) | `h` / `f` / `T`: the start and the destination, each an address (m65: and its space); `rec_ld` / `rec_st` copy one to and from `rp_addr` ([§ `h`, `f`, `T`](#h-f-t)) |
 | `hft_len` | 1 | `h` / `f`: the pattern's length; `T`: bit 7, the copy runs downwards |
