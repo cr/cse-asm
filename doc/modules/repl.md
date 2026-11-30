@@ -327,7 +327,9 @@ exec_line`:
 `exec_line` scans `@cmd_chars` for the command byte, pushes the
 handler's address − 1 and `rts`es to it (the RTS dispatch: the handler
 runs at exec_line's level, no frame of its own); no match is
-`;?cmd`.  The keys before `@cmd_rep` — `.` `d` `m` `t` `o` — are the
+`;?cmd`.  The table fixes no order on the `@h_…` bodies: the ones
+that end in `nl_clear` (a `;` line, the cancels of `k`, `Q`, `R`,
+`@`) sit next to their one shared `jmp nl_clear`.  The keys before `@cmd_rep` — `.` `d` `m` `t` `o` — are the
 repeatable ones ([§ Repeat](#repeat)).
 
 **Adding a command:** add the key byte to `@cmd_chars` and the

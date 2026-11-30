@@ -5330,12 +5330,67 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr io_clear_eol
         jmp @dispatch
 
+; ── Handlers ──────────────────────────────────────────────
+; (dispatch is table-driven: the order is free.  The handlers that end
+; in nl_clear — a cancel, a `;` line — sit next to its one jmp, @nl.)
+@h_quit:; Q (PETSCII $D1) — quit (warn + confirm)
+        jsr warn_if_unsaved
+        lda #<str_quit
+        ldx #>str_quit
+        jsr query_user
+        bcc @nl
+        lda #ST_STOP
+        sta state
+        rts
+@h_reset:
+        ; R — warmstart (uppercase).  Always prompts "init? y/n";
+        ; on yes, end_debug_body (no-op if no session) + cse_refresh.
+        ; Per debugger.md § dbg_reason × command matrix, R has NO
+        ; debug gating — the reset action implicitly ends any debug
+        ; session as a side effect; no separate "; ! debug" warn.
+        lda #<str_init
+        ldx #>str_init
+        jsr query_user
+        bcc @nl
+        jsr end_debug_body      ; idempotent — safe when no session
+        jmp cse_refresh
+
 @clear_last:                    ; a `;` line, or nothing to repeat
         lda #0
         sta last_cmd
+        beq @nl                 ; always
+
+@h_k:   ; k — delete source (warn + confirm)
+        jsr warn_if_unsaved
+        lda #<str_del_src
+        ldx #>str_del_src
+        jsr query_user
+        bcc @nl
+        jsr ed_new
         jmp nl_clear
 
-; ── Handlers ──────────────────────────────────────────────
+@h_at:  ; @ — set address.  Parse+EOI-check → apply.
+        ; Apply only after the EOI check so garbage input leaves
+        ; cur_addr untouched.
+.ifdef PLATFORM_M65
+        jsr try_addr_or_err     ; an expression, flat or CPU (repl.md § Banks)
+        bcc @nl                 ; empty/error → skip apply
+        lda rp_addr
+        sta cur_addr
+        lda rp_addr+1
+        sta cur_addr+1
+        CUR_FROM_RP
+.else
+        jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
+        bcc @nl                 ; empty/error → skip apply
+        lda expr_val
+        sta cur_addr
+        lda expr_val+1
+        sta cur_addr+1
+        SPACE_CPU
+.endif
+@nl:    jmp nl_clear
+
 .ifdef PLATFORM_M65
 @h_cold = cold_cmd              ; h f T, in the open
 .else
@@ -5344,29 +5399,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr cold_cmd
         jmp cold_leave
 .endif
-
-@h_at:  ; @ — set address.  Parse+EOI-check → apply.
-        ; Apply only after the EOI check so garbage input leaves
-        ; cur_addr untouched.
-.ifdef PLATFORM_M65
-        jsr try_addr_or_err     ; an expression, flat or CPU (repl.md § Banks)
-        bcc @at_done            ; empty/error → skip apply
-        lda rp_addr
-        sta cur_addr
-        lda rp_addr+1
-        sta cur_addr+1
-        CUR_FROM_RP
-        jmp @at_done
-.endif
-        jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
-        bcc @at_done            ; empty/error → skip apply
-        lda expr_val
-        sta cur_addr
-        lda expr_val+1
-        sta cur_addr+1
-        SPACE_CPU
-@at_done:
-        jmp nl_clear
 
 @h_pm:  ; + / - — advance / retreat the address by the expression,
         ; block_size when it is empty or 0; an error (printed) or
@@ -5442,8 +5474,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda rp_addr+1
         sta cur_addr+1
         CUR_FROM_RP
-        jmp cmd_jmp
-.endif
+.else
         jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
         bcc @j_none
         lda expr_val
@@ -5451,6 +5482,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda expr_val+1
         sta cur_addr+1
         SPACE_CPU
+.endif
 @j_run:
         jmp cmd_jmp
 @j_none:
@@ -5461,16 +5493,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr cur_stash           ; (as `j`)
         jsr sym_set_curaddr     ; main
         jmp cmd_jmp
-
-@h_k:   ; k — delete source (warn + confirm)
-        jsr warn_if_unsaved
-        lda #<str_del_src
-        ldx #>str_del_src
-        jsr query_user
-        bcc @k_cancel
-        jsr ed_new
-@k_cancel:
-        jmp nl_clear
 
 @h_blk: ; B (PETSCII $C2) — block size
         jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
@@ -5518,40 +5540,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jmp io_clear_eol
 .endif
 
-@h_u:   ; u — cpu mode: a member of the build's CPU set, or just the list
-        lda rp_ptr              ; rp_ptr at the word (CSE's own line_buf)
-        sta expr_ptr
-        lda rp_ptr+1
-        sta expr_ptr+1
-        jsr cpu_lookup
-        bcs @u_show             ; not a member: ignored
-        jsr asm_set_cpu         ; asm_cpu and the REPL's CPU (asm_src.md)
-@u_show:
-        ldy #LOG_INFO
-        lda #<str_cpu
-        ldx #>str_cpu
-        jsr log_open_puts       ; "; cpu:"
-        ldx #0
-@u_ent: lda cpu_names,x         ; asm_cpu value, $FF = end
-        bmi @u_end
-        pha
-        stx rp_tmp
-        lda #' '
-@u_ch:  jsr io_putc
-        inc rp_tmp
-        ldx rp_tmp
-        lda cpu_names,x
-        bne @u_ch
-        pla
-        cmp asm_cpu
-        bne @u_next
-        lda #'*'
-        jsr io_putc
-@u_next:
-        ldx rp_tmp
-        inx
-        bne @u_ent
-@u_end: jmp log_close
 @h_a:   ; a — assemble source.  Per debugger.md § dbg_reason ×
         ; command matrix: warn + ask + end-debug-replay only for
         ; resumable sessions (DBG_BRK / DBG_NMI).  DBG_NONE / DBG_RTS
@@ -5706,31 +5694,40 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @calc_done:
         jmp log_close
 
-@h_quit:; Q (PETSCII $D1) — quit (warn + confirm)
-        jsr warn_if_unsaved
-        lda #<str_quit
-        ldx #>str_quit
-        jsr query_user
-        bcc @q_cancel
-        lda #ST_STOP
-        sta state
-        rts
-@q_cancel:
-        jmp nl_clear
-@h_reset:
-        ; R — warmstart (uppercase).  Always prompts "init? y/n";
-        ; on yes, end_debug_body (no-op if no session) + cse_refresh.
-        ; Per debugger.md § dbg_reason × command matrix, R has NO
-        ; debug gating — the reset action implicitly ends any debug
-        ; session as a side effect; no separate "; ! debug" warn.
-        lda #<str_init
-        ldx #>str_init
-        jsr query_user
-        bcc @r_cancel
-        jsr end_debug_body      ; idempotent — safe when no session
-        jmp cse_refresh
-@r_cancel:
-        jmp nl_clear
+@h_u:   ; u — cpu mode: a member of the build's CPU set, or just the list
+        lda rp_ptr              ; rp_ptr at the word (CSE's own line_buf)
+        sta expr_ptr
+        lda rp_ptr+1
+        sta expr_ptr+1
+        jsr cpu_lookup
+        bcs @u_show             ; not a member: ignored
+        jsr asm_set_cpu         ; asm_cpu and the REPL's CPU (asm_src.md)
+@u_show:
+        ldy #LOG_INFO
+        lda #<str_cpu
+        ldx #>str_cpu
+        jsr log_open_puts       ; "; cpu:"
+        ldx #0
+@u_ent: lda cpu_names,x         ; asm_cpu value, $FF = end
+        bmi @calc_done          ; its jmp log_close
+        pha
+        stx rp_tmp
+        lda #' '
+@u_ch:  jsr io_putc
+        inc rp_tmp
+        ldx rp_tmp
+        lda cpu_names,x
+        bne @u_ch
+        pla
+        cmp asm_cpu
+        bne @u_next
+        lda #'*'
+        jsr io_putc
+@u_next:
+        ldx rp_tmp
+        inx
+        bne @u_ent              ; always (the table ends before X wraps)
+
 @h_dir: ; $ — directory; an optional device, the expression every
         ; argument is (try_expr_or_err: trailing garbage is `;?syntax`,
         ; an error, printed, lists nothing); 4-30 sets cur_device, any
