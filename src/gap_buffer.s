@@ -119,7 +119,8 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
 .ifdef PLATFORM_M65
         lda #BANK_SRC           ; the four live in the source region: their
         sta gap_lo+2            ; banks are set here only, every other site
-        sta gap_hi+2            ; rewrites their offsets (gap_buffer.md)
+        sta gap_hi+2            ; rewrites their offsets (gap_buffer.md); the
+                                ; megabyte is the loader's 0 (no USER home)
         sta buf_base+2
         sta ed_top_ptr+2
 .endif
@@ -127,12 +128,6 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
         sta ed_dirty
         sta ed_undo             ; nothing to undo
         sta ed_total_lines+1
-.ifdef PLATFORM_M65
-        sta gap_lo+3            ; their megabyte
-        sta gap_hi+3
-        sta buf_base+3
-        sta ed_top_ptr+3
-.endif
         lda #1
         sta ed_total_lines
         rts                     ; leaf — caller publishes workend

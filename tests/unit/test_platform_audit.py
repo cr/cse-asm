@@ -155,6 +155,45 @@ def test_kernal_free_check(tmp_path, text, flagged):
     assert bool(AUDIT.kernal_free_sites(tmp_path / "m.s")) == flagged
 
 
+# ── the far-home check (platform_layer.md § Far memory, Homes) ──
+
+def test_every_far_pointer_has_a_home_row_and_every_row_a_pointer():
+    rows = AUDIT.far_home_rows()
+    assert set(rows) == AUDIT.far_pointers()
+    assert all(homes and homes <= {"USER", "SCREEN", "SRC", "CSE"} for homes in rows.values())
+
+
+def test_no_far_pointer_is_set_to_a_home_outside_its_row():
+    assert AUDIT.far_home_count() == {}
+
+
+_FAR_ROWS = {"up": {"USER", "CSE"}, "sp": {"SRC"}, "cp": {"SCREEN", "SRC"}}
+
+@pytest.mark.parametrize("text,flagged", [
+    ("        FAR_BANK sp, BANK_SRC\n", False),
+    ("        FAR_BANK sp, BANK_USER\n", True),            # a bank outside the row
+    ("        FAR_BANK sp, BANK_CSE\n", True),
+    ("        FAR_BANK up, BANK_CSE\n", False),
+    ("        FAR_BANK up, DIR_BANK\n", False),            # the directory buffer: CSE's data
+    ("        FAR_BANK up, $04\n", True),                  # a bank the check cannot name
+    ("        FAR_USER sp\n", True),                       # a user address needs USER
+    ("        FAR_USER up\n", False),
+    ("        FAR_CUR sp\n", True),
+    ("        FAR_CUR_W up\n", False),
+    ("        FAR_BANK_SCREEN cp\n", False),
+    ("        FAR_BANK_SCREEN sp\n", True),
+    ("        sta sp+3\n", True),                          # the megabyte, written by hand
+    ("        sta up+3\n", False),
+    ("        lda sp+3\n", False),                         # a read is no set
+    ("        sta sp+2          ; the bank by hand\n", False),
+    ("        FAR_BANK xp, BANK_SRC\n", True),             # no row at all
+    ("al = sp\n        FAR_USER al\n", True),             # an alias is its pointer
+])
+def test_far_home_check(tmp_path, text, flagged):
+    (tmp_path / "m.s").write_text(text)
+    assert bool(AUDIT.far_home_sites(tmp_path / "m.s", _FAR_ROWS)) == flagged
+
+
 def test_no_bare_kernal_call():
     """Every call of a KERNAL jump-table entry is a KCALL / KJMP; a bare
     `jsr` would run the entry with B = CSE_BP on m65.  loader.s, whose

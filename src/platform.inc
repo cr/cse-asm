@@ -722,21 +722,65 @@ FAR_SIZE        = 2
 FAR_SIZE        = 4                 ; offset lo, hi, bank, megabyte 0
 .endif
 
+; ── Far pointers' homes (platform_layer.md § Far memory, Homes) ─────
+; What each far pointer may point at: USER (the program's memory, by a
+; CPU address or a flat one), SCREEN (screen cells), SRC (the source
+; text), CSE (CSE's own data, its far data included).  The table is
+; here, not at the declaration: the bank macros expand in every module
+; and decide by it.  doc/modules/zp.md lists it; the far-home check
+; (dev/audit_platform_literals.py) holds every set site to it.
+.macro FAR_HOMES name, h1, h2, h3
+        .ident(.concat("FARH_", .string(name))) = 1     ; the pointer has a row
+  .if .xmatch({h1}, USER) .or .xmatch({h2}, USER) .or .xmatch({h3}, USER)
+        .ident(.concat("FARU_", .string(name))) = 1     ; it may hold a user address
+  .endif
+.endmacro
+
+        FAR_HOMES rp_ptr,     USER, SCREEN, CSE
+        FAR_HOMES rp_ptr2,    USER, CSE
+        FAR_HOMES asm_pc,     USER
+        FAR_HOMES asm_out,    USER, CSE
+        FAR_HOMES _dasm_ptr,  USER
+        FAR_HOMES _io_tmp,    USER, CSE
+        FAR_HOMES _io_scr,    SCREEN
+        FAR_HOMES disk_ptr,   CSE
+        FAR_HOMES gap_lo,     SRC
+        FAR_HOMES gap_hi,     SRC
+        FAR_HOMES buf_base,   SRC
+        FAR_HOMES ed_top_ptr, SRC
+        FAR_HOMES read_ptr,   SCREEN, SRC, CSE          ; c64: the screen copies too (save_ptr)
+        FAR_HOMES ed_tmp,     SCREEN, SRC
+        FAR_HOMES ed_scr,     SCREEN, SRC, CSE
+
+; A far pointer without a row does not assemble (resolved through an
+; alias — save_ptr = read_ptr — by the far-home check, which reads the
+; sources; here the alias carries its own marker below).
+.macro _FAR_ROW name
+  .ifndef .ident(.concat("FARH_", .string(name)))
+        .error .concat("far pointer ", .string(name), ": no FAR_HOMES row (platform.inc)")
+  .endif
+.endmacro
+        FARH_save_ptr = 1                               ; = read_ptr
+
 ; Reserve a far pointer (zp.s).
 .macro FAR_PTR name
+        _FAR_ROW name
 name:   .res FAR_SIZE
 .endmacro
 
 ; Set the pointer's bank wherever the pointer is set.  c64: empty.
 ; m65: clobbers A (no site needs it kept).
 .macro FAR_BANK name, bank
+        _FAR_ROW name
   .ifdef PLATFORM_M65
         lda #bank
         sta name+2
-    .if .not .xmatch({bank}, BANK_USER) ; by token: a bank constant is not
-        lda #0                      ; yet constant inside a .proc (ca65)
+    .ifdef .ident(.concat("FARU_", .string(name)))  ; the megabyte: written only
+      .if .not .xmatch({bank}, BANK_USER) ; for a pointer with the USER home
+        lda #0                      ; (by token: a bank constant is not yet
+      .endif                        ; constant inside a .proc, ca65)
+        sta name+3
     .endif
-        sta name+3                  ; the megabyte: only FAR_USER's I/O row sets it
   .endif
 .endmacro
 
@@ -744,11 +788,14 @@ name:   .res FAR_SIZE
 ; 80 x 50), set wherever the pointer is set (§ Display).  c64: empty.
 ; m65: clobbers A (no site needs it kept).
 .macro FAR_BANK_SCREEN name
+        _FAR_ROW name
   .ifdef PLATFORM_M65
         lda scr_bank
         sta name+2
+    .ifdef .ident(.concat("FARU_", .string(name)))  ; (as FAR_BANK)
         lda #0
         sta name+3
+    .endif
   .endif
 .endmacro
 

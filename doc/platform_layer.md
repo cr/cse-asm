@@ -22,8 +22,8 @@ states the seam's contract and points there.
 | [`src/platform.inc`](../src/platform.inc) | header — every platform constant and macro, selected by `.ifdef` |
 | [`src/m45_ops.inc`](../src/m45_ops.inc) | header — the 45GS02-only instructions as raw-byte macros ([§ Raw-byte instructions](#raw-byte-instructions)) |
 | [`src/kc_thunks.s`](../src/kc_thunks.s) | implementation — the m65 KERNAL-call thunks, one per entry the m65 build calls, `kc_pre`, `kc_ret` ([§ KERNAL calls](#kernal-calls)) |
-| [`dev/audit_platform_literals.py`](../dev/audit_platform_literals.py) | implementation — the literal audit (the address-literal classes, the per-file counts), the base-page, stack-top, raw-byte, KERNAL-call and KERNAL-free checks |
-| [`tests/unit/test_platform_audit.py`](../tests/unit/test_platform_audit.py) | test contract — the literal audit, the base-page, stack-top, raw-byte, KERNAL-call and KERNAL-free checks (the KERNAL-call macros derived from platform.inc); every m65 KERNAL-call thunk called |
+| [`dev/audit_platform_literals.py`](../dev/audit_platform_literals.py) | implementation — the literal audit (the address-literal classes, the per-file counts), the base-page, stack-top, raw-byte, KERNAL-call, KERNAL-free and far-home checks |
+| [`tests/unit/test_platform_audit.py`](../tests/unit/test_platform_audit.py) | test contract — the literal audit, the base-page, stack-top, raw-byte, KERNAL-call, KERNAL-free (the KERNAL-call macros derived from platform.inc) and far-home checks; every m65 KERNAL-call thunk called |
 | [`dev/macro_cost.py`](../dev/macro_cost.py) | implementation — each macro's sites and expanded bytes per release build, from ca65 listings with the build's flags ([§ Gates](#gates), *Macro cost*) |
 | [`tests/unit/test_platform_m65.py`](../tests/unit/test_platform_m65.py) | test contract — the m65 macro bodies on M65Emu in clean mode: `KCALL` / `KJMP` through a `KC_THUNK` thunk (B = 0 for the KERNAL, registers through), the far accesses in banks 0 and 4 (2 and 3 take the same path), `FAR_BANK`, `PLAT_SETBNK` |
 | [`dev/m65_macros_test.s`](../dev/m65_macros_test.s), [`dev/m65_test.cfg`](../dev/m65_test.cfg) | test helper — the m65 macro bundle, and the linker config of every m65 test bundle (base page at `0.1F00`, code and data at `$4000`; the m65-45gs02 `asm_core` and `dasm` bundles too) |
@@ -410,6 +410,19 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
 - **Declaration** (zp.s): `FAR_PTR name` reserves `FAR_SIZE` bytes —
   2 on c64 (the pointer as it is), 4 on m65 (offset lo, hi, bank, 0:
   the 45GS02's flat pointer).  The c64 ZP layout does not move.
+- **Homes** (platform.inc): every far pointer has a row `FAR_HOMES
+  name, home, …` naming what it may point at — `USER` (the program's
+  memory, by a CPU address or a flat one), `SCREEN` (screen cells),
+  `SRC` (the source text), `CSE` (CSE's own data, its far data
+  included).  The table is in platform.inc, not at the declaration,
+  because the bank macros expand in every module and decide by it;
+  `FAR_PTR` refuses a pointer without a row, and so do the bank
+  macros.  [zp.md](modules/zp.md) lists the rows.  The far-home check
+  ([§ Gates](#gates)) holds each site that sets a pointer to its row:
+  `FAR_USER` / `FAR_CUR` / `FAR_CUR_W` and a direct store to byte 3
+  need `USER`, `FAR_BANK_SCREEN` needs `SCREEN`, `FAR_BANK` needs the
+  home of its bank (`BANK_USER` `USER`, `BANK_SRC` `SRC`, `BANK_CSE`
+  and `DIR_BANK` `CSE`).
 - **Bank:** `FAR_BANK name, bank` sets the pointer's bank wherever
   the pointer is set.  c64: empty.  m65: `lda #bank` · `sta name+2` ·
   `lda #0` · `sta name+3` (for `BANK_USER` without the second
@@ -420,8 +433,11 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
   CSE's code and data — the CSE map's `$2000–$BFFF` is flat
   `3.2000–3.BFFF`); the screen in 80 × 50 is in bank 4, which
   `FAR_BANK_SCREEN` takes from `scr_bank`.  On
-  m65 `FAR_BANK` also clears byte 3 (the megabyte), which only
-  `FAR_USER` sets.  A pointer that serves user memory and CSE scratch
+  m65 byte 3 (the megabyte) is written only for a pointer with the
+  home `USER` — by `far_user`, `far_cur` and the breakpoint table's
+  flat addresses — so `FAR_BANK` and `FAR_BANK_SCREEN` clear it for
+  such a pointer and leave it alone for every other: there it is the
+  loader's 0 for the whole session.  A pointer that serves user memory and CSE scratch
   alike carries whichever bank it was set to.  The pointers' banks:
   the user-memory pointers (`rp_ptr`, `rp_ptr2`, `_dasm_ptr`,
   `asm_out`, `asm_pc`); the screen, string and source pointers
@@ -1040,7 +1056,10 @@ code.
    `KJMP`, `KCALL_B0`, and those that expand to one: `IO_STOP_DOWN`,
    `PLAT_SETBNK`, `PLAT_COLD_START`, `KC_THUNK` — inside a `KCODE`
    segment, in any platform's branch: cold code never holds a call
-   site, [memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff)).
+   site, [memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff)),
+   the far-home check ([§ Far memory](#far-memory), *Homes*: every
+   far pointer of zp.s has a row and every row a pointer; no site sets
+   a pointer to a home outside its row).
 3. **Per-seam tests.**  Each seam's platform body is pinned at the
    tier its host module uses ([testing.md](testing.md)): the m65
    bodies on M65Emu, the c64 bodies by the existing suite.

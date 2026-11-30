@@ -502,6 +502,75 @@ def kernal_free_count(src=SRC):
     return {f.name: len(s) for f in sorted(src.glob("*.s"))
             if (s := kernal_free_sites(f, family))}
 
+
+# ── the far-home check (platform_layer.md § Far memory, Homes) ──────
+# platform.inc's FAR_HOMES rows say what each far pointer may point
+# at; every site that sets a pointer is held to its row.
+
+FAR_HOMES = {"USER", "SCREEN", "SRC", "CSE"}
+_BANK_HOME = {"BANK_USER": "USER", "BANK_SRC": "SRC", "BANK_CSE": "CSE",
+              "DIR_BANK": "CSE"}        # the directory buffer: CSE's far data
+_FAR_SETTERS = {"FAR_BANK_SCREEN": "SCREEN", "FAR_USER": "USER",
+                "FAR_CUR": "USER", "FAR_CUR_W": "USER"}
+_STORES = {"sta", "stx", "sty", "stz", "inc", "dec", "asl", "lsr", "rol", "ror"}
+_ALIAS = re.compile(r"^\s*(\w+)\s*:?=\s*(\w+)\s*$")
+_MEGABYTE = re.compile(r"^(\w+)\s*\+\s*3\b")
+
+
+def far_home_rows(src=SRC):
+    """{pointer: its homes} from platform.inc's FAR_HOMES rows."""
+    rows = {}
+    for _, _, word, rest in _statements((src / "platform.inc").read_text()):
+        if word == "FAR_HOMES":
+            name, *homes = (a.strip() for a in rest.split(","))
+            rows[name] = set(homes)
+    return rows
+
+
+def far_pointers(src=SRC):
+    """The far pointers zp.s declares."""
+    return {rest.split()[0] for _, _, word, rest
+            in _statements((src / "zp.s").read_text()) if word == "FAR_PTR" and rest}
+
+
+def far_home_sites(path, rows=None):
+    """[(line number, text)] of a site that sets a far pointer to a home
+    outside its row: a bank macro whose home the row lacks (or whose
+    bank the check cannot name), a user address or a hand-written
+    megabyte for a pointer without USER, a pointer without a row.  An
+    alias (`save_ptr = read_ptr`) is its pointer."""
+    rows = far_home_rows() if rows is None else rows
+    text = path.read_text(errors="replace")
+    alias = {}
+    for raw in text.splitlines():
+        m = _ALIAS.match(strip_comment(raw))
+        if m and (m.group(2) in rows or m.group(2) in alias):
+            alias[m.group(1)] = alias.get(m.group(2), m.group(2))
+    out = []
+    for n, raw, word, rest in _statements(text):
+        up, args = word.upper(), [a.strip() for a in rest.split(",")]
+        if up == "FAR_BANK":
+            home = _BANK_HOME.get(args[1]) if len(args) > 1 else None
+        elif up in _FAR_SETTERS:
+            home = _FAR_SETTERS[up]
+        elif word.lower() in _STORES and (m := _MEGABYTE.match(rest)):
+            name = alias.get(m.group(1), m.group(1))
+            if name in rows and "USER" not in rows[name]:
+                out.append((n, raw.strip()))
+            continue
+        else:
+            continue
+        name = alias.get(args[0], args[0])
+        if name not in rows or home not in rows[name]:
+            out.append((n, raw.strip()))
+    return out
+
+
+def far_home_count(src=SRC):
+    rows = far_home_rows(src)
+    return {f.name: len(s) for f in sorted(src.glob("*.s"))
+            if (s := far_home_sites(f, rows))}
+
 def main(argv):
     total = 0
     for f in audited_files():
@@ -528,6 +597,9 @@ def main(argv):
     for name in kernal_free_count():
         for n, text in kernal_free_sites(SRC / name):
             print(f"KERNAL call in cold code: {name}:{n}: {text[:60]}")
+    for name in far_home_count():
+        for n, text in far_home_sites(SRC / name):
+            print(f"far home: {name}:{n}: {text[:60]}")
     return 0
 
 

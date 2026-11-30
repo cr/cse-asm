@@ -7,15 +7,21 @@
 ; mode with B = CSE_BP, as kernel code runs.
 
         .setcpu "6502"
+CSE_IO_S = 1                    ; this file holds scr_bank itself (as cse_io.s does)
         .include "platform.inc"
 
         .import kc_pre, kc_ret          ; kc_thunks.s
 
+        FAR_HOMES fp, USER, SRC  ; may hold a user address: FAR_BANK clears its megabyte
+        FAR_HOMES fq, SRC        ; never does: its megabyte is nobody's to write
+
         .segment "ZEROPAGE"
         FAR_PTR fp
+        FAR_PTR fq
 
         .segment "BSS"
 seen:   .res 5                  ; what fake_entry found: A X Y P B
+scr_bank: .res 1                ; FAR_BANK_SCREEN's source (cse_io.s's, in the PRG)
 
         .segment "CODE"
 
@@ -55,6 +61,14 @@ t_far_sta:
 
 t_far_bank:
         FAR_BANK fp, BANK_SRC
+        rts
+
+t_far_bank_q:
+        FAR_BANK fq, BANK_SRC
+        rts
+
+t_far_bank_screen_q:
+        FAR_BANK_SCREEN fq
         rts
 
 t_setbnk:

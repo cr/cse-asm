@@ -103,6 +103,19 @@ def test_far_bank_sets_the_bank_and_clears_the_megabyte(emu, syms):
     assert [emu.memory.read_flat(a + k) for k in range(4)] == [0x34, 0x12, BANK_SRC, 0]
 
 
+@pytest.mark.parametrize("entry", ["t_far_bank_q", "t_far_bank_screen_q"])
+def test_far_bank_leaves_the_megabyte_of_a_pointer_without_the_user_home(emu, syms, entry):
+    """platform_layer.md § Far memory, Homes: byte 3 is written only for
+    a pointer that may hold a user address; for every other the bank
+    macros store the bank and nothing else."""
+    a = bp(syms, "fq")
+    emu.memory.write_flat(a + 2, 0x55)
+    emu.memory.write_flat(a + 3, 0xA5)              # a marker: the macro must not store here
+    emu.jsr(syms[entry], a=0x77, b=CSE_BP)
+    assert emu.memory.read_flat(a + 2) != 0x55      # the bank is set
+    assert emu.memory.read_flat(a + 3) == 0xA5      # the megabyte is not touched
+
+
 def test_far_access_past_a_rows_end_reaches_the_next_flat_bytes(emu, syms):
     """D-P1-2: the translation is the pointer's; $BFFC + Y = 4 in bank
     0 is 0.C000, not the interface ROM the user map shows there."""

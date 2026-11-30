@@ -2354,7 +2354,7 @@ W1, W2 and W4 are pieces of R3's milestone S; each W item is done in
 the cycle of the item it rides on, or one of its own beside it, and
 takes the planned mark off the passage it implements.
 
-- [ ] **W1 (M0). The KERNAL-free audit, and `XCODE`.**  A static
+- [x] **W1 (M0). The KERNAL-free audit, and `XCODE`.**  A static
   check that no `KCALL` / `KJMP` expansion and no interrupt entry
   lies in `KCODE`, and the hot KERNAL-free modules tagged `XCODE`
   (placed beside `CODE` on both builds: addresses move, sizes do not)
@@ -2365,12 +2365,11 @@ takes the planned mark off the passage it implements.
   `dev/audit_platform_literals.py` (source level, every `.ifdef`
   branch; the KERNAL-call macros derived from platform.inc's bodies
   and pinned to § Gates' list; a file's own wrapper counts where it is
-  used), zero sites, 0 B.  **`XCODE`: open** — the lead recommends it
-  with R3's milestone S proper, when a linker config with separate
-  areas exists (it is wide — six configs, both loaders' sums, the
+  used), zero sites, 0 B.  **`XCODE`: with R3's milestone S proper**
+  (the operator, 2026-11-30), when a linker config with separate
+  areas exists: it is wide — six configs, both loaders' sums, the
   layout tool, five tests, twelve modules — and buys nothing in
-  v1.2); the operator's call.  The interrupt entries join the check
-  with that segment.
+  v1.2.  The interrupt entries join the check with that segment.
 - [x] **W2 (M0). `BORDER` takes in the m65's `STUB`, `FDATA` its
   `HELP`.**  Two segment renames, in the m65 linker configs and the
   two modules.  **Done 2026-11-30**: the configs, mem.s, help_text.s
@@ -2379,12 +2378,20 @@ takes the planned mark off the passage it implements.
   (test_help_text, test_makefile_guards' config check, the audit's
   `BORDER` case); sizes unchanged, suite 1 544, Tier X 41.  The memory
   area keeps the name `STUB`; `SEG_BORDER` still emits `CODE` on m65.
-- [ ] **W3 (M0). `FAR_PTR` gains the pointer's home.**  The ZP
-  compaction rewrites zp.s anyway; the fifteen declarations say
-  whether the pointer reaches user memory, the screen, the source or
-  CSE's own data ([platform_layer.md § Far memory](platform_layer.md#far-memory),
-  the c128 paragraph).  No byte on either build; on c128 it lets an
-  access to CSE's own bank expand natively.
+- [x] **W3 (M0). `FAR_PTR` gains the pointer's home.**  **Done
+  2026-11-30**, in the shape the survey gave it: a *set* of homes per
+  pointer (`USER`, `SCREEN`, `SRC`, `CSE`), declared as `FAR_HOMES`
+  rows in platform.inc — the bank macros expand in every module and
+  decide by the row, which zp.s's declaration could not give them —
+  with `FAR_PTR` and the bank macros refusing a pointer without one.
+  Eight pointers have one home, seven several
+  ([zp.md](modules/zp.md)'s table).  The far-home check holds every
+  set site to its row.  S11 rode on it: byte 3 is written only for a
+  pointer with the `USER` home, so `FAR_BANK` (12 expansions),
+  `FAR_BANK_SCREEN` (3) and `gb_init`'s four stores leave it alone —
+  **−68 B on m65** (estimated −48), 0 on the C64.  zp.md's three
+  stale notes corrected.  On c128 the row is what lets an access to
+  CSE's own bank expand natively.
 - [ ] **W4 (M1). `KBSS` and `IOBSS` become segments.**  A8 moves the
   symbol table and the heap on m65 and re-lays them on the C64; with
   the homes as segments the linker bounds them and the next such
@@ -2510,7 +2517,7 @@ byte for byte except the loosenings named):
 | S8 | `setup_interrupts` as a loop over one table, `$FFFA–$FFFF` as one run (ruling 4) | −7 / −7 / — | write order changes; `$FFFC–$FFFD` under the KERNAL written |
 | S9 | `list_directory` takes `cur_device` and `_open_lfn` | −12 / −12 / −6, BSS −1 | **loosening**: "In: A = device" goes; test_disk.py's unit-9 case sets `cur_device` first |
 | S10 ✓ | `pet_to_scr`'s two tails; `io_putdec`'s pointer add | −8 / −8 / −8 | a link-time assert that `dec_buf` does not cross a page |
-| S11 | m65: `FAR_BANK` without the megabyte clear at the 12 expansions no `FAR_USER` / `FAR_CUR` reaches | — / — / −48 | a macro variant; the invariant into platform_layer.md and zp.md |
+| S11 ✓ | m65: `FAR_BANK` without the megabyte clear at the 12 expansions no `FAR_USER` / `FAR_CUR` reaches | — / — / **−68 done** (with W3) | decided by the pointer's home row, held by the far-home check; `FAR_BANK_SCREEN` and `gb_init` with it |
 | S12 | m65: `KC_BRANCH` → plain branches (all three reach since the thunks) | — / — / −9 | the macro and its doc entry go |
 | S13 | m65: `FAR_LDA` / `FAR_STA` thunks at the cold sites; `SRC_BANKS`' second load | — / — / ≈ −86 | +12 cycles an access: the editor's row painters and `ed_read_line` stay inline |
 | S14 | c64: `info_line` + `free_line` into `KCODE` (their only callers are there) | floor −30 | no glue |
