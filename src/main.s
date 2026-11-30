@@ -852,31 +852,34 @@ prompt_col:
 
 ; ═════════════════════════════════════════════════════════════
 ; setup_interrupts — install all four vectors.
-; Direct stores to $0316/$0318 (page-3) AND $FFFA/$FFFE (RAM shadows).
-; Writes to $FFFA/$FFFE pass through to RAM regardless of $01 bit 1.
+; c64: one table, two runs: $0316-$0319 (IBRK, INMI) and the RAM under
+; $FFFA-$FFFF (the NMI and IRQ shadows; between them, never fetched — a
+; reset maps the ROM first — the KERNAL's reset entry).  Writes to
+; $FFFA-$FFFF pass through to RAM regardless of $01 bit 1.
 ; MUST run before any bank-out in cold init.
-; Clobbers: A.
+; Clobbers: A, X.
 ; ═════════════════════════════════════════════════════════════
 ; m65 (main.md § setup_interrupts): the KERNAL's vector table through
 ; VECTOR, interrupts held off around it (book I-80); no RAM shadows.
 ; Clobbers: A, X, Y.
 .proc setup_interrupts
 .ifdef PLATFORM_C64
-        lda #<cse_brk_handler
-        sta IBRK_VEC
-        lda #>cse_brk_handler
-        sta IBRK_VEC + 1
-        lda #<cse_nmi_handler
-        sta INMI_VEC
-        sta NMI_VEC_RAM
-        lda #>cse_nmi_handler
-        sta INMI_VEC + 1
-        sta NMI_VEC_RAM + 1
-        lda #<cse_brk_handler_early
-        sta IRQ_VEC_RAM
-        lda #>cse_brk_handler_early
-        sta IRQ_VEC_RAM + 1
+        ldx #5                  ; $FFFF down to $FFFA; X < 4 also $0319-$0316
+@v:     lda @tab + 2,x
+        sta NMI_VEC_RAM,x
+        cpx #4
+        bcs @n
+        lda @tab,x
+        sta IBRK_VEC,x
+@n:     dex
+        bpl @v
         rts
+@tab:   .word cse_brk_handler           ; IBRK
+        .word cse_nmi_handler           ; INMI, the NMI shadow
+        .word KERNAL_COLD               ; (the RAM under the reset vector)
+        .word cse_brk_handler_early     ; the IRQ shadow
+        .assert INMI_VEC = IBRK_VEC + 2, error, "IBRK and INMI are adjacent"
+        .assert IRQ_VEC_RAM = NMI_VEC_RAM + 4, error, "the shadows: $FFFA-$FFFF"
 .else
         php
         sei

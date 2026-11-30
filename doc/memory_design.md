@@ -165,6 +165,7 @@ and pages 2–3 CSE writes is listed in
 - $0316/$0317 (IBRK — BRK dispatch)
 - $0318/$0319 (INMIV — NMI dispatch)
 - $FFFA/$FFFB (NMI vector RAM shadow — read by the CPU while the KERNAL is banked out)
+- $FFFC/$FFFD (the RAM under the reset vector — the KERNAL's reset entry, written with the shadows as one run; never fetched: a reset maps the ROM first)
 - $FFFE/$FFFF (IRQ/BRK vector RAM shadow — read by the CPU while the KERNAL is banked out)
 
 **Hook invariant.**  `setup_interrupts` (main.s) installs all four
@@ -269,10 +270,10 @@ The ordering rule for batch callers is in
     $EF8F-$EF92  KBSS   the editor's undo record (4 B: a line and a word)
     $EF93-$FFF9  KHIGH  KDATA lookup tables, then KCODE cold code (4199 B)
     $FFFA-$FFFB  NMI vector shadow → cse_nmi_handler
-    $FFFC-$FFFD  Reset vector (untouched)
+    $FFFC-$FFFD  RAM under the reset vector → KERNAL_COLD (never fetched)
     $FFFE-$FFFF  IRQ/BRK vector shadow → cse_brk_handler_early
 
-    KBSS 3987 B · KHIGH (KDATA + KCODE) 4199 B · vectors 6 B
+    KBSS 3987 B · KHIGH (KDATA + KCODE) 4199 B · vectors 6 B (one run)
 
 The REPL screen save (1000 B) is not here but under the I/O,
 `$D000–$D3E7` (`REPL_SCREEN`, platform.inc;

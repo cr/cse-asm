@@ -74,18 +74,27 @@ differences of § Layer 1.
 ### setup_interrupts
 **In:** none
 **Out:** $0316/$0317 → `cse_brk_handler`; $0318/$0319 and $FFFA/$FFFB
-→ `cse_nmi_handler`; $FFFE/$FFFF → `cse_brk_handler_early`.
-**Clobbers:** A
+→ `cse_nmi_handler`; $FFFE/$FFFF → `cse_brk_handler_early`; the RAM
+under the reset vector, $FFFC/$FFFD, → `KERNAL_COLD` ($FCE2).
+Afterwards a BRK and an NMI reach the handlers whatever the memory
+configuration.
+**Clobbers:** A, X
 
 Called by `_main` (step 4, before any bank-out) and by
-`hw_reinit_body`.  Direct stores; writes to $FFFA/$FFFE reach the RAM
-under the KERNAL regardless of `$01`.
+`hw_reinit_body`.  One loop over one 8-byte table writes two runs,
+$FFFF down to $FFFA and, for the low four, $0319 down to $0316 (the
+table's first two words serve both: `INMI` and the NMI shadow are the
+same word); writes to $FFFA–$FFFF reach the RAM under the KERNAL
+regardless of `$01`.  $FFFC/$FFFD lie between the shadows: a reset
+maps the ROM before the CPU fetches its vector, so the RAM there is
+never read — it holds the KERNAL's reset entry to keep the run whole.
 
 | Vector | Address | Patched to |
 |--------|---------|------------|
 | IBRK | $0316/$0317 | `cse_brk_handler` (KERNAL-in entry, after $FF48's push) |
 | INMIV | $0318/$0319 | `cse_nmi_handler` (KERNAL-in entry, via $FE43) |
 | NMI shadow | $FFFA/$FFFB | `cse_nmi_handler` (KERNAL-out entry) |
+| (reset, RAM) | $FFFC/$FFFD | `KERNAL_COLD` (never fetched: a reset maps the ROM first) |
 | IRQ/BRK shadow | $FFFE/$FFFF | `cse_brk_handler_early` (KERNAL-out entry) |
 
 **On m65:** **In:** none — it holds interrupts off itself around the
