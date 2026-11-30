@@ -5747,8 +5747,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta cur_device
 @dir_go:
         jsr newline
-        lda cur_device
-        jsr list_directory      ; (every row ends at column 0)
+        jsr list_directory      ; cur_device's (every row ends at column 0)
         jsr floppy_read_status  ; the drive status into fl_buf: its row
         jmp disk_done
 @h_x:   ; x — clear screen

@@ -34,8 +34,8 @@ physical MEGA65's internal drive, the release D81's `DLOAD` start.
 
 Every entry that takes a filename reads it through `disk_ptr` (ZP,
 set by the caller; NUL-terminated PETSCII, in CSE's view) and leaves
-`disk_ptr` as it was.  The device is `cur_device` (zp.s) except for
-`list_directory`, which takes it in A.
+`disk_ptr` as it was.  The device is `cur_device` (zp.s) for every
+entry.
 
 ### floppy_read_status
 **In:** none
@@ -52,7 +52,7 @@ turnaround — a stock C64 hangs there.  With no drive the routine
 returns at once, nothing opened.
 
 ### list_directory
-**In:** A = device number
+**In:** `cur_device` = the device
 **Out:** the directory printed, one screen line per entry (each
 cleared to the end of the row, then `newline`):
 - header: `; ` then the disk name and id, from the first `"` on, in
@@ -79,7 +79,8 @@ the user's memory**.
 
 On c64 the listing **streams**: the device is probed (LISTEN /
 UNLSN, as `floppy_read_status` does — CHKIN on a missing device hangs
-in the KERNAL), then OPEN `"$"` on LFN 3 with SA 0, CHKIN, and the
+in the KERNAL), then SETLFS + OPEN `"$"` on LFN 3 with SA 0 (through `_open_lfn`),
+CHKIN, and the
 BASIC-style lines are read byte by byte (CHRIN, READST after each)
 and printed as they arrive; a key between entries is read with the
 channel cleared (CLRCHN), then CHKIN resumes the listing.  No buffer:
@@ -231,7 +232,7 @@ scratch: the load / save address), `_io_scr` (cse_io's row pointer:
 ZP of its own: the user's free `$FB`–`$FE` stay untouched
 ([userland_contract.md § 3](../userland_contract.md#3-memory-regions)).
 
-**BSS (81 bytes; 82 on m65):**
+**BSS (80 bytes; 81 on m65):**
 
 | Variable | Size | Purpose |
 |----------|------|---------|
@@ -241,7 +242,7 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
 | `open_buf` | 28 | Filename build buffer for CBM open |
 | `eof_flag` | 1 | READST value after the last CHRIN of a SEQ read |
-| proc-local `@` scratch | 14 (m65 15) | `_disk_open_name` 2 (the mode and the type), `list_directory` 10 (m65 11: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
+| proc-local `@` scratch | 13 (m65 14) | `_disk_open_name` 2 (the mode and the type), `list_directory` 9 (m65 10: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
 (io_putc, io_putdec, io_getc, io_kbhit, _io_scr), strings
@@ -271,7 +272,9 @@ clears the transfer counters).  Shared by the SEQ paths and PRG save.
 
 **The KERNAL sequences** go through small helpers, each call order
 unchanged: `_open_lfn` (SETLFS with `cur_device`, the m65's SETBNK,
-OPEN — the status channel, the PRG header, LFN 2), `_setlfs` (the
+OPEN — the status channel, the PRG header, LFN 2, the c64's
+listing; the m65's listing calls SETLFS itself, its SETBNK being
+`DIR_BANK`'s), `_setlfs` (the
 same without the OPEN, before the PRG `LOAD`), `_close2` (CLOSE 2),
 `_close2_status` (CLRCHN, CLOSE 2, the status read: every LFN 2
 transfer's end), `_disk_fail` (a failed OPEN's status read and

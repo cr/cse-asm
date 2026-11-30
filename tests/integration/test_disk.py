@@ -233,8 +233,10 @@ class TestFloppyStatus:
 class TestListDirectory:
 
     def _list(self, e, dev=8):
+        """disk.md § list_directory: the device is cur_device's."""
         e.set_cursor(2, 0)
-        e.jsr(e.sym("list_directory"), a=dev, max_cycles=2_000_000)
+        e.memory[e.sym("cur_device")] = dev
+        e.jsr(e.sym("list_directory"), a=8, max_cycles=2_000_000)
         return [e.screen_text(r) for r in range(2, 25) if e.screen_text(r)]
 
     def test_header_files_and_blocks_free(self, drv):

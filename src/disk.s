@@ -246,8 +246,7 @@ _close2:
 .endproc
 
 ; ═════════════════════════════════════════════════════════
-; list_directory(device) — the directory listing
-;   A = device
+; list_directory — the directory listing of cur_device
 ;
 ; c64: streams the listing — OPEN "$" (SA 0) on DIR_LFN, CHKIN, CHRIN
 ; — and prints each entry as it arrives: no buffer, so nothing of the
@@ -270,8 +269,6 @@ _close2:
 DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .endif
 .proc list_directory
-        sta @dev                ; save device number
-
         ; SETNAM "$"
         lda #1
         ldx #<str_dname
@@ -281,16 +278,14 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .ifdef PLATFORM_C64
         lda #0                  ; probe: CHKIN on a missing device hangs
         sta ST
-        lda @dev
+        lda cur_device
         KCALL LISTEN
         KCALL UNLSN
         lda ST
         jmi @err                ; device not present: nothing printed
         lda #DIR_LFN            ; SETLFS DIR_LFN,device,0 — the listing
-        ldx @dev
         ldy #0
-        KCALL SETLFS
-        KCALL OPEN
+        jsr _open_lfn           ;   and OPEN
         jcs @close
         ldx #DIR_LFN
         KCALL CHKIN
@@ -303,9 +298,9 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .else
         ; SETLFS 0,device,0  (SA=0 → load to given address)
         lda #0
-        ldx @dev
+        ldx cur_device
         ldy #0
-        KCALL SETLFS
+        KCALL SETLFS            ; (not _setlfs: its SETBNK is the user's)
 
         ; LOAD the directory to DIR_BUF, CSE's reserve 2.D000
         PLAT_SETBNK DIR_BANK
@@ -607,7 +602,6 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 @end_lo:         .res 1
 @end_hi:         .res 1
 .endif
-@dev:            .res 1
 @fn_start:       .res 1
 @fn_close:       .res 1
 @fn_trimmed_end: .res 1
