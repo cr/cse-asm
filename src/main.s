@@ -1204,12 +1204,11 @@ take_break:
         sta VIC_KEY             ;   registers are the VIC-IV's
         lda #VIC4_KEY1
         sta VIC_KEY
-        lda #<str_map_warn      ; ";!map"
-        .byte $2C               ; BIT abs: skip the lda (reads $xxA9, xx
-                                ;   = <str_stk_0: not I/O, asserted)
+        lda #<(str_map_warn - str_stk_0)   ; ";!map": the row as its offset
+        bne :+                  ;   from str_stk_0 (never 0: always)
 take_break_off:                 ; from the handlers: SPH not 1 (E as the
-        lda #<str_stk_0         ;   program left it) ";!stk 0"
-        M45_SEE                 ; (the ;!map path's SEE again: idempotent)
+        lda #0                  ;   program left it) ";!stk 0"
+:       M45_SEE                 ; (the ;!map path's SEE again: idempotent)
         ldy #1                  ; the stack back in page 1, at the top
         M45_TYS
         ldx #STACK_TOP
@@ -1224,11 +1223,14 @@ take_break_off:                 ; from the handlers: SPH not 1 (E as the
                                 ;   held is not a new press: the hygiene's
                                 ;   arming needs DBG_NMI, never stored here
         jsr hygiene_after_userland
-        pla
-        ldx #>str_map_warn
-        jsr log_warn
+        pla                     ; the row's offset: its address, wherever
+        clc                     ;   the link put the two strings
+        adc #<str_stk_0
+        ldx #>str_stk_0
+        bcc :+
+        inx
+:       jsr log_warn
         jmp main_loop_top
-        .assert <str_stk_0 < $D0 || <str_stk_0 > $DF, error, "take_break's BIT reads I/O"
 .else
 take_break = save_userland_state
 .endif

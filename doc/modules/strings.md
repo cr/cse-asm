@@ -186,8 +186,10 @@ semantic role.
 
 - `str_flag_ch` is `nv-bdizc` on c64 and `nvebdizc` on m65 (bit 5 the
   45GS02's `E`, debugger.md § `r`).
-- m65: `str_stk_0` and `str_map_warn` share a page (asserted):
-  `take_break` loads one high byte for both rows.
+- m65: `str_map_warn` follows `str_stk_0` (asserted): `take_break`
+  names it by its offset from `str_stk_0`, a byte that is never 0, and
+  adds the offset to `str_stk_0`'s address — no address of either row
+  matters to it.
 
 - `str_flag_ch` has no NUL terminator — it is indexed by bit position,
   not passed to `io_puts`.

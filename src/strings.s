@@ -84,12 +84,12 @@
 ; ── repl strings ────────────────────────────────────────────
 
 .ifdef PLATFORM_M65
-; main.s's take_break: the two rows that end a session at a break, one
-; high byte for both — first in the segment, so code growth elsewhere
-; in the strings does not move them across a page.
+; main.s's take_break: the two rows that end a session at a break; it
+; names the second by its offset from the first (not 0), so neither
+; row's address matters.
 str_stk_0:      .byte "stk 0", 0
 str_map_warn:   .byte "map", 0
-        .assert >str_stk_0 = >str_map_warn, error, "take_break loads one high byte"
+        .assert str_map_warn > str_stk_0 && str_map_warn - str_stk_0 < 256, error, "take_break: str_map_warn follows str_stk_0"
 .endif
 .ifdef PLATFORM_C64
 str_flag_ch:        .byte "nv-bdizc"
