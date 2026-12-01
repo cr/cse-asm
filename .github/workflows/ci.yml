@@ -3,7 +3,7 @@
 #
 # No VICE emulator, no xmega65 (Tier X is run by hand), no CBM ROMs:
 # CSE_ROMLESS=1 skips the tests that need rom/kernal_cbm.bin, each
-# saying so.  c1541 (VICE's disk tool) writes the disk images.
+# saying so; the c128 path's tests that need the C128 ROMs skip too.  c1541 (VICE's disk tool) writes the disk images.
 
 name: ci
 
@@ -71,6 +71,11 @@ jobs:
         env:
           CSE_ROMLESS: '1'
         run: pipenv run pytest -q -rs
+
+      - name: tests (the c128 path; those needing the C128 ROMs skip)
+        env:
+          CSE_ROMLESS: '1'
+        run: pipenv run pytest -q -rs tests/c128
 
       - name: release bundle
         run: make bundle
