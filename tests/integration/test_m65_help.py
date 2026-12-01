@@ -27,7 +27,6 @@ CRSR_DN, CRSR_UP, HOME = 0x11, 0x91, 0x13
 TL, TR, BL, BR, HL, VL = 0x70, 0x6E, 0x6D, 0x7D, 0x40, 0x5D
 WIDE = 40                                        # the window's width
 ST_REPL, ST_EDIT = 1, 2
-REPL_SCREEN = 0xB000
 LINES = H.load((pathlib.Path(H.__file__).parents[1] / "src" / "help.txt")
                .read_text(encoding="utf-8"))
 TITLE, KEYS, MORE = " cse help ", " crsr scroll  help close ", " more "
@@ -254,7 +253,8 @@ def test_help_over_the_editor_restores_it(s):
     s.keys(b"LDA #1\r")
     before = screen(s)
     size = s.v("scr_width") * s.v("scr_height")
-    repl = [s.e.memory.read_flat(flat(BANK_CSE, REPL_SCREEN + k)) for k in range(size)]
+    save = s.e.sym("REPL_SCREEN")                # KBSS (memory_design.md § Memory Map — m65)
+    repl = [s.e.memory.read_flat(flat(BANK_CSE, save + k)) for k in range(size)]
     gap = (s.w("gap_lo"), s.w("gap_hi"))
     press(s, HELP)
     check_window(s, before, 0)
@@ -263,7 +263,7 @@ def test_help_over_the_editor_restores_it(s):
     assert screen(s) == before
     assert s.v("state") == ST_EDIT
     assert (s.w("gap_lo"), s.w("gap_hi")) == gap
-    assert [s.e.memory.read_flat(flat(BANK_CSE, REPL_SCREEN + k)) for k in range(size)] == repl
+    assert [s.e.memory.read_flat(flat(BANK_CSE, save + k)) for k in range(size)] == repl
 
 
 def test_restore_while_open_redraws_the_repl(s):

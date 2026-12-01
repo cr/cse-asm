@@ -367,12 +367,14 @@ class TestReplScreenSave:
         emu = make_emu(cse_prg)
         repl = self._fill(emu)
         io = list(emu._mem.io[:0x3E8])
-        kbss = emu._mem.ram[0xEF00:0xEF93]          # COLD_ZP, ED_PROMPT, UNDO_REC
+        kbss = [(emu.sym(n), k) for n, k in (("COLD_ZP", 0x7F), ("ED_PROMPT", 16),
+                                              ("UNDO_REC", 4))]   # KBSS beside the table
+        before = [emu._mem.ram[a:a + k] for a, k in kbss]
         emu.set_cursor(12, 0)
         emu.jsr(emu.sym("enter_editor"))
         assert emu._mem.ram[0xD000:0xD3E8] == repl
         assert list(emu._mem.io[:0x3E8]) == io, "the VIC and SID untouched"
-        assert emu._mem.ram[0xEF00:0xEF93] == kbss
+        assert [emu._mem.ram[a:a + k] for a, k in kbss] == before
         assert emu.memory[0x01] == 0x36, "$01 put back"
 
     @pytest.mark.parametrize("cy, src", [(24, 22), (1, 0)])
@@ -835,7 +837,7 @@ class TestClipboardFullBuffer:
         the undo kept (a cut's record poked: its line the cursor's)."""
         ed, text = self._full(cse_prg)
         e, m = ed.emu, ed.emu.memory
-        rec = _platform_const("UNDO_REC")
+        rec = e.sym("UNDO_REC")                  # editor.s's KBSS
         m[rec], m[rec + 1] = m[e.sym("ed_cur_line")], m[e.sym("ed_cur_line") + 1]
         m[e.sym("ed_undo")] = 2
         ed.press(bytes([editor_clip.UP]))                 # away from the record's line
@@ -853,7 +855,7 @@ class TestClipboardFullBuffer:
         and the undo kept (a record poked: no key sequence reaches it)."""
         ed, text = self._full(cse_prg)
         e, m = ed.emu, ed.emu.memory
-        rec = _platform_const("UNDO_REC")
+        rec = e.sym("UNDO_REC")                  # editor.s's KBSS
         m[rec], m[rec + 1] = m[e.sym("ed_cur_line")], m[e.sym("ed_cur_line") + 1]
         m[e.sym("ed_undo")] = 3
         m[e.sym("ed_dirty")] = 0
@@ -897,12 +899,6 @@ class TestClipboardFullBuffer:
         assert ed.press(b"Q") == 1
         assert ed.buffer() == text and self.clip(ed) == self.CLIP
         assert [m[e.sym(n)] | m[e.sym(n) + 1] << 8 for n in ("buf_base", "clip_base")] == bases
-
-
-def _platform_const(name):
-    import re
-    text = (_SRC / "platform.inc").read_text()
-    return int(re.search(rf"^{name}\s*=\s*\$([0-9A-Fa-f]+)", text, re.M).group(1), 16)
 
 
 class TestUndoAcrossTheRepl:

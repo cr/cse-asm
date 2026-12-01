@@ -321,17 +321,23 @@ def test_define_reports_a_name_defined_in_this_pass(symt):
     assert _lookup(symt, mpu, mem, "loop")[:2] == (True, 0x3000)
 
 
-_HEAP_END = 0xEF00      # SYM_HEAP_END (symtab.md § Name heap)
+def _heap(symt):
+    """The name heap's first byte and its end (exclusive), symtab.s's
+    labels (symtab.md § Name heap)."""
+    s = SymbolTable(symt._bundle.lbl)
+    return s["sym_heap"], s["sym_heap_end"]
 
 
 def test_a_full_heap_refuses_before_writing(symt):
-    """symtab.md § Caveats: a name that does not fit below SYM_HEAP_END is
-    refused (C=1) before any byte of it is written — nothing at or above
-    $EF00 changes, the heap pointer never passes the end, the names
-    before it are still found, and a short name still fits."""
+    """symtab.md § Name heap, *Heap bound*: a name that does not fit
+    before the heap's end is refused (C=1) before any byte of it is
+    written — nothing at or after the end changes, the heap pointer never
+    passes it, the names before it are still found, and a short name
+    still fits."""
+    heap, end = _heap(symt)
     mpu, mem = _setup_cpu(symt)
     _clear(symt, mpu, mem)
-    mem[_HEAP_END:_HEAP_END + 0x100] = b"\xa5" * 0x100
+    mem[end:end + 0x100] = b"\xa5" * 0x100
     names = []
     for i in range(200):
         name = f"n{i:03d}" + "x" * 34          # 38 chars + NUL
@@ -341,10 +347,10 @@ def test_a_full_heap_refuses_before_writing(symt):
         names.append(name)
     else:
         pytest.fail("heap never reported full")
-    assert len(names) == (_HEAP_END - 0xE600) // 39     # 2304-byte heap
-    assert mem[_HEAP_END:_HEAP_END + 0x100] == b"\xa5" * 0x100
-    heap = SymbolTable(symt._bundle.lbl)["_st_heap"]
-    assert mem[heap] | mem[heap + 1] << 8 <= _HEAP_END
+    assert (end - heap, len(names)) == (2304, 2304 // 39)
+    assert mem[end:end + 0x100] == b"\xa5" * 0x100
+    zp = SymbolTable(symt._bundle.lbl)["_st_heap"]
+    assert mem[zp] | mem[zp + 1] << 8 <= end
     for i in (0, len(names) - 1):
         assert _lookup(symt, mpu, mem, names[i])[:2] == (True, i)
     assert not _lookup(symt, mpu, mem, refused)[0]

@@ -18,10 +18,6 @@ import re
 import pytest
 from c64emu import C64Emu
 
-# main.s's cold-init ZP snapshot (platform.inc, memory_design.md § Banked layout)
-COLD_ZP = int(re.search(r"^COLD_ZP\s*=\s*\$([0-9A-Fa-f]+)",
-                        (pathlib.Path(__file__).resolve().parents[2] / "src" /
-                         "platform.inc").read_text(), re.M).group(1), 16)
 
 
 # dbg_reason enum — ordered by liveness (dbg_reason.inc).
@@ -251,8 +247,9 @@ def test_cold_init(cse_prg_per_cpu):
             for a in range(0x02, 0x80) if dirty.memory[a] != clean.memory[a]]
     assert not diff, "ZP differs from a zeroed-RAM boot: " + ", ".join(diff)
     assert dirty.memory[0x80] == 0xC9, "the free-ZP fill reached $80"
-    assert dirty.memory.ram[COLD_ZP + 0x7C - 1] == 0xC9
-    assert dirty.memory.ram[COLD_ZP + 0x57 - 1] == 0xA5
+    cold_zp = dirty.sym("COLD_ZP")      # main.s's KBSS (memory_design.md § Banked layout)
+    assert dirty.memory.ram[cold_zp + 0x7C - 1] == 0xC9
+    assert dirty.memory.ram[cold_zp + 0x57 - 1] == 0xA5
 
 
 def test_cold_init_terminal_state(session):
@@ -1415,8 +1412,9 @@ class TestExitToBasic:
         # A real SYS from BASIC snapshots $01 = $37 (BASIC in); C64Emu
         # starts _main at $36, which would send `jmp ($A002)` into the
         # RAM under BASIC (CSE's own CODE: layout-dependent garbage).
-        e.memory.ram[COLD_ZP] = 0x37
-        cold = [e.memory.ram[COLD_ZP + i] for i in range(0x7F)]
+        cold_zp = e.sym("COLD_ZP")
+        e.memory.ram[cold_zp] = 0x37
+        cold = [e.memory.ram[cold_zp + i] for i in range(0x7F)]
         warm = e.memory.rom_basic[2] | (e.memory.rom_basic[3] << 8)
         e.memory[0x0800] = 0x55
         e.memory[0xD418] = 0x0F             # the SID's volume: IOINIT's 0

@@ -94,6 +94,10 @@ sj_tmp:   .res 1                ; vic_reset's table offset, the saves'
 hl_pal:   .res 10               ; a colour per highlighting class (§ The
                                 ;   highlighting palette); 0 the default
 
+        .segment "KBSS"         ; the data window's top (memory_design.md
+        .align 256              ;   § Memory Map — m65): page-aligned, as
+REPL_SCREEN: .res 80 * 50       ;   _scr_buf and strip_copy add its page
+
         .segment "RODATA"
 ; the highlighting palette (screen.md § The highlighting palette): per
 ; class its accent (colours 16-31 as bold + (the colour - 16); never 0),
@@ -381,13 +385,13 @@ _scr_dst:
         rts
 
 ; ── screen_save / screen_restore — the screen (width x height, the
-; mode's bank) to / from REPL_SCREEN (3.B000) and its colour RAM to /
+; mode's bank) to / from REPL_SCREEN (KBSS, bank 3) and its colour RAM to /
 ; from REPL_COLOUR (2.F000), one DMA copy each (m65; platform_layer.md
 ; § Screen save); screen_stash / screen_unstash the same to / from the
 ; directory buffer: the screen at DIR_BUF (2.D000), the colour at
 ; HELP_COLOUR (2.E000) (the help popup's, help.md § Saving the screen).
 ; Clobbers A, X, Y, sj_tmp, _io_scr, _io_col.
-        .assert <REPL_SCREEN = 0 && <DIR_BUF = 0, error, "_scr_buf: page-aligned buffers"
+        .assert <DIR_BUF = 0, error, "_scr_buf: page-aligned buffers"   ; (REPL_SCREEN: .align)
         .assert <HELP_COLOUR = 0 && <REPL_COLOUR = 0, error, "_col_buf: page-aligned buffers"
 ; The four entries share their loads: C = 1 from the screen (a save),
 ; C = 0 to it.
@@ -445,7 +449,7 @@ strip_copy:
         lda _io_col+1
         pha                     ;   (its high byte again for the colours)
         clc
-        adc #>REPL_SCREEN       ; (page-aligned, asserted above)
+        adc #>REPL_SCREEN       ; (page-aligned: .align)
         sta sj_src+1
         lda #BANK_CSE
         sta sj_src+2

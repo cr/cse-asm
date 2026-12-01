@@ -98,42 +98,36 @@ def test_non_prg_targets_work_on_every_platform():
 
 
 # ── the C64 configs and the RAM under the KERNAL (memory_design.md
-# § Banked layout): KDATA then KCODE in one area, KHIGH, after the
-# KBSS blocks, up to the vectors ────────────────────────────────────
+# § Banked layout): KBSS, KDATA and KCODE in one area, KHIGH, up to the
+# vectors; the REPL screen save under the I/O ─────────────────────────
 
-def _const(name):
-    """A C64 address constant from platform.inc (its first, C64, value)."""
-    m = re.search(rf"^{name}\s*=\s*\$([0-9A-Fa-f]+)",
-                  (ROOT / "src" / "platform.inc").read_text(), re.M)
-    return int(m.group(1), 16)
-
-
-def test_c64_config_puts_kdata_and_kcode_in_khigh():
-    """KHIGH holds KDATA then KCODE, ends at or below the vectors ($FFFA)
-    and starts above the KBSS blocks, which do not overlap: the name
-    heap's end, the cold-init ZP snapshot ($01-$7F), the editor's prompt
-    (16 B), the undo's record (4 B)."""
-    text = (ROOT / "src" / "c64_cse.cfg.in").read_text()
-    areas = _areas(text)
-    start, size = areas["KHIGH"]
-    assert start + size <= 0xFFFA
-    assert "KDATA" not in areas and "KCODE" not in areas
-    for seg in ("KDATA", "KCODE"):
-        assert re.search(rf"^\s*{seg}:.*run\s*=\s*KHIGH", text, re.M), seg
-    assert text.index("KDATA:", text.index("SEGMENTS")) < \
-        text.index("KCODE:", text.index("SEGMENTS"))
-    blocks = [("SYM_HEAP_END", 0), ("COLD_ZP", 0x7F), ("ED_PROMPT", 16),
-              ("UNDO_REC", 4)]
-    ends = [_const(name) + n for name, n in blocks]
-    assert all(end <= _const(nxt) for end, (nxt, _) in zip(ends, blocks[1:]))
-    assert ends[-1] <= start
+def test_c64_configs_put_kbss_kdata_and_kcode_in_khigh():
+    """build_system.md § Main build pipeline: KHIGH is one area under the
+    KERNAL from $E000 to the vectors ($FFFA) holding KBSS, then KDATA,
+    then KCODE — in the production template and the trial config alike
+    (memory_design.md § Banked layout)."""
+    for cfg in ("c64_cse.cfg.in", "c64_trial.cfg"):
+        text = (ROOT / "src" / cfg).read_text()
+        areas = _areas(text)
+        start, size = areas["KHIGH"]
+        assert start == 0xE000 and start + size <= 0xFFFA, cfg
+        segs = _segments(text)
+        for seg in ("KBSS", "KDATA", "KCODE"):
+            assert seg not in areas, (cfg, seg)
+            assert re.search(r"(load|run)\s*=\s*KHIGH\b", segs[seg]), (cfg, seg)
+        assert "type = bss" in segs["KBSS"].replace("  ", " "), cfg
+        order = list(segs)
+        assert order.index("KBSS") < order.index("KDATA") < order.index("KCODE"), cfg
 
 
 def test_c64_repl_screen_save_is_under_the_io():
-    """The REPL screen save (1000 B) is the RAM under $D000-$D3E7
-    (memory_design.md § Banked layout); the user keeps $D3E8-$DFFF."""
-    assert _const("REPL_SCREEN") == 0xD000
-    assert _const("REPL_SCREEN") + 1000 == 0xD3E8
+    """The REPL screen save (1000 B) is the IOBSS segment, alone in an
+    area of exactly $D000-$D3E7 (memory_design.md § Banked layout): the
+    user keeps $D3E8-$DFFF, and a byte more fails the link."""
+    for cfg in ("c64_cse.cfg.in", "c64_trial.cfg"):
+        text = (ROOT / "src" / cfg).read_text()
+        assert _areas(text)["IOHOLE"] == (0xD000, 1000), cfg
+        assert re.search(r"load\s*=\s*IOHOLE\b", _segments(text)["IOBSS"]), cfg
 
 
 # ── src/m65_cse.cfg: each region below what lies above it ─────────
@@ -148,17 +142,17 @@ def _areas(text):
 
 def test_m65_config_bounds_each_region():
     """build_system.md § The m65 builds: CSE's base page ends below the
-    resident stub's offset in the page, CSEWIN below SYM_TABLE ($9F00),
-    RESERVE within $C000-$CFFF."""
+    resident stub's offset in the page, CSEWIN below KHOMES (KBSS), which
+    ends at the data window's end ($C000), RESERVE within $C000-$CFFF."""
     areas = _areas(M65_CFG.read_text())
     inc = (ROOT / "src" / "platform.inc").read_text()
     m65 = inc[inc.index(".ifdef PLATFORM_M65"):]
     def const(name):
         return int(re.search(rf"^{name}\s*=\s*\$([0-9A-Fa-f]+)", m65, re.M).group(1), 16)
-    zp, stub, win, res = (areas[k] for k in ("ZP", "STUB", "CSEWIN", "RESERVE"))
+    zp, stub, win, kh, res = (areas[k] for k in ("ZP", "STUB", "CSEWIN", "KHOMES", "RESERVE"))
     assert sum(zp) <= const("STUB_BASE") & 0xFF
     assert stub[0] == const("STUB_BASE") and sum(stub) <= 0x2000 <= win[0]
-    assert sum(win) <= const("SYM_TABLE")
+    assert sum(win) <= kh[0] and sum(kh) == 0xC000
     assert 0xC000 <= res[0] and sum(res) <= 0xD000
 
 
@@ -172,12 +166,13 @@ def _segments(text):
 def test_m65_config_names_its_segments_by_visibility():
     """build_system.md § The m65 builds: the resident stub is the
     `BORDER` segment, run in the STUB area; the help text is `FDATA`,
-    run in the reserve.  The test bundles' config has `BORDER` too,
+    run in the reserve; KBSS is the KHOMES area above CSE's window.  The test bundles' config has `BORDER` too,
     without `define` (the test stubs export `__BORDER_RUN__`)."""
     segs = _segments(M65_CFG.read_text())
     assert "STUB" not in segs and "HELP" not in segs
     assert re.search(r"run\s*=\s*STUB\b", segs["BORDER"])
     assert re.search(r"run\s*=\s*RESERVE\b", segs["FDATA"])
+    assert re.search(r"load\s*=\s*KHOMES\b", segs["KBSS"])
     test_segs = _segments((ROOT / "dev" / "m65_test.cfg").read_text())
     assert "STUB" not in test_segs
     assert "define" not in test_segs["BORDER"]

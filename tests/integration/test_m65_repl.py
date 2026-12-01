@@ -43,7 +43,7 @@ import re
 import pytest
 
 from m65emu import M65Emu
-from m65emu.harness import CSE_BP, flat
+from m65emu.harness import BANK_CSE, CSE_BP, flat
 from test_kernel_transition import _local_after, _scr, DBG_NMI
 
 DBG_NONE, DBG_RTS, DBG_BRK = 0, 1, 2     # src/dbg_reason.inc
@@ -1269,27 +1269,25 @@ def test_break_path_stays_within_64_bytes(s):
 
 # ── the name heap's bound on m65 (TODO § Test gaps, 2026-11-21) ──────
 
-SYM_HEAP, SYM_HEAP_END = 0xA700, 0xB000     # platform.inc (m65), CSE map
-NAME_AT = 0xBF00                            # a name's scratch: REPL_SCREEN's tail
-
-
-def test_name_heap_stops_below_the_repl_screen(s):
-    """symtab.md § Caveats on m65: the heap ends at SYM_HEAP_END = $B000,
-    where REPL_SCREEN begins — a name that does not fit is refused (C=1)
-    with nothing written at $B000+, and the names before it are found."""
+def test_name_heap_stops_at_its_end(s):
+    """symtab.md § Name heap, *Heap bound*, on m65: a name that does not
+    fit before the heap's end is refused (C=1) with nothing written at
+    the end or after it (compared, not overwritten: CSE's data may lie
+    there), and the names before it are found."""
     mem = s.e.memory
+    heap, end = s.e.sym("sym_heap"), s.e.sym("sym_heap_end")
+    name_at = s.e.sym("REPL_SCREEN") + 0xF00      # a name's scratch: the save's
+    after = [mem.read_flat(flat(BANK_CSE, end + k)) for k in range(0x100)]  # tail in 40 x 25
     s.call("sym_clear")
-    for a in range(SYM_HEAP_END, SYM_HEAP_END + 0x100):
-        mem[a] = 0xA5
 
     def at(name):
         for k, ch in enumerate(name.encode() + b"\0"):
-            mem[NAME_AT + k] = ch
-        mem[s.cell("sym_name")], mem[s.cell("sym_name") + 1] = NAME_AT & 0xFF, NAME_AT >> 8
+            mem[name_at + k] = ch
+        mem[s.cell("sym_name")], mem[s.cell("sym_name") + 1] = name_at & 0xFF, name_at >> 8
 
     names = []
     for i in range(100):
-        name = f"n{i:03d}" + "x" * 34          # 38 characters + NUL
+        name = f"n{i:03d}" + "x" * 196         # 200 characters + NUL
         at(name)
         for k, b in enumerate(i.to_bytes(4, "little")):
             mem[s.cell("sym_val") + k] = b
@@ -1298,9 +1296,11 @@ def test_name_heap_stops_below_the_repl_screen(s):
         if s.e.carry:
             break
         names.append(name)
-    assert len(names) == (SYM_HEAP_END - SYM_HEAP) // 39
-    assert all(mem[a] == 0xA5 for a in range(SYM_HEAP_END, SYM_HEAP_END + 0x100))
-    assert s.w("_st_heap") <= SYM_HEAP_END
+    else:
+        pytest.fail("heap never reported full")
+    assert len(names) == (end - heap) // 201
+    assert [mem.read_flat(flat(BANK_CSE, end + k)) for k in range(0x100)] == after
+    assert s.w("_st_heap") <= end
     for i, name in enumerate(names):
         at(name)
         s.call("sym_lookup")

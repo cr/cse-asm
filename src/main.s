@@ -176,6 +176,10 @@ _irq_saved_a:      .res 1      ; scratch for cse_brk_handler_early's
                                 ; while we clobber A with the
                                 ; bank_out_stub address bytes, then
                                 ; restored for the FF48-style push.
+
+.segment "KBSS"                 ; under the KERNAL (memory_design.md § Banked layout)
+COLD_ZP:        .res $7F        ; the cold-init snapshot of $01-$7F, for
+                                ;   cse_exit_to_basic
 .endif
 
 ; ── PRG load address ─────────────────────────────────────────

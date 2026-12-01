@@ -125,15 +125,9 @@ WORKSTART       = $0800         ; the workspace's first byte
         .import __BUF_FLOOR__
 .define BUF_END   __BORDER_RUN__
 .define BUF_FLOOR __BUF_FLOOR__
-SYM_TABLE       = $E000         ; under the KERNAL: the symbol table
-SYM_HEAP        = $E600         ;   the name heap …
-SYM_HEAP_END    = $EF00         ;   … up to here (exclusive)
-COLD_ZP         = $EF00         ;   the cold-init ZP snapshot ($01-$7F)
-ED_PROMPT       = $EF7F         ;   the editor's prompt (16 B; cold code only),
-UNDO_REC        = $EF8F         ;   the undo's record (4 B; cold code only),
-                                ;   then KDATA and KCODE (KHIGH, the configs)
-REPL_SCREEN     = $D000         ; under the I/O: the REPL screen save (1000 B,
-                                ;   copy_1000 with $01 = $34); $D3E8- the user's
+;   Under the KERNAL and the I/O: KBSS and IOBSS, reserved by their
+;   modules (build_system.md § Segments by visibility) — the symbol
+;   table and heap, COLD_ZP, ED_PROMPT, UNDO_REC; REPL_SCREEN.
 ROM_BASE_HI     = $E0           ; the debugger does not step into ROM
 
 ; ── Screen ───────────────────────────────────────────────────────────
@@ -289,13 +283,8 @@ WORKSTART       = PROG_LO
 ROM_BASE_HI     = $C0               ; the interface ROM at $C000 (user map)
 BUF_FLOOR       = $4000             ; the source region 2.4000-2.BFFF: the
 BUF_END         = $C000             ;   gap buffer's offsets in BANK_SRC
-; the data window's fixed homes, above KDATA + BSS (CSE map, bank 3)
-SYM_TABLE       = $9F00             ; the symbol table, 256 x 8 bytes
-SYM_HEAP        = $A700             ;   the name heap …
-SYM_HEAP_END    = $B000             ;   … up to here (exclusive)
-REPL_SCREEN     = $B000             ; the REPL screen save, 80 x 50
-        .assert SYM_HEAP - SYM_TABLE = 256 * 8, error, "SYM_TABLE size"
-        .assert REPL_SCREEN + 80 * 50 <= $C000, error, "REPL_SCREEN overflows the data window"
+; the data window's top, 3.9F00-3.BFFF: KBSS, reserved by its modules
+; (the symbol table, the REPL screen save; m65_cse.cfg's KHOMES)
 
 ; ── list_directory's buffer: CSE's 12 K reserve 2.D000-2.FFFF, not the
 ; user's memory (a full D81 directory is under 10 K; disk.md § On m65)

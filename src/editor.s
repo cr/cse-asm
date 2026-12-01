@@ -107,9 +107,8 @@ CH_ESC       = $1B              ; the MEGA65's ESC
 ; The prompt (editor.md § Find and go-to): ed_prompt = P_FIND or
 ; P_GOTO while one is open; its text (PETSCII, as typed), length, key
 ; and the find position (the current match, which a hidden one leaves
-; right of the capped cursor) in ED_PROMPT — on the c64 under the
-; KERNAL (platform.inc), where only the cold code reads them; on m65
-; BSS, below.
+; right of the capped cursor) in ED_PROMPT — on the c64 KBSS, under
+; the KERNAL, where only the cold code reads them; on m65 BSS (below).
 P_FIND   = 1
 P_GOTO   = 2
 PR_MAX   = 12                   ; the find's characters (the go-to's: 5)
@@ -1231,9 +1230,14 @@ cb_col:    .res 1               ; a saved ed_cur_col / _view_fix: rows to walk b
 cb_s:      .res 2               ; a start in the text
 cb_eof:    .res 1               ; the selection ends the text (no CR after it)
 cb_t:      .res 2               ; _sel_row: the row's line; _select: the mark's
-.ifdef PLATFORM_M65
-ED_PROMPT: .res 16              ; the prompt (c64: platform.inc, under the KERNAL)
-UNDO_REC:  .res 4               ; the undo's record (c64: platform.inc, likewise)
+.ifdef PLATFORM_C64
+.segment "KBSS"                 ; under the KERNAL: cold code alone reads them
+.endif
+ED_PROMPT: .res 16              ; the prompt
+UNDO_REC:  .res 4               ; the undo's record
+.ifdef PLATFORM_C64
+.segment "IOBSS"                ; under the I/O, $D000-$D3E7 (copy_1000, $01 = $34)
+REPL_SCREEN: .res 1000          ; the REPL screen save (m65: screen.s's KBSS)
 .endif
 .segment "CODE"
 

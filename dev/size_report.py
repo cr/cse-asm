@@ -238,14 +238,19 @@ def main():
 
     # BSS/ZP breakdown
     print(f"\n{'─'*W}")
-    print("  RAM Usage (BSS + ZEROPAGE)")
+    print("  RAM Usage (BSS + ZEROPAGE; KBSS, IOBSS: build_system.md"
+          " § Segments by visibility)")
     print(f"{'─'*W}")
     for mod_name, segs in sorted(modules.items()):
         bss = segs.get('BSS', 0)
         zp  = segs.get('ZEROPAGE', 0)
-        if bss + zp == 0:
+        kbss, iobss = segs.get('KBSS', 0), segs.get('IOBSS', 0)
+        if bss + zp + kbss + iobss == 0:
             continue
-        print(f"    {mod_name:<26s} BSS={bss:4d}  ZP={zp:2d}")
+        line = f"    {mod_name:<26s} BSS={bss:4d}  ZP={zp:2d}"
+        if kbss or iobss:
+            line += f"  KBSS={kbss:4d}  IOBSS={iobss:4d}"
+        print(line)
 
     print(f"\n{'='*W}")
 

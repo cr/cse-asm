@@ -41,7 +41,6 @@ ENTRY_SIZE = 8              ; + the value's upper word (bytes 6-7)
 .else
 ENTRY_SIZE = 6              ; hash(1) + value(2) + name_ptr(2) + scope(1)
 .endif
-        .assert <SYM_TABLE = 0, error, "entry_ptr: SYM_TABLE page-aligned"
 
 ; Capacity = 256.  All slots are real entries: the empty marker is
 ; the value name_ptr=$0000 (unreachable since the heap lives at $E600+).
@@ -50,19 +49,22 @@ ENTRY_SIZE = 6              ; hash(1) + value(2) + name_ptr(2) + scope(1)
 ; ── ZP scratch ───────────────────────────────────────────
 .importzp _st_hash, _st_idx, _st_ptr, _st_nptr, _st_heap
 
-; ── Banked RAM under KERNAL ROM ──────────────────────────
-; $E000–$E5FF  sym_table   (256 slots × 6B = 1536 bytes)
-; $E600–$EEFF  sym_heap    (2304 bytes, name heap; SYM_HEAP_END excl.)
-; The rest of $E000–$FFFF: doc/memory_design.md § Banked layout.
 SYM_P0       = $40              ; pass-0 stamp (scope bit 6)
-        .assert >SYM_HEAP <> 0, error, "sym_define: a new name's sym_fwd is the heap's page"
+SYM_HEAP_SIZE = 2304            ; the name heap's bytes
+
+; ── KBSS: the table and the name heap (c64: under the KERNAL; m65: the
+; data window's top) — the linker's places, doc/memory_design.md
+.segment "KBSS"
+        .align 256              ; entry_ptr: the table from a page (lo base 0)
+sym_table:    .res SYM_SLOTS * ENTRY_SIZE
+sym_heap:     .res SYM_HEAP_SIZE
+sym_heap_end:                   ; (exclusive)
+        .assert >sym_heap <> 0, error, "sym_define: a new name's sym_fwd is the heap's page"
 
 .segment "BSS"
 sym_stamp:   .res 1             ; in: stamp sym_define writes (asm_src)
 sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
                                 ;   of sym_define: 0 = defined before in this pass
-
-sym_table    = SYM_TABLE
 
 .segment "CODE"
 
@@ -87,9 +89,9 @@ sym_table    = SYM_TABLE
         inx
         bne @clr
         ; Reset heap pointer to fixed base
-        lda #<SYM_HEAP
+        lda #<sym_heap
         sta _st_heap
-        lda #>SYM_HEAP
+        lda #>sym_heap
         sta _st_heap+1
         rts
 .endproc
@@ -218,32 +220,29 @@ sym_table    = SYM_TABLE
 ; ═════════════════════════════════════════════════════════
 ; heap_copy_name — copy string at (sym_name) into heap, folded
 ;   Measures the name first: if name + NUL would end past
-;   SYM_HEAP_END, returns C=1 having written nothing and left
+;   sym_heap_end, returns C=1 having written nothing and left
 ;   _st_heap unchanged.  Otherwise copies it, returns its heap
 ;   address in _st_nptr, advances _st_heap past the NUL, C=0.
 ;   Heap is under KERNAL — caller must have it banked out.
 ;   Clobbers A, X, Y.
 ; ═════════════════════════════════════════════════════════
-.assert <SYM_HEAP_END <> $FF, error, "heap_copy_name bound compare"
 .proc heap_copy_name
         ldy #0
 @len:   lda (sym_name),y
         beq @fit
         iny
         bne @len
-@fit:   ; new end = _st_heap + Y + 1 (exclusive) must be <= SYM_HEAP_END
+@fit:   ; new end = _st_heap + Y + 1 (exclusive) must be <= sym_heap_end
         tya
         sec                     ; +1 for the NUL byte
         adc _st_heap
         tax                     ; X = new end lo
         lda _st_heap+1
         adc #0                  ; A = new end hi
-        cmp #>SYM_HEAP_END
-        bcc @ok                 ; hi < limit → fits
-        bne @overflow           ; hi > limit → refuse
-        cpx #<SYM_HEAP_END+1
-        bcs @overflow           ; lo > limit lo → refuse
-@ok:    pha                     ; new end hi
+        pha
+        cpx #<(sym_heap_end + 1)
+        sbc #>(sym_heap_end + 1) ; new end - (end + 1): C=0 iff it fits
+        bcs @refuse
         lda _st_heap
         sta _st_nptr            ; name address = old heap top
         lda _st_heap+1
@@ -261,8 +260,8 @@ sym_table    = SYM_TABLE
         bne @copy
 @done:  clc
         rts
-@overflow:
-        sec
+@refuse:
+        pla                     ; (C=1 from the bcs)
         rts
 .endproc
 
