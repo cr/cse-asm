@@ -106,7 +106,7 @@ ignored.  The classes are the palette's indices:
 | the statement's first other word | a letter or `.` | the last letter, digit or `.` | 2 mnemonic, directive |
 | any later word of two or more cells | a letter or `.` | as above | 6 symbol |
 | any later word of one cell (a register: `,x`, `asl a`) | a letter or `.` | itself | 0 the rest |
-| a run of `#`, `<` and `>` | `#`, `<` or `>` | the token that follows it, in that token's class (`#<$2233` a number, `#>foo` a symbol); before a blank or other punctuation, the rest | — |
+| a run of `#`, `<` and `>` | `#`, `<` or `>` | the token that follows it, in that token's class (`#<$2233` a number, `#>foo` a symbol), the run counted into the token's cells; before a blank or other punctuation, the rest | — |
 | anything else (blanks, `,`, `(`, operators) | — | one cell | 0 the rest |
 
 Letters are the screen codes `$01–$1A` and `$41–$5A`, digits
@@ -114,7 +114,9 @@ Letters are the screen codes `$01–$1A` and `$41–$5A`, digits
 (`lda`), the rest (a blank), a number (`#$01`) and a comment; `.org`
 first on a line is a directive, `.loop:` a label, `jmp main.loop`'s
 operand a symbol, `sta $d020,x`'s `x` the rest.  A one-letter symbol
-(`ldx i`) reads as a register: the rest.  `//` is two `/`, the rest,
+(`ldx i`) reads as a register: the rest — unless a prefix precedes
+it: `lda #i` is a token of two cells and a symbol.  A symbol has a
+minimum length; the colour shows which reading a name got.  `//` is two `/`, the rest,
 like any operator: `lda #1 // one` has no comment.
 
 ## Caveats

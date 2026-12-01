@@ -156,6 +156,12 @@ def test_the_model_reads_hilite_mds_examples():
     assert classes(jmp) == [KEYWORD] * 3 + [DEFAULT] + [SYMBOL] * 9
     sta = [0x13, 0x14, 0x01, 0x20, 0x24, 0x04, 0x30, 0x32, 0x30, 0x2C, 0x18]
     assert classes(sta) == [KEYWORD] * 3 + [DEFAULT] + [NUMBER] * 5 + [DEFAULT] * 2
+    # a one-letter name is a register (`ldx i`: the rest) unless a prefix
+    # makes its token two cells (`lda #i`: a symbol)
+    reg = [0x0C, 0x04, 0x18, 0x20, 0x09]
+    assert classes(reg) == [KEYWORD] * 3 + [DEFAULT] * 2
+    pre = [0x0C, 0x04, 0x01, 0x20, 0x23, 0x09]
+    assert classes(pre) == [KEYWORD] * 3 + [DEFAULT] + [SYMBOL] * 2
 
 
 def test_typing_recolours_the_row(s):

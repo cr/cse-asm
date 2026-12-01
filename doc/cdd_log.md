@@ -76,7 +76,7 @@ and docs; their part is the addendum at its end.  Record:
   link-time assert; it holds today on all three builds".  The lens
   *Invariant or check?* does not say that the layout must make the
   invariant true.  Evidence: the first wave passed `take_break`'s by
-  one byte; 444f322 does not link on the 6502 build.  (C10.)
+  one byte; 1fd194d does not link on the 6502 build.  (C10.)
 - ***Two sessions in one checkout.***  Three commits landed on `dev`
   under a running cycle, the builds moved by 27 B between two
   measurements, and the lead's `git stash` around a test build would
@@ -108,7 +108,7 @@ and docs; their part is the addendum at its end.  Record:
   link time*: the layout must make the invariant true; "it holds
   today" is a refusal.  A check lists every `.assert` on `<sym` /
   `>sym` of a relocatable symbol.  Motivating evidence: `take_break`,
-  `io_putdec`, 444f322.  **Tier C** (the rule is Tier B for any
+  `io_putdec`, 1fd194d.  **Tier C** (the rule is Tier B for any
   hand-laid-out binary).
 - **C11. One writer per checkout.**  README § The CDD Method or
   § Principles: a second session works in its own worktree; no

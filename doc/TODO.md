@@ -2429,7 +2429,7 @@ body, the loader.
 
 ### M0 — room and shape: the delta (2026-11-30, awaiting the operator's Go)
 
-The survey of 2026-11-30, read-only, on `dev` at b205b3a.  The size
+The survey of 2026-11-30, read-only, on `dev` at 0f0fb2e.  The size
 trend shows no trigger (+8 / +8 / +12 B since the baseline of
 2026-11-29), so this is not a full every-module round: three agents
 verified the items already filed (§ Before the features, § Planned ›
@@ -2437,14 +2437,11 @@ Size optimization and › Architecture) and the W1–W3 shape against the
 live code, and the lead re-read the findings marked ✓ below.  Bytes
 are instruction counts from listings, 6510 / 6502 / m65; each item is
 verified again in its own cycle before it lands.  Two bug fixes of
-the same afternoon are not on `dev`: they live on
-`bugfix/crt-emulation-dup-sym`, cut from `main` (the m65's
-CRT-emulation bits; `dup sym`, with the 6510's budget at 80 blocks),
-and reach `dev` when `main` does.  Then the builds become **20 241 /
-19 966 / 29 634 B** (from 20 214 / 19 939 / 29 601), the 6502 two
-bytes under its 78 blocks, the 6510's slack 3 410 B, and the items in
-symtab.s, asm_src.s and strings.s are re-read against that code
-first.
+the same afternoon (the m65's CRT-emulation bits; `dup sym`, with the
+6510's budget at 80 blocks) were released from `main` as 1.1.1 and
+reached `dev` at M0's close, when `dev` was rebased onto `main`
+(2026-12-01: § M0 — the record); M0's own numbers below are measured
+without them.
 
 **Track A — the queue v1.1 shipped over** (§ Pre-release; ordinary
 CDD cycles, test first):
@@ -2581,12 +2578,24 @@ Step 3; the round's landing and its verification; the record.
 
 **M0 is closed.**  Tracks B and C, and of track A Q1, Q3 and Q4 first;
 Q2 (the tests that cannot fail) and Q5 (the doc leftovers) last
-(below, *The queue's tail*).  On `dev`, a552a3d..427a32a for the round (sixteen
-commits and the budget's) after 6b85c4c, 743e235 and a552a3d for the
+(below, *The queue's tail*).  On `dev`, the sixteen commits after
+30b7db7 for the round, after 48c2408, 05ae972 and 30b7db7 for the
 shape; each landed commit clean-built in a scratch worktree
 (verify.sh: fifteen OK, one known failure, below), the suite 1 580
-(~58 s), Tier X 41, the audits clean, the size baseline re-recorded
-(427a32a).
+(~58 s), Tier X 41, the audits clean, the size baseline re-recorded.
+
+**After the rebase onto 1.1.1** (the operator, 2026-12-01: `dev` now
+follows `main`'s four commits; the hashes cited here are the rebased
+ones, and the commit that took the m65's block is gone with its
+premise): the builds are **20 163 / 19 896 / 29 467 B** — M0's
+numbers plus the duplicate-name check, the CRT-emulation bits and the
+longer version string.  Budgets **79 / 78 / 116** blocks: the 6510
+holds the duplicate-name check inside the 79 it had before it (80 →
+79, 61 B under), and the block the m65 had won went to 1.1.1's 35 B
+(229 B under 116).  225 B are free below `$D000` on the 6510: 31
+short of a page.  The suite is 1 596 tests in **62 s — two over its
+budget**, with `main`'s sixteen new ones (testing.md § The suite's
+budget: M1 thins before it adds).
 
   | Item | 6510 | 6502 | m65 | estimate |
   |---|---|---|---|---|
@@ -2632,11 +2641,11 @@ shape; each landed commit clean-built in a scratch worktree
   in the m65's `take_break` (a `BIT`-abs skip whose operand was a
   string's low byte, refused in `$D0–$DF`; one high byte for two
   strings), which the first wave passed by a single byte and which now
-  names its row by an offset (27c4d11, +7 B); and the round's own
+  names its row by an offset (5e5512f, +7 B); and the round's own
   `io_putdec` saving, whose "the buffer shares a page" assert failed
-  the 6502 link one landing later (4ee7634: the carry is taken, 3 of
-  the item's 5 B back).  **444f322 does not link on the 6502 build**
-  for that reason; 4ee7634 is its repair (a hard reset to re-land it
+  the 6502 link one landing later (f894238: the carry is taken, 3 of
+  the item's 5 B back).  **1fd194d does not link on the 6502 build**
+  for that reason; f894238 is its repair (a hard reset to re-land it
   was refused, so the history keeps it).  And on m65 two REPL handlers
   left the C64's code assembled after an `.endif` it could never
   reach (−42 B of S3).
@@ -2661,7 +2670,7 @@ shape; each landed commit clean-built in a scratch worktree
   cycles ran (three commits, since on `bugfix/crt-emulation-dup-sym`);
   the builds were re-measured from scratch after the clean-up.
 
-- **The queue's tail (2026-12-01, a77cfe9..4c9b933).**  Three
+- **The queue's tail (2026-12-01, 62d2e92..166f2f8).**  Three
   worktree agents on Opus; suite 1 580 (58.5 s), Tier X 41, the audits
   clean, no size changed but the m65's help text (+5 B: 29 432, 8 B
   under its 115 blocks).
@@ -2693,12 +2702,13 @@ shape; each landed commit clean-built in a scratch worktree
     `d [addr]` and `. [insn]` lines; `hl_user`'s export gone.  Found
     false on the way and corrected: the `$0E`'s reason (docs and
     screen.s's comment), cse_io.md's `CUR_ROW`.
-  - *Left with the operator:* the TAB key's help line (a 32-byte row
-    crosses the m65's block); hilite.md's rule against the code for a
-    prefixed one-cell word (`#i`: the doc says the rest, the code
-    colours a symbol); C=+X on an empty buffer, which is not refused —
-    one CR into the clipboard, `ed_dirty` set — and which no test pins
-    (§ Bugs › Both platforms).
+  - *The operator's rulings on what was left (2026-12-01):* the help
+    popup gets **no line for the TAB key** ("we're not teaching people
+    how to use a keyboard"); **the highlighter stays as it is** — a
+    prefixed one-cell word (`#i`) colours as a symbol, a symbol has a
+    minimum length and the user will see it — so hilite.md states the
+    code's rule; **an empty cut or copy is refused** (§ Bugs › Both
+    platforms: done with it).
 
 ### The assembler (the focus)
 
@@ -3550,7 +3560,7 @@ CDD Log, *v1.1 release*).
 ### Latent
 
 - [x] **Latent — a refused undo of a last-lines cut** — **fixed
-  2026-12-01** (M0's Q4, 3823bc6: a room check before the CR's insert,
+  2026-12-01** (M0's Q4, a84e333: a room check before the CR's insert,
   +27 B of cold code; the test reaches it with a poked undo record).
   The original entry: a refused undo of a last-lines cut drops the
   clipboard and sets `ed_dirty`** (fidelity prover C, live with a
@@ -3568,7 +3578,7 @@ CDD Log, *v1.1 release*).
   sequence reaches it (a room check before `@u_eof`'s `gb_insert`).
 
 - [x] **`io_puthex2` writes past the last column** — **fixed
-  2026-12-01** (M0's Q3, 821105e: it clamps between its digits as
+  2026-12-01** (M0's Q3, 6695b86: it clamps between its digits as
   `io_putc` does, +3 B).  The original entry:  It stores its two
   digits at Y and Y + 1 with no bound, so a hex pair started in the
   last column puts its second digit into the next row's first cell
@@ -4311,7 +4321,7 @@ shape; *project-specific* items belong to CSE alone.
   build" is refused.  An assert on the page or the low byte of a
   symbol that moves with the code's size is a link failure waiting for
   the next change.  Evidence: `take_break`'s two (m65) and
-  `io_putdec`'s (the round's own); 444f322 does not link on the 6502.
+  `io_putdec`'s (the round's own); 1fd194d does not link on the 6502.
   A check to go with it: list every `.assert` that names `<sym` or
   `>sym` of a relocatable symbol.
 - [ ] **C11 — one writer per checkout** (v1.2's M0): a session that
