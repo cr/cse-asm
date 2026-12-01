@@ -186,7 +186,7 @@ _st_ptr:        .res 2          ; the slot's entry (c64: the arrays by X)
 .else
                 .res 2          ; $39-$3A unallocated (was _st_ptr; held so later addresses stay put)
 .endif
-_st_nptr:       .res 2          ; pointer for name comparison
+        FAR_PTR _st_nptr        ; the name heap: compare, copy (m65: IOBSS, bank 3)
 _st_heap:       .res 2          ; current heap write pointer
 .ifdef PLATFORM_C64
                 .res 2          ; $3F-$40 unallocated (held so later addresses stay put)

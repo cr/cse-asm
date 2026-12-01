@@ -26,6 +26,7 @@ CONTRACT = {
     "M45_PLZ": ("PLZ", "implied"),
     "M45_FAR_LDA": ("LDA", "[indirect],Z"),
     "M45_FAR_STA": ("STA", "[indirect],Z"),
+    "M45_FAR_CMP": ("CMP", "[indirect],Z"),         # symtab.s: the name compare (FAR_CMP)
     "M45_JMP_IND_X": ("JMP", "(indirect,X)"),
     "M45_SEE": ("SEE", "implied"),
     "M45_CLE": ("CLE", "implied"),

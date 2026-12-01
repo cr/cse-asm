@@ -728,6 +728,7 @@ FAR_SIZE        = 4                 ; offset lo, hi, bank, megabyte 0
         FAR_HOMES read_ptr,   SCREEN, SRC, CSE          ; c64: the screen copies too (save_ptr)
         FAR_HOMES ed_tmp,     SCREEN, SRC
         FAR_HOMES ed_scr,     SCREEN, SRC, CSE
+        FAR_HOMES _st_nptr,   CSE                       ; m65: the name heap, IOBSS
 
 ; A far pointer without a row does not assemble (resolved through an
 ; alias — save_ptr = read_ptr — by the far-home check, which reads the
@@ -813,6 +814,17 @@ name:   .res FAR_SIZE
   .else
         _FAR_Z
         M45_FAR_STA name
+  .endif
+.endmacro
+
+; A compared with the byte at the pointer + Y (the flags of `cmp`).
+; m65: clobbers Z.
+.macro FAR_CMP name
+  .ifdef PLATFORM_C64
+        cmp (name),y
+  .else
+        _FAR_Z
+        M45_FAR_CMP name
   .endif
 .endmacro
 

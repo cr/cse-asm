@@ -52,6 +52,9 @@ class M65Bundle:
         self.emu = M65Emu()
         syms.load_into_emu(self.emu)
         self.mem = self.emu.memory
+        self.mem.rom_protect = False        # banks 2-3 writable, as the loader's
+                                            # hyppo_rom_writeenable leaves them
+                                            # (the name heap is 3.0100: IOBSS)
         cpu = self.emu.cpu                  # clean mode (testing.md § Tier U, *m65 bundles*):
         cpu.clean = True                    # the 6502's opcodes and m45_ops.inc's
         cpu.allowed = cpu.allowed | m45_ops.allowed_keys()

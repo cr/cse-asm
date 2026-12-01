@@ -274,3 +274,6 @@ class M65Memory:
                 self.wr[page] = addr                      # the RAM under ROM
         # the CPU port sits in the unmapped zero page only
         self.port_visible = not mapl >> 12 & 1
+        # the CPU pages that show the monitor's region, 3.0000-3.1FFF
+        # (MPU45GS02.step refuses a fetch there)
+        self.monitor = [0x30000 <= base < 0x32000 for base in self.rd]

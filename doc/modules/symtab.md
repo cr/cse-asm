@@ -297,9 +297,10 @@ The heap is a KBSS reservation on the c64 (2304 B) and the IOBSS one
 on the m65 (7936 B, bank 3 — the RAM under the monitor ROM, which CSE
 never calls; [memory_design.md § Memory Map —
 m65](../memory_design.md#memory-map--m65-mega65-mode)).  On the m65 the heap is
-read and written through `_st_nptr` as a far pointer (`FAR_LDA` /
-`FAR_STA`, its home `CSE`), the bank set where the pointer is set; on
-the c64 those macros are `(zp),y`.  A name is read only after its
+compared and written through `_st_nptr` as a far pointer (`FAR_CMP` /
+`FAR_STA`, its home `CSE`), its bank set once a session, by
+`sym_clear` (`FAR_BANK _st_nptr, BANK_CSE`: nothing else writes it);
+on the c64 those macros are `(zp),y`.  A name is read only after its
 slot's hash byte matched, and written once a define.
 `sym_clear` resets the heap pointer to the heap's first byte.
 

@@ -1270,10 +1270,12 @@ def test_break_path_stays_within_64_bytes(s):
 # ── the name heap's bound on m65 (TODO § Test gaps, 2026-11-21) ──────
 
 def test_name_heap_stops_at_its_end(s):
-    """symtab.md § Name heap, *Heap bound*, on m65: a name that does not
-    fit before the heap's end is refused (C=1) with nothing written at
-    the end or after it (compared, not overwritten: CSE's data may lie
-    there), and the names before it are found."""
+    """symtab.md § Name heap, *Heap bound*, on m65: the heap is
+    3.0100-3.1FFF, under the monitor ROM, its first name at 3.0100
+    (folded); a name that does not fit before the end is refused (C=1)
+    with nothing written at the end or after it (compared, not
+    overwritten: CSE's code lies there), and the names before it are
+    found."""
     mem = s.e.memory
     heap, end = s.e.sym("sym_heap"), s.e.sym("sym_heap_end")
     name_at = s.e.sym("REPL_SCREEN") + 0xF00      # a name's scratch: the save's
@@ -1298,6 +1300,8 @@ def test_name_heap_stops_at_its_end(s):
         names.append(name)
     else:
         pytest.fail("heap never reported full")
+    assert (heap, end) == (0x0100, 0x2000)             # 3.0100-3.1FFF, under the monitor
+    assert bytes(mem.read_flat(flat(BANK_CSE, heap + k)) for k in range(4)) == b"n000"
     assert len(names) == (end - heap) // 201
     assert [mem.read_flat(flat(BANK_CSE, end + k)) for k in range(0x100)] == after
     assert s.w("_st_heap") <= end

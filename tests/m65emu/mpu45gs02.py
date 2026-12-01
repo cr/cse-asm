@@ -71,8 +71,16 @@ class UncleanOpcode(Exception):
     """Clean mode: an opcode outside the 6502's and the allowed set."""
 
 
+class MonitorEntered(Exception):
+    """An instruction fetched from flat 3.0000-3.1FFF: the ROM's monitor,
+    whose RAM holds CSE's name heap on the m65 build (testing.md
+    § M65Emu, *The monitor's region*)."""
+
+
 class FlatRAM:
     """A flat 28-bit RAM; the CPU view is its first 64 KB."""
+
+    monitor = (False,) * 16           # no CPU page shows 3.0000-3.1FFF
 
     def __init__(self):
         self.low = bytearray(0x60000)      # chip RAM: 384 KB
@@ -296,6 +304,9 @@ class MPU45GS02(mpu6502.MPU):
 
     def step(self):
         start = self.pc
+        if self.memory.monitor[start >> 12]:
+            raise MonitorEntered(f"${start:04X}: a fetch from the monitor's "
+                                 f"region (flat ${self.memory.flat_of(start):07X})")
         key, entry = self.decode(self.memory[start])
         if entry.op is None or (key not in self.allowed and self._clean_at(start)):
             row = entry.row

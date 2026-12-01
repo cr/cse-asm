@@ -35,7 +35,8 @@ breakpoints.s the same way.  The `asm_core` and `dasm` bundles have an
 m65-45gs02 variant (`conftest.M65_CONFIGS`), linked by
 `dev/m65_test.cfg`, loaded by `load_into_emu()` with the base page at
 `0.1F00` and run by `asm_dasm_runner`'s M65Emu path with B =
-`CSE_BP`.  All of them run on M65Emu's CPU, `MPU45GS02`
+`CSE_BP` and banks 2–3 writable, as the loader leaves them
+(`hyppo_rom_writeenable`): the name heap is there, `3.0100`.  All of them run on M65Emu's CPU, `MPU45GS02`
 ([§ M65Emu](#m65emu--the-m65-integration-harness)), in *clean* mode:
 it admits, within CSE's own code, the 6502's documented opcodes plus
 the opcodes of the raw-byte macros in `src/m45_ops.inc`, and any other

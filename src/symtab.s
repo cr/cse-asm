@@ -55,7 +55,11 @@ ENTRY_SIZE = 8              ; hash, value 0-15, name_ptr, scope, value 16-31
 .endif
 
 SYM_P0       = $40              ; pass-0 stamp (scope bit 6)
-SYM_HEAP_SIZE = 2304            ; the name heap's bytes
+.ifdef PLATFORM_M65
+SYM_HEAP_SIZE = $1F00           ; the name heap's bytes: IOBSS, 3.0100-3.1FFF
+.else
+SYM_HEAP_SIZE = 2304            ; the name heap's bytes: KBSS, beside the table
+.endif
 
 ; ── KBSS: the table and the name heap (c64: under the KERNAL; m65: the
 ; data window's top) — the linker's places, doc/memory_design.md
@@ -70,6 +74,12 @@ sym_vhi:      .res SYM_SLOTS
 sym_nlo:      .res SYM_SLOTS
 sym_nhi:      .res SYM_SLOTS
 sym_scope:    .res SYM_SLOTS
+.endif
+.ifdef PLATFORM_M65
+; ── IOBSS: the name heap under the monitor ROM, reached through the far
+; pointer _st_nptr (bank 3); MONRAM starts at $0100, so a heap offset's
+; high byte is never 0
+.segment "IOBSS"
 .endif
 sym_heap:     .res SYM_HEAP_SIZE
 sym_heap_end:                   ; (exclusive)
@@ -129,6 +139,7 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
         sta _st_heap
         lda #>sym_heap
         sta _st_heap+1
+        FAR_BANK _st_nptr, BANK_CSE ; m65: the heap's bank, for the session
         rts
 .endproc
 
@@ -209,7 +220,7 @@ fold_char_a:
         ldy #0                  ; the stored name is folded: fold ours
 @cmp:   lda (sym_name),y
         jsr fold_char_a
-        cmp (_st_nptr),y
+        FAR_CMP _st_nptr
         bne @next               ; they differ
         tax
         beq @found              ; both ended
@@ -279,7 +290,7 @@ fold_char_a:
         ldy #0
 @copy:  lda (sym_name),y
         jsr fold_char_a
-        sta (_st_nptr),y
+        FAR_STA _st_nptr
         tax
         beq @copied             ; copied the NUL
         iny

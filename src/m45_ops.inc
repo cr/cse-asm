@@ -88,4 +88,8 @@ M45_OPS_INC = 1
         .byte $EA, $92, zp      ; STA [zp],Z
 .endmacro
 
+.macro M45_FAR_CMP zp
+        .byte $EA, $D2, zp      ; CMP [zp],Z
+.endmacro
+
 .endif ; M45_OPS_INC

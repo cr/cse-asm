@@ -22,7 +22,9 @@ compare against).
 import json
 import pathlib
 
-from m65emu import FlatRAM, M65Memory, MPU45GS02
+import pytest
+
+from m65emu import FlatRAM, M65Memory, MonitorEntered, MPU45GS02
 from m65emu.memory import IO_KEYS
 
 GOLDEN = json.loads((pathlib.Path(__file__).resolve().parents[1]
@@ -256,3 +258,17 @@ def test_flat_of_follows_the_map_and_the_banking():
     assert mem.flat_of(0x2345) == 0x32345
     assert mem.flat_of(0x1F00) == 0x01F00                # block 0 unmapped
     assert FlatRAM().flat_of(0x2345) == 0x2345
+
+
+def test_a_fetch_from_the_monitors_rom_raises():
+    """testing.md § M65Emu, *The monitor's region*: an instruction fetched
+    from flat 3.0000-3.1FFF (CSE's name heap on the m65 build) raises
+    MonitorEntered in any mode; 3.2000, CSE's window, runs."""
+    cpu = machine()
+    cpu.mapl = 0xE2E0                                # CPU $2000-$7FFF -> 3.0000-3.5FFF
+    for pc in (0x2000, 0x3FFF):
+        cpu.pc = pc
+        with pytest.raises(MonitorEntered):
+            cpu.step()
+    cpu.pc = 0x4000                                  # 3.2000: whatever is there runs
+    cpu.step()

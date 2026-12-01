@@ -94,7 +94,7 @@ The Open ROMs are a stretch target, not a platform
 | [Base page](#base-page) | `platform.inc`; zp.s (L0), mem.s (L1) | where CSE's zero page is; `BP_PAGE`, `BP_ABS`; the user-ZP swap |
 | [Stack](#stack) | `platform.inc` | `STACK_TOP` |
 | [Banking](#banking) | mem.s (L1), `platform.inc` | `kernal_bank_out` / `kernal_bank_in`, `kernal_out`; `BANK_PUSH`, `BANK_POP`, `BANK_IN_A`, `BANK_FORCE_IN`, `BANK_FORCE_OUT`, `BANK_KERNEL`, `CCALL` |
-| [Far memory](#far-memory) | `platform.inc`; zp.s, mem.s | `FAR_PTR`, `FAR_BANK`, `FAR_BANK_SCREEN`, `FAR_USER`, `FAR_LDA`, `FAR_STA` |
+| [Far memory](#far-memory) | `platform.inc`; zp.s, mem.s | `FAR_PTR`, `FAR_BANK`, `FAR_BANK_SCREEN`, `FAR_USER`, `FAR_LDA`, `FAR_STA`, `FAR_CMP` |
 | [User transitions](#user-transitions) | `platform.inc`; mem.s hosts the m65 resident stub | `PLAT_TO_USER` |
 | [Vectors](#vectors) | main.s (L5) | `setup_interrupts` |
 | [Interrupt frame](#interrupt-frame) | `platform.inc`; debugger.s, main.s | `FRAME_DEPTH` and the offsets derived from it |
@@ -518,12 +518,13 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
   byte the I/O row rewrites.  [zp.md](modules/zp.md) lists every set
   site of the five user-memory pointers with its bank.
 - **Access:** `FAR_LDA name` / `FAR_STA name` — `A` ← / → the byte at
-  the pointer + `Y`.
+  the pointer + `Y`; `FAR_CMP name` — `A` compared with it (the flags
+  of `cmp`; symtab.s's name compare).
 
-| Platform | `FAR_LDA` / `FAR_STA` | Clobbers |
+| Platform | `FAR_LDA` / `FAR_STA` / `FAR_CMP` | Clobbers |
 |---|---|---|
-| c64 | `lda (name),y` / `sta (name),y` | load: A, N/Z; store: nothing |
-| m65 | `PHY` · `PLZ` · `lda [name],z` / `sta [name],z` (the 45GS02 has no `TYZ`; `PHY` · `PLZ` keeps A) | load: A, N/Z, the `Z` register; store: N/Z, the `Z` register |
+| c64 | `lda (name),y` / `sta (name),y` / `cmp (name),y` | load: A, N/Z; store: nothing; compare: the flags |
+| m65 | `PHY` · `PLZ` · `lda [name],z` / `sta [name],z` / `cmp [name],z` (the 45GS02 has no `TYZ`; `PHY` · `PLZ` keeps A) | load: A, N/Z, the `Z` register; store: N/Z, the `Z` register; compare: the flags, the `Z` register |
 | c128 *(planned)* | `ldx #name` · `jsr far_lda` / `far_sta` / `far_ora` (below) | load and or: A, X, N/Z; store: X, N/Z |
 
 The store's added N/Z clobber matters only at a site that tests a
@@ -1009,7 +1010,7 @@ The macros are the instructions the m65 platform bodies use:
 | `M45_JMP_IND_X addr` | `JMP (addr,X)` — the resident stub's dispatch to its three CSE targets |
 | `M45_SEE`, `M45_TSY`, `M45_TYS` | `SEE`, `TSY`, `TYS` — a break's entry (main.s's `take_break`): the 8-bit stack, the stack's page read and set |
 | `M45_CLE` | `CLE` — `PLAT_TO_USER`: the program's `E` back when `reg_p`'s bit 5 is clear |
-| `M45_FAR_LDA zp`, `M45_FAR_STA zp` | `LDA [zp],Z`, `STA [zp],Z`: the `EOM` prefix before `(zp),Z` |
+| `M45_FAR_LDA zp`, `M45_FAR_STA zp`, `M45_FAR_CMP zp` | `LDA [zp],Z`, `STA [zp],Z`, `CMP [zp],Z`: the `EOM` prefix before `(zp),Z` |
 
 The DMAgic's job lists are data and its trigger a store to an I/O
 register ([§ Constants](#constants)): neither is a raw-byte
