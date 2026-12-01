@@ -13,6 +13,8 @@ import re
 
 import pytest
 
+import conftest
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
@@ -281,27 +283,41 @@ def test_m65_base_page_has_3_free_bytes(cse_m65_release_prg):
 
 BORDER_SYMBOLS = ("cse_brk_handler", "cse_nmi_handler", "handler_finalize",
                   "cse_brk_handler_early", "bank_out_stub", "save_userland_state",
-                  "run_user", "restore_userland_state", "brk_stub",
+                  "run_user", "_rtu_body", "restore_userland_state", "brk_stub",
                   "zp_exchange")
+
+
+def _dbg_label_segments(dbg_path):
+    """{label: segment name} for the labels an ld65 --dbgfile defines."""
+    segs, labels = {}, {}
+    for line in pathlib.Path(dbg_path).read_text().splitlines():
+        kind, _, rest = line.partition("\t")
+        f = dict(kv.split("=", 1) for kv in rest.split(",") if "=" in kv)
+        if kind == "seg":
+            segs[f["id"]] = f["name"].strip('"')
+        elif kind == "sym" and f.get("type") == "lab" and "seg" in f:
+            labels.setdefault(f["name"].strip('"'), f["seg"])
+    return {n: segs[s] for n, s in labels.items()}
+
+
+def _map_segment_end(map_path, name):
+    text = pathlib.Path(map_path).read_text()
+    m = re.search(rf"^{name}\s+([0-9A-F]{{6}})\s+([0-9A-F]{{6}})", text, re.M)
+    return int(m.group(2), 16)
 
 
 def test_c64_border_code_lies_below_basic_rom(cse_prg_per_cpu):
     """userland_contract.md § 5.3: every routine that runs while the
-    program's $01 is live is in the BORDER segment, which the linker
-    places first in the runtime and asserts below $A000; here each one
-    is checked against the map on both C64 builds."""
+    program's $01 is live is in the BORDER segment (read from the debug
+    build's debug info), and that segment ends below $A000 in both the
+    debug and the release map of each C64 build."""
     _, map_path = cse_prg_per_cpu
-    exports = {}
-    for line in pathlib.Path(map_path).read_text().splitlines():
-        parts = line.split()
-        for k in range(0, len(parts) - 2, 3):
-            if parts[k + 2] in ("RLA", "RLZ"):
-                exports.setdefault(parts[k], int(parts[k + 1], 16))
-    lbl = {}
-    for line in pathlib.Path(map_path).with_suffix(".lbl").read_text().splitlines():
-        p = line.split()
-        if len(p) == 3:
-            lbl.setdefault(p[2][1:], int(p[1], 16))
-    high = {n: a for n in BORDER_SYMBOLS
-            if (a := lbl.get(n, exports.get(n))) is None or not 0x8000 <= a < 0xA000}
-    assert not high, {n: (f"${a:04X}" if a else None) for n, a in high.items()}
+    map_path = pathlib.Path(map_path)
+    seg = _dbg_label_segments(map_path.with_suffix(".dbg"))
+    outside = {n: seg.get(n) for n in BORDER_SYMBOLS if seg.get(n) != "BORDER"}
+    assert not outside, outside
+    conftest._ensure_release_built()
+    release_map = ROOT / "build" / "release" / map_path.parent.name / "cse.map"
+    for m in (map_path, release_map):
+        end = _map_segment_end(m, "BORDER")
+        assert end < 0xA000, f"{m}: BORDER ends at ${end:04X}"
