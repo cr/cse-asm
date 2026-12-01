@@ -920,15 +920,15 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$8D00` on both C64 builds (since Code review 2,
-  d673728).  It is a ratchet too: a
+  above a floor, `$8E00` on both C64 builds (since v1.2's M1, the
+  symbol table's arrays).  It is a ratchet too: a
   won page raises the floor at the round's close, as *Shrink*;
   lowering it is a decision of its own, in a commit of its own, as a
   budget raise is — and never below `RUNTIME_FLOOR_MIN`, `$8000`: the
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (13, with the floor at `$8D00`); a feature that lowers the
+  reserve (14, with the floor at `$8E00`); a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %

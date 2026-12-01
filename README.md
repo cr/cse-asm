@@ -1042,7 +1042,7 @@ whole map, your source text and CSE included.
     ; zp   0002-007f   126b free
     ; low  02a7-02ff    89b free
     ; low  0334-03ff   204b free
-    ; work 0800-8cff 34048b free
+    ; work 0800-8dff 34304b free
 
 | Region | Address | Use |
 |--------|---------|-----|

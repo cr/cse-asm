@@ -57,8 +57,8 @@ def test_release_prg_within_budget(release_built, build):
 # workspace is $0800 up to it.  A ratchet: a won page raises the floor
 # at a round's close; lowering it is a commit of its own.
 RUNTIME_FLOOR = {
-    "c64-6502": (ROOT / "build/release/6502/cse.map", 0x8D00),
-    "c64-6510": (ROOT / "build/release/6510/cse.map", 0x8D00),
+    "c64-6502": (ROOT / "build/release/6502/cse.map", 0x8E00),
+    "c64-6510": (ROOT / "build/release/6510/cse.map", 0x8E00),
 }
 
 # No floor is ever lowered below this line: below $8000 the C64 holds
