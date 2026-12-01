@@ -2338,6 +2338,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 |---|---|---|---|
 | **M0** ✓ | Room and shape — **closed 2026-12-01** ([the record](#m0--the-record-closed-2026-12-01)) | the C64 size round; the queue v1.1 shipped over (§ Before the features) | the code the later milestones open is reviewed and reshaped first |
 | **M1** ✓ | Symbols — **closed 2026-12-01** ([the record](#m1--the-record-closed-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
+| | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** | Files, core | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
@@ -2410,7 +2411,9 @@ takes the planned mark off the passage it implements.
   the C64 needs to put it in the cold area and what a C128 or ROM
   build needs to run it at all
   ([platform_layer.md § Disk bank](platform_layer.md#disk-bank)).
-- [ ] **W7 (M4). `SCR_LDA` / `SCR_STA` at the screen-cell sites.**
+- [ ] **W7 (M4 → the port's C1). `SCR_LDA` / `SCR_STA` at the screen-cell sites.**
+  *Taken into [§ C128 — the port](#c128--the-port-operator-2026-12-01),
+  milestone C1, 2026-12-01.*
   L2 and L5 open screen.s and the REPL's rows; the macros expand to
   today's bytes ([platform_layer.md § Display](platform_layer.md#display),
   the c128 paragraph).  About fifty sites name a screen pointer; the
@@ -2420,9 +2423,9 @@ takes the planned mark off the passage it implements.
   the machine state across a break" adds three fields on m65; shaped
   as rows a platform adds to, the C128's bank state is five more of
   the same record ([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
-- [ ] **In the background, any time: R3's milestone C0** — the C128
-  facts and harness.  It touches only `tests/` and `dev/`, so it runs
-  in a worktree of its own beside any milestone.
+- [ ] **R3's milestone C0** — the C128 facts and harness — is the
+  first milestone of [§ C128 — the port](#c128--the-port-operator-2026-12-01)
+  (the operator's detour, 2026-12-01), no longer a background item.
 
 Not taken now — they need the platform itself: the base page, the
 bank-13 KERNAL call, the bank state, the image's layout, the VDC
@@ -3318,6 +3321,542 @@ The m65's 4 K take these without a size round.
   2026-11-30): their design stands in the specification documents as
   planned sections ([§ R3](#r3--the-native-c128-build)), and v1.2's
   internal work aligns to it where it touches the same ground.
+
+## C128 — the port (operator, 2026-12-01)
+
+**A detour from v1.2**, taken after M1.  The operator, 2026-12-01: the
+C128 may land features that are too large for the C64, and once the
+port stands its free room is a known number against which each
+feature is weighed, platform by platform; on the way the port shows
+where text-mode work can go through KERNAL functions — also on the
+C64.  v1.2's M2 waits until the port stands (milestone C7 below), or
+until the operator calls it back.
+
+This section is the plan, written to be executed by a fresh session.
+It **replaces [§ R3](#r3--the-native-c128-build)'s milestone table**
+(C0–C5 there; C0–C7 here) and keeps R3's rulings.  The design it
+builds on is in the corpus as planned sections
+([README.md § Planned sections](README.md#planned-sections)):
+[memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode),
+the `c128 *(planned)*` paragraph closing each seam of
+[platform_layer.md](platform_layer.md),
+[build_system.md § The c128 builds](build_system.md#the-c128-builds) and
+[§ Segments by visibility](build_system.md#segments-by-visibility),
+[userland_contract.md](userland_contract.md)'s c128 passages.  Where
+this plan and a planned section differ, the plan is the newer
+thinking and the milestone's Step 1 rewrites the section.
+
+### Start here (the executing session)
+
+1. Read, in this order: this section; [§ R3](#r3--the-native-c128-build)'s
+   rulings; memory_design.md § Memory Map — c128 whole;
+   platform_layer.md §§ The rule, The seams, Gates and each seam's c128
+   paragraph; build_system.md §§ The c128 builds, Segments by
+   visibility, Size gate; testing.md §§ M65Emu and The TDD Method;
+   [cdd_log.md](cdd_log.md)'s two newest entries and
+   [§ CDD amendments pending](#cdd-amendments-pending) C10–C15.
+2. The state it starts from: `dev` at v1.2's M1 (20 083 / 19 816 /
+   29 485 B; budgets 79 / 78 / 116 blocks; C64 floor `$8E00`; suite
+   1 598 in ~58 s of 60; Tier X 43 in 19 s).  Nothing of the c128 build
+   exists in `src/`, `tests/` or the Makefile; `KBSS`, `IOBSS`,
+   `BORDER` and `FDATA` are segments on c64 and m65, `XCODE` is not.
+3. Work one milestone at a time, in order.  Each is a run of CDD
+   cycles ([README.md § The CDD Method](README.md#the-cdd-method)):
+   **reconvene with the operator at each cycle's Step 2 and Step 3**,
+   and before any ruling listed under *Open rulings* is assumed.
+
+### Standing rules for the port
+
+- **The C64 and m65 builds do not change by accident.**  Every commit
+  keeps the three release PRGs **byte-identical** to the commit
+  before it (`cmp` of `build/release/6510/cse.prg`,
+  `6502/cse-6502.prg`, `m65/cse-m65.prg` from clean builds), or its
+  message says which bytes moved and why, with the `sizes:` line.
+  No c128 work moves a C64 or m65 build into a new block
+  ([build_system.md § Size gate](build_system.md#size-gate)).
+- **One writer per checkout** (C11); no `git stash`; commits only on
+  `dev` (or the branch the operator rules); nothing is pushed.
+- **A fact names its source.**  A C128 fact enters a contract only as
+  a recording on `x128` (milestone C0).  The table under *Facts read
+  from the ROM* below is a ROM reading, stronger than memory, still a
+  hypothesis until C0 records it.
+- **An assert holds by construction** (C10); **Step 2 greps `tests/`
+  and `dev/` for every moved name** (C14); **a test of a list asserts
+  the list** (C15).
+- **No ROM bytes in the repository or the PRG.**  The C128 ROMs are
+  copied from VICE into `rom/` by the developer, gitignored, as the
+  C64's are; what CSE needs of the ROM at run time it copies from the
+  machine it runs on.
+- **Commits** end with the implementing model's `Co-Authored-By` line.
+- **The suite's budgets hold**: `pytest` (tests/unit,
+  tests/integration) under 60 s, Tier X under 60 s; the c128 tests'
+  home is ruling 1 below.
+
+### What changes against the planned design
+
+1. **Text mode: cells through a driver, everything else through the
+   KERNAL** (the operator's direction, 2026-12-01, shaped by the
+   survey).  Today CSE writes and reads screen cells directly on both
+   platforms — `io_putc`, the editor's row renderer, the XOR cursor,
+   `read_line` on RETURN, the DEL / INS shifts, every invert — and
+   uses the KERNAL only for `PLOT` (to keep its cursor in step) and
+   `GETIN`.  The C128's KERNAL serves 40 and 80 columns through the
+   same entries, so the port takes from it everything it offers for
+   both displays alike:
+
+   | Operation | Today's routine | c128 body |
+   |---|---|---|
+   | geometry | `io_geometry` (m65) | `SCRORG` after HOME HOME: width, height, the display's last column |
+   | cursor position | `io_sync` | `PLOT` (as today) |
+   | clear the screen, home | `reset_screen` | the colour code and `$93` through `BSOUT`: screen and attributes, both displays |
+   | scroll the screen up | `scroll_up` | `ESC V` |
+   | scroll the editor's rows up / down | `ed_scroll_up` / `ed_scroll_down` (`_copy_row`) | a window on those rows (`ESC T`, `ESC B`), `ESC V` / `ESC W`, HOME HOME |
+   | clear to the row's end | `io_clear_eol` | `PLOT`, `ESC Q` |
+   | the editor's modes after a program | `kernal_screen_reset` | `ESC O`, HOME HOME, the key flush (the m65's body) |
+   | character set, its lock | `set_charset`, `CHARSET_LOCK` | `$0E`, `$0B` through `BSOUT` |
+   | 40 ↔ 80 columns | `screen_mode_set` (m65) | `SWAPPER`, then the geometry |
+   | keys | `io_getc`, `io_kbhit` | `GETIN`; the function keys defined to nothing (`PFKEY`) |
+
+   **Cells stay a driver with a body per display**, because the KERNAL
+   has no entry that reads a cell and its one that writes a cell
+   (`DISPLY`, the editor's table) needs the cursor moved first: a cell
+   is `SCR_LDA` / `SCR_STA` on a row pointer plus Y — today's bytes on
+   c64 and m65, on c128 a far access to `0.0400` for the VIC and the
+   port protocol for the VDC (registers 18 / 19 the address, 31 the
+   data).  So 80 columns is *mostly* free: its own code is the VDC's
+   cell body (~50 B), the screen save by the VDC's block copy (~60 B)
+   and the colour translation, if CSE ever colours cells there.
+   Milestone C6 is therefore small.
+2. **Three platforms need traits, not a third `.else`.**  The sources
+   hold 512 platform conditionals, 135 of them with an `.else` that
+   means "the other platform" (repl.s 32, platform.inc 14, main.s 13,
+   editor.s 10, zp.s 10 …) and seven `.ifndef`.  The c128 build is the
+   m65's shape (own base page, run-time geometry, far pointers, CSE's
+   own cursor cells, a captured bank state) on the C64's CPU (6510,
+   16-bit code) — it would take the m65 branch at some sites and the
+   C64 branch at others.  Milestone C1 names the *reason* at each
+   site.
+3. **Interrupts: the KERNAL's own entry, mirrored**, in place of
+   "CSE is the IRQ handler" (platform_layer.md § Vectors' c128
+   paragraph).  See *The first boot's design* below.
+4. **C0 builds a harness of M65Emu's standing** — `C128Emu`, with the
+   MMU — because every later gate runs on it.
+
+### Facts read from the ROM
+
+From VICE's `kernal-318020-05.bin` (`$C000–$FFFF`), read 2026-12-01 by
+disassembly.  **C0 records each on `x128`** before a contract rests on
+it.
+
+| Fact | Reading |
+|---|---|
+| CPU vectors | NMI `$FF05`, reset `$FF3D`, IRQ / BRK `$FF17` |
+| NMI entry `$FF05` | `sei · pha · txa · pha · tya · pha · lda $FF00 · pha · lda #0 · sta $FF00 · jmp ($0318)` |
+| IRQ entry `$FF17` | `pha · txa · pha · tya · pha · lda $FF00 · pha · lda #0 · sta $FF00 · tsx · lda $0105,x · and #$10 · beq + · jmp ($0316)` · `+ jmp ($0314)` |
+| Interrupt exit `$FF33` | `pla · sta $FF00 · pla · tay · pla · tax · pla · rti` |
+| Reset `$FF3D` | `lda #0 · sta $FF00 · jmp $E000` |
+| The frame | `$FF00`, Y, X, A above P, PCL, PCH: `FRAME_DEPTH` 4; P at `$0105,x` after `tsx` |
+| Default vectors (`$E073`) | IIRQ `$FA65`, IBRK `$B003` (the monitor), INMI `$FA40`, IBSOUT `$EF79`, IGETIN `$EEEB` |
+| The IRQ handler `$FA65` | `cld · jsr $C024` (the editor's part: raster, keys, blink; C set on the frame's interrupt) `· jsr $F5F8 · jsr $EED0 · lda $DC0D`, then **`jsr $4006` (BASIC's interrupt part) when `$0A04` bit 0 is set**, `jmp $FF33` |
+| `SETBNK` | **`$FF68`** (A → `$C6` the data's bank, X → `$C7` the name's); the m65's `SETBNK` is `$FF6B`, which is `GETCFG` here |
+| `GETCFG` `$FF6B` | `lda $F7F0,x`; the table: `3F 7F BF FF 16 56 96 D6 2A 6A AA EA 06 0A 01 00` |
+| `INDFET` `$FF74` | A = the pointer's ZP address (→ `$02AA`), X = the bank; ends in common RAM at `$02A2` |
+| `INDSTA` `$FF77` | A = the byte, X = the bank, the pointer's address preset in `$02B9`; common RAM `$02AF` |
+| `JSRFAR` / `JMPFAR` | `$FF6E` → `$02CD`, `$FF71` → `$02E3` (common RAM) |
+| `SCRORG` `$FFED` | returns the *window*: X = its columns − 1, Y = its rows − 1, A = the display's last column (`$EE`) |
+| `PLOT` `$FFF0` | relative to the window; C = 1 on return when outside it |
+| The editor's table | `$C000` CINT, `$C003` DISPLY (A = screen code, X = attribute, at the cursor, no advance, both displays), `$C00C` PRINT, `$C01E` ESCAPE (A = the letter; `@`–`Z`, 27 functions), `$C02A` SWAPPER, `$C02D` WINDOW |
+| The editor's cells | column `$EC`, row `$EB`, 40 / 80 flag `$D7` bit 7, window `$E4–$E7` (bottom, top, left, right) |
+| Other entries | `SWAPPER $FF5F`, `PFKEY $FF65`, `PRIMM $FF7D`, `CINT $FF81` → `$C000` |
+
+### The first boot's design
+
+Fixed here so that C2 does not rediscover it; each point is confirmed
+or revised at C2's Step 2 with C0's recordings.
+
+- **The RAM installation only** (the virtual cartridge,
+  [memory_design.md § The virtual cartridge (c128)](memory_design.md#the-virtual-cartridge-c128)):
+  CSE's configuration is `$7E` (RAM 1 everywhere, I/O in).  The ROM
+  installation (`CSE_CRT`) is after C7.
+- **The KERNAL's interrupt page is mirrored.**  Under `$7E` the CPU
+  takes its vectors from `1.FFFA–1.FFFF` and executes in RAM 1.  The
+  loader copies the ROM's `$FF05–$FF44` and `$FFFA–$FFFF` to the same
+  addresses of bank 1.  An interrupt then enters through the mirror,
+  which sets `$FF00` to 0 and continues — same address, same bytes —
+  in the ROM; the KERNAL's own handler runs in its own machine and
+  leaves through `$FF33`, which restores `$7E` and continues in the
+  mirror.  CSE writes no handler for the frame interrupt and calls no
+  KERNAL internals.  Consequences for the link: the image has a hole
+  at `$FF00–$FF44` (the MMU's five registers, then the mirror), which
+  the planned areas do not show.
+- **BRK and NMI** arrive, in bank 15, at `($0316)` and `($0318)`:
+  each points at a stub in common RAM that sets `$7E` and jumps into
+  the image.  `$0314` is not touched.
+- **`KCALL`** is a common-RAM trampoline: `$FF00` saved, the KERNAL's
+  configuration set, the call, `$FF00` restored, A, X, Y and C passed
+  both ways.  Its configuration is the planned `$0A`, or `$00` if a
+  recording shows an entry that needs BASIC's ROM.  The m65's
+  `kc_<entry>` thunks are the model: a thunk per entry in the image
+  loads the entry and jumps to the one trampoline.
+- **The zero page in C2 is physical page 0**, laid out as the C64's
+  (`$02–$7F`; BASIC is not running, and the KERNAL's cells are `$90`
+  up and `$02–$09` only inside `JSRFAR`).  The base page behind the
+  page-0 pointer comes in C3 with the user's machine, as R3 had it.
+  This matters for interrupts: once the pointer is not 0 the mirror
+  alone is not enough (the KERNAL's handler would run on CSE's page),
+  so C3 replaces the mirror's entry by a common-RAM stub that parks
+  the pointer around the KERNAL's handler.  C3's Step 2 designs it
+  against the recorded frame.
+- **The stubs' home** is a hole of pages 2–3 (C0 records the free
+  bytes).  The fallback, if there is none of ~100 B: a *twin page* —
+  the same bytes at the same address in bank 0 and bank 1, below
+  `$4000` — which a RAM-bank switch crosses as the mirror does.
+- **The VIC's cells from `$7E`** are a far access (bank 0 is not in
+  view above `$03FF`): `SCR_LDA` / `SCR_STA` expand to `ldx #ptr` ·
+  `jsr scr_lda` / `scr_sta`, whose VIC body is the common-RAM far
+  routine.  The colour RAM is I/O, in view; CSE fills it once, as on
+  the C64.
+- **40 columns is forced at the start** until C6: when the KERNAL's
+  active display is the VDC, C2's cold init calls `SWAPPER`.
+
+### Milestones
+
+Each milestone's Step 1 takes the planned mark off the passages it
+implements; each has its own cost line at Step 1 and measured cost at
+Step 7.
+
+#### C0 — facts and harnesses
+
+*No product code.*  Touches `tests/`, `dev/`, `rom/README.md`,
+`.gitignore`, testing.md.
+
+1. **`tests/x128.py`** — VICE's `x128` driven as `tests/xmega65.py`
+   drives xmega65: started with `-default -silent -sounddev dummy
+   -warp -40col`, the ROMs by path, the **binary monitor**
+   (`-binarymonitor`, a TCP port chosen per run); memory read and
+   written per bank, registers, checkpoints, keys fed, the display
+   fetched (the protocol's display command gives a screenshot without
+   the window).  VICE 3.10 here is the GTK3 build: whether it runs
+   without a visible window (`-minimized`, `-console`) is the first
+   thing to find out; if it cannot, Tier X on `x128` is a local tier
+   that skips without a display, as xmega65's skips without its SD
+   image.  `missing()` explains why it cannot run.
+2. **The recorders**, `dev/capture_c128_*.py` → `tests/fixtures/golden/c128_*.json`,
+   each replayed by a Tier U test of the harness (the m65's pattern):
+   - `c128_mem.json` — for a set of `$FF00` values, the RAM
+     configuration register and the page pointers: which physical byte
+     each probed CPU address reads and writes (a page per 4 K, both
+     banks, the ROMs, the I/O, under-ROM writes, common RAM bottom and
+     top, `$FF01–$FF04`'s loads, **the page-0 and page-1 pointers'
+     swap and the write order of `$D508` / `$D507`**).
+   - `c128_premise.json` — the machine at a `RUN`-started PRG's `SYS`:
+     A X Y SP P, `$FF00`, `$D501–$D50B`, `$D030`, `$01`, the vectors
+     `$0314–$0333`, `$0A04`, the editor's window and mode, the free
+     bytes of pages 2–3 (a write-probe **and** the book's map: a probe
+     shows a cell unwritten, not whose it is).
+   - `c128_irq.json` — the frame an IRQ, a BRK and an NMI leave at
+     `($0314)` / `($0316)` / `($0318)` from bank 15 and from an
+     all-RAM configuration with the mirror in place; the configuration
+     at return.
+   - `c128_editor.json` — `SCRORG`, `PLOT`, `BSOUT` of `$93`, the
+     colour codes, `$0E` / `$0B`, each `ESC` function the table above
+     uses (the screen and the cursor before and after, in 40 and in 80
+     columns), `SWAPPER`, a window set by `ESC T` / `ESC B`; `GETIN`
+     and the key count; the function keys' codes with their
+     definitions emptied (`PFKEY`); TAB, HELP, ESC, the keypad, the
+     40 / 80 key in `$D505`.
+   - `c128_far.json` — `INDFET` / `INDSTA` / `JSRFAR`: the
+     configuration at return, the cells they use.
+   - `c128_vdc.json` — a cell written and read through the ports, a
+     block copy and a fill, status bit 7's timing as `x128` models it,
+     a screen code with bit 7 set (does it show reversed?).
+   - `c128_kcall.json` — each KERNAL entry CSE calls, called from
+     `$0A` and from `$00` with RAM 1's caller: which work, and what
+     each leaves in `$FF00`.
+3. **`tests/c128emu/`** — `C128Emu(EmuBase)` on py65's 6502 MPU (the
+   8502 is one), in M65Emu's three layers:
+   - *memory* (`memory.py`): RAM 0 and 1, the four ROMs from `rom/`
+     (`kernal_c128.bin`, `basiclo_c128.bin`, `basichi_c128.bin`,
+     `chargen_c128.bin`), the MMU (`$D500–$D50B`, `$FF00–$FF04`), the
+     configuration decode per unit, common RAM, the page pointers,
+     under-ROM writes, the CPU port's colour-RAM bank; a 16-entry page
+     table rebuilt on a register write, as `M65Memory`'s — checked
+     against `c128_mem.json`.
+   - *devices* (`devices.py`): the VIC as a register file with a
+     raster that advances and latches `$D019` (the KERNAL's interrupt
+     is the raster's), CIA1 with the key matrix and `$D02F`'s extra
+     lines, CIA2 with the empty serial bus and the RESTORE latch, the
+     VDC as a register file with 16 K of RAM, the address
+     auto-increment, block copy and fill — checked against
+     `c128_vdc.json`.
+   - *harness* (`harness.py`): **boots the real KERNAL in emulation**
+     (from `$FF3D`, to `READY.`), once per session, the result cached
+     in `build/c128_state/` by the ROMs' hashes and copied per test;
+     the 8502 starts where the Z80's part of the reset hands over
+     (C0 records the MMU state there on `x128`).  `install_prg` does
+     in Python what the loader does (C2); `load_prg` + `RUN` typed is
+     the real path, for the loader's own tests.  The disk is
+     `iec_drive.IECBus` on the KERNAL's jump-table entries, as on the
+     C64.  `screen_row` reads `0.0400` or the VDC's RAM by the mode.
+   - *guards* (K5, no test time): **`ConfigTear`** — after a write to
+     `$FF00` (or a load through `$FF01–$FF04`) the next instruction
+     must be fetched from the same physical byte the old configuration
+     showed at that address, else the run stops: memory_design.md's
+     principle 4 held at run time; and the m65's clean mode is not
+     needed (no raw-byte opcodes on c128).
+4. **Parity**: `test_emu_parity.py` gains the third key where its
+   contracts hold on the C128; the booted C128Emu's screen, vectors
+   and common-RAM routines equal `x128`'s recorded reference.
+5. **Close the open rulings** that C0's facts decide (below, 3–5).
+
+*Gate:* every recording replayed green; C128Emu boots to `READY.` and
+runs a three-line BASIC program typed through the key queue; `x128`
+runs the same; no change to `src/`.  *Cost:* test time only — C0's
+tests are the c128 tier's first (ruling 1).  *Risk:* the harness is
+the largest single piece of the port (M65Emu is 2 100 lines; expect
+1 200–1 500 without a CPU of its own).  Stop and ask when the booted
+state does not match `x128`'s in a way a device model does not
+explain.
+
+#### C1 — one source for three platforms
+
+*c64 and m65 byte-identical; no c128 code.*
+
+1. **The census.**  Every platform conditional in `src/` classified
+   by its reason, in a table in the cycle's Step 2 (per site: file,
+   line, today's condition, the reason).  The expected reasons, to be
+   corrected by the census:
+
+   | Trait | Meaning | c64 | m65 | c128 |
+   |---|---|---|---|---|
+   | KERNAL under CSE's code | the `$01` regime: `BANK_*`, `kernal_out`, `CCALL` as a bracket, the IRQ early entry, the RAM vector shadows | yes | — | — |
+   | user ZP swapped | `zp_exchange`, `ZP_SAVE_LEN` 128, the cold-ZP snapshot | yes | — | C2 only |
+   | own base page | CSE's cells behind `B` / the page-0 pointer, `BP_ABS` | — | yes | from C3 |
+   | KERNAL cells | the cursor, key count, blink, quote, line links, colour as KERNAL cells | yes | — | — |
+   | run-time geometry | `scr_width` … as cells, the row tables filled at run time | — | yes | yes |
+   | far pointers | `FAR_SIZE` > 2, the bank at the set site | — | 4 | 3, from C3 |
+   | bank state | the user's machine captured and installed | — | yes | from C3 |
+   | wide values | 32-bit expressions, flat `b.aaaa` addresses, the lens | — | yes | ruling 2 |
+   | 45GS02 | the CPU set's code, raw-byte macros | — | yes | — |
+   | colour cells | a colour per cell: `_io_col`, `io_colour`, hilite | — | yes | — (one colour, as c64) |
+   | DMA | fills and copies by the DMAgic | — | yes | — |
+   | features | the help popup, syntax highlighting, the themes' 32 colours, ESC modes | — | yes | ruling 6, after C7 |
+   | the machine itself | VIC-II / VIC-IV registers, Hyppo, the loader, the homes | own | own | own |
+
+2. **The traits.**  platform.inc defines one symbol per trait from
+   the platform define (names begin `PLATFORM_`, so the literal audit
+   keeps counting their blocks as platform blocks), and every
+   two-way site (`.else`, `.ifndef`) is rewritten to name its trait.
+   A site that is truly the machine itself keeps `PLATFORM_C64` /
+   `PLATFORM_M65` and gains no `.else`: an unknown platform fails to
+   assemble there, it does not fall into another's body.  platform.inc's
+   `.error` guard, the base-page check's c64 / m65 swap
+   (`dev/audit_platform_literals.py`, `_c64_only_lines`),
+   `test_makefile_guards.py`'s use of `c128` as *the unknown platform*
+   and the audits' platform lists learn the rule.
+3. **The cell macros** (v1.2's W7, absorbed): `SCR_LDA ptr` /
+   `SCR_STA ptr` in platform.inc § Display, expanding to today's
+   bytes, at every screen-cell site — cse_io.s (`io_putc`,
+   `_hex_digit`, `io_clear_eol`), screen.s (`cursor_show`), editor.s
+   (`ed_render_line`, `_sel_row`, `ed_status_pos`, `ed_status_free`,
+   `ed_render_status`, `ed_mark_edited`, `_pr_draw`), log.s
+   (`info_line_tail`), disk.s (`@putc_inv`), repl.s (`read_line`),
+   main.s (DEL, INS, `@blank_last`, `prompt_col`), and the m65's
+   help.s and hilite.s.  A pointer that is not a screen pointer at a
+   site (gap_buffer.s borrows `ed_scr`) keeps `FAR_*`.  The colour
+   cells keep their own name (`SCR_COL_STA`, the colour-cells trait).
+4. **The report the operator asked for: KERNAL candidates on c64 and
+   m65.**  For each text-mode routine, what the platform's KERNAL
+   offers through its jump table and `BSOUT`, the bytes saved and the
+   cycles lost, and whether the answer depends on the ROM's revision
+   (build_system.md § ROM compatibility constraints refuses those).
+   Expected, to be measured: little on the C64 (its KERNAL has no
+   scroll, window or erase entries; `$0E` / `$08` for the character
+   set and its lock are a wash; the clear's colour fill differs by
+   KERNAL revision), more on the m65 (the C65 editor's ESC set against
+   the DMA bodies — smaller, slower).  Each adoption is its own cycle
+   after the operator's ruling; none is part of C1.
+
+*Gate:* the three release PRGs byte-identical to C1's base at every
+commit; the suite and Tier X green; the audits clean; zero `.else` and
+zero `.ifndef` on a platform define left in `src/` (a new static
+check).  *Cost:* 0 B.  Stop and ask when a site fits no trait.
+
+#### C2 — the c128 build boots
+
+*The REPL's prompt in 40 columns on C128Emu and on `x128`; no user
+programs, no editor, no disk.*
+
+1. **Build**: `PLATFORM=c128` (the 6510 CPU set, `-DPLATFORM_C128
+   -DCPU_6510 -DCPU_CEIL=1`), `build/<profile>/c128/cse-c128.prg`;
+   the Makefile's guards, `conftest.PLATFORM_DEFS`, `test_build_parity`,
+   `size_trend` / `macro_cost` / `size_report`'s build lists, the
+   size budget's table (its first value: the first link's blocks).
+2. **Link**: `src/c128_cse.cfg.in` and a trial config, the C64's
+   two-pass shape with `dev/compute_layout.py` taught the C128's
+   bounds (a ceiling and a line as parameters, not `$D000` and
+   `$0800`): `KCODE` + `KDATA` at `1.C000–1.CFFF`; `FDATA` and `IOBSS`
+   under the I/O; **`XCODE`** at `1.E000–1.FEFF` (the segment is new:
+   the KERNAL-free modules — asm_src, expr, addr_mode, symtab, dasm,
+   asm_line, the classifiers, opcode_lookup, asm_err, editor,
+   gap_buffer — tagged, placed beside `CODE` on c64 and m65, where
+   bytes do not move); the hole `$FF00–$FF44`; the rest (`BORDER`,
+   `CODE`, `RODATA`, `BSS`, `KBSS`) packed down from `$C000` to a
+   page-aligned floor, **never below `1.8000`** (the floor gate's
+   second row).  The KERNAL-free check takes in `XCODE`.
+3. **Loader** (`loader.s`, c128 body): BASIC 7's `SYS` line at
+   `$1C01`; the image copied from bank 0 to the top of bank 1 by a
+   routine in common RAM; the mirror (`$FF05–$FF44`, `$FFFA–$FFFF`)
+   copied from the ROM; the stubs installed; BSS and KBSS zeroed; the
+   cold-start entry.  No copy of ROM bytes in the PRG.
+4. **platform.inc's c128 block**: the constants (the KERNAL entries
+   with `SETBNK` at `$FF68`, the MMU, the configurations `$7E` / `$0A`,
+   `FRAME_DEPTH` 4, the homes: `WORKSTART` `$1C00` in bank 0,
+   `BASIC_START` `$1C01`), `KCALL` / `KJMP` and the thunks, empty
+   `BANK_*` and a plain `CCALL` (nothing of CSE's is under a ROM it
+   has mapped), `PLAT_COLD_START`, the terminal macros on CSE's own
+   cursor cells, `SCR_LDA` / `SCR_STA` with the VIC body.
+5. **Cold init** (`_main`'s c128 steps): the function keys emptied
+   (`PFKEY`, the program's definitions kept for C3), 40 columns
+   forced, `setup_interrupts` pointing `$0316` / `$0318` at the stubs,
+   `io_geometry` from `SCRORG`, `reset_screen` through `BSOUT`, the
+   splash, `main_loop`.
+6. **The REPL to the prompt**: `io_putc` and friends through the cell
+   driver, `newline` and `scroll_up` (`ESC V`), `io_clear_eol`,
+   `cursor_show`, `io_getc` (`GETIN`), `read_line`; the commands that
+   need no user memory work: `?`, `C` (theme), `x`.
+7. **Tests** (the c128 tier): the loader's install against the map;
+   the mirror equals the ROM's page; an IRQ, a BRK and an NMI under
+   `$7E` come back with `$FF00` and the registers kept (a step-sweep
+   of the prologue, as the transition tests do); `KCALL` passes A X Y
+   C both ways and restores `$FF00`; the prompt, a typed `? 1+1`, a
+   scroll at the last row; `ConfigTear` never fires; Tier X: the PRG
+   autostarted on `x128` shows the same prompt row.
+
+*Gate:* the above, c64 and m65 byte-identical, the c128's first
+budget and floor recorded.  *Cost line (estimate, from the planned
+design):* the image ~21 K before the c128 additions' ~3 K; common RAM
+~100 B; a `KCALL` +~30 cycles; a cell ~40 cycles.  *Risks:* the
+stubs' home; the interrupt mirror under an NMI; BASIC's interrupt
+part (`$0A04` bit 0) touching what CSE uses of page 0.  Stop and ask
+before choosing the twin page, and when the floor falls below
+`1.8000`.
+
+#### C3 — the user's machine
+
+1. **The base page** behind the page-0 pointer (`CSE_BP`, a page of
+   CSE's state), parked at 0 inside `KCALL` and around the KERNAL's
+   interrupt handler; the C64's ZP swap leaves the c128 build.  If
+   C0's recording shows the pointer hostile (R3's open ruling), the
+   fallback is the C64's body, kept — a ruling, not a default.
+2. **The bank state**: `$FF00`, `$D501–$D504`, `$D506`,
+   `$D507–$D50A`, `$D030`, the function-key definitions; captured at
+   every break, installed at every resume; `PLAT_TO_USER` and the
+   break entries through the common-RAM stubs; the run premise at a
+   fresh start from `c128_premise.json` (ruling 3).
+3. **Far memory**: `FAR_SIZE` 3 (lo, hi, the `$FF00` value),
+   `far_lda` / `far_sta` / `far_cmp` in common RAM beside the
+   trampoline, `FAR_BANK`, `FAR_USER` (the program's captured
+   configuration), `FAR_PTR`'s home deciding the expansion (a pointer
+   whose home is CSE's own bank stays `(zp),y`).
+4. **The monitor and the debugger** against a program in bank 0:
+   `m`, `d`, `.`, `h`, `f`, `T`, `j`, `g`, `c`, `t`, `o`, `b`, `r`,
+   the write guard's c128 rows (CSE's part of bank 1, the stubs),
+   `i` with two banks, the userland contract's c128 passages
+   (the 7-byte frame in the 64-byte budget).
+5. **Ruling 2** (wide values) is taken at this milestone's Step 2,
+   with the census's numbers: the address forms of bank 1.
+
+*Gate:* the m65's debugger and transition tests' c128 siblings (an
+NMI at every instruction of the transition), a program that changes
+`$FF00` and the page pointers and is resumed exactly, `ConfigTear`
+silent.  Stop and ask when a break cannot be made resumable from a
+configuration the program chose.
+
+#### C4 — the editor, 40 columns
+
+The editor on the run-time geometry (the m65's cells), its rows
+through `SCR_STA`, its scrolls through the window and `ESC V` /
+`ESC W`, the status bar, the prompt, the clipboard and the undo (the
+cold code is plain `KCODE` here), the screen save: 1 000 bytes of
+`IOBSS` under the I/O of bank 1, by the far routines, with the
+context strip from the save (the m65's shape).  The shared editor
+matrices (`editor_cap.py`, `editor_clip.py`, `editor_seq.py`) run on
+a third `Ed`.  *Measure* a full repaint and a one-row scroll on
+`x128` in cycles: the far cell is the cost; if a repaint is over
+~150 ms, the row writer gets a body that holds bank 0's configuration
+for the row instead of a call per cell — its own cycle.
+
+#### C5 — the disk
+
+`PLAT_SETBNK` (data bank 0, name bank 1) before every open and load;
+`l`, `s`, `$`, `@`, the directory, the drive's status; v1.2's W6
+(one file-stream layer in disk.s) is done here if it has not landed,
+since the c128 body needs the name copied to RAM and the bank set at
+every open.  `make disk PLATFORM=c128`: a D64 (the 1541 is every
+C128's lowest common drive; a D71 when the examples need it).  Tier X
+on `x128` with a true-drive D64: save, load, the directory.
+
+#### C6 — 80 columns
+
+`screen_mode_set` through `SWAPPER`, the 40 / 80 key honoured at the
+start, `$D030`'s 2 MHz while the VDC shows; the geometry re-read;
+the cell driver's VDC body; the screen save and the help stash by the
+VDC's block copy into its spare RAM; the cursor (CSE's XOR on the
+cell, if a set bit 7 shows reversed — else the attribute's reverse
+bit); `LINE_MAX` 79, `MEM_ROW_MAX` 16.  Everything else is already
+the KERNAL's.  *Gate:* the c128 tier's REPL and editor tests in both
+modes on C128Emu, the README's walk in both on `x128`.
+
+#### C7 — the port stands
+
+1. The user's documents: README (a C128 section beside the C64's and
+   the MEGA65's: starting, the memory map, the rules for a program),
+   userland_contract.md, architecture.md, the module docs' c128
+   notes; the release bundle (`cse-c128.prg`, its disk), `make run
+   PLATFORM=c128` (`x128`), CI.
+2. The backport round platform_layer.md § Gates demands: a CDD Code
+   Review of the modules the port forked, growth refused.
+3. **The room report** — the detour's purpose: per platform, the
+   bytes free in every area (the c128's image areas and its floor
+   against `1.8000`; the C64's blocks, cold area and floor against
+   `$8000`; the m65's window), and against it each open feature with
+   its cost line: v1.2's M2–M5 items, the m65-only features (help,
+   highlighting, themes) for the c128, the C64's two symbol levers.
+   The operator rules feature by feature and platform by platform;
+   v1.2 resumes at M2 with those rulings.
+4. The CDD Log's entry, the size baseline, the hardware walk's list.
+
+*Later:* the ROM installation (`CSE_CRT`: the image at the function
+ROM's addresses, `KCALL` inline in the low half, the reset scan's
+header); R4 and R5 as they stand.
+
+### Open rulings (the operator's)
+
+1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
+   a third path, `tests/c128/` (C128Emu's own tests and the c128
+   build's Tier U and Tier I), run by path with a 60 s budget of its
+   own, as Tier X is; `x128`'s end-to-end runs join `tests/emulator`.
+   At C7 the operator decides whether the budgets stay per path.
+2. **Wide values on the c128** (C3): the m65's 32-bit expressions
+   and `b.aaaa` addresses as they are (tested code, more bytes on a
+   6510), or 16-bit values with a bank prefix on addresses only.
+3. **The run premise**: bank 15 (`$00`) as `RUN` leaves it, or `$0E`
+   (BASIC out, RAM 0 to `$BFFF`) as the C64 build's `$36` — from
+   `c128_premise.json`.
+4. **The stubs' home**: the hole C0 finds, or the twin page.
+5. **`far_lda`**: the KERNAL's `INDFET` if it returns to the caller's
+   configuration, else CSE's own.
+6. **Which features the c128 carries** beyond the C64's set — after
+   C7's room report, not before.
+7. **KERNAL adoption on c64 and m65** — per candidate of C1's
+   report.
+
+### Not in this detour
+
+The ROM installation and cartridges (R5); C64-mode anything (the C64
+build runs there as it is); the Z80; the 1571's burst mode; the REU;
+graphics modes; a universal binary (ruled out for good).
 
 ## Next
 
@@ -5043,10 +5582,11 @@ D64 distribution (~38% smaller).
 
 ### R3 — The native C128 build
 
-A build of its own for the C128 in C128 mode, **in the background**:
-not part of v1.2's feature work, it evolves beside it while the
-internal architecture aligns to it — the segments first (milestone
-S), which every build gains from.  Its design stands, marked planned
+A build of its own for the C128 in C128 mode.  Until 2026-12-01 it
+evolved in the background; since the operator's detour of that day it
+is **in the foreground**
+([§ C128 — the port](#c128--the-port-operator-2026-12-01)), between
+v1.2's M1 and M2.  Its design stands, marked planned
 ([README.md § Planned sections](README.md#planned-sections)), where
 its contracts will: the memory design in
 [memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode),
@@ -5079,23 +5619,11 @@ the cartridge forms in
   below `1.8000`.  The RAM installation is therefore a packed link
   with a floating floor, not the image at the ROM's addresses.
 
-**Milestones**, in the shape of the m65's P0–P5
-([§ M65 slice 2](#m65-slice-2--the-mega65-platform-r7-platform-layer)),
-each a CDD cycle whose Step 1 takes the planned mark off the passages
-it implements, with its own gate and the c64 and m65 size budgets
-held throughout:
-
-| Milestone | Gate |
-|---|---|
-| **C0 — facts and harness** | `tests/xmega65.py`'s sibling for `x128` (headless, uartmon-less: monitor over a socket), `tests/c128emu/` on `emu_base.py` with the MMU (configurations, common RAM, page pointers), the VDC as a register file, the C128 KERNAL ROMs from VICE; the facts below recorded and replayed; the open rulings closed |
-| **S — the segments** | [build_system.md § Segments by visibility](build_system.md#segments-by-visibility) on the c64 and m65 builds: `XCODE`, `BORDER` for the m65's stub, `FDATA` for its help text, `KBSS` and `IOBSS` as segments; the KERNAL-free audit; the size budgets unchanged |
-| **C1 — the image and the stubs** | `make release PLATFORM=c128` links the image (`src/c128_cse.cfg`: low half, high half, the RAM region); the loader installs the virtual cartridge; the stubs in common RAM; the IRQ handler; `KCALL`; the REPL prompt in 40 columns on the harness, keys through `GETIN` |
-| **C2 — the user's machine** | base page via P0; bank state captured and installed; the two stubs; `FAR_SIZE` 3 and the far routines; `FAR_USER`; `m`, `d`, `.`, `j`, `g`, breakpoints and stepping against a program in bank 0; `i` with two banks |
-| **C3 — display and editor, 40 columns** | the driver seam with the VIC body; the C64's screen behaviour on the harness; the editor with the run-time geometry; the screen save |
-| **C4 — disk** | `PLAT_SETBNK`; `l`, `s`, the directory, `@`; the D71 (`c1541 -format … d71`); `make disk PLATFORM=c128` |
-| **C5 — 80 columns** | the VDC body; `SWAPPER`, `$D030`; the geometry after a mode change; the VDC screen save and stash; 2 MHz while 80 columns; Tier X on `x128`: the walk of README's examples in both modes |
-| **Later** | the ROM installation's auto-start and the `CSE_CRT` build; an EPROM for U36 |
-
+**Milestones**: [§ C128 — the port](#c128--the-port-operator-2026-12-01)
+(C0–C7; the operator's detour of 2026-12-01 superseded the table that
+stood here, C0–C5 and S).  Of milestone S, `BORDER`, `FDATA`, `KBSS`
+and `IOBSS` are in place and the KERNAL-free check holds `KCODE`;
+`XCODE` comes with the c128's link (C2).
 
 Open rulings, to be taken with C0's facts: the user's run-premise
 configuration (`$00` as `RUN` leaves it, or `$0E` as the C64 build
