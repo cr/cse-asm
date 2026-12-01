@@ -259,6 +259,17 @@ def user_code(emu, code, at=USER):
     emu.memory.load(at, bytes(code))          # flat bank 0: the user's
 
 
+def step_until(emu, done, limit, what):
+    """Single-step (no interrupts dispatched) until `done(emu)`; return
+    the step count.  A sweep's reference trace: fails after `limit`
+    steps instead of hanging (pytest has no timeout here)."""
+    for k in range(limit):
+        if done(emu):
+            return k
+        emu.cpu.step()
+    raise AssertionError(f"{what}: not reached in {limit} steps, at {emu.cpu}")
+
+
 def word(emu, name):
     a = emu.cell(name)
     return emu.memory[a] | emu.memory[a + 1] << 8
@@ -700,26 +711,32 @@ def test_a_programs_nmi_handler_is_not_reached_during_a_break(emu):
     """userland_contract.md § 5.4: a program's own INMI handler is reached
     only while the program runs.  It chains to the stub; RESTORE alone at
     each step of the break entry runs it under the program's map (before
-    the stub's MAP) or not at all (held to the swap)."""
+    the stub's MAP) or not at all (held to the swap).  The handler counts
+    its runs at $1700: once for an NMI that the reference trace shows
+    before the hold, never for one inside it.  Strided every 3rd step."""
     ready(emu)
     m = emu.memory
     old = m.read_flat(0x0318) | m.read_flat(0x0319) << 8
-    user_code(emu, [0x6C, 0x00, 0x32], at=HANDLER)                 # JMP ($3200)
+    #   INC $1700 · JMP ($3200)
+    user_code(emu, [0xEE, 0x00, 0x17, 0x6C, 0x00, 0x32], at=HANDLER)
     user_code(emu, [old & 0xFF, old >> 8], at=0x3200)
+    m.write_flat(0x1700, 0x00)
     #   SEI · INMI := HANDLER · BRK · RTS
     user_code(emu, [0x78, 0xA9, HANDLER & 0xFF, 0x8D, 0x18, 0x03, 0xA9, HANDLER >> 8,
                     0x8D, 0x19, 0x03, 0x00, 0x42, 0x60], at=CODE)
     emu.write_word(emu.cell("brk_pc"), CODE)
     emu.pc, emu.a = emu.sym("run_user"), MODE_JUMP
-    while emu.pc != CODE + 11:
-        emu.cpu.step()
-    ref, k = copy.deepcopy(emu), 0
-    while m2 := True:
+    step_until(emu, lambda e: e.pc == CODE + 11, 20_000, "the program's BRK")
+    ref, held = copy.deepcopy(emu), [None]      # held[s]: the hold at step s
+    swap = ref.sym("bank_state_swap")
+    while ref.pc != swap:                       # to the swap, in the hold
         ref.cpu.step()
-        k += 1
-        if ref.memory.read_flat(0x0318) | ref.memory.read_flat(0x0319) << 8 != HANDLER:
-            break
-    for s in range(1, k + 1, 3):
+        held.append(ref.cpu.map_latch)
+        assert len(held) < 400, f"bank_state_swap not reached by step 400: {ref.cpu}"
+    steps = range(1, len(held), 3)
+    want = {s: 0 if held[s] else 1 for s in steps}
+    assert set(want.values()) == {0, 1}         # the sweep spans both stretches
+    for s in steps:
         c = copy.deepcopy(emu)
         c.schedule_nmi(s)
         try:
@@ -727,6 +744,9 @@ def test_a_programs_nmi_handler_is_not_reached_during_a_break(emu):
         except TimeoutError:
             raise AssertionError(f"RESTORE at step {s}: CSE lost at {c.cpu}") from None
         assert c.memory[c.cell("dbg_reason")] == DBG_BRK, f"RESTORE at step {s}: {c.cpu}"
+        assert c.memory.read_flat(0x1700) == want[s], \
+            f"RESTORE at step {s} ({'held' if held[s] else 'open'}): handler ran " \
+            f"{c.memory.read_flat(0x1700)} times"
 
 
 # ── T6 (P2): the program's SYSFLAGS travel with its bank state ─────
