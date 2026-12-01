@@ -705,9 +705,9 @@ main_loop:
         ldy IO_CX
 @del_loop:
         iny
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         dey
-        FAR_STA _io_scr
+        SCR_STA _io_scr
         iny
         cpy LAST_COL
         bcc @del_loop
@@ -726,9 +726,9 @@ main_loop:
         cpy IO_CX
         bcc @blank_last         ; cursor at the last column: nothing to shift
 @ins_loop:                      ; move cols IO_CX..LAST_COL-1 one right
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         iny
-        FAR_STA _io_scr
+        SCR_STA _io_scr
         dey
         cpy IO_CX
         beq @ins_blank          ; ends at IO_CX, also when it is 0
@@ -736,11 +736,11 @@ main_loop:
         bpl @ins_loop           ; always (Y <= LAST_COL-2)
 @ins_blank:
         lda #$20                ; Y = IO_CX: the opened space
-        FAR_STA _io_scr
+        SCR_STA _io_scr
 @blank_last:                    ; DEL and INS: the last column blank
         lda #$20
         ldy LAST_COL
-        FAR_STA _io_scr
+        SCR_STA _io_scr
 .ifndef PLATFORM_HELP
 @done:
 .endif
@@ -817,7 +817,7 @@ prompt_col:
 .ifndef PLATFORM_WIDE
         ldx #0                  ; a prompt: ':' in column 4 (`AAAA:`)
         ldy #4
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         cmp #$3A
         bne :+
         ldx #5
@@ -830,7 +830,7 @@ prompt_col:
 @pr:    iny
         cpy #9
         bcs @no_pr
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         and #$7F                ; (the cursor's reverse bit)
         beq @no_pr              ; '@'
         cmp #$2E                ; '.'

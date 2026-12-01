@@ -234,9 +234,9 @@ put_row:
                                 ;   / 2, 39 or 59 in 80 columns
         ldx #WIDE - 1
 @w:     lda help_row,x
-        FAR_STA _io_scr
+        SCR_STA _io_scr
         lda help_col,x
-        FAR_STA _io_col
+        SCR_COL_STA _io_col
         dey
         dex
         bpl @w

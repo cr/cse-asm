@@ -586,6 +586,28 @@ CIA1_PRB        = $DC01
 .endmacro
 
 ; ── Display (§ Display) ──────────────────────────────────────────────
+; The cells: every read or write of a screen cell, through a screen
+; pointer + Y.  c64 and m65: the far access (lda / sta (ptr),y; m65 the
+; flat access, Z clobbered); c128 (C2): the display's driver.
+.macro SCR_LDA name
+        FAR_LDA name
+.endmacro
+
+.macro SCR_STA name
+        FAR_STA name
+.endmacro
+
+; A cell's colour (PLATFORM_COLOUR_CELLS): SCR_COL_STA through a colour
+; pointer + Y; SCR_COL_NEXT the colour of the cell an SCR_STA just
+; wrote, Y unchanged (m65: Z is Y still).
+.macro SCR_COL_STA name
+        FAR_STA name
+.endmacro
+
+.macro SCR_COL_NEXT name
+        M45_FAR_STA name
+.endmacro
+
 ; repl.s's hygiene_after_userland: the KERNAL's blink off, the charset
 ; toggle locked, SID voices 1–3 gated off.  m65: io_cse_keys (CSE's
 ; SYSFLAGS bits) and the voices of all four SIDs.

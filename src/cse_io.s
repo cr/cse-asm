@@ -282,10 +282,10 @@ io_putc:
         jsr _io_scr_setup      ; preserves Y
         tya
         ldy IO_CX
-        FAR_STA _io_scr
+        SCR_STA _io_scr
 .ifdef PLATFORM_COLOUR_CELLS
         lda io_colour           ; the cell's colour (Z = Y still)
-        M45_FAR_STA _io_col
+        SCR_COL_NEXT _io_col
 .endif
         iny
         ; fall through to _col_clamp
@@ -363,10 +363,10 @@ _hex_digit:
         bcc :+
         sbc #$39                ; a–f: borrows (C = 0), so the adc
 :       adc #$30                ;   makes n − 9; 0–9: n + $30
-        FAR_STA _io_scr
+        SCR_STA _io_scr
 .ifdef PLATFORM_COLOUR_CELLS
         lda io_colour           ; the cell's colour (Z = Y still)
-        M45_FAR_STA _io_col
+        SCR_COL_NEXT _io_col
 .endif
         iny
         rts
@@ -460,10 +460,10 @@ io_clear_eol:
 .ifdef PLATFORM_COLOUR_CELLS
         lda #$20                ; space screen code
 .endif
-        FAR_STA _io_scr
+        SCR_STA _io_scr
 .ifdef PLATFORM_COLOUR_CELLS
         lda io_colour           ; and its colour (Z = Y still)
-        M45_FAR_STA _io_col
+        SCR_COL_NEXT _io_col
 .endif
         iny
         bne @loop               ; always (Y < 256)

@@ -915,9 +915,11 @@ cse_io.s's geometry, and two macros.
 **The cells.**  A screen cell is read and written through two macros,
 `SCR_LDA ptr` (A ← the cell at the screen pointer + Y) and
 `SCR_STA ptr` (A → that cell), and a cell's colour through
-`SCR_COL_STA ptr` (the colour-cells trait, [§ Traits](#traits)): on
-c64 `lda (ptr),y` / `sta (ptr),y`, on m65 the far access `FAR_LDA` /
-`FAR_STA` expand to (Z clobbered) — today's bytes on both.  Every
+`SCR_COL_STA ptr` (the colour pointer + Y) or `SCR_COL_NEXT ptr` (the
+colour of the cell an `SCR_STA` just wrote, Y unchanged: m65's Z is
+Y still) — the colour-cells trait, [§ Traits](#traits): on c64 `lda
+(ptr),y` / `sta (ptr),y`, on m65 the far access `FAR_LDA` / `FAR_STA`
+expand to (Z clobbered) — today's bytes on both.  Every
 access to a cell names them: cse_io.s (`io_putc`, `_hex_digit`,
 `io_clear_eol`), screen.s (`cursor_show`), editor.s
 (`ed_render_line`, `_sel_row`, `ed_status_pos`, `st_hex4`,

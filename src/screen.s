@@ -839,9 +839,9 @@ cursor_row:
 .proc cursor_show
         jsr _io_scr_setup       ; _io_scr ← screen row for IO_CY
         ldy IO_CX
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         eor #$80
-        FAR_STA _io_scr
+        SCR_STA _io_scr
         rts
 .endproc
 

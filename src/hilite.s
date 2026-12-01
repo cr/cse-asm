@@ -180,7 +180,7 @@ _hl_paint:
         ldy hl_beg
 @p:     cpy hl_end
         bcs @r
-        FAR_STA _io_col
+        SCR_COL_STA _io_col
         iny
         bne @p                  ; always
 @r:     ldx hl_x
@@ -191,7 +191,7 @@ _hl_paint:
 _hl_get:
         cpy hl_lim
         bcs @r
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         and #$7F
 @r:     rts
 

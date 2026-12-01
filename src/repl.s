@@ -2125,7 +2125,7 @@ c_k:    .res 1                          ;   the position shown
         FAR_BANK_SCREEN rp_ptr
 
         ldy #0
-@loop:  FAR_LDA rp_ptr
+@loop:  SCR_LDA rp_ptr
         and #$7F                ; strip reverse-video bit
         jsr scr_to_pet          ; screen code → PETSCII
         sta line_buf,y

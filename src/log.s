@@ -284,9 +284,9 @@ info_line_tail:
         jsr _io_scr_setup
         ldy #7
 @inv_lp:
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         ora #$80
-        FAR_STA _io_scr
+        SCR_STA _io_scr
         iny
         cpy #INFO_INV_END
         bcc @inv_lp

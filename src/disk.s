@@ -572,9 +572,9 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 @putc_inv:
         jsr @putc_x
         dey
-        FAR_LDA _io_scr
+        SCR_LDA _io_scr
         ora #$80
-        FAR_STA _io_scr
+        SCR_STA _io_scr
         rts
 
 @putc_x:

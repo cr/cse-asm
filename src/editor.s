@@ -435,7 +435,7 @@ _sel_snap:
         ; skip the rest of the line
         lda #$3E                ; '>' (normal, not reversed)
         ldy LAST_COL
-        FAR_STA ed_tmp
+        SCR_STA ed_tmp
         jsr skip_one_line
         jmp @pad_done
 :
@@ -457,7 +457,7 @@ _sel_snap:
         jsr io_is_tab           ; $A0 or $09
         beq @tab
         jsr pet_to_scr          ; PETSCII → screen code, as io_putc (keeps Y)
-        FAR_STA ed_tmp          ; scr[col] = sc
+        SCR_STA ed_tmp          ; scr[col] = sc
         iny                     ; ++col
         bne @char_loop          ; (always)
 
@@ -465,7 +465,7 @@ _sel_snap:
         cpy WIDTH
         bcs @char_loop
         lda #$20
-        FAR_STA ed_tmp
+        SCR_STA ed_tmp
         iny
         tya
         and #TAB_MASK
@@ -480,7 +480,7 @@ _sel_snap:
         cpy WIDTH
         bcs @pad_done
         lda #$20
-        FAR_STA ed_tmp
+        SCR_STA ed_tmp
         iny
         bne @pad                ; Y never wraps to 0 within 80 iterations
 @pad_done:
@@ -609,18 +609,18 @@ _line_back:                     ; ed_scr back to its line's start
         adc #$30
         ora #$80
         ldy #39
-        FAR_STA ed_scr          ; ones digit
+        SCR_STA ed_scr          ; ones digit
 
         lda ed_tmp              ; tens
         clc
         adc #$30
         ora #$80
         dey                     ; Y=38
-        FAR_STA ed_scr
+        SCR_STA ed_scr
 
         lda #($2C | $80)        ; comma, reversed
         dey                     ; Y=37
-        FAR_STA ed_scr
+        SCR_STA ed_scr
 
         ; Line (1-based): up to 4 digits right-aligned in cols 33-36,
         ; blank-padded (col 33 is the separator below line 1000),
@@ -646,7 +646,7 @@ _line_back:                     ; ed_scr back to its line's start
 @lconv: ldy #36
 @ldig:  jsr div10               ; A = next digit, ed_tmp = rest (keeps Y)
         ora #($30 | $80)
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         dey
         lda ed_tmp
         ora ed_tmp+1
@@ -654,7 +654,7 @@ _line_back:                     ; ed_scr back to its line's start
         lda #$A0                ; reversed space
 @lpad:  cpy #33
         bcc @ldone
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         dey
         bne @lpad               ; always (Y >= 32)
 @ldone: rts
@@ -697,7 +697,7 @@ _line_back:                     ; ed_scr back to its line's start
         .byte $2C               ; (bit abs: skips the sbc)
 @af:    sbc #9                  ; (C=1)
         ora #$80                ; reversed
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         iny
         rts
 .endproc
@@ -712,7 +712,7 @@ _line_back:                     ; ed_scr back to its line's start
         ; Fill with reversed spaces
         lda #$A0
         ldy LAST_COL
-@fill:  FAR_STA ed_scr
+@fill:  SCR_STA ed_scr
         dey
         bpl @fill
 
@@ -720,14 +720,14 @@ _line_back:                     ; ed_scr back to its line's start
         beq @clean
         lda #($2A | $80)        ; '*' reversed
         iny                     ; Y = 0 (the fill ends at $FF)
-        FAR_STA ed_scr
+        SCR_STA ed_scr
 @clean:
 
         lda ed_quote            ; F3: quote mode — an inverted `q`
         beq @keys_on            ;   in col 18 (editor.md § Screen
         lda #$11 | $80          ;   layout)
         ldy #18
-        FAR_STA ed_scr
+        SCR_STA ed_scr
 @keys_on:
 
         ; Filename (cols 1-17)
@@ -771,7 +771,7 @@ _line_back:                     ; ed_scr back to its line's start
         sbc #$40
 @fn_noconv:
         ora #$80                ; reversed
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         inx
         iny
         bne @fn_loop            ; Y never wraps here
@@ -783,7 +783,7 @@ _line_back:                     ; ed_scr back to its line's start
         ; the fixed field: free:WWWW- (m65: and workend) from col 19
         ldy #19 + ST_FREE_N - 1
 @free:  lda st_free - 19,y
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         dey
         cpy #19
         bcs @free
@@ -867,8 +867,8 @@ _line_back:                     ; ed_scr back to its line's start
         lda scr_hi,x
         sta save_ptr+1
         ldy LAST_COL
-@byte:  lda (save_ptr),y
-        sta (ed_scr),y
+@byte:  SCR_LDA save_ptr
+        SCR_STA ed_scr
         dey
         bpl @byte
         rts
@@ -1198,7 +1198,7 @@ noop:   clc                     ; refused
         jsr _ed_scr_row
         lda #($2A | $80)        ; '*' reversed, col 0
         ldy #0
-        FAR_STA ed_scr
+        SCR_STA ed_scr
 .ifndef PLATFORM_APART
         jsr ed_status_free      ; m65: the free field is fixed
 .endif
@@ -1266,9 +1266,9 @@ REPL_SCREEN: .res 1000          ; the REPL screen save (m65: screen.s's KBSS)
         sbc cb_t+1
         bcc @r
         ldy LAST_COL
-@lp:    FAR_LDA ed_tmp
+@lp:    SCR_LDA ed_tmp
         ora #$80
-        FAR_STA ed_tmp
+        SCR_STA ed_tmp
         dey
         bpl @lp
 @r:     rts
@@ -2055,7 +2055,7 @@ _goto:  lda cb_sl
         ldy #1
 @kw:    lda @words,x            ; the keyword (screen codes), cols 1-5
         ora #$80
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         inx
         iny
         cpy #6
@@ -2066,14 +2066,14 @@ _goto:  lda cb_sl
         lda PR_TEXT,x
         jsr pet_to_scr
         ora #$80
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         inx
         iny
         bne @tx                 ; (always)
 @pad:   lda #$A0                ; to col 17: reversed blanks
 @pl:    cpy #18
         bcs @r
-        FAR_STA ed_scr
+        SCR_STA ed_scr
         iny
         bne @pl                 ; (always)
 @r:     rts
