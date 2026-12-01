@@ -805,7 +805,8 @@ nothing else happens — no step, no cold preview (as `j`).
 ### Project-name and filename semantics (`l` and `s`)
 
 The user interacts with projects by **stem name**, not disk filename.
-Disk filenames are derived from the project stem + mode.  For each
+Disk filenames are [derived](../glossary.md#user-facing) from the project stem + mode
+([verbatim](../glossary.md#user-facing) with a `,s` / `,p` suffix).  For each
 project "proj":
 
 - **Source (SEQ)** lives on disk as the bare stem `proj`.

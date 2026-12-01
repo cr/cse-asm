@@ -103,9 +103,13 @@ lookup in RODATA (index 0 = unused, 1–26 = A–Z); mn6 adds its
 
 ## Design
 
-1. Compute hash from the three normalized character values (1–26)
+1. Compute the [mnemonic hash](../glossary.md#assembler-internals)
+   from the three normalized character values (1–26): mn7
+   `(c1×4 + c3 + T[c2]) & $7F`, mn6 `(c1×8 + c3×15 + T[c2]) & $3F`
 2. Index the fingerprint table at the hash slot
-3. Compare computed fingerprint against stored fingerprint
+3. Compare the computed fingerprint against the stored one: mn7
+   `(c2<<3) | (c3>>2)`, mn6 `(c1 + c2×218) & $FF` (`c2×218` from
+   `mn6_fp_c2`)
 4. Match → C=0, return slot in A (and X).  Mismatch → C=1.  The
    compare is `EOR` then `CMP #1` (C = 0 exactly on a zero), with no
    empty-slot test: the generator fills each empty slot with the

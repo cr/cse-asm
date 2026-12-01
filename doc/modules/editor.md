@@ -777,7 +777,7 @@ is typed.  The prompt is a mode of `ed_handle_key`: `ed_prompt`
 (the usual policy); the cursor stays in the text throughout.
 
 **Find.**  The text typed is searched as typed, byte for byte (no
-case folding), from the *find position* on, wrapping from the end of
+[case folding](../glossary.md#encoding)), from the *find position* on, wrapping from the end of
 the text to its start; a match never spans a line (the text holds no
 CR).  The find position is the cursor's byte when the prompt opens
 and the current match after every move to one — not the cursor,

@@ -108,7 +108,7 @@ back-edge; their meaning is owned by [debugger.md](debugger.md).
 ### Mnemonic word
 
 The mnemonic is one word: a three-letter **key** and an optional
-one-character **suffix** directly after it.
+one-character **[suffix](../glossary.md#assembler-internals)** directly after it.
 
 | Suffix | Builds | Meaning |
 |---|---|---|

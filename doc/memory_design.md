@@ -114,15 +114,10 @@ or ZP variables.
 
 ## Glossary
 
-| Term | Meaning |
-|------|---------|
-| **CODE** | Executable code in main RAM, from the runtime start up |
-| **RODATA** | Read-only constants in main RAM (follows CODE) |
-| **BSS** | Uninitialized runtime state in main RAM (follows RODATA; zeroed by the loader; no PRG space) |
-| **KDATA** | Read-only tables under the KERNAL ROM, copied from the PRG payload by the loader |
-| **KBSS** | Structures under the KERNAL ROM that take no PRG space.  The loader does not clear them; each owner initialises its own ([§ Banked layout](#banked-layout-e000ffff)) |
-| **KCODE** | Cold code under the KERNAL ROM, right after KDATA, run with the KERNAL banked out through `CCALL`; copied from the PRG payload by the loader ([§ Banked layout](#banked-layout-e000ffff)) |
-| **KHIGH** | The linker area `$EF93–$FFF9` that holds KDATA, then KCODE |
+The segment names — CODE, RODATA, BSS, KDATA, KCODE, KBSS, KHIGH and
+BORDER — are defined in
+[glossary.md § Assembler internals](glossary.md#assembler-internals)
+and [§ Hardware](glossary.md#hardware).
 
 ## Target Compatibility
 
