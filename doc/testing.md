@@ -57,9 +57,9 @@ are static Tier U tests in `tests/unit/test_platform_audit.py`:
   bodies: zero sites.  The audit itself is pinned by unit tests on
   small synthetic sources.
 - *The base-page check* — the same tool: no absolute-mode access to
-  a CSE base-page symbol (zp.s's zero-page exports outside its
-  `.ifdef PLATFORM_C64` blocks — the m65 base page — and their
-  aliases), nor a
+  a CSE base-page symbol (the zero-page exports zp.s assembles for the
+  m65, its conditionals evaluated with the m65's define and traits —
+  the m65 base page — and their aliases), nor a
   16-bit pointer to one, unless written `BP_ABS(sym)`
   ([platform_layer.md § Base page](platform_layer.md#base-page));
   zero, with unit tests on synthetic sources.
@@ -76,6 +76,12 @@ are static Tier U tests in `tests/unit/test_platform_audit.py`:
   zero, with unit tests on synthetic sources.  The macros themselves
   are pinned by `tests/unit/test_m45_ops.py`: each assembles to the
   compendium's encoding of the instruction it names.
+- *The trait check* — the same tool: no `.else` / `.elseif` in a
+  block whose head tests a platform define (`PLATFORM_C64`, `_M65`,
+  `_C128`), no `.ifndef` on one, and every `PLATFORM_*` a conditional
+  tests is a platform define or a trait platform.inc defines
+  ([platform_layer.md § Traits](platform_layer.md#traits)); zero, with
+  unit tests on synthetic sources.
 - *The KERNAL-call check* — the same tool: no bare `jsr` or `jmp` to
   a KERNAL jump-table entry (platform.inc's `$FFxx` names) outside
   platform.inc and loader.s — every call is a `KCALL` / `KJMP`

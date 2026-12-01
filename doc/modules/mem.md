@@ -183,8 +183,8 @@ The m65 write guard's one definition
 
 ### The resident stub (m65 only)
 
-The entries of the m65's `BORDER` segment, assembled only under `.ifdef
-PLATFORM_M65`; the loader copies it to `STUB_BASE`, where it runs in
+The entries of the m65's `BORDER` segment, assembled only under
+`PLATFORM_BANK_STATE` (the resident stub); the loader copies it to `STUB_BASE`, where it runs in
 both maps (§ Design, *The resident stub*).
 
 #### stub_brk / stub_nmi

@@ -41,7 +41,7 @@ address, a KERNAL cell, a VIC, SID, CIA or MMU register, a screen or
 colour base, a banking value, a memory home, the shape of an
 interrupt frame — every such fact is either a constant or a macro in
 `src/platform.inc`, or code inside a `.ifdef PLATFORM_<platform>`
-block.  A module may *expand* a `platform.inc` macro anywhere; it may
+block (a platform define or a trait, [§ Traits](#traits)).  A module may *expand* a `platform.inc` macro anywhere; it may
 not *name* a platform fact outside such a block; a file named for
 its platform (`c64_cse.cfg.in`) is itself such a block.  The audit
 (`dev/audit_platform_literals.py`) enumerates the address literals of
@@ -50,10 +50,12 @@ these facts — its classes are listed in the tool — over `src/*.s`,
 
 **One module, one interface, bodies selected at assembly time.**  A
 seam is one name — a constant, a macro or an exported routine — with
-one contract; its platform bodies are selected with `.ifdef
-PLATFORM_C64` / `.ifdef PLATFORM_M65` / `.ifdef PLATFORM_C128` (never
-`.if PLATFORM = n`: the ca65 `.if`-inside-`.proc` caveat).  No
-parallel modules, no duplicated bodies.
+one contract; its platform bodies are selected by the **trait** the
+difference belongs to, `.ifdef PLATFORM_<trait>` ([§ Traits](#traits)),
+and a body that is the machine itself by `.ifdef PLATFORM_C64` /
+`PLATFORM_M65` / `PLATFORM_C128` (never `.if PLATFORM = n`: the ca65
+`.if`-inside-`.proc` caveat).  No parallel modules, no duplicated
+bodies.
 
 **Zero cost on the C64 builds.**  The layer is assembly-time only —
 constants, macros and `.ifdef` bodies; no jump tables, no vectors, no
@@ -84,6 +86,70 @@ platforms states so once.  Every seam has its m65 body
 ([build_system.md § Builds and CPU sets](build_system.md#builds-and-cpu-sets)).
 The Open ROMs are a stretch target, not a platform
 ([memory_design.md § Target Compatibility](memory_design.md#target-compatibility)).
+
+## Traits
+
+**A body is selected by the reason it differs, not by the machine.**
+Three platforms do not split two ways: the c128 build is the m65's
+shape — its own base page, run-time geometry, far pointers, a
+captured bank state — on the C64's CPU, so it takes the m65's body at
+one site and the C64's at the next.  Each such reason is a **trait**,
+an assembly-time symbol `platform.inc § Traits` defines from the
+platform define, and a site tests the trait:
+
+```
+.ifdef PLATFORM_GEOMETRY        ; not .ifdef PLATFORM_M65
+```
+
+| Trait | The reason | c64 | m65 | c128 |
+|---|---|---|---|---|
+| `PLATFORM_KERNAL_BANKED` | the KERNAL lies under CSE's code: the `$01` regime — `BANK_*`, `kernal_out`, `CCALL` as a bracket, the IRQ early entry, the RAM vector shadows, cold code under the ROM | ✓ | — | — |
+| `PLATFORM_ZP_SWAP` | the user's zero page swapped byte by byte: `zp_exchange`, its buffer, the cold-ZP snapshot | ✓ | — | ✓ *(C2; replaced in C3)* |
+| `PLATFORM_BASE_PAGE` | CSE's cells on a page of its own (`B`, or the page-0 pointer), `BP_ABS` | — | ✓ | ✓ *(C3)* |
+| `PLATFORM_CELLS_IN_BSS` | cells the zero page has no room for live in BSS; the C64's layout and its held holes otherwise | — | ✓ | *(C3)* |
+| `PLATFORM_KERNAL_CURSOR` | the terminal's state is the KERNAL's: cursor, blink, quote, line links | ✓ | — | — |
+| `PLATFORM_KEY_CELLS` | the key count, the STOP cell and the STOP key's matrix bit are read directly | ✓ | — | ✓ *(C3 reviews)* |
+| `PLATFORM_GEOMETRY` | the screen's geometry is run-time state: `scr_width` …, the row tables | — | ✓ | ✓ |
+| `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor | — | *(ruling 7)* | ✓ *(C2)* |
+| `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
+| `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3) *(C3)* |
+| `PLATFORM_SRC_FAR` | the source text in another bank than CSE's data | — | ✓ | — |
+| `PLATFORM_APART` | CSE and the source live outside the program's RAM: a fixed `workend`, `cse_start` at the program region's top | — | ✓ | ✓ |
+| `PLATFORM_BANKS` | the user names banks: `b.aaaa` in `i`'s rows, `SETBNK` before a load or save | — | ✓ | ✓ |
+| `PLATFORM_BANK_STATE` | the program's machine captured and installed as bank state | — | ✓ | ✓ *(C3)* |
+| `PLATFORM_WIDE` | 32-bit values: expressions, flat addresses, the lens, address cells | — | ✓ | *(ruling 2)* |
+| `PLATFORM_KCALL_THUNK` | a KERNAL call goes through a thunk (`kc_<entry>`) | — | ✓ | ✓ *(C2)* |
+| `PLATFORM_BORDER` | code that runs under the program's configuration lives in the `BORDER` segment | ✓ | — | ✓ *(C2)* |
+| `PLATFORM_IRQ_LIVE` | the program's IRQ vector stays live across a resume (interrupts held off before it) | ✓ | — | ✓ |
+| `PLATFORM_SYM_512` | 512 symbol slots of 8 bytes by pointer, the name heap under the monitor ROM | — | ✓ | — |
+| `PLATFORM_DIR_BUFFER` | the directory is loaded into a far buffer, not streamed | — | ✓ | — |
+| `PLATFORM_FAST_CPU` | the CPU runs at 40 MHz (timing loops) | — | ✓ | — |
+| `PLATFORM_TAB_KEY` | the keyboard has a TAB key | — | ✓ | ✓ |
+| `PLATFORM_COLOUR_CELLS` | a colour per cell: `_io_col`, `io_colour`, the themes' cell colours | — | ✓ | — |
+| `PLATFORM_DMA` | fills and copies by the DMAgic | — | ✓ | — |
+| `PLATFORM_HELP`, `_HILITE`, `_THEMES`, `_ESC_MODES`, `_80X50` | the features the m65 carries beyond the C64's set: the help popup, syntax highlighting, the 32-colour themes, the ESC modes, 80 × 50 | — | ✓ | *(ruling 6)* |
+
+**The rules.**
+- A site that differs for a trait tests the trait, with or without
+  `.else`: "the trait, or not" is defined for every platform.
+- A site that is **the machine itself** — its chip registers, its
+  ROM's entries and services, its loader, its homes, the strings that
+  name them — tests the platform define, `.ifdef PLATFORM_C64` /
+  `PLATFORM_M65` / `PLATFORM_C128`, and has **no `.else`** and is never
+  an `.ifndef`: an unknown platform does not assemble there, it does
+  not fall into another machine's body.
+- `CPU_45GS02`, not a trait, selects the 45GS02's own instructions
+  and registers ([§ Raw-byte instructions](#raw-byte-instructions)).
+- A trait's name begins `PLATFORM_`, so the literal audit counts its
+  blocks as platform blocks ([§ The rule](#the-rule)).
+- A new site states its reason; a reason no trait names gets a new
+  trait in platform.inc and this table, not a platform test.
+
+The traits are defined in one block per platform, the only place the
+three are listed side by side.  A c128 value marked *(C2)*, *(C3)* or
+*(ruling n)* is taken by that milestone of
+[TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01);
+the c128 build does not exist before C2.
 
 ## The seams
 
@@ -254,8 +320,9 @@ Where CSE's zero page is, and what a transition does with the user's.
 On m65 the page's layout is its own
 ([zp.md § The m65 base page](modules/zp.md#the-m65-base-page)): it
 does not carry the C64's holes or the project name.  A *base-page
-symbol*, for `BP_ABS` and its check, is one in the m65 base page:
-zp.s's `.exportzp` outside its `.ifdef PLATFORM_C64` blocks —
+symbol*, for `BP_ABS` and its check, is one in the m65 base page: a
+zero-page export zp.s assembles for the m65 — the check evaluates
+zp.s's conditionals with the m65's define and traits —;
 `cur_project_name`, exported zero-page on c64 only, is not one.
 
 `B` names a page of the CPU's 16-bit address space, and `MAP`
@@ -295,7 +362,7 @@ the loader: both run with `B = 0`).
 A static check pins the rule ([§ Gates](#gates)).
 
 The user-ZP swap is mem.s's `zp_exchange`, its buffer and
-debugger.s's seeds, all `.ifdef PLATFORM_C64`; on m65 the transitions
+debugger.s's seeds, all under `PLATFORM_ZP_SWAP`; on m65 the transitions
 switch `B`, and `save_userland_state`'s swap tail falls through into
 `bank_state_swap` ([§ User transitions](#user-transitions)).
 
@@ -774,7 +841,7 @@ program's configuration, the first byte of its bank state.
 `cse_brk_handler_early` and `bank_out_stub`
 ([main.md § IRQ early-entry bank-out](modules/main.md#irq-early-entry-bank-out))
 exist where the KERNAL can be unmapped while interrupts run: c64
-only (`.ifdef PLATFORM_C64`).  On m65 the KERNAL is mapped in every
+only (`PLATFORM_KERNAL_BANKED`).  On m65 the KERNAL is mapped in every
 map; on c128 *(planned)* there is none either:
 CSE's configuration maps no KERNAL, and its vectors are its own
 ([§ Vectors](#vectors)).
@@ -843,6 +910,24 @@ cse_io.s's geometry, and two macros.
 | `PLAT_HYGIENE` (repl's `hygiene_after_userland`) | `$CC ← 1`, `$0291 ← $80`, SID voices 1–3 gated off | the voices of SIDs 1–4 gated off (`$D404 $D40B $D412` and their copies `$20`, `$40`, `$60` above); `SYSFLAGS` bit 5 (function-key macros off) and bit 7 (Mega + Shift locked) set for CSE — the program's `SYSFLAGS` is part of its bank state ([§ User transitions](#user-transitions)) |
 | `screen_mode_set` (screen.s) | — (one mode) | `ESC 4` / `5` / `8` through `BSOUT` (the KERNAL switches), then `io_geometry`, `vic_reset` and `reset_screen` (the colours, the clear, the cursor home) |
 | `io_geometry` (cse_io.s) | — (constants) | `HOME HOME`, then `SCRORG`: A / Z the screen's address, X + 1 the width, Y + 1 the height (A1: X / Y are the right column and bottom row); the bank from `$D062`; then `scr_lo` / `scr_hi` filled for that width and height |
+
+**The cells.**  A screen cell is read and written through two macros,
+`SCR_LDA ptr` (A ← the cell at the screen pointer + Y) and
+`SCR_STA ptr` (A → that cell), and a cell's colour through
+`SCR_COL_STA ptr` (the colour-cells trait, [§ Traits](#traits)): on
+c64 `lda (ptr),y` / `sta (ptr),y`, on m65 the far access `FAR_LDA` /
+`FAR_STA` expand to (Z clobbered) — today's bytes on both.  Every
+access to a cell names them: cse_io.s (`io_putc`, `_hex_digit`,
+`io_clear_eol`), screen.s (`cursor_show`), editor.s
+(`ed_render_line`, `_sel_row`, `ed_status_pos`, `st_hex4`,
+`ed_render_status`, `ed_mark_edited`, `_pr_draw`, the c64 row copy),
+log.s (`log_line`), disk.s (`list_directory`'s inverse glyph), repl.s
+(`read_line`), main.s (DEL, INS, the last row's blank, the prompt's
+column), help.s (`put_row`) and hilite.s (`_hl_get`).  A pointer that
+holds a screen address only at some of its accesses keeps `FAR_*`
+where it holds the source, the line buffer or user memory
+(`ed_scr` in gap_buffer.s and the editor's line walkers), and a block
+copy of the whole screen (the screen save) is not a cell access.
 
 **The geometry.**  On c64 the width, height and screen address are
 constants; on m65 they are run-time state — `scr_width` and
@@ -1059,7 +1144,12 @@ code.
    site, [memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff)),
    the far-home check ([§ Far memory](#far-memory), *Homes*: every
    far pointer of zp.s has a row and every row a pointer; no site sets
-   a pointer to a home outside its row).
+   a pointer to a home outside its row), the trait check
+   ([§ Traits](#traits): no `.else` or `.elseif` in a block whose
+   head tests a platform define, no `.ifndef` on one, and every
+   `PLATFORM_*` a conditional tests a platform define or a trait
+   platform.inc defines — a misspelt trait is false everywhere and
+   would assemble).
 3. **Per-seam tests.**  Each seam's platform body is pinned at the
    tier its host module uses ([testing.md](testing.md)): the m65
    bodies on M65Emu, the c64 bodies by the existing suite.

@@ -191,7 +191,7 @@ and the user's A is in the frame, not live, so the `bit` / `bmi` test
 is kept only because it is the shared code.  **Clobbers:** everything.
 
 ### cse_brk_handler_early
-c64 only (`.ifdef PLATFORM_C64`; [platform_layer.md § IRQ early
+c64 only (`PLATFORM_KERNAL_BANKED`; [platform_layer.md § IRQ early
 entry](../platform_layer.md#irq-early-entry)).
 **In:** the $FFFE RAM-shadow entry, taken when an IRQ or BRK arrives
 with the KERNAL banked out: SP+1..SP+3 = P, PCL, PCH; A/X/Y live.

@@ -4060,6 +4060,168 @@ by hand); not recorded: the raster as the frame interrupt's source,
 skips the KERNAL's wait (C6); `install_prg()` with the loader (C2);
 the disk on C128Emu (C5).
 
+### C1 — the delta (2026-12-01)
+
+**Go: the operator, 2026-12-01 — the trait list as written, and the
+KERNAL-revision rule added in this cycle** (build_system.md § ROM
+compatibility constraints, written with Step 1).
+
+**Step 1 — done, uncommitted.**  platform_layer.md: § The rule (a body
+is selected by its trait; the machine itself by the platform define,
+without `.else`), a new **§ Traits** (the trait table, its rules),
+§ Base page (a base-page symbol is a zero-page export zp.s assembles
+for the m65), § Display (**the cells**: `SCR_LDA` / `SCR_STA` /
+`SCR_COL_STA` at every cell site), § Gates (the trait check);
+testing.md § Tier U (the trait check; the base-page check evaluates
+the traits); zp.md, main.md, mem.md name the traits where they named
+`.ifdef PLATFORM_*`.  *Cost line:* **0 B in every build** — the three
+release PRGs byte-identical at every commit; test time + < 0.1 s (two
+static scans).
+
+**Step 2 — CDD Analysis.**
+
+*The census* (the working tool and every site's row, with its reason
+and what the c128 takes: `build/c1_census.tsv`, not committed — the
+source will carry the traits).  **423 platform conditionals** in 21
+files (repl.s 108, main.s 42, platform.inc 29, editor.s 28, expr.s 26,
+asm_src.s 25, debugger.s 24, zp.s 24, cse_io.s 20, …): 278 one-way
+(201 m65-only, 77 c64-only), **136 with `.else`**, **9 `.ifndef`**.
+The plan's 512 is not reproduced (it counted other forms); its 135 /
+7 are within one and two.  Four readers classified the sites against
+the plan's trait table; every row was reviewed here against the
+source and the design, and 61 were reassigned (below).
+
+| Trait | Sites | Where most | c128 |
+|---|---|---|---|
+| `WIDE` | 118 | repl.s 51, expr.s 25, asm_src.s 19, breakpoints.s 8 | ruling 2 |
+| machine (`PLATFORM_C64` / `_M65`, one-way) | 35 | main.s 9, repl.s 9, strings.s 6 | its own |
+| `KERNAL_BANKED` | 30 | platform.inc 7, main.s 5, repl.s 5, mem.s 4 | — |
+| `CELLS_IN_BSS` | 25 | zp.s 14, editor.s 4 | C3 |
+| 45GS02 (`CPU_45GS02`) | 22 | repl.s 8, main.s 5, debugger.s 4 | — |
+| `BANK_STATE` | 22 | debugger.s 9, repl.s 7 | C3 |
+| `FAR` | 20 | platform.inc 7, repl.s 7 | C3 |
+| `GEOMETRY` | 17 | repl.s 5, cse_io.s 4, editor.s 4 | ✓ |
+| `SYM_512` | 17 | symtab.s 15 | — |
+| `ZP_SWAP` | 16 | debugger.s 5, repl.s 4, mem.s 3 | C2 |
+| `COLOUR_CELLS` | 13 | cse_io.s 8 | — |
+| `HILITE` | 13 | repl.s 6, editor.s 4, screen.s 3 | ruling 6 |
+| `DMA` | 9 | editor.s 4 | — |
+| `DIR_BUFFER` 8, `KEY_CELLS` 6, `APART` 6, `BANKS` 6, `SRC_FAR` 5, `KERNAL_TEXT` 5, `THEMES` 4, `KERNAL_CURSOR` 4, `KERNAL_CHARSET` 3, `HELP` 3, `ESC_MODES` 3, `FAST_CPU` 2, `KCALL_THUNK` 2, `BORDER` 1, `IRQ_LIVE` 1, `TAB_KEY` 1, `BASE_PAGE` 1, `80X50` 1 | 62 | | per platform_layer.md § Traits |
+| no trait: the platform guard 2, zp.s's m65 block (split) 1, `main.s:926` (an assembly-time test of `>WORKSTART`) 1 | 4 | | — |
+
+*Against the plan's table — the census adds traits* (the plan: "stop
+and ask when a site fits no trait"; these are the ask):
+1. **`KERNAL_CELLS` splits** into `KERNAL_CURSOR` (the terminal's
+   state is the KERNAL's: c64) and `KEY_CELLS` (the key count, the
+   STOP cell, the STOP key's matrix bit read directly: c64 and the
+   c128 — platform_layer.md's c128 paragraph reads them in common
+   RAM; C3 reviews it once page 0 moves).
+2. **The source and CSE apart from the program**: `SRC_FAR` (the
+   source in another bank than CSE's data — m65 only: on the c128 the
+   source is in bank 1, CSE's own, so the gap buffer's pointers stay
+   plain) and `APART` (CSE and the source outside the program's RAM:
+   a fixed `workend`, `cse_start` at the region's top — m65 and c128).
+3. **`BANKS`** — `b.aaaa` in `i`'s rows and `SETBNK` (m65 and c128,
+   whatever ruling 2 decides about value width).
+4. **`CELLS_IN_BSS`** — 25 sites are the m65 moving cells out of a
+   full base page, not the base page itself (`BASE_PAGE` keeps one
+   site plus `BP_ABS`); the c128's choice is C3's.
+5. **`KCALL_THUNK`** (m65; c128 from C2, whose KERNAL is unmapped in
+   `$7E`), **`BORDER`** (code run under the program's configuration
+   in `BORDER`: c64, c128), **`IRQ_LIVE`** (`_rtu_body`'s `sei`: c64,
+   c128), **`SYM_512`** (the m65's symbol capacity; the c128 has the
+   C64's table, memory_design.md), **`DIR_BUFFER`**, **`FAST_CPU`**,
+   **`TAB_KEY`**, **`KERNAL_CHARSET`** (`$0E` / `$0B` through `BSOUT`:
+   m65 and c128) and **`KERNAL_TEXT`** (the display's bulk operations
+   through the editor: the c128, from C2 — in C1 its five sites take
+   `DMA`, the c128's third body comes with it).
+6. **Features**, one trait each: `HELP`, `HILITE`, `THEMES`,
+   `ESC_MODES`, `80X50` (ruling 6 decides the c128's).
+7. **The 45GS02's instructions test `CPU_45GS02`**, the define the
+   m65 build already has, not a trait.
+
+*Sites to split* (one block, several reasons; each part takes its
+own trait in Step 4, bytes unchanged): zp.s's m65 base-page block
+(`zp.s:23`), platform.inc's two constant blocks (`:63`, `:162`),
+repl.s's m65 cold block (`:436–1241`), mem.s's far-access and stub
+blocks (`:182`, `:478`), main.s's cold-init ZP block (`:264`).
+
+*The cell sites* (§ Display, *The cells*): 19 through `_io_scr`
+(cse_io.s 3, main.s 8, log.s 2, disk.s 2, screen.s 2, help.s 1,
+hilite.s 1), 21 through `ed_scr` / `ed_tmp` in the editor's row,
+status and selection writers, `read_line`'s through `rp_ptr`, the
+C64's row copy (`editor.s:871`), 5 colour writes (`SCR_COL_STA`).
+The other accesses through those pointers reach the source, the line
+buffer or user memory and keep `FAR_*`.
+
+*Handoff audit (C14).*  No symbol moves.  Consumers of the
+conditionals' text: `dev/audit_platform_literals.py` — the literal
+audit keys on the `PLATFORM_` prefix (traits pass), the base-page
+check's `_c64_only_lines` keys on `PLATFORM_C64` / `_M65` and must
+evaluate the traits instead (Step 1 states it);
+`tests/unit/test_makefile_guards.py` slices platform.inc from its
+first `.ifdef PLATFORM_M65` to read the m65's constants — the split
+of that block keeps the constants there or the test learns where.
+`tests/unit/test_platform_audit.py`'s synthetic sources use
+`PLATFORM_C64` / `_M65` as machine blocks, valid under the new rule.
+
+*The KERNAL-candidates report* (C1 item 4; measured on 901227-01, -02
+and -03 — VICE ships all three — and on ROMs 920413 and 920421; the
+full tables with each row's evidence in this cycle's notes):
+- **C64: no adoption pays.**  `BSOUT` obeys control codes CSE shows
+  reversed and links lines CSE clamps; there is no erase, window or
+  scroll-down entry; the scroll's new row is coloured differently by
+  each revision (`$01` on -01, `$D021` on -02, `$0286` on -03 —
+  verified, `$EA07`).  `$0E` / `$08` are a wash.  One weak candidate:
+  `reset_screen` as `$93` + `restore_colors`, ~16–19 B for ~31 k
+  cycles a clear.
+- **m65: three candidates.**  `scroll_up` as `ESC V` (~−42 B, ~25×
+  the instructions, sub-millisecond); the editor's row scrolls through
+  a window (`ESC T` / `B`, `ESC V` / `W`: ~−25 B, ~−65 B with the
+  first, which frees `_col_copy`); `io_clear_eol` as `ESC Q` (~−12 B,
+  not slower past column 40).  Each paints the KERNAL's colour, not
+  `io_colour`; `ESC V` / `W` / `Q` / `@` are verified on M65Emu only —
+  an xmega65 recording comes before any contract rests on them.
+  Refused: the `CURSOR` entry (`$FF35` is `$FF` on 920413, recorded).
+- **A rule the plan cites does not exist**: build_system.md § ROM
+  compatibility constraints holds four ROM-ability rules and nothing
+  about the KERNAL's revision.  CSE is verified on -03 alone today.
+- Adoption is ruling 7, candidate by candidate; none is in C1.
+
+**Step 3 — TDD Analysis.**
+
+*Gaps.*  Nothing tests which branch a site takes: the c64 and m65
+suites hold the behaviour of whatever each define selects.  What C1
+adds that can fail silently: a misspelt trait (false everywhere, and
+it assembles), a trait defined for the wrong platform, a new `.else`
+on a platform define.
+
+| Test | Where | K | Holds |
+|---|---|---|---|
+| the trait check | `dev/audit_platform_literals.py`, `tests/unit/test_platform_audit.py` | K5 | over `src/`: no `.else` / `.elseif` under a platform define, no `.ifndef` on one, every `PLATFORM_*` tested is a define or a trait platform.inc defines; zero sites; pinned by synthetic sources as the audit's other checks are |
+| the base-page check on traits | the same tool and tests | K5 | the m65's base-page exports found by evaluating zp.s with the m65's traits, as `PLATFORM_C64`'s blocks found them |
+| byte identity | every commit (the standing rule): `cmp` of the three release PRGs from clean builds against C1's base | K5 | the rewrite changes no byte |
+| the suite, Tier X, the audits | as they stand | — | unchanged behaviour |
+
+No runtime test: `SCR_LDA` / `SCR_STA` expand to today's bytes (byte
+identity holds them); their c128 bodies are C2's, tested on C128Emu.
+*Test-only surface:* none.  *Feasibility:* all automated.
+*Implications for the code:* none.
+
+**For the operator's Go.**
+1. **The trait list** as platform_layer.md § Traits writes it — the
+   plan's table plus the census's additions above (one trait per
+   reason; 26 and 5 features).
+2. **The KERNAL-revision rule**: write it (build_system.md § ROM
+   compatibility constraints: no behaviour that depends on the
+   KERNAL's revision; verified on -03 — or on all three, which the
+   ROMs in VICE make cheap) in this cycle, or leave it to ruling 7.
+3. **Step 4's order**: the trait check and its tests first (red on
+   today's sources), platform.inc § Traits, then file by file —
+   platform.inc, zp.s, the small files, editor/screen/cse_io, main,
+   debugger/mem/breakpoints, repl, expr/asm_src/symtab — then the
+   cell macros; one commit per group, each byte-identical.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

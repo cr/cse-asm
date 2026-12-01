@@ -1073,6 +1073,14 @@ These apply to all code and apply regardless of build target:
   has one.
 - **Keep BSS small.**  Every byte of BSS is a byte unavailable to
   the developer's workspace.
+- **No behaviour that depends on the ROM's revision.**  CSE behaves
+  alike on the C64 KERNAL's three revisions (901227-01, -02, -03; VICE
+  ships all three) and on every verified MEGA65 ROM
+  ([§ MEGA65 ROM](#mega65-rom)).  A KERNAL routine whose effect differs
+  between them — the colour of the row a scroll brings in (`$EA07`:
+  `$01` on -01, `$D021` on -02, the current colour on -03), CINT's
+  raster wait on -02 and -03 — is not called for that effect; a
+  routine CSE starts to call is measured on each revision first.
 
 ## ROM sets
 

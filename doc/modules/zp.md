@@ -232,8 +232,8 @@ the bound is m65_cse.cfg's).  In order:
     `ed_cur_col` (editor.s's BSS on m65): the resident stub reads it
     under the user map, from bank 0 (§ Cross-module flags).
   - **`cur_project_name` is not in the base page.**  It is a string,
-    not a pointer: 17 bytes of BSS, still zp.s's (`.ifdef
-    PLATFORM_M65`: a `BSS` segment in zp.s, exported with `.export`),
+    not a pointer: 17 bytes of BSS, still zp.s's (`PLATFORM_CELLS_IN_BSS`:
+    a `BSS` segment in zp.s, exported with `.export`),
     so it stays below every module that reads it and the layer DAG
     does not change (TODO, O-F-2).  The three readers import it per
     platform (`.importzp` on c64, `.import` on m65) and write it bare:
@@ -245,7 +245,10 @@ the bound is m65_cse.cfg's).  In order:
   and the linker bounds it (`m65_cse.cfg`).
 
 The C64 layout (the table above) does not change: the differences
-are under `.ifdef PLATFORM_M65` in zp.s.
+are under the traits that make them in zp.s — `PLATFORM_BASE_PAGE`,
+`PLATFORM_CELLS_IN_BSS`, `PLATFORM_FAR`, `PLATFORM_BANK_STATE`,
+`PLATFORM_GEOMETRY`, `PLATFORM_COLOUR_CELLS`, `PLATFORM_WIDE`
+([platform_layer.md § Traits](../platform_layer.md#traits)).
 
 ### Cross-module flags
 
@@ -253,7 +256,7 @@ Seven 1-byte state values live here because they are read across
 module boundaries, typically by a lower layer than the module that
 writes them.  Hosting them in zp.s removes the back-edges that would
 otherwise arise.  Six are zero-page cells on both platforms;
-`in_userland` is zp.s's BSS on c64 (`.ifdef PLATFORM_C64`, exported
+`in_userland` is zp.s's BSS on c64 (`PLATFORM_ZP_SWAP`, exported
 with `.export`, imported by main.s and debugger.s with `.import` and
 read and written absolutely) and a base-page cell on m65, where the
 resident stub reads it from bank 0 under the user map
