@@ -780,10 +780,13 @@ def test_a_programs_sysflags_survive_a_break(emu_each):
 def test_a_kernel_nmi_gives_cse_its_own_sysflags(session):
     """main.md § refresh_body: a kernel NMI after _rtu_body wrote the
     program's SYSFLAGS (before PLAT_TO_USER's hold) refreshes with
-    CSE's: raw F-keys, Mega+Shift locked."""
+    CSE's: raw F-keys, Mega+Shift locked.  The program's $00 is read
+    back first: CSE's bits are gone before the NMI."""
     s, e = session, session.e
     pc, sp = e.cpu.pc, e.cpu.sp
     e.jsr(SYSFLAGS, b=0, a=0x00, carry=False)      # the program's, written
+    e.jsr(SYSFLAGS, b=0, carry=True)
+    assert e.a & 0xA0 == 0x00                      # ... and it took
     e.cpu.b, e.cpu.pc, e.cpu.sp = CSE_BP, pc, sp
     e.press_stop()                                 # RUN/STOP+RESTORE
     e.press_restore()
@@ -795,8 +798,12 @@ def test_a_kernel_nmi_gives_cse_its_own_sysflags(session):
 
 
 def test_a_fresh_start_gets_the_premises_sysflags(emu):
+    """platform_layer.md § User transitions, *Fresh start*: SYSFLAGS
+    $00 whatever was set before — $F0 here, read back first."""
     ready(emu)
     emu.jsr(SYSFLAGS, b=0, a=0xF0, carry=False)    # whatever CSE had
+    emu.jsr(SYSFLAGS, b=0, carry=True)
+    assert emu.a == 0xF0                           # ... and it took
     emu.cpu.b = CSE_BP
     #   SEC · JSR SYSFLAGS · STA $1700 · RTS
     user_code(emu, [0x38, 0x20, 0x47, 0xFF, 0x8D, 0x00, 0x17, 0x60], at=CODE)
