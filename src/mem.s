@@ -179,7 +179,7 @@ cse_zp_end:
         lda #<__ZP_LAST__       ; ld65: first byte past ZEROPAGE
         rts
 
-.ifdef PLATFORM_FAR
+.ifdef PLATFORM_M65                     ; the MEGA65's MAP, port and $D030
 ; ═════════════════════════════════════════════════════════════
 ; far_user / far_user_w — FAR_USER's m65 body (doc/modules/mem.md
 ; § far_user): the far pointer at X holds a CPU address in its offset;
@@ -346,7 +346,7 @@ fu_go:  sta fu_w
 .segment "CODE"
 .endif
 
-.ifdef PLATFORM_FAR
+.ifdef PLATFORM_M65                     ; the MEGA65's map: its rows
 ; ═══════════════════════════════════════════════════════════
 ; far_write_ok / far_bp_ok — the write guard (memory_design.md § The
 ; write guard), its one definition: may a command write (far_write_ok)
@@ -473,9 +473,10 @@ far_write_ok:
 ; map — megabytes too: they outlast a one-MAP switch (book 14-40) —
 ; sets B = CSE_BP and jumps through a target in CSE's base page,
 ; written from above (main.s, the loader), so the stub imports nothing
-; of a higher layer.  MAP holds interrupts off until EOM.
+; of a higher layer.  MAP holds interrupts off until EOM.  The MEGA65
+; itself (MAP, Hyppo, the VIC-IV knock, B): the c128's stubs are its own.
 ; ═════════════════════════════════════════════════════════════
-.ifdef PLATFORM_BANK_STATE
+.ifdef PLATFORM_M65
 
         .export stub_brk, stub_nmi, stub_cold, stub_user, stub_back, brk_stub
         .importzp in_userland, stub_brk_target, stub_x
@@ -574,4 +575,4 @@ stub_end:
         .assert stub_end - stub_nmi <= $0060, error, "the resident stub overflows 0.1FA0-0.1FFF"
         .assert VIC4_KEY1 & $40, error, "the miss marker is the knock's second key: block 6's bit"
 
-.endif ; PLATFORM_BANK_STATE
+.endif ; PLATFORM_M65

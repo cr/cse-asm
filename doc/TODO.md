@@ -3747,13 +3747,10 @@ before choosing the twin page, and when the floor falls below
 
 #### C3 — the user's machine
 
-*From C1 (2026-12-01):* split, by what the c128 takes, the four blocks
-C1 tagged with their dominant trait — repl.s's m65 cold block
-(`PLATFORM_WIDE`: also `M`'s map fields and the far write guard),
-mem.s's far-access block (`PLATFORM_FAR`) and resident stub
-(`PLATFORM_BANK_STATE`), main.s's cold-init zero-page block
-(`PLATFORM_ZP_SWAP`); and review `PLATFORM_KEY_CELLS` once page 0
-moves behind the page-0 pointer.
+*From C1 (2026-12-01):* the c128's own bodies where the m65's are the
+MEGA65's — `far_user` (from `$FF00`), the write guard's rows, the
+stubs, `M`'s fields if it has one —; review `PLATFORM_KEY_CELLS` once
+page 0 moves behind the page-0 pointer.
 
 1. **The base page** behind the page-0 pointer (`CSE_BP`, a page of
    CSE's state), parked at 0 inside `KCALL` and around the KERNAL's
@@ -4258,17 +4255,22 @@ c128 path 115 in 1.1 s; Tier X 44 in 20.9 s.
 Tier X green; the audits clean; zero `.else` / `.ifndef` on a platform
 define (the trait check).
 
-**Against Step 2 — one change, for the operator to confirm.**  Step 2
-listed seven mixed blocks to split.  zp.s's was split; platform.inc's
-two constant blocks are the machine's facts (addresses) and stay its
-own; **four are tagged with their dominant trait and not split**:
-repl.s's m65 cold block (`PLATFORM_WIDE`; it also holds `M`'s map
-fields — bank state — and the far write guard), mem.s's far-access
-and stub blocks (`PLATFORM_FAR`, `PLATFORM_BANK_STATE`), main.s's
-cold-init zero-page block (`PLATFORM_ZP_SWAP`).  Which parts the c128
-takes is C3's design and ruling 2's; a split now would be a guess C3
-redoes, and the c64 and m65 bytes are the same either way.  Filed
-under C3.
+**Against Step 2 — the mixed blocks.**  Step 2 listed seven.  zp.s's
+was split along its sections; platform.inc's two constant blocks are
+the machine's facts (addresses) and stay its own.  The other four were
+first tagged with their dominant trait and filed under C3; **the
+operator ruled them split in C1** (2026-12-01), and reading them
+whole decided each: main.s's cold-start zero-page block splits into
+the snapshot and the zeroing (`PLATFORM_ZP_SWAP`) and BASIC's ROM
+mapped out (`PLATFORM_KERNAL_BANKED`); repl.s's m65 cold block keeps
+`PLATFORM_WIDE` for the flat space, the lens, the flat breakpoints and
+the bank helpers, and gives `M`'s map fields and their strings to the
+machine (`PLATFORM_M65`: the MEGA65's `MAP` and `$D030`); mem.s's
+resident stub and `far_user` are wholly the MEGA65's (`MAP`, Hyppo,
+the VIC-IV knock, the port and `$D030` decoded) and are re-tagged
+`PLATFORM_M65`, and so is the write guard beside them
+(`far_write_ok`: the MEGA65's map rows) — the c128 writes its own
+bodies there (C3).  Byte-identical, as every step.
 
 **Deferred.**  The revision rule has no test: a run of the C64
 build on -01 and -02 does not fit the main suite's budget (58.7 s of

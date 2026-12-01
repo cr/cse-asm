@@ -846,6 +846,8 @@ parse_hexn:
         clc
 @r:     rts
 
+.endif
+.ifdef PLATFORM_M65                     ; the MEGA65's MAP and $D030: `M`, `r`'s ml / mh
 ; ───────────────────────────────────────────────────────────
 ; put_map_regs — " ml:XXXX mh:XXXX": the program's MAPLO (X, A) and
 ; MAPHI (Z, Y), as `r` shows them.  Clobbers A, X, Y.
@@ -1104,6 +1106,8 @@ map_fields:
 @err:   sec
         rts
 
+.endif
+.ifdef PLATFORM_WIDE
 ; ───────────────────────────────────────────────────────────
 ; addr_flat — the address argument in expr_val / expr_wide (repl.md §
 ; Banks, F5c): rp_addr := its low word; flat (rp_flat = SPC_FLAT,
@@ -1226,7 +1230,9 @@ calc_32:
         ldx #4                  ; the four characters, lowest first
         jsr calc_chars
         jmp log_close
+.endif
 
+.ifdef PLATFORM_M65                     ; `M`'s and `r`'s strings
 .segment "KDATA"
 str_ml:         .byte " ml:", 0
 str_mh:         .byte " mh:", 0

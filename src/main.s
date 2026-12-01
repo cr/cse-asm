@@ -278,8 +278,9 @@ FK_F2 = * - fk_keys + 1
         sta $02,x               ; $7F down to $02
         dex
         bpl @zero_zp
-
-        lda CPU_PORT
+.endif
+.ifdef PLATFORM_KERNAL_BANKED
+        lda CPU_PORT            ; BASIC's ROM out: the $01 regime's
         and #$FE
         sta CPU_PORT
 .endif

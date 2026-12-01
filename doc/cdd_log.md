@@ -62,9 +62,11 @@ screen cells name their seam, the KERNAL-candidates report.  Record:
   a trait it lacks; KEY_CELLS vs the lookahead); the merge's own
   mapping was wrong at first and showed 43 false conflicts.  A shared
   worked example in the brief would have saved the review pass.
-- **Step 2 promised splits it could not decide.**  Four mixed blocks
-  depend on C3's design and ruling 2; Step 2 should have said so
-  instead of scheduling them.
+- **A deferral argued from a block's size, not its content.**  Four
+  mixed blocks were left tagged "for C3 to decide"; the operator ruled
+  them split, and reading them whole decided every one in minutes —
+  two were the MEGA65 itself, not a trait at all.  Read before
+  deferring.
 
 ### Suggested amendments
 
@@ -77,8 +79,8 @@ screen cells name their seam, the KERNAL-candidates report.  Record:
 C1 left the c64 and m65 bytes untouched and the source ready for a
 third platform: each body says why it exists, the display has its
 driver seam, and the trait check keeps both true.  C2 starts with the
-c128's trait block to write, the display driver's c128 body, and four
-blocks to split at C3.
+c128's trait block to write and the display driver's c128 body; C3
+with the c128's own bodies where the m65's are the MEGA65's.
 
 ## C128 C0 — facts and harnesses (2026-12-01)
 
