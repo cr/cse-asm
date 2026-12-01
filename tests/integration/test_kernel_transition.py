@@ -522,24 +522,51 @@ class TestNmiDuringATransition:
         """main.md § BRK dispatch: the transition ends at handler_finalize's
         `txs`, after unpatch_all and the hygiene; an NMI at any step of
         that tail is ignored, so a breakpoint's byte is the program's at
-        the prompt and after `c` (breakpoints.md § unpatch_all: the byte
-        is written before the slot's flag is cleared).  unpatch_all's
-        steps whole, the hygiene strided."""
+        the prompt and after `c`.  unpatch_all's steps whole, each run
+        checked at its return (the byte back, the slot's patched bit
+        clear, still in the transition); the hygiene's strided, each
+        run to the prompt.  And breakpoints.md § unpatch_all: the byte
+        is written before the slot's flag is cleared — unpatch_all
+        entered again after any of its steps (as a restore that
+        interrupted it would) leaves the program's byte, which the
+        other order would not."""
         s, e = session, session.e
         for i, b in enumerate((0xEA, 0xEA, 0x60)):
             e.memory[0x3000 + i] = b
         s.type("b $3001")
         s.start("j $3000")
-        e.run_until(e.sym("handler_finalize"), max_cycles=200_000)
-        ks, _, _, _ = self._steps(e, e.sym("main_loop_top"))
-        last = ks[-1]
-        for k in sorted(set(range(1, 25)) | set(range(1, last, 12)) | set(range(last - 24, last + 1))):
-            c = self._nmi(e, k)                         # unpatch_all whole, the rest strided
-            c.run_until(e.sym("main_loop_top"), max_cycles=20_000)
+        hf, top, nmi = e.sym("handler_finalize"), e.sym("main_loop_top"), e.sym("cse_nmi_handler")
+        e.run_until(hf, max_cycles=200_000)
+        pcs, iu, _ = self._trace(e, top)
+        ret = pcs.index(hf + 3)                     # unpatch_all returned
+        assert set(iu[:ret]) == {IU_TRANSIT}
+        flags = e.sym("bp_table") + 3               # slot 0's BP_FLAGS (c64)
+        assert e.memory[0x3001] == 0x00 and e.memory[flags] & 0x80
+        for k in range(ret):                        # unpatch_all whole
+            c = self._nmi(e, k)
+            hits = c.run_until_with_watch(hf + 3, [nmi], max_cycles=2_000)
+            assert hits, f"NMI at step {k}: not taken"
+            assert (c.memory[0x3001], c.memory[flags] & 0x80,
+                    c.memory[c.sym("in_userland")]) == (0xEA, 0, IU_TRANSIT), \
+                f"NMI at step {k}"
+        n = len(pcs)
+        for k in sorted(set(range(ret, n, 24)) | set(range(n - 12, n))):
+            c = self._nmi(e, k)                     # the hygiene strided
+            hits = c.run_until_with_watch(top, [nmi], max_cycles=20_000)
+            assert hits, f"NMI at step {k}: not taken"
             assert c.memory[0x3001] == 0xEA, f"NMI at step {k}: the byte is ${c.memory[0x3001]:02X}"
             assert c.memory[c.sym("dbg_reason")] == DBG_BRK, f"NMI at step {k}"
-        c = self._nmi(e, ks[-1] // 2)
-        c.run_until(e.sym("main_loop_top"), max_cycles=20_000)
+        w, unpatch = copy.deepcopy(e), e.sym("unpatch_all")
+        cpu, ram = w._cpu, w._mem.ram
+        for k in range(ret):                        # unpatch_all entered again
+            regs, mem = (cpu.pc, cpu.sp, cpu.a, cpu.x, cpu.y, cpu.p), ram[:]
+            w.jsr(unpatch, max_cycles=2_000)
+            assert ram[0x3001] == 0xEA, f"unpatch_all again after step {k}: ${ram[0x3001]:02X}"
+            cpu.pc, cpu.sp, cpu.a, cpu.x, cpu.y, cpu.p = regs
+            ram[:] = mem
+            w.run_steps(1)
+        c = self._nmi(e, (ret + n) // 2)
+        c.run_until(top, max_cycles=20_000)
         s.e = c
         c.release_stop()
         s.idle()
