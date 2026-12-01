@@ -219,7 +219,9 @@ smoothing) and 5 (PALEMU, the CRT emulation) kept as they are — the
 user's display settings, which the configuration and the freezer
 write, and which the KERNAL's `ESC 4` / `5` / `8` keep too (xmega65,
 2026-11-30); `$D053`, which holds the shadow mask (SHDEMU, bit 6),
-is not written.  Then `$0E` (the lower/upper-case set) through `BSOUT`; the
+is not written.  Then `$0E` (the lower/upper-case set) through `BSOUT`
+— the KERNAL's own switch to the set the character pointer, written
+after `$D018`, already selects (`$D069` = `$18`); the
 screen's content is kept and `$D01A` gets the table's recorded `$E1`
 (the KERNAL's raster IRQ enabled, as it leaves it), not 0.  The
 program's `$D070` is not lost: `bank_state_swap` took it before

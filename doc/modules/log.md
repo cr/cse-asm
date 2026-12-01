@@ -31,9 +31,9 @@ may hold a pointer there across the `log_open` call).  An error row
 ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)): F1 / F2
 stop at the first `;?` row, whichever command printed it.  On m65 the
 row is coloured by its level ([screen.md § The highlighting
-palette](screen.md#the-highlighting-palette-m65)): `io_colour` :=
-`hl_pal`'s error (`;?`, 10 light red), warning (`;!`, 18 amber) or
-info (`;`, the comments' grey) class, after the auto-advance (so a scroll's new
+palette](screen.md#the-highlighting-palette-m65), which owns the
+colours): `io_colour` := `hl_pal`'s class 7 (an error, `;?`), 8 (a
+warning, `;!`) or 9 (any other level, `;`), after the auto-advance (so a scroll's new
 row is not); `log_close` puts the foreground back.
 
 ### log_close

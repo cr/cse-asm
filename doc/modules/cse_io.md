@@ -168,7 +168,7 @@ SHIFT+SPACE as `$A0`.
 
 **In:** A = PETSCII character
 **Precondition:** CUR_ROW and CUR_COL are valid (0–24, 0–39)
-**Clobbers:** A, X, Y, `_io_scr`
+**Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:**
 1. Convert PETSCII to a screen code (`pet_to_scr`)
@@ -197,7 +197,7 @@ SHIFT+SPACE as `$A0`.
 
 **In:** A/X = pointer to NUL-terminated PETSCII string
 **Precondition:** CUR_ROW and CUR_COL are valid
-**Clobbers:** A, X, Y, `_io_tmp`, `_io_scr`
+**Clobbers:** A, X, Y, `_io_tmp`, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:** For each byte until NUL: `io_putc(byte)`.  On m65 the
 string is in CSE's view (a CPU address under the CSE map): `_io_tmp`'s
@@ -215,7 +215,7 @@ not one: `io_puts` would read `3.1Fxx` or bank 3 instead.
 ### io_puthex2
 
 **In:** A = byte value
-**Clobbers:** A, X, Y, `_io_scr`
+**Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:**
 1. Compute screen address from scr_lo/scr_hi[CUR_ROW]
@@ -233,7 +233,7 @@ on) — no table.
 ### io_puthex4
 
 **In:** A = lo byte, X = hi byte
-**Clobbers:** A, X, Y, `_io_scr`
+**Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:** `io_puthex2(hi)`, then `io_puthex2(lo)`.  Writes 4 hex
 digits, advances CUR_COL by 4 (clamped at 39).
@@ -242,7 +242,7 @@ digits, advances CUR_COL by 4 (clamped at 39).
 
 **In:** A = PETSCII character, X = repeat count (0 = no-op)
 **Out:** A unchanged
-**Clobbers:** X, Y, `_io_tmp`, `_io_scr`
+**Clobbers:** X, Y, `_io_tmp`, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:** Call `io_putc(A)` X times.  If X=0, returns immediately.
 Its one caller is repl.s (the `calc` output's two-space pad); log.s's tag pad is a loop to column 7.
@@ -268,7 +268,7 @@ at the end.
 ### io_putdec
 
 **In:** A = lo byte, X = hi byte
-**Clobbers:** A, X, Y, `_io_tmp`, `_io_scr`
+**Clobbers:** A, X, Y, `_io_tmp`, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:** CLC + io_utoa + io_puts.  Prints decimal at cursor,
 leading zeros suppressed ("0"–"65535").
@@ -278,7 +278,7 @@ leading zeros suppressed ("0"–"65535").
 **In:** A = lo byte, X = hi byte.  Caller sets C flag:
 - CLC → zero-suppressed (same as io_putdec)
 - SEC → space-padded 5-digit field ("    0"–"65535")
-**Clobbers:** A, X, Y, `_io_tmp`, `_io_scr`
+**Clobbers:** A, X, Y, `_io_tmp`, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:** io_utoa + io_puts.  Entry point between CLC and
 jsr io_utoa in io_putdec — caller's carry passes through.
@@ -286,7 +286,7 @@ jsr io_utoa in io_putdec — caller's carry passes through.
 ### io_clear_eol
 
 **Precondition:** CUR_ROW and CUR_COL are valid
-**Clobbers:** A, X, Y, `_io_scr`
+**Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
 
 **Behavior:**
 1. Compute screen address from scr_lo/scr_hi[CUR_ROW]
@@ -365,18 +365,22 @@ re-initialises it.
 
 ### _io_scr_setup
 
-**In:** `CUR_ROW` ($D6)
-**Out:** `_io_scr` / `_io_scr+1` = `scr_lo[CUR_ROW] | (scr_hi[CUR_ROW] << 8)`
+**In:** `IO_CY` (c64: `$D6`)
+**Out:** `_io_scr` / `_io_scr+1` = `scr_lo[IO_CY] | (scr_hi[IO_CY] << 8)`
+(m65: with the screen's bank; `_io_col` = that row's colour RAM cell,
+its offset from the screen's start — § Colour on m65)
 **Clobbers:** A, X (m65: also `_io_col`).  Preserves Y.
 
 Populates the `_io_scr` ZP pointer with the screen-RAM address of
 the current row.  The leading underscore marks it as a shared
 internal helper rather than a user-facing API entry point — it is
-exported because screen.s (`cursor_show`), log.s
-(`info_line_tail`'s highlight) and main.s (`main_loop`'s DEL / INS)
-use it instead of duplicating the
-two-byte load.  The io_putc / io_puthex* /
-io_clear_eol family calls it before every write.
+exported because screen.s (`cursor_show`, which `cursor_hide`
+shares), log.s (`info_line_tail`'s highlight) and main.s
+(`main_loop`'s INS, and `prompt_col`, which DEL and HOME use) use it
+instead of duplicating the two-byte load.  In this module `io_putc`,
+`io_puthex2` and `io_clear_eol` call it before every write, so
+`io_puts`, `io_repc`, `io_puthex4`, `io_putdec` and `io_putdec_pd`
+through them.
 
 ### Cursor Position
 

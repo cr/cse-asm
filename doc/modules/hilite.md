@@ -45,7 +45,13 @@ and step panels' — from the mnemonic's column, inside `emit_dot`
 ([repl.md](repl.md)), so the first word there is the mnemonic.  A row the
 editor's scroll copies keeps its colours by a copy, not a second lex
 (screen.s's `row_copy`): re-lexing every row on each scroll cost twice
-the scroll in 80 × 50.
+the scroll in 80 × 50.  A long line's overflow indicator, the `>` in
+the last column
+([editor.md § Long lines](editor.md#long-lines-and-the-overflow-indicator)),
+is lexed with its row — the editor passes the row's width as the
+text's end there — so it takes the class of the token it falls in: a
+comment's or an unclosed string's colour inside one, else the rest's
+(a `>` at the text's end is a prefix with no token after it).
 
 ### hl_comment / hl_string
 **In:** X = a screen row; A = the first column; Y = the column after

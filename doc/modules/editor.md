@@ -180,10 +180,15 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one |
 | `_copy_row` | X = source row, `ed_scr` = destination row | — | the whole width; X kept |
 | `skip_one_line` | `ed_scr` | `ed_scr` (advanced) | advance `ed_scr` past one line |
+| `skip_gap_scr` | `ed_scr` | `ed_scr` = `gap_hi` when it was `gap_lo`; C=1 at the text's end | `check_buf_end`'s carry; clobbers A |
+| `_ed_scr_row` | X = a row | `ed_scr` = the row's screen address (m65: with its bank) | |
+| `_ed_scr_top` / `_ed_scr_ghi` / `_ed_scr_glo` | — | `ed_scr` = `ed_top_ptr` / `gap_hi` / `gap_lo` | the buffer-pointer setters (m65: in `BANK_SRC`, their shared tail `_ed_scr_src`) |
 | `_ed_scr_back` | `ed_scr` | C=1: `ed_scr` one byte back, A = that byte; C=0: at `buf_base` | over the gap: at `gap_hi` it continues from `gap_lo`, so it reads the text's bytes only, never the gap's |
 | `prev_line_start` | `ed_scr` = a line's start | `ed_scr` (retreated) | retreat `ed_scr` to previous line start (`_ed_scr_back`); clobbers A, Y |
-| `find_line_start` | — | `ed_scr` = start of the cursor's line | does not move the gap (`_ed_scr_back` from `gap_lo`); clobbers A, Y, preserves X |
+| `find_line_start` | — | `ed_scr` = start of the cursor's line | does not move the gap (`_ed_scr_back` from `gap_lo`); clobbers A, Y, preserves X; its tail `_line_back` takes `ed_scr` back to its line's start |
 | `ed_home` | — | — | `gb_home`, `ed_cur_col` = 0 |
+| `ed_cursor_up` / `ed_cursor_down` | — | C=1 moved; C=0 on line 0 / the last line (nothing moved) | |
+| `ed_sync_cursor` | — | — | the KERNAL's cursor to the editor's; a cursor row off the screen is ignored |
 | `_at_eol` | — | Z=1 at the line's end (EOF or a CR at `gap_hi`); else A = the byte at `gap_hi` | |
 | `_line_end` | — | — | the cursor right to its line's end (`_at_eol`) |
 | `_peek_left` | — | C=1: A = the byte before the cursor; C=0 at `buf_base` | smart indent's strips |
@@ -192,10 +197,21 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_sel_snap` | — | `sel_l0`, `sel_m0` | `ed_cur_line` and `ed_mark1` at the key's start |
 | `visual_col` | — | A = column | visual column of the cursor (0..254) |
 | `line_vwidth` | `ed_scr` = line start | A = width | visual width up to CR/EOF; `$FF` on 8-bit overflow |
+| `line_vwidth_from` | `ed_scr`, X = a column | A = width | `line_vwidth` from column X (`_ins_capped`: the rest of a line after a byte's column) |
+| `_cap_col` | — | `ed_cur_col` | the cursor's column, at most `LAST_COL` (§ Long lines, *The capped column*); clobbers A, X, Y |
+| `ed_mark_edited` | — | — | the status bar's dirty marker drawn (`ed_dirty` set before it runs) |
+| `render_current_row` | — | — | the cursor's row rendered (`ed_render_rows`), then `ed_mark_edited`: the printable and tab inserts' tail; clobbers A, X, Y |
+| `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65: from the right edge, `_ed_status_right`) |
+| `_ed_status_right` (m65) | — | `ed_scr` = the status row + (width − 40) | the c64 bar's cols 19–39 anchored to the right edge; clobbers A, X |
+| `ed_status_free` (c64) | `ed_scr` = the status row | — | `workend` = `clip_base − 1` in cols 29–32, through `st_hex4`; clobbers A, X, Y, `ed_tmp` |
+| `st_hex4` (c64) | `ed_tmp`, `ed_scr`, Y = a column | Y + 4 | `ed_tmp` as four reversed hex digits at (`ed_scr`),Y; clobbers A, X |
+| `div10` | `ed_tmp` = a 16-bit dividend | `ed_tmp` = quotient, A = remainder | clobbers X |
 | `ed_clip_key` | X = the key's index in `clip_keys` | C=1 done, C=0 refused | the thirteen C= keys (`clip_keys`: B X C K J V F G U D T E Z) through a jump table (§ Clipboard and line moves, § Find and go-to, § Page, top and end) |
 | `ed_prompt_key` | A = the key | — | the open prompt's key (§ Find and go-to); it blips a refusal itself |
 | `_pr_draw` | — | — | the prompt field: the keyword and the text typed, status cols 1–17 |
 | `_search` | A = 0 from the find position (`PR_POS`), 1 after it | C=1 found, `cb_s` = the match | the find's text, wrapping, the gap stepped over (`_next`, `_match`) |
+| `_next` | `cb_s` | `cb_s` = the next position | the text's end, then its start; the gap stepped over; clobbers A |
+| `_match` | `cb_s` | C=1 when the find's text (`PR_TEXT`) is the text at `cb_s` | over the gap, not past the text's end; clobbers A, X, Y, `ed_tmp` |
 | `_to_match` | `cb_s` | — | the cursor there, `ed_cur_line` counting the CRs crossed, then `_find_here` |
 | `_find_here` | — | — | `PR_POS` := `gap_hi` (the match after `_to_match`, the cursor's byte at the prompt's open), then `_cap_col` (§ Long lines, *The capped column*) |
 | `_mark_policy` / `_mark_clear` | A = the key (kept) / — | — | the mark kept (the first 10 of `ed_keys`) or cleared |
@@ -211,6 +227,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `advance_to_vcol` | A = target col | — | cursor right toward the target, stopping at CR/EOF or before a char that would overshoot |
 | `_strip_label_tab` / `_strip_leading_tab` | — | — | smart-colon (§ Tab character) |
 | `load_insert` | A = byte | — | `ed_load_source` callback: `gb_insert`, sets `_load_overflow` on failure, then drops the rest |
+| `copy_1000` (c64) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with `$01` = `$34` (the REPL screen save is the RAM under the I/O); the caller's `$01` put back |
 
 `BUF_END` / `BUF_FLOOR` from platform.inc: the linker's
 `__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65; both
@@ -700,7 +717,7 @@ edits, leaving and entering the editor, `a`, `s` and RUN/STOP+RESTORE;
 
 | Key | Effect | Cursor after |
 |-----|--------|--------------|
-| C=+X (cut) | The selected lines are copied into the clipboard (the old one dropped) and deleted (`gb_clip_copy`, `gb_delete`).  Cutting the last line, which has no CR, adds one to the clipboard and deletes the CR before the cut lines, so no empty line is left behind.  Refused when the clipboard would reach below the buffer's floor (as copy). | col 0 of the line now in the cut lines' place (the last line, when they were at the end) |
+| C=+X (cut) | The selected lines are copied into the clipboard (the old one dropped) and deleted (`gb_clip_copy`, `gb_delete`).  Cutting the last line, which has no CR, adds one to the clipboard and deletes the CR before the cut lines, so no empty line is left behind.  On an empty buffer the cut is not refused: the clipboard becomes one empty line (a lone CR), the text stays empty, `ed_dirty` is set and C=+Z sees a cut of the last lines (`ed_undo` = 3).  Refused when the clipboard would reach below the buffer's floor (as copy). | col 0 of the line now in the cut lines' place (the last line, when they were at the end) |
 | C=+C (copy) | The selected lines are copied into the clipboard (the old one dropped); the text is unchanged.  Refused if the clipboard would reach below the buffer's floor (`BUF_FLOOR`); the old clipboard then stays. | unchanged |
 | C=+V (paste) | The clipboard's lines are inserted above the cursor's line; the clipboard stays, so pasting again repeats them.  Refused if the clipboard is empty or the gap and the growth left (the clipboard kept) cannot hold it. | col 0 of the line it was on (now below the pasted lines) |
 | C=+Z (undo) | The last cut, paste or move undone, once (**Undo**, below): a cut's lines back, a paste's lines deleted, a move moved back.  Refused when there is nothing to undo or a cut's lines no longer fit. | col 0 of the first restored line (cut), of the line the lines were pasted above (paste), of the cursor's line before the move (move) |
