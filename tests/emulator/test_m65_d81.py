@@ -33,7 +33,9 @@ main_loop until it is taken):
   (a CBDOS call, whose return path reinstates the record's map), sets a
   marker and returns: back from the disk call into bank 4, run to its
   RTS, `r` showing `ml:e400`.  M65Emu models no floppy controller, so
-  xmega65 alone.
+  xmega65 alone;
+- an assembly on the real ROM stores a name in the heap under the
+  monitor ROM (3.0100) and `?` reads it back.
 
 Not collected by a plain `pytest` (testpaths); run it by path:
 
@@ -160,6 +162,10 @@ def run(request, cse_m65_prg):
             xm.write(FAR, FAR_CODE)
             out["far"] = typed(b"J 4.2000\r")
             out["far_out"] = list(xm.read(OUT, 5))
+            typed(bytes([STOP]) + b".CONST MID 77\r" + bytes([STOP]))
+            out["asm"] = typed(b"A\r")
+            out["names"] = xm.read(flat(BANK_CSE, 0x0100), 0x40)
+            out["mid"] = typed(b"? MID\r")
             disk = xm.mounted_d81()
             out["quit"] = _quit_to_basic(xm, s)
         out["after"] = c1541("-attach", str(disk), "-list")
@@ -218,6 +224,15 @@ def test_a_prg_saved_and_loaded_back(run):
 def test_the_source_saved_from_the_editor(run):
     assert run["src_file"] == b"\xa0NOP\r\xa0"
     assert OK in run["src"]
+
+
+def test_a_name_lives_under_the_monitor_on_the_real_rom(run):
+    """symtab.md § Name heap: on the real ROM the heap is 3.0100-3.1FFF,
+    the RAM under the monitor (memory_design.md § Memory Map — m65): an
+    assembly stores `mid` there and `?` reads it back."""
+    assert not any(r.startswith(";?") for r in run["asm"])
+    assert b"MID\0" in run["names"]
+    assert any(re.match(r"^; +\$4d +77\b", r) for r in run["mid"]), "\n".join(run["mid"][-6:])
 
 
 def test_a_far_start_runs_through_a_cbdos_call_in_its_far_map(run):
