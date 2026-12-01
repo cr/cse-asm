@@ -501,18 +501,6 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
   .endif
 .endmacro
 
-; A conditional branch across KCALLs: `op target` on c64; on m65,
-; whose code between is longer, `inverse` over a JMP.
-; KC_BRANCH bmi, bpl, @t
-.macro KC_BRANCH op, inverse, target
-  .ifdef PLATFORM_C64
-        op target
-  .else
-        inverse :+
-        jmp target
-:
-  .endif
-.endmacro
 
 ; ── Terminal (§ Terminal) ────────────────────────────────────────────
 ; The inline keyboard sites outside cse_io.s.  m65: SCANSTOPKEY and

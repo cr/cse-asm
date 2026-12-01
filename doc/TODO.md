@@ -2493,7 +2493,10 @@ build; Step 1 takes the planned mark off what it implements in
   source pointers are the gap buffer's hot ones — the gain the C128
   wants.  With it, zp.md's three stale notes (`asm_pc` "no set site",
   `_io_tmp` in `@putc_inv`, `rp_ptr2`'s segment line).
-- **ZP compaction (c64)**, with W3 while zp.s is open: the seven
+- **ZP compaction (c64)** — *dropped from M0 (the operator,
+  2026-12-01): W3 did not open zp.s after all, and the free bytes are
+  usable where they are; it stays filed under § Planned ›
+  Architecture.*  The survey's facts, for that day: with W3 while zp.s is open: the seven
   hole bytes become one block at `$79–$7F` (and `$28–$29` more if S1
   lands).  It breaks `.assert __ZP_LAST__ = ZP_FILL_END` (keep the
   tail reserved) and moves the addresses cited in zp.md, main.md,
@@ -2518,8 +2521,8 @@ byte for byte except the loosenings named):
 | S9 | `list_directory` takes `cur_device` and `_open_lfn` | −12 / −12 / −6, BSS −1 | **loosening**: "In: A = device" goes; test_disk.py's unit-9 case sets `cur_device` first |
 | S10 ✓ | `pet_to_scr`'s two tails; `io_putdec`'s pointer add | −8 / −8 / −8 | a link-time assert that `dec_buf` does not cross a page |
 | S11 ✓ | m65: `FAR_BANK` without the megabyte clear at the 12 expansions no `FAR_USER` / `FAR_CUR` reaches | — / — / **−68 done** (with W3) | decided by the pointer's home row, held by the far-home check; `FAR_BANK_SCREEN` and `gb_init` with it |
-| S12 | m65: `KC_BRANCH` → plain branches (all three reach since the thunks) | — / — / −9 | the macro and its doc entry go |
-| S13 | m65: `FAR_LDA` / `FAR_STA` thunks at the cold sites; `SRC_BANKS`' second load | — / — / ≈ −86 | +12 cycles an access: the editor's row painters and `ed_read_line` stay inline |
+| S12 ✓ | m65: `KC_BRANCH` → plain branches (all three reach since the thunks) | — / — / **−9 done** | the macro and its doc entry gone |
+| S13 | m65: `FAR_LDA` / `FAR_STA` thunks at the cold sites; `SRC_BANKS`' second load | — / — / ≈ −86 | **not taken** (the operator, ruling 6 and its spirit: the m65's bytes are not worth its cycles): filed with the row painters for a later size hunt |
 | S14 | c64: `info_line` + `free_line` into `KCODE` (their only callers are there) | floor −30 | no glue |
 | | **Sum** | **≈ −116 / −108 / −283**, floor −30 more | no block and no page won on the C64 by itself (146 B wins the page) |
 
@@ -4376,12 +4379,18 @@ shape; *project-specific* items belong to CSE alone.
   for the three-gate form (~20–30 B, `cmd_asm` / `cmd_load` /
   `cmd_reset`) predates the current shapes.
 
-- [ ] **m65: far-access thunks at the editor's row painters, kept for
-  later** (M0's survey, 2026-11-30; the operator: not worth it now).
-  The 21 `FAR_STA ed_scr` and 9 `FAR_LDA ed_scr` sites as two thunks:
-  −36 B more on m65 for +12 cycles a cell — about 0.6 ms on a full
-  80 × 25 redraw, 1.2 ms at 80 × 50.  Take it when the m65's window
-  is short of room, not before.
+- [ ] **m65: far-access thunks, kept for later** (M0's survey,
+  2026-11-30; the operator: not worth it now — leave it quick).  A
+  thunk per pointer and direction (6 B) replaces each inline 5-B
+  `FAR_LDA` / `FAR_STA` by a 3-B call, +12 cycles an access:
+  `ed_scr` (21 stores, 9 loads: −48 B, the editor's row and status
+  painters — about 0.6 ms on a full 80 × 25 redraw, 1.2 ms at
+  80 × 50), `_io_scr` (11 / 7: −24, `io_putc`'s cell), `rp_ptr` loads
+  (−6), `ed_tmp` stores (−4), `gap_hi` loads (−4), repl.s's three
+  `rp_ptr2` loads through debugger.s's `@ld` (−6); and `SRC_BANKS`'
+  second `lda #BANK_SRC` (−6, at the price of one set site the
+  far-home check no longer reads as a `FAR_BANK`).  About −98 B in
+  all.  Take it when the m65's window is short of room, not before.
 
 - [ ] **Cold-area candidates, kept for later** (M0's survey,
   2026-11-30; the operator: not now — the room under the KERNAL, 523 B

@@ -207,7 +207,7 @@ _close2:
 .else
         KCALL READST
 .endif
-        KC_BRANCH bmi, bpl, @done       ; device not present
+        bmi @done               ; device not present
 
         ; OPEN 14,8,15,""
         lda #0
@@ -638,7 +638,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 
         lda _io_tmp
         ora _io_tmp+1
-        KC_BRANCH bne, beq, @set_lfs
+        bne @set_lfs
         ; No address: read the header.  OPEN 2,dev,2,name
         lda #2
         tay
@@ -727,7 +727,7 @@ _seq_count:
         ; Open "<name>,s,r" on LFN 2/SA 2; the counters cleared.
         ldy #'r'
         jsr _seq_open
-        KC_BRANCH bcs, bcc, _disk_fail  ; (_disk_open_buf closed LFN 2)
+        bcs _disk_fail          ; (_disk_open_buf closed LFN 2)
 
         ; CHKIN 2 — no drive error check here; opening channel 15
         ; between OPEN and CHKIN disrupts the serial bus channel.

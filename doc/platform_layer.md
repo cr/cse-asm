@@ -90,7 +90,7 @@ The Open ROMs are a stretch target, not a platform
 | Seam | Host | What the upper layers see |
 |---|---|---|
 | [Constants](#constants) | `platform.inc` (L0) | named entries, cells, homes, sizes; never a literal |
-| [KERNAL calls](#kernal-calls) | `platform.inc` | `KCALL entry`, `KCALL_B0 entry`, `KJMP entry`, `KC_BRANCH` |
+| [KERNAL calls](#kernal-calls) | `platform.inc` | `KCALL entry`, `KCALL_B0 entry`, `KJMP entry` |
 | [Base page](#base-page) | `platform.inc`; zp.s (L0), mem.s (L1) | where CSE's zero page is; `BP_PAGE`, `BP_ABS`; the user-ZP swap |
 | [Stack](#stack) | `platform.inc` | `STACK_TOP` |
 | [Banking](#banking) | mem.s (L1), `platform.inc` | `kernal_bank_out` / `kernal_bank_in`, `kernal_out`; `BANK_PUSH`, `BANK_POP`, `BANK_IN_A`, `BANK_FORCE_IN`, `BANK_FORCE_OUT`, `BANK_KERNEL`, `CCALL` |
@@ -222,11 +222,6 @@ exists, with `B = 0`; kc_thunks.s names its entries through
 prerequisites — the resident stub's
 NMI entry, which reads the STOP key with `B = 0` before it switches to
 CSE's base page ([main.md § NMI dispatch](modules/main.md#nmi-dispatch)).
-
-`KC_BRANCH op, inverse, target` (macro): a conditional branch across
-`KCALL`s.  c64: `op target`.  m65: `inverse` over a `jmp target` — the
-m65 code between is longer, so a C64 short branch across some is out
-of range there (disk.s, three sites).
 
 **c128** *(planned).*  `KCALL entry` runs the entry in **the KERNAL's
 own machine**, bank 13 (`$0A`: KERNAL, I/O, RAM 0, the low half of
