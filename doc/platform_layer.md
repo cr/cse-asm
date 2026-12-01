@@ -905,8 +905,9 @@ the port protocol (`$D600` / `$D601`: registers 18 / 19 the address,
 31 the data, auto-increment; the attributes in a second block).
 `screen_mode_set` switches through the KERNAL's `SWAPPER`, sets
 `$D030` bit 0 (2 MHz) in 80 columns and re-reads the geometry —
-`WIDTH`, `HEIGHT`, `scr_lo` / `scr_hi`, `LINE_MAX` are the m65's
-run-time cells, `SCREEN_WIDTH_MAX` 80 and `MEM_ROW_MAX` 16 as there.
+`WIDTH`, `HEIGHT` and `scr_lo` / `scr_hi` are the m65's run-time
+cells; `LINE_MAX` 79, `SCREEN_WIDTH_MAX` 80 and `MEM_ROW_MAX` 16 are
+its constants.
 40 columns is the first body, 80 the second; the seam is designed for
 both.
 

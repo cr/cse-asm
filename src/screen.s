@@ -613,8 +613,8 @@ _col_dst:
         ora #VIC4_CTRL_C_SET    ;   the configuration's and the freezer's
         sta VIC4_CTRL_C         ;   ($D053's shadow mask is never written)
 charset:                        ; (set_charset: main.s's m65 one)
-        lda #$0E                ; the lower/upper-case set: $D018's hot
-        KJMP CHROUT             ;   write reset the character pointer
+        lda #$0E                ; the lower/upper-case set by the KERNAL's
+        KJMP CHROUT             ;   own switch (the pointer selects it already)
 .endif
 .endproc
 .ifdef PLATFORM_M65
