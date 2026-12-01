@@ -48,7 +48,8 @@ from m65emu.harness import CSE_BP, CSE_MAP, KMAP_REC, MAP_CSE, MAP_USER, STACK_T
 
 DBG_RTS, DBG_BRK, DBG_NMI = 1, 2, 3      # src/dbg_reason.inc
 STEP_INTO, STEP_OVER = 1, 2              # src/debugger.s
-ST_REPL = 1                              # src/main.s
+ST_REPL = 1                              # src/run_state.inc
+STOP = 0x03                              # the STOP key's PETSCII (CH_STOP)
 USER = 0x3000                            # user code, bank 0 (flat)
 PREMISE_PORT = (0xFF, 0x85)              # the run premise's DDR, port
 PREMISE_D030 = 0x64
@@ -1160,7 +1161,10 @@ def test_an_nmi_that_ends_the_session_arms_the_stop_cooldown(session):
     """main.md § cse_brk_handler (the end path): RUN/STOP+RESTORE from a
     stack outside page 1 ends the session with `;!stk 0` and arms
     stop_cooldown, so main_loop swallows the STOP still held (the
-    hygiene's arming needs DBG_NMI, which the end path never stores)."""
+    hygiene's arming needs DBG_NMI, which the end path never stores).
+    Observed as main_loop sees it: the STOP the KERNAL's scan buffers
+    for the key still held leaves the REPL as it is; released and
+    pressed again, STOP is taken (main_loop reaches enter_editor)."""
     s, e = session, session.e
     #   LDY #$17 · TYS · LDX #$01 · TXS · CLE · JMP *  (a 16-bit stack at $1701)
     s.poke(USER, [0xA0, 0x17, TYS, 0xA2, 0x01, 0x9A, CLE, 0x4C, 0x07, 0x30])
@@ -1170,8 +1174,14 @@ def test_an_nmi_that_ends_the_session_arms_the_stop_cooldown(session):
     e.press_restore()
     e.run_steps(3000)
     assert s.find(r";!stk 0\b") and s.v("dbg_reason") == 0
-    assert s.v("stop_cooldown") == 1
+    s.keys(bytes([STOP]))                          # the STOP still held: swallowed
+    assert s.v("state") == ST_REPL
     e.release_stop()
+    e.run_steps(200)                               # the poll sees the key up
+    s.idle()
+    e.press_stop()
+    e.inject_key(STOP)                             # a new press: taken
+    e.run_until(e.sym("enter_editor"), max_cycles=5_000)
 
 
 def test_a_break_with_the_stack_in_the_program_region_writes_nothing_of_cses(session):
