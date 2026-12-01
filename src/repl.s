@@ -185,7 +185,8 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_tag_scr, str_tag_io
         .import str_banked
 .else
-        .import str_tag_ext, str_base, str_code, str_data
+        .import str_tag_ext, str_base, str_code, str_data, str_names
+        .import __IOBSS_RUN__, __IOBSS_SIZE__   ; the name heap (symtab.s, m65)
         .import info_bank
 .endif
         .import cpu_names, cpu_lookup   ; asm_src.s: the build's CPU set
@@ -345,9 +346,11 @@ info_map:
         .addr str_tag_ext,  $2000,   $F6FF,   0         ; above the DOS buffers
         .byte 1
 INFO_HEAD = * - info_map
+        .addr str_tag_cse,  __IOBSS_RUN__, __IOBSS_RUN__ + __IOBSS_SIZE__ - 1, str_names
+        .byte BANK_CSE                                  ; the symbol names, under the monitor ROM
         .addr str_tag_cse,  $2000,   $7FFF,   str_code  ; CODE + RODATA
         .byte BANK_CSE
-        .addr str_tag_cse,  $8000,   $BFFF,   str_data  ; KDATA, BSS, homes
+        .addr str_tag_cse,  $8000,   $BFFF,   str_data  ; KDATA, BSS, KBSS
         .byte BANK_CSE
 INFO_BANK4 = * - info_map
         .addr str_tag_ext,  $0000,   $FFFF,   0

@@ -313,6 +313,7 @@ INFO = ["; zp   0.000a-008f   134b free",
         "; cse  0.1f00-1fff base",
         "; work 0.2000-bfff 40960b free",
         "; ext  1.2000-f6ff 55040b free",
+        "; cse  3.0100-1fff names",
         "; cse  3.2000-7fff code",
         "; cse  3.8000-bfff data",
         "; ext  4.0000-ffff 65536b free",
@@ -330,9 +331,9 @@ def test_i_prints_the_m65_rows_with_their_banks(s):
     s.type("i")
     k, _ = s.find(r"^; zp   0\.000a")
     rows = s.rows()[k:k + len(INFO) + 2]
-    assert rows[:6] == INFO[:6] and rows[7:11] == INFO[6:]
+    assert rows[:6] == INFO[:6] and rows[7:len(INFO) + 1] == INFO[6:]
     assert re.match(rf"^; src  2\.{lo:04x}-{hi - 1:04x} ", rows[6]), rows[6]
-    assert rows[11] == "2000:"
+    assert rows[len(INFO) + 1] == "2000:"
 
 
 @pytest.mark.parametrize("key,width,height", [("4", 40, 25), ("5", 80, 50)])
@@ -351,8 +352,9 @@ def test_esc_mode_at_the_prompt_clears_and_prompts(s_each, key, width, height):
     if key == "5":
         s.type("i")
         k, _ = s.find(r"^; zp   0\.000a")
-        assert s.rows()[k:k + 9] == INFO[:8] + INFO[9:]
-        assert s.row(k + 9) == "2000:"
+        want = [r for r in INFO if not r.startswith("; ext  4.")]
+        assert s.rows()[k:k + len(want)] == want
+        assert s.row(k + len(want)) == "2000:"
 
 
 def test_esc_alone_only_arms(s):
@@ -1269,46 +1271,33 @@ def test_break_path_stays_within_64_bytes(s):
 
 # ── the name heap's bound on m65 (TODO § Test gaps, 2026-11-21) ──────
 
-def test_name_heap_stops_at_its_end(s):
-    """symtab.md § Name heap, *Heap bound*, on m65: the heap is
-    3.0100-3.1FFF, under the monitor ROM, its first name at 3.0100
-    (folded); a name that does not fit before the end is refused (C=1)
-    with nothing written at the end or after it (compared, not
-    overwritten: CSE's code lies there), and the names before it are
-    found."""
+def test_the_name_heap_is_under_the_monitor(s):
+    """symtab.md § Name heap, on m65: the heap is IOBSS, 3.0100-3.1FFF,
+    under the monitor ROM, reached through a far pointer — the first name
+    at 3.0100 and the next after it, folded, both found again.  The
+    bound is one source on both platforms: test_symtab.py's
+    test_a_full_heap_refuses_before_writing (testing.md § What earns a
+    test, C3)."""
     mem = s.e.memory
-    heap, end = s.e.sym("sym_heap"), s.e.sym("sym_heap_end")
+    assert (s.e.sym("sym_heap"), s.e.sym("sym_heap_end")) == (0x0100, 0x2000)
     name_at = s.e.sym("REPL_SCREEN") + 0xF00      # a name's scratch: the save's
-    after = [mem.read_flat(flat(BANK_CSE, end + k)) for k in range(0x100)]  # tail in 40 x 25
-    s.call("sym_clear")
-
-    def at(name):
-        for k, ch in enumerate(name.encode() + b"\0"):
+    s.call("sym_clear")                             #   tail in 40 x 25
+    for i, name in enumerate((b"LOOP", b"\xc4ONE")):  # the second typed shifted
+        for k, ch in enumerate(name + b"\0"):
             mem[name_at + k] = ch
         mem[s.cell("sym_name")], mem[s.cell("sym_name") + 1] = name_at & 0xFF, name_at >> 8
-
-    names = []
-    for i in range(100):
-        name = f"n{i:03d}" + "x" * 196         # 200 characters + NUL
-        at(name)
-        for k, b in enumerate(i.to_bytes(4, "little")):
+        for k, b in enumerate((i + 1).to_bytes(4, "little")):
             mem[s.cell("sym_val") + k] = b
         mem[s.cell("sym_wide")] = 1
         s.call("sym_define")
-        if s.e.carry:
-            break
-        names.append(name)
-    else:
-        pytest.fail("heap never reported full")
-    assert (heap, end) == (0x0100, 0x2000)             # 3.0100-3.1FFF, under the monitor
-    assert bytes(mem.read_flat(flat(BANK_CSE, heap + k)) for k in range(4)) == b"n000"
-    assert len(names) == (end - heap) // 201
-    assert [mem.read_flat(flat(BANK_CSE, end + k)) for k in range(0x100)] == after
-    assert s.w("_st_heap") <= end
-    for i, name in enumerate(names):
-        at(name)
+        assert not s.e.carry
+    heap = bytes(mem.read_flat(flat(BANK_CSE, 0x0100 + k)) for k in range(10))
+    assert heap == b"LOOP\0DONE\0"
+    for i, name in enumerate((b"\xccOOP", b"DONE")):  # either case finds them
+        for k, ch in enumerate(name + b"\0"):
+            mem[name_at + k] = ch
         s.call("sym_lookup")
-        assert not s.e.carry and s.w("sym_val") == i, name
+        assert not s.e.carry and s.w("sym_val") == i + 1, name
 
 
 # ── the function keys (main.md § Keyboard, § Layer 4; Phase D) ────────

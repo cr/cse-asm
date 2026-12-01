@@ -80,7 +80,9 @@ pointer), `_st_heap` (2).
 slot's entry; `_st_nptr` the name pointer of the compare and the heap
 copy; `_st_heap` the name heap's write pointer.
 
-**BSS (2 bytes, exported):** `sym_stamp`, `sym_fwd` (above).
+**BSS:** `sym_stamp`, `sym_fwd` (above, exported); m65 also
+`st_start_hi` (1), the starting slot's ninth bit, which the probe's
+wrap test compares.
 
 **KBSS** ([build_system.md § Segments by
 visibility](../build_system.md#segments-by-visibility)): the table —
@@ -379,6 +381,7 @@ Direct callers:
 - Tests: test_symtab.py (c64, the py65 bundle) and test_expr_m65.py
   (m65) — each layout's first, a middle and the last slot, a full
   table, the slot past it refused; the heap's bound on both
-  (test_symtab.py `test_a_full_heap_refuses_before_writing`,
-  test_m65_repl.py `test_name_heap_stops_at_its_end`); the m65's
-  ninth slot bit.
+  on the c64, test_symtab.py `test_a_full_heap_refuses_before_writing`
+  — one source on both platforms); the m65's heap in place and reached
+  far (test_m65_repl.py `test_the_name_heap_is_under_the_monitor`);
+  the m65's ninth slot bit (the 512-name fill covers both halves).

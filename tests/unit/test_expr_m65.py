@@ -5,7 +5,7 @@ Owner: doc/modules/expr.md
 Contract source: [expr.md § 32-bit values (m65)](../../doc/modules/expr.md#32-bit-values-m65),
 [§ expr_eval32 (m65)](../../doc/modules/expr.md#expr_eval32-m65), the
 return-code table (rc 7 `range`); [symtab.md § Design](../../doc/modules/symtab.md#design)
-(the m65 entry: 8 bytes, SYM_TABLE 3.9F00-3.A6FF).  Slice 3, F5a.
+(the m65 entry: 8 bytes, 512 slots in KBSS).  Slice 3, F5a; v1.2 M1.
 
 The m65-45gs02 asm_core bundle on M65Emu (asm_dasm_runner.M65Bundle).
 Three layers:
@@ -36,7 +36,6 @@ FAR = 3                       # expr_wide: bit 1 marks FAR, FAR implies ABS
 
 STR_BUF = 0x3000
 NAME_BUF = 0x3200
-SYM_TABLE, SYM_HEAP = 0x9F00, 0xA700
 
 
 @pytest.fixture(scope="module")
@@ -256,24 +255,31 @@ def test_a_symbol_keeps_four_bytes(syms):
     assert e.lookup("x") == (0xFEDCBA98, 1)
 
 
-def test_256_symbols_fill_the_table_and_keep_their_values(syms):
-    """8-byte entries: slot × 8 crosses a page from slot 32, so only a fill
-    reaches every high slot; the first, a middle and the last read back."""
+def test_512_symbols_fill_the_table_and_keep_their_values(syms):
+    """symtab.md § The table (m65): 512 slots of 8 bytes.  One name per
+    starting slot (both halves: the ninth bit is the length's lowest), so
+    slot × 8 reaches every page of the table; the 513th is refused, and
+    slots 0, 255, 256 and 511 read back their 32-bit values."""
+    from test_symtab import one_name_per_slot
     e = Expr(syms)
-    names = [f"s{k}" for k in range(256)]
+    names = one_name_per_slot(512)
     for k, n in enumerate(names):
         assert not e.define(n, 0x01010101 * (k & 0xFF) ^ (k << 12)), n
-    assert e.define("over", 1)                    # the 257th: full
-    for k in (0, 128, 255):
-        assert e.lookup(names[k]) == (0x01010101 * k ^ (k << 12), 1), names[k]
+    assert e.define("over", 1)                    # the 513th: full
+    for k in (0, 255, 256, 511):
+        assert e.lookup(names[k]) == ((0x01010101 * (k & 0xFF)) ^ (k << 12), 1), names[k]
 
 
-def test_sym_clear_covers_the_table_at_9f00_and_nothing_else(syms):
+def test_sym_clear_covers_the_table_and_nothing_else(syms):
+    """symtab.md § sym_clear: on m65 the whole table, 4096 bytes (512 x 8),
+    zeroed; the bytes either side kept."""
     m = bundle(syms)
-    for a in range(SYM_TABLE - 0x10, SYM_HEAP + 0x10):
+    table = syms.symbols["sym_table"]
+    first, last = table - 0x10, table + 512 * 8 + 0x10
+    for a in range(first, last):
         m.mem.write_flat(a, 0xAA)
     m.call(syms.sym_clear)
-    got = bytes(m.mem.read_flat(a) for a in range(SYM_TABLE - 0x10, SYM_HEAP + 0x10))
-    assert got[:0x10] == b"\xaa" * 0x10                  # below $9F00: kept
-    assert got[0x10:-0x10] == bytes(SYM_HEAP - SYM_TABLE)  # 2048 bytes zeroed
-    assert got[-0x10:] == b"\xaa" * 0x10                 # the heap: kept
+    got = bytes(m.mem.read_flat(a) for a in range(first, last))
+    assert got[:0x10] == b"\xaa" * 0x10                  # below the table: kept
+    assert got[0x10:-0x10] == bytes(512 * 8)             # 4096 bytes zeroed
+    assert got[-0x10:] == b"\xaa" * 0x10                 # after it: kept

@@ -179,7 +179,11 @@ run_user_pending: .res 1        ; $36 main.s: MODE_* (run_state.inc), set by a
 ; ── symtab.s: hash table state ────────────────────────────────────────── $37
         .exportzp _st_hash, _st_idx, _st_nptr, _st_heap
 _st_hash:       .res 1          ; computed hash
+.ifdef PLATFORM_M65
+_st_idx:        .res 2          ; current probe index (nine bits: 512 slots)
+.else
 _st_idx:        .res 1          ; current probe index
+.endif
 .ifdef PLATFORM_M65
         .exportzp _st_ptr
 _st_ptr:        .res 2          ; the slot's entry (c64: the arrays by X)

@@ -39,9 +39,11 @@
         .importzp sym_name, sym_val, sym_wide
 
 ; ── Constants ────────────────────────────────────────────
-SYM_SLOTS  = 256
 .ifdef PLATFORM_M65
+SYM_SLOTS  = 512            ; the slot nine bits (_st_idx, 2 bytes)
 ENTRY_SIZE = 8              ; hash, value 0-15, name_ptr, scope, value 16-31
+.else
+SYM_SLOTS  = 256
 .endif
 
 ; Capacity = SYM_SLOTS.  All slots are real entries: the empty marker
@@ -109,6 +111,9 @@ sym_heap_end:                   ; (exclusive)
 sym_stamp:   .res 1             ; in: stamp sym_define writes (asm_src)
 sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
                                 ;   of sym_define: 0 = defined before in this pass
+.ifdef PLATFORM_M65
+st_start_hi: .res 1             ; the starting slot's ninth bit (the wrap test)
+.endif
 
 .segment "CODE"
 
@@ -119,22 +124,27 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
 ;   pass through to RAM, so no banking is required.
 ; ═════════════════════════════════════════════════════════
 .proc sym_clear
+.ifdef PLATFORM_M65
+        lda #<sym_table         ; the whole table, page by page
+        sta _st_ptr
+        lda #>sym_table
+        sta _st_ptr+1
+        ldx #>(SYM_SLOTS * ENTRY_SIZE)
+        lda #0
+        tay
+@clr:   sta (_st_ptr),y
+        iny
+        bne @clr
+        inc _st_ptr+1
+        dex
+        bne @clr
+.else
         lda #0
         tax
-.ifdef PLATFORM_M65
-@clr:   sta sym_table,x
-        sta sym_table+$100,x
-        sta sym_table+$200,x
-        sta sym_table+$300,x
-        sta sym_table+$400,x
-        sta sym_table+$500,x
-        sta sym_table+$600,x
-        sta sym_table+$700,x
-.else
-@clr:   sta sym_nhi,x
-.endif
+@clr:   sta sym_nhi,x           ; a slot is empty by its name's page
         inx
         bne @clr
+.endif
         lda #<sym_heap          ; the heap from its first byte
         sta _st_heap
         lda #>sym_heap
@@ -185,10 +195,16 @@ fold_char_a:
 @hashed:
         lda _st_hash
         sta _st_idx             ; the starting slot
+.ifdef PLATFORM_M65
+        tya                     ; the name's length: its lowest bit is
+        and #1                  ;   the slot's ninth
+        sta _st_idx+1
+        sta st_start_hi
+.endif
         jsr kernal_bank_out
 @probe:
 .ifdef PLATFORM_M65
-        lda #0                  ; _st_ptr = sym_table + slot x 8
+        lda _st_idx+1           ; _st_ptr = sym_table + slot x 8
         sta _st_ptr+1
         lda _st_idx
         asl
@@ -196,7 +212,7 @@ fold_char_a:
         asl
         rol _st_ptr+1
         asl
-        rol _st_ptr+1           ; C=0: bits 7-5 of _st_idx went in
+        rol _st_ptr+1           ; C=0: the slot's bits 8-5 went in
         sta _st_ptr             ; (the table is page-aligned)
         lda _st_ptr+1
         adc #>sym_table
@@ -232,10 +248,22 @@ fold_char_a:
 .endif
         clc
         rts
-@next:  inc _st_idx             ; wraps 255 -> 0 (8-bit ZP)
+@next:  inc _st_idx             ; the next slot, wrapping at the table's end
+.ifdef PLATFORM_M65
+        bne :+
+        lda _st_idx+1
+        eor #1                  ; the ninth bit: 511 -> 0
+        sta _st_idx+1
+:
+.endif
         lda _st_idx
         cmp _st_hash
         bne @probe              ; not back at the start: keep probing
+.ifdef PLATFORM_M65
+        lda _st_idx+1
+        cmp st_start_hi
+        bne @probe
+.endif
         lda #1                  ; full: C=1 (equal), Z=0
         rts
 @empty: sec                     ; Z=1

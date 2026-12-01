@@ -54,7 +54,7 @@
         .export str_tag_stk, str_tag_sys
         .export str_banked
 .else
-        .export str_base, str_code, str_data, str_tag_ext
+        .export str_base, str_code, str_data, str_names, str_tag_ext
 .endif
 
 
@@ -168,6 +168,7 @@ str_screen:     .byte "scr", 0
 str_base:       .byte "base", 0
 str_code:       .byte "code", 0
 str_data:       .byte "data", 0
+str_names:      .byte "names", 0
 str_tag_ext:    .byte "ext", 0
 .endif
 str_bytes_free: .byte " free", 0
