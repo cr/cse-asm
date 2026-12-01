@@ -911,9 +911,17 @@ class TestTransfer(_MemCmd):
 class TestMemCmdErrors(_MemCmd):
 
     def _image(self, cpu):
-        return ([cpu._mem.ram[a] for a in range(0x1FF0, 0x2100)],
-                [cpu._mem.ram[a] for a in range(0x7C00, 0xC000, 7)],    # CSE's code
-                [cpu._mem.ram[a] for a in range(0xE000, 0x10000, 7)])
+        """A sample of CSE, and every byte a case below could wrongly
+        write: $C000-$C00F; $CFF0-$D00F, RAM and the I/O registers;
+        $FFF8-$FFFF and, past the wrap, the port $0000-$0001 (CSE's own
+        cells follow, which a command writes anyway)."""
+        ram, io = cpu._mem.ram, cpu._mem.io
+        return (ram[0x1FF0:0x2100],
+                ram[0x7C00:0xC000:7],                     # CSE's code
+                ram[0xC000:0xC010],
+                ram[0xCFF0:0xD010], io[0x000:0x010],
+                ram[0xE000:0x10000:7], ram[0xFFF8:0x10000],
+                ram[0x0000:0x0002])
 
     @pytest.mark.parametrize("cmd", [
         "f $c000 $c00f 00",            # CSE
@@ -922,6 +930,8 @@ class TestMemCmdErrors(_MemCmd):
     ])
     def test_writes_into_cse_are_refused(self, rsyms, cmd):
         cpu = self.cpu(rsyms)
+        for i in range(16):            # a source a copy would show
+            cpu.memory[0x2000 + i] = 0xA0 + i
         before = self._image(cpu)
         assert self.err(self.run(cpu, rsyms, cmd)) == [";?range"]
         assert self._image(cpu) == before
