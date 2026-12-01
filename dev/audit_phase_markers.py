@@ -15,7 +15,7 @@ triage.  But it makes triage tractable by showing all hits at once
 with file:line context.
 
 Marker classes (per A3):
-  - Phase numbers       :  /Phase\\s+\\d+/i
+  - Phase numbers       :  /Phase\\s+(\\d+|[A-Z]\\d*)/i (the letter uppercase)
   - Move numbers        :  /Move\\s+\\d+/
   - Code-relocation     :  /moved to|moved from|relocated/i
   - Refactor history    :  /previously|was formerly|originally/i
@@ -41,7 +41,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # (class_label, regex_pattern, comment)
 MARKERS = [
     ("Phase number",
-     re.compile(r"\bPhase\s+\d+\b", re.IGNORECASE),
+     re.compile(r"\bPhase\s+(?:\d+|(?-i:[A-Z]\d*))\b", re.IGNORECASE),
      "Phase X — likely-stale marker if X is several behind current"),
     ("Move number",
      re.compile(r"\bMove\s+\d+\b"),
