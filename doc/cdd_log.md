@@ -34,6 +34,76 @@ is per-session, the project's working state recap.
 
 ---
 
+## v1.2 M1 — symbols (2026-12-01)
+
+*The second milestone of v1.2: the symbol table's capacity (A8), its
+C64 layout, and two pieces of the segment design taken with it (W4,
+W5).  Record: [TODO § v1.2 › M1 — the record](TODO.md#m1--the-record-closed-2026-12-01).*
+
+### What worked
+
+- **Measuring before choosing a shape changed the shape.**  A8 had
+  said "(a) first": move the screen save under the monitor and give
+  the window a bigger table.  Counting CSE's own source — one symbol
+  per 5.6 lines, 13.8 B a stored name — showed the heap, not the
+  slots, is the wall (167 names in 2 304 B).  The shape taken moves the
+  heap alone and is smaller than (a): one move, and a heap that
+  matches 512 slots.
+- **Segments made the asserts unnecessary instead of rewritten.**  The
+  page alignments the table and the screen save need came from
+  `.align 256` once they were reservations; the heap bound became a
+  subtraction right for any end.  No `.assert` on a moving symbol
+  remains in the touched files (C10 held without a hunt).
+- **The design document as the test's oracle.**  Choosing names one
+  per starting slot from symtab.md's documented hash made the
+  capacity tests both faster (0.48 s → 0.06 s on the C64) and
+  layout-blind; the m65's 512 fill covers the ninth bit without a test
+  of its own.
+- **A gate caught a test plan that broke the method.**  Step 3 first
+  proposed that the harness write the table's slots — a byte layout in
+  a test.  Writing the analysis down against testing.md's C1 showed
+  it; the correction cost one paragraph, not a test rewrite.
+
+### What didn't
+
+- ***Constants read by tests from platform.inc.***  Three test files
+  parsed `COLD_ZP =`, `UNDO_REC =`, `REPL_SCREEN =` out of the include,
+  and the Step-2 grep looked for the addresses, not the names: they
+  surfaced only as collection errors.  The old-fact grep (Step 5) is
+  defined for the corpus; the same grep over `tests/` for a *name*
+  whose definition moves belongs in Step 2's handoff audit.
+- ***Tests that hard-code a list's length.***  Two `i`-map tests sliced
+  rows by fixed indices, so adding a row broke them twice over.
+- ***A harness weaker than the machine.***  The m65 bundles ran with
+  banks 2–3 write-protected, which the real loader lifts: harmless until
+  the first datum lived there.  The bundle was modelling the
+  Hypervisor's state, not CSE's.
+- ***Estimates.***  The C64's −58 came out −88, the m65's +66 came out
+  +6: each item was estimated alone, and the shared body (one probe
+  with `ST_LDA` / `ST_STA` for both layouts) paid for the m65's growth.
+
+### Suggested amendments
+
+- **C14. Step 2's handoff audit greps `tests/` and `dev/` for every
+  symbol whose definition moves**, by name as well as by value.
+  Home: README § The CDD Method, Step 2.  Motivating evidence:
+  test_kernel_transition.py's `COLD_ZP` parse.  **Tier C.**
+- **C15. A test of a list asserts the list, not its indices.**
+  testing.md § What earns a test, C4 (brittle): slices by a length
+  derived from the expectation.  Motivating evidence: the two `i`-map
+  tests.  **Tier B.**
+
+### Closing summary
+
+M1 confirmed that a short measurement is the cheapest design review:
+the shape A8 had pre-chosen was not the one the numbers wanted.  The
+C64 gained a page and a probe three times faster, the m65 512 symbols
+with room for their names, and the segment classes KBSS and IOBSS
+exist on both platforms — the C128's build will add places, not
+classes.  M2 inherits a C64 with 3 645 B of reserve above `$8000`, the
+two C64 capacity levers to weigh at A1's landing, and a suite at 58 s
+of 60.
+
 ## v1.2 M0 — room and shape (2026-12-01)
 
 *The first milestone of v1.2: the C64 size round, the queue v1.1

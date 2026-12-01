@@ -2318,9 +2318,9 @@ round.
 **The C64's bound (operator, 2026-11-30).**  The hard limit is not
 the block budget but the line at `$8000`
 ([memory_design.md § Design Principles](memory_design.md#design-principles), 1):
-the runtime start is `$8D00` today, so the resident code has 13 pages
-and the slack — 3 438 B on the 6510 build — before CSE would reach
-below it, and that reserve is paid from consciously.  The C64 is a
+the runtime start is `$8E00` since M1, so the resident code has 14
+pages and the slack — 3 645 B on the 6510 build — before CSE would
+reach below it, and that reserve is paid from consciously.  The C64 is a
 small machine that gains from a sensibly reduced feature set: **not
 every v1.2 feature lands there**, and each is weighed for the C64 by
 its cost against its use before its cycle opens.  The size round
@@ -2337,7 +2337,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | Milestone | Items | Why here |
 |---|---|---|---|
 | **M0** ✓ | Room and shape — **closed 2026-12-01** ([the record](#m0--the-record-closed-2026-12-01)) | the C64 size round; the queue v1.1 shipped over (§ Before the features) | the code the later milestones open is reviewed and reshaped first |
-| **M1** | Symbols — **at its gate** ([the delta](#m1--symbols-the-delta-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
+| **M1** ✓ | Symbols — **closed 2026-12-01** ([the record](#m1--the-record-closed-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
 | **M2** | Files, core | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
@@ -2392,13 +2392,14 @@ takes the planned mark off the passage it implements.
   **−68 B on m65** (estimated −48), 0 on the C64.  zp.md's three
   stale notes corrected.  On c128 the row is what lets an access to
   CSE's own bank expand natively.
-- [ ] **W4 (M1). `KBSS` and `IOBSS` become segments.**  A8 moves the
+- [x] **W4 (M1). `KBSS` and `IOBSS` become segments.**  A8 moves the
   symbol table and the heap on m65 and re-lays them on the C64; with
   the homes as segments the linker bounds them and the next such
-  move is a config edit.
-- [ ] **W5 (M1). The m65's bulk buffers under the monitor ROM are the
+  move is a config edit.  **Done 2026-12-01** (M1's S1, 15b0960).
+- [x] **W5 (M1). The m65's bulk buffers under the monitor ROM are the
   far-state class.**  A8(a) is this move already; it is specified as
-  `IOBSS` / `FDATA` at `3.0000`, not as a one-off.
+  `IOBSS` / `FDATA` at `3.0000`, not as a one-off.  **Done 2026-12-01**
+  as `IOBSS` at `3.0100`, its tenant the name heap (M1's S4, 77cc68b).
 - [ ] **W6 (M2). One file-stream layer in disk.s.**  A1, A3 and A5
   each open, read or write a file: they share one set of stream
   primitives, which alone hold the `KCALL` sites, set the disk bank
@@ -2979,6 +2980,60 @@ list; no export is added for a test.
 configs' two segments.  Automation is practical for everything but
 the hardware walk.
 
+### M1 — the record (closed 2026-12-01)
+
+**M1 is closed.**  On `dev`, 817c809 (the docs and the analyses),
+then S1–S5 and the Tier X case (15b0960 … 0540e6f), and the Step-5
+and record commits; each clean-built in a scratch worktree (verify.sh:
+all OK), the suite **1 598 in ~58 s**, Tier X **43 in 19 s**, the
+audits clean, the size baseline re-recorded.
+
+| Item | 6510 | 6502 | m65 | estimate |
+|---|---|---|---|---|
+| S1 (W4): KBSS, IOBSS as segments; the heap bound by subtraction | −4 | −4 | −4 | 0 / −4 |
+| S2: the C64's six arrays; three procs inlined; `fold_char` once | −88 | −88 | −31 | −58 / −58 / 0 |
+| S3: the floors `$8D00` → `$8E00` | 0 | 0 | 0 | |
+| S4 (W5): the m65's heap under the monitor ROM, `FAR_CMP` | 0 | 0 | +10 | +25 |
+| S5 (A8): 512 slots on the m65; the map's `names` row | 0 | 0 | +31 | +45 |
+| **M1** | **−92** | **−92** | **+6** | −62 / −62 / +66 |
+
+Builds **20 083 / 19 816 / 29 485 B**; budgets unchanged **79 / 78 /
+116** blocks (141 / 152 / 211 B under; the 6510 is 115 B above 78
+blocks, the 6502 104 above 77).  The C64's runtime starts at **`$8E00`**
+on both builds: the workspace is `$0800–$8DFF`, 34 304 B, 256 more;
+61 B (6510) and 47 B (6502) free below `$D000`.  Cycles: a C64 probe
+step over an occupied slot of another hash ≈ 108 → ≈ 34 (counted
+from the code); the m65's ≈ +4 for the ninth bit.  Stack: unchanged.
+No miss reached the Scope Creep bound; the C64 beat its estimate by
+30 B, 11 of them the duplicate fold found on the way.
+
+*What the user gets:* the C64 a page more workspace and a symbol probe
+three times faster; the m65 512 symbols and 7 936 B of names (was 256
+and 2 304 — about 167 names of the length CSE's own source uses), the
+`names` row in `i`, and the README's note that BASIC 65's `MONITOR` is
+gone until `Q`.
+
+*Found on the way, fixed:* expr.s's `fold_char_a` was symtab.s's
+`fold_char` again (one copy now, in symtab.s); memory_design.md's
+KCODE figures had missed M0's +12 B; three tests read platform.inc's
+constants or hard-coded the `i` map's row count; the m65 bundles ran
+with banks 2–3 write-protected, which the real loader lifts.
+
+*Deviations from the Step-3 analysis:* T8 thinned further than
+planned — the m65 heap test fills nothing (C3: the bound is one source,
+pinned on the C64; 0.96 s → 0.12 s); T11 lives in test_m65memory.py
+(the guard is a per-page flag of the memory's page table, one index a
+step, not a flat translation); `FAR_CMP` / `M45_FAR_CMP` were added for
+the far name compare (platform_layer.md); the production configs
+`define` KBSS and IOBSS as well — repl.s's `names` row reads
+`__IOBSS_RUN__` / `__IOBSS_SIZE__`, a product consumer; the tests read
+the modules' labels (`sym_heap`, `COLD_ZP`, `REPL_SCREEN`).
+
+*Open:* the hardware walk for the heap under the monitor (Tier X
+covers the real ROM in xmega65); the README screenshots that show the
+C64's map (`img/splash.png`, `img/info.png`: `0800-8cff`) and the m65's
+(`img/m65-info.png`: no `names` row) — retake with shoot.py.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -3063,7 +3118,11 @@ without an object format.
   debugger's `+2` skip expects, in one directive.  Small; lands in
   whatever room A1–A6 leave.
 
-- [ ] **A8. Symbol table capacity — the prerequisite for A1 and A2.**
+- [x] **A8. Symbol table capacity — the prerequisite for A1 and A2.**
+  **Done on the m65, 2026-12-01** ([M1's record](#m1--the-record-closed-2026-12-01)):
+  512 slots, 7 936 B of names under the monitor ROM — shape (c), not
+  (a) or (b) below, after the measurement.  The C64 stays at 256 exact
+  names (the operator); its two levers are under § Ideas › Features.
   256 slots is the wall ([symtab.md](modules/symtab.md) § Caveats).
   m65: the table and heap sit at `3.9F00–3.AFFF` in the data window;
   512 or 1024 slots (4 K / 8 K of 8-byte entries) and a heap to match
@@ -4584,6 +4643,11 @@ shape; *project-specific* items belong to CSE alone.
   Lands in README § CDD Code Review (or testing.md § The TDD Method,
   Principle 7's neighbour).
 
+- [ ] **C15 — a test of a list asserts the list, not its indices**
+  (v1.2's M1, 2026-12-01; [CDD Log](cdd_log.md)): testing.md § What
+  earns a test, C4 (brittle) — slices by a length derived from the
+  expectation.  Evidence: two `i`-map tests broke on one added row.
+
 ### Tier C — project-specific
 
 - [ ] **C10 — an `.assert` holds by construction, not by the link's
@@ -4615,6 +4679,12 @@ shape; *project-specific* items belong to CSE alone.
   that owned repl.s; `info_line` and `free_line` live in log.s, which
   no round owned.  The cdd-code-review skill's brief template gains
   the step.
+- [ ] **C14 — Step 2's handoff audit greps `tests/` and `dev/` for
+  every symbol whose definition moves, by name as well as by value**
+  (v1.2's M1, 2026-12-01; [CDD Log](cdd_log.md)): README § The CDD
+  Method, Step 2.  Evidence: three test files parsed `COLD_ZP`,
+  `UNDO_REC` and `REPL_SCREEN` out of platform.inc; the Step-2 grep
+  looked for the addresses and they surfaced as collection errors.
 
 - [ ] **Review agents run on Opus** (`model: "opus"`; the border
   re-review, 2026-11-28, A2): the briefs' interrupt-handler vocabulary
@@ -5242,6 +5312,20 @@ CSE would be a ready test case.
   help, repeat last command, toggle hex/dec, disassemble at PC.
 
 ### Features
+
+- **The C64's symbol capacity — two levers** (M1, 2026-12-01; weigh at
+  A1's C64 landing, M2's Step 1).  The C64 holds 256 exact names and
+  2 304 B of them under the KERNAL (about 167 names of CSE's own
+  average length).  (1) *A table without names*: a 32-bit hash in
+  place of the name pointer, 7 B a slot, 512 slots in 3 584 B, no heap;
+  nothing reads a name back today.  Its price is exactness: a false
+  `dup sym` in about 1 of 33 000 full tables, a mistyped name resolving
+  to another symbol in about 1 of 8 000 000 reads, and a 32-bit hash a
+  character.  (2) *Names without their scope's prefix*: a local stored
+  as its scope's slot and its own name, 8.0 B a name in place of 13.8;
+  the heap then matches the slots.  It costs a field, a hash seeded by
+  the scope, and the qualified reference as two lookups: about
+  +60–80 B resident.
 
 - [ ] **Programs in the unused part of the source bank (m65)**
   (operator, 2026-11-29, the m65 guard review): `2.4000–2.BFFF` holds
