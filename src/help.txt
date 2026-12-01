@@ -4,9 +4,9 @@ m bb [bb ..]      edit bytes at @
 h a e bb/"t" ..   hunt: m rows
 f a e bb/"t" ..   fill
 T a e dest        copy
-. insn            assemble at @
+. [insn]          (dis)assemble at @
 . bb [bb ..]      poke bytes at @
-d                 disassemble a block
+d [addr]          disassemble a block
 a                 assemble the source
 j [addr]          run at addr, or @
 g                 run at main, or @

@@ -10,7 +10,7 @@
         .export theme_border, theme_bg, theme_fg
         .export theme_init
 .ifdef PLATFORM_M65
-        .export hl_user, theme_defaults
+        .export theme_defaults
 .endif
         .export vic_reset
         .export kernal_screen_reset
