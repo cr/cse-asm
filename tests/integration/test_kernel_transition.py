@@ -30,6 +30,8 @@ DBG_RTS  = 1    # alive-but-terminal: landed at RTS/RTI or clean exit
 DBG_BRK  = 2    # resumable: non-return break
 DBG_NMI  = 3    # resumable: NMI
 
+IU_TRANSIT = 0x40   # in_userland in a transition (main.md § NMI dispatch)
+
 
 # ── Fixtures and helpers ─────────────────────────────────────────
 
@@ -389,8 +391,12 @@ def test_an_irq_during_a_resume_waits_for_the_program(session):
     s.start("c")
     e.run_until(e.sym("zp_exchange"), max_cycles=300_000)
     lo, hi = e.sym("_rtu_body"), e.sym("brk_stub")
-    while not lo <= e._cpu.pc < hi:                     # the swap done, back in _rtu_body
+    for _ in range(1_000):                              # the swap done, back in _rtu_body
+        if lo <= e._cpu.pc < hi:
+            break
         e.run_steps(1)
+    else:
+        pytest.fail(f"not back in _rtu_body after 1000 steps (pc=${e._cpu.pc:04X})")
     e.schedule_irq(0)
     hits = e.run_steps(3000, watch=[e.sym("cse_recover")])
     assert hits == [], "the IRQ's breakpoint was taken for a kernel fault"
@@ -414,6 +420,7 @@ class TestNmiDuringATransition:
     # differs from CSE's in every cell, so a half swap shows
     PROG = (0xA2, 0x7D, 0x8A, 0x95, 0x02, 0xCA, 0x10, 0xFA, 0x00, 0x42, 0x60)
     BRK, NEXT = 0x3008, 0x300A
+    USER_ZP = bytes(range(0x7E))                    # $02-$7F as PROG leaves them
 
     def _state(self, e):
         buf = e.sym("userland_zp_buf")
@@ -421,17 +428,35 @@ class TestNmiDuringATransition:
                 bytes(e.memory[buf + i] for i in range(0x80)),
                 e.memory[e.sym("dbg_reason")], e.read_word(e.sym("brk_pc")))
 
-    def _steps(self, e, end):
-        c, pcs = copy.deepcopy(e), []
+    CAP = 5_000                 # steps: the longest sweep runs ~1 850
+
+    def _trace(self, e, end):
+        """The reference run from `e` to `end`: the PC and in_userland
+        before each step, and the machine at `end`.  Capped: a run that
+        misses `end` fails the test instead of hanging it."""
+        c, pcs, iu = copy.deepcopy(e), [], []
+        a = c.sym("in_userland")
         while c._cpu.pc != end:
+            if len(pcs) == self.CAP:
+                pytest.fail(f"the reference run missed ${end:04X} in "
+                            f"{self.CAP} steps (pc=${c._cpu.pc:04X})")
             pcs.append(c._cpu.pc)
+            iu.append(c.memory[a])
             c.run_steps(1)
+        return pcs, iu, c
+
+    def _steps(self, e, end):
+        """The steps to sample (an NMI at step k is taken before the
+        reference's step k): each instruction's first and last visit,
+        both sides of each change of in_userland, every 16th step."""
+        pcs, iu, c = self._trace(e, end)
         first, last = {}, {}
         for k, pc in enumerate(pcs):
             first.setdefault(pc, k)
             last[pc] = k
-        return sorted(set(first.values()) | set(last.values())
-                      | set(range(0, len(pcs), 16))), c
+        sides = {j for k in range(1, len(iu)) if iu[k] != iu[k - 1] for j in (k - 1, k)}
+        return (sorted(set(first.values()) | set(last.values()) | sides
+                       | set(range(0, len(pcs), 16))), pcs, iu, c)
 
     def _nmi(self, e, k):
         c = copy.deepcopy(e)
@@ -454,14 +479,14 @@ class TestNmiDuringATransition:
                 return
         raise AssertionError(f"dbg_reason {s.v('dbg_reason')} after c")
 
-    def _check_breaks(self, s, broke, want):
-        """The runs whose NMI was not ignored: each captured the user's
-        whole zero page and kept the session; the first and the last of
-        them (straight-line code between: one mechanism) resume to
-        `; rts`."""
+    def _check_breaks(self, s, broke):
+        """The runs whose NMI was not ignored: each holds the user's
+        whole zero page (PROG's, $02-$7F) in userland_zp_buf and kept
+        the session; the first and the last of them (straight-line code
+        between: one mechanism) resume to `; rts`."""
         for i, c in enumerate(broke):
             assert c.memory[c.sym("dbg_reason")] in (DBG_BRK, DBG_NMI)
-            assert self._state(c)[1][0x80:] == want[1][0x80:]
+            assert self._state(c)[1][2:] == self.USER_ZP
             if i in (0, len(broke) - 1):
                 self._resume_to_rts(copy.copy(s), c)
 
@@ -473,19 +498,25 @@ class TestNmiDuringATransition:
         e.run_until(self.BRK, max_cycles=200_000)
 
     def test_on_the_break_path(self, session):
+        """The NMI breaks exactly at the steps before the reference run
+        first holds in_userland = $40 (the program's BRK and the
+        KERNAL's entry up to cse_brk_handler's `sta`); after it, ignored."""
         s, e = session, session.e
         self._broke(s)
         end = e.sym("handler_finalize")
-        ks, ref = self._steps(e, end)
+        ks, _, iu, ref = self._steps(e, end)
         want = self._state(ref)
         assert want[2] == DBG_BRK
-        broke = []
+        start = iu.index(IU_TRANSIT)
+        broke, at = [], []
         for k in ks:
             c = self._nmi(e, k)
             c.run_until(end, max_cycles=20_000)
             if self._state(c) != want:
                 broke.append(c)
-        self._check_breaks(s, broke, want)
+                at.append(k)
+        assert at == [k for k in ks if k < start], f"broke at {at}, $40 from step {start}"
+        self._check_breaks(s, broke)
 
     def test_on_the_breaks_tail(self, session):
         """main.md § BRK dispatch: the transition ends at handler_finalize's
@@ -500,7 +531,7 @@ class TestNmiDuringATransition:
         s.type("b $3001")
         s.start("j $3000")
         e.run_until(e.sym("handler_finalize"), max_cycles=200_000)
-        ks, _ = self._steps(e, e.sym("main_loop_top"))
+        ks, _, _, _ = self._steps(e, e.sym("main_loop_top"))
         last = ks[-1]
         for k in sorted(set(range(1, 25)) | set(range(1, last, 12)) | set(range(last - 24, last + 1))):
             c = self._nmi(e, k)                         # unpatch_all whole, the rest strided
@@ -516,23 +547,31 @@ class TestNmiDuringATransition:
         assert s.v("dbg_reason") == DBG_RTS and c.memory[0x3001] == 0xEA
 
     def test_on_the_resume_path(self, session):
+        """The NMI breaks exactly at the steps before the reference run
+        first holds in_userland = $40 (refreshing the prompt, the
+        session kept) and at the transition's last instruction, the
+        `rti` (a break there resumes through it); between, ignored."""
         s, e = session, session.e
         self._broke(s)
         s.idle()
         s.start("c")
         e.run_until(e.sym("run_user"), max_cycles=200_000)
-        ks, ref = self._steps(e, self.NEXT)
+        ks, pcs, iu, ref = self._steps(e, self.NEXT)
         want = self._state(ref)
-        broke = []
+        start = iu.index(IU_TRANSIT)
+        broke, at = [], []
         for k in ks:
             c = self._nmi(e, k)
             try:
                 c.run_until(self.NEXT, max_cycles=5_000)
             except TimeoutError:
                 broke.append(c)
+                at.append(k)
                 continue
             assert self._state(c) == want, f"NMI at step {k}"
-        self._check_breaks(s, broke, want)
+        assert at == [k for k in ks if k < start] + [len(pcs) - 1], \
+            f"broke at {at}, $40 from step {start} to {len(pcs) - 2}"
+        self._check_breaks(s, broke)
 
 
 class TestDecimalFlag:
@@ -819,8 +858,12 @@ class TestContinueCommand:
             e.memory[0x3000 + i] = b
         e.memory[0x3100] = 0
         s.start("j $3000")
-        while e.memory[0x3100] < 0x10:
+        for _ in range(100):
+            if e.memory[0x3100] >= 0x10:
+                break
             e.run_steps(200)
+        else:
+            pytest.fail(f"the program's count is ${e.memory[0x3100]:02X} after 20 000 steps")
         e.press_stop()                      # RUN/STOP+RESTORE
         e.press_restore()
         e.run_steps(200)
