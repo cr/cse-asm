@@ -39,9 +39,9 @@ is per-session, the project's working state recap.
 *The first milestone of v1.2: the C64 size round, the queue v1.1
 shipped over, and three pieces of the C128 and cartridge architecture
 taken early (the m65's `BORDER` and `FDATA` segments, the KERNAL-free
-check, the far pointers' homes).  A mid-milestone entry: the tests
-and docs of the queue are still open.  Record:
-[TODO § v1.2 › M0 — the record](TODO.md#m0--the-record-2026-12-01-the-queues-tests-and-docs-still-open).*
+check, the far pointers' homes).  Written before the queue's tests
+and docs; their part is the addendum at its end.  Record:
+[TODO § v1.2 › M0 — the record](TODO.md#m0--the-record-closed-2026-12-01).*
 
 ### What worked
 
@@ -129,6 +129,24 @@ safe: an assert on where the link puts a byte.  M1 inherits a C64
 three bytes short of a page, a cold area with 466 B, the symbol
 table's new layout as its first item, and a suite two seconds under
 its budget.
+
+**Addendum — the queue's tail (2026-12-01).**  *Worked:* a mutation
+per test.  Each "test that cannot fail" was repaired only after a
+change to the product had been shown to pass the old test and fail
+the new one; the same demand refuted three of the list's claims (the
+old test caught the mutation) and found a check that compared two
+empty slices.  A doc pass that had to read the source for every
+sentence corrected two of the list's own premises.  *Didn't:* the
+three agents' worktrees were cut from `main`, which had diverged from
+`dev` that night (the 1.1.1 release), so the brief's fast-forward was
+impossible, all three stopped at once, and their unchanged worktrees
+were removed before they could be redirected — a round trip.  The
+brief template's first step assumes the integration branch descends
+from the default branch.  **C13. A round's brief creates its branch
+at the base** (`git switch -c <name> <base>`), instead of
+fast-forwarding the worktree's own: it works whether or not the
+default branch is an ancestor.  Home: the cdd-code-review skill's
+brief template.  **Tier C.**
 
 ## v1.1 release (2026-11-29)
 

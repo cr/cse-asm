@@ -2336,7 +2336,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 
 | | Milestone | Items | Why here |
 |---|---|---|---|
-| **M0** | Room and shape | the C64 size round; the queue v1.1 shipped over (§ Before the features) | the code the later milestones open is reviewed and reshaped first |
+| **M0** ✓ | Room and shape — **closed 2026-12-01** ([the record](#m0--the-record-closed-2026-12-01)) | the C64 size round; the queue v1.1 shipped over (§ Before the features) | the code the later milestones open is reviewed and reshaped first |
 | **M1** | Symbols | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
 | **M2** | Files, core | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
@@ -2577,11 +2577,11 @@ check; Q2 and Q5 beside them, since they touch no `src/`.  Gates as
 the Method has them: this delta's Go; each track-B cycle's Step 2 and
 Step 3; the round's landing and its verification; the record.
 
-### M0 — the record (2026-12-01; the queue's tests and docs still open)
+### M0 — the record (closed 2026-12-01)
 
-Tracks B and C are done, and of track A Q1, Q3 and Q4; Q2 (the tests
-that cannot fail) and Q5 (the doc leftovers) remain, and with them
-M0's close.  On `dev`, a552a3d..427a32a for the round (sixteen
+**M0 is closed.**  Tracks B and C, and of track A Q1, Q3 and Q4 first;
+Q2 (the tests that cannot fail) and Q5 (the doc leftovers) last
+(below, *The queue's tail*).  On `dev`, a552a3d..427a32a for the round (sixteen
 commits and the budget's) after 6b85c4c, 743e235 and a552a3d for the
 shape; each landed commit clean-built in a scratch worktree
 (verify.sh: fifteen OK, one known failure, below), the suite 1 580
@@ -2660,6 +2660,45 @@ shape; each landed commit clean-built in a scratch worktree
   second session committed to `dev` in this checkout while the shape
   cycles ran (three commits, since on `bugfix/crt-emulation-dup-sym`);
   the builds were re-measured from scratch after the clean-up.
+
+- **The queue's tail (2026-12-01, a77cfe9..4c9b933).**  Three
+  worktree agents on Opus; suite 1 580 (58.5 s), Tier X 41, the audits
+  clean, no size changed but the m65's help text (+5 B: 29 432, 8 B
+  under its 115 blocks).
+  - *Q2, the tests that cannot fail* — nine repaired, each shown to
+    pass under a mutation of the product before and to fail under it
+    after, none slower: the C64 NMI sweeps (where a run breaks, the
+    captured zero page — the old check compared two empty slices —,
+    capped loops), `test_on_the_breaks_tail` (every step of
+    `unpatch_all`, its order by re-entry), the BORDER-segment check
+    (`_rtu_body` with it), the bundle-staleness test (a real stamp),
+    `TestMemCmdErrors`' image; on m65 the program's NMI handler
+    (counted), the STOP cooldown (the held STOP swallowed, the next
+    taken), two SYSFLAGS tests (the dirtying write read back), the
+    three NMI sweeps (the hold's steps; the transition sweep had broken
+    only through the known SCANSTOPKEY limit under port `$34`, and
+    presses STOP now).  **Three claims of the list were wrong**, shown
+    by a mutation the old test caught: the `;!map` test's `m 8000`,
+    and `test_a_programs_sysflags_survive_a_break`.  No product bug
+    surfaced.  Still filed under § Pre-release › Test gaps: the relayed
+    list, the two probes, the re-review's gaps, M65Emu's jiffy clock,
+    and the unread files (§ Planned › Tests and harness).
+  - *Q5, the doc leftovers* — both lists: ~65 links, the module docs
+    in their template's order, the glossary's orphans and the second
+    glossary folded, `in_userland`'s values and `LINE_MAX` stated once,
+    the missing clauses written from the source (the overflow
+    indicator's colour, C=+X on an empty buffer, editor.md's internal
+    routines, cse_io.md's m65 clobbers), `vic_reset`'s order in one
+    place, the phase-marker audit's letter phases; the help popup's
+    `d [addr]` and `. [insn]` lines; `hl_user`'s export gone.  Found
+    false on the way and corrected: the `$0E`'s reason (docs and
+    screen.s's comment), cse_io.md's `CUR_ROW`.
+  - *Left with the operator:* the TAB key's help line (a 32-byte row
+    crosses the m65's block); hilite.md's rule against the code for a
+    prefixed one-cell word (`#i`: the doc says the rest, the code
+    colours a symbol); C=+X on an empty buffer, which is not refused —
+    one CR into the clipboard, `ed_dirty` set — and which no test pins
+    (§ Bugs › Both platforms).
 
 ### The assembler (the focus)
 
@@ -2911,7 +2950,7 @@ The m65's 4 K take these without a size round.
 ### Before the features
 
 - [x] **A C64 size round** — **done 2026-12-01** ([§ M0 — the
-  record](#m0--the-record-2026-12-01-the-queues-tests-and-docs-still-open):
+  record](#m0--the-record-closed-2026-12-01):
   −80 / −72 / −174 B; the symbol table's layout goes with M1, the ZP
   compaction stays filed).  The original entry: (§ Planned › Size optimization): the
   symbol table's struct-of-arrays layout (≈ −50 B, a 5× faster
@@ -2920,7 +2959,9 @@ The m65's 4 K take these without a size round.
   the ZP compaction (§ Planned › Architecture).  Run as a Code Review
   round ([cdd-code-review](README.md#cdd-log)); without it the C64
   takes none of § The assembler.
-- [ ] **The queue v1.1 shipped over** (§ Pre-release): tests-as-corpus
+- [x] **The queue v1.1 shipped over** — **done 2026-12-01** with M0
+  (§ M0 — the record, *The queue's tail*); what stays filed is named
+  there.  The original entry: (§ Pre-release): tests-as-corpus
   and the two probes, `io_puthex2` past the last column, the refused
   undo of a last-lines cut, the ca65 warning in debugger.s, the doc
   leftovers.
@@ -3450,7 +3491,12 @@ CDD Log, *v1.1 release*).
   key keeps the mark); the suite's one seed never reaches it.  With
   the model fixed, seeds 0–39 pass.
 
-- [ ] **Tests-as-corpus (S2 of the Maintenance pass, 2026-11-28):**
+- [ ] **Tests-as-corpus — what is left** (M0 repaired the tests that
+  cannot fail, 2026-12-01: § v1.2 › M0 — the record; two of the
+  claims below, the `;!map` test's `m 8000` and the first SYSFLAGS
+  test, were wrong): the relayed list at the end of this entry, and
+  the unread files (§ Planned › Tests and harness).  The original
+  entry: (S2 of the Maintenance pass, 2026-11-28):
   `test_on_the_breaks_tail` samples unpatch_all's steps 25–83 strided
   and 74–82 not at all, and cannot tell the byte-before-flag order from
   the other (an ignored NMI returns into unpatch_all either way) —
@@ -3544,7 +3590,10 @@ CDD Log, *v1.1 release*).
   opcode's `bne :+`), so the C64 builds print `No reference to unnamed
   label`.  A `:` inside the m65 block silences it at 0 B.
 
-- [ ] **The 2026-11-29 Maintenance pass's leftovers:** src/help.txt's
+- [x] **The 2026-11-29 Maintenance pass's leftovers** — **done
+  2026-12-01** (M0's Q5), but the TAB key's help line, hilite.md's
+  prefixed one-cell word and § Bugs' preface, which are the
+  operator's.  The original entry: src/help.txt's
   `d` line without `[addr]` (help.txt is the PRG's text: a cycle with
   its size), the bare `.` and the TAB key not in the help;
   template conformance (repl.md's intro before Owned files,
@@ -3560,7 +3609,8 @@ CDD Log, *v1.1 release*).
   exported without an importer; § Bugs' preface ("fixed bugs are under
   § Records") against the struck entries kept here.
 
-- [ ] **The Maintenance pass's leftover doc work (2026-11-28):** about
+- [x] **The Maintenance pass's leftover doc work (2026-11-28)** —
+  **done 2026-12-01** (M0's Q5).  The original entry: about
   sixty `file.md § Section` references in prose without a link (their
   sections exist; mechanical); first-mention links for the CSE map, the
   user map, the resident stub and the bank state in
@@ -3902,6 +3952,15 @@ marked.
   fixed).
 
 ### Both platforms
+
+- [ ] **C=+X on an empty buffer is not refused** (M0's doc pass,
+  2026-12-01; read from `ed_clip_key`'s `@cut`, `_sel_bytes`,
+  `_to_line` and `gb_delete`; editor.md states it since).  The
+  clipboard becomes one CR, the text stays empty, `ed_dirty` is set
+  (`gb_delete` sets it for 0 bytes too) and `ed_undo` becomes 3.  No
+  test pins it, and the editor's sequence model never cuts an empty
+  buffer.  Decide: refuse it (nothing to cut — the save gate then
+  stays quiet), or keep it and pin it.
 
 - [x] ~~**CSE calls the KERNAL through the program's vectors:** only
   `$0314–$0319` (m65) / none (c64) are swapped, and `CHROUT`
@@ -4261,6 +4320,12 @@ shape; *project-specific* items belong to CSE alone.
   the other's uncommitted work with it).  Evidence: three commits
   landed on `dev` under a running cycle; the baseline moved by 27 B
   between two builds and took a clean rebuild to explain.
+- [ ] **C13 — a round's brief creates its branch at the base**
+  (v1.2's M0, 2026-12-01; [CDD Log](cdd_log.md), the addendum):
+  `git switch -c <name> <base>` as the brief's first step instead of
+  a fast-forward of the worktree's own branch, which fails as soon as
+  the default branch is no ancestor of the integration branch (three
+  agents stopped at once; their unchanged worktrees were removed).
 - [ ] **C12 — a round's brief takes each item's file from `grep`, not
   from the survey's prose** (v1.2's M0): S14 was briefed to the round
   that owned repl.s; `info_line` and `free_line` live in log.s, which

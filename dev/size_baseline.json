@@ -1,6 +1,6 @@
 {
  "recorded": "2026-12-01",
- "commit": "427a32a",
+ "commit": "4c9b933",
  "builds": {
   "c64-6510": {
    "prg": 20134,
@@ -66,7 +66,7 @@
    }
   },
   "m65-45gs02": {
-   "prg": 29427,
+   "prg": 29432,
    "modules": {
     "addr_mode": 496,
     "asm_err": 22,
@@ -82,7 +82,7 @@
     "expr": 1465,
     "gap_buffer": 972,
     "help": 477,
-    "help_text": 2157,
+    "help_text": 2162,
     "hilite": 275,
     "kc_thunks": 188,
     "loader": 234,
