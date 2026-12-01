@@ -43,7 +43,7 @@
         .import asm_error, asm_cpu_error   ; asm_err.s
         .import asm_expr_error, last_err, expr_fwd           ; asm_err.s, expr.s
         .export reg_a, reg_x, reg_y, reg_sp, reg_p
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         .export reg_z, reg_b
 .endif
 
@@ -93,7 +93,7 @@ SINK_SIZE  = 4                  ; a 5-byte instruction may overrun by 4
 SINK_SIZE  = 3
 .endif
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_CELLS_IN_BSS
         .import _asm_saved_sp           ; m65: zp.s's BSS
 .else
         .importzp _asm_saved_sp
@@ -109,7 +109,7 @@ reg_x:         .res 1          ; saved X
 reg_y:         .res 1          ; saved Y
 reg_sp:        .res 1          ; saved SP
 reg_p:         .res 1          ; saved P (status flags)
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
 reg_z:         .res 1          ; saved Z  } the KERNAL's frame carries them on
 reg_b:         .res 1          ; saved B  } m65; reg_a + 5 / + 6 for `r` (repl.s)
 .endif

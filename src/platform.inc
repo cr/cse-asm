@@ -5,17 +5,53 @@
 ; memory home, a size, a banking value — is a constant or a macro here,
 ; selected by the build's one platform define (PLATFORM_C64,
 ; PLATFORM_M65), or code inside a `.ifdef PLATFORM_*` block in the
-; module that hosts a seam.  The contract of every name is
-; doc/platform_layer.md § Seam contracts; each c64 expansion is the
-; instruction sequence the C64 code has at that site.
+; module that hosts a seam: a trait (below) where the reason is shared,
+; the platform define where the code is the machine itself.  The
+; contract of every name is doc/platform_layer.md § Seam contracts;
+; each c64 expansion is the instruction sequence the C64 code has at
+; that site.
 
 .ifndef PLATFORM_INC
 PLATFORM_INC = 1
 
-.ifndef PLATFORM_C64
-  .ifndef PLATFORM_M65
+.if .not (.defined(PLATFORM_C64) .or .defined(PLATFORM_M65))
     .error "platform.inc: no platform define (PLATFORM_C64 or PLATFORM_M65)"
-  .endif
+.endif
+
+; ── Traits (platform_layer.md § Traits) ──────────────────────────────
+; One symbol per reason a body differs; a site tests the trait, never
+; "the other platform".  The only place the platforms stand side by side.
+.ifdef PLATFORM_C64
+PLATFORM_KERNAL_BANKED  = 1     ; the KERNAL lies under CSE's code ($01)
+PLATFORM_ZP_SWAP        = 1     ; the user's zero page swapped byte by byte
+PLATFORM_KERNAL_CURSOR  = 1     ; the terminal's state is the KERNAL's
+PLATFORM_KEY_CELLS      = 1     ; key count, STOP cell, STOP's matrix bit read directly
+PLATFORM_BORDER         = 1     ; code run under the program's configuration in BORDER
+PLATFORM_IRQ_LIVE       = 1     ; the program's IRQ vector live across a resume
+.endif
+.ifdef PLATFORM_M65
+PLATFORM_BASE_PAGE      = 1     ; CSE's cells on a page of its own (B)
+PLATFORM_CELLS_IN_BSS   = 1     ; cells the zero page has no room for, in BSS
+PLATFORM_GEOMETRY       = 1     ; the screen's geometry is run-time state
+PLATFORM_KERNAL_CHARSET = 1     ; the character set and its lock through BSOUT
+PLATFORM_FAR            = 1     ; far pointers wider than two bytes
+PLATFORM_SRC_FAR        = 1     ; the source in another bank than CSE's data
+PLATFORM_APART          = 1     ; CSE and the source outside the program's RAM
+PLATFORM_BANKS          = 1     ; the user names banks (b.aaaa, SETBNK)
+PLATFORM_BANK_STATE     = 1     ; the program's machine captured as bank state
+PLATFORM_WIDE           = 1     ; 32-bit values, flat addresses, the lens
+PLATFORM_KCALL_THUNK    = 1     ; a KERNAL call through a kc_<entry> thunk
+PLATFORM_SYM_512        = 1     ; 512 symbol slots by pointer, the heap far
+PLATFORM_DIR_BUFFER     = 1     ; the directory loaded into a far buffer
+PLATFORM_FAST_CPU       = 1     ; 40 MHz (timing loops)
+PLATFORM_TAB_KEY        = 1     ; the keyboard has a TAB key
+PLATFORM_COLOUR_CELLS   = 1     ; a colour per cell
+PLATFORM_DMA            = 1     ; fills and copies by the DMAgic
+PLATFORM_HELP           = 1     ; the help popup
+PLATFORM_HILITE         = 1     ; syntax highlighting
+PLATFORM_THEMES         = 1     ; the 32-colour themes
+PLATFORM_ESC_MODES      = 1     ; the ESC modes
+PLATFORM_80X50          = 1     ; the 80 x 50 screen
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
@@ -352,7 +388,7 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 ; E (cle) when reg_p's bit 5 is clear; the megabyte operands in A X Y
 ; Z; into the stub.
 .macro PLAT_TO_USER
-  .ifdef PLATFORM_C64
+  .ifndef PLATFORM_BANK_STATE
         ldx reg_x
         ldy reg_y
         lda reg_a
@@ -430,7 +466,7 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 ; its own base page.  An entry without a thunk is an unresolved
 ; external at link time.
 .macro KCALL entry
-  .ifdef PLATFORM_C64
+  .ifndef PLATFORM_KCALL_THUNK
         jsr entry
   .else
         _KC_IMPORT entry
@@ -439,7 +475,7 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 .endmacro
 
 .macro KJMP entry
-  .ifdef PLATFORM_C64
+  .ifndef PLATFORM_KCALL_THUNK
         jmp entry
   .else
         _KC_IMPORT entry
@@ -481,7 +517,7 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 ; cold code calls no KERNAL routine and nothing that does.  m65: KCODE
 ; is in CSE's window, a plain jsr.
 .macro CCALL target
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_BANKED
         jsr cold_enter
         jsr target
         jsr cold_leave
@@ -500,7 +536,7 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 ; port B), not the IRQ's $91, which a program running with interrupts
 ; off leaves stale (main.md § NMI dispatch); port A restored.  I/O
 ; must be visible.  Clobbers A, X.  m65 reads it through SCANSTOPKEY.
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KEY_CELLS
 CIA1_PRA        = $DC00
 CIA1_PRB        = $DC01
 .macro STOP_KEY_UP
@@ -515,7 +551,7 @@ CIA1_PRB        = $DC01
 
 ; A ← the STOP row; Z set while STOP is held (main_loop's test).
 .macro IO_STOP_DOWN
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KEY_CELLS
         lda STKEY
         cmp #$7F
   .else
@@ -527,7 +563,7 @@ CIA1_PRB        = $DC01
 ; A ← the count of typed keys waiting (m65: the key itself); Z set
 ; when none.
 .macro IO_KBHIT
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KEY_CELLS
         lda NDX
   .else
     .ifndef io_kbhit
@@ -539,7 +575,7 @@ CIA1_PRB        = $DC01
 
 ; Drop the typed keys waiting.  In: A = 0.  Out: A = 0.
 .macro IO_KBD_FLUSH
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KEY_CELLS
         sta NDX
   .else
     .ifndef io_kbd_flush
@@ -554,7 +590,7 @@ CIA1_PRB        = $DC01
 ; toggle locked, SID voices 1–3 gated off.  m65: io_cse_keys (CSE's
 ; SYSFLAGS bits) and the voices of all four SIDs.
 .macro PLAT_HYGIENE
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_CURSOR
         lda #1
         sta BLNSW               ; KERNAL cursor off (cse_io invariant)
         lda #$80
@@ -587,7 +623,8 @@ CIA1_PRB        = $DC01
 .macro PLAT_COLD_START
   .ifdef PLATFORM_C64
         jmp KERNAL_COLD
-  .else
+  .endif
+  .ifdef PLATFORM_M65
         HYPPO HYPPO_RESET, HYPPO_TRAP
   .endif
 .endmacro
@@ -605,7 +642,7 @@ CIA1_PRB        = $DC01
 ; banks of the data (`bank`, BANK_USER when blank) and of the filename
 ; (CSE's view).  c64: empty.  m65: clobbers A, X.
 .macro PLAT_SETBNK bank
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_BANKS
     .ifblank bank
         lda #BANK_USER              ; the data: the user's bank 0
     .else
@@ -623,7 +660,7 @@ CIA1_PRB        = $DC01
 
 ; A ← the caller's configuration, pushed.
 .macro BANK_PUSH
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT
         pha
   .endif
@@ -631,7 +668,7 @@ CIA1_PRB        = $DC01
 
 ; The pushed configuration back; C kept.
 .macro BANK_POP
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_BANKED
         pla
         sta CPU_PORT
   .endif
@@ -639,7 +676,7 @@ CIA1_PRB        = $DC01
 
 ; Bank the KERNAL in from the configuration in A.
 .macro BANK_IN_A
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_BANKED
         ora #$02
         sta CPU_PORT
   .endif
@@ -647,7 +684,7 @@ CIA1_PRB        = $DC01
 
 ; Bank the KERNAL in / out regardless of kernal_out.
 .macro BANK_FORCE_IN
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT
         ora #$02
         sta CPU_PORT
@@ -655,7 +692,7 @@ CIA1_PRB        = $DC01
 .endmacro
 
 .macro BANK_FORCE_OUT
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT
         and #$FD
         sta CPU_PORT
@@ -674,7 +711,7 @@ IU_TRANSIT      = $40
 ; runs while the user's $01 is live (BASIC ROM may be banked in).  m65:
 ; CODE (the user's banking never covers CSE's window).
 .macro SEG_BORDER
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_BORDER
         .segment "BORDER"
   .else
         .segment "CODE"
@@ -683,7 +720,7 @@ IU_TRANSIT      = $40
 
 ; The kernel's configuration: KERNAL in, BASIC out.
 .macro BANK_KERNEL
-  .ifdef PLATFORM_C64
+  .ifdef PLATFORM_KERNAL_BANKED
         lda #BANK_IN
         sta CPU_PORT
   .endif
@@ -693,7 +730,7 @@ IU_TRANSIT      = $40
 ; A far pointer may reach memory outside the kernel's 16-bit view;
 ; zp.md lists which.  c64: the 2-byte pointer as it is.
 
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_FAR
 FAR_SIZE        = 2
 .else
 FAR_SIZE        = 4                 ; offset lo, hi, bank, megabyte 0
@@ -750,7 +787,7 @@ name:   .res FAR_SIZE
 ; m65: clobbers A (no site needs it kept).
 .macro FAR_BANK name, bank
         _FAR_ROW name
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_FAR
         lda #bank
         sta name+2
     .ifdef .ident(.concat("FARU_", .string(name)))  ; the megabyte: written only
@@ -767,7 +804,7 @@ name:   .res FAR_SIZE
 ; m65: clobbers A (no site needs it kept).
 .macro FAR_BANK_SCREEN name
         _FAR_ROW name
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_FAR
         lda scr_bank
         sta name+2
     .ifdef .ident(.concat("FARU_", .string(name)))  ; (as FAR_BANK)
@@ -782,7 +819,7 @@ name:   .res FAR_SIZE
 ; Once per set: the I/O row rewrites the offset's high byte.
 ; c64: empty.  m65: clobbers X, N/Z.
 .macro FAR_USER name
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_FAR
     .ifndef far_user
         .import far_user
     .endif
@@ -799,7 +836,7 @@ name:   .res FAR_SIZE
 
 ; A ← the byte at the pointer + Y.  m65: clobbers Z.
 .macro FAR_LDA name
-  .ifdef PLATFORM_C64
+  .ifndef PLATFORM_FAR
         lda (name),y
   .else
         _FAR_Z
@@ -809,7 +846,7 @@ name:   .res FAR_SIZE
 
 ; A → the byte at the pointer + Y.  m65: clobbers Z, N/Z.
 .macro FAR_STA name
-  .ifdef PLATFORM_C64
+  .ifndef PLATFORM_FAR
         sta (name),y
   .else
         _FAR_Z
@@ -820,7 +857,7 @@ name:   .res FAR_SIZE
 ; A compared with the byte at the pointer + Y (the flags of `cmp`).
 ; m65: clobbers Z.
 .macro FAR_CMP name
-  .ifdef PLATFORM_C64
+  .ifndef PLATFORM_FAR
         cmp (name),y
   .else
         _FAR_Z

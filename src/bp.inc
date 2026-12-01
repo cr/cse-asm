@@ -6,7 +6,9 @@
 ; flags]; m65: a flat address [offset lo, hi, bank, megabyte, saved,
 ; flags] — a breakpoint belongs to its physical byte.
 
-.ifdef PLATFORM_M65
+.include "platform.inc"
+
+.ifdef PLATFORM_WIDE
 SLOT_SIZE = 6
 BP_SAVED  = 4
 BP_FLAGS  = 5

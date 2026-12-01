@@ -52,7 +52,7 @@
         ; ZP vars (declared in zp.s)
         .importzp gap_lo, gap_hi, buf_base, ed_top_ptr
         .importzp read_ptr, ed_tmp, ed_scr, ed_dirty
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .importzp ed_undo               ; zp.s: every edit ends the undo
 .else
         .import ed_undo
@@ -116,7 +116,7 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
         sta buf_base+1
         sta clip_base+1
         sta ed_top_ptr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SRC_FAR
         lda #BANK_SRC           ; the four live in the source region: their
         sta gap_lo+2            ; banks are set here only, every other site
         sta gap_hi+2            ; rewrites their offsets (gap_buffer.md); the
@@ -156,7 +156,7 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
 ; half — saves bytes vs. two independent procs.
 .proc define_ws_syms
         ; workstart ($0800, fixed)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda #0                  ; 32-bit values: a zero upper word
         sta sym_val+2
         sta sym_val+3
@@ -176,7 +176,7 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
 ; clip_base change (ed_init, gb_ensure_room, the clipboard routines)
 ; and also falls-into from define_ws_syms above.
 .proc update_workend
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_APART
         lda clip_base           ; below the text and its clipboard
         sec
         sbc #1

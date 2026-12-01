@@ -43,12 +43,14 @@
 ; ─────────────────────────────────────────────────────────────────────────────
 
         .setcpu "6502"
+        .include "platform.inc"
+
 
         .export asm_error, asm_syntax_error
         .export asm_expr_error, asm_cpu_error
         .export asm_err_code, asm_pass
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_CELLS_IN_BSS
         .import _asm_saved_sp           ; m65: zp.s's BSS
 .else
         .importzp _asm_saved_sp

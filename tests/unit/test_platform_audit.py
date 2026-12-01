@@ -79,6 +79,56 @@ def test_base_page_check(tmp_path, line, flagged):
     assert bool(AUDIT.base_page_sites(tmp_path / "m.s", names)) == flagged
 
 
+# ── the trait check (platform_layer.md § Traits) ──
+
+def test_platform_tests_are_one_way_machines_or_known_traits():
+    """Over src/: no `.else` / `.elseif` in a block that tests a
+    platform define, no `.ifndef` on one, every `PLATFORM_*` tested a
+    platform define or a trait platform.inc defines, and a trait only
+    in a file that includes platform.inc — a misspelt or unincluded
+    trait is false on every platform and still assembles."""
+    assert AUDIT.trait_count() == {}
+
+
+@pytest.mark.parametrize("text,flagged", [
+    (".ifdef PLATFORM_C64\n nop\n.endif\n", False),
+    (".ifdef PLATFORM_C64\n nop\n.else\n nop\n.endif\n", True),
+    (".ifndef PLATFORM_M65\n nop\n.endif\n", True),
+    (".if .defined(PLATFORM_M65)\n nop\n.else\n nop\n.endif\n", True),
+    (".ifdef X\n nop\n.elseif .defined(PLATFORM_M65)\n nop\n.endif\n", True),
+    (".ifdef PLATFORM_GEOMETRY\n nop\n.else\n nop\n.endif\n", False),
+    (".ifndef PLATFORM_GEOMETRY\n nop\n.endif\n", False),
+    (".ifdef PLATFORM_GEOMTRY\n nop\n.endif\n", True),           # misspelt
+    (".ifdef PLATFORM_M65\n.ifdef X\n nop\n.else\n nop\n.endif\n.endif\n", False),
+])
+def test_trait_check(tmp_path, text, flagged):
+    f = tmp_path / "m.s"
+    f.write_text('.include "platform.inc"\n' + text)
+    assert bool(AUDIT.trait_sites(f, {"PLATFORM_GEOMETRY"})) == flagged
+
+
+def test_trait_check_wants_platform_inc(tmp_path):
+    f = tmp_path / "m.s"
+    f.write_text(".ifdef PLATFORM_GEOMETRY\n nop\n.endif\n")
+    assert AUDIT.trait_sites(f, {"PLATFORM_GEOMETRY"})
+
+
+def test_the_traits_are_read_per_platform_and_evaluated(tmp_path):
+    """platform.inc's trait blocks give each platform its traits, and
+    the base-page check takes zp.s's exports as the m65 assembles them."""
+    (tmp_path / "platform.inc").write_text(
+        ".ifdef PLATFORM_C64\nPLATFORM_SWAP = 1\n.endif\n"
+        ".ifdef PLATFORM_M65\nPLATFORM_PAGE = 1\n.endif\n")
+    assert AUDIT.traits(tmp_path) == {"c64": {"PLATFORM_SWAP"},
+                                      "m65": {"PLATFORM_PAGE"}, "c128": set()}
+    (tmp_path / "zp.s").write_text(
+        "        .exportzp both\n"
+        ".ifdef PLATFORM_SWAP\n        .exportzp c64_only\n"
+        ".else\n        .exportzp m65_only\n.endif\n"
+        ".ifndef PLATFORM_PAGE\n        .exportzp c64_too\n.endif\n")
+    assert AUDIT.base_page_symbols(tmp_path) == {"both", "m65_only"}
+
+
 # ── the stack-top check (platform_layer.md § Stack) ──
 
 def test_no_literal_stack_top():

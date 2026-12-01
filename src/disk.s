@@ -177,7 +177,7 @@ disk_abort:
         KCALL CLRCHN
         lda #14
         KCALL CLOSE
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
         lda #DIR_LFN            ; (the m65's listing LOADs: no file)
         KCALL CLOSE
 .endif
@@ -204,7 +204,8 @@ _close2:
         KCALL UNLSN
 .ifdef PLATFORM_C64
         lda ST
-.else
+.endif
+.ifdef PLATFORM_M65
         KCALL READST
 .endif
         bmi @done               ; device not present
@@ -265,7 +266,7 @@ _close2:
 ;   l "test,s"; 1 blocks
 ;   ; 520 blocks free.
 ; ═════════════════════════════════════════════════════════
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
 DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .endif
 .proc list_directory
@@ -275,7 +276,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         ldy #>str_dname
         KCALL SETNAM
 
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
         lda #0                  ; probe: CHKIN on a missing device hangs
         sta ST
         lda cur_device
@@ -499,13 +500,13 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         jsr io_kbhit            ; A = keys waiting (Z is ldx #0's)
         tay
         jeq @entry
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
         KCALL CLRCHN            ; GETIN reads the keyboard again
 .endif
         jsr io_getc
         cmp #CH_STOP
         beq @user_stop
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
         ldx #DIR_LFN            ; any other key is dropped: on with the
         KCALL CHKIN             ; listing (the drive resumes on TALK)
 .endif
@@ -516,7 +517,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         jsr newline
 
 @done:
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
         KCALL CLRCHN
 @close: lda #DIR_LFN            ; no file left open (an OPEN or CHKIN
         KCALL CLOSE             ; error too: the KERNAL keeps the entry)
@@ -526,7 +527,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 
 ; Helper: A := the listing's next byte (Z from it), C=0; C=1 at its
 ; end (or a read error).  Clobbers X, Y.
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
 @rd:    lda @eof                ; the last byte came with EOI (or an
         bne @rd_end             ; error): the end
         KCALL CHRIN
@@ -596,7 +597,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 @is_first:       .res 1
 @blocks:         .res 2
 @textlen:        .res 1
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DIR_BUFFER
 @eof:            .res 1         ; READST after the last CHRIN
 .else
 @end_lo:         .res 1

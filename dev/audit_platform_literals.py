@@ -171,41 +171,148 @@ _WORD = re.compile(r"^\s*(?:[@\w]+:)?\s*\.(?:word|addr)\s+(.*)$", re.I)
 _ID = r"([A-Za-z_]\w*)"
 
 
-_COND = re.compile(r"^\s*\.(ifdef|ifndef|if|else|endif)\b\s*(\w*)", re.I)
+# ── Traits (platform_layer.md § Traits) ──────────────────────────────
+# A conditional tests a platform define (the machine itself, one-way)
+# or a trait platform.inc defines from it; the evaluator below says
+# which lines a platform assembles.
+
+MACHINES = ("PLATFORM_C64", "PLATFORM_M65", "PLATFORM_C128")
+CPU_DEFINES = {"c64": set(), "m65": {"CPU_45GS02", "MEGA_SUPPORT"}, "c128": set()}
+_HEAD = re.compile(r"^\s*\.(ifdef|ifndef|if|elseif|else|endif)\b\s*(.*)$", re.I)
+_DEFINED = re.compile(r"\.defined\s*\(\s*(\w+)\s*\)", re.I)
+_TRAIT_DEF = re.compile(r"^\s*(PLATFORM_\w+)\s*=\s*1\b")
+_PLATFORM_ID = re.compile(r"\bPLATFORM_\w+")
 
 
-def _c64_only_lines(lines):
-    """For each line, whether it is assembled on c64 only: inside an
-    `.ifdef PLATFORM_C64` branch, or the `.else` of `.ifdef
-    PLATFORM_M65` (and the converse `.ifndef` forms)."""
-    stack, out = [], []
-    for line in lines:
-        m = _COND.match(strip_comment(line))
+def traits(src=SRC):
+    """{"c64" | "m65" | "c128": {trait, ...}}: the `PLATFORM_<trait> = 1`
+    lines inside platform.inc's `.ifdef PLATFORM_<machine>` blocks."""
+    out, stack = {"c64": set(), "m65": set(), "c128": set()}, []
+    inc = src / "platform.inc"
+    for line in (inc.read_text().splitlines() if inc.exists() else []):
+        line = strip_comment(line)
+        m = _HEAD.match(line)
         if m:
-            kw, arg = m.group(1).lower(), m.group(2)
-            if kw in ("ifdef", "ifndef", "if"):
-                c64 = ((kw == "ifdef" and arg == "PLATFORM_C64")
-                       or (kw == "ifndef" and arg == "PLATFORM_M65"))
-                m65 = ((kw == "ifdef" and arg == "PLATFORM_M65")
-                       or (kw == "ifndef" and arg == "PLATFORM_C64"))
-                stack.append("c64" if c64 else "m65" if m65 else None)
-            elif kw == "else" and stack:
-                stack[-1] = {"c64": "m65", "m65": "c64"}.get(stack[-1])
+            kw, arg = m.group(1).lower(), m.group(2).strip()
+            if kw == "ifdef":
+                stack.append(arg.split()[0] if arg else None)
+            elif kw in ("ifndef", "if"):
+                stack.append(None)
             elif kw == "endif" and stack:
                 stack.pop()
-        out.append("c64" in stack)
+            elif kw in ("else", "elseif") and stack:
+                stack[-1] = None
+            continue
+        t = _TRAIT_DEF.match(line)
+        machines = [x for x in stack if x in MACHINES]
+        if t and len(machines) == 1:
+            out[machines[0][len("PLATFORM_"):].lower()].add(t.group(1))
     return out
 
 
+def defined_for(platform, src=SRC):
+    """The symbols a platform's assembly defines: its machine define,
+    its traits, its CPU set's defines."""
+    return ({"PLATFORM_" + platform.upper()} | traits(src)[platform]
+            | CPU_DEFINES[platform])
+
+
+def _test(kw, arg, defined):
+    """The truth of a conditional head under `defined`, or None when it
+    is not one of the forms a platform test takes."""
+    if kw in ("ifdef", "ifndef"):
+        name = arg.split()[0] if arg else ""
+        return (name in defined) == (kw == "ifdef")
+    m = re.fullmatch(r"(\.not\s+)?\.defined\s*\(\s*(\w+)\s*\)", arg.strip(), re.I)
+    if m:
+        return (m.group(2) in defined) != bool(m.group(1))
+    return None
+
+
+def assembled(lines, defined):
+    """For each line, whether an assembly with `defined` assembles it;
+    a conditional of another form counts as true in all its branches."""
+    out, stack = [], []          # frames: [taking now, taken before, unknown]
+    for line in lines:
+        m = _HEAD.match(strip_comment(line))
+        if m:
+            kw, arg = m.group(1).lower(), m.group(2)
+            outer = all(f[0] for f in stack)
+            if kw in ("ifdef", "ifndef", "if"):
+                t = _test(kw, arg, defined)
+                stack.append([True if t is None else t, bool(t), t is None])
+            elif kw == "elseif" and stack:
+                f = stack[-1]
+                t = _test("if", arg, defined)
+                f[0] = True if f[2] or t is None else (not f[1] and t)
+                f[1] = f[1] or bool(f[0])
+            elif kw == "else" and stack:
+                f = stack[-1]
+                f[0] = True if f[2] else not f[1]
+            elif kw == "endif" and stack:
+                stack.pop()
+            out.append(outer)
+            continue
+        out.append(all(f[0] for f in stack))
+    return out
+
+
+def _includes_platform(text):
+    return re.search(r'^\s*\.include\s+"platform\.inc"', text, re.M) is not None
+
+
+def trait_sites(path, known):
+    """[(line number, text)]: an `.else` / `.elseif` in a block whose
+    head tests a platform define, an `.ifndef` on one, a tested
+    `PLATFORM_*` that is neither a define nor a trait of `known`, a
+    file that tests a trait without including platform.inc."""
+    out, stack = [], []          # stack: whether the block's head tests a machine
+    text = path.read_text(errors="replace")
+    included = path.name == "platform.inc" or _includes_platform(text)
+    for n, raw in enumerate(text.splitlines(), 1):
+        m = _HEAD.match(strip_comment(raw))
+        if not m:
+            continue
+        kw, arg = m.group(1).lower(), m.group(2)
+        names = _PLATFORM_ID.findall(arg)
+        machine = any(x in MACHINES for x in names)
+        if kw in ("ifdef", "ifndef", "if"):
+            stack.append(machine)
+            if kw == "ifndef" and machine:
+                out.append((n, raw.strip()))
+        elif kw in ("else", "elseif"):
+            if stack and stack[-1]:
+                out.append((n, raw.strip()))
+            if kw == "elseif" and machine:
+                out.append((n, raw.strip()))
+        elif kw == "endif" and stack:
+            stack.pop()
+        for x in names:
+            if x not in MACHINES and x not in known and x != "PLATFORM_INC":
+                out.append((n, raw.strip()))
+            elif x not in MACHINES and x != "PLATFORM_INC" and not included:
+                out.append((n, raw.strip()))
+    return out
+
+
+def trait_count(src=SRC):
+    """{file: sites} of the trait check over src/'s .s and .inc files."""
+    t = traits(src)
+    known = t["c64"] | t["m65"] | t["c128"]
+    files = sorted(list(src.glob("*.s")) + list(src.glob("*.inc")))
+    return {f.name: len(s) for f in files if (s := trait_sites(f, known))}
+
+
 def base_page_symbols(src=SRC):
-    """zp.s's zero-page exports outside its c64-only blocks — the m65
+    """The zero-page exports zp.s assembles for the m65 — its
+    conditionals evaluated with the m65's define and traits: the m65
     base page's symbols (platform_layer.md § Base page) — and every
     module's aliases of them."""
     names = set()
     lines = (src / "zp.s").read_text().splitlines()
-    for line, c64_only in zip(lines, _c64_only_lines(lines)):
+    for line, m65 in zip(lines, assembled(lines, defined_for("m65", src))):
         m = re.match(r"\s*\.exportzp\s+(.*)", strip_comment(line))
-        if m and not c64_only:
+        if m and m65:
             names |= {n.strip() for n in m.group(1).split(",") if n.strip()}
     grew = True
     while grew:
@@ -600,6 +707,11 @@ def main(argv):
     for name in far_home_count():
         for n, text in far_home_sites(SRC / name):
             print(f"far home: {name}:{n}: {text[:60]}")
+    t = traits()
+    known = t["c64"] | t["m65"] | t["c128"]
+    for name in trait_count():
+        for n, text in trait_sites(SRC / name, known):
+            print(f"trait: {name}:{n}: {text[:60]}")
     return 0
 
 

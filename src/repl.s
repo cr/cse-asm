@@ -13,11 +13,11 @@
 
 ; ── Exports ────────────────────────────────────────────────
         .export exec_line, read_line, show_prompt, cmd_info
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         .import cold_enter, cold_leave  ; cmd_info's and h/f/T's (@h_cold) cold bodies (mem.s)
 .endif
         .export cur_addr, block_size
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .export cur_flat
 .endif
         .export line_buf, last_cmd, cold_preview_done
@@ -35,7 +35,7 @@
         .importzp rp_addr, rp_cnt, rp_save, rp_save2
         .importzp rp_next_lo, _info_mode
         .importzp cur_device
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .importzp cur_project_name, fk_chain
         .importzp run_user_pending, stop_cooldown
 .else
@@ -55,7 +55,7 @@
         .import newline, restore_colors, reset_screen, vic_reset
         .import kernal_screen_reset
         .import theme_border, theme_bg, theme_fg
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         .import hl_row, hl_comment, hl_string   ; hilite.s
         .import hl_pal                  ; screen.s (§ The highlighting palette)
         .import theme_apply             ; screen.s
@@ -80,17 +80,17 @@
         .import dbg_step_clear
         .import dbg_bp_set, dbg_bp_del, dbg_bp_clear
         .import bp_table
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .import dbg_bp_set_flat         ; breakpoints.s: a flat slot
 .endif
         .importzp dbg_reason
         .import dbg_bp_hit
         .import brk_pc, brk_stub
         .import reg_a, reg_x, reg_y, reg_sp, reg_p
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         .import reg_z, reg_b, str_z, str_b
 .endif
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         .import userland_zp_buf
 .else
         .importzp userland_zp_buf       ; zp.s: the CPU port's image
@@ -121,7 +121,7 @@ STEP_OVER = 2                   ; STEP_INTO + 1 (cmd_step)
 
 ; ── Imports: expression parser ─────────────────────────────
         .import expr_eval, expr_error_str
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .import expr_eval32, expr_bank, asm_def_bank, last_err
         .importzp expr_wide
 ERR_RANGE = 7                   ; expr.s's rc 7
@@ -148,7 +148,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
 
 ; ── Imports: memory info ───────────────────────────────────
         .import cse_start, cse_end
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         .import far_user, far_user_w, far_write_ok, far_bp_ok, lens_kind ; mem.s
         .import swap_image, peek_far            ; debugger.s (the swapped cells)
         .import run_bank, seed_bank_state       ; debugger.s (far starts)
@@ -184,7 +184,8 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_tag_cpu, str_tag_stk, str_tag_sys
         .import str_tag_scr, str_tag_io
         .import str_banked
-.else
+.endif
+.ifdef PLATFORM_M65
         .import str_tag_ext, str_base, str_code, str_data, str_names
         .import __IOBSS_RUN__, __IOBSS_SIZE__   ; the name heap (symtab.s, m65)
         .import info_bank
@@ -221,7 +222,7 @@ FILENAME_MAX  = 16
 .segment "BSS"
 
 cur_addr:      .res 2          ; current memory address (init by main.s)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 ; The address spaces (repl.md § Banks): the current address's and the
 ; command's (rp_addr's).  A flag is $80 for a flat address (bit 7: bit /
 ; bmi keep A), 0 for a CPU address; a bank word is a flat address's
@@ -248,7 +249,7 @@ ta_mode:        .res 1          ;   (try_addr_or_err); this call's copy
 .endif
 last_cmd:       .res 1          ; last command byte
 cur_save:       .res 2          ; `j` / `g`: cur_addr before the start
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 cur_save_spc:   .res 3          ;   and its space (cur_flat, cur_bank)
 .endif
 block_size:     .res 2          ; block size for I/O (init by main.s)
@@ -276,7 +277,7 @@ cold_preview_done: .res 1       ; cold-preview marker.  Set by
 ; h / f / T (cold_cmd): the start and the destination, each an address
 ; and (m65) its space — rec_ld / rec_st copy one to and from rp_addr —
 ; and the pattern's length (T: bit 7, the copy runs downwards)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 HFT_REC = 5                     ; addr (2), flat (1), bank (2)
 .else
 HFT_REC = 2
@@ -296,7 +297,7 @@ zp_stage_buf:   .res MEM_ROW_MAX ; staging buffer for the user-ZP
 
 ; r command field labels: reg_a / reg_x / reg_y / reg_sp order, then pc
 reg_labels:      .byte "axysp"      ; reg_a + index; 'p' is pc:
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
                  .byte "zb"         ; m65: reg_z, reg_b (asm_line.s order)
 REG_LABEL_LAST = 6
 .else
@@ -326,7 +327,8 @@ INFO_HEAD = * - info_map        ; then work, src and the runtime's cse
         .addr str_tag_cse,  $E000, $FFFF, str_banked
 INFO_END = * - info_map
 .segment "RODATA"
-.else
+.endif
+.ifdef PLATFORM_M65
 ; m65: memory_design.md § Memory Map — m65's bank table, each row with
 ; its bank.  The head is banks 0 and 1, the rest follows the src row;
 ; the bank-4 row is left out in 80 × 50, whose screen is there
@@ -393,7 +395,7 @@ io_addr_cmd:
 ; SPACE_CPU: the current and the command address are CPU addresses —
 ; at every site that sets them from a CPU source.  A kept.
 .macro SPACE_CPU
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_WIDE
         jsr space_cpu
   .endif
 .endmacro
@@ -402,7 +404,7 @@ io_addr_cmd:
 ; bank and megabyte for the command's space (platform_layer.md § Far
 ; memory).  c64: empty, as FAR_USER.
 .macro FAR_CUR name
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_FAR
         ldx #name
         jsr far_cur
   .endif
@@ -411,7 +413,7 @@ io_addr_cmd:
 ; FAR_CUR_W name: the same for a write — in CPU space where the program's
 ; CPU would write (far_user_w: the RAM beneath a ROM it sees).
 .macro FAR_CUR_W name
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_FAR
         ldx #name
         jsr far_cur_w
   .endif
@@ -420,7 +422,7 @@ io_addr_cmd:
 ; RP_CARRY: rp_addr's low word wrapped — a flat address carries into its
 ; bank.  Clobbers A, N/Z.
 .macro RP_CARRY
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_WIDE
         jsr rp_carry
   .endif
 .endmacro
@@ -428,12 +430,12 @@ io_addr_cmd:
 ; CUR_FROM_RP: the command's space becomes the current address's (an
 ; advance: the offset is stored by the site).  Clobbers A, X.
 .macro CUR_FROM_RP
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_WIDE
         jsr cur_from_rp
   .endif
 .endmacro
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 .segment "KCODE"                        ; m65: cold code (in the open on m65)
 ; The bodies of SPACE_CPU (A kept), RP_CARRY (A) and CUR_FROM_RP (A, X
 ; clobbered); every one keeps C.
@@ -1243,7 +1245,7 @@ map_kind_hi:    .byte 0, >str_k_mapped, >str_k_rom, >str_k_io
 ; ───────────────────────────────────────────────────────────
 ; `?`'s pieces (repl.md `?`).  CALC_BYTES: the value's bytes kept in
 ; zp_stage_buf for its characters (`m` does not run meanwhile).
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 CALC_BYTES = 4
 .else
 CALC_BYTES = 2
@@ -1393,7 +1395,7 @@ skip_peek_ptr1:
 ; load_curaddr — copy cur_addr to rp_addr
 ; ───────────────────────────────────────────────────────────
 load_curaddr:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda cur_flat
         sta rp_flat
         lda cur_bank
@@ -1581,7 +1583,7 @@ _syntax_err:
 ; ── `;?range` / `;!range` — the shared tails (a `jmp` or a `jsr`).
 ; m65 dot_range: a write into the ROM banks (repl.md § Banks), refused
 ; before any byte; the `.` re-entry's width request dropped.
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
 dot_range:
         lda #0
         sta asm_rel16
@@ -1634,7 +1636,7 @@ expr_err_line:
 ; try_expr_or_err must be exactly one jsr deep from the desired
 ; escape point (top-of-handler-chain).
 ; ═══════════════════════════════════════════════════════════
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 ; try_addr_or_err — try_expr_or_err for an address argument (repl.md §
 ; Banks): the expression in 32 bits; on success rp_addr is its low
 ; word and rp_flat / rp_bank its space (addr_flat).  A jmp, so the
@@ -1659,7 +1661,7 @@ try_addr_or_err:
 ;   C=0, Z=0: expression error (`;?expr …` already printed)
 ; ═══════════════════════════════════════════════════════════
 .proc try_expr
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda ta_flat             ; this call's mode; the flag is one-shot
         sta ta_mode
         lda #0
@@ -1674,7 +1676,7 @@ try_addr_or_err:
         sta expr_ptr
         lda rp_ptr+1
         sta expr_ptr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bit ta_mode
         bmi :+
         jsr expr_eval
@@ -1693,7 +1695,7 @@ try_addr_or_err:
         pla
         cmp #2
         bcs @error
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bit ta_mode
         bpl :+
         jsr addr_flat           ; rp_addr, rp_flat, rp_bank; C=1 range
@@ -1718,13 +1720,13 @@ try_addr_or_err:
 ; (resident) and the transfers' hft_addr (cold code, KCODE) share
 ; it, so it is resident: cold code may call resident code.
 addr_arg:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda #$80
         sta ta_flat
 .endif
         jsr try_expr
         bcc @r
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_WIDE
         lda expr_val
         sta rp_addr
         lda expr_val+1
@@ -1784,7 +1786,7 @@ addr_arg:
 .endproc
 
 .proc bp_range_check
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         ; m65: the byte the address reaches through the program's bank
         ; state, by the write guard (debugger.md § b).
         jmp bp_cpu_ok
@@ -1920,7 +1922,7 @@ addr_arg:
         sta cur_addr
         lda sym_val+1
         sta cur_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda sym_val+2           ; a flat value: a flat current address
         sta cur_bank            ; (`a` / `g` in main's bank, F5b)
         lda sym_val+3
@@ -1939,7 +1941,7 @@ addr_arg:
 ; ───────────────────────────────────────────────────────────
 ; show_theme_colors — emit current border/bg/fg color triplet
 ; ───────────────────────────────────────────────────────────
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_THEMES
 .proc show_theme_colors
         ldy #LOG_INFO
         lda #<str_color
@@ -2154,7 +2156,7 @@ show_prompt:
 io_addr:
         lda #0
         sta IO_CX
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda theme_fg            ; the prompt in the foreground (an open
         sta io_colour           ;   log line's colour ends here)
         ldx #SPC_RP
@@ -2196,7 +2198,7 @@ io_addr:
 ;      flat row is read in place, a CPU row staged by lens_stage).
 ; Clobbers: A, X, Y.
 zp_stage_prep_addr:                     ; convenience entry: load
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 .ifndef INTROSPECT
         bit rp_flat                     ; a CPU-space row: every byte
         bmi :+                          ;   through the CPU's lens
@@ -2215,7 +2217,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         ; Introspection build: no redirect.  rp_ptr2 already points
         ; at the live address; downstream consumers read live ZP.
         rts
-.elseif .defined(PLATFORM_M65)
+.elseif .not .defined(PLATFORM_ZP_SWAP)
         rts                             ; a flat row: the bytes themselves
 .else
         ldy #0                          ; every byte as the REPL shows it
@@ -2243,7 +2245,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ; In:  rp_ptr2 = base, Y = offset.  Out: A.  Preserves Y.  Clobbers X.
 ; ═══════════════════════════════════════════════════════════
 .proc zp_peek
-.ifdef PLATFORM_M65
+.ifndef PLATFORM_ZP_SWAP
         bit rp_flat
         bmi :+
         jmp lens_peek
@@ -2300,7 +2302,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         FAR_STA rp_ptr2
         rts
 .else                                   ; m65: the save range is the port
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bit rp_flat                     ; a flat address: the byte itself
         bmi @live
         jmp lens_poke                   ; CPU space: the CPU's lens
@@ -2320,7 +2322,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         rts
 @pop:   pla
 @live:
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         pha                             ; with $01 = PORT_SEED, as zp_peek
         lda CPU_PORT                    ; reads: from cold code ($34) too,
         tax                             ; a write to $D000-$DFFF reaches
@@ -2421,13 +2423,13 @@ zp_stage_prep_addr:                     ; convenience entry: load
         jsr emit_hex_cols
 
         puts str_2sp
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         lda IO_CX               ; the instruction's column: the row is
         pha                     ;   highlighted from it (hilite.md)
 .endif
         puts dasm_buf
         jsr io_clear_eol
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         pla
         tay
         ldx IO_CY
@@ -2449,7 +2451,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ;   8, m65 mem_row's 8 or 16).  Out: rp_save = the cols shown.
 ; ═══════════════════════════════════════════════════════════
 .proc emit_mem
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_GEOMETRY
         cmp #0
         bne @n0
         lda #8
@@ -2470,7 +2472,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
 
         lda #'m'
         jsr io_addr_cmd
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         lda IO_CX               ; the bytes' first column (hilite.md)
         pha
 .endif
@@ -2479,14 +2481,14 @@ zp_stage_prep_addr:                     ; convenience entry: load
 
         lda rp_opc
         sta rp_save
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_GEOMETRY
         lda #8
 .else
         jsr mem_row
 .endif
         sta rp_save2
         jsr emit_hex_cols
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bit rp_flat             ; a flat row in 40 columns: no ASCII
         bpl :+                  ; column — the prefix took its room
         lda scr_width           ; (repl.md § Banks)
@@ -2507,7 +2509,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         ; valid EOI.  Without this, `m XX XX ... XX XX ASCII`
         ; would syntax-err on the ASCII column.  Same width as
         ; the previous space — the row still fits its width.
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
         lda scr_width           ; 80 columns: room for a space before
         cmp #80                 ; the `;` (repl.md § Block-edit workflow)
         bcc :+
@@ -2517,7 +2519,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
 .endif
         lda #';'
         jsr io_putc
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         pla                     ; the bytes and the `;` the comment colour
         ldy IO_CX
         ldx IO_CY
@@ -2536,7 +2538,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         iny
         bne @asc
 @adone:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         pla                     ; the characters the string colour
         ldy IO_CX
         ldx IO_CY
@@ -2545,7 +2547,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         jmp io_clear_eol
 .endproc
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
 ; ── mem_row — A = an `m` row's bytes: 16 in 80 columns, 8 in 40 ──
 ; (repl.md, By width).  Clobbers A.
 mem_row:
@@ -2575,7 +2577,7 @@ mem_row:
         puts str_y
         lda reg_y
         jsr io_puthex2
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         bit scr_width           ; V = bit 6: 80 ($50) set, 40 ($28) clear
         bvc :+                  ; 40 columns: z and b on a row of their own
         jsr @zb
@@ -2606,7 +2608,7 @@ mem_row:
         inx
         cpx #8
         bcc @fl
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         bit scr_width
         bvs @eol
         jsr log_close           ; 40 columns: "r z:xx b:xx ml:… mh:…" below
@@ -2616,7 +2618,7 @@ mem_row:
 @eol:   jsr put_map_regs        ; " ml:XXXX mh:XXXX" (repl.md § Banks)
 .endif
         jmp io_clear_eol
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
 @zb:    puts str_z              ; " z:xx b:xx"
         lda reg_z
         jsr io_puthex2
@@ -2766,7 +2768,7 @@ brk_at_cur:
         sta asm_pc+1
         sta asm_out+1
         FAR_CUR_W asm_out       ; `.` writes straight into user memory
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         ; At $00-$7F the bytes go to the user's image, as `m`'s do
         ; (userland_contract.md § 3): asm_line assembles into rp_hexbuf,
         ; then zp_poke writes each byte (the image below $80, live from
@@ -2862,7 +2864,7 @@ brk_at_cur:
         lda rp_addr+1
         sta rp_ptr2+1
         FAR_CUR rp_ptr2
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
         lda rp_cnt              ; the whole run: not into the ROM banks
         jsr run_write_ok        ; (repl.md § Banks)
         bcc :+
@@ -2886,7 +2888,7 @@ brk_at_cur:
         lda #0
         adc rp_addr+1
         sta cur_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bcc :+
         RP_CARRY                ; a flat address carries into its bank
 :       CUR_FROM_RP
@@ -2923,13 +2925,13 @@ brk_at_cur:
         sta asm_rel16
 :
 .endif
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
         jsr cur_write_ok        ; not into the ROM banks (repl.md § Banks)
         bcc :+
         jmp dot_range
 :
 .endif
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr dot_bank            ; the same-bank rule at a flat address:
         jsr dot_assemble        ; its operand evaluations and asm_line's
         ldy #0
@@ -3009,12 +3011,12 @@ brk_at_cur:
         sta rp_cnt+1
 :       plp
         bcc @loop
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         RP_CARRY                ; wrapped: a flat address carries into its bank
 .endif
 
 @done:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         CUR_FROM_RP
 .endif
         lda rp_addr
@@ -3076,7 +3078,7 @@ brk_at_cur:
         lda rp_addr+1
         sta rp_ptr2+1
         FAR_CUR rp_ptr2
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
         lda rp_cnt              ; the whole run: not into the ROM banks
         jsr run_write_ok        ; (repl.md § Banks)
         bcc :+
@@ -3099,7 +3101,7 @@ brk_at_cur:
         lda #0
         adc rp_addr+1
         sta cur_addr+1          ; (a wrap past $FFFF: the sum's low word)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bcc @ed_nl
         RP_CARRY                ; a flat address carries into its bank
 @ed_nl:
@@ -3233,7 +3235,7 @@ hft_addr:
 ; (1-$FFFF); a CPU START with a flat END, or two flat ends more than
 ; $FFFF apart, refused.  C=1: `;?range`.
 hft_count:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bit hft_rec + HFT_SRC + 2
         bpl @cpu
         bit rp_flat
@@ -3261,7 +3263,7 @@ hft_count:
         lda rp_addr+1
         sbc hft_rec + HFT_SRC + 1
         sta rp_cnt+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda rp_bank             ; the bank words' difference: 0
         sbc hft_rec + HFT_SRC + 3
         tax
@@ -3327,7 +3329,7 @@ hft_pattern:
 ; CSE's page, the DOS buffers, banks 2-3), checked at the start and at
 ; every page edge after it.
 dest_ok:
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_FAR
         lda hft_rec,x
         clc
         adc rp_cnt
@@ -3395,7 +3397,7 @@ rec_ld:
         sta rp_addr
         lda hft_rec+1,x
         sta rp_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda hft_rec+2,x
         sta rp_flat
         lda hft_rec+3,x
@@ -3409,7 +3411,7 @@ rec_st:
         sta hft_rec,x
         lda rp_addr+1
         sta hft_rec+1,x
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda rp_flat
         sta hft_rec+2,x
         lda rp_bank
@@ -3444,7 +3446,7 @@ rp_dec:
         bne @lo
         lda rp_addr+1
         bne @hi
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bit rp_flat
         bpl @hi
         lda rp_bank
@@ -3523,7 +3525,7 @@ transfer:
         ldx #HFT_DST
         jsr rec_ld              ; rp = DEST
         lda #0
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx rp_flat
         cpx hft_rec + HFT_SRC + 2
         bne @go                 ; two spaces: upwards
@@ -3532,7 +3534,7 @@ transfer:
         cmp rp_addr
         lda hft_rec + HFT_SRC + 1
         sbc rp_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda hft_rec + HFT_SRC + 3
         sbc rp_bank
         lda hft_rec + HFT_SRC + 4
@@ -3633,7 +3635,7 @@ hygiene_after_userland:
         ; — write-only registers, so no read-modify-write of bit 0).
         PLAT_HYGIENE
         jsr vic_reset           ; CSE's text mode (c64: also $DD00; screen.md)
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_COLOUR_CELLS
         jsr restore_colors      ; border/bg/fg + color RAM + CHROUT colour
 .else
         jsr theme_apply         ; the theme; the rows keep their colours
@@ -3650,7 +3652,7 @@ hygiene_after_userland:
         lda #1
         sta stop_cooldown
 @drain:
-.ifdef PLATFORM_M65
+.ifndef PLATFORM_KERNAL_CURSOR
         ; The cursor where the program's BSOUT left it: CSE's own cells
         ; (the c64's are the KERNAL's) read back before the reset below
         ; homes the KERNAL's — io_sync then puts it back, and the REPL
@@ -3702,7 +3704,7 @@ debug_ask:
         jsr cur_unstash         ; nothing changes (repl.md § `j`)
         jmp nl_clear
 run:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr start_bank          ; run_bank: a flat address's, or 0
         bcc :+
         jsr cur_unstash         ; refused: nothing changes
@@ -3724,7 +3726,7 @@ cur_stash:
         sta cur_save
         lda cur_addr+1
         sta cur_save+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx #2
 @s:     lda cur_flat,x
         sta cur_save_spc,x
@@ -3737,7 +3739,7 @@ cur_unstash:
         sta cur_addr
         lda cur_save+1
         sta cur_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx #2
 @u:     lda cur_save_spc,x
         sta cur_flat,x
@@ -3844,7 +3846,7 @@ cmd_step_into:
         cmp #DBG_RTS
         jeq no_ctx_err
         ; DBG_NONE — cold preview path
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         jsr start_bank          ; a flat address: a far start's preview —
         bcc :+                  ;   the bank state seeded first, so the
         jmp dot_range           ;   panel sees the bank (debugger.md)
@@ -3879,7 +3881,7 @@ cmd_step_into:
         lda dbg_bp_hit
         cmp #$FF
         beq @no_disable
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr slot_offset         ; slot × SLOT_SIZE
 .else
         asl
@@ -3943,7 +3945,7 @@ cmd_step_into:
         cmp #2
         bcs @skip_log
         ; IO_CY := max(IO_CY - panel height, 0)
-.ifdef PLATFORM_C64
+.ifndef CPU_45GS02
         lda IO_CY
         sec
         sbc #3
@@ -4033,7 +4035,7 @@ set_run_mode:
         ; "b ADDR xyz" never installs the bp.  An expression error
         ; (Z=0) was reported by try_expr: stop there; only the
         ; empty case (`b ;…`) is a syntax error.
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr try_addr_or_err     ; flat (`b 4.2005`, `b loop`) or CPU
         bcs :+
         bne @ret                ; an error, printed
@@ -4068,7 +4070,7 @@ set_run_mode:
         lda expr_val
         ldx expr_val+1
         jsr dbg_bp_set          ; returns slot in A ($FF=full)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 @echo:  cmp #$FF                ; rp_ptr: the slot's flat address
         jeq @full
         jsr bp_open_slot
@@ -4099,7 +4101,7 @@ set_run_mode:
         puts str_colon_sp
         ldx rp_save
         txa
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr slot_offset
         tax
         jsr list_slot_flat      ; C=1 empty
@@ -4223,7 +4225,7 @@ set_run_mode:
         beq @ok
         cmp #';'
         beq @ok
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         cmp #'m'                ; `ml:XXXX` / `mh:XXXX`: the program's MAP
         bne :+
         jsr map_reg_field
@@ -4257,7 +4259,7 @@ set_run_mode:
         tya
         jsr adv_ptr1
         lda rp_tmp
-.ifdef PLATFORM_C64
+.ifndef CPU_45GS02
         and #%11011111          ; keep bit 5 = 0 invariant (matches
                                 ; the capture-time mask in main.s);
                                 ; lets emit_reg skip its '-' guard.
@@ -4314,7 +4316,7 @@ set_run_mode:
         jsr adv_ptr1
         lda rp_tmp
         cpx #4
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         beq @pc                 ; 5-6 are z b, stored as the others
 .else
         bcs @pc
@@ -5043,7 +5045,7 @@ prg_ok_done:
 ; The body is cold code (repl.md § cmd_info): c64, cmd_info is a
 ; resident entry that runs it with the KERNAL banked out (cold_enter
 ; and cold_leave pass C through); m65, cmd_info is the body.
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
 cmd_info_full:                  ; `i`: C=0, the full map
         clc
 .proc cmd_info
@@ -5056,7 +5058,7 @@ cmd_info = cmd_info_cold
 .endif
 
 .segment "KCODE"
-.ifdef PLATFORM_M65
+.ifndef PLATFORM_KERNAL_BANKED
 cmd_info_full:                  ; `i`: C=0, the full map
         clc
 .endif
@@ -5094,7 +5096,8 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda _info_mode
 .ifdef PLATFORM_C64
         jne @done
-.else
+.endif
+.ifdef PLATFORM_M65
         bne @rows_b                     ; splash: the rest's free rows
 .endif
 
@@ -5161,13 +5164,14 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda #>str_cse_rt
         sta rp_ptr+1
         jsr info_line
-.else
+.endif
+.ifdef PLATFORM_M65
 @rows_b:
 .endif
         ; ── The tail: c64 io, kern; m65 banks 2-5 ──
         ldx #INFO_HEAD
         ldy #INFO_END
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_80X50
         lda scr_height
         cmp #50
         bcc :+
@@ -5248,7 +5252,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 
         jsr skip_sp_ptr1
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ; A command's address is a CPU one unless load_curaddr or an
         ; argument makes it flat (repl.md § Banks).
         lda #0
@@ -5285,7 +5289,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr parse_hex4_ptr1
         sta cur_addr
         stx cur_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda #0
         sta cur_flat            ; a CPU address
 .endif
@@ -5376,7 +5380,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @h_at:  ; @ — set address.  Parse+EOI-check → apply.
         ; Apply only after the EOI check so garbage input leaves
         ; cur_addr untouched.
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr try_addr_or_err     ; an expression, flat or CPU (repl.md § Banks)
         bcc @nl                 ; empty/error → skip apply
         lda rp_addr
@@ -5395,7 +5399,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 .endif
 @nl:    jmp nl_clear
 
-.ifdef PLATFORM_M65
+.ifndef PLATFORM_KERNAL_BANKED
 @h_cold = cold_cmd              ; h f T, in the open
 .else
 @h_cold:                        ; h f T: cold code (cold_cmd)
@@ -5427,7 +5431,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         adc expr_val+1
         sta cur_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bcc @plus_done          ; a flat address carries into its bank
         bit cur_flat
         bpl @plus_done
@@ -5448,7 +5452,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         sbc expr_val+1
         sta cur_addr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bcs @minus_done         ; a flat address borrows from its bank
         bit cur_flat
         bpl @minus_done
@@ -5470,7 +5474,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; by try_expr) runs nothing.  cur_stash: a start cmd_jmp
         ; cancels or refuses leaves the current address as it was.
         jsr cur_stash
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr try_addr_or_err     ; flat: a far start (repl.md § Far starts)
         bcc @j_none
         lda rp_addr
@@ -5513,7 +5517,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jmp io_clear_eol
 
 @h_col: ; C (PETSCII $C3) — color
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_THEMES
         jmp cmd_color           ; twelve bytes (repl.md § `C`, m65)
 .else
         ldy #0
@@ -5562,7 +5566,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda #<str_asm_ing
         ldx #>str_asm_ing
         jsr log_info            ; "; asm..."
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr a_bank              ; the default origin's bank
 .endif
         lda cur_addr
@@ -5597,7 +5601,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta expr_ptr
         lda rp_ptr+1
         sta expr_ptr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr expr_eval32         ; `?` takes 32 bits (expr.md § 32-bit values)
 .else
         jsr expr_eval
@@ -5624,7 +5628,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta zp_stage_buf,x
         dex
         bpl :-
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda expr_val+2
         ora expr_val+3
         jne calc_32             ; outside 16 bits: the 32-bit row
@@ -5652,7 +5656,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; 8-bit extras if val < 256
         lda expr_val+1
         beq @calc_8
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
         lda scr_width           ; 16-bit binary in 80 columns (repl.md `?`)
         cmp #80
         bcc @calc_16c
@@ -5795,7 +5799,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte '@', '+', '-', 'j', 'g', 'k'
         .byte $C2, $C3, 'u', 'a', '?', $D1, '$', 'x'
         .byte 'c', $D2, 'h', 'f', $D4   ; h f T: cold_cmd
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         .byte $CD               ; M: the program's map (repl.md § Banks)
 .endif
         .byte 0                 ; sentinel
@@ -5809,7 +5813,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte <(@h_blk-1), <(@h_col-1), <(@h_u-1), <(@h_a-1), <(@h_calc-1)
         .byte <(@h_quit-1), <(@h_dir-1), <(@h_x-1)
         .byte <(@h_c-1), <(@h_reset-1), <(@h_cold-1), <(@h_cold-1), <(@h_cold-1)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         .byte <(cmd_map-1)
 .endif
 @cmd_hi:
@@ -5822,7 +5826,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte >(@h_blk-1), >(@h_col-1), >(@h_u-1), >(@h_a-1), >(@h_calc-1)
         .byte >(@h_quit-1), >(@h_dir-1), >(@h_x-1)
         .byte >(@h_c-1), >(@h_reset-1), >(@h_cold-1), >(@h_cold-1), >(@h_cold-1)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         .byte >(cmd_map-1)
 .endif
         .assert @cmd_lo - @cmd_chars = @cmd_hi - @cmd_lo + 1, error, "the dispatch rows aligned"

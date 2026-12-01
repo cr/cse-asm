@@ -49,7 +49,7 @@
         .export dbg_bp_find
         .export patch_all, unpatch_all
         .export dbg_step_clear
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .export dbg_bp_set_flat, dbg_step_find, step_bp_arm
 .endif
 
@@ -73,7 +73,7 @@ bp_table:      .res (BP_SLOTS + STEP_SLOTS) * SLOT_SIZE
 step_bp       = bp_table + BP_SLOTS * SLOT_SIZE
 
 dbg_bp_hit:    .res 1          ; slot# of breakpoint hit ($FF = none)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
 .endif
 
@@ -101,7 +101,7 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
         sta rp_ptr
         lda bp_table+1,x
         sta rp_ptr+1
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_WIDE
         lda bp_table+2,x
         sta rp_ptr+2
         lda bp_table+3,x
@@ -113,7 +113,7 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
 .macro SLOT_OR_X
         lda bp_table,x
         ora bp_table+1,x
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_WIDE
         ora bp_table+2,x
   .endif
 .endmacro
@@ -121,7 +121,7 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
 ; SLOT_EQ_X: Z = 1 when slot X's address is rp_ptr's (m65: all four
 ; bytes, through slot_eq).  Clobbers A.
 .macro SLOT_EQ_X
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_WIDE
         jsr slot_eq
   .else
         lda bp_table,x
@@ -144,7 +144,7 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
 ; Clobbers: A, X, Y, rp_ptr.
 ;
 dbg_bp_set:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
         jsr bp_to_flat          ; rp_ptr := the CPU address, translated
 ; dbg_bp_set_flat — the same with the flat address already in rp_ptr.
 dbg_bp_set_flat:
@@ -171,7 +171,7 @@ dbg_bp_set_flat:
         sta bp_table,x
         lda rp_ptr+1
         sta bp_table+1,x
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda rp_ptr+2
         sta bp_table+2,x
         lda rp_ptr+3
@@ -198,7 +198,7 @@ dbg_bp_del:
         ldx #$FF
         stx dbg_bp_hit
 @keep:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         asl
         sta bp_tmp
         asl
@@ -249,7 +249,7 @@ bp_init:
 ; Clobbers: A, X, Y, rp_ptr.
 ;
 dbg_bp_find:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
         jsr bp_to_flat          ; rp_ptr := the CPU address, translated
 ; dbg_bp_find_flat — the same with the flat address already in rp_ptr.
 dbg_bp_find_flat:
@@ -323,7 +323,7 @@ unpatch_all:
         rts
 
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 ; ── bp_to_flat — rp_ptr := the CPU address A/X through the program's
 ; bank state (mem.md § far_user).  Clobbers X.
 bp_to_flat:

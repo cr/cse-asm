@@ -20,6 +20,7 @@
 ; lines (the BASIC-error style ';?' is the one exception, and is
 ; reserved exclusively for short error tags so the user can scan
 ; for "did anything go wrong?" by looking for "?" at col 1).
+        .include "platform.inc"
 
         .include "version.inc"
 
@@ -31,7 +32,7 @@
         .export str_range, str_fail, str_too_big
         .export str_expr, str_no_ctx
         .export str_r_pc, str_a, str_x, str_y, str_s
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         .export str_z, str_b
 .endif
         .export str_lines, str_bytes, str_long
@@ -40,7 +41,7 @@
         .export str_init, str_asm, str_go
         .export str_debug, str_qynq
         .export str_color, str_cpu, str_cpu_err, str_stk_warn
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         .export str_stk_0, str_map_warn
 .endif
         .export str_asm_ing, str_load_pfx, str_save_pfx, str_dots
@@ -53,7 +54,8 @@
         .export str_ioport, str_stack, str_kernal, str_screen
         .export str_tag_stk, str_tag_sys
         .export str_banked
-.else
+.endif
+.ifdef PLATFORM_M65
         .export str_base, str_code, str_data, str_names, str_tag_ext
 .endif
 
@@ -83,7 +85,7 @@
 
 ; ── repl strings ────────────────────────────────────────────
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
 ; main.s's take_break: the two rows that end a session at a break; it
 ; names the second by its offset from the first (not 0), so neither
 ; row's address matters.
@@ -91,7 +93,7 @@ str_stk_0:      .byte "stk 0", 0
 str_map_warn:   .byte "map", 0
         .assert str_map_warn > str_stk_0 && str_map_warn - str_stk_0 < 256, error, "take_break: str_map_warn follows str_stk_0"
 .endif
-.ifdef PLATFORM_C64
+.ifndef CPU_45GS02
 str_flag_ch:        .byte "nv-bdizc"
 .else
 str_flag_ch:        .byte "nvebdizc"    ; bit 5 the 45GS02's E (debugger.md § `r`)
@@ -124,7 +126,7 @@ str_a:          .byte " a:", 0
 str_x:          .byte " x:", 0
 str_y:          .byte " y:", 0
 str_s:          .byte " s:", 0
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
 str_z:          .byte " z:", 0
 str_b:          .byte " b:", 0
 .endif
@@ -164,7 +166,8 @@ str_ioport:     .byte "port", 0
 str_stack:      .byte "stack", 0
 str_kernal:     .byte "kernal", 0
 str_screen:     .byte "scr", 0
-.else
+.endif
+.ifdef PLATFORM_M65
 str_base:       .byte "base", 0
 str_code:       .byte "code", 0
 str_data:       .byte "data", 0
@@ -252,7 +255,7 @@ err_str_lo:
         .byte <err_expected, <err_overflow
         .byte <err_paren, <err_undefined
         .byte <err_divzero
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .byte <str_range                       ; 7: a 16-bit consumer's range
 .endif
 err_str_hi:
@@ -260,7 +263,7 @@ err_str_hi:
         .byte >err_expected, >err_overflow
         .byte >err_paren, >err_undefined
         .byte >err_divzero
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .byte >str_range
 .endif
 

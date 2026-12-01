@@ -39,6 +39,8 @@
 ;   - - (negate), ! → width from result
 ;   - +, -, *, /, <<, >>, &, £, ^ → wide if either operand wide OR
 ;     result > $FF (the left operand's width is stacked with its value)
+        .include "platform.inc"
+
 
         .export expr_eval
         .export expr_eval_nb            ; no-banking variant for callers already banked out
@@ -47,7 +49,7 @@
         .export expr_fwd                ; bit 7: undefined read; other bits: sym_fwd read
         .export expr_skip_ws, expr_adv, expr_add_y      ; asm_src's line scanner
         .export is_ident                                ; asm_src's names
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .export expr_eval32             ; 32 bits, no range check (expr.md § 32-bit values)
         .export expr_bank               ; the bank a 16-bit consumer also takes
         .export expr_reset              ; an abandoned batch's state cleared
@@ -75,7 +77,7 @@ EXPR_FAR     = 3                ; m65 expr_wide: bit 1 FAR (FAR implies ABS)
 
 EXPR_MAX_DEPTH = 10             ; nested factor levels: each '(' or unary prefix
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 EX_BYTES     = 4                ; a value's bytes
 ERR_LAST     = ERR_RANGE
 .else
@@ -88,7 +90,7 @@ ERR_LAST     = ERR_DIVZERO
 .importzp asm_pc
 
 ; ── ZP scratch (m65: BSS, below) ───────────────────────────
-.ifndef PLATFORM_M65
+.ifndef PLATFORM_CELLS_IN_BSS
 .importzp _ex_tmp, _ex_digits
 .endif
 
@@ -99,7 +101,7 @@ _ex_depth:   .res 1              ; parse_factor nesting depth (reset per eval)
 expr_fwd:    .res 1              ; bit 7: undefined read; other bits: sym_fwd read
 _mul_tmp:    .res EX_BYTES       ; multiply: shifted operand; divide: trial
 _div_rem:    .res EX_BYTES       ; divide: remainder
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 _ex_tmp:     .res 4              ; the left operand; parse_decimal's x10
 _ex_digits:  .res 1              ; digit counter
 _ex_far:     .res 1              ; bit 7: this evaluation takes 32 bits
@@ -203,7 +205,7 @@ expr_add_y:
 ; m65: expr_eval32 is the same evaluation without the range check
 ; (expr.md § 32-bit values): a 32-bit consumer's entry.
 ; ═══════════════════════════════════════════════════════════
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 expr_eval32:
         lda #$80
         sta _ex_far             ; this evaluation takes 32 bits
@@ -231,7 +233,7 @@ expr_eval_nb:
         sta expr_wide            ; start narrow
         sta _ex_depth
         sta expr_fwd
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         sta _ex_sp               ; the operand stack: empty
 .endif
         jsr parse_expr           ; (the factor skips leading blanks)
@@ -239,7 +241,7 @@ expr_eval_nb:
         lda #ERR_UNDEFINED       ; soft error: parsed through an
         bit expr_fwd             ; undefined symbol (expr_ptr is past
         bmi @out                 ; the whole expression)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bit _ex_far
         bmi @ok                  ; 32 bits asked for
         lda expr_val+2
@@ -266,7 +268,7 @@ expr_eval_nb:
         beq @out                 ; A = RC_ZP: narrow, <= $FF
         lda #RC_ABS
 @out:   sta last_err
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx #0
         stx _ex_far              ; the opt-in lasts one evaluation
 .endif
@@ -374,7 +376,7 @@ _ex_right:
 ;    _ex_tmp, merge the widths and run the operator (it returns to our
 ;    caller: expr_val the result, C=0; or C=1, A = the error) ──────
 .proc _ex_binop
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx _ex_sp
         cpx #EX_STK_SIZE        ; never at the depth limit; a guard
         bcc :+
@@ -410,7 +412,7 @@ _ex_right:
         jsr _ex_adv_ptr         ; << >>: two characters
 :       jsr _ex_adv_ptr         ; (the right operand's factor skips
         jsr _ex_right           ;   the blanks after the operator)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         bcs @r                  ; the error in A
         lda _ex_sp
         sec
@@ -445,7 +447,7 @@ _ex_right:
         lda _ex_op_lo,y
         pha
 @r:     rts                     ; → the operator
-.ifndef PLATFORM_M65
+.ifndef PLATFORM_WIDE
 @err:   txa
         rts
 .endif
@@ -574,7 +576,7 @@ _ex_xor:
 ; _ex_class — OR the class of expr_val into expr_wide: ABS above $FF
 ; (m65: FAR above $FFFF).  C=0.
 _ex_class:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda expr_val+2
         ora expr_val+3
         beq @n
@@ -647,7 +649,7 @@ _ex_expected:
 _ex_class_j:
         jmp _ex_class
 
-.ifndef PLATFORM_M65
+.ifndef PLATFORM_WIDE
 _ex_ovfl_adv:                   ; the c64 takes the offending digit
         jsr _ex_adv_ptr
 .endif
@@ -669,7 +671,7 @@ _ex_ovfl:
         cmp #'1'
         bne _ex_lit_done
 @bit:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx _ex_digits
         cpx #32
         bcs _ex_ovfl            ; a 33rd digit
@@ -678,7 +680,7 @@ _ex_ovfl:
         EX_ROL expr_val         ; (c64: C = a 1 shifted out)
         bcs _ex_ovfl
         inc _ex_digits
-.ifndef PLATFORM_M65
+.ifndef PLATFORM_WIDE
         lda _ex_digits
         cmp #17
         bcs _ex_ovfl_adv        ; a 17th digit
@@ -697,7 +699,7 @@ _ex_ovfl:
         PEEK_CHAR
         jsr hex_nybble
         bcs @done
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx _ex_digits
         cpx #8
         bcs _ex_ovfl            ; a ninth digit
@@ -709,7 +711,7 @@ _ex_ovfl:
         ora expr_val
         sta expr_val
         inc _ex_digits
-.ifndef PLATFORM_M65
+.ifndef PLATFORM_WIDE
         lda _ex_digits
         cmp #5
         bcs _ex_ovfl_adv        ; a fifth digit
@@ -720,7 +722,7 @@ _ex_ovfl:
         cmp #3
         bcc @narrow
         ldx #1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         cmp #5
         bcc :+
         ldx #EXPR_FAR
@@ -783,7 +785,7 @@ _ex_ovfl:
 @narrow:
         lda #0
         sta expr_val+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         sta expr_val+2
         sta expr_val+3
 .endif
@@ -864,7 +866,7 @@ _ex_ovfl:
         bcs @err_undef
         ; sym_val, sym_wide, sym_fwd set by lookup.  A forward read
         ; (defined later in this pass) is wide: pass 0 sized it ABS.
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx #3                  ; the symbol's 32 bits
 :       lda sym_val,x
         sta expr_val,x
@@ -883,7 +885,7 @@ _ex_ovfl:
         ora sym_fwd
         ora expr_wide
         sta expr_wide
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jmp _ex_class           ; FAR when above $FFFF
 .else
         clc
@@ -917,7 +919,7 @@ _ex_ovfl:
         cpx #4
         bcs @err_expected       ; a fifth
 @ch_take:
-.ifndef PLATFORM_M65
+.ifndef PLATFORM_WIDE
         cpx #2                  ; c64: two bytes of expr_val; the
         bcs @ch_count           ; count goes on, to tell 3, 4 and 5
 .endif
@@ -932,7 +934,7 @@ _ex_ovfl:
         cpx #2
         beq @err_expected       ; three
         bcc @ch_abs             ; two: ABS
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx #EXPR_FAR           ; four: FAR
 .else
         lda #ERR_OVERFLOW       ; four: 32 bits, the c64's are 16
@@ -953,7 +955,7 @@ _ex_ovfl:
 ; (_ex_flat), as it begins with a digit.
 ; ═══════════════════════════════════════════════════════════
 .proc parse_decimal
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr _ex_flat
         bcs :+
         rts                     ; C=0: a flat literal
@@ -1020,7 +1022,7 @@ parse_factor:
 @deep:  lda #ERR_OVERFLOW        ; C=1 from the cmp
         rts
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 ; ═══════════════════════════════════════════════════════════
 ; _ex_flat — a flat literal at expr_ptr (repl.md § Banks): one to four
 ; hex digits valued up to $FFF (the bank word), a dot, exactly four
@@ -1121,7 +1123,7 @@ is_ident:
 @yes:   clc
         rts
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 ; ═══════════════════════════════════════════════════════════
 ; expr_reset — no bank, no 32-bit opt-in: after RESTORE abandoned an
 ; assembly or an evaluation (main.md § refresh_body).  Clobbers A.

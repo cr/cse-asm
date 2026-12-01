@@ -42,12 +42,12 @@
 ; ── Exports ──────────────────────────────────────────────────
         .export _main
         .importzp state, warm_cont                              ; zp.s
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         .import in_userland     ; zp.s's BSS: read with the user's ZP live
 .else
         .importzp in_userland
 .endif
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .importzp ed_prompt, fk_chain, ed_quote                 ; zp.s
         .importzp warm_guard, stop_cooldown, main_key           ; zp.s: the
         .importzp run_user_pending                              ;   old holes
@@ -61,7 +61,7 @@
         .export end_debug_body
         .export main_loop_top
         .export cse_brk_handler, cse_nmi_handler
-.ifdef PLATFORM_C64                     ; the IRQ early entry: c64 only
+.ifdef PLATFORM_KERNAL_BANKED                     ; the IRQ early entry: c64 only
         .export cse_brk_handler_early
         .export bank_out_stub
 .endif
@@ -77,13 +77,13 @@
         .importzp _io_scr
         .import reset_screen, restore_colors, newline, theme_init
         .import cursor_row              ; screen.s: splash_row
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_KERNAL_CHARSET
         .import set_charset             ; screen.s: vic_reset's tail
 .endif
         .import disk_abort              ; disk.s (disk.md § disk_abort)
         .import asm_set_cpu, asm_abort  ; asm_src.s (asm_src.md)
         .import cursor_show, cursor_hide
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HELP
         .import io_cse_keys, screen_mode_set
         .import help_popup              ; help.s (help.md)
 .endif
@@ -100,7 +100,7 @@
         .import step_next_pc, arm_step_bp
         .import step_state, step_remaining
         .import step_bp
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         .import dbg_step_find           ; breakpoints.s: the step slots' bytes
         .import seed_bank_state         ; debugger.s: take_break's session end
         .import log_warn, str_stk_0, str_map_warn ; take_break's rows
@@ -108,7 +108,7 @@
         .import expr_reset              ; expr.s: no bank, no 32-bit opt-in
 .endif
         .importzp dbg_reason, cur_device    ; zp.s
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         .importzp kernal_out            ; zp.s (m65: no KERNAL to bank)
 .endif
         .import brk_pc, dbg_bp_hit
@@ -120,7 +120,7 @@
         .import step_targets_check
         .import log_info                      ; log.s
         .import cur_addr, block_size
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .import cur_flat
 .endif
         .import ed_handle_key, enter_editor, leave_editor
@@ -170,7 +170,7 @@ CH_ESC       = $1B
 ; hygiene_after_userland on an NMI break (STOP was held to cause it; the
 ; stale CH_STOP in the buffer is swallowed); cleared by main_loop's
 ; @wait poll as soon as the STOP key is up, so the next press counts.
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
 _irq_saved_a:      .res 1      ; scratch for cse_brk_handler_early's
                                 ; @irq_path: user A is saved here
                                 ; while we clobber A with the
@@ -252,7 +252,8 @@ FK_F2 = * - fk_keys + 1
         lda #$80                ; every key repeats (bit 7 set: the
         sta KEY_REPEAT          ;   KERNAL ignores bit 6 then)
         sta CHARSET_LOCK
-.else
+.endif
+.ifdef PLATFORM_M65
         M45_EOM                 ; the cold start's hold (stub_cold's MAPs)
         jsr io_cse_keys         ; SYSFLAGS: raw F-keys, Mega+Shift locked
 .endif
@@ -261,7 +262,7 @@ FK_F2 = * - fk_keys + 1
         ; ── 3. Unmap BASIC ROM ──
         ; m65: both absent — Q is a Hypervisor reset, and the CSE map
         ; has no BASIC ROM in it (doc/modules/main.md § Layer 1).
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         ldx #$7E
 @save_zp:
         lda CPU_PORT,x
@@ -312,7 +313,7 @@ FK_F2 = * - fk_keys + 1
 
         ; ── 10. Fill free ZP with $FF (m65: CSE's base page; c64:
         ;       none is free, zp.md) ──
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BASE_PAGE
         jsr cse_zp_end
         tax
         lda #$FF
@@ -330,7 +331,7 @@ FK_F2 = * - fk_keys + 1
 .endif
 
         ; ── 11. Fill free workspace with $00 ──
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
         ; the program region, by one DMA fill job (its list in RODATA,
         ; flat in bank 3); this wipes the PRG image and the loader
         lda #BANK_CSE
@@ -366,7 +367,7 @@ FK_F2 = * - fk_keys + 1
         jsr reset_globals
 
         ; ── 14. Splash ──
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_GEOMETRY
         lda #SCREEN_HEIGHT - 10
 .else
         lda scr_last_row
@@ -593,7 +594,7 @@ main_loop:
         sta main_key
         jsr cursor_hide
 @key:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_ESC_MODES
         lsr esc_armed           ; ESC 4 / 5 / 8: the mode switch; any
         bcc @no_esc             ; key ends the sequence (1 -> 0).  ESC
                                 ; is armed in the REPL only, so the
@@ -634,7 +635,7 @@ main_loop:
         lda ed_prompt           ; a prompt open: RUN/STOP is the editor's,
         bne @to_editor          ;   which ends it (editor.md § Find and go-to)
         jmp leave_editor
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HELP
 @done:  rts                     ; (in the keys' branch range; c64: DEL's)
 .endif
 @not_stop:                      ; A = main_key
@@ -672,7 +673,7 @@ main_loop:
 
 @repl_mode:
         lda main_key
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_TAB_KEY
         cmp #$09                ; TAB: nothing in the REPL, not a printable
         beq @done               ; (main.md § REPL mode keys; the editor's tab)
 .endif
@@ -716,7 +717,7 @@ main_loop:
         cmp #CH_INS
         bne @not_ins
         jsr _io_scr_setup       ; _io_scr = the cursor's row
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_GEOMETRY
         ldy #SCREEN_WIDTH - 2
 .else
         ldy scr_last_col
@@ -740,7 +741,7 @@ main_loop:
         lda #$20
         ldy LAST_COL
         FAR_STA _io_scr
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_HELP
 @done:
 .endif
         rts
@@ -790,7 +791,7 @@ main_loop:
         rts
 @not_home:
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_ESC_MODES
         cmp #CH_ESC             ; ESC only arms: the next key may pick a
         bne @not_esc            ;   mode; the screen is kept (main.md)
         inc esc_armed           ; 0 → 1
@@ -813,7 +814,7 @@ main_loop:
 ; _io_scr = the cursor's row on return.  Clobbers: A, Y.
 prompt_col:
         jsr _io_scr_setup       ; _io_scr = the cursor's row
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_WIDE
         ldx #0                  ; a prompt: ':' in column 4 (`AAAA:`)
         ldy #4
         FAR_LDA _io_scr
@@ -884,7 +885,8 @@ prompt_col:
         .word cse_brk_handler_early     ; the IRQ shadow
         .assert INMI_VEC = IBRK_VEC + 2, error, "IBRK and INMI are adjacent"
         .assert IRQ_VEC_RAM = NMI_VEC_RAM + 4, error, "the shadows: $FFFA-$FFFF"
-.else
+.endif
+.ifdef PLATFORM_M65
         php
         sei
         sec                     ; read the table
@@ -918,18 +920,18 @@ reset_globals:
         sta block_size+1
         sta cur_addr
         sta run_user_pending
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         sta cur_flat            ; a CPU address (repl.md § Banks)
 .endif
         lda #$08
         sta cur_device
-.ifdef PLATFORM_M65
+.if >WORKSTART <> $08           ; c64's $0800: A is the device number already
         lda #>WORKSTART
 .endif
         sta cur_addr+1          ; cur_addr = workstart ($0800: the device
         rts                     ;   number's value too; m65 $2000)
 
-.ifdef PLATFORM_C64                     ; m65: screen.s's ($0E through BSOUT)
+.ifndef PLATFORM_KERNAL_CHARSET                     ; m65: screen.s's ($0E through BSOUT)
 set_charset:
         lda VIC_MEMCTL
         ora #$02
@@ -939,7 +941,7 @@ set_charset:
 
 splash_row = cursor_row                 ; row A, column 0, io_sync
 
-.ifdef PLATFORM_C64                     ; doc/platform_layer.md § IRQ early entry
+.ifdef PLATFORM_KERNAL_BANKED                     ; doc/platform_layer.md § IRQ early entry
 ; ═════════════════════════════════════════════════════════════
 ; cse_brk_handler_early — $FFFE RAM-shadow entry (kernal-out).
 ;
@@ -1044,7 +1046,7 @@ bank_out_stub:
         sta CPU_PORT
         lda _irq_saved_a
         rti
-.endif ; PLATFORM_C64
+.endif ; PLATFORM_KERNAL_BANKED
 
 ; ═════════════════════════════════════════════════════════════
 ; cse_brk_handler — unified BRK dispatcher.
@@ -1058,18 +1060,18 @@ cse_brk_handler:
         bmi @userland_brk
         ; Kernel fault — BRK in kernel code (or in a transition, $40,
         ; where no user code runs).
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         M45_EOM                 ; the stub's MAPs opened a hold: not for CSE
 .endif
         jmp cse_recover
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
 @off:   jmp take_break_off      ; the stack outside page 1: no jsr onto it
 .endif
 
 @userland_brk:
         lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
         sta in_userland         ;   (m65: the one the hold delivers at its EOM)
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         M45_TSY                 ; the stack's page first: a jsr with SPH
         dey                     ;   outside page 1 would write CSE's bank 3
         bne @off
@@ -1132,7 +1134,7 @@ cse_brk_handler:
         ora step_remaining+1
         beq handler_finalize    ; stepping done, finalise
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda brk_pc              ; the break's physical byte against the
         ldx brk_pc+1            ;   step slots' (breakpoints.md)
         jsr dbg_step_find
@@ -1197,7 +1199,7 @@ cse_brk_handler:
 ; the session — SP back to STACK_TOP in page 1, CSE's bank state, the
 ; hygiene, ";!stk 0" or ";!map" (userland_contract.md § 4, § 5.4).
 ; c64: the same label as save_userland_state.
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
 take_break:
         M45_SEE
         bit um_map + 2          ; V: block 6's bit, the stub's marker
@@ -1312,7 +1314,8 @@ cse_nmi_handler:
         bit in_userland
 .ifdef PLATFORM_C64
         bvs @back               ; a transition: as RESTORE alone
-.else
+.endif
+.ifdef PLATFORM_M65
         bvs @held               ; a transition (the hold delivered it at
 .endif                          ;   its EOM, or the tail): as RESTORE alone
         bmi @userland_nmi
@@ -1320,7 +1323,7 @@ cse_nmi_handler:
         ; resident stub's stub_nmi read STOP for every NMI already).
         ; The NMI frame on stack is discarded by cse_refresh's
         ; `ldx reg_sp / txs`; debug context (if any) is preserved.
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         M45_EOM                 ; the stub's MAPs opened a hold: not for CSE
 .endif
         jmp cse_refresh
@@ -1335,7 +1338,7 @@ cse_nmi_handler:
         ; c64: pushed above.
         lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
         sta in_userland
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         M45_TSY                 ; the stack's page first (as the BRK's)
         dey
         bne take_break_off      ; outside page 1: no jsr onto it
@@ -1413,7 +1416,7 @@ refresh_body:
         ; the ROM.  The interrupted batch is abandoned.
         BANK_KERNEL
         lda #0
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         sta kernal_out
 .endif
         sta run_user_pending    ; a command's dispatch the NMI pre-empted is
@@ -1422,7 +1425,7 @@ refresh_body:
                                 ;   flag's micro-race, closed 2026-11-29)
         sta ed_prompt           ; a prompt does not outlive the editor's view
         sta fk_chain            ; a key chain ends (main.md § Layer 4)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_ESC_MODES
         sta esc_armed           ; an ESC before the RESTORE arms nothing
         jsr expr_reset          ; nor its bank or a `?`'s 32-bit opt-in
         jsr io_cse_keys         ; CSE's SYSFLAGS: an NMI may have found

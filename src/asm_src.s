@@ -20,7 +20,7 @@
 
         .export         asm_assemble, asm_set_cpu, asm_abort
         .export         asm_org, asm_size, asm_errors
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .export         asm_def_bank
 .endif
         .export         seg_print_save
@@ -34,7 +34,7 @@
         .import         expr_skip_ws, expr_adv, expr_add_y  ; expr.s
         .import         is_ident                            ; expr.s
         .import         fold_char_a                         ; symtab.s
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .import         expr_eval32, expr_bank              ; expr.s
         .import         info_bank                           ; log.s
 .endif
@@ -44,7 +44,7 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
 .ifdef PLATFORM_M65
         .import         far_write_ok                        ; mem.s: the emit gate
 .endif
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         .importzp       kernal_out                          ; zp.s
 .endif
         .import         io_puts, io_putc, io_putdec, io_puthex4, io_clear_eol, newline
@@ -54,7 +54,7 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
         .import         str_tag_org
         .import         define_ws_syms                             ; gap_buffer.s
         .import         ed_read_line, ed_read_rewind              ; gap_buffer.s
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .importzp       cur_project_name           ; zp.s
 .else
         .import         cur_project_name           ; zp.s's BSS (zp.md)
@@ -77,7 +77,7 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
 .segment "BSS"
 asm_org:       .res 2          ; origin of the first segment
 _def_org:      .res 2          ; default origin (A/X): every pass starts here
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 asm_def_bank:  .res 2          ; in: the default origin's bank (0: a CPU address)
 .endif
 _cpu_save:     .res 1          ; caller's asm_cpu: each pass starts with it
@@ -137,7 +137,8 @@ _emit_byte:
         pla
         bcc @ok
         bcs @oor
-.else
+.endif
+.ifdef PLATFORM_C64
         ldy asm_pc+1
         cpy #>WORKSTART
         bcc @oor                ; below the workspace
@@ -202,7 +203,7 @@ _word_end:
 ; / 4), low first; in .db also quoted strings (_str_body, raw).
 d_db:   lda #1
         .byte $2C               ; BIT abs: skip the next lda
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 d_dd:   lda #4
         .byte $2C               ; BIT abs: skip lda #2
 .endif
@@ -222,7 +223,7 @@ _edb_loop:
         bcc _edb_comma
         jmp _exp_quot_err       ; the line ends inside the string
 @expr:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda _as_wsize
         cmp #4
         bne :+
@@ -429,20 +430,20 @@ _dir_names:
         .byte 0, "align", 0, 1, "bas", 0, 2, "cpu", 0, 3, "const", 0
         .byte 4, "db", 0, 5, "dw", 0, 6, "org", 0, 7, "res", 0
         .byte 8, "str", 0, 9, "scr", 0
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .byte 10, "dd", 0       ; 32-bit words (assembler_syntax.md)
 .endif
         .byte $FF
 _dir_lo:
         .lobytes emit_align-1, d_bas-1, set_cpu-1, d_const-1, d_db-1
         .lobytes d_dw-1, d_org-1, emit_reserve-1, d_str-1, d_scr-1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .lobytes d_dd-1
 .endif
 _dir_hi:
         .hibytes emit_align-1, d_bas-1, set_cpu-1, d_const-1, d_db-1
         .hibytes d_dw-1, d_org-1, emit_reserve-1, d_str-1, d_scr-1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .hibytes d_dd-1
 .endif
 .segment "CODE"
@@ -621,7 +622,7 @@ _log_rts:
         jsr expr_add_y          ; expr_ptr past the name and its NUL
         jsr _name_ok            ; global-label grammar (no 5, no a.b)
         bcs @noname
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr expr_eval32         ; a constant takes 32 bits (no range check)
 .else
         jsr expr_eval
@@ -638,7 +639,7 @@ _log_rts:
         beq @def                ; → undefined on pass 0: fwd ref
         jmp _fwd_ref_err
 @def:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx #3                  ; the constant's 32 bits
 :       lda expr_val,x
         sta sym_val,x
@@ -666,7 +667,7 @@ d_bas:  lda #<BASIC_START
         sta expr_val
         lda #>BASIC_START
         sta expr_val+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda #0
         sta expr_val+2
         sta expr_val+3
@@ -675,7 +676,7 @@ d_bas:  lda #<BASIC_START
         jmp emit_bas
 
 d_org:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         jsr expr_eval32         ; a 28-bit address: flat above $FFFF
         cmp #2
         bcs @bad
@@ -707,7 +708,7 @@ d_org:
 _set_org:
         jsr _seg_log_close      ; the previous segment (old asm_pc;
                                 ;   expr_val kept)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldx #3
 :       lda expr_val,x
         sta asm_pc,x            ; the new origin, its bank in asm_pc+2/+3
@@ -764,7 +765,7 @@ _seg_log_close:
         cmp _seg_pc+1
         beq @clear              ; empty: suppressed
 @nonempty:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda asm_pc+2            ; a flat segment: not in the save range
         ora asm_pc+3            ; (`s` saves CPU memory)
         bne @print
@@ -791,7 +792,7 @@ _seg_log_close:
 @print: lda asm_pass
         beq @clear              ; print on pass 1 only
         BANK_FORCE_IN
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda asm_pc+2            ; the segment's bank: "b."
         sta info_bank
 .endif
@@ -813,7 +814,7 @@ _seg_log_close:
         sbc #0
         sta rp_cnt+1
         jsr seg_line
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda #0                  ; info_bank is 0 outside a range row
         sta info_bank           ; (prg_line reads it)
 .endif
@@ -1057,7 +1058,7 @@ BASIC_REM = $8F
         lda #>_full_label
         sta sym_name+1
 @set_val:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda asm_pc+2            ; flat: the segment's bank
         sta sym_val+2
         lda asm_pc+3
@@ -1278,7 +1279,7 @@ asm_set_cpu:
         sta asm_pc
         lda _def_org+1
         sta asm_pc+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda asm_def_bank        ; the default segment: the default
         sta asm_pc+2            ; origin's bank (a flat current address)
         sta expr_bank
@@ -1355,7 +1356,7 @@ asm_set_cpu:
         ; With the flag set after, the inner sym_define / sym_lookup /
         ; asm_line bank helpers all become no-ops for the duration.
         jsr kernal_bank_out
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         lda #1
         sta kernal_out
 .endif
@@ -1379,7 +1380,7 @@ asm_set_cpu:
         txa                     ; pass 1's stamp: 0
         beq @pass               ; always
 @end:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         lda #0                  ; no bank outlives the assembly: asm_pc's
         sta asm_pc+2            ; bank bytes and expr_bank to 0
         sta asm_pc+3
@@ -1388,7 +1389,7 @@ asm_set_cpu:
 .endif
 
         ; Bank in KERNAL — clear flag FIRST so the bank_in actually fires.
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         lda #0
         sta kernal_out
 .endif

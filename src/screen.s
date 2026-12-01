@@ -9,13 +9,13 @@
         .export cursor_show, cursor_hide
         .export theme_border, theme_bg, theme_fg
         .export theme_init
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_THEMES
         .export theme_defaults
 .endif
         .export vic_reset
         .export kernal_screen_reset
         .export cursor_row
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
         .export screen_mode_set, screen_save, screen_restore, set_charset
         .export screen_stash, screen_unstash
         .export colour_fill, hl_pal, row_copy, strip_copy, theme_apply
@@ -29,7 +29,7 @@
         .import _io_scr_setup
         .importzp _io_scr
 
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DMA
         .importzp scr_src
 ; ── ZP pointers (CSE's own ZP — never the user's $80–$FF) ─
 ; c64 scroll_up's.  dst_ptr reuses cse_io's _io_scr: it is transient
@@ -41,7 +41,7 @@ dst_ptr = _io_scr       ; zp.s, cse_io
 
 
 ; ── Screen geometry ──────────────────────────────────────
-.ifdef PLATFORM_C64                     ; m65: the geometry is run-time state
+.ifndef PLATFORM_GEOMETRY                     ; m65: the geometry is run-time state
 SCR_W     = SCREEN_WIDTH
 SCR_H     = SCREEN_HEIGHT
 .endif
@@ -69,14 +69,14 @@ SCR_H     = SCREEN_HEIGHT
 theme_border: .res 1
 theme_bg:     .res 1
 theme_fg:     .res 1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
 hl_user:      .res 9            ; m65: classes 1-9 as C set them, a palette
                                 ;   index 0-31, $FF = by the rules (screen.md
                                 ;   § The highlighting palette); after the
                                 ;   theme, C's and theme_init's twelve bytes
 .endif
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
 ; The display's DMA job (F018B with both megabytes): one at a time — a
 ; fill or a copy of the screen or of the colour RAM.
 scr_job:
@@ -166,7 +166,7 @@ vic_sets:                       ; 80 x 25, 80 x 50, 40 x 25
 ; both megabytes; scr_dma writes the megabytes)
 theme_defaults:
         .byte THEME_BOR, THEME_BG, THEME_FG
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         .res 9, $FF
         .byte DMA_OPT_F018B, DMA_OPT_SRC_MB, 0, DMA_OPT_DST_MB
 .endif
@@ -188,12 +188,12 @@ THEME_LEN = * - theme_defaults
         rts
 .endproc
         .assert theme_bg = theme_border + 1 && theme_fg = theme_border + 2, error, "the theme bytes in a row"
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         .assert hl_user = theme_border + 3, error, "the twelve theme bytes in a row"
         .assert sj_opt = theme_border + 12, error, "theme_init: sj_opt after hl_user"
 .endif
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_THEMES
 ; ── theme_apply — the theme without the colour RAM's fill (screen.md): the
 ; border, the background, the KERNAL's text colour, hl_pal, io_colour (m65).
 .proc theme_apply
@@ -285,7 +285,7 @@ THEME_LEN = * - theme_defaults
 ; restore_colors — apply theme + fill color RAM
 ; ═════════════════════════════════════════════════════════
 .proc restore_colors
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_COLOUR_CELLS
         lda theme_border
         sta VIC_BRD
         lda theme_bg
@@ -320,7 +320,7 @@ fill:   lda theme_fg
         ldx #0                  ; (falls into fill_col_from: row 0 on)
 .endif
 .endproc
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
 colour_fill = restore_colors::fill      ; (exported: the editor's)
 
 ; ── fill_col_from / fill_rows_from — the colour RAM cells / the screen
@@ -588,7 +588,8 @@ _col_dst:
         ora #%00000011          ;   the bus lines in bits 2-7 kept ($DD02
         sta CIA2_PRA            ;   left: an input bank bit reads high)
         rts
-.else
+.endif
+.ifdef PLATFORM_M65
         ; the mode's set: 80 x 25 (0), 80 x 50 (1), 40 x 25 (2)
         lda #0
         ldx scr_height
@@ -621,7 +622,7 @@ charset:                        ; (set_charset: main.s's m65 one)
         KJMP CHROUT             ;   own switch (the pointer selects it already)
 .endif
 .endproc
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_KERNAL_CHARSET
 set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
 .endif
 
@@ -632,7 +633,7 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
         jsr restore_colors
         lda #$20                ; fill screen with spaces
         ldx #0
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DMA
 @clr:   sta SCREEN,x
         sta SCREEN+$100,x
         sta SCREEN+$200,x
@@ -646,7 +647,7 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
         jmp cursor_row
 .endproc
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
 ; ═════════════════════════════════════════════════════════
 ; screen_mode_set — ESC A through BSOUT (A = '4' 40 x 25, '5' 80 x 50,
 ; '8' 80 x 25: the KERNAL switches), then the geometry, the VIC set,
@@ -705,7 +706,7 @@ screen_mode_set:
 ; Clobbers: A, X.
 ; ═════════════════════════════════════════════════════════
 .proc kernal_screen_reset
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_CURSOR
         ; LDTB1 ($D9-$F1, 25 bytes): KERNAL stores the row's
         ; screen-address page in the low 7 bits, with bit 7 set to
         ; mark a logical-line start.  E.g. row 0 (addr $0400) →
@@ -759,7 +760,7 @@ screen_mode_set:
 ; (its one caller) to set.
 ; ═════════════════════════════════════════════════════════
 .proc scroll_up
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
         ; one DMA copy of rows 1.. to row 0, one fill of the last row
         ldx #1
         jsr rows_from           ; sj_dst = row 1, sj_count = the bytes from it

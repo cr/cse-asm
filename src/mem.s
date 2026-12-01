@@ -32,11 +32,11 @@
 
 ; ── Exports ──────────────────────────────────────────────────
         .export kernal_bank_out, kernal_bank_in
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         .export cold_enter, cold_leave
 .endif
         .export cse_start, cse_end, cse_zp_end
-.ifdef PLATFORM_C64                     ; m65: no ZP swap (§ Base page)
+.ifdef PLATFORM_ZP_SWAP                     ; m65: no ZP swap (§ Base page)
         .export zp_exchange
         .export userland_zp_buf
 .endif
@@ -49,7 +49,7 @@
 ; ── BSS ──────────────────────────────────────────────────────
 .segment "BSS"
 
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
 ; ── The ZP exchange buffer ──────────────────────────────────
 ; Covers the full user-accessible page-zero range $00..$7F.  CSE
 ; allocates only part of it for its own variables (zp.s), but the
@@ -61,7 +61,7 @@
 ; Upper half $80..$FF stays KERNAL-owned and is never touched.
 userland_zp_buf: .res ZP_SAVE_LEN ; the user's ZP while CSE runs, CSE's
                                   ;   while the user's code runs
-.endif ; PLATFORM_C64
+.endif ; PLATFORM_ZP_SWAP
 
 
 ; ── CODE ─────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ userland_zp_buf: .res ZP_SAVE_LEN ; the user's ZP while CSE runs, CSE's
 ; m65: plain rts — nothing of CSE's is under the KERNAL; the data
 ; window is mapped at all times (doc/platform_layer.md § Banking).
 kernal_bank_out:
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         lda kernal_out
         bne @skip               ; flag set → already banked out
         lda CPU_PORT
@@ -107,7 +107,7 @@ kernal_bank_out:
         rts
 
 kernal_bank_in:
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         lda kernal_out
         bne @skip               ; flag set → stay banked out (caller manages)
         lda CPU_PORT
@@ -125,7 +125,7 @@ kernal_bank_in:
 ; leave it alone.  Interrupts need no guard: the RAM vector shadows
 ; lead to the early handlers (above).  cold_enter keeps A, X, Y;
 ; cold_leave keeps A, X, Y and P (a KCODE routine's C).
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
 cold_enter:
         pha
         lda kernal_out
@@ -154,7 +154,7 @@ cold_leave:
 ; cse_start — return the runtime start address in A/X (m65: HIMEM)
 ; ═════════════════════════════════════════════════════════════
 cse_start:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_APART
         lda #<HIMEM             ; CSE is not in bank 0: the program
         ldx #>HIMEM             ; region ends where it starts
 .else
@@ -179,7 +179,7 @@ cse_zp_end:
         lda #<__ZP_LAST__       ; ld65: first byte past ZEROPAGE
         rts
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
 ; ═════════════════════════════════════════════════════════════
 ; far_user / far_user_w — FAR_USER's m65 body (doc/modules/mem.md
 ; § far_user): the far pointer at X holds a CPU address in its offset;
@@ -346,7 +346,7 @@ fu_go:  sta fu_w
 .segment "CODE"
 .endif
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
 ; ═══════════════════════════════════════════════════════════
 ; far_write_ok / far_bp_ok — the write guard (memory_design.md § The
 ; write guard), its one definition: may a command write (far_write_ok)
@@ -386,7 +386,7 @@ far_write_ok:
         rts
 .endif
 
-.ifdef PLATFORM_C64                     ; m65: no ZP swap (doc/modules/mem.md
+.ifdef PLATFORM_ZP_SWAP                     ; m65: no ZP swap (doc/modules/mem.md
                                         ; § ZP swap on m65)
 ; ═══════════════════════════════════════════════════════════════════════════
 ; CPU-port aware ZP exchange — the kernel↔userland ZP swap
@@ -463,7 +463,7 @@ far_write_ok:
 .endproc
 .segment "CODE"
 
-.endif ; PLATFORM_C64
+.endif ; PLATFORM_ZP_SWAP
 
 ; ═════════════════════════════════════════════════════════════
 ; The resident stub (m65 only) — doc/modules/mem.md § The resident
@@ -475,7 +475,7 @@ far_write_ok:
 ; written from above (main.s, the loader), so the stub imports nothing
 ; of a higher layer.  MAP holds interrupts off until EOM.
 ; ═════════════════════════════════════════════════════════════
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
 
         .export stub_brk, stub_nmi, stub_cold, stub_user, stub_back, brk_stub
         .importzp in_userland, stub_brk_target, stub_x
@@ -574,4 +574,4 @@ stub_end:
         .assert stub_end - stub_nmi <= $0060, error, "the resident stub overflows 0.1FA0-0.1FFF"
         .assert VIC4_KEY1 & $40, error, "the miss marker is the knock's second key: block 6's bit"
 
-.endif ; PLATFORM_M65
+.endif ; PLATFORM_BANK_STATE

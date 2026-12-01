@@ -36,7 +36,7 @@
         .export puts_imm
         .export seg_line, prg_line, free_line
         .export info_line, info_line_head, info_line_tail
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANKS
         .export info_bank
 .endif
 
@@ -47,7 +47,7 @@
         .importzp rp_tmp, rp_ptr, rp_ptr2
         .importzp rp_addr, rp_cnt, rp_save2
         .importzp _info_mode
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_COLOUR_CELLS
         .importzp fk_chain
 .else
         .import fk_chain                ; zp.s's BSS (zp.md)
@@ -62,7 +62,7 @@ CL_LOG_INFO = 9
 .include "log.inc"
 .include "macros.inc"           ; `puts` macro (calls puts_imm below)
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANKS
 .segment "BSS"
 info_bank:      .res 1          ; the bank info_line_head writes before
                                 ; the range (b.aaaa-bbbb); 0 but while
@@ -130,7 +130,7 @@ log_open:
         beq :+
         jsr newline
 :
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         pla                         ; the row's colour by its level, after
         pha                         ;   the advance (log.md § log_open)
         ldx #CL_LOG_INFO
@@ -227,7 +227,7 @@ info_line_head:
         cmp #7
         bcc @tpad
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANKS
         lda info_bank           ; the range's bank: "b." (a digit)
         ora #'0'
         jsr io_putc
@@ -296,7 +296,7 @@ info_line_tail:
 ; Clears to end of line, then advances to next row.
 log_close:
         jsr io_clear_eol
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         lda theme_fg            ; the foreground again, before the advance
         sta io_colour
 .endif
@@ -316,7 +316,7 @@ _range_core:
         iny
         bne :+
         inx
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANKS
         beq @bank               ; X wrapped: a whole bank, 65536
 .endif
 :       tya
@@ -324,7 +324,7 @@ _range_core:
         jsr io_putdec_pd
         lda #'b'
         jmp io_putc
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANKS
 @bank:  puts str_bank_size
         rts
 

@@ -39,7 +39,7 @@
         .importzp sym_name, sym_val, sym_wide
 
 ; ── Constants ────────────────────────────────────────────
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
 SYM_SLOTS  = 512            ; the slot nine bits (_st_idx, 2 bytes)
 ENTRY_SIZE = 8              ; hash, value 0-15, name_ptr, scope, value 16-31
 .else
@@ -52,12 +52,12 @@ SYM_SLOTS  = 256
 
 ; ── ZP scratch ───────────────────────────────────────────
 .importzp _st_hash, _st_idx, _st_nptr, _st_heap
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
 .importzp _st_ptr
 .endif
 
 SYM_P0       = $40              ; pass-0 stamp (scope bit 6)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
 SYM_HEAP_SIZE = $1F00           ; the name heap's bytes: IOBSS, 3.0100-3.1FFF
 .else
 SYM_HEAP_SIZE = 2304            ; the name heap's bytes: KBSS, beside the table
@@ -66,7 +66,7 @@ SYM_HEAP_SIZE = 2304            ; the name heap's bytes: KBSS, beside the table
 ; ── KBSS: the table and the name heap (c64: under the KERNAL; m65: the
 ; data window's top) — the linker's places, doc/memory_design.md
 .segment "KBSS"
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         .align 256              ; sym_probe: the table from a page (lo base 0)
 sym_table:    .res SYM_SLOTS * ENTRY_SIZE
 .else
@@ -77,7 +77,7 @@ sym_nlo:      .res SYM_SLOTS
 sym_nhi:      .res SYM_SLOTS
 sym_scope:    .res SYM_SLOTS
 .endif
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
 ; ── IOBSS: the name heap under the monitor ROM, reached through the far
 ; pointer _st_nptr (bank 3); MONRAM starts at $0100, so a heap offset's
 ; high byte is never 0
@@ -89,7 +89,7 @@ sym_heap_end:                   ; (exclusive)
 
 ; A field of the slot's entry: c64 the array at X, m65 the entry at
 ; _st_ptr + off (clobbers Y).
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
 .macro ST_LDA off, arr
         ldy #off
         lda (_st_ptr),y
@@ -111,7 +111,7 @@ sym_heap_end:                   ; (exclusive)
 sym_stamp:   .res 1             ; in: stamp sym_define writes (asm_src)
 sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
                                 ;   of sym_define: 0 = defined before in this pass
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
 st_start_hi: .res 1             ; the starting slot's ninth bit (the wrap test)
 .endif
 
@@ -124,7 +124,7 @@ st_start_hi: .res 1             ; the starting slot's ninth bit (the wrap test)
 ;   pass through to RAM, so no banking is required.
 ; ═════════════════════════════════════════════════════════
 .proc sym_clear
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         lda #<sym_table         ; the whole table, page by page
         sta _st_ptr
         lda #>sym_table
@@ -195,7 +195,7 @@ fold_char_a:
 @hashed:
         lda _st_hash
         sta _st_idx             ; the starting slot
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         tya                     ; the name's length: its lowest bit is
         and #1                  ;   the slot's ninth
         sta _st_idx+1
@@ -203,7 +203,7 @@ fold_char_a:
 .endif
         jsr kernal_bank_out
 @probe:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         lda _st_idx+1           ; _st_ptr = sym_table + slot x 8
         sta _st_ptr+1
         lda _st_idx
@@ -243,13 +243,13 @@ fold_char_a:
         iny
         bne @cmp                ; (256 equal bytes: equal)
 @found:
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_SYM_512
         ldx _st_idx             ; X = the slot again
 .endif
         clc
         rts
 @next:  inc _st_idx             ; the next slot, wrapping at the table's end
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         bne :+
         lda _st_idx+1
         eor #1                  ; the ninth bit: 511 -> 0
@@ -259,7 +259,7 @@ fold_char_a:
         lda _st_idx
         cmp _st_hash
         bne @probe              ; not back at the start: keep probing
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         lda _st_idx+1
         cmp st_start_hi
         bne @probe
@@ -324,7 +324,7 @@ fold_char_a:
         iny
         bne @copy
 @copied:
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_SYM_512
         ldx _st_idx             ; X = the slot again
 .endif
         lda _st_hash
@@ -338,7 +338,7 @@ fold_char_a:
         ST_STA 1, sym_vlo
         lda sym_val+1
         ST_STA 2, sym_vhi
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldy #6                  ; the upper word
         lda sym_val+2
         sta (_st_ptr),y
@@ -373,7 +373,7 @@ fold_char_a:
         sta sym_val
         ST_LDA 2, sym_vhi
         sta sym_val+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ldy #6                  ; the upper word
         lda (_st_ptr),y
         sta sym_val+2
@@ -386,7 +386,7 @@ fold_char_a:
         and #SYM_P0
         eor sym_stamp
         sta sym_fwd
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         lda (_st_ptr),y         ; (Y = 5 still)
 .else
         lda sym_scope,x

@@ -12,7 +12,8 @@
 ;
 ; m65: CSE's own base page (0.1F00), shared with no one, so the C64's
 ; held holes are not reserved there, and the cells zp.md § The m65 base
-; page lists live in zp.s's BSS: `.ifdef PLATFORM_C64` around each.
+; page lists live in zp.s's BSS: `.ifndef PLATFORM_CELLS_IN_BSS` around
+; each (the traits: doc/platform_layer.md § Traits).
 
         .setcpu "6502"
 ZP_S = 1                        ; platform.inc: the m65 cells are defined here
@@ -20,7 +21,7 @@ ZP_S = 1                        ; platform.inc: the m65 cells are defined here
 
 .segment "ZEROPAGE"
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
 ; ── the bank state and the stub's targets (m65; mem.md § Interface) ── $00
 ; hyppo_get_mapping writes at a page start, so um_map is the base page's
 ; first six bytes.  The resident stub writes the port image under the
@@ -38,6 +39,7 @@ stub_x:         .res 1          ; the entry's index across the stub's MAPs
                                 ;   (not the stack: the program's SP may be
                                 ;   outside page 1)
         .assert um_map = 0, error, "hyppo_get_mapping writes at the page start"
+.endif
 
 ; ── the terminal and the geometry (m65; platform_layer.md § Display) ──
 ; CSE's own cursor (no KERNAL cell on m65), the key lookahead, and the
@@ -45,28 +47,41 @@ stub_x:         .res 1          ; the entry's index across the stub's MAPs
 ; through platform.inc's IO_CX / IO_CY and WIDTH / HEIGHT defines.
 ; The hot ones only (every character's clamp); the rest of the
 ; geometry is cse_io.s's BSS — the base page has no room for it.
-        .exportzp io_cx, io_cy, io_key, scr_width, scr_last_col
+.ifndef PLATFORM_KERNAL_CURSOR
+        .exportzp io_cx, io_cy
 io_cx:          .res 1          ; the cursor column
 io_cy:          .res 1          ;   and row
+.endif
+.ifndef PLATFORM_KEY_CELLS
+        .exportzp io_key
 io_key:         .res 1          ; io_kbhit's lookahead (0: none)
+.endif
+.ifdef PLATFORM_GEOMETRY
+        .exportzp scr_width, scr_last_col
 scr_width:      .res 1
 scr_last_col:   .res 1          ; width - 1
+.endif
 
 ; ── the terminal's colour (m65; cse_io.md § Colour on m65) ──
 ; Every cell the terminal writes gets io_colour, through _io_col: the
 ; colour RAM byte of _io_scr's row (_io_scr_setup the offset, io_geometry
 ; the upper bytes).
+.ifdef PLATFORM_COLOUR_CELLS
         .exportzp _io_col, io_colour
 _io_col:        .res 4          ; a far pointer (FAR_SIZE) into the colour RAM
 io_colour:      .res 1          ; the colour each written cell gets
+.endif
 
 ; ── the monitor's CPU lens (m65; mem.md § far_user, repl.md § Banks) ──
 ; One CPU address at a time through the program's bank state: the REPL's
 ; per-byte staging and pokes, `M`'s pages, the edit guard.
+.ifdef PLATFORM_WIDE
         .exportzp lens_ptr
 lens_ptr:       .res 4          ; a far pointer (FAR_SIZE)
+.endif
 
 ; ── main.s: the ESC mode switch (m65; main.md § Layer 4) ──
+.ifdef PLATFORM_ESC_MODES
         .exportzp esc_armed
 esc_armed:      .res 1          ; the REPL's last key was ESC: a 4, 5 or 8
                                 ;   next switches the mode (D-P2-9)
@@ -81,7 +96,7 @@ rp_tmp2:        .res 1          ; scratch byte (repl.s)
 
 ; ── asm_line.s: error recovery ────────────────────────────────────────── $08
 ; m65: plain scratch, zp.s's BSS (below, with cur_project_name).
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .exportzp _asm_saved_sp
 _asm_saved_sp:  .res 1          ; saved 6502 SP for asm_error recovery
 .endif
@@ -96,27 +111,27 @@ _asm_saved_sp:  .res 1          ; saved 6502 SP for asm_error recovery
         FAR_PTR asm_out         ; output buffer pointer (lo, hi)
 asm_cpu:        .res 1          ; CPU target: 0=6502, 1=6510, 2=65C02, 3=4510, 4=45GS02
 asm_len:        .res 1          ; bytes asm_line emitted for the instruction
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
 warm_guard:     .res 1          ; $0F main.s: cse_recover's re-entry guard
 .endif
 asm_prof:       .res 1          ; raw packed profile byte
 asm_pidx:       .res 1          ; effective profile index
 asm_base:       .res 1          ; base opcode from mn_base_op
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
 stop_cooldown:  .res 1          ; $13 main.s: the RUN/STOP edge filter
 .endif
 asm_mode:       .res 1          ; addressing-mode index (0–15; m65 0–19)
 asm_tmp:        .res 1          ; scratch; in asm_line the digit suffix
 asm_tmp2:       .res 1          ; scratch; mode_parse's ZPREL zero-page byte
 sym_name:       .res 2          ; pointer to NUL-terminated name string
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 sym_val:        .res 4          ; 32-bit symbol value (expr.md § 32-bit values)
 .else
 sym_val:        .res 2          ; 16-bit symbol value
 .endif
 sym_wide:       .res 1          ; width flag: 0=ZP, nonzero=ABS
 expr_ptr:       .res 2          ; pointer to PETSCII expression string (in/out)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 expr_val:       .res 4          ; 32-bit expression result
 expr_wide:      .res 1          ; 0=ZP-eligible, 1=force ABS, 3=FAR
 .else
@@ -126,7 +141,7 @@ expr_wide:      .res 1          ; 0=ZP-eligible, 1=force ABS
 
 ; ── asm_src.s: source assembler scratch ───────────────────────────────── $21
         .exportzp _as_wsize
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
                 .res 2          ; $21-$22 unallocated (was _as_ptr; held so later addresses stay put)
 .endif
 _as_wsize:      .res 1          ; word size or general byte scratch
@@ -147,13 +162,13 @@ mn6_h_tmp:      .res 1          ; mn6: c1*8 during hash computation
 ; are read through it in place (addr_mode.md § Interface).
         .exportzp asm_ptr, asm_opr
 asm_ptr         = expr_ptr      ; pointer to argument string
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
                 .res 2          ; $28-$29 unallocated (was asm_ptr; held so later addresses stay put)
 .endif
 asm_opr:        .res 2          ; output operand bytes (lo, hi)
 
 ; ── main.s: the key being dispatched ─────────────────────────────────── $2C
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
 main_key:       .res 1          ; main_loop: the key it dispatches
 .endif
 
@@ -168,7 +183,7 @@ main_key:       .res 1          ; main_loop: the key it dispatches
 
 ; ── expr.s: expression parser scratch ─────────────────────────────────── $33
 ; m65: plain scratch, in expr.s's BSS (zp.md § The m65 base page).
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .exportzp _ex_tmp, _ex_digits
 _ex_tmp:        .res 2          ; scratch for expression evaluation
 _ex_digits:     .res 1          ; digit counter
@@ -179,12 +194,12 @@ run_user_pending: .res 1        ; $36 main.s: MODE_* (run_state.inc), set by a
 ; ── symtab.s: hash table state ────────────────────────────────────────── $37
         .exportzp _st_hash, _st_idx, _st_nptr, _st_heap
 _st_hash:       .res 1          ; computed hash
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
 _st_idx:        .res 2          ; current probe index (nine bits: 512 slots)
 .else
 _st_idx:        .res 1          ; current probe index
 .endif
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_SYM_512
         .exportzp _st_ptr
 _st_ptr:        .res 2          ; the slot's entry (c64: the arrays by X)
 .else
@@ -192,14 +207,14 @@ _st_ptr:        .res 2          ; the slot's entry (c64: the arrays by X)
 .endif
         FAR_PTR _st_nptr        ; the name heap: compare, copy (m65: IOBSS, bank 3)
 _st_heap:       .res 2          ; current heap write pointer
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
                 .res 2          ; $3F-$40 unallocated (held so later addresses stay put)
 .endif
 
 ; ── dasm.s: disassembler scratch ──────────────────────────────────────── $41
         .exportzp _dasm_ptr, _dasm_mne, _dasm_wptr, _dasm_midx, _dasm_mode
         FAR_PTR _dasm_ptr       ; instruction address
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
                 .res 1          ; $43 unallocated (was _dasm_opc; held so later addresses stay put)
 .endif
 _dasm_mne:      .res 2          ; packed mnemonic (2 bytes)
@@ -222,7 +237,7 @@ _dasm_mode:     .res 1          ; mode index
 ; main_key, run_user_pending, stop_cooldown, warm_guard (main.md § State):
 ; ZP on the c64, where the held holes took them; on m65 zp.s's BSS (the
 ; base page keeps its free bytes).
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .exportzp warm_guard, stop_cooldown, main_key, run_user_pending
 .else
         .export warm_guard, stop_cooldown, main_key, run_user_pending
@@ -242,11 +257,11 @@ run_user_pending:       .res 1
 ; handlers read it while the user's $00-$7F is live (zp.md § What the
 ; handlers read) — and its byte, $57, is editor.s's ed_cur_col.
         .exportzp state, warm_cont
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         .exportzp kernal_out
 .endif
         .exportzp ed_dirty, dbg_reason, cur_device
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         .exportzp ed_cur_col
 ed_cur_col:     .res 1          ; editor.s: the cursor's visual column
 .else
@@ -256,14 +271,14 @@ in_userland:    .res 1          ; $80 = user code running (bit 7: bit/bmi), 0 = 
 .endif
 state:          .res 1          ; 0=STOP, 1=REPL, 2=EDIT
 warm_cont:      .res 1          ; 0=fresh prompt, 1=replay line_buf
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
 kernal_out:     .res 1          ; nonzero = KERNAL banked out (batch flag; m65: no
 .endif                          ;   KERNAL to bank, mem.s reads it on c64 only)
 ed_dirty:       .res 1          ; buffer modified flag
 dbg_reason:     .res 1          ; DBG_NONE/RTS/BRK/NMI = 0-3 (dbg_reason.inc)
 cur_device:     .res 1          ; floppy device number (default 8)
 
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         .export in_userland
 .segment "BSS"
 in_userland:    .res 1          ; $80 = user code running (bit 7: bit/bmi), 0 = kernel,
@@ -282,7 +297,7 @@ in_userland:    .res 1          ; $80 = user code running (bit 7: bit/bmi), 0 = 
 ; `,y` sites are absolute-indexed regardless — and on m65 it is not
 ; worth the base page: there it is zp.s's BSS, imported with `.import`
 ; and written bare (no BP_ABS), its far pointers' bank BANK_CSE.
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .exportzp cur_project_name
 cur_project_name:       .res 17         ; FILENAME_MAX + 1
 .else
@@ -323,7 +338,7 @@ _info_mode:     .res 1          ; cmd_info / free_line mode flag
 ; cse_io's transient _io_scr).  Here, not at the C64's free $FB–$FE:
 ; CSE never writes the user's ZP $80–$FF (userland_contract.md § 2).
 ; m65: none (scroll_up copies by DMA).
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DMA
         .exportzp scr_src
 scr_src:        .res 2          ; scroll_up source row pointer
 
@@ -338,7 +353,7 @@ scr_src:        .res 2          ; scroll_up source row pointer
 ; Read by ed_handle_key and main.s's RUN/STOP on every key, so ZP on
 ; the c64; on m65 zp.s's BSS, as cur_project_name (the base page keeps
 ; its free bytes).
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .exportzp ed_prompt
 ed_prompt:      .res 1          ; 0 none, 1 find, 2 go-to
 .else
@@ -353,7 +368,7 @@ ed_prompt:      .res 1          ; 0 none, 1 find, 2 go-to
 ; written by main.s, log_open (an error row) and query_user (a "no").
 ; ed_quote: nonzero while F3's quote mode is on.  m65:
 ; zp.s's BSS (the base page keeps its free bytes).
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .exportzp fk_chain, ed_quote
 fk_chain:       .res 1
 ed_quote:       .res 1
@@ -371,7 +386,7 @@ ed_quote:       .res 1
 ; gap_buffer.s's gb_insert and gb_backspace store their ed_dirty 1
 ; here, gb_init its 0.  The last byte: CSE's zero page is full on the
 ; c64 (__ZP_LAST__, define=yes in cfg).  m65: zp.s's BSS.
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .exportzp ed_undo
 ed_undo:        .res 1
 .else

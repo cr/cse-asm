@@ -37,12 +37,12 @@
 
         .import io_sync, io_blip
         .import pet_to_scr              ; cse_io.s: the rows, the prompt field
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
         .import screen_save, screen_restore, colour_fill
         .import hl_row                                  ; hilite.s
         .import row_copy, strip_copy                    ; screen.s
 .endif
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         .import cold_enter, cold_leave  ; CCALL (mem.s)
 .endif
         .import disk_save_seq, disk_load_seq
@@ -52,7 +52,7 @@
 ed_save_bytes = disk_seq_bytes
 ed_save_lines = disk_seq_lines
         .importzp state, ed_dirty                     ; zp.s
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .importzp cur_project_name, ed_prompt         ; zp.s
         .importzp ed_quote                            ; zp.s (F3)
         .importzp ed_undo                             ; zp.s (the undo)
@@ -128,7 +128,7 @@ save_ptr = read_ptr
 ed_cur_line:    .res 2          ; cursor line (0-based)
 ed_mark1:       .res 2          ; the mark's line + 1 (0: no mark; BSS-zero) —
                                 ;   right after ed_cur_line: _sel_redraw's loop
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_CELLS_IN_BSS
 ed_cur_col:     .res 1          ; cursor visual column (0-based; c64: zp.s)
 .endif
 ed_top_line:    .res 2          ; line number at screen row 0
@@ -141,7 +141,7 @@ _load_overflow: .res 1         ; sticky: set if any insert during load
 repl_cur_x:     .res 1          ; saved REPL cursor X
 repl_cur_y:     .res 1          ; saved REPL cursor Y
 rl_row:         .res 1          ; ed_render_line: its row
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
 rl_end:         .res 1          ;   and the column its text ends at (hl_row's)
 .endif
 sel_lo:         .res 2          ; the selected lines (_select): the first
@@ -161,7 +161,7 @@ st_free:
         .byte HEXSC((WORKSTART >> 12) & 15), HEXSC((WORKSTART >> 8) & 15)
         .byte HEXSC((WORKSTART >> 4) & 15), HEXSC(WORKSTART & 15)
         .byte $AD                       ; -
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_APART
         .byte HEXSC((PROG_HI >> 12) & 15), HEXSC((PROG_HI >> 8) & 15)
         .byte HEXSC((PROG_HI >> 4) & 15), HEXSC(PROG_HI & 15)
 .endif
@@ -200,7 +200,7 @@ _ed_scr_top:
         lda ed_top_ptr
         sta ed_scr
         lda ed_top_ptr+1
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_SRC_FAR
         sta ed_scr+1
         rts
 .else
@@ -212,7 +212,7 @@ _ed_scr_ghi:
         lda gap_hi
         sta ed_scr
         lda gap_hi+1
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_SRC_FAR
         sta ed_scr+1
         rts
 .else
@@ -224,7 +224,7 @@ _ed_scr_glo:
         lda gap_lo
         sta ed_scr
         lda gap_lo+1
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_SRC_FAR
         sta ed_scr+1
         rts
 .else
@@ -352,12 +352,12 @@ _sel_snap:
 @z:     sta ed_cur_line,x       ;   ed_top_line: one run in BSS
         dex
         bpl @z
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         sta ed_cur_col          ; zp.s's
 .endif
         jmp update_workend      ; publish workend; tail-call
 .endproc
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_CELLS_IN_BSS
         .assert ed_top_line + 2 - ed_cur_line = 6, error, "ed_init: the zeroed BSS run"
 .else
         .assert ed_top_line + 2 - ed_cur_line = 7, error, "ed_init: the zeroed BSS run"
@@ -416,7 +416,7 @@ _sel_snap:
 ; Clobbers: A, Y.  X kept.
 .proc ed_render_line
         stx rl_row              ; the row, for the selection's inversion
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         lda WIDTH               ; the text's end: the row's, unless padded
         sta rl_end
 .endif
@@ -442,7 +442,7 @@ _sel_snap:
         jsr skip_gap_scr
         bcs @pad_from           ; the text's end
         ; Read byte (Y, the column, kept)
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_SRC_FAR
         ldx #0
         lda (ed_scr,x)
 .else
@@ -473,7 +473,7 @@ _sel_snap:
         beq @char_loop          ; (always)
 
 @pad_from:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         sty rl_end              ; the text ends here (hl_row lexes to it)
 .endif
 @pad:   ; Pad rest of row with spaces
@@ -590,7 +590,7 @@ _line_back:                     ; ed_scr back to its line's start
 ; the right edge, _ed_status_right) ──────────────────────────────
 .proc ed_status_pos
         ; Screen pointer to status row
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_GEOMETRY
         ldx ED_STATUS_ROW
         jsr _ed_scr_row
 .else
@@ -660,7 +660,7 @@ _line_back:                     ; ed_scr back to its line's start
 @ldone: rts
 .endproc
 
-.ifdef PLATFORM_C64                     ; m65: workend fixed, in st_free
+.ifndef PLATFORM_APART                     ; m65: workend fixed, in st_free
 ; ── ed_status_free — the upper free address, workend = clip_base - 1
 ; (below the text and its clipboard), in cols 29-32 of the status row
 ; at ed_scr; falls into st_hex4.  Clobbers A, X, Y, ed_tmp.
@@ -776,7 +776,7 @@ _line_back:                     ; ed_scr back to its line's start
         iny
         bne @fn_loop            ; Y never wraps here
 @no_name:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
         jsr _ed_status_right    ; the fields below anchored right
 .endif
 
@@ -787,7 +787,7 @@ _line_back:                     ; ed_scr back to its line's start
         dey
         cpy #19
         bcs @free
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_APART
         jsr ed_status_free      ; cols 29-32 (ed_scr the status row)
 .endif
         jmp ed_status_pos       ; tail call
@@ -820,7 +820,7 @@ _line_back:                     ; ed_scr back to its line's start
         cpx @to
         bcs @done
         jsr ed_render_line      ; X kept
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_HILITE
         ldy #0                  ; its colours, lexed to the text's end
         lda rl_end              ;   (hilite.md; X kept)
         jsr hl_row
@@ -852,7 +852,7 @@ _line_back:                     ; ed_scr back to its line's start
 ; (m65: its colours too).  Clobbers A, Y, save_ptr (m65: also _io_scr,
 ; _io_col and the DMA job: row_copy).  X kept.
 .proc _copy_row
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
         txa                     ; one DMA job for the row, one for its
         pha                     ;   colours (screen.s's row_copy)
         lda ed_scr
@@ -1199,7 +1199,7 @@ noop:   clc                     ; refused
         lda #($2A | $80)        ; '*' reversed, col 0
         ldy #0
         FAR_STA ed_scr
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_APART
         jsr ed_status_free      ; m65: the free field is fixed
 .endif
         jmp ed_status_pos
@@ -1230,7 +1230,7 @@ cb_col:    .res 1               ; a saved ed_cur_col / _view_fix: rows to walk b
 cb_s:      .res 2               ; a start in the text
 cb_eof:    .res 1               ; the selection ends the text (no CR after it)
 cb_t:      .res 2               ; _sel_row: the row's line; _select: the mark's
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
 .segment "KBSS"                 ; under the KERNAL: cold code alone reads them
 .endif
 ED_PROMPT: .res 16              ; the prompt
@@ -2557,7 +2557,7 @@ _find_here:
 
 ; ── Mode switching ───────────────────────────────────────────
 
-.ifdef PLATFORM_C64                     ; m65: screen_save / screen_restore
+.ifdef PLATFORM_KERNAL_BANKED                     ; m65: screen_save / screen_restore
 ; ── copy_1000 — copy 1000 bytes from (save_ptr) to (ed_scr) ──
 ; Ascending copy: 3 pages + 232 bytes.  With $01 = $34 (all RAM): the
 ; REPL screen save is the RAM under the I/O (memory_design.md § Banked
@@ -2599,7 +2599,7 @@ _find_here:
         lda IO_CY
         sta repl_cur_y
 
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DMA
         ; Save REPL screen RAM to REPL_SCREEN, under the I/O
         lda #<SCREEN
         sta save_ptr
@@ -2659,7 +2659,7 @@ _find_here:
         sta ed_dirty            ; seed is not a user edit
 @has_content:
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
         ; The mode may have changed since the last visit: the cursor back
         ; on the screen — past the last column to its line's start, below
         ; the last row with its line as the top (editor.md, On m65).
@@ -2675,7 +2675,7 @@ _find_here:
 @in_view:
 .endif
 
-.ifndef PLATFORM_C64
+.ifdef PLATFORM_GEOMETRY
         ; ed_render draws every source row and the bar; the context rows
         ; (height − 2, − 1) are the REPL rows max(0, cy − 2) and the next,
         ; from the saved screen, with their colours
@@ -2701,7 +2701,7 @@ _find_here:
 
 ; ── leave_editor — switch from editor to REPL ─────────────────
 .proc leave_editor
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_DMA
         ; Restore REPL screen from REPL_SCREEN, under the I/O
         lda #<REPL_SCREEN
         sta save_ptr

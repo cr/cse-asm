@@ -22,7 +22,7 @@ states the seam's contract and points there.
 | [`src/platform.inc`](../src/platform.inc) | header — every platform constant and macro, selected by `.ifdef` |
 | [`src/m45_ops.inc`](../src/m45_ops.inc) | header — the 45GS02-only instructions as raw-byte macros ([§ Raw-byte instructions](#raw-byte-instructions)) |
 | [`src/kc_thunks.s`](../src/kc_thunks.s) | implementation — the m65 KERNAL-call thunks, one per entry the m65 build calls, `kc_pre`, `kc_ret` ([§ KERNAL calls](#kernal-calls)) |
-| [`dev/audit_platform_literals.py`](../dev/audit_platform_literals.py) | implementation — the literal audit (the address-literal classes, the per-file counts), the base-page, stack-top, raw-byte, KERNAL-call, KERNAL-free and far-home checks |
+| [`dev/audit_platform_literals.py`](../dev/audit_platform_literals.py) | implementation — the literal audit (the address-literal classes, the per-file counts), the base-page, stack-top, raw-byte, KERNAL-call, KERNAL-free, far-home and trait checks; platform.inc's traits per platform and the evaluation of a file's conditionals for a platform |
 | [`tests/unit/test_platform_audit.py`](../tests/unit/test_platform_audit.py) | test contract — the literal audit, the base-page, stack-top, raw-byte, KERNAL-call, KERNAL-free (the KERNAL-call macros derived from platform.inc) and far-home checks; every m65 KERNAL-call thunk called |
 | [`dev/macro_cost.py`](../dev/macro_cost.py) | implementation — each macro's sites and expanded bytes per release build, from ca65 listings with the build's flags ([§ Gates](#gates), *Macro cost*) |
 | [`tests/unit/test_platform_m65.py`](../tests/unit/test_platform_m65.py) | test contract — the m65 macro bodies on M65Emu in clean mode: `KCALL` / `KJMP` through a `KC_THUNK` thunk (B = 0 for the KERNAL, registers through), the far accesses in banks 0 and 4 (2 and 3 take the same path), `FAR_BANK`, `PLAT_SETBNK` |
@@ -110,7 +110,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_KERNAL_CURSOR` | the terminal's state is the KERNAL's: cursor, blink, quote, line links | ✓ | — | — |
 | `PLATFORM_KEY_CELLS` | the key count, the STOP cell and the STOP key's matrix bit are read directly | ✓ | — | ✓ *(C3 reviews)* |
 | `PLATFORM_GEOMETRY` | the screen's geometry is run-time state: `scr_width` …, the row tables | — | ✓ | ✓ |
-| `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor | — | *(ruling 7)* | ✓ *(C2)* |
+| `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor; until the c128's body comes its five sites test `PLATFORM_DMA` | — | *(ruling 7)* | ✓ *(C2)* |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
 | `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3) *(C3)* |
 | `PLATFORM_SRC_FAR` | the source text in another bank than CSE's data | — | ✓ | — |
@@ -130,8 +130,9 @@ platform define, and a site tests the trait:
 | `PLATFORM_HELP`, `_HILITE`, `_THEMES`, `_ESC_MODES`, `_80X50` | the features the m65 carries beyond the C64's set: the help popup, syntax highlighting, the 32-colour themes, the ESC modes, 80 × 50 | — | ✓ | *(ruling 6)* |
 
 **The rules.**
-- A site that differs for a trait tests the trait, with or without
-  `.else`: "the trait, or not" is defined for every platform.
+- A site that differs for a trait tests the trait — `.ifdef`, or
+  `.ifndef` where the body is for the platforms without it — with or
+  without `.else`: "the trait, or not" is defined for every platform.
 - A site that is **the machine itself** — its chip registers, its
   ROM's entries and services, its loader, its homes, the strings that
   name them — tests the platform define, `.ifdef PLATFORM_C64` /

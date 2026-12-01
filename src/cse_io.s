@@ -24,10 +24,10 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export io_blip
         .export scr_lo, scr_hi  ; shared row address tables (cse_io.md § RODATA)
         .export _io_scr_setup   ; shared row pointer setup (used by screen.s)
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
         .export _io_row_x       ; the same for row X (hilite.s, help.s, screen.s)
 .endif
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
         .export io_geometry, io_kbd_flush, io_cse_keys
 .endif
 
@@ -35,14 +35,14 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export _bit_tab        ; 1 << n (dasm, opcode_lookup; screen on m65)
 
         .importzp _io_tmp, _io_scr
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         .importzp _io_col, io_colour    ; zp.s (§ Colour on m65)
 .endif
 
 ; ── BSS ─────────────────────────────────────────────────────
 .segment "BSS"
 dec_buf:  .res 6       ; io_utoa: 5-digit PETSCII decimal + NUL
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
 ; the geometry beyond the base page's hot cells (io_geometry sets it)
         .export scr_height, scr_last_row, scr_ed_rows, scr_ed_last, scr_bank, scr_size
 scr_height:     .res 1
@@ -57,7 +57,7 @@ scr_size:       .res 2          ; width x height
 ; ── RODATA ──────────────────────────────────────────────────
 .segment "RODATA"
 
-.ifdef PLATFORM_C64                     ; m65: run-time tables — P2
+.ifndef PLATFORM_GEOMETRY                     ; m65: run-time tables — P2
 scr_lo:
         .repeat 25, i
         .byte <(SCREEN + i * 40)
@@ -88,7 +88,7 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
 ; m65: the KERNAL keeps its blink off for code started by SYS; the
 ; geometry is read (io_geometry, tail call).
 io_init:
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_CURSOR
         lda #1
         sta BLNSW               ; KERNAL cursor off — required invariant
         rts
@@ -96,7 +96,7 @@ io_init:
         ; fall through
 .endif
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_GEOMETRY
 ; ── io_geometry — the screen's geometry (cse_io.md § io_geometry) ───
 ; HOME HOME (out of a program's window), then SCRORG: A / Z the
 ; top-left address, X / Y the right column and bottom row (A1: not
@@ -156,19 +156,19 @@ io_geometry:
 ; Clobbers A, X.
 _io_scr_setup:
         ldx IO_CY
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_DMA
 _io_row_x:                      ; (row X: hilite.s's, help.s's)
 .endif
         lda scr_lo,x
         sta _io_scr
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         sec                     ; the row's offset from the screen's start:
         sbc scr_lo              ;   its first colour RAM cell
         sta _io_col
 .endif
         lda scr_hi,x
         sta _io_scr+1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         sbc scr_hi              ; (C from the low byte's sbc)
         sta _io_col+1
 .endif
@@ -183,7 +183,7 @@ io_sync:
         ldx IO_CY
         ldy IO_CX
         clc                     ; CLC = set position
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT            ; PLOT needs the KERNAL in, whatever the
         pha                     ;   caller's banking (cold code calls
         ora #$02                ;   newline with it out)
@@ -283,7 +283,7 @@ io_putc:
         tya
         ldy IO_CX
         FAR_STA _io_scr
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         lda io_colour           ; the cell's colour (Z = Y still)
         M45_FAR_STA _io_col
 .endif
@@ -364,7 +364,7 @@ _hex_digit:
         sbc #$39                ; a–f: borrows (C = 0), so the adc
 :       adc #$30                ;   makes n − 9; 0–9: n + $30
         FAR_STA _io_scr
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         lda io_colour           ; the cell's colour (Z = Y still)
         M45_FAR_STA _io_col
 .endif
@@ -452,16 +452,16 @@ io_utoa:
 io_clear_eol:
         jsr _io_scr_setup
         ldy IO_CX
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_COLOUR_CELLS
         lda #$20                ; space screen code
 .endif
 @loop:  cpy WIDTH
         bcs @done
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         lda #$20                ; space screen code
 .endif
         FAR_STA _io_scr
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_COLOUR_CELLS
         lda io_colour           ; and its colour (Z = Y still)
         M45_FAR_STA _io_col
 .endif
@@ -471,7 +471,7 @@ io_clear_eol:
 
 ; ── io_getc — blocking keyboard read ────────────────────────
 io_getc:
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KEY_CELLS
         KCALL GETIN             ; KERNAL GETIN
         beq io_getc            ; loop until key pressed
         ldx #0
@@ -490,7 +490,7 @@ io_getc:
 ; A ≠ 0 when a key waits (m65: the key, kept in the lookahead; X is
 ; the KERNAL's).
 io_kbhit:
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_KEY_CELLS
         lda NDX                 ; keyboard buffer count
         ldx #0
         rts
@@ -544,14 +544,14 @@ io_kbd_flush:
         sta SID_V1_CTRL
         ; Gate on ~1 ms: 200 dex/bne are ~1000 cycles on the C64; at the
         ; MEGA65's 40 MHz (2-3 cycles a turn) 80 rounds of them.
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAST_CPU
         lda #80
 @round:
 .endif
         ldx #200
 @wait:  dex
         bne @wait
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAST_CPU
         sec
         sbc #1
         bne @round

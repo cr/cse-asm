@@ -245,9 +245,14 @@ the bound is m65_cse.cfg's).  In order:
   and the linker bounds it (`m65_cse.cfg`).
 
 The C64 layout (the table above) does not change: the differences
-are under the traits that make them in zp.s — `PLATFORM_BASE_PAGE`,
-`PLATFORM_CELLS_IN_BSS`, `PLATFORM_FAR`, `PLATFORM_BANK_STATE`,
-`PLATFORM_GEOMETRY`, `PLATFORM_COLOUR_CELLS`, `PLATFORM_WIDE`
+are under the traits that make them in zp.s — the m65's held-hole
+cells moved to BSS (`PLATFORM_CELLS_IN_BSS`), the bank state and the
+stub's targets (`PLATFORM_BANK_STATE`), CSE's own cursor and key
+lookahead (no `PLATFORM_KERNAL_CURSOR`, no `PLATFORM_KEY_CELLS`), the
+geometry, the colour, the lens and the ESC flag (`PLATFORM_GEOMETRY`,
+`PLATFORM_COLOUR_CELLS`, `PLATFORM_WIDE`, `PLATFORM_ESC_MODES`), the
+symbol table's pointer (`PLATFORM_SYM_512`), the C64's swap and
+bank-out cells (`PLATFORM_ZP_SWAP`, `PLATFORM_KERNAL_BANKED`)
 ([platform_layer.md § Traits](../platform_layer.md#traits)).
 
 ### Cross-module flags

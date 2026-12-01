@@ -43,10 +43,10 @@
         .export brk_pc
         .export save_userland_state, restore_userland_state
         .export run_user
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         .export run_bank, seed_bank_state, bank_state_swap
 .endif
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_BANK_STATE
         .export brk_stub
 .else
         .import brk_stub                ; mem.s's resident stub
@@ -59,7 +59,7 @@
 
         .importzp rp_ptr, rp_ptr2
         .import reg_a, reg_x, reg_y, reg_sp, reg_p
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_BANK_STATE
         .import userland_zp_buf
 .else
         .import reg_z, reg_b, stub_user, vec_buf
@@ -69,7 +69,7 @@
         .importzp rp_tmp                    ; zp.s: peek_far keeps Y in it
         .import far_user                    ; mem.s
 .endif
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         .import in_userland       ; zp.s's BSS (zp.md § What the handlers read)
 .else
         .importzp in_userland     ; zp.s
@@ -91,7 +91,7 @@ STEP_CPU = ASM_CPU_45GS02       ; the CPU that runs the program (D-P4-3)
 STEP_CPU = ASM_CPU_6510         ; the C64's NMOS CPU, illegal opcodes too
   .endif
 .endif
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         .import zp_exchange
 .endif
 
@@ -100,7 +100,7 @@ STEP_CPU = ASM_CPU_6510         ; the C64's NMOS CPU, illegal opcodes too
         .import step_bp
         .import dbg_bp_hit              ; save_userland_state's $FF
         .import dbg_step_clear
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         .import step_bp_arm             ; breakpoints.s: a flat step slot
 .endif
 
@@ -134,7 +134,7 @@ step_next_hi:  .res 2          ; second candidate (branch alternative)
 
 ; run_user's mode: MODE_JUMP (bit 0: the sentinel) or MODE_RESUME.
 _rtu_mode:     .res 1
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
 run_bank:       .res 1          ; a fresh start's bank: 0 plain, else the far
                                 ;   start's (repl.md § Far starts);
                                 ;   0 again on cse_recover (in the block)
@@ -142,7 +142,7 @@ run_bank:       .res 1          ; a fresh start's bank: 0 plain, else the far
 _step_state_end:
 STEP_STATE_SIZE = _step_state_end - brk_pc
         .assert STEP_STATE_SIZE <= 128, error, "dbg_init's sweep counts down with bpl"
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
 um_kmap:        .res 4          ; the program's KERNAL map record and
 um_sysflags:    .res 1          ;   its SYSFLAGS: its bank state
 um_vec:         .res 6          ; its IIRQ, IBRK and INMI (0.0314-0319)
@@ -160,7 +160,7 @@ um_vic:         .res 3          ; its $D020 $D021 $D070 (vic_sel)
 ; it survives cse_recover (memory_design.md § Breakpoint invariant).
 ; Clobbers: A, X (m65: and Y, seed_bank_state's).
 ;
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
 REG_SHADOWS = 7
         .assert reg_z = reg_a + 5 && reg_b = reg_a + 6, error, "dbg_init: the shadows are one block"
 .else
@@ -181,7 +181,7 @@ dbg_init:
 @r:     sta reg_a,x
         dex
         bpl @r
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         ldx #$20                ; P: E set, as a run starts on m65
         stx reg_p               ; (userland_contract.md § 3 On m65)
 .endif
@@ -210,7 +210,7 @@ dbg_init:
         ;
         ;   m65: reg_z / reg_b zeroed; the saved bank state seeded with
         ;   the run premise's (seed_bank_state).
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         lda #DDR_SEED
         sta userland_zp_buf + CPU_DDR
         lda #PORT_SEED
@@ -218,7 +218,7 @@ dbg_init:
         rts
 .endif                          ; m65: fall through
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
 ; ── seed_bank_state (m65) ───────────────────────────────────────────
 ; The saved bank state := the run premise's (platform_layer.md § User
 ; transitions): the user map, the port $FF/$85, $D030 = $64, the user
@@ -311,7 +311,7 @@ save_userland_state:
         ; the interrupt frame.  tsx gives SP at function entry (after
         ; the jsr push); on c64 the frame is at SP+3..SP+8.
         tsx
-.ifdef PLATFORM_M65
+.ifdef CPU_45GS02
         lda _SUS_P - 4,x        ; the KERNAL's frame: B Z above Y X A
         sta reg_z
         lda _SUS_P - 5,x
@@ -324,7 +324,7 @@ save_userland_state:
         dey
         bpl @yxa                ; X: SP + 3, past them
         lda _SUS_P - 3,x
-.ifdef PLATFORM_C64
+.ifndef CPU_45GS02
         and #%11011111          ; bit 5: transport (m65: E, kept)
 .endif
         sta reg_p
@@ -352,7 +352,7 @@ save_userland_state:
         ; m65: no swap — the transitions switch B (§ Base page).  The
         ; stub captured the port and the map; the rest of the bank
         ; state is the kernel's to swap (bank_state_swap, below).
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         jmp zp_exchange             ; tail call
 .else
         ; fall through
@@ -445,13 +445,13 @@ restore_userland_state:
         lda #MODE_RESUME
 run_user:
         sta _rtu_mode
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         lsr a                   ; C: MODE_JUMP
         bcc _rtu_body
         jsr seed_bank_state     ; a fresh start begins as RUN does
 .endif
 _rtu_body:
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_IRQ_LIVE
         sei                     ; no IRQ into a half-made transition (the
                                 ;   program's handler could hit a breakpoint:
                                 ;   a kernel fault); the rti loads the user's I
@@ -461,7 +461,7 @@ _rtu_body:
                                 ;   swap, m65 the program's SYSFLAGS) — not
                                 ;   cse_refresh with the breakpoints patched
         jsr patch_all
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
         lda um_sysflags         ; the program's SYSFLAGS back, here:
         clc                     ;   a KERNAL call cannot run inside
         KCALL SYSFLAGS          ;   PLAT_TO_USER's MAP hold
@@ -470,7 +470,7 @@ _rtu_body:
         ; Swap ZP: the kernel's live ZP into userland_zp_buf, the
         ; user's live, CPU-port aware (see mem.s § CPU-port aware ZP
         ; exchange).  m65: no swap — the transitions switch B (§ Base page).
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ZP_SWAP
         jsr zp_exchange
 .endif
 
@@ -507,7 +507,7 @@ _rtu_body:
 ; Fixed code address where user's top-level RTS lands after popping
 ; the sentinel pushed by run_user (MODE_JUMP).  BRK + 1 signature byte.
 ; m65: in the resident stub (mem.s), which the user map shows.
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_BANK_STATE
 brk_stub:
         brk
         .byte $42               ; signature (arbitrary non-$00)
@@ -522,7 +522,7 @@ brk_stub:
 ; c64 FAR_LDA's `lda (rp_ptr2),y`, m65 a call of its local @ld (one
 ; FAR_LDA body for the routine's sites).
 .macro LDP
-  .ifdef PLATFORM_M65
+  .ifdef PLATFORM_FAR
         jsr @ld
   .else
         FAR_LDA rp_ptr2
@@ -902,7 +902,7 @@ peek_user:
         lda BP_ABS(userland_zp_buf),y
         rts
 @live:
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_FAR
         lda rp_ptr              ; a copy: the step goes on from rp_ptr
         sta lens_ptr
         lda rp_ptr+1
@@ -929,7 +929,7 @@ peek_far:
         rts
 .endif
 
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_BANK_STATE
 ; ── swap_image (m65) ────────────────────────────────────────────────
 ; The far pointer at X, translated by far_user / far_user_w: C=1 when
 ; the address it holds — offset, bank and megabyte, so a MAPped alias
@@ -989,7 +989,7 @@ swap_image:
 ;
 arm_step_bp:
         jsr dbg_step_clear
-.ifdef PLATFORM_M65
+.ifdef PLATFORM_WIDE
         ; m65: each slot the next PC's physical byte under the program's
         ; bank state (breakpoints.md): step_next_lo into slot 0, then
         ; step_next_hi into slot 1.
