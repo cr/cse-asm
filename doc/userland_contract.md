@@ -210,7 +210,7 @@ The four tiers, for a program run under CSE on the MEGA65
   and edits the program's copy of each of these cells at its own CPU
   address, and through a `MAP`ped alias of it — wherever the program's
   CPU would reach the cell; a flat address reaches the live cell — and
-  `t` / `o` follow its vectors (repl.md § Banks, *The swapped cells*);
+  `t` / `o` follow its vectors ([repl.md § Banks](modules/repl.md#banks-m65), *The swapped cells*);
   base page 0 but for the KERNAL's `$02–$09` and `$90–$FA`, which
   the KERNAL calls CSE makes write (*Clobbered*), wherever `B` points —
   CSE's own code never writes it, so there is no image to swap (the
@@ -931,7 +931,7 @@ as a terminal**:
   REPL goes on at the row below the program's output, wherever on the
   screen the command was typed.  On the MEGA65 CSE keeps its own
   cursor cells and reads the KERNAL's cursor back on every return
-  (repl.md § hygiene_after_userland); a program that leaves a KERNAL
+  ([repl.md § hygiene_after_userland](modules/repl.md#hygiene_after_userland)); a program that leaves a KERNAL
   window set (`ESC T` / `ESC B`) has that cursor counted inside its
   window, and CSE's reset to the full screen comes after the read.
 - `jsr CHRIN` ($FFCF) reads from the same keyboard queue the REPL
@@ -1027,7 +1027,7 @@ Beyond these, user code is free.
 ## 8. Cross-references
 
 - [design_cse_as_kernel.md](design_cse_as_kernel.md) — design rationale
-- [memory_design.md](memory_design.md) § Stack contract — the kernel side
+- [memory_design.md § Stack contract](memory_design.md#stack-contract) — the kernel side
 - [modules/main.md](modules/main.md) — `cse_brk_handler`,
   `cse_nmi_handler`, `setup_interrupts`, the warmstart entry points
 - [modules/debugger.md](modules/debugger.md) — `run_user`,

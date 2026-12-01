@@ -54,10 +54,10 @@ every module that `.importzp`s at least one of the block's variables
 | $6F–$77 | **shared output scratch** | `rp_addr` (2), `rp_cnt` (2), `rp_save` (1), `rp_save2` (1), `rp_next_lo` (2), `_info_mode` (1) | repl (command-handler scratch), log (range-line calling convention), asm_src (`rp_addr`, `rp_cnt`, `rp_save2`) |
 | $78–$79 | screen | `scr_src` (2) — `scroll_up`'s source row pointer (c64 only: the m65 `scroll_up` copies by DMA) | screen |
 | $7A–$7B | — | unallocated (2) — disk.s's filename pointer until disk.s read the name through `disk_ptr` | — |
-| $7C | editor | `ed_prompt` (1) — the open prompt: 0 none, 1 find, 2 go-to (editor.md § Find and go-to); m65 zp.s's BSS, below | editor, main |
-| $7D | main | `fk_chain` (1) — the F1 / F2 key chain's next key, 0 none (main.md § Layer 4); m65 zp.s's BSS | main, log (`log_open` ends it), repl (`query_user` ends it) |
-| $7E | editor | `ed_quote` (1) — F3: quote mode on (editor.md § Keystroke dispatch); m65 zp.s's BSS | editor, main |
-| $7F | editor | `ed_undo` (1) — the last block operation C=+Z can undo, 0 / 1 none (editor.md § Clipboard and line moves, Undo); m65 zp.s's BSS | editor, gap_buffer (`gb_insert`, `gb_backspace`, `gb_init` end it) |
+| $7C | editor | `ed_prompt` (1) — the open prompt: 0 none, 1 find, 2 go-to ([editor.md § Find and go-to](editor.md#find-and-go-to)); m65 zp.s's BSS, below | editor, main |
+| $7D | main | `fk_chain` (1) — the F1 / F2 key chain's next key, 0 none ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)); m65 zp.s's BSS | main, log (`log_open` ends it), repl (`query_user` ends it) |
+| $7E | editor | `ed_quote` (1) — F3: quote mode on ([editor.md § Keystroke dispatch](editor.md#keystroke-dispatch)); m65 zp.s's BSS | editor, main |
+| $7F | editor | `ed_undo` (1) — the last block operation C=+Z can undo, 0 / 1 none ([editor.md § Clipboard and line moves](editor.md#clipboard-and-line-moves), Undo); m65 zp.s's BSS | editor, gap_buffer (`gb_insert`, `gb_backspace`, `gb_init` end it) |
 
 Unallocated holes: $21–$22, $28–$29, $3F–$40, $43 and $7A–$7B — held so every later
 address stays put; a new ZP cell takes one (main.s's four 1-byte cells
@@ -258,7 +258,7 @@ read the flag first, while it is ([§ What the handlers read](#what-the-handlers
 
 | Flag | Values | Writers | Readers |
 |---|---|---|---|
-| `in_userland` (c64: BSS) | `$80` user code running, `0` kernel, `$40` a transition (userland_contract.md § 1) | debugger.s `_rtu_body` (`$40` at its entry, before `patch_all` and, c64, the ZP swap; `$80` on entry to user code: c64 `PLAT_TO_USER`'s `asl`, m65 inside `PLAT_TO_USER`); main.s `cse_brk_handler`, `cse_nmi_handler` (`$40`), `handler_finalize` (`0`, at its end: after `unpatch_all` and the hygiene), `end_debug_body` (`0`) | main.s `cse_brk_handler` (`bit`/`bmi`: kernel fault vs user BRK), `cse_nmi_handler` (`bit`: `bmi` userland, `bvs` a transition); m65 mem.s's resident stub (`stub_brk`, `bit`/`bpl`: capture the bank state or not) |
+| `in_userland` (c64: BSS) | `$80` user code running, `0` kernel, `$40` a transition ([userland_contract.md § 1](../userland_contract.md#1-mode-model)) | debugger.s `_rtu_body` (`$40` at its entry, before `patch_all` and, c64, the ZP swap; `$80` on entry to user code: c64 `PLAT_TO_USER`'s `asl`, m65 inside `PLAT_TO_USER`); main.s `cse_brk_handler`, `cse_nmi_handler` (`$40`), `handler_finalize` (`0`, at its end: after `unpatch_all` and the hygiene), `end_debug_body` (`0`) | main.s `cse_brk_handler` (`bit`/`bmi`: kernel fault vs user BRK), `cse_nmi_handler` (`bit`: `bmi` userland, `bvs` a transition); m65 mem.s's resident stub (`stub_brk`, `bit`/`bpl`: capture the bank state or not) |
 | `state` | `ST_STOP` 0, `ST_REPL` 1, `ST_EDIT` 2 | main.s `reset_globals`, `refresh_body` (`ST_REPL`); editor.s `enter_editor`, `leave_editor`; repl.s `exec_line` (`Q` → `ST_STOP`) | main.s `main_loop_top`, `main_loop` |
 | `warm_cont` | `1` replay `line_buf`, `0` fresh prompt | repl.s `cmd_jmp` (the end-debug gate of `j`/`g` and `a`, entry `debug_ask`) (`1`); main.s `main_loop_top` (`0`, consumed) | main.s `main_loop_top` |
 | `kernal_out` (c64) | `0` none; `1` a batch holds the KERNAL out; `2` `cold_enter`'s | asm_src.s `asm_assemble` (`1` around both passes, `0` after); mem.s `cold_enter` (`2`), `cold_leave` (`0`); main.s `refresh_body` (`0`) | mem.s `kernal_bank_out`, `kernal_bank_in` (no-op while set), `cold_enter`, `cold_leave` ([mem.md § Banking protocol](mem.md#banking-protocol)) |

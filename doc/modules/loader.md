@@ -34,8 +34,8 @@ just entered here, `$200D`
 **Out:** on a machine without what CSE uses (§ Design, step 1):
 prints `cse needs MEGA65 ROM 920413+ (Hyppo 1.2+)` through `CHROUT`
 and returns to BASIC with nothing changed.  Otherwise does not
-return: the machine is installed — memory_design.md § Memory Map —
-m65, *The installed machine* — and control is in `_main`, reached
+return: the machine is installed — [memory_design.md § Memory Map —
+m65](../memory_design.md#memory-map--m65-mega65-mode), *The installed machine* — and control is in `_main`, reached
 through the resident stub's cold entry.
 **Clobbers:** A, X, Y, Z, B; the I flag (set); SP (reset to
 `STACK_TOP`); the DMA registers; the LOADER segment's memory, which

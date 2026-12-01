@@ -146,7 +146,7 @@ not in page 1 — with `E` set too: the 8-bit stack's page is `SPH`,
 recorded), and one whose SP after the frame is below `STACK_FLOOR` − 7
 (the program's SP at `$28` or below) cannot be kept (CSE's next calls
 would run on the KERNAL's map record `0.011C–011F`, which it must
-write: userland_contract.md § 4), so the handler branches to
+write: [userland_contract.md § 4](../userland_contract.md#4-stack-contract)), so the handler branches to
 `take_break_off`, which ends the
 session — `see`, SP back to `STACK_TOP` in
 page 1, `seed_bank_state` (its `bank_state_swap`, then the premise's seed), `end_debug_body`, `stop_cooldown` armed,
@@ -668,7 +668,7 @@ the stub has already restored the CSE map and `B = CSE_BP`;
 step 2's `save_userland_state` is reached through `take_break`
 (`see`; the stack page checked before it, § cse_brk_handler), all of it inside
 the `MAP` hold the stub opened, which `bank_state_swap`'s `EOM` ends
-(platform_layer.md § User transitions, *The entry hold*);
+([platform_layer.md § User transitions](../platform_layer.md#user-transitions), *The entry hold*);
 `save_userland_state` also captures `reg_z` and `reg_b` and swaps
 nothing; `brk_stub` is the stub's address in `0.1FA0–0.1FFF`; the
 chain's `restore_userland_state` ends in `PLAT_TO_USER`.  The user's
@@ -719,13 +719,13 @@ kernel (`end_debug_body`, `handler_finalize`), and `$40`, a transition
 (both handlers' entries to `handler_finalize`; also `_rtu_body` from
 its entry — `patch_all`, c64 the zero-page swap, m65 the program's
 `SYSFLAGS` — to its RTI, on m65 to `PLAT_TO_USER`'s hold:
-userland_contract.md § 1):
+[userland_contract.md § 1](../userland_contract.md#1-mode-model)):
 
 - **Transition** (V set): as RESTORE alone — on c64 Y, X, A pulled,
   `rti`; on m65 `jmp stub_back`, the KERNAL's frame pulled — back into
   the transition, which completes.  The user presses again.  On m65
   this is the NMI the break's `MAP` hold delivers at its `EOM`
-  (platform_layer.md § User transitions, *The entry hold*).
+  ([platform_layer.md § User transitions](../platform_layer.md#user-transitions), *The entry hold*).
 - **Userland** (RUN/STOP+RESTORE while user code runs): the stack
   already has the BRK shape, `in_userland := $40`,
   `save_userland_state` (on c64 `reg_p`'s bit 5 cleared, `dbg_bp_hit

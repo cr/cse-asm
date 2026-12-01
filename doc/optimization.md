@@ -508,7 +508,7 @@ operand and enters the operator through an RTS-dispatch table.
 
 Used in: `expr.s` — 9 operators (`& £ ^ + - * / << >>`) across
 3 precedence levels (`parse_expr`, `parse_add`, `parse_mul`), one
-`_ex_binop` on both platforms (expr.md § The operator engine).
+`_ex_binop` on both platforms ([expr.md § The operator engine](modules/expr.md#the-operator-engine)).
 
 ### 17. Extract repeated ZP-to-ZP pointer copies as helpers
 
@@ -1062,7 +1062,7 @@ pattern — each pays the call overhead for TWO helpers where ONE
 wrapper + tail-call chains them naturally — fuse the two calls
 into a single wrapper.  The wrapper's tail-call to the second
 helper preserves the stack shape, so any stack contracts of the
-second helper (e.g. optimization.md § 36's pop-trick) continue
+second helper (e.g. [§ 36](#36-pop-trick-error-escape-two-level-rts-via-pla-pla--jmp)'s pop-trick) continue
 to hold for callers of the wrapper.
 
 ```asm

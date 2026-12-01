@@ -211,7 +211,7 @@ and banking hazards).
     workend      last byte below the source text and its clipboard (clip_base − 1)
       ...        Source text ↓ (grows down)
     runtime start  CSE BORDER (page-aligned; the border's code, kept
-                   below $A000: build_system.md § Main build pipeline), then CODE
+                   below $A000: [build_system.md § Main build pipeline](build_system.md#main-build-pipeline)), then CODE
       ...        CSE RODATA
       ...        CSE BSS
       ...        Slack below $D000 (under one page; unused, not cleared)
@@ -323,10 +323,10 @@ outside KCODE with it out
 ([testing.md § C64Emu](testing.md#c64emu--emulator-class)).  Its
 tenants: the editor's clipboard, line- and block-move keys
 (`ed_clip_key` and its helpers, editor.md), its find / go-to prompt,
-page, top and end keys (`ed_prompt_key`, the search, editor.md § Find
-and go-to), the gap buffer's clipboard routines (gap_buffer.md), and
+page, top and end keys (`ed_prompt_key`, the search, [editor.md § Find
+and go-to](modules/editor.md#find-and-go-to)), the gap buffer's clipboard routines (gap_buffer.md), and
 the memory map's body, `cmd_info_cold`, with its `info_map` rows
-(repl.md § cmd_info), behind the resident entry `cmd_info`, with
+([repl.md § cmd_info](modules/repl.md#cmd_info)), behind the resident entry `cmd_info`, with
 log.s's `info_line` and `free_line`, which only those rows call, the
 hunt / fill / transfer commands `h`, `f`, `T` (`cold_cmd`, behind
 `exec_line`'s resident `@h_cold`), and the undo, C=+Z (in
@@ -770,7 +770,7 @@ every transition, enters `_main` at cold start, and holds `brk_stub`
 boot stub hands CSE the user's colours just below it, at the top of
 the low free area: the marker `$C5` at `0.1EF0`, the twelve colours at
 `0.1EF1`–`0.1EFC`; and CSE hands the stub the quit marker, `$51 $AE`
-at `0.1EFD–0.1EFE`, across `Q`'s reset (main.md § Exit path) — not in this page, which BASIC 65 clears when it
+at `0.1EFD–0.1EFE`, across `Q`'s reset ([main.md § Exit path](modules/main.md#exit-path)) — not in this page, which BASIC 65 clears when it
 starts a program ([loader.md § The m65 sequence](modules/loader.md#design)).
 
 **Interrupts.**  `MAP` holds off interrupts until the next `EOM`, so

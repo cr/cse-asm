@@ -210,7 +210,7 @@ the upper mask, block 6's bit set — the miss marker), then
 A trap that does not run — the I/O hidden by the program's `MAP` of
 block 6 (`$C000–$DFFF`): the knock, the trap and their stores land in
 the program's RAM there — leaves the marker, which `take_break` reads
-(main.md § cse_brk_handler): the bit cannot survive a trap that ran,
+([main.md § cse_brk_handler](main.md#cse_brk_handler)): the bit cannot survive a trap that ran,
 since a mapped block 6 hides the I/O the trap needs.
 **Clobbers:** A, X, Y, Z (their user values are in the frame); B;
 with `in_userland` set, the CPU port and the I/O personality.

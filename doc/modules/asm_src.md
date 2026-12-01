@@ -240,7 +240,7 @@ open; then `process_line` runs for each line `ed_read_line` returns.
   directive uses its value and writes its fill, so the layout after
   it differs between the passes — the assembly has already failed
   (error count ≥ 1), and like every failed assembly it leaves what
-  pass 1 wrote in memory (README § Source-assembly messages).
+  pass 1 wrote in memory ([README § Source-assembly messages](../../README.md#source-assembly-messages)).
   A symbol defined nowhere is reported the same way, once:
   `_vocal_fwd_err` does nothing on pass 1.
 - All other errors are silent on pass 0 (`emit_error` returns).

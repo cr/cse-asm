@@ -242,7 +242,7 @@ calls it.
 - **`gb_rev`** — In: `save_ptr` = a byte of the text before the gap,
   A/X = an end (exclusive) up to `gap_lo`.  The bytes between reversed
   in place; the tool of the line swaps, the block moves and their
-  undo (editor.md § Clipboard and line moves: the upper part, the
+  undo ([editor.md § Clipboard and line moves](editor.md#clipboard-and-line-moves): the upper part, the
   lower part, then both with the CR between them, reversed — the
   parts exchanged).
 

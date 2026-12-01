@@ -237,7 +237,7 @@ reads from (clean mode's test of the PC; `None` for an I/O register).
 the first 64 KB of the flat space); `M65Memory` is the real layout.
 
 The recordings `M65Memory` is built from are also the oracle of the
-monitor's CPU lens: `tests/integration/test_m65_lens.py` sets each
+monitor's [CPU lens](modules/repl.md#banks-m65): `tests/integration/test_m65_lens.py` sets each
 banking state of `m65_mem.json` as the program's bank state in CSE's
 base page, calls `far_user` / `far_user_w` on each probed address (one
 per 4 K page),
@@ -1185,12 +1185,12 @@ session, copied into each test, not a cold start per test
      the flagged code path.
    - **HIGH** — silent-ship possible but requires specific
      conditions; scope is bounded.  Code review is the primary
-     mitigation (e.g. the `$CC` lifetime invariant, cse_io.md § IRQ Safety).
+     mitigation (e.g. the `$CC` lifetime invariant, [cse_io.md § IRQ Safety](modules/cse_io.md#irq-safety)).
    - **MID** — a hardware effect the harness does not model.  The
      tests pin the values the code writes, so only a change to
      *which* registers or steps there are can ship silently, and its
      effect stays within the module's own output.  The VICE checklist
-     is the backstop (e.g. vic_reset's VIC-II display state, screen.md § vic_reset).
+     is the backstop (e.g. vic_reset's VIC-II display state, [screen.md § vic_reset](modules/screen.md#vic_reset)).
    - **LOW** — regression requires a separate maintainer mistake
      (e.g. copying a broken harness pattern).  A single existing
      assertion elsewhere is already a de-facto guard — the skip
@@ -1289,7 +1289,8 @@ session, copied into each test, not a cold start per test
     before the insert, on the premise that a printable adds exactly
     one column; every cap test used a tab-free line, so 32 spaces
     typed before the seeded tab made a 40-column line.  The
-    invariant now leads editor.md § Long lines, and the line-cap
+    invariant now leads [editor.md § Long
+    lines](modules/editor.md#long-lines-and-the-overflow-indicator), and the line-cap
     matrix (`tests/integration/editor_cap.py`, `test_the_line_cap` in
     full on the c64, three representatives on m65) drives printable, INS, TAB, RETURN, RIGHT and the
     DEL join from states with a tab after the cursor.
@@ -2335,7 +2336,7 @@ session-scoped `rsyms` fixture resolves the REPL's symbols once
 `init_cse()` run, the cursor at row 5 and REPL defaults
 (`block_size` = `$0010` and `cur_device` = 8, as cold init sets them;
 `asm_cpu` = 1, the 6510 mode, which cold init does not set — it starts
-in 6502, build_system.md § Builds and CPU sets).  A command is the text
+in 6502, [build_system.md § Builds and CPU sets](build_system.md#builds-and-cpu-sets)).  A command is the text
 `read_line` would have produced, run through `exec_line`:
 
 ```python

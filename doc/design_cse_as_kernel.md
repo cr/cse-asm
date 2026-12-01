@@ -93,16 +93,16 @@ sentinel.
   - otherwise → an unplanned BRK (crash / `$00` opcode).
 
 **On the MEGA65** the same primitive and the same dispatcher run in
-two-map terms.  The kernel runs under the CSE map (its code and data
+two-map terms.  The kernel runs under the [CSE map](memory_design.md#memory-map--m65-mega65-mode) (its code and data
 in bank 3) with its own base page (`B = $1F`); user code runs under
-the user map — the `SYS` map a `RUN`-started program finds — with
-its own `B`.  The one piece of code both maps show, the resident stub
+the [user map](memory_design.md#memory-map--m65-mega65-mode) — the `SYS` map a `RUN`-started program finds — with
+its own `B`.  The one piece of code both maps show, the [resident stub](modules/mem.md#the-resident-stub-m65-only)
 in CSE's page `0.1F00`, makes every switch: the primitive's last step
 pushes the user's A X Y Z B and jumps into the stub, which installs
 the user map, pops them and RTIs; a BRK or an NMI reaches the stub
 through the KERNAL's vectors, the KERNAL's entry having pushed A X Y
 Z B and set `B = 0`, and the stub installs the CSE map and `B = $1F`
-and jumps to the dispatcher.  What is swapped is the bank state (§ 4
+and jumps to the dispatcher.  What is swapped is the [bank state](platform_layer.md#user-transitions) ([§ 4](#4-interrupt-vectors-without-trampolines)
 lists it: the program's map, CPU port, `$D030`, `SYSFLAGS`, the
 KERNAL's map record, the display's selection and the interrupt
 vectors), captured at the break and installed at the resume; base page 0 is the user's throughout, and

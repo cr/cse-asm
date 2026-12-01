@@ -112,7 +112,7 @@ its place); then `$D030` (`um_d030`, the premise's `$64` in its
 place); the display's selection — `$D020`, `$D021`, `$D070`
 (`um_vic`) — before the hygiene's `vic_reset` and `theme_apply`
 write CSE's; then `EOM`, which ends the hold the stub's `MAP`s opened
-(platform_layer.md § User transitions, *The entry hold*); last the
+([platform_layer.md § User transitions](../platform_layer.md#user-transitions), *The entry hold*); last the
 program's `SYSFLAGS` (`um_sysflags`), a KERNAL call that could not run
 inside the hold
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
@@ -175,7 +175,7 @@ has kept the mode in `_rtu_mode` and, on m65 for `MODE_JUMP`, run
    otherwise run — and hit a breakpoint — on a half-made transition;
    the step chain arrives with I set already); on both `in_userland :=
    $40` (the transition: an NMI is ignored until step 7's `asl`, on m65
-   until its hold, main.md § NMI dispatch); `patch_all` — `$00` into
+   until its hold, [main.md § NMI dispatch](main.md#nmi-dispatch)); `patch_all` — `$00` into
    every enabled breakpoint and step slot.
 2. c64: `zp_exchange` — live ZP becomes the user's, the kernel's
    waits in `userland_zp_buf` for the next break.

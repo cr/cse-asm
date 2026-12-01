@@ -109,7 +109,7 @@ and the C64's `info_map` rows and their writer `info_rows` live in
 KCODE beside it.  The one
 KERNAL call on the body's path is PLOT, in `io_sync` under the row
 writers' `newline`, and `io_sync` banks the KERNAL in for it itself
-(cse_io.md § io_sync); the rest (the log.s row writers,
+([cse_io.md § io_sync](cse_io.md#io_sync)); the rest (the log.s row writers,
 `print_seq_stats`, `cse_start` / `cse_end`, `io_clear_eol`) never
 reach the KERNAL.  On m65 `cmd_info` is the
 body itself, in KCODE in CSE's window.
@@ -126,7 +126,7 @@ refused) and main.s's `end_debug_body` (the session ended).
 ### post_run_cleanup
 Called by `main_loop_top` after user code broke back into the kernel
 (`run_user_pending` non-zero: the pass is a command's return from
-userland, main.md § main_loop_top).
+userland, [main.md § main_loop_top](main.md#main_loop_top)).
 **Out:** `;!stk N` (LOG_WARN) when the headroom is below 64 — `reg_sp`
 on c64, on m65 `reg_sp − STACK_FLOOR` (`$28`, the bytes above the
 KERNAL's page-1 cells; 0 for an SP among them), N that headroom
@@ -135,7 +135,7 @@ then, if a step was running, `;!range` (LOG_WARN) when the BRK
 handler refused a chained step (`step_state` bit 7: its BRK would
 land outside the workspace; the session stays at the instruction it
 would have run) and `step_cleanup`; then the break panel
-(`show_break_result`, debugger.md § Break panel); after a
+(`show_break_result`, [debugger.md § Break panel](debugger.md#break-panel)); after a
 clean exit (`; rts`) the `pc:` field shows `cur_addr` at exit time;
 `cur_addr` = `brk_pc`.  After a step that ended the session
 (`DBG_RTS`) `last_cmd` = 0, so RETURN does not repeat the step.
@@ -171,7 +171,7 @@ state), on both the three SID voice control registers
 `theme_apply`, the theme without refilling the colour RAM, so the rows
 on the screen keep their highlighting — screen.md), `stop_cooldown` =
 1 after an NMI break (`dbg_reason` = `DBG_NMI`; on m65 a break that
-ends the session arms it itself, main.md § cse_brk_handler); on m65
+ends the session arms it itself, [main.md § cse_brk_handler](main.md#cse_brk_handler)); on m65
 the cursor read back from the KERNAL (`PLOT` with C = 1 into `io_cy`
 / `io_cx`: CSE's own cells, which the program's `BSOUT` did not move —
 on c64 they are the KERNAL's, nothing to read), before
@@ -457,8 +457,8 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;!a shadow` | `.` with an explicit accumulator operand (`. asl a`) while a label `a` exists — `mode_parse`'s warning ([asm_line.md § Label-shadow warning](asm_line.md#label-shadow-warning)) |
 | `;!unsaved`, `;!debug` | gate warnings ([§ Gating pattern](#gating-pattern)) |
 | `;!long LNN` | a loaded / saved source line wider than `LINE_MAX` columns (39; 79 on m65) |
-| `;!stk N` | user SP below the kernel stack budget at a break; `;!stk 0` on m65: a break with the stack outside page 1, which ends the session (main.md § cse_brk_handler) |
-| `;!map` | m65: a break while the program's `MAP` hid the I/O (block 6 mapped), so its bank state could not be captured; the session ends (main.md § cse_brk_handler).  Printed by main.s's `take_break` (`log_warn`, `str_map_warn`) |
+| `;!stk N` | user SP below the kernel stack budget at a break; `;!stk 0` on m65: a break with the stack outside page 1, which ends the session ([main.md § cse_brk_handler](main.md#cse_brk_handler)) |
+| `;!map` | m65: a break while the program's `MAP` hid the I/O (block 6 mapped), so its bank state could not be captured; the session ends ([main.md § cse_brk_handler](main.md#cse_brk_handler)).  Printed by main.s's `take_break` (`log_warn`, `str_map_warn`) |
 
 The source assembler's own rows (`;?N: <msg>`, `;!N: truncated`,
 `; N err`) are owned by [asm_src.md](asm_src.md); the user-facing

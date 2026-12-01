@@ -24,7 +24,7 @@ rule; KERNAL banked out (it calls `expr_eval_nb`).
 target, both bytes, and `asm_tmp2` the first, the zero-page byte);
 `asm_ptr` advanced past the consumed text; on `MEGA_SUPPORT` also
 `_au_far` (BSS).
-**Partial-result state** (per testing.md § Principle 13): the
+**Partial-result state** (per [testing.md § Principle 13](../testing.md#principles)): the
 combined position `asm_ptr + Y` on return points at the first byte
 beyond the recognised operand and its trailing whitespace — NUL (end
 of input), `;` (a comment), or the post-whitespace NUL for the
@@ -167,7 +167,7 @@ narrow (0) → ZP modes, wide (1) → ABS modes.
 may follow: `# $10` = `#$10`); a `#` with no value after it, and a `#`
 after a complete operand or a bare `A`, are `;?syntax`.  `;` is the
 only comment marker ([assembler_syntax.md](../assembler_syntax.md),
-README § Source lines).
+[README § Source lines](../../README.md#source-lines)).
 
 Character constants for PETSCII: A=$41, X=$58, Y=$59, #=$23,
 (=$28, )=$29, ,=$2C.  Only these exact bytes are register letters:

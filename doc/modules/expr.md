@@ -90,7 +90,7 @@ strings.s).  A `last_err` of 7 or more reads as 0 (empty string)
 ### The scanner helpers
 
 Exported for asm_src's line scanner, which reads a source line through
-`expr_ptr` (asm_src.md § Design); `fold_char_a` and `is_ident` live
+`expr_ptr` ([asm_src.md § Design](asm_src.md#design)); `fold_char_a` and `is_ident` live
 here because the label scanner uses them and the asm_core test bundle
 links expr.s without asm_src.s.
 
@@ -203,7 +203,7 @@ below the c64's 8 bytes a pending operator
 | `*` | `asm_pc`'s low word, as on the c64 | by value |
 | a label | the symbol's 32-bit value (symtab.md) | as stored, FAR when above $FFFF |
 
-The flat literal is the REPL's (repl.md § Banks): one to four hex
+The flat literal is the REPL's ([repl.md § Banks](repl.md#banks-m65)): one to four hex
 digits with a value up to $FFF, a dot, exactly four hex digits — `4.2000`,
 `0ffd.3000` (a leading digit, so `ffd.3000` stays a label).  Digits
 not in that shape are a decimal number (`4.200` is `4`,
@@ -232,7 +232,7 @@ word is **`expr_bank`** (BSS, exported, 2 bytes): the bank a 16-bit
 consumer takes as its own — the flat segment's while asm_src
 assembles one, the current address's around the REPL's `.` at a flat
 address, else 0 — and the consumer gets its low word (the same-bank
-rule, assembler_syntax.md § Directives).
+rule, [assembler_syntax.md § Directives](../assembler_syntax.md#directives)).
 
 ### Width propagation
 

@@ -27,7 +27,7 @@ on `breakpoints.s` is strictly one layer up, and `breakpoints.s`
 cannot reach into the BRK/NMI machinery because that machinery lives
 in a higher stratum.
 
-**m65:** a slot holds a **flat address**, so a breakpoint belongs to
+**m65:** a slot holds a **[flat address](repl.md#banks-m65)**, so a breakpoint belongs to
 its physical byte whatever the map when it is hit:
 
 | Offset | c64 (4 bytes) | m65 (6 bytes) |
@@ -42,7 +42,7 @@ its physical byte whatever the map when it is hit:
 `SLOT_SIZE` is 4 / 6, so the table is 40 / 60 bytes.  A slot is empty
 when its offset and bank are 0 (`0.0000` is no target).  On m65
 `dbg_bp_set` and `dbg_bp_find` take a CPU address (A/X) and translate
-it through the program's bank state (`far_user`) into `rp_ptr`, or —
+it through the program's [bank state](../platform_layer.md#user-transitions) (`far_user`) into `rp_ptr`, or —
 `dbg_bp_set_flat` / `dbg_bp_find_flat` — take a flat address already in
 `rp_ptr`; they compare all four bytes.  `patch_all` / `unpatch_all`
 reach the slot's flat address itself: no translation, so a remap

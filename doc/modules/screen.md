@@ -236,7 +236,7 @@ whenever the theme is applied
 current `theme_bg` and `theme_fg` — nothing is kept per named theme, so
 a `C` colour gets the same rules.  Seven classes have an accent, two a
 grey, the default class is the foreground; classes 7–9 colour the log
-lines by level (log.md § log_open):
+lines by level ([log.md § log_open](log.md#log_open)):
 
 | Index | Class | Colour |
 |---|---|---|
@@ -395,7 +395,7 @@ DMA: no `scr_src` there.
 asserts it) — runtime color theme, set by `theme_init`, rewritten
 by the REPL's `C` command, read by `restore_colors` and the REPL's
 colour display.  BSS, not RODATA, so it stays writable on a CRT build
-(TODO.md § R5), where RODATA lives in ROM.  m65: the theme, then
+([TODO.md § R5](../TODO.md#r5--cartridge-rom-crt)), where RODATA lives in ROM.  m65: the theme, then
 `hl_user` (9, right after it: `C` and `theme_init` index the twelve as
 one), the
 display's DMA job `scr_job` (18, right after `hl_user`: `sj_opt` 6 —

@@ -34,7 +34,8 @@ bytes do not change.
 state, after an armed ESC sequence has ended; the cursor already
 hidden by `main_loop`)
 **Out:** the screen and CSE's state as before the call; C = 1 when
-RUN/STOP closed the window — `main_loop` then sets `stop_cooldown`, so
+RUN/STOP closed the window — `main_loop` then sets
+[`stop_cooldown`](main.md#keyboard), so
 the key still held does not toggle the editor
 **Clobbers:** A, X, Y, Z, `rp_ptr` (its bank too), `_io_scr`,
 `_io_col`, the DMA job's cells (`sj_*`), the directory buffer `2.D000–2.FFFF`

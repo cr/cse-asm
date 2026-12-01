@@ -610,8 +610,8 @@ stopped program.
 - `t` / `o` with no session show a **preview** (`; dbg at $PC`,
   registers, the instruction) of the code at the current address
   without running it; the next `t` / `o` / `c` starts it.
-- Each step prints the instruction that ran, then the new break
-  panel.  Pressing RETURN on an empty prompt takes another step, and
+- Each step prints the instruction that ran, then the new
+  [break panel](doc/modules/debugger.md#break-panel).  Pressing RETURN on an empty prompt takes another step, and
   the steps line up as a trace.
 - `c` right after a breakpoint stop deletes that breakpoint, then
   continues — set it again with `b` to keep stopping there.

@@ -72,7 +72,7 @@ attached; the code review after them took 4 112 B off the 6510
 ([CDD Log](cdd_log.md), 2026-11-26).  The same review's one operator
 engine cost 3 stack bytes a pending operator, stated for the break path
 and never measured for the deepest line, which reached 200 B against a
-stated 160 B (TODO § Records › Fixed bugs, 2026-11-26).
+stated 160 B ([TODO § Records › Fixed bugs](TODO.md#fixed-bugs), 2026-11-26).
 
 **Step 2 — CDD Analysis.**  Before touching code, identify the
 relevant documentation and compare it against the existing code
@@ -218,8 +218,8 @@ the commit message.  A commit message is not read again; the doc
 and the TODO are.  Cautionary example: `0433634` accepted that the
 editor's TAB cap "may under-refuse" in its message alone; the same
 blind spot in the printable cap (a character before a tab moves the
-tab a whole stop) shipped for seven months (TODO § Records › Fixed
-bugs, the editor cap, 2026-11-21).
+tab a whole stop) shipped for seven months ([TODO § Records › Fixed
+bugs](TODO.md#fixed-bugs), the editor cap, 2026-11-21).
 
 **Step 7 — Final CDD Report.**  A summary of all changes made to
 the repository (documentation, tests, code), highlighting any
@@ -314,7 +314,7 @@ alongside the [CDD Code Review](#cdd-code-review) gate.
    refused when it would push a line past 39 visual columns" by the
    code's pre-check ("refused if the line is already 39 columns
    wide"); the cap bug the old sentence described was found three
-   days later by hand (TODO § Records › Fixed bugs, the editor cap,
+   days later by hand ([TODO § Records › Fixed bugs](TODO.md#fixed-bugs), the editor cap,
    2026-11-21).
 4. **Cross-reference integrity** — all links in the corpus resolve:
    no broken targets, no stale links pointing to renamed or removed

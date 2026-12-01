@@ -87,7 +87,7 @@ channel cleared (CLRCHN), then CHKIN resumes the listing.  No buffer:
 the workspace from `$0801` and the source text above it stay
 untouched, whatever the directory's size.  The channel path is what
 the Open ROMs' C64 build breaks (MEGA65/open-roms#116, #117): there
-`$` lists nothing (TODO § OR1).  On m65 it LOADs into `DIR_BUF`,
+`$` lists nothing ([TODO § OR1](../TODO.md#stretch-goal--cse-on-the-open-roms)).  On m65 it LOADs into `DIR_BUF`,
 CSE's reserve ([§ On m65](#on-m65)), and reads the same lines from
 there.  The caller reads the drive status afterwards (the
 REPL's `$` prints `floppy_read_status`'s line).
@@ -181,7 +181,7 @@ jump table ([platform_layer.md § Constants](../platform_layer.md#constants),
   IEC bus's.  disk.s does not tell them apart: the KERNAL routes each
   call.  RUN/STOP+RESTORE during `s`, `$` or `l` on the D81 reaches
   CSE: none of them switches the map (recorded on both ROMs,
-  userland_contract.md § 5.5).
+  [userland_contract.md § 5.5](../userland_contract.md#55-on-m65-memory-maps-and-kernal-calls)).
   Tested: CBDOS units in xmega65 (Tier X, a D81 on unit 8),
   IEC units in M65Emu (Tier I, a virtual drive on unit 10 —
   [testing.md § The m65 PRG on M65Emu](../testing.md#the-m65-prg-on-m65emu)).
@@ -331,4 +331,4 @@ prints `fl_buf` after `l` / `s` without reading again; `$` prints
 - The routines' mutable locals (`_disk_open_name`'s,
   `list_directory`'s, `disk_save_prg`'s) are BSS in their procs; CODE
   stays read-only
-  (memory_design.md § Design Principles).
+  ([memory_design.md § Design Principles](../memory_design.md#design-principles)).
