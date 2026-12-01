@@ -3375,7 +3375,8 @@ thinking and the milestone's Step 1 rewrites the section.
   No c128 work moves a C64 or m65 build into a new block
   ([build_system.md § Size gate](build_system.md#size-gate)).
 - **One writer per checkout** (C11); no `git stash`; commits only on
-  `dev` (or the branch the operator rules); nothing is pushed.
+  `c128`, cut from `dev` and merged back when the port is done (the
+  operator, 2026-12-01); nothing is pushed.
 - **A fact names its source.**  A C128 fact enters a contract only as
   a recording on `x128` (milestone C0).  The table under *Facts read
   from the ROM* below is a ROM reading, stronger than memory, still a
@@ -3831,6 +3832,135 @@ modes on C128Emu, the README's walk in both on `x128`.
 ROM's addresses, `KCALL` inline in the low half, the reset scan's
 header); R4 and R5 as they stand.
 
+### C0 — the delta (2026-12-01)
+
+**Go: the operator, 2026-12-01 — as written, and the CI runs every
+test that does not need `x128`** (ruling 1 taken: `tests/c128/` by
+path, its own 60 s budget, run by the CI with `CSE_ROMLESS`, where
+the tests that need the C128 ROMs skip as the CBM ones do).
+
+**Where the work happens** (the operator, 2026-12-01): on branch
+`c128`, cut from `dev` at a739bfd, merged back into `dev` when the
+port is done — the branch the standing rules leave to the operator's
+ruling.
+
+**Step 1 — done, uncommitted.**  The desired state of C0 in the
+corpus: testing.md (§ C128Emu — the harness's two layers, the
+harness, `ConfigTear`, the eight recordings and their replays, what
+is not modelled; § Tier X on x128; the c128 path in the tiers'
+intro, the suite's budget and the framework tree; the parity's third
+key and the harnesses' table), build_system.md (owned files, § Golden
+files, § C128 ROMs, § Running tests), rom/README.md § C128 ROMs (the
+four files pinned by SHA-256), project_layout.md, the glossary
+(`x128`, `C128Emu`, `ConfigTear`).  Facts in it that rest on a
+reading carry **(record)**; Step 5 takes each mark off with its
+recording.  No planned passage loses its mark: C0 implements none of
+the product.  *Cost line:* 0 B in every build (no `src/` change; the
+three PRGs byte-identical); test time — the c128 path ≤ 15 s with
+the session's one boot (py65 here: 2.1 M steps/s on plain memory,
+estimate ~0.7 M through `C128Memory`; the boot estimated 0.3–0.6 M
+steps, so ≤ 1 s, cached on disk across sessions), the main suite
++ < 0.1 s (the parity's third key, ROM-less), Tier X + ≤ 8 s (one
+`x128` start, the boot in warp, the typed program); code ~1 300–
+1 600 lines of Python (harness ~1 000, driver ~300, recorders ~600 —
+M65Emu's recorders were 1 700 for seven).
+
+**Step 2 — CDD Analysis.**
+
+*Docs against code.*  Nothing of the new passages exists:
+`dev/audit_doc_owned_files.py` names exactly the ten paths C0 creates
+(`tests/c128emu/`, `tests/x128.py`, the eight recorders), the link
+audit the same ten; every other audit is clean.  That is the delta.
+No source comment or docstring states a C128 fact today.
+
+*Feasibility, probed on `x128` (VICE 3.10, GTK3; not yet a recording).*
+- The binary monitor answers with `-minimized`; its banks are
+  `default cpu ram rom io ram00 ram01 intfunc extfunc cart c64rom
+  vdc`; the display command returns the frame (246 545 B) without a
+  visible window.  There is no headless mode, so Tier X on `x128`
+  needs the user's window session: it is a **local** tier, and the CI
+  skips it (§ Tier X on x128 says so).
+- An execution checkpoint at `$FF3D` set before a hard reset stops
+  the 8502 at its first instruction after the Z80's BIOS: A `$00`,
+  X `$1F`, Y `$06`, SP `$F9`; `$D500–$D50B` = `00 3F 7F 3E 7E B1 0B
+  00 F0 01 F0 20`.  So the hand-over is **not** the MMU's reset state
+  (the BIOS has set the preconfigurations, the mode, common RAM): the
+  plan's "starts where the Z80's part of the reset hands over" holds,
+  and `c128_mem.json`'s first state records it.
+
+*Where Step 1 differs from the plan (the plan's item → Step 1).*
+1. `C128Memory`'s page table: **256 entries, one per page**, not 16 of
+   4 K — common RAM comes in 1 K steps and the page pointers move
+   single pages; a 4 K table cannot express either.
+2. **An eighth golden file, `c128_boot.json`**: the plan's parity
+   item ("the booted C128Emu's screen, vectors and common-RAM routines
+   equal `x128`'s recorded reference") needs a recording to replay,
+   and the common-RAM routines are KERNAL bytes — committed as their
+   SHA-256, never as bytes (the standing rule "no ROM bytes in the
+   repository").
+3. **The parity's third key is a blank, ROM-less C128Emu** and stays in
+   `tests/integration/test_emu_parity.py` (+< 0.1 s, runs in CI);
+   its RAM vectors come in by `$FF00` = `$7E` where the other two
+   write `$01` — `RAM_VECTORS` becomes a value per harness.
+4. `inject_key()` writes the KERNAL's buffer, as on the C64 (no
+   hardware queue on the C128).
+
+*Handoff audit (C14).*  No symbol moves.  The consumers of what C0
+adds or extends:
+- `EmuBase` — `place_prg()` / `load_prg()` write through
+  `memory[]`, which on C128Emu is the current configuration's view:
+  C128Emu overrides the placement to write RAM 0 (`write_bank`), else
+  a PRG would land in whatever bank `$FF00` shows.  `_screen` /
+  `screen_text()` and the interrupt entry are overridden per harness
+  already (M65Emu's precedent).
+- `iec_drive.IECBus` traps the KERNAL's jump-table entries; the
+  C128's boot calls its disk-boot routine internally, not through the
+  table, so the boot reaches the serial bus — CIA2's empty-bus model
+  is what makes it end ("device not present"), not the trap.
+- `test_emu_parity.py`'s fixture and `RAM_VECTORS` (item 3).
+- `test_makefile_guards.py` still uses `c128` as *the unknown
+  platform* — untouched in C0 (C1 item 2 moves it).
+- pytest: `tests/c128/` sits under `tests/`, so `tests/conftest.py`
+  and `pythonpath = tests` apply; outside `testpaths`, so a plain
+  `pytest` never boots it.
+
+*Doc findings on the way.*  build_system.md's rows for `emu_base.py`
+and `iec_drive.py` said "C64Emu and M65Emu share" — restated for
+three harnesses in Step 1.
+
+**Step 3 — TDD Analysis.**
+
+*Gaps:* all of it — no C128 test exists.  *Tests to write* (Step 4
+writes them first, against the recordings; each earns its place by
+the K named):
+
+| Test | Where | K | Holds |
+|---|---|---|---|
+| `test_c128memory.py` | `tests/c128` (no ROM) | K5 | every state of `c128_mem.json` on `C128Memory`; the page table rebuilt by its triggers only |
+| `test_c128vdc.py` | `tests/c128` (no ROM) | K5 | `c128_vdc.json` through the VDC device's ports |
+| `test_c128_guard.py` | `tests/c128` (no ROM) | K5 | `ConfigTear` fires on a switch that moves the next fetch, and stays silent on one made from common RAM — two cases |
+| `test_c128emu.py` | `tests/c128` (ROMs) | K5 | the boot equals `c128_boot.json`; a three-line BASIC program typed through the buffer prints; a tick runs the KERNAL's frame work and is acknowledged; RESTORE reaches the NMI path; `set_cursor()` |
+| `test_c128_premise.py`, `_irq`, `_editor`, `_far`, `_kcall` | `tests/c128` (ROMs) | K1 (the facts C2–C6's contracts rest on) | each recording replayed on the booted C128Emu — one representative a behaviour (C3) |
+| `test_emu_parity.py` | `tests/integration` | K5 | the third key: the scheduler, the tick, the matrix, RESTORE |
+| `test_c128_boot.py` | `tests/emulator` (Tier X, local) | K5 | `x128` boots with `rom/`'s ROMs; the same typed program's screen equals C128Emu's |
+
+*Feasibility:* all automated.  The ROM-less tests of `tests/c128`
+could run in the CI; whether the CI runs the c128 path is part of
+ruling 1.  *Test-only surface:* none (no `src/` change).
+*Implications for the code:* none beyond Step 2's items.  *Risk:* the
+boot meets a device the model lacks — the plan's stop rule holds
+("stop and ask when the booted state does not match `x128`'s in a way
+a device model does not explain").
+
+**For the operator's Go.**
+1. **Ruling 1 — the c128 tests' home** as Step 1 writes it:
+   `tests/c128/` by path with its own 60 s budget; `x128`'s runs in
+   `tests/emulator`; the parity's blank third key in
+   `tests/integration`.  *Taken: as written, the CI running
+   `pytest tests/c128`.*
+2. Step 2's four revisions of the plan.
+3. Rulings 3–5 are taken at C0's close, from its recordings.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -3838,6 +3968,8 @@ header); R4 and R5 as they stand.
    build's Tier U and Tier I), run by path with a 60 s budget of its
    own, as Tier X is; `x128`'s end-to-end runs join `tests/emulator`.
    At C7 the operator decides whether the budgets stay per path.
+   *Taken 2026-12-01: as proposed; the CI runs the c128 path too
+   (every test that does not need `x128`).*
 2. **Wide values on the c128** (C3): the m65's 32-bit expressions
    and `b.aaaa` addresses as they are (tested code, more bytes on a
    6510), or 16-bit values with a bank prefix on addresses only.

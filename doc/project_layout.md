@@ -75,7 +75,7 @@ cse/
 │   ├── find_m65_rom.py     make m65-rom
 │   ├── scs_*.py, strings.txt   Screen-code sequence analysis and packing
 │   ├── gen_asm_tests.py    Assembler-test fixture generator
-│   ├── capture_*.py        Golden-file and xmega65 recorders
+│   ├── capture_*.py        Golden-file recorders (xmega65; capture_c128_*.py: x128)
 │   ├── audit_*.py          Doc audits (CDD Maintenance)
 │   ├── probe_*.py          Investigation probes against the real KERNAL (run by hand)
 │   ├── *_test_stub.s       Test-bundle stubs (linker scaffolding, recorded mocks)
@@ -87,24 +87,28 @@ cse/
 ├── tests/                  pytest test suite (see doc/testing.md)
 │   ├── conftest.py         Bundle (cached test binaries), bundle and PRG fixtures,
 │   │                       SymbolTable
-│   ├── emu_base.py         EmuBase: what C64Emu and M65Emu share
+│   ├── emu_base.py         EmuBase: what C64Emu, M65Emu and C128Emu share
 │   ├── c64emu.py           C64Emu (py65 + the C64 KERNAL ROM)
-│   ├── iec_drive.py        the virtual IEC drive (Drive1541, IECBus), both harnesses
+│   ├── iec_drive.py        the virtual IEC drive (Drive1541, IECBus), the harnesses'
 │   ├── m65emu/             M65Emu: MPU45GS02, M65Memory, devices, harness
+│   ├── c128emu/            C128Emu: C128Memory (the MMU), devices (VDC), harness, ConfigTear
 │   ├── xmega65.py          xmega65 driver (recorders; Tier X)
+│   ├── x128.py             x128 driver on VICE's binary monitor (recorders; Tier X on x128)
 │   ├── asm_dasm_runner.py  asm_line / dasm_insn runners, the listing oracle
-│   ├── fixtures/           M65Emu's golden files (golden/*.json), MEGA65 compendium tables
+│   ├── fixtures/           M65Emu's and C128Emu's golden files (golden/*.json), MEGA65 compendium tables
 │   │                       (CSV), the MEGA65 key codes (m65_keys.json)
 │   ├── unit/test_*.py      Tier U — module bundles (bare py65 MPU), MPU45GS02 and
 │   │                       M65Memory, generator, audit and build-gate tests
 │   ├── integration/test_*.py   Tier I — C64Emu / M65Emu + full PRG
 │   ├── integration/editor_*.py Editor test helpers shared by the c64 and m65 tests
-│   └── emulator/test_*.py      Tier X — xmega65 (run by path)
+│   ├── c128/test_*.py          C128Emu's tests, the c128 build's U and I (run by path)
+│   └── emulator/test_*.py      Tier X — xmega65, x128 (run by path)
 │
 ├── rom/                    ROM images (rom/README.md: source, licence)
 │   ├── README.md
 │   ├── *_cbm.bin           Stock Commodore ROMs (git-ignored; make check-roms)
 │   ├── *_mega.bin          MEGA65 Open-ROMs, C64-compatible build (committed)
+│   ├── *_c128.bin          Stock C128 ROMs from VICE (git-ignored; rom/README.md)
 │   ├── mega65.rom          MEGA65 ROM from xmega65 (git-ignored; make m65-rom)
 │   └── mega65_open.rom     MEGA65 Open-ROMs, MEGA65 build (committed)
 │

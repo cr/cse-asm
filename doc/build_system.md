@@ -16,10 +16,10 @@
 | [`dev/dasm_tables.py`](../dev/dasm_tables.py) | implementation — disassembler table generator |
 | [`tests/conftest.py`](../tests/conftest.py) | implementation — test fixtures and auto-rebuild |
 | [`tests/c64emu.py`](../tests/c64emu.py) | implementation — C64 emulator class (C64Emu) |
-| [`tests/iec_drive.py`](../tests/iec_drive.py) | implementation — the virtual IEC drive C64Emu and M65Emu share (`Drive1541`, `IECBus`; `EmuBase.attach_drive()` puts one on a unit) |
-| [`tests/emu_base.py`](../tests/emu_base.py) | implementation — `EmuBase`, what C64Emu and M65Emu share: registers, run loops, word access, symbols, screen-code decoding, `run_steps()`, the interrupt scheduler and jiffy tick, `KeyMatrix` and the keyboard calls, `place_prg()` and `load_prg()` (placement with segment relocation), `screen_text()`, `set_cursor()`, `init_cse()`, `insert_text()` (the gap buffer seeded through `gb_insert`), PC traps (`add_trap()`), the virtual drives (`attach_drive()`, `detach_drive()`, `drive()`) |
+| [`tests/iec_drive.py`](../tests/iec_drive.py) | implementation — the virtual IEC drive the harnesses share (`Drive1541`, `IECBus`; `EmuBase.attach_drive()` puts one on a unit) |
+| [`tests/emu_base.py`](../tests/emu_base.py) | implementation — `EmuBase`, what C64Emu, M65Emu and C128Emu share: registers, run loops, word access, symbols, screen-code decoding, `run_steps()`, the interrupt scheduler and jiffy tick, `KeyMatrix` and the keyboard calls, `place_prg()` and `load_prg()` (placement with segment relocation), `screen_text()`, `set_cursor()`, `init_cse()`, `insert_text()` (the gap buffer seeded through `gb_insert`), PC traps (`add_trap()`), the virtual drives (`attach_drive()`, `detach_drive()`, `drive()`) |
 | [`tests/asm_dasm_runner.py`](../tests/asm_dasm_runner.py) | implementation — the asm_line / dasm_insn runners on py65, or M65Emu for the m65 set, and the listing oracle the instruction-set sweeps use |
-| [`tests/fixtures/golden/`](../tests/fixtures/golden/) | generated — `m65_cpu.json`, the 45GS02 as xmega65 executes it, by `dev/capture_m65_golden.py`; `m65_mem.json`, the CPU view's translation per banking state, by `dev/capture_m65_mem.py`; `m65_dma.json`, DMA jobs, by `dev/capture_m65_dma.py`; `m65_latches.json`, the VIC and CIA2 interrupt latches, by `dev/capture_m65_latches.py`; `m65_premise.json`, the run premise and the Hypervisor's answers per ROM, by `dev/capture_m65_premise.py`; `m65_editor.json`, the MEGA65 screen editor's API as the terminal and display seams would use it, per ROM, by `dev/capture_m65_editor.py`; back-link-exempt (JSON has no comment syntax) |
+| [`tests/fixtures/golden/`](../tests/fixtures/golden/) | generated — `m65_cpu.json`, the 45GS02 as xmega65 executes it, by `dev/capture_m65_golden.py`; `m65_mem.json`, the CPU view's translation per banking state, by `dev/capture_m65_mem.py`; `m65_dma.json`, DMA jobs, by `dev/capture_m65_dma.py`; `m65_latches.json`, the VIC and CIA2 interrupt latches, by `dev/capture_m65_latches.py`; `m65_premise.json`, the run premise and the Hypervisor's answers per ROM, by `dev/capture_m65_premise.py`; `m65_editor.json`, the MEGA65 screen editor's API as the terminal and display seams would use it, per ROM, by `dev/capture_m65_editor.py`; `c128_*.json`, the C128 as `x128` runs it (the MMU, the run premise, the interrupt frames, the screen editor, the far calls, the VDC, the KERNAL calls by configuration, the boot), by `dev/capture_c128_*.py` ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)); back-link-exempt (JSON has no comment syntax) |
 | [`tests/integration/test_size_budget.py`](../tests/integration/test_size_budget.py) | test contract — the C64 and m65 release PRG sizes within their budgets in 256-byte blocks ([TODO § M65](TODO.md#m65--open-work-r7), gate 1); each C64 build's runtime start at or above its floor ([§ Size gate](#size-gate)) |
 | [`tests/unit/test_build_freshness.py`](../tests/unit/test_build_freshness.py) | test contract — no test runs on a stale binary: the PRG fixtures always run `make`, objects depend on their includes, bundles on `src/*.inc` |
 | [`tests/unit/test_clean_build.py`](../tests/unit/test_clean_build.py) | test contract — no pattern rule's order-only directory ends in `/` (the cause of a second `make` on make 3.81; the fresh-worktree build is a [Release pre-flight](#release-pre-flight) item) |
@@ -31,6 +31,9 @@
 | [`tests/unit/test_build_parity.py`](../tests/unit/test_build_parity.py) | test contract — bundle `PROD_DEFS` equal the Makefile's `-D` sets (the CMOS mode has no Makefile build) |
 | [`tests/unit/test_mnemonic_tables.py`](../tests/unit/test_mnemonic_tables.py) | test contract — each CPU set's mnemonic keys, the 6502 PRG's `oplen_tbl`, the hash seed's independence |
 | [`tests/m65emu/`](../tests/m65emu/) | implementation — M65Emu, the m65 harness: `MPU45GS02` (`mpu45gs02.py`), its decode table from the compendium fixture (`isa.py`), the CPU golden-file format (`golden.py`), `M65Memory` (`memory.py`), the devices — DMA controller, keyboard queue, CIA1 matrix port, VIC interrupt latch, CIA2 interrupt control, the Hypervisor traps (`devices.py`) —, the `M65Emu` harness, its per-ROM snapshot loading, the run premise (`enter_premise`, `run_premise`) and the m65 PRG's installed machine (`install_prg`) (`harness.py`), the raw-byte macros as the CPU decodes them (`m45_ops.py`) ([testing.md § M65Emu](testing.md#m65emu--the-m65-integration-harness)) |
+| [`tests/c128emu/`](../tests/c128emu/) | implementation — C128Emu, the c128 harness: `C128Memory` with the MMU, common RAM and the page pointers (`memory.py`), the devices — VIC latch and raster, CIA1 with the extra key lines, CIA2, the VDC (`devices.py`) —, the `C128Emu` harness, its boot of the real ROMs cached per ROM set, `install_prg`, the `ConfigTear` guard (`harness.py`) ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
+| [`tests/x128.py`](../tests/x128.py) | implementation — the `x128` driver on VICE's binary monitor (start with the four ROMs of `rom/`, memory per bank, registers, checkpoints, reset, the keyboard feed, the display; why Tier X on `x128` cannot run here, `missing()`) for Tier X on `x128` and the C128Emu recordings |
+| [`dev/capture_c128_mem.py`](../dev/capture_c128_mem.py), [`_premise`](../dev/capture_c128_premise.py), [`_irq`](../dev/capture_c128_irq.py), [`_editor`](../dev/capture_c128_editor.py), [`_far`](../dev/capture_c128_far.py), [`_vdc`](../dev/capture_c128_vdc.py), [`_kcall`](../dev/capture_c128_kcall.py), [`_boot`](../dev/capture_c128_boot.py) | implementation — record `c128_*.json` in `x128`, refusing a ROM other than `rom/`'s (run by hand) |
 | [`tests/xmega65.py`](../tests/xmega65.py) | implementation — the xmega65 driver (headless start on a cloned SD image, optionally with a given ROM on it and a PRG it runs or a D81 it autoloads; uartmon commands; typing through the `ADDKEY` driver, `addkeys()`, and one key until it is taken, `type_key()`; a breakpoint hit in a given base page, `run_to_page()`; the mounted D81 read back, `mounted_d81()`; why Tier X cannot run here, `missing()`) for Tier X and the M65Emu recordings |
 | [`tests/unit/test_xmega65.py`](../tests/unit/test_xmega65.py) | test contract — the driver's `run_to`: the registers at the hit |
 | [`dev/capture_m65_golden.py`](../dev/capture_m65_golden.py) | implementation — records `m65_cpu.json` in xmega65 |
@@ -896,6 +899,16 @@ updated or a case or state is added; a changed recording is a
 behaviour change of the reference, which that commit states
 ([testing.md § M65Emu](testing.md#m65emu--the-m65-integration-harness)).
 
+The c128 harness has eight, recorded in `x128` by
+`dev/capture_c128_*.py` (each needs `x128`, a window session and the
+C128 ROMs of `rom/`) and replayed by `tests/c128/`: `c128_mem.json`,
+`c128_premise.json`, `c128_irq.json`, `c128_editor.json`,
+`c128_far.json`, `c128_vdc.json`, `c128_kcall.json` and
+`c128_boot.json` ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness),
+*Validation*, says what each holds).  None holds ROM bytes: a range
+that would copy them is recorded as its SHA-256.  The same rule of
+re-recording holds.
+
 ### Size gate
 
 `tests/integration/test_size_budget.py` holds each release PRG
@@ -995,11 +1008,15 @@ every pull request, every `v*` tag and on demand
    against its SHA-256 and cached; Python 3.14 and the `Pipfile.lock`
    packages through pipenv.
 2. **Tests** — `pytest -q -rs` with `CSE_ROMLESS=1`: Tier U and Tier I as
-   `testpaths` selects them.  No VICE emulator and no xmega65 run
-   (Tier X stays by path, [testing.md § Tier
+   `testpaths` selects them; then the c128 path, `pytest -q -rs
+   tests/c128` (the operator, 2026-12-01: the CI runs every test that
+   does not need `x128`).  No VICE emulator and no xmega65 run (Tier X
+   stays by path, [testing.md § Tier
    X](testing.md#tier-x--xmega65-m65-automated)), and the tests that
-   need the CBM KERNAL or an M65Emu snapshot are skipped, each saying
-   why ([§ KERNAL ROM](#kernal-rom), [§ MEGA65 ROM](#mega65-rom)).
+   need the CBM KERNAL, an M65Emu snapshot or the C128 ROMs are
+   skipped, each saying why ([§ KERNAL ROM](#kernal-rom), [§ MEGA65
+   ROM](#mega65-rom), [§ C128 ROMs](#c128-roms)): of the c128 path
+   the CI runs the replays that need no ROM.
 3. **Bundle** — `make bundle`, uploaded as the run's `cse-bundle`
    artifact.
 4. **Release** (a `v*` tag only) — a draft GitHub release of the tag
@@ -1201,6 +1218,18 @@ BASIC 65: it starts in its legacy (C64) mode, and its own native mode
 table the m65 build uses, so it cannot run the m65 PRG as designed
 ([rom/README.md](../rom/README.md#mega65-roms)).
 
+### C128 ROMs
+
+The four C128 ROMs (`rom/kernal_c128.bin`, `basiclo_c128.bin`,
+`basichi_c128.bin`, `chargen_c128.bin`) are copied by hand from VICE's
+C128 ROM set and listed in `.gitignore`, as the C64's are
+([rom/README.md § C128 ROMs](../rom/README.md#c128-roms--gitignored-not-in-the-repo), which pins
+each to its SHA-256).  `C128Emu` boots them in emulation, once per
+session, into `build/c128_state/`; `x128` is started with the same
+files.  Without them the tests of `tests/c128/` that need them skip,
+naming the missing file; the recorders refuse to record when a file
+differs from its pinned hash.
+
 ## Running tests
 
 ```sh
@@ -1219,9 +1248,12 @@ pipenv run pytest tests/unit -q
 # Only Tier I (the PRG fixtures)
 pipenv run pytest tests/integration -q
 
-# Tier X, by path only (starts xmega65 headless; skipped, with the
-# reason, without it or the SD image)
+# Tier X, by path only (starts xmega65 headless, x128 minimized;
+# each skipped, with the reason, without its emulator, ROMs or SD image)
 pipenv run pytest tests/emulator -q
+
+# The c128 path, by path only (C128Emu; skipped without the C128 ROMs)
+pipenv run pytest tests/c128 -q
 
 # Specific file
 pipenv run pytest tests/unit/test_expr.py -q

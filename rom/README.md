@@ -29,6 +29,30 @@ need it fail — or, with `CSE_ROMLESS=1` as the CI sets it, are
 skipped, saying so ([build_system.md § KERNAL
 ROM](../doc/build_system.md#kernal-rom)).
 
+## C128 ROMs — **gitignored, not in the repo**
+
+The C128 harness (`C128Emu`) boots these, and `tests/x128.py` starts
+`x128` with the same files, so the emulation and its reference run
+the same bytes ([doc/testing.md § C128Emu](../doc/testing.md#c128emu--the-c128-harness)).
+They are © Commodore Business Machines; copy them from VICE's C128
+ROM set (the set VICE 3.10 starts with by default):
+
+| File | Size | VICE file | SHA-256 |
+|------|------|-----------|---------|
+| `kernal_c128.bin` | 16 KB | `C128/kernal-318020-05.bin` | `64ed21ad31da2840aa90eab70c6ed4731f63268a1b3c5cf85273e28d6cfa6d4d` |
+| `basiclo_c128.bin` | 16 KB | `C128/basiclo-318018-04.bin` | `ccb0d516219f12857fef3ae7409fff072e47b9480d7eafb5eea7e0b188c958f5` |
+| `basichi_c128.bin` | 16 KB | `C128/basichi-318019-04.bin` | `121b7c7f15f9b72e83f293f8fb3c4686730ee02359cea71d18a72c6f489cd2d7` |
+| `chargen_c128.bin` | 8 KB | `C128/chargen-390059-01.bin` | `f08d8f525b44f5cbb3f5776739fcdff737886e1813f1eb7a20aedb128db1d4a8` |
+
+    V=/opt/homebrew/share/vice/C128      # VICE's data directory
+    cp $V/kernal-318020-05.bin  rom/kernal_c128.bin
+    cp $V/basiclo-318018-04.bin rom/basiclo_c128.bin
+    cp $V/basichi-318019-04.bin rom/basichi_c128.bin
+    cp $V/chargen-390059-01.bin rom/chargen_c128.bin
+
+Without them the c128 tests skip, naming the missing file; the
+recorders refuse to record when one differs from the hash above.
+
 ## Open ROMs, C64 build — **committed under LGPL-3.0**
 
 | File | Size | Upstream file | SHA-256 |
