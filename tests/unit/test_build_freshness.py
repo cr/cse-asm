@@ -55,8 +55,12 @@ def test_bundle_is_stale_when_an_inc_file_is_newer(tmp_path):
     cfg.write_text("")
     b = conftest.Bundle("freshness_probe", [], [], tag="fp", cfg=cfg)
     b.bin, b.lbl = tmp_path / "x.bin", tmp_path / "x.lbl"
-    for f in (b.bin, b.lbl, b.bin.with_suffix(".flags")):
+    for f in (b.bin, b.lbl):
         f.write_text("")
+    b.bin.with_suffix(".flags").write_text(b._stamp())   # the flags match
     os.utime(cfg, (0, 0))
+    newest_inc = max(f.stat().st_mtime for f in conftest._INC_DEPS)
+    os.utime(b.bin, (newest_inc + 1, newest_inc + 1))
+    assert not b._stale()         # the control: newer than every input
     os.utime(b.bin, (1, 1))       # older than every real src/*.inc
     assert b._stale()
