@@ -234,12 +234,21 @@ class C64Emu(EmuBase):
             self._kcode_labels = {a for a in self._syms.values()
                                   if run <= a < run + size}
         self._high_step = self._int_step = -2
+        self._resume_pc = None
 
     def _run(self, stop, max_cycles, watch=(), what="run"):
-        """EmuBase._run; a run's first PC is the harness's (jsr(),
-        run_steps()), never the ROM's flow, for the KCODE guard."""
-        self._high_step = -2
-        return super()._run(stop, max_cycles, watch=watch, what=what)
+        """EmuBase._run.  For the KCODE guard a run's first PC is the
+        harness's (jsr(), a PC it set), never the ROM's flow — unless
+        the run resumes where the last one stopped (run_steps() in
+        slices): then the flow is still the ROM's, and a slice that
+        happens to start on an address a KCODE label shares is no
+        call."""
+        if self._cpu.pc != getattr(self, "_resume_pc", None):
+            self._high_step = -2
+        try:
+            return super()._run(stop, max_cycles, watch=watch, what=what)
+        finally:
+            self._resume_pc = self._cpu.pc
 
     def _kcode_guard(self, pc):
         """memory_design.md § Banked layout: the cold code (KCODE) runs
