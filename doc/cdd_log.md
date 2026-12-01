@@ -34,6 +34,57 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C2 — the c128 build boots (2026-12-01)
+
+*The port's third milestone: the RAM installation in bank 1, the
+KERNAL's own interrupt entry, the cell routines in common RAM, the
+REPL in 40 columns.  Record:
+[TODO § C128 — the port › C2 — the record](TODO.md#c2--the-record-2026-12-01).*
+
+### What worked
+
+- **The guard on from the first run.**  C128Emu's `ConfigTear` was on
+  for the first `SYS 7181`, so every switch of `$FF00` the loader, the
+  trampoline, the stubs and the cell routines make was held to the
+  KERNAL's rule before any test existed; the first boot reached the
+  prompt, and `x128` showed the same screen at the first Tier X run.
+- **A build that assembles whole.**  Driving `make PLATFORM=c128`
+  module by module surfaced every site whose body was another
+  machine's (the m65's VIC-IV bank, the C64's colour fill target) as
+  an assembly error, not a run-time surprise.
+- **Byte identity after every edit** kept the c64 and m65 bodies
+  untouched while their files took c128 bodies.
+
+### What didn't
+
+- **A Step-1 doc put a step where its memory is not visible.**  The
+  docs had `_main` save and clear `$0A04`; under CSE's `$7E` that
+  address is RAM 1.  The loader, which runs under RAM 0, does it now.
+  A contract on a banked machine names the configuration each access
+  runs in.
+- **A new module for code that belongs to three.**  `c128_common.s`
+  gathered the common-RAM routines by *where they run*; the stubs
+  jump into main, so the module sat below main and above it at once
+  (`check_deps`).  Grouping by owner — the trampoline with the thunks,
+  the cells with the display, the stubs with the vectors — was the
+  right cut and needed no layer.
+
+### Suggested amendments
+
+- **C19. On a banked platform, a contract that reads or writes memory
+  states the configuration it runs in.**  Home: README § The CDD
+  Method, Step 1; platform_layer.md § The seams.  Motivating
+  evidence: `$0A04` in `_main` under `$7E`.  **Tier C.**
+
+### Closing summary
+
+C2 left the c64 and m65 bytes untouched and gave the c128 a running
+build: the loader's install, the trampoline, the cells and the
+interrupts tested at every instruction, the REPL on the real ROMs and
+on `x128`.  The floor stands at `1.8900`, 2.25 K above the line.  C3
+starts with the user's machine: CSE's base page, the bank state, far
+memory and the debugger against bank 0.
+
 ## C128 C1 — one source for three platforms (2026-12-01)
 
 *The port's second milestone: every platform test names its reason, the

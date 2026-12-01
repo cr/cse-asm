@@ -4299,7 +4299,7 @@ and a BRK shares the IRQ's, so all three come through the mirror and
 `$0316` / `$0318` point at two 8-byte stubs in the buffer; CSE's
 handlers see one frame, the KERNAL's (the plan's own design).
 
-**Step 1 — done, uncommitted.**  platform_layer.md: the platforms
+**Step 1 — done (3d87b70).**  platform_layer.md: the platforms
 table, the traits' c128 column (`PLATFORM_BORDER` moves to C3), the
 C128 KERNAL interface, and the c128 contracts of § KERNAL calls (the
 trampoline and the thunks), § Stack, § Banking, § Vectors (the
@@ -4417,6 +4417,79 @@ cell routines keep X because the sites' loops use it (item 3 above).
 2. The plan's items changed by Step 2: 3 (the cell routines keep X),
    4 (`BORDER` to C3), 5 (`SEG_XCODE`), 6 (the size gate on the c128
    path).
+
+### C2 — the record (2026-12-01)
+
+**Landed** on `c128` (3d87b70 opened; d98e509 the build, its tests
+and the differential docs).  `make release PLATFORM=c128` builds
+`cse-c128.prg`, 19 919 B (78 blocks): a BASIC 7 `SYS 7181` stub, the
+loader (232 B, discarded), the image.  `RUN` installs it in bank 1 —
+KBSS from the floor **`1.8900`**, CODE 7 926 B, RODATA 1 214, BSS 776
+up to `1.BFFF`; KDATA + KCODE `1.C000–1.CDFF`; XCODE (11 modules
+through `SEG_XCODE`) 6 871 B at `1.E000`; the ROM's page above the MMU
+mirrored; 78 B of common RAM in BASIC's input buffer — and `_main`
+reaches the prompt in 40 columns: the splash, `? 1+1`, the scroll at
+the last row through `ESC V`, `Q` back to BASIC 7's `READY.`.  On
+C128Emu with `ConfigTear` on throughout, and on `x128` the same screen
+(Tier X).
+
+**Measured against the cost line.**  c64 and m65: 0 B — the three
+release PRGs byte-identical at every step (20 083 / 19 816 / 29 485 B,
+clean builds, `cmp`).  c128: the floor `1.8900` against the estimate
+`1.8200` (the packed area held 20 694 B before `XCODE` moved out; the
+PRG is 19 919 B against the 6510's 20 083 — the C64's banking code
+leaves, the c128 bodies come in); common RAM 78 B against 86.  Test time: the main suite 1 617 in
+57.6 s warm (+2 cases: the guards' and the audit's); the c128 path 129
+in 4.6 s (+14: loader, kernel, REPL, size, the boot record's new
+fact); Tier X 45 in 25.7 s (+1).  Cycles not measured (C4 measures
+the repaint).
+
+**Gate.**  Byte identity at every step; the suite, the c128 path and
+Tier X green; the audits clean (doc audits 1A–7, the platform audit:
+zero sites).
+
+**Against Step 1–3 — what the implementation changed** (the DDD
+feedback round; each in the docs since):
+1. **The cell routines** keep X without `stx`: `SCR_LDA` / `SCR_STA`
+   call an entry per pointer in the image (`scr_<op>_<ptr>`, 7 / 9 B,
+   cse_io.s) that writes the routine's operand; the routines are
+   17 + 10 B with one shared tail.  Seven entries, the pointers the
+   sites use.
+2. **No module of its own**: each common-RAM routine lives with its
+   owner — `kcall` in kc_thunks.s, the cell routines in cse_io.s, the
+   stubs and the exit in main.s (a `COMMON` segment each).  A first
+   draft's `c128_common.s` imported main's handlers and broke the
+   layer DAG (`check_deps`).
+3. **`$0A04`** is saved and cleared by the loader, which sees bank 0 —
+   CSE's `$7E` shows RAM 1 at `$0A04` —, and put back by the exit stub
+   from its own operand (13 B, not 8).
+4. **The loader's copier** runs in page 1 (`$0100`), not in the input
+   buffer, which it fills; the mirror is the whole page above the MMU,
+   `$FF05–$FFFF`, in one run.
+5. **Recorded**: the KERNAL copies its interrupt page and vectors into
+   RAM 0 and RAM 1 at reset (`c128_boot.json`, `kernal_page_in_ram`) —
+   what an interrupt inside a cell routine (`$3F`) enters.
+6. **`restore_colors`** is the c64's (the colour RAM is I/O, which
+   `$7E` shows) with the text colour as a colour code through `BSOUT`;
+   **`io_clear_eol`** runs `io_sync` before `ESC Q` (CSE's cursor
+   moves without the KERNAL's).
+7. **Interim bodies** so the whole build assembles, each marked for
+   its milestone: `i`'s c128 rows without banks (C3); no editor screen
+   save — `leave_editor` clears the screen (C4); `screen_mode_set`
+   under `PLATFORM_ESC_MODES`.  `PLAT_SETBNK`'s c128 body exists by
+   `PLATFORM_BANKS` (data bank 0, name bank 1), tested in C5.
+8. **The audits**: a KERNAL entry is a `$FFxx` name from `$FF47` (the
+   c128's interrupt page is code in RAM); the KERNAL-free check reads
+   `SEG_XCODE`; the test-only audit exempts the cell entries (their
+   names are built by `.ident`), and `test_c128_size.py` fails an
+   unused thunk or entry.  The c128 PRG tests that need a loop label
+   run the debug build (the release `.lbl` has the exports only).
+
+**Deferred.**  The emptied function key's code, pressed (Tier M, by
+hand on `x128`: the monitor cannot press a key).  `scr_src` (2 B of
+page 0) is idle on c128 — the scroll is the editor's —, left for C3's
+base page.  `Q` leaves the function keys empty (C3: the program's
+definitions as bank state).
 
 ### Open rulings (the operator's)
 
