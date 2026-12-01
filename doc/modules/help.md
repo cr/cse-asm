@@ -143,7 +143,7 @@ one DMA copy (screen.s's `screen_stash` / `screen_unstash`); its colour
 RAM likewise to `HELP_COLOUR` (`2.E000`); the window's rows are drawn
 in the foreground colour (§ The window, Colours) and nothing else of
 the colour RAM is written.
-`REPL_SCREEN` (`3.B000`) is not used: it holds the REPL's screen
+`REPL_SCREEN` (KBSS, bank 3) is not used: it holds the REPL's screen
 while the editor runs.  RUN/STOP+RESTORE while the
 window is open is `cse_refresh`, as anywhere else: the REPL is redrawn
 and the saved copy forgotten.

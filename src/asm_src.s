@@ -1343,7 +1343,7 @@ asm_set_cpu:
         lda #$FF
         sta _min_pc
         sta _min_pc+1
-        ; Clear symbol table (heap at fixed $E600 under KERNAL)
+        ; Clear symbol table (symtab.s's KBSS / IOBSS)
         jsr sym_clear
 
         ; Bank out KERNAL for both passes — KDATA tables and sym_table

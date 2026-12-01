@@ -895,9 +895,11 @@ to skip one add entirely.
         sta _st_ptr+1
 ```
 
-Used in: `symtab.s` — `entry_ptr`'s c64 body, ×6+base with
-register caching and chained add (-13 B); the m65 body (×8) shifts
-into the high byte and adds the base once.
+Used in: `symtab.s` until v1.2's M1 — `entry_ptr`'s c64 body, ×6+base
+with register caching and chained add (-13 B).  M1 removed the need
+altogether: the c64 table became six arrays read `abs,x` (no slot
+address at all), and the m65's ×8 shifts into the high byte and adds
+the base once.
 
 ### 33. PLA+ADC chain for return-address arithmetic
 

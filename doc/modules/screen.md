@@ -384,7 +384,8 @@ never happens while the editor runs (its saved screen is the mode's).
 ### screen_save / screen_restore (m65)
 **In:** none
 **Out:** the screen's `scr_size` bytes copied to (`screen_save`) or
-from (`screen_restore`) `REPL_SCREEN` (`3.B000`), and its colour RAM's
+from (`screen_restore`) `REPL_SCREEN` (KBSS, bank 3: page-aligned,
+`3.9F00` today), and its colour RAM's
 to or from `REPL_COLOUR` (`2.F000`), by one DMA copy each
 ([platform_layer.md § Screen save](../platform_layer.md#screen-save)).
 **Clobbers:** A, X, Y, `sj_tmp`, `_io_scr`, `_io_col`, the DMA job
