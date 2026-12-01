@@ -99,7 +99,8 @@ Sequence (LOADER segment, load = run = $080D):
    at `__BORDER_RUN__`) — backward memcpy, top-down.
 3. Zero the BSS region.
 4. Copy KDATA and KCODE, the cold code, as one block from their load
-   position to their runtime position ($EF93, under the KERNAL bank;
+   position to their runtime position (`__KDATA_RUN__`, after KBSS under
+   the KERNAL bank;
    [memory_design.md § Banked
    layout](../memory_design.md#banked-layout-e000ffff)) — backward
    memcpy, top-down.  KCODE follows KDATA both in the image and under
@@ -109,14 +110,14 @@ Sequence (LOADER segment, load = run = $080D):
 5. `jmp _main` — control transfers to the runtime image.
 
 Only BSS is zeroed.  The rest of the banked RAM under the KERNAL
-(symbol table and name heap, `main.s`'s `COLD_ZP` snapshot, the
-editor's prompt and undo record) is not touched by the loader; see
+(KBSS: the symbol table and name heap, `main.s`'s `COLD_ZP` snapshot,
+the editor's prompt and undo record) is not touched by the loader; see
 [memory_design.md § Banked layout](../memory_design.md#banked-layout-e000ffff).
 
 **Copy direction.**  The two copies (BORDER + CODE + RODATA, KDATA + KCODE)
 are both top-down (highest byte first) because CSE always has
 `dst > src` for each (payload lives low, runtime lives high; KDATA
-and KCODE load below their run, `$EF93`+).  Backward
+and KCODE load below their run, under the KERNAL).  Backward
 copy is always safe under this layout.  See
 [build_system.md § The ld65 load/run split](../build_system.md#the-ld65-loadrun-split).
 

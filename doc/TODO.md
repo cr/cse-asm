@@ -2337,7 +2337,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | Milestone | Items | Why here |
 |---|---|---|---|
 | **M0** ✓ | Room and shape — **closed 2026-12-01** ([the record](#m0--the-record-closed-2026-12-01)) | the C64 size round; the queue v1.1 shipped over (§ Before the features) | the code the later milestones open is reviewed and reshaped first |
-| **M1** | Symbols | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
+| **M1** | Symbols — **at its gate** ([the delta](#m1--symbols-the-delta-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
 | **M2** | Files, core | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
@@ -2709,6 +2709,275 @@ budget: M1 thins before it adds).
     minimum length and the user will see it — so hilite.md states the
     code's rule; **an empty cut or copy is refused** (§ Bugs › Both
     platforms: done with it).
+
+### M1 — symbols: the delta (2026-12-01)
+
+**Go: the operator, 2026-12-01 — the three proposals as written**
+(the C64 at 256 exact names, the two levers filed; the m65's shape
+(c); M1 thins its own tests).  Step 1 done the same day (below,
+*Step 2*).  The survey of 2026-12-01, read-only,
+on `dev` at 5d57fec (20 175 / 19 908 / 29 479 B; symtab.s is 368 B of
+code on the C64 builds, 375 B on m65).
+
+**The measurement A8 asked for.**  The corpus holds no CSE program
+larger than a test (dev/src.d64 and dev/test.d64: eighteen files, the
+largest 3 178 B), so the measure is CSE's own source, read as a user
+would have typed it — comments stripped, blanks collapsed, a cheap
+local counted with its scope's name in front, as CSE stores it:
+
+| | measured |
+|---|---|
+| symbols (labels, locals, constants) | 2 971 in 16 613 code lines: **one per 5.6 lines** |
+| source text per symbol | 76 B |
+| binary per symbol | about 10 B |
+| a stored name, with its NUL | **13.8 B** (8.0 B without the scope prefix on a local; locals are half of all symbols) |
+
+So a C64 workspace filled by one program and its source (34 048 B)
+holds about **400 symbols**, and the m65's source region (32 K) about
+430.  Two walls, and the heap is the first one:
+
+| | slots | heap | names the heap holds at 13.8 B | at 8 B |
+|---|---|---|---|---|
+| today, both platforms | 256 | 2 304 B | **167** | 288 |
+| m65, shape (a) of A8 | 512 | 4 352 B | **315** | 544 |
+| m65, shape (c) below | 512 | 7 936 B | 575 | 992 |
+
+A user who names tersely reaches the slots first; one who names as
+CSE's own source does reaches the heap at two thirds of them.
+
+**The C64 stays at 256 exact names** (proposed).  `$E000–$EEFF` is
+3 840 B for the table and the heap together; 512 slots of 6 B leave
+768 B of names.  Two levers exist and neither is taken now:
+
+- *A table without names* — a 32-bit hash in place of the name
+  pointer, 7 B a slot, 512 slots in 3 584 B, no heap.  Nothing reads
+  a name back today.  Its price is exactness: a false `dup sym` in
+  about 1 of 33 000 full tables, a mistyped name resolving to another
+  symbol in about 1 of 8 000 000 such reads, and a 32-bit hash a
+  character on a 6502.  Filed under § Ideas with these numbers, to be
+  weighed when A1's C64 landing is (M2's Step 1): `.inc` is worth
+  little on the C64 behind 256 slots.
+- *Names without their scope's prefix* — a local stored as its
+  scope's slot and its own name: 8.0 B a name in place of 13.8, the
+  heap then matches the slots on both platforms.  It costs a field, a
+  hash seeded by the scope, and the qualified reference (`main.loop`)
+  as two lookups: about +60–80 B resident on the C64, which is the
+  page M1 is there to win.  Filed under § Ideas.
+
+**The m65: shape (c) in place of (a)** (proposed; A8's (a) was "first",
+before the measurement).  Only the **name heap** goes under the
+monitor ROM, `3.0100–3.1FFF` (7 936 B, 15.5 B a slot; from `3.0100` so
+that a name pointer's high byte is never 0 — the empty marker and
+`sym_fwd`'s nonzero both rest on it, by construction).  The table
+takes the room table and heap have today, `3.9F00–3.AEFF`: 512 slots
+of 8 B.  The REPL screen save stays at `3.B000`; screen.s and the
+data window's map do not move.  Against (a): one move in place of two,
+a heap that matches the slots, and the far access is where it is
+cheap — a name is read only after its hash byte matched and written
+once a define, through `FAR_LDA` / `FAR_STA`, which are `(zp),y` on
+the C64.  The probe stays `(_st_ptr),y` in the window; this is not
+(b).  The slot index becomes nine bits; the m65 keeps its 8-byte
+entries (slot × 8 is three shifts — the struct-of-arrays layout is
+the C64's, where it removes a × 6).  The price, as for (a): while CSE
+is loaded the ROM's monitor is overwritten by the first assembly, so a
+user program that enters it (BASIC 65's `MONITOR`) crashes; `Q`
+reloads the ROM.  It goes in the README's m65 memory paragraph.
+
+**The items**, in landing order, one commit each with its tests first
+and its docs:
+
+| | Item | 6510 | 6502 | m65 |
+|---|---|---|---|---|
+| S1 | **W4**: `KBSS` and `IOBSS` as segments — the symbol table, the heap, the cold-ZP snapshot, the editor's prompt and undo record; the REPL screen save — at today's addresses, the linker bounding each (the C64's `IOBSS` area ends at `$D3E8`: the user's RAM above it is then the linker's to refuse).  Six configs, five modules, platform.inc's constants gone, `make size` lists both | 0 | 0 | 0 |
+| S2 | the C64's struct-of-arrays table: `entry_ptr` and `is_empty` gone, the fields by `abs,x`, `sym_clear` one array (the name pointer's high byte is the empty marker); the single-caller procs inlined | ≈ −54 | ≈ −54 | 0 |
+| S3 | the floors, if S2 wins the page (6510: 31 B short today; 6502: 45) — a commit of its own, from a clean build's map | | | |
+| S4 | **W5**: the m65's far state under the monitor ROM — `IOBSS` at `3.0000`, its first tenant the name heap; `_st_nptr` a far pointer with the `CSE` home; M65Emu stops a run that fetches an instruction from `3.0000–3.1FFF` (the monitor entered over CSE's heap: a guard, no test time) | 0 | 0 | ≈ +25 |
+| S5 | **A8**: 512 slots on m65 — the nine-bit index, the table at `3.9F00–3.AEFF` | 0 | 0 | ≈ +30 |
+
+The m65 is 217 B under its 116 blocks; the C64 builds shrink.
+
+**Tests, and the suite's budget** (59.1 s of 60 today).  The three
+tests that fill a table through the code take 2.4 s
+(`test_each_symbol_the_table_drops_is_an_error` 0.99,
+`test_256_symbols_fill_the_table_and_keep_their_values` 0.93,
+`test_capacity_is_256_slots` 0.49) and would double with 512 slots.
+They become boundary tests (testing.md § What earns a test, K2): the
+harness writes all but the last slots into the table, the code
+defines the last, the one over and a redefinition at full — the
+first, a middle and the last slot read back, on each platform's
+layout.  New with M1: the heap's two ends on m65 (the first name at
+`3.0100`, a refusal that leaves `3.2000` alone), the ninth index bit
+(two names whose slots differ only in it), the bounds as link
+failures (a segment one byte over, per area).  Net about −1.5 s.
+Addresses the tests name today as literals (`$E600`, `$9F00`,
+`$A700`, `$EF00`) come from the map.  Tier X: the editor's round trip
+and an assembly on xmega65, as the reference for the RAM under the
+monitor.
+
+**Docs at Step 1** (after the Go): symtab.md (both layouts, the
+capacity, the far heap), memory_design.md (§ Banked layout, the m65
+map's `3.0000` row), build_system.md (§ Segments by visibility: the
+planned mark off `KBSS` / `IOBSS`, the m65's `IOBSS` place), zp.md and
+platform_layer.md (`_st_nptr`'s row), assembler_syntax.md § Labels
+(512 symbols and 7 936 B of names on m65), repl.md (the m65 memory
+map's rows), testing.md (the M65Emu guard).
+
+**For the operator:**
+
+1. *The C64* — stays at 256 exact names, the two levers filed
+   (proposed), or one of them now.
+2. *The m65* — shape (c): the heap under the monitor ROM, 512 slots,
+   the screen save where it is (proposed), or (a) as written under A8.
+3. *The suite* — M1 thins its own three tests (proposed); the four
+   NMI sweeps (5.2 s together) are the next candidates and are not
+   touched without a ruling.
+
+Open on hardware after M1, as for every m65 layout change: that
+nothing of the ROM reads `3.0000–3.1FFF` while CSE runs is documented
+use (the monitor, which CSE never enters) and the emulators' evidence,
+not a hardware walk.
+
+**Step 1 (2026-12-01)** wrote the desired state into symtab.md
+(rewritten: both layouts, the nine-bit start slot, the far heap, the
+heap bound by subtraction), memory_design.md (§ Banked layout: KBSS
+from `$E000` in KHIGH, the region table by module; § Memory Map — m65:
+the `3.0100` IOBSS row, KBSS in the window, the monitor paragraph),
+build_system.md (KHIGH from `$E000`, `IOHOLE`; the m65 table's `KBSS`
+and `IOBSS` rows; § Segments by visibility: the two marked in place,
+their m65 cells), zp.md (`$39–$3A` held on the C64, `_st_nptr` the
+sixteenth far pointer, the m65 page's last byte `$98`),
+platform_layer.md (the homes row; `_st_nptr`'s bank), glossary
+(KHIGH, KBSS, a new IOBSS, symbol table, heap), assembler_syntax.md
+§ Labels and the README (the capacities; the MEGA65's `MONITOR`),
+repl.md (the m65 map's `names` row), loader.md, expr.md, main.md,
+testing.md (M65Emu's `MonitorEntered`).  Found stale on the way and
+corrected: memory_design.md's KCODE figures (3 052 B → 3 064 B since
+M0's +12; 454 / 735 B free).
+
+**Step 2 — the analysis (2026-12-01).**
+
+*The delta, doc against code* — what the code must become:
+
+| Where | Today | The docs say |
+|---|---|---|
+| `c64_cse.cfg.in`, `c64_trial.cfg` | KHIGH `$EF93`, `$1067`; no KBSS / IOBSS | KHIGH `$E000` to `$FFFA`, `KBSS` before `KDATA`; area `IOHOLE` `$D000`, `$3E8`, segment `IOBSS` |
+| `m65_cse.cfg` | CSEWIN to `$9F00`, homes as constants | areas `KHOMES` `$9F00` `$2100`, `MONRAM` `$0100` `$1F00`; segments `KBSS`, `IOBSS` |
+| `dev/test.cfg`, `asm_src_test.cfg`, `m65_test.cfg` | no such segments | the two, `optional`, at the builds' places (the c64 bundles' KBSS at `$E000`, so the banking tests keep their meaning) |
+| platform.inc | `SYM_TABLE`, `SYM_HEAP`, `SYM_HEAP_END`, `COLD_ZP`, `ED_PROMPT`, `UNDO_REC`, `REPL_SCREEN` (c64 and m65) and two asserts | gone; `FAR_HOMES _st_nptr, CSE` |
+| symtab.s | 6-byte entries, `entry_ptr` × 6, 256 slots on both, heap at constants, bound by a low-byte compare and an assert | c64 six `abs,x` arrays, `sym_nhi` the empty marker; m65 512 × 8, nine-bit slot, far heap; reservations in KBSS / IOBSS; the bound by subtraction |
+| main.s | `COLD_ZP` a constant | `.res 127` in KBSS (c64) |
+| editor.s | `ED_PROMPT`, `UNDO_REC` constants on c64, BSS on m65; `REPL_SCREEN` a constant | KBSS on c64 (m65 unchanged); `REPL_SCREEN` `.res 1000` in IOBSS (c64) |
+| screen.s | `REPL_SCREEN` a constant, its page by an assert | `.res 4000` in KBSS after `.align 256` (m65); the assert keeps `DIR_BUF` and the colour buffers, constants |
+| zp.s | `_st_ptr` on both, `_st_idx` 1, `_st_nptr` 2 | c64 holds `$39–$3A`; m65 `_st_idx` 2, `_st_nptr` `FAR_PTR` |
+| repl.s | m65 `info_map` without the heap | the `names` row `3.0100–3.1FFF` (+9 B and the string) |
+| dev/size_report.py | RAM usage: BSS + ZEROPAGE | and KBSS, IOBSS |
+| dev/compute_layout.py | a comment names `$EF93` | KDATA after KBSS |
+| tests/m65emu | no monitor guard | `MonitorEntered` |
+
+*Cross-module handoff audit* — every consumer of a changed contract:
+
+- `sym_define` / `sym_lookup` / `sym_clear` — callers asm_src
+  (`_sym_def`, `asm_assemble`), gap_buffer (`_ws_define`), expr.s,
+  addr_mode.s (the ACC shadow probe), repl.s (`sym_set_curaddr`),
+  main.s (cold init): no caller reads `_st_*` (no module but symtab.s
+  names one) or keeps a register across the calls; `sym_clear`'s new
+  m65 clobbers (Y, `_st_ptr`) are dead at both call sites (the next
+  instruction is a `jsr`).  `sym_clear` cannot use screen.s's DMA fill
+  at cold init: its job's option codes are `theme_init`'s, which runs
+  at step 12, after `sym_clear` at step 6 — a page loop instead.
+- `sym_fwd` = a new name's heap page: `$E0`–`$EF` on the C64, `$01`–
+  `$1F` on the m65 — nonzero by the areas' starts; asm_src's
+  duplicate check reads only zero / nonzero.
+- The REPL screen save — c64: editor.s's `copy_1000` takes its address
+  as an immediate (a linker value works the same); m65: screen.s's
+  `_scr_buf` and `strip_copy` add the page (`adc #>REPL_SCREEN`), so
+  the reservation is page-aligned by `.align 256`, not by an assert
+  (the C10 rule).  The colour buffers stay constants in bank 2.
+- `COLD_ZP`, `ED_PROMPT`, `UNDO_REC` — main.s's two loops and editor.s's
+  cold code take the addresses as `abs,x` / `abs` operands; the KBSS
+  blocks move inside `$E000–$EF92` by link order (COLD_ZP first:
+  main.o links before symtab.o and editor.o).  KDATA's run address is
+  unchanged (3 987 B of KBSS either way): `$EF93`.
+- The m65 write guard refuses banks 2–3 whole: the heap under the
+  monitor is CSE's memory to every writer without a change.
+- The far-home check: `_st_nptr`'s set site is one `FAR_BANK _st_nptr,
+  BANK_CSE` in symtab.s; the row makes it legal.
+- C64Emu's cold-code guard reads KCODE's bounds from the map: KBSS
+  below KDATA changes nothing for it.
+- Bypasses found: none.
+
+*Doc quality and coverage.*  The docs now state every address M1
+moves as the linker's, with today's values beside them; the one place
+that still lists addresses as contract is test_makefile_guards.py's
+docstrings (Step 3).  Pre-existing and unrelated, from the symbol
+audit (`dev/audit_doc_symbols.py`, which the suite does not run):
+`test_clr_keeps_the_session` (main.md) and
+`test_then_plot_lands_on_the_row` (screen.md) name tests that do not
+exist; to § Pre-release › Docs, not M1.
+
+*Cost line, restated with Step 2's finds:*  6510 / 6502 ≈ −54 B each
+(S2) and −4 (the bound by subtraction); m65 ≈ +25 (S4) +30 (S5) +15
+(the map row) −4 = **≈ +66 B** of its 217.  Cycles: a C64 probe step
+≈ 100 → 36; the m65's ≈ +6 for the nine-bit address.  Stack: no change
+(symtab.s holds nothing on the stack but `BANK_PUSH`'s byte).
+
+*Approved by the operator, 2026-12-01, the `names` row in* (+15 B on
+m65; the map otherwise hides that CSE took the monitor's RAM).
+
+**Step 3 — the TDD analysis (2026-12-01).**  Measured first: the
+tests M1 touches take 2.7 s (`test_each_symbol_the_table_drops_is_an_error`
+0.99, `test_256_symbols_fill_the_table_and_keep_their_values` 0.92,
+`test_capacity_is_256_slots` 0.48, `test_name_heap_stops_below_the_repl_screen`
+0.26, the rest under 0.05 each).
+
+*A correction to the delta's test line.*  It proposed that the
+harness write the table's slots and the code define only the last
+ones.  That is a byte layout in a test (testing.md § What earns a
+test, C1; Principle 2) and is dropped.  The full tables are filled by
+the code, as now, with **names chosen one per starting slot** from
+the documented hash ([symtab.md § Hash
+function](modules/symtab.md#hash-function)): each define then takes
+one probe step, which is the cost the old tests spent on collisions.
+The suite's estimate changes from −1.5 s to about **+0.1 s**
+(59.1 → ~59.2 of 60); the NMI sweeps stay as they are.
+
+*Tests first, each failing before its code (S1–S5):*
+
+| | Test | K | Change | Cost |
+|---|---|---|---|---|
+| T1 | test_makefile_guards.py `test_c64_config_puts_kdata_and_kcode_in_khigh` → `…_kbss_kdata_and_kcode_in_khigh` | K5 | KHIGH from `$E000`, KBSS, KDATA, KCODE in that order, the end at or below `$FFFA`; the KBSS constants' overlap check goes (the linker does it) | 0 |
+| T2 | the same file, `test_c64_repl_screen_save_is_under_the_io` | K2 | the `IOBSS` segment in an area `$D000`, `$3E8` | 0 |
+| T3 | the same file, the two m65 config tests | K5 | `KHOMES` from CSEWIN's end to `$C000`, `MONRAM` `$0100–$1FFF`; `KBSS` and `IOBSS` in the visibility names | 0 |
+| T4 | test_symtab.py, `test_capacity_is_256_slots` | K2 | one name per slot; the 257th refused, a redefinition at full taken, every slot read back — the layout's change is invisible to it, as it must be | ≈ −0.15 s |
+| T5 | test_symtab.py, `test_a_full_heap_refuses_before_writing` | K2 | the heap's start and end from the bundle's `__KBSS_*__` (symtab.s alone fills its KBSS there), not `$E600` / `$EF00` | 0 |
+| T6 | test_expr_m65.py, `test_256_symbols_fill…` → `test_512_symbols_fill…` | K2 | 512 names one per starting slot — both halves, so the ninth bit is in it; the 513th refused; slots 0, 255, 256 and 511 read back with their 32-bit values | ≈ +0.3 s |
+| T7 | test_expr_m65.py, `test_sym_clear_covers_the_table_at_9f00_and_nothing_else` | K3 | the table's 4096 bytes from the bundle's `__KBSS_*__`, the bytes around it untouched | 0 |
+| T8 | test_m65_repl.py, `test_name_heap_stops_below_the_repl_screen` → `test_name_heap_stops_at_its_end` | K2 | the first name at `3.0100`; long names (200 B) to the end at `3.2000`, the refused one leaving CSE's code there as it was (compared, not overwritten) | ≈ −0.1 s |
+| T9 | test_m65_repl.py, `INFO` | K1 | the `names` row, `3.0100-1fff` | 0 |
+| T10 | test_editor.py, `test_the_save_lands_under_the_io_not_in_its_registers` | K1 | the KBSS bytes it holds unchanged come from the map's KBSS segment, not `$EF00–$EF92` | 0 |
+| T11 | test_mpu45gs02.py (new case) | K5 | a fetch from `3.0000` and from `3.1FFF` raises `MonitorEntered`, one from `3.2000` does not | ≈ 0.01 s |
+| T12 | Tier X, test_m65_d81.py's session (each ROM) | K1 | the source saved from the editor gains a label, the session assembles it (`a`) and `? label` reads it back: the real ROM's bank 3 holding the name | ≈ 0.5 s of Tier X |
+
+Unchanged and covering M1 as they stand: test_symtab.py's other
+twelve (the contract on the new arrays), test_asm_src.py's `sym full`
+test (the C64's 256 do not move), test_platform_audit.py's far-home
+cases (`_st_nptr`'s row and its set site go through the same check),
+C64Emu's KCODE guard (KCODE's bounds from the map).
+
+*Not tested, and why:* the probe's cycles (C1; the cost line is
+measured at Step 5 from the listing, not pinned); a link that fails
+one byte over an area (T1–T3 read the areas, the linker enforces
+them: C5); the monitor overwritten on real hardware (the hardware
+walk, as every m65 layout change).
+
+*Test-only surface:* none.  Tests read the linker's own symbols
+(`__KBSS_RUN__`, `__KBSS_SIZE__`, `__IOBSS_*__`: the test configs
+`define` them, the production configs need not) and the map's segment
+list; no export is added for a test.
+
+*Framework:* M65Emu's `MonitorEntered` (tests/m65emu), the test
+configs' two segments.  Automation is practical for everything but
+the hardware walk.
 
 ### The assembler (the focus)
 

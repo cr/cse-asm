@@ -45,7 +45,7 @@ every module that `.importzp`s at least one of the block's variables
 | $31–$32 | disk | `disk_ptr` (2) | disk, editor, repl |
 | $33–$35 | expr | `_ex_tmp` (2), `_ex_digits` (1) (m65: expr.s's BSS) | expr |
 | $36 | main | `run_user_pending` (1) — `MODE_*` (`run_state.inc`, [main.md § Owned files](main.md#owned-files); m65: zp.s's BSS) | main, repl |
-| $37–$3E | symtab | `_st_hash` (1), `_st_idx` (1), `_st_ptr` (2), `_st_nptr` (2), `_st_heap` (2) | symtab |
+| $37–$3E | symtab | `_st_hash` (1), `_st_idx` (1), $39–$3A unallocated (2 — `_st_ptr` until the c64 table became arrays; m65 only), `_st_nptr` (2), `_st_heap` (2) | symtab |
 | $3F–$40 | — | unallocated (2) | — |
 | $41–$48 | dasm | `_dasm_ptr` (2), $43 unallocated (1), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1) | dasm; `_dasm_ptr` and `_dasm_mode` also repl |
 | $49–$56 | editor / gap buffer | `gap_lo` (2), `gap_hi` (2), `buf_base` (2), `ed_top_ptr` (2), `read_ptr` (2), `ed_tmp` (2), `ed_scr` (2) | editor, gap_buffer |
@@ -60,13 +60,13 @@ every module that `.importzp`s at least one of the block's variables
 | $7E | editor | `ed_quote` (1) — F3: quote mode on ([editor.md § Keystroke dispatch](editor.md#keystroke-dispatch)); m65 zp.s's BSS | editor, main |
 | $7F | editor | `ed_undo` (1) — the last block operation C=+Z can undo, 0 / 1 none ([editor.md § Clipboard and line moves](editor.md#clipboard-and-line-moves), Undo); m65 zp.s's BSS | editor, gap_buffer (`gb_insert`, `gb_backspace`, `gb_init` end it) |
 
-Unallocated holes: $21–$22, $28–$29, $3F–$40, $43 and $7A–$7B — held so every later
+Unallocated holes: $21–$22, $28–$29, $39–$3A, $3F–$40, $43 and $7A–$7B — held so every later
 address stays put; a new ZP cell takes one (main.s's four 1-byte cells
 took the holes at $0F, $13, $2C and $36).  Compacting them is
 [TODO § Planned / Architecture](../TODO.md#architecture), *ZP
 compaction (c64)*; it changes nothing for user code.
 
-On c64 no byte past the segment's end is free (the 9 held holes
+On c64 no byte past the segment's end is free (the 11 held bytes
 above are its only spare cells): `ed_undo` takes the last, $7F
 (`__ZP_LAST__` = $80, asserted by main.s, so cold init has no
 free-ZP fill on c64: [main.md § Layer 1](main.md#layer-1-_main-cold-init-one-time-setup), step 10).  Which zero page a user program may use is
@@ -91,8 +91,9 @@ above keep their order there, and the far pointers among them widen:
   `rp_ptr`, `rp_ptr2`, `asm_pc`, `asm_out`, `_dasm_ptr`, `disk_ptr`,
   `_io_tmp`, `gap_lo`, `gap_hi`, `buf_base`, `ed_top_ptr`, `read_ptr`
   (and its alias `save_ptr`), `ed_tmp`, `ed_scr`, and the screen
-  pointer `_io_scr` (the 80 × 50 screen is in bank 4) — 15 pointers,
-  30 bytes more than on c64.  `scr_src` is not on the m65 base page:
+  pointer `_io_scr` (the 80 × 50 screen is in bank 4), and symtab's
+  `_st_nptr` (the name heap is under the monitor ROM) — 16 pointers,
+  32 bytes more than on c64.  `scr_src` is not on the m65 base page:
   only the c64 `scroll_up` uses it.
 - **Their homes** — what each may point at
   ([platform_layer.md § Far memory](../platform_layer.md#far-memory),
@@ -109,6 +110,7 @@ above keep their order there, and the far pointers among them widen:
   | `_io_tmp` | `USER`, `CSE` |
   | `_io_scr` | `SCREEN` |
   | `disk_ptr` | `CSE` |
+  | `_st_nptr` | `CSE` |
   | `gap_lo`, `gap_hi`, `buf_base`, `ed_top_ptr` | `SRC` |
   | `read_ptr` (`save_ptr`) | `SRC`; on c64 also `SCREEN` and `CSE` (the screen copies) |
   | `ed_tmp` | `SCREEN`, `SRC` |
@@ -169,11 +171,13 @@ The KERNAL needs nothing of CSE's base page
 The m65 base page is CSE's own (`0.1F00–0.1F9F`, the resident stub
 above it): it is shared with no one, so its layout is not the C64's.
 Beside the C64's cells (but `scr_src` and `kernal_out`, c64 only:
-the m65 scrolls by DMA and has no KERNAL to bank) it holds the 15 far
-pointers of 4 bytes (30 bytes more than on c64), a 4-byte `expr_val` and `sym_val` (4 more:
+the m65 scrolls by DMA and has no KERNAL to bank) it holds the 16 far
+pointers of 4 bytes (32 bytes more than on c64), a 4-byte `expr_val` and `sym_val` (4 more:
 32-bit values, [expr.md § 32-bit values](expr.md#32-bit-values-m65)),
-and 31 bytes of its own; its last byte is `$95`, 10 bytes below the
-stub (`$A0`; the bound is m65_cse.cfg's).  In order:
+symtab's `_st_ptr` (2, which the c64 holds unallocated) and a
+two-byte `_st_idx` (512 slots, [symtab.md](symtab.md)), and 31 bytes
+of its own; its last byte is `$98`, 7 bytes below the stub (`$A0`;
+the bound is m65_cse.cfg's).  In order:
 
 - **The bank state and the stub's targets, from `$00`.**  With
   `B = CSE_BP` the base page's `$00` and `$01` are ordinary bytes.
@@ -205,8 +209,9 @@ stub (`$A0`; the bound is m65_cse.cfg's).  In order:
 - **Then the C64's cells**, in the table's order, with these
   differences:
   - **No holes.**  The cells the C64 holds unallocated (`$21`–`$22`,
-    `$3F`–`$40`, `$43`, `$7A`–`$7B` there) do not exist; every later cell
-    follows the one before it.
+    `$28`–`$29`, `$3F`–`$40`, `$43`, `$7A`–`$7B` there) do not exist;
+    every later cell follows the one before it.  At `$39`–`$3A` the m65
+    has `_st_ptr`, its table's entry pointer.
   - **Pointers first.**  What stays is what needs the page: the far
     pointers and the cells used with base-page addressing modes.
     Plain scratch and flags are BSS: expr's `_ex_tmp` (4 bytes, the

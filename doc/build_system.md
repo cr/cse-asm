@@ -173,11 +173,15 @@ Pass 2 (production): `ld65 -C build/<profile>/<cpu>/c64_cse.cfg`
 links with the correct runtime addresses.  CODE and RODATA use ld65's
 `load`/`run` address split — they are placed in the file directly
 after the loader, but all symbol references resolve to the runtime
-address.  The loader copies them at boot.  KDATA and then KCODE run
-in KHIGH, one area under the KERNAL from `$EF93` to the vectors
-(`$FFFA`), the same in both C64 configs; either growing into the
-vectors fails the link
+address.  The loader copies them at boot.  KBSS, KDATA and KCODE
+share KHIGH, one area under the KERNAL from `$E000` to the vectors
+(`$FFFA`), in that order, the same in both C64 configs: KBSS's
+reservations hold nothing at load time, and KDATA and KCODE run after
+them; any of the three growing into the vectors fails the link
 ([memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff)).
+IOBSS, the REPL screen save, is the area `IOHOLE`, `$D000–$D3E7`:
+one byte more fails the link, which keeps CSE out of the user's RAM
+above it.
 The figures of a build (runtime start, segment sizes, free regions)
 are the `layout:` line and `make size`; this document states none,
 since every change moves them.
@@ -540,9 +544,11 @@ link instead of overwriting the neighbour:
 | `LOADER` | `$200D` | bank 0, the PRG image (discarded) | — | the file |
 | `BORDER` | `$1FA0` | `0.1FA0`: the resident stub (the memory area `STUB`) | `$0060` (to `0.1FFF`) | the file, copied by the loader |
 | `ZEROPAGE` | `$00` (base-page offsets) | CSE's base page `0.1F00` (`B = $1F`) | `$00A0`, below the resident stub (`0.1FA0`) | cleared by the loader |
-| `CODE`, `RODATA`, `KDATA`, `KCODE` | `$2000`, in that order | `3.2000` | with `BSS`: `$7F00` (CSE's window `CSEWIN`, to `SYM_TABLE`) | the file, DMA'd by the loader as one block |
+| `CODE`, `RODATA`, `KDATA`, `KCODE` | `$2000`, in that order | `3.2000` | with `BSS`: `$7F00` (CSE's window `CSEWIN`, to `$9F00`) | the file, DMA'd by the loader as one block |
 | `BSS` | after `KCODE` | CSE's window | (the same area) | cleared by the loader |
 | `FDATA` | `$C000` (a far pointer's offset) | the reserve `3.C000` | `$1000` (`RESERVE`) | the file, DMA'd by the loader |
+| `KBSS` | `$9F00` | the data window above CSE's window, `3.9F00` | `$2100` (`KHOMES`, to `$BFFF`) | — (written before it is read) |
+| `IOBSS` | `$0100` (a far pointer's offset) | under the monitor ROM, `3.0100` | `$1F00` (`MONRAM`, to `3.1FFF`) | — (written before it is read) |
 
 `BORDER` and `FDATA` are named for what reaches them
 ([§ Segments by visibility](#segments-by-visibility)): `BORDER` is the
@@ -571,11 +577,13 @@ and are reached through far pointers, as the help text in the reserve.
 
 There is no two-pass layout on m65 (`compute_layout.py` is the C64
 builds' runtime-start computation): every run address is fixed by
-the region it lives in.  The C64's KBSS homes under the KERNAL
-(symbol table, name heap, REPL screen save) are fixed homes at the top
-of CSE's window on m65 (`3.9F00`), constants as on the C64
-([memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode));
-the cold-init ZP snapshot has no m65 counterpart.  CSE's zero page is
+the region it lives in.  `KBSS` and `IOBSS` are the C64's segments of
+the same names in their m65 places
+([§ Segments by visibility](#segments-by-visibility)): `KBSS` holds
+the symbol table and the REPL screen save, `IOBSS` the symbol-name
+heap ([memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode));
+the cold-init ZP snapshot has no m65 counterpart, and the editor's
+prompt and undo record are `BSS`.  CSE's zero page is
 its own base page with a layout of its own: the C64's cells in their
 own order without the C64's held holes or the project name, each far
 pointer 4 bytes, and the m65-only cells
@@ -743,10 +751,14 @@ Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65
   [§ The m65 builds](#the-m65-builds)) — the resident stub, the code
   both machines must see, and the help text, data no instruction
   addresses directly.
-- **`KBSS` and `IOBSS` become segments** (today home constants in
-  platform.inc: the symbol table, the name heap, the cold-ZP
-  snapshot, the editor's prompt and undo record; the REPL screen
-  save), so the linker bounds them and `make size` lists them.
+- **`KBSS` and `IOBSS` are in place on c64 and m65** (v1.2's W4 and
+  W5: [§ Main build pipeline](#main-build-pipeline),
+  [§ The m65 builds](#the-m65-builds)) — each module reserves its
+  blocks, the linker places and bounds them, `make size` lists them.
+  The class is the platform's: the REPL screen save is `IOBSS` on the
+  c64 (under the I/O) and `KBSS` on the m65 (the data window shows it,
+  though screen.s copies it by DMA); the name heap is `KBSS` on the
+  c64 and `IOBSS` on the m65 (under the monitor ROM, far).
 
 **Placement.**  One linker config per build maps the classes to its
 places; a class a build does not constrain shares the area of the
@@ -761,8 +773,8 @@ level above it:
 | `FDATA` | — | a far bank | `1.D000–1.DFFF`, I/O out | `$D000–$DFFF`, I/O out | the reserve `3.C000` |
 | `VECTORS` | (shadows, written at run time) | — | `1.FFFA` | `$FFFA` | — |
 | `BSS` | below `$D000` | `$C000–$CFFF` | below `CODE`, down to the floor | down from `1.7FFF` | CSE's window |
-| `KBSS` | under the KERNAL | the same | with `BSS` | the same | CSE's window |
-| `IOBSS` | under the I/O | the same | under the I/O; the VDC in 80 columns | with `BSS`; the VDC in 80 columns | the data window |
+| `KBSS` | under the KERNAL, with KDATA and KCODE | the same | with `BSS` | the same | the data window, `3.9F00` |
+| `IOBSS` | under the I/O | the same | under the I/O; the VDC in 80 columns | with `BSS`; the VDC in 80 columns | under the monitor ROM, `3.0100` |
 
 So the c128 image ([memory_design.md § The image (c128)](memory_design.md#the-image-c128)) flows **around** the I/O hole (`KCODE` and `KDATA`
 below it, `XCODE` above) and **under** it (`FDATA`, through a far
@@ -805,8 +817,9 @@ in `XCODE`, and the interrupt entries, with that segment; the
 harness stops a run that reaches V2 code with the KERNAL mapped, as
 C64Emu does for KCODE today.  Each area's bound fails the link.
 
-**Cost.**  The c64 and m65 builds place `XCODE` beside `CODE` and
-`KBSS` / `IOBSS` at today's homes: addresses move, sizes do not.  The
+**Cost.**  The c64 and m65 builds place `XCODE` beside `CODE`:
+addresses move, sizes do not (`KBSS` and `IOBSS` are segments since
+v1.2's M1).  The
 segmentation lands as its own cycle before the c128 build's first
 code ([TODO § R3](TODO.md#r3--the-native-c128-build), milestone S),
 its contracts here and in [memory_design.md](memory_design.md), its

@@ -64,8 +64,11 @@ the assembly fails.  A local label's name is its scope's: `.loop:`
 under two global labels is two names.
 
 The symbol table holds 256 symbols (labels, constants and the
-built-ins `workstart`/`workend`) with 2304 bytes of names; a label or
-constant that does not fit is `;?N: sym full` and stays undefined.
+built-ins `workstart`/`workend`) with 2304 bytes of names — on the m65
+512 symbols with 7936 bytes of names; a label or constant that does
+not fit is `;?N: sym full` and stays undefined.  A name takes its
+length plus one byte, a local label its scope's name, the dot and its
+own: in a program of long names the bytes run out first.
 
 A label name is at most **23 characters** — for a local label, the
 part after the dot.  A longer one is `;?N: too long` and is not

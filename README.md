@@ -777,7 +777,8 @@ local's name includes its global's, so `.loop:` may appear once
 under each global label.
 
 The symbol table holds 256 symbols — your labels and constants, and
-the built-in `workstart` and `workend`.
+the built-in `workstart` and `workend` — and 2304 bytes of their
+names; on the MEGA65 512 symbols and 7936 bytes of names.
 
 ### Constants
 
@@ -1088,7 +1089,9 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
 
 CSE runs in MEGA65 mode and lives in the ROM banks, so bank 0 from
 `$2000` to `$bfff` is all yours.  BASIC 65 is not running while CSE
-is: the memory it would use is free.
+is: the memory it would use is free.  CSE keeps its symbol names
+where the ROM's machine-language monitor was: after the first
+assembly, BASIC 65's `MONITOR` is gone until you leave CSE with `Q`.
 
 ### Your program's rules
 

@@ -21,8 +21,8 @@ a duplicate, which asm_src reports — nonzero for a new name or an
 entry of an earlier pass; C=1 table full (probe wrapped) or name heap
 full (nothing written, `sym_fwd` undefined).  `$01` is the caller's on
 return.
-**Clobbers:** A, X, Y, `_st_hash`, `_st_idx`, `_st_ptr`, `_st_nptr`;
-`_st_heap` advances when a new name is stored.
+**Clobbers:** A, X, Y, `_st_hash`, `_st_idx`, `_st_nptr`; m65 also
+`_st_ptr`.  `_st_heap` advances when a new name is stored.
 
 If the name already exists, updates the value, width and stamp (a
 duplicate too: the refusal is the caller's, and `update_workend`
@@ -41,13 +41,17 @@ was defined in an earlier pass only, so this read is a forward
 reference in the current pass.  When not found, `sym_val`,
 `sym_wide` and `sym_fwd` are unchanged.  `$01` is the caller's on
 return.
-**Clobbers:** A, X, Y, `_st_hash`, `_st_idx`, `_st_ptr`, `_st_nptr`
+**Clobbers:** A, X, Y, `_st_hash`, `_st_idx`, `_st_nptr`; m65 also
+`_st_ptr`.
 
 ### sym_clear
 **In:** none
-**Out:** all 256 slots zeroed, `_st_heap` = `SYM_HEAP` ($E600; m65
-$A700)
-**Clobbers:** A, X.  Does not bank (pure writer).
+**Out:** every slot empty, `_st_heap` = the heap's first byte
+(`sym_heap`).  c64: the 256 name-pointer high bytes zeroed (the
+other fields of an empty slot are never read); m65: the whole table,
+4096 bytes, zeroed.
+**Clobbers:** A, X; m65 also Y and `_st_ptr`.  Does not bank (pure
+writer).
 
 ### sym_stamp, sym_fwd
 Exported BSS bytes.  `sym_stamp` (1) — input of `sym_define` /
@@ -58,65 +62,94 @@ by asm_src (`asm_assemble`).  `sym_fwd` (1) — output of `sym_lookup`
 
 ### Memory
 
-**ZP (8 bytes):** `_st_hash` (1), `_st_idx` (1), `_st_ptr` (2),
-`_st_nptr` (2), `_st_heap` (2).
+**ZP:** c64 6 bytes — `_st_hash` (1), `_st_idx` (1), `_st_nptr` (2),
+`_st_heap` (2), and 2 held where `_st_ptr` was; m65 11 bytes —
+`_st_hash` (1), `_st_idx` (2), `_st_ptr` (2), `_st_nptr` (4, a far
+pointer), `_st_heap` (2).
 
-`_st_hash`, `_st_idx` and `_st_ptr` are the probe state, `_st_nptr`
-the name pointer of the compare and the heap copy.  `_st_heap` is the
-name heap's write pointer (based at `SYM_HEAP`: $E600 under the
-KERNAL; m65 $A700).
+`_st_hash` and `_st_idx` are the probe state; `_st_ptr` (m65) the
+slot's entry; `_st_nptr` the name pointer of the compare and the heap
+copy; `_st_heap` the name heap's write pointer.
 
 **BSS (2 bytes, exported):** `sym_stamp`, `sym_fwd` (above).
 
-**Banked RAM:** `sym_table` $E000–$E5FF and the name heap
-$E600–$EEFF (`SYM_HEAP_END` = $EF00, exclusive), in RAM under the
-KERNAL ROM.  m65: `sym_table` 3.9F00–3.A6FF, the heap 3.A700–3.AFFF,
-in the data window.  The layout of the whole banked area is owned by
-[memory_design.md § Banked layout](../memory_design.md#banked-layout-e000ffff).
+**KBSS** ([build_system.md § Segments by
+visibility](../build_system.md#segments-by-visibility)): the table —
+c64 six arrays of 256 bytes (1536 B), m65 512 entries of 8 bytes
+(4096 B, page-aligned) — and on c64 the name heap (2304 B).
+**IOBSS** (m65): the name heap, 7936 B, `3.0100–3.1FFF` under the
+monitor ROM.  The linker places both; their places are owned by
+[memory_design.md](../memory_design.md) (§ Banked layout on c64,
+§ Memory Map — m65).
 
 **Depends on:** mem (`kernal_bank_out`), zp (`sym_name`, `sym_val`,
 `sym_wide`, `_st_*`).
 
 ## Design
 
-**On m65 a value is 32 bits**: an entry is 8 bytes —
-`sym_val` is 4 bytes in the base page — so the table is 2048 bytes and
-a slot's offset is `slot × 8` (three shifts).  It sits at
-`3.9F00–3.A6FF` (`SYM_TABLE`; the name heap `3.A700–3.AFFF`), and the
-CSE window's CODE / RODATA / KDATA / KCODE / BSS area ends at `$9F00`
-([memory_design.md](../memory_design.md)).  Bytes 0–5 are the c64's
-(hash, value bytes 0–1, name_ptr, scope); bytes 6–7 are the value's
-upper word.  Every writer of `sym_val` sets all four bytes: `.const`
-the expression's 32 bits ([expr.md § 32-bit
-values](expr.md#32-bit-values-m65)), a label `asm_pc`'s four bytes
-(the upper word is its segment's bank: 0, or a flat segment's), the
-workspace symbols their 16-bit address with a zero upper word.  Test contract:
-`tests/unit/test_expr_m65.py` (all 256 slots filled, the first, a middle
-and the last read back; `sym_clear`'s extent).  The c64 layout below does not change.
+The two platforms share the interface, the hash, the probe, the pass
+stamp, the case folding and the heap's rules; they differ in the
+table's shape and size and in where the names are.
 
-### Entry layout (6 bytes × 256 slots = 1536 bytes at $E000)
+| | c64 | m65 |
+|---|---|---|
+| slots | 256 | 512 |
+| table | six arrays of 256 B, indexed by the slot in X | 512 entries of 8 B, through `_st_ptr` |
+| a value | 16 bits | 32 bits |
+| name heap | 2304 B, beside the table under the KERNAL | 7936 B, under the monitor ROM, through a far pointer |
+| table place | KBSS, the RAM under the KERNAL | KBSS, the data window (`3.9F00` up) |
+
+### The table (c64): six arrays
+
+```
+Array       Field
+sym_hash    full 8-bit hash
+sym_vlo     value, low byte
+sym_vhi     value, high byte
+sym_nlo     name pointer, low byte
+sym_nhi     name pointer, high byte ($00 = empty slot)
+sym_scope   bit 7 = ZP/ABS (0=ZP, $80=ABS)
+            bit 6 = pass stamp (`sym_stamp` at the define)
+            bits 5-0 = reserved
+```
+
+Slot *i* is byte *i* of each array, read and written `abs,x` with the
+slot in X: no slot address is computed.  The arrays need no alignment
+(a read across a page costs a cycle, nothing else).  The empty marker
+is the name pointer's **high byte** = 0: the heap lies under the
+KERNAL (KBSS's area starts at `$E000`), so a stored name's page is
+never 0.  `sym_clear` therefore zeroes `sym_nhi` alone.
+
+### The table (m65): 8-byte entries
 
 ```
 Offset  Size  Field
-  0       1   hash       full 8-bit hash (all 256 values valid)
-  1       2   value      16-bit symbol value (lo, hi)
-  3       2   name_ptr   pointer to name in heap ($0000 = empty slot)
-  5       1   scope      bit 7 = ZP/ABS (0=ZP, $80=ABS)
-                          bit 6 = pass stamp (`sym_stamp` at the define)
-                          bits 5-0 = reserved
+  0       1   hash       full 8-bit hash
+  1       2   value      bits 0-15 (lo, hi)
+  3       2   name_ptr   the name's offset in the heap's bank ($0000 = empty slot)
+  5       1   scope      as the c64's
+  6       2   value      bits 16-31
 ```
 
-**Capacity is 256 — all slots are addressable.** The empty marker
-is the *value* `name_ptr == $0000`, not a reserved slot.  Since the
-heap lives at $E600+, no real entry can have `name_ptr == 0`, so
-the value is unambiguous.
+A slot's entry is `sym_table + slot × 8` (three shifts of the nine-bit
+slot into `_st_ptr`; the table is page-aligned, `.align 256`, so its
+low byte adds nothing).  Every writer of `sym_val` sets all four bytes: `.const`
+the expression's 32 bits ([expr.md § 32-bit
+values](expr.md#32-bit-values-m65)), a label `asm_pc`'s four bytes
+(the upper word is its segment's bank: 0, or a flat segment's), the
+workspace symbols their 16-bit address with a zero upper word.  The
+empty marker is `name_ptr = $0000`; the heap starts at `$0100` of its
+bank, so a stored name's offset is never 0 — and, as on the c64, its
+high byte never 0.
 
+**Capacity: every slot is addressable** (256 on c64, 512 on m65).  The
+empty marker is a value no stored name can have, not a reserved slot.
 Hash value 0 is valid and does not indicate an empty slot.
 
-A fully populated table is detected by **probe-wrap**: `sym_define`
-walks the linear probe chain and returns C=1 (full) if `_st_idx`
-returns to its starting hash without finding either an empty slot
-or a name match.  No separate count is maintained.
+A fully populated table is detected by **probe-wrap**: the probe walks
+the linear chain and reports full (C=1) when the slot index returns to
+its starting slot without finding either an empty slot or a name
+match.  No separate count is maintained.
 
 ### Pass stamp
 
@@ -135,15 +168,21 @@ source: `sym_lookup` reports it with `sym_fwd`.  During pass 0 such a
 symbol is simply not found.  Outside an assembly every entry carries
 0, so no read is forward.
 
+A new name's `sym_fwd` is the high byte of its heap address — nonzero
+on both platforms ([§ The table](#the-table-c64-six-arrays): the
+heap's page is never 0).  The assert stating it holds wherever the
+linker puts the heap in its area.
+
 ### KERNAL banking
 
 This section is the C64's.  On the m65 nothing of CSE's is under the
-KERNAL: the table and the heap are in the data window, mapped at all
-times, `BANK_PUSH` / `BANK_POP` assemble to nothing and
-`kernal_bank_out` is a plain `rts`.
+KERNAL: the table is in the data window, mapped at all times, the heap
+is reached through a far pointer, `BANK_PUSH` / `BANK_POP` assemble to
+nothing and `kernal_bank_out` is a plain `rts`.
 
-`sym_table` lives at $E000–$E5FF in RAM underneath the kernal ROM.
-The name heap follows at $E600–$EEFF (2304 bytes).  This saves
+The table and the name heap live in KBSS, in RAM underneath the
+KERNAL ROM ([memory_design.md § Banked
+layout](../memory_design.md#banked-layout-e000ffff)).  This saves
 ~3.8 KB of main RAM (1536 B table + 2304 B heap).  Interrupts stay
 safe while the KERNAL is banked out through the RAM vectors at
 $FFFA/$FFFE that main.s installs ([§ NMI safety](#nmi-safety)).
@@ -155,7 +194,7 @@ at all.
 
 `sym_lookup` and `sym_define` both read existing entries (probe
 scan, name compare) and therefore must bank out before access.
-`sym_clear` is a pure writer (zeros 1536 bytes) and does not bank.
+`sym_clear` is a pure writer and does not bank.
 
 The banking guard used by `sym_define` and `sym_lookup` **nests**: it
 saves `$01` on entry, banks out through `kernal_bank_out`, and on
@@ -194,12 +233,12 @@ run BEFORE the real `kernal_bank_in`.  Otherwise the very call
 that is supposed to do the bank operation short-circuits because
 the flag is already set.  See `asm_src.s::asm_assemble`.
 
-`compute_hash` (and its `fold_char`) reads only the name string at
-`sym_name`, which is in main RAM; `sym_probe` calls it *before* the
-bank-out.  `names_equal` reads the stored name in the heap and runs
-after it.
+The hash (and its `fold_char`) reads only the name string at
+`sym_name`, which is in main RAM; `sym_probe` hashes *before* the
+bank-out.  The name compare reads the stored name in the heap and
+runs after it.
 
-`heap_copy_name` writes to the heap while the KERNAL is banked
+The heap copy writes to the heap while the KERNAL is banked
 out by `sym_define`.  The write itself doesn't need the bank-out,
 but `sym_define`'s probing did.
 
@@ -221,14 +260,16 @@ for each char in name:
     h = h * 5 + char       (8-bit, wraps naturally)
 ```
 
-Hash 0 is valid — no forcing to 1.  Slot index = `h & $FF`.
-Linear probing on collision (up to 256 probes, wraparound detection).
+Hash 0 is valid — no forcing to 1.  The probe starts at slot `h` on
+the c64; on the m65 at slot `h + 256 × (length & 1)` — the ninth bit
+is the name's length's lowest bit, which the hash loop ends holding
+in Y.  The stored hash byte is `h` on both.
 
 ### Case folding
 
-Names are stored folded: `heap_copy_name` folds each byte as it copies,
-so the compare folds only the name being looked up (`names_equal`, one
-`fold_char` a byte), and the hash folds as it reads.  `fold_char` maps
+Names are stored folded: the heap copy folds each byte as it copies,
+so the compare folds only the name being looked up (one `fold_char` a
+byte), and the hash folds as it reads.  `fold_char` maps
 a shifted letter ($C1–$DA) to the unshifted one ($41–$5A, `and #$7F`);
 every other byte passes through unchanged.  Nothing reads a stored
 name back for display (a message names a symbol from the source line),
@@ -243,12 +284,26 @@ This means `screen` typed with SHIFT ($D3 $C3 …) and without
 an update of an existing name copies nothing.  `name_ptr` always
 points into the heap, never into source buffers.
 
-The heap starts at the fixed address `SYM_HEAP` ($E600; m65 $A700).
-`sym_clear` resets the heap pointer to the base.
+The heap is a KBSS reservation on the c64 (2304 B) and the IOBSS one
+on the m65 (7936 B, bank 3 — the RAM under the monitor ROM, which CSE
+never calls; [memory_design.md § Memory Map —
+m65](../memory_design.md#memory-map--m65-mega65-mode)).  On the m65 the heap is
+read and written through `_st_nptr` as a far pointer (`FAR_LDA` /
+`FAR_STA`, its home `CSE`), the bank set where the pointer is set; on
+the c64 those macros are `(zp),y`.  A name is read only after its
+slot's hash byte matched, and written once a define.
+`sym_clear` resets the heap pointer to the heap's first byte.
 
 The table and the heap persist after an assembly until the next one
 (`asm_assemble` begins with `sym_clear`), so the REPL resolves the
 labels in an expression or as an address without re-assembling.
+
+**Heap bound.**  The heap copy measures the name first and refuses it
+(C=1, `sym_define` reports full) when name + NUL would end past the
+heap's last byte; nothing is written and `_st_heap` does not move, so
+the reservation after the heap is never touched, and a shorter name
+may still fit afterwards.  The compare is a 16-bit subtraction from
+the heap's end, right for any end the linker gives it.
 
 ### Local labels
 
@@ -262,10 +317,16 @@ The scope byte's bits 5-0 are reserved but unused.
 ### Probing
 
 One probe, `sym_probe`, serves both entries: compute the hash, bank
-out, probe from `h & $FF`.  For each slot: empty (name_ptr=0) → stop,
-C=1 Z=1; hash and name match (case-insensitive) → stop, C=0 with
-`_st_ptr` on the entry; otherwise the next slot.  Wrapping to the
-start index → C=1 Z=0 (the table is full).
+out, probe from the starting slot ([§ Hash function](#hash-function)).
+For each slot: empty → stop, C=1 Z=1; hash and name match
+(case-insensitive) → stop, C=0 with the slot in `_st_idx` (c64: and in
+X; m65: its entry in `_st_ptr`); otherwise the next slot, the index
+wrapping at the table's size.  Back at the starting slot → C=1 Z=0
+(the table is full).
+
+A probe step over an occupied slot of another hash is about 36 cycles
+on the c64 (the arrays by `abs,x`) and about 70 on the m65 (the entry
+address computed from nine bits, at 40 MHz).
 
 `sym_define`: found → update value and scope; an empty slot → new
 entry (check heap space); full → C=1.  `sym_lookup`: found → read the
@@ -284,25 +345,30 @@ Direct callers:
 
 ## Caveats
 
-- 256 slots, all usable.  No dynamic resizing.  When full (or heap
-  overflow), `sym_define` returns C=1 (asm_src reports `;?N: sym full`).
-- `sym_clear` zeros 1536 bytes (6 pages; m65 2048 bytes, 8 pages, of
-  8-byte entries) — about 9 ms at 1 MHz.
-  No banking is required (pure writer), so interrupts stay enabled
+- 256 slots on the c64, 512 on the m65, all usable.  No dynamic
+  resizing.  When full (or heap overflow), `sym_define` returns C=1
+  (asm_src reports `;?N: sym full`).  The heap holds about 167 names
+  on the c64 and 575 on the m65 at the 13.8 bytes a stored name takes
+  in CSE's own source ([TODO § M1](../TODO.md#m1--symbols-the-delta-2026-12-01)):
+  a program of long names fills the c64's heap before its slots.
+- `sym_clear` zeroes 256 bytes on the c64 and 4096 on the m65.  No
+  banking is required (pure writer), so interrupts stay enabled
   during the loop.
-- `heap_copy_name` copies until NUL.  The caller must ensure
+- The heap copy copies until NUL.  The caller must ensure
   `sym_name` points to a properly NUL-terminated string.
 - Banking overhead: the guard is `lda $01 / pha / jsr kernal_bank_out`
   … `pla / sta $01`, a few dozen cycles; no SEI/CLI (the RAM IRQ
   vector handles an IRQ during bank-out — memory_design.md).
-  Negligible compared to the ~300-cycle hash + probe cost of a
-  typical lookup.  Inside an `asm_assemble` batch (kernal_out=1)
-  `kernal_bank_out` is a no-op.
-- Name heap overflow: `heap_copy_name` measures the name first and
-  refuses it (C=1, `sym_define` reports full) when name + NUL would
-  end past `SYM_HEAP_END` ($EF00).  Nothing is written and `_st_heap`
-  does not move, so the bytes at $EF00+ (the cold-init ZP snapshot)
-  are never touched, and a shorter name may still fit afterwards.
-  On m65 the end is $B000 (3.B000), where `REPL_SCREEN` begins; the
-  same refusal leaves it untouched (test_symtab.py
-  `test_a_full_heap_refuses_before_writing` on c64, test_m65_repl.py `test_name_heap_stops_below_the_repl_screen`).
+  Negligible compared to the hash + probe cost of a typical lookup.
+  Inside an `asm_assemble` batch (kernal_out=1) `kernal_bank_out` is
+  a no-op.
+- The m65's heap overwrites the ROM's monitor (`3.0000–3.1FFF`) at
+  the first assembly; a user program that enters the monitor crashes
+  until `Q` reloads the ROM ([memory_design.md § Memory Map —
+  m65](../memory_design.md#memory-map--m65-mega65-mode)).
+- Tests: test_symtab.py (c64, the py65 bundle) and test_expr_m65.py
+  (m65) — each layout's first, a middle and the last slot, a full
+  table, the slot past it refused; the heap's bound on both
+  (test_symtab.py `test_a_full_heap_refuses_before_writing`,
+  test_m65_repl.py `test_name_heap_stops_at_its_end`); the m65's
+  ninth slot bit.

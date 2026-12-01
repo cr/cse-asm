@@ -211,8 +211,9 @@ and banking hazards).
       ...        CSE BSS
       ...        Slack below $D000 (under one page; unused, not cleared)
     $D000-$DFFF  I/O (VIC-II, SID, CIA1, CIA2)
-      $D000-$D3E7  the RAM under the I/O: the REPL screen save
-                   (1000 B, `REPL_SCREEN`)
+      $D000-$D3E7  the RAM under the I/O: IOBSS, the REPL screen
+                   save (1000 B, `REPL_SCREEN`); the linker's area
+                   ends at $D3E8, the user's RAM above it
     $E000-$FFFF  Banked data under KERNAL ROM (see § Banked layout)
 
 The ZP lines are the CSE view.  During a user run the whole of
@@ -258,44 +259,46 @@ The ordering rule for batch callers is in
 
 ### Banked layout ($E000–$FFFF)
 
-    $E000-$E5FF  KBSS   symbol table (256 slots × 6 B = 1536 B)
-    $E600-$EEFF  KBSS   symbol name heap (2304 B)
-    $EF00-$EF7E  KBSS   cold-init ZP snapshot (127 B, $01-$7F)
-    $EF7F-$EF8E  KBSS   the editor's prompt (16 B: its text, length, key, find position)
-    $EF8F-$EF92  KBSS   the editor's undo record (4 B: a line and a word)
-    $EF93-$FFF9  KHIGH  KDATA lookup tables, then KCODE cold code (4199 B)
+    $E000-$EF92  KBSS   (KHIGH, the one area to $FFF9:) the cold-init ZP snapshot (127 B, $01-$7F),
+                        the symbol table (six arrays of 256 B: 1536 B),
+                        the name heap (2304 B), the editor's prompt
+                        (16 B: its text, length, key, find position)
+                        and undo record (4 B: a line and a word) — in
+                        the linker's order
+    $EF93-$FFF9  KDATA  lookup tables, then KCODE cold code (4199 B)
     $FFFA-$FFFB  NMI vector shadow → cse_nmi_handler
     $FFFC-$FFFD  RAM under the reset vector → KERNAL_COLD (never fetched)
     $FFFE-$FFFF  IRQ/BRK vector shadow → cse_brk_handler_early
 
-    KBSS 3987 B · KHIGH (KDATA + KCODE) 4199 B · vectors 6 B (one run)
+    KBSS 3987 B · KDATA + KCODE 4199 B · vectors 6 B (one run)
 
 The REPL screen save (1000 B) is not here but under the I/O,
-`$D000–$D3E7` (`REPL_SCREEN`, platform.inc;
+`$D000–$D3E7` (the `IOBSS` segment;
 [§ Memory Map — Runtime](#memory-map--runtime-c64-builds)).
 
 | Region | Defined in | Initialised by |
 |--------|-----------|----------------|
-| Symbol table | `SYM_TABLE` (platform.inc; `sym_table`, symtab.s) | `sym_clear` at cold init and before each assembly |
-| Name heap | `SYM_HEAP`/`SYM_HEAP_END` (platform.inc; used by symtab.s) | `sym_clear` resets the heap pointer; names are written before they are read |
-| REPL screen save | `REPL_SCREEN` (platform.inc; `$D000`, under the I/O; used by editor.s) | `enter_editor` writes it before `leave_editor` reads it, both through `copy_1000` with `$01` = `$34` |
-| Cold-init ZP snapshot | `COLD_ZP` (platform.inc; used by main.s) | `_main` at cold init; read by `cse_exit_to_basic` |
-| Editor prompt | `ED_PROMPT` (platform.inc; used by editor.s) | C=+F / C=+G set its length before anything reads it; cold code alone reads it |
-| Undo record | `UNDO_REC` (platform.inc; used by editor.s) | a cut, paste or move writes it before `ed_undo` lets C=+Z read it; cold code alone reads it |
-| KDATA | the `KDATA` segment (c64_cse.cfg) | the loader copies it from the PRG |
-| KCODE | the `KCODE` segment (c64_cse.cfg) | the loader copies it from the PRG |
+| Symbol table | `sym_hash` … `sym_scope` (symtab.s, KBSS) | `sym_clear` at cold init and before each assembly |
+| Name heap | `sym_heap` (symtab.s, KBSS) | `sym_clear` resets the heap pointer; names are written before they are read |
+| REPL screen save | `REPL_SCREEN` (editor.s, IOBSS, `$D000`) | `enter_editor` writes it before `leave_editor` reads it, both through `copy_1000` with `$01` = `$34` |
+| Cold-init ZP snapshot | `COLD_ZP` (main.s, KBSS) | `_main` at cold init; read by `cse_exit_to_basic` |
+| Editor prompt | `ED_PROMPT` (editor.s, KBSS) | C=+F / C=+G set its length before anything reads it; cold code alone reads it |
+| Undo record | `UNDO_REC` (editor.s, KBSS) | a cut, paste or move writes it before `ed_undo` lets C=+Z read it; cold code alone reads it |
+| KDATA | the `KDATA` segment | the loader copies it from the PRG |
+| KCODE | the `KCODE` segment | the loader copies it from the PRG |
 | Vector shadows | main.s | `setup_interrupts` |
 
-The KBSS blocks are packed from `SYM_HEAP_END` ($EF00) up
-(platform.inc's constants; test_makefile_guards.py checks that the
-KBSS blocks do not overlap).  **KHIGH** is one linker area in `c64_cse.cfg.in` (and
-`c64_trial.cfg`), `start = $EF93`, `size = $1067`, holding KDATA and
-then KCODE: the cold code has whatever room KDATA leaves, and either
-growing into the vectors fails the link (test_makefile_guards.py checks
-KHIGH ends at or below the vectors and starts above the KBSS blocks,
-in `c64_cse.cfg.in`).  The 6510's KDATA is 681 B and the 6502's
-400 B (`make size` lists them), so KCODE has 3 518 / 3 799 B; it holds
-3 052 B, 466 / 747 B free.
+**One area, three segments.**  KBSS, KDATA and KCODE share one linker
+area, `KHIGH`, `$E000` to the vectors (`c64_cse.cfg.in` and
+`c64_trial.cfg`), in that order: each module reserves its own KBSS
+blocks with `.res`, the linker packs them from `$E000`, and KDATA and
+then KCODE follow them.  So the cold code has whatever room KBSS and
+KDATA leave, and any of the three growing into the vectors fails the
+link (test_makefile_guards.py checks the order and the area's end).
+The 6510's KDATA is 681 B and the 6502's 400 B (`make size` lists
+them, and KBSS), so KCODE has 3 518 / 3 799 B; it holds 3 064 B,
+454 / 735 B free.  Nothing in KBSS has a fixed address: code and
+tests take the addresses from the linker (the map).
 
 **Cold code (KCODE).**  Code that runs seldom and calls no KERNAL
 routine — nor anything that does — lives in the RAM under the KERNAL,
@@ -461,8 +464,8 @@ time, the file is a flat image:
     $0801-$080C  BASIC stub "SYS 2061"
     $080D        Loader code (discardable bootstrap)
       ...        BORDER + CODE + RODATA payload
-      ...        KDATA payload (copied to $EF93+ under the KERNAL;
-                   KBSS regions are not in the file)
+      ...        KDATA payload (copied under the KERNAL, after KBSS:
+                   $EF93+ today; KBSS is not in the file)
       ...        KCODE payload (copied right after KDATA)
     end of file
 
@@ -711,10 +714,12 @@ pointers ([platform_layer.md § Far memory](platform_layer.md#far-memory)).
                    under the help window (2.D000), its colour
                    (2.E000), the REPL's colour under the editor
                    (2.F000)
-    3.0000–3.1FFF  the monitor                                  the ROM
+    3.0000–3.00FF  the monitor (its first page; unused by CSE)  the ROM
+    3.0100–3.1FFF  IOBSS: the symbol-name heap, over the        CSE
+                   monitor's code
     3.2000–3.9EFF  CODE, RODATA, KDATA, KCODE, BSS              CSE
-    3.9F00–3.BFFF  symbol table and heap,                       CSE
-                   REPL screen save (sized for 80 × 50)
+    3.9F00–3.BFFF  KBSS: symbol table, REPL screen save         CSE
+                   (sized for 80 × 50)
     3.C000–3.CFFF  reserve (4 K): the help popup's text         CSE
     3.D000–3.DFFF  character set B                              the ROM
     3.E000–3.FFFF  KERNAL                                       the KERNAL
@@ -727,18 +732,32 @@ pointers ([platform_layer.md § Far memory](platform_layer.md#far-memory)).
 offset, `$30000`, so the code window and the data window show bank 3
 contiguously from `$2000` to `$BFFF`: CODE, RODATA, KDATA, KCODE (the
 cold code, glossary) and BSS are one linker area, packed in that order
-across the two halves, bounded below the fixed homes — nothing is
+across the two halves, bounded below KBSS — nothing is
 placed per window
 ([build_system.md § The m65 builds](build_system.md#the-m65-builds)).
-Above it, the C64's under-KERNAL homes at fixed addresses,
-page-aligned as the C64's (symtab.s indexes its table from a page
-boundary):
+Above it, KBSS: the structures that live under the KERNAL on the C64,
+here in the window, each page-aligned (`.align 256`: symtab.s indexes
+its table from a page, screen.s copies the save by pages), in the
+linker's order:
 
     3.2000–3.9EFF  CODE, RODATA, KDATA, KCODE, then BSS (31.75 K; the linker bounds it)
-    3.9F00–3.A6FF  SYM_TABLE: the symbol table (256 × 8 bytes: 32-bit values)
-    3.A700–3.AFFF  SYM_HEAP … SYM_HEAP_END ($B000): the name heap
-    3.B000–3.BF9F  REPL_SCREEN: the REPL screen save (80 × 50 = 4000)
-    3.BFA0–3.BFFF  free
+    3.9F00–3.AE9F  REPL_SCREEN: the REPL screen save (80 × 50 = 4000)
+    3.AF00–3.BEFF  the symbol table (512 × 8 bytes: 32-bit values)
+    3.BF00–3.BFFF  free
+
+**Under the monitor ROM (`3.0100–3.1FFF`): IOBSS.**  The RAM the
+layout gives to the monitor holds CSE's far state: data reached only
+through a far pointer, never by a CPU address — the window maps
+`$2000–$BFFF`, and CPU `$0000–$1FFF` holds bank 0's stack and CSE's
+base page.  Its tenant is the symbol-name heap, 7 936 B
+([symtab.md § Name heap](modules/symtab.md#name-heap)); the area
+starts at `3.0100` so that a heap offset's high byte is never 0.  CSE
+never calls the monitor (its own is the REPL's), and the KERNAL calls
+it only for BASIC 65's `MONITOR`: the first assembly overwrites the
+monitor's code, so a user program that enters it crashes; `Q`
+reloads the ROM (`hyppo_reset`).  M65Emu stops a run that fetches an
+instruction from `3.0000–3.1FFF`
+([testing.md § M65Emu](testing.md#m65emu--the-m65-integration-harness)).
 
 `HIMEM` (`cse_end`) is `PROG_HI + 1` = `$C000`: the first byte past
 the program region, which is what the user's map offers

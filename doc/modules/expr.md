@@ -39,8 +39,8 @@ the lookup and then restored.
 
 `expr_eval` owns its KERNAL banking — callers don't manage it.  It
 brackets the evaluation with `kernal_bank_out` / `kernal_bank_in`
-because `sym_lookup` reads `sym_table` and the name heap
-(`SYM_HEAP`) under the KERNAL ROM (c64; on m65 the helpers are
+because `sym_lookup` reads the symbol table and the name heap
+under the KERNAL ROM (c64, KBSS; on m65 the helpers are
 no-ops).  `sym_lookup` saves and restores the caller's `$01`, so it
 keeps this banking; inside an `asm_assemble` batch (`kernal_out` = 1)
 both helpers are no-ops.  Same wrapper structure as `asm_line`

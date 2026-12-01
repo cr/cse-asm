@@ -229,6 +229,14 @@ unchecked under the user map.  Outside those regions — the MEGA65
 KERNAL, which uses 4510 opcodes — every opcode runs.  `clean=True`
 is the whole space.
 
+**The monitor's region.**  In any mode, an instruction fetched from
+flat `3.0000–3.1FFF` raises `MonitorEntered`: on the m65 build that
+RAM holds CSE's name heap ([memory_design.md § Memory Map —
+m65](memory_design.md#memory-map--m65-mega65-mode)), so a fetch there is a run
+gone wrong — the ROM's monitor entered over CSE's data — never a
+working path.  One compare of the PC's flat address a step, in the
+check clean mode already makes.
+
 It reads and writes through `memory[addr]` (the CPU's 16-bit view)
 and `memory.read_flat()` / `memory.write_flat()` (the 28-bit space),
 and asks `memory.flat_of(addr)` for the flat address a CPU address

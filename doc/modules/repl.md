@@ -1206,8 +1206,9 @@ bank table, in bank order, each range written `b.aaaa-bbbb`:
     ; work 0.2000-bfff 40960b free       the program region, workstart-workend
     ; ext  1.2000-f6ff 55040b free       above the DOS buffers
     ; src  2.XXXX-XXXX Nl NNb            the source text (only when loaded)
+    ; cse  3.0100-1fff names             the symbol names (IOBSS, over the ROM's monitor)
     ; cse  3.2000-7fff code              CODE + RODATA
-    ; cse  3.8000-bfff data              KDATA, BSS and the homes
+    ; cse  3.8000-bfff data              KDATA, BSS and KBSS
     ; ext  4.0000-ffff 65536b free       not in 80 x 50 (its screen)
     ; ext  5.0000-ffff 65536b free
 

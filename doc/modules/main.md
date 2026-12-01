@@ -389,7 +389,7 @@ BSS ([zp.md](zp.md)).  The F-key sets it, the feed advances it and
 clears it at the chain's 0; `refresh_body`, `log_open` (an error row)
 and `query_user` (a "no") clear it.
 
-`COLD_ZP` (`$EF00`, 127 B under the KERNAL) holds the `$01–$7F`
+`COLD_ZP` (127 B of KBSS, under the KERNAL; main.s reserves it) holds the `$01–$7F`
 snapshot taken at cold init for `cse_exit_to_basic`.
 
 The cross-module flags main.s reads and writes (`state`,

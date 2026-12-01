@@ -134,7 +134,7 @@ lacks is absent there, so a stray use fails to assemble.
 | `IU_TRANSIT` (`in_userland`'s transition value, `$40`) | both | both ([userland_contract.md § 1](userland_contract.md#1-mode-model)) |
 | `SEG_BORDER` (the border code's segment) | `BORDER`, the runtime's first segment, below `$A000` ([build_system.md § Main build pipeline](build_system.md#main-build-pipeline)) | `CODE` |
 | `FRAME_DEPTH` | 3 | 5 ([§ Interrupt frame](#interrupt-frame)) |
-| Homes — the names (`HIMEM`, `WORKSTART`, `BASIC_START`, `SYM_TABLE`, `SYM_HEAP`, `SYM_HEAP_END`, `REPL_SCREEN`, `COLD_ZP`, `ED_PROMPT` and `UNDO_REC` (c64; m65 editor.s's BSS), `CSE_BP`, `STUB_BASE`, `BUF_FLOOR`, `BUF_END`, `PROG_LO`, `PROG_HI`; m65 also `THEME_HANDOFF` (`$1EF0`), `QUIT_HANDOFF` (`$1EFD`), `HELP_COLOUR` (`$E000`), `REPL_COLOUR` (`$F000`), `KMAP_REC` (`$011C`)) | values: [memory_design.md § Memory Map — Runtime](memory_design.md#memory-map--runtime-c64-builds) and § Banked layout | values: [memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode) |
+| Homes — the names (`HIMEM`, `WORKSTART`, `BASIC_START`, `CSE_BP`, `STUB_BASE`, `BUF_FLOOR`, `BUF_END`, `PROG_LO`, `PROG_HI`; m65 also `THEME_HANDOFF` (`$1EF0`), `QUIT_HANDOFF` (`$1EFD`), `HELP_COLOUR` (`$E000`), `REPL_COLOUR` (`$F000`), `KMAP_REC` (`$011C`)); the symbol table, the name heap, the REPL screen save, `COLD_ZP`, `ED_PROMPT` and `UNDO_REC` are not constants but KBSS / IOBSS reservations in their modules ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)) | values: [memory_design.md § Memory Map — Runtime](memory_design.md#memory-map--runtime-c64-builds) and § Banked layout | values: [memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode) |
 | `ROM_BASE_HI` (the debugger does not step into ROM) | `$E0` | `$C0` (the interface ROM at `$C000` in the user map) |
 | The workspace's upper bound (`b`, the step gate, the assembler's emit gate: `WORKSTART` ≤ address < the bound) | `buf_base`: the source text's base, dynamic ([gap_buffer.md](modules/gap_buffer.md)) | `HIMEM` (`$C000`): fixed and page-aligned, so a high-byte compare; the source text is not in bank 0 |
 | User ZP | [§ Base page](#base-page) | [§ Base page](#base-page) |
@@ -442,7 +442,9 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
   `FAR_BANK_SCREEN` (the mode's bank, [§ Display](#display)), a source
   pointer `BANK_SRC`, the screen save's `BANK_CSE`; disk.s's:
   `disk_ptr` (`DIR_BANK` for the directory walk), `_io_tmp`
-  (`FAR_USER` in `disk_save_prg`, `FAR_BANK_SCREEN` in `@putc_inv`).
+  (`FAR_USER` in `disk_save_prg`, `FAR_BANK_SCREEN` in `@putc_inv`);
+  symtab.s's: `_st_nptr` (`BANK_CSE`: the name heap, IOBSS under the
+  monitor ROM, [symtab.md § Name heap](modules/symtab.md#name-heap)).
   Before its set site a far pointer's bank is 0 (`BANK_USER`): the
   loader clears CSE's base page.  A pointer that only ever reaches
   bank 0 below `$C000` has no set site at all: its bank is the
