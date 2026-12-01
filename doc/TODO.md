@@ -3447,7 +3447,9 @@ thinking and the milestone's Step 1 rewrites the section.
 
 From VICE's `kernal-318020-05.bin` (`$C000–$FFFF`), read 2026-12-01 by
 disassembly.  **C0 records each on `x128`** before a contract rests on
-it.
+it — done 2026-12-01 for all but `GETCFG`'s table and `DISPLY`
+([§ C0 — the record](#c0--the-record-2026-12-01)); every recorded
+reading held, `SCRORG`'s with X the window's width − 1.
 
 | Fact | Reading |
 |---|---|
@@ -3960,6 +3962,103 @@ a device model does not explain").
    `pytest tests/c128`.*
 2. Step 2's four revisions of the plan.
 3. Rulings 3–5 are taken at C0's close, from its recordings.
+
+### C0 — the record (2026-12-01)
+
+**Landed** on `c128` (cut from `dev` at a739bfd): `tests/x128.py`, the
+x128 driver; eight recorders `dev/capture_c128_*.py` and their golden
+files; C128Emu (`tests/c128emu/`: `C128Memory`, the devices, the
+harness with its boot and `ConfigTear`, the probe cases); the c128
+path `tests/c128/` (115 tests), the parity suite's third key, Tier X's
+`test_c128_boot.py`; the CI step for the c128 path.  No `src/` or
+Makefile change: the three release PRGs are untouched (20 083 /
+19 816 / 29 485 B, budgets 79 / 78 / 116).
+
+**Measured against the cost line.**  0 B in every build (line: 0 B).
+The c128 path 1.1 s, 2.2 s with its one cold boot (line: ≤ 15 s); the
+main suite 1 603 in 58.4 s (+5 parity cases, +0.05 s; line: +< 0.1 s);
+Tier X 44 in 20.8 s (+1.9 s; line: ≤ 8 s).  Python: harness 925
+lines, driver 478, recorders 820, tests 560 — the harness, driver and
+recorders 2 223 against 1 300–1 600 (+39 % over the top of the line,
+inside the 50 % bound): the recorders carry their probes, and the
+driver absorbed x128's quirks (below).  C128Emu boots the real ROMs
+from the Z80's hand-over to `READY.` in 480 k steps, 1.1 s.
+
+**Gate.**  Every recording replayed green; C128Emu boots to `READY.`,
+and a typed three-line program leaves the same screen on C128Emu and
+on `x128`; no change to `src/`.  Each golden file re-records
+byte-identically (checked twice).
+
+**Against the plan — changed in Step 4** (each in the corpus now):
+1. **`ConfigTear` compares the next instruction's bytes**, not their
+   physical home: the first boot's mirror crosses `$FF00` inside RAM
+   1's copy of `$FF05–$FF44` into the ROM's same bytes — by design, and
+   a physical-byte guard would stop it.  A copy at the same address
+   passes; anything else stops.  The irq replays run with it on.
+2. **x128 runs in console mode** (`-console`, the operator's request
+   of 2026-12-01): the GTK window took the focus at every start, even
+   `-minimized` (an `LSUIElement` bundle started with `open -g -j`
+   still activated), and the operator's keystrokes reached the
+   emulator; a keymap of no keys besides.  Also: no drive on unit 8
+   (x128's default 1571 answers the boot's disk attempt and writes the
+   file tables C128Emu's empty bus does not); RAM powered on without
+   VICE's random bit flips; a run ends only at its checkpoint's hit
+   (x128 stops and resumes by itself now and then).
+3. **The model gained** CIA1's serial-data flag (the boot's fast-serial
+   send waits for it, `$E5BC`), `$D018`'s unused bit, and a VDC that is
+   always ready where x128 shows it busy (the editor waits it out).
+4. **The run premise's write-probe reads x128's power-on pattern**
+   instead of writing markers: pages 2–3 hold code (the KERNAL's at
+   `$02A2`, BASIC's at `$0380`) whose `$00` bytes a marker breaks — the
+   first attempt ran BASIC into them.  C128Emu counts its own writes;
+   the replay holds that it misses none x128 shows.  The book's map was
+   not consulted.
+
+**Facts recorded** (the table *Facts read from the ROM* above, and the
+plan's readings): the interrupt entries and exit as read — the frame
+`$FF00`, Y, X, A, P, PCL, PCH, `$FF00` = `$00` in the handler, the
+configuration and SP restored, from bank 15 and **through the mirrored
+page from `$7E` for IRQ, BRK and NMI alike** (the first boot's design
+works on x128); the default vectors (`IIRQ $FA65`, `IBRK $B003`,
+`INMI $FA40`, `IBSOUT $EF79`, `IGETIN $EEEB`); `$0A04` = `$C1` at
+`READY.` and at the `SYS` (BASIC's interrupt part is called);
+`SETBNK $FF68` (`$C6` / `$C7`); `SCRORG` = A the display's last
+column, X the window's width − 1, Y its rows − 1; the editor's cells
+`$EB` `$EC` `$D7` `$E4–$E7`; the keyboard buffer `$034A`, count `$D0`;
+**every KERNAL entry tried works from `$0A` and returns with `$0A`**
+(`c128_kcall.json`); **`INDFET` / `INDSTA` return in the caller's
+configuration** from `$00` and `$0A`; **`JSRFAR` returns in bank 15
+even from `$0A`**; a function key's code put in the buffer is not
+expanded by `GETIN` (the scan expands); the VDC's glyph `$81` is
+glyph `$01` inverted (a set bit 7 shows reversed in 80 columns); the
+MMU as `c128_mem.json` holds it (the page pointers' high byte waits
+for the low; the swap only in the pointer's own bank; the empty
+sockets read `$00`).  Not recordable through the monitor: TAB, HELP,
+ESC, the keypad, the 40 / 80 key, CAPS LOCK (they stay **(record)**,
+by hand); not recorded: the raster as the frame interrupt's source,
+`GETCFG`'s table, `DISPLY`.
+
+**For the operator — the rulings C0's facts inform** (*Open rulings*
+3–5; none is taken here):
+- **3, the run premise:** `RUN` leaves `$FF00` = `$00` (bank 15), SP
+  `$F6`, `$D030` = `$FC`, the port `$2F` / `$73` at the `SYS`
+  (`c128_premise.json`).
+- **4, the stubs' home:** unwritten in pages 2–3 from power-on through
+  the `SYS`: one run of 158 B, `$0204–$02A1` — BASIC's input buffer,
+  written whenever BASIC reads a line (here only `RUN`'s four bytes) —,
+  and the rest in runs of ≤ 12 B (`$03E4–$03EF`; the KERNAL's three
+  file tables past their first entry, `$0363–$036B`, `$036D–$0375`,
+  `$0377–$037F`, which an open file writes; …).  No ~100 B hole BASIC
+  and the KERNAL leave alone: the facts point to the twin page.
+- **5, `far_lda`:** `INDFET` returns to the caller's configuration
+  (from `$00` and `$0A`), so it is usable from a configuration that
+  maps the KERNAL; its cost (~100 cycles a byte, the plan's reading)
+  is not measured.
+
+**Deferred** (each with its evidence above): the keys by hand on
+`x128` (Tier M) before C4; the VDC's busy timing, if a CSE path ever
+skips the KERNAL's wait (C6); `install_prg()` with the loader (C2);
+the disk on C128Emu (C5).
 
 ### Open rulings (the operator's)
 
@@ -5318,6 +5417,11 @@ shape; *project-specific* items belong to CSE alone.
   (v1.2's M1, 2026-12-01; [CDD Log](cdd_log.md)): testing.md § What
   earns a test, C4 (brittle) — slices by a length derived from the
   expectation.  Evidence: two `i`-map tests broke on one added row.
+- [ ] **C17 — a tool started by automation takes neither the user's
+  focus nor their input** (C0, 2026-12-01; [CDD Log](cdd_log.md)):
+  checked once per tool with `lsappinfo front` before and during a
+  run; testing.md § Tier X.  Evidence: `x128`'s GTK window, even
+  minimized, took the focus and the operator's keystrokes.
 
 ### Tier C — project-specific
 
@@ -5350,6 +5454,12 @@ shape; *project-specific* items belong to CSE alone.
   that owned repl.s; `info_line` and `free_line` live in log.s, which
   no round owned.  The cdd-code-review skill's brief template gains
   the step.
+- [ ] **C16 — a recorder asserts the state it records from** (the C128
+  port's C0, 2026-12-01; [CDD Log](cdd_log.md)): stopped at its
+  checkpoint, and the reference deterministic — recorded twice and
+  compared — before a golden file is committed; testing.md's
+  *Validation* paragraphs.  Evidence: an IRQ storm and `x128`'s
+  self-stops recorded as interrupt frames.
 - [ ] **C14 — Step 2's handoff audit greps `tests/` and `dev/` for
   every symbol whose definition moves, by name as well as by value**
   (v1.2's M1, 2026-12-01; [CDD Log](cdd_log.md)): README § The CDD

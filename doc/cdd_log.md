@@ -34,6 +34,68 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C0 — facts and harnesses (2026-12-01)
+
+*The first milestone of the C128 port (the operator's detour from
+v1.2): `x128` as a reference, eight recordings, C128Emu booting the
+real ROMs.  Record: [TODO § C128 — the port › C0 — the record](TODO.md#c0--the-record-2026-12-01).*
+
+### What worked
+
+- **Recording before modelling.**  `C128Memory` was written from
+  `c128_mem.json`, not from the book, and replayed all 46 states at
+  the first green run after one setup fix; the page pointers' swap
+  (only in the pointer's own bank) and the latched high byte are
+  facts no reading had.
+- **One probe format for both machines.**  A case — code, setup,
+  registers, reads — runs on `x128` and on a copy of the booted
+  C128Emu alike; five of the eight golden files are such cases, and
+  each replay test is a dozen lines.
+- **Booting the real ROMs paid at once.**  The boot stopped twice
+  (CIA1's serial flag; the VDC's busy bit), each time at a loop the
+  disassembly explained in a minute, and then matched `x128` hash for
+  hash.
+
+### What didn't
+
+- **An emulator's GUI is not an implementation detail.**  `x128`'s
+  window took the operator's focus at every start and their
+  keystrokes reached the emulator — corrupting recordings (a stray `N`,
+  a row of `A`) before anyone saw why.  The driver's first question
+  should have been "does it touch the user's screen", answered with
+  `lsappinfo front`, not only "does it run".
+- **Three driver bugs each looked like a machine fact.**  An IRQ storm
+  (the probe's handler did not acknowledge the raster), a stale stop
+  event, and `x128`'s self-stops all produced plausible frames and
+  registers; only a check that the run stopped *at its checkpoint*
+  exposed them.  A recorder must assert where it stopped before it
+  records.
+- **A write-probe that writes broke what it probed.**  Marking zero
+  cells of pages 2–3 rewrote code bytes there; reading the emulator's
+  power-on pattern answers the same question without writing.
+
+### Suggested amendments
+
+- **C16. A recorder asserts the state it records from** (stopped at
+  its checkpoint, the reference's run deterministic — record twice and
+  compare) before a golden file is committed.  Home: testing.md
+  § M65Emu / § C128Emu, *Validation*.  Motivating evidence: the IRQ
+  storm and the self-stops, recorded as frames.  **Tier C.**
+- **C17. A tool started by automation must not take the user's focus
+  or input** — checked once per tool (`lsappinfo front` before and
+  during a run).  Home: testing.md § Tier X.  Motivating evidence:
+  `x128`'s window.  **Tier B.**
+
+### Closing summary
+
+C0 turned the plan's readings into recordings and built the harness
+every later gate runs on: C128Emu boots the real C128 ROMs in 1.1 s
+and agrees with `x128` on 115 replayed facts, among them that the
+planned interrupt mirror works for IRQ, BRK and NMI from `$7E`, that
+every KERNAL entry tried works from `$0A`, and that `JSRFAR` comes
+back in bank 15.  C1 starts from unchanged PRGs, a main suite at 58 s
+of 60, and three rulings (3–5) with their facts on the table.
+
 ## v1.2 M1 — symbols (2026-12-01)
 
 *The second milestone of v1.2: the symbol table's capacity (A8), its
