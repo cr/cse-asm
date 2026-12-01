@@ -578,39 +578,50 @@ def _broken_program(cse_m65_prg, m65_snapshot):
 
 
 def _transition_steps(emu):
-    """The steps from restore_userland_state to the program's first
-    instruction, and the first of them that runs with in_userland set
-    (PLAT_TO_USER's first instruction)."""
+    """The reference trace from restore_userland_state to the program's
+    first instruction: its step count, the first step that runs with
+    in_userland set (inside PLAT_TO_USER's hold), and the steps the
+    hold covers (an NMI there waits for stub_user's EOM).  Step k is
+    the state after k steps, where schedule_nmi(k) fires."""
     flag, target = emu.cell("in_userland"), word(emu, "brk_pc")
     emu.pc = emu.sym("restore_userland_state")
-    first, k = None, 0
-    while not (emu.pc == target and (emu.cpu.mapl, emu.cpu.maph) != CSE_MAP):
+    first, held = None, set()
+    for k in range(2000):
+        if emu.pc == target and (emu.cpu.mapl, emu.cpu.maph) != CSE_MAP:
+            return first, k, held
         if first is None and emu.memory[flag] & 0x80:
             first = k
+        if emu.cpu.map_latch:
+            held.add(k)
         emu.cpu.step()
-        k += 1
-    return first, k
+    raise AssertionError(f"the resume not in the program by step 2000: {emu.cpu}")
 
 
 def test_an_nmi_anywhere_in_the_transition_is_resumable(cse_m65_prg, m65_snapshot):
     """Principle 7: an NMI at each instruction of the kernel -> user
     transition, from PLAT_TO_USER to stub_user's RTI, breaks; `c` then
     runs the program on as if nothing happened (platform_layer.md
-    § User transitions)."""
+    § User transitions).  RUN/STOP+RESTORE: every step of the reference
+    trace's stretch breaks, none is ignored."""
     broken = _broken_program(cse_m65_prg, m65_snapshot)
-    first, last = _transition_steps(copy.deepcopy(broken))
+    first, last, _ = _transition_steps(copy.deepcopy(broken))
     assert first is not None and last - first > 20
+    took = set()
     for k in range(first, last + 1):
         emu = copy.deepcopy(broken)
         m = emu.memory
+        emu.press_stop()
         emu.schedule_nmi(k)
         emu.run_until(emu.sym("hygiene_after_userland"),
                       start_at=emu.sym("restore_userland_state"), max_cycles=300_000)
+        emu.release_stop()
         if m[emu.cell("dbg_reason")] == DBG_NMI:
+            took.add(k)
             resume(emu)                            # `c` after the NMI break
         assert m[emu.cell("dbg_reason")] == DBG_RTS, f"NMI at step {k}"
         got = [m.read_flat(0x1700 + i) for i in range(4)]
         assert got == [0xFF, 0x34, 0x00, 0xC7], f"NMI at step {k}: {got}"
+    assert sorted(set(range(first, last + 1)) - took) == [], "steps that did not break"
 
 
 def test_an_nmi_in_the_resumes_first_steps_is_ignored(cse_m65_prg, m65_snapshot):
@@ -619,13 +630,19 @@ def test_an_nmi_in_the_resumes_first_steps_is_ignored(cse_m65_prg, m65_snapshot)
     an NMI there is ignored as RESTORE alone is, and the run goes on.
     The escape (the Maintenance pass, 2026-11-29): in_userland was 0
     there on m65, the NMI took cse_refresh with the breakpoints patched,
-    and `b -N` then lost the program's byte.  Strided: every 7th step,
-    the first three and the last three."""
+    and `b -N` then lost the program's byte.  Where it breaks: an NMI in
+    PLAT_TO_USER's hold (the reference trace's held steps before
+    in_userland's $80) waits for the EOM and breaks in userland; every
+    earlier one is ignored.  Strided: every 7th step, the first three
+    and the last three."""
     broken = _broken_program(cse_m65_prg, m65_snapshot)
-    first, _ = _transition_steps(copy.deepcopy(broken))
+    first, _, held = _transition_steps(copy.deepcopy(broken))
     flag = _steps_to_the_flag(copy.deepcopy(broken))
     assert first is not None and first - flag > 10
     steps = sorted(set(range(flag, first, 7)) | {flag, flag + 1, first - 2, first - 1})
+    want = {k for k in steps if k in held}
+    assert want and want < set(steps)              # both kinds sampled
+    took = set()
     for k in steps:
         emu = copy.deepcopy(broken)
         m = emu.memory
@@ -640,10 +657,12 @@ def test_an_nmi_in_the_resumes_first_steps_is_ignored(cse_m65_prg, m65_snapshot)
         assert not seen, f"NMI at step {k}: the kernel path, the breakpoints patched"
         emu.release_stop()
         if m[emu.cell("dbg_reason")] == DBG_NMI:   # held off to the program's first
-            resume(emu)                            #   instruction: a break, then `c`
+            took.add(k)                            #   instruction: a break, then `c`
+            resume(emu)
         assert m[emu.cell("dbg_reason")] == DBG_RTS, f"NMI at step {k}"
         got = [m.read_flat(0x1700 + i) for i in range(4)]
         assert got == [0xFF, 0x34, 0x00, 0xC7], f"NMI at step {k}: {got}"
+    assert took == want, f"broke at {sorted(took)}, the hold is {sorted(want)}"
 
 
 def _entry_steps(emu):
@@ -651,20 +670,24 @@ def _entry_steps(emu):
     in_userland, less the stub's capture before its first MAP (the
     documented limit, userland_contract.md § 5.4): the KERNAL's entry,
     the held stretch and the transition's tail.  Strided every 9th plus
-    the hold's first and last 20 and the tail's last 12."""
+    the hold's first and last 20 and the tail's last 12.  Also the
+    hold's first step: the steps before it are the KERNAL's entry."""
     c = copy.deepcopy(emu)
     end, stub = c.sym("handler_finalize") + 8, c.sym("stub_nmi")   # to the flag's clear (its `sta`)
-    k, held, steps = 0, [], []
-    while c.pc != end:
+    held, steps = [], []
+    for k in range(5000):
+        if c.pc == end:
+            break
         in_stub = stub <= c.pc < 0x2000
         if not (in_stub and not c.cpu.map_latch):
             steps.append(k + 1)
         if c.cpu.map_latch:
             held.append(k + 1)
         c.cpu.step()
-        k += 1
+    else:
+        raise AssertionError(f"handler_finalize not reached by step 5000: {c.cpu}")
     pick = set(steps[::9]) | set(held[:20]) | set(held[-20:]) | set(steps[-12:])
-    return sorted(pick)
+    return sorted(pick), held[0]
 
 
 def test_an_nmi_anywhere_in_the_break_entry_is_resumable(cse_m65_prg, m65_snapshot):
@@ -673,7 +696,9 @@ def test_an_nmi_anywhere_in_the_break_entry_is_resumable(cse_m65_prg, m65_snapsh
     nested break, resumed into the program's BRK), held to the EOM and
     then ignored (the transition's $40), or ignored in the tail; after
     `c` the program finds its port, map and $D030 intact and runs to its
-    end.  The stub's capture before its MAP is the documented limit."""
+    end.  The stub's capture before its MAP is the documented limit.
+    Where it breaks: exactly the steps before the reference trace's
+    hold (the KERNAL's entry) nest a break."""
     base = _installed(cse_m65_prg, m65_snapshot)
     ready(base)
     base.memory.write_flat(0x44000, 0xC7)
@@ -681,10 +706,14 @@ def test_an_nmi_anywhere_in_the_break_entry_is_resumable(cse_m65_prg, m65_snapsh
     base.write_word(base.cell("brk_pc"), CODE)
     base.pc, base.a = base.sym("run_user"), MODE_JUMP
     end = CODE + len(program(**BANKINGS["all three"]))
-    while not (CODE <= base.pc < end and base.memory.read_flat(base.pc) == 0x00):
-        base.cpu.step()                                 # at the program's BRK
+    step_until(base, lambda e: CODE <= e.pc < end and e.memory.read_flat(e.pc) == 0x00,
+               20_000, "the program's BRK")
     brk = base.pc
-    for k in _entry_steps(base):
+    steps, hold = _entry_steps(base)
+    want = {k for k in steps if k < hold}
+    assert want and want < set(steps)              # both kinds sampled
+    took = set()
+    for k in steps:
         emu = copy.deepcopy(base)
         m = emu.memory
         emu.press_stop()
@@ -692,6 +721,7 @@ def test_an_nmi_anywhere_in_the_break_entry_is_resumable(cse_m65_prg, m65_snapsh
         try:
             emu.run_until(emu.sym("main_loop_top"), max_cycles=8_000)   # the break complete
             if m[emu.cell("dbg_reason")] == DBG_NMI:    # nested in the KERNAL's entry
+                took.add(k)
                 emu.release_stop()
                 emu.cpu.sp = 0x100 | m[emu.cell("reg_sp")]
                 run_user(emu, word(emu, "brk_pc"), start="restore_userland_state",
@@ -706,6 +736,7 @@ def test_an_nmi_anywhere_in_the_break_entry_is_resumable(cse_m65_prg, m65_snapsh
         assert m[emu.cell("dbg_reason")] == DBG_RTS, f"NMI at step {k}: {emu.cpu}"
         got = [m.read_flat(0x1700 + i) for i in range(4)]
         assert got == [0xFF, 0x34, 0x00, 0xC7], f"NMI at step {k}: {got}"
+    assert took == want, f"nested at {sorted(took)}, the KERNAL's entry is {sorted(want)}"
 
 
 def test_a_programs_nmi_handler_is_not_reached_during_a_break(emu):
@@ -868,11 +899,9 @@ def _steps_to_the_flag(emu):
     flag (an NMI from there on is ignored, then held, then taken in
     userland: userland_contract.md § 1)."""
     emu.pc = emu.sym("restore_userland_state")
-    flag, k = emu.cell("in_userland"), 0
-    while emu.memory[flag] != 0x40:                  # IU_TRANSIT
-        emu.cpu.step()
-        k += 1
-    return k
+    flag = emu.cell("in_userland")
+    return step_until(emu, lambda e: e.memory[flag] == 0x40,     # IU_TRANSIT
+                      1000, "the resume's transition flag")
 
 
 def test_the_kernel_keeps_the_cse_map_record_through_an_nmi(cse_m65_prg, m65_snapshot):
