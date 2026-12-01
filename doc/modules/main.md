@@ -75,11 +75,13 @@ differences of § Layer 1.
 **On c128:** jumped to under `$7E` after the loader's install
 ([loader.md](loader.md)); SP = `STACK_TOP`, interrupts off.  The
 sequence with the c128's steps: the cold-ZP snapshot and the zeroing
-of `$02–$7F` as on the c64 (BASIC 7's page 0), `$0A04` bit 0 saved and
-cleared (BASIC's interrupt part off while CSE runs), the ten function
-keys' definitions emptied (`PFKEY`), 40 columns forced (`SWAPPER` when
-`$D7` bit 7 shows the VDC), `setup_interrupts`, `io_geometry` from
-`SCRORG`, `reset_screen` through `BSOUT`, the splash, `main_loop_top`.
+of `$02–$7F` as on the c64 (BASIC 7's page 0), the ten function keys'
+definitions emptied (`PFKEY`, length 0), 40 columns forced (`SWAPPER`
+when `$D7` bit 7 shows the VDC), `setup_interrupts`, `io_geometry`
+from `SCRORG`, `reset_screen` through `BSOUT`, the splash,
+`main_loop_top`; no workspace fill (the program region is bank 0's,
+apart from CSE: `PLATFORM_APART`).  BASIC's interrupt part (`$0A04`
+bit 0) is already off: the loader, which sees bank 0, cleared it.
 
 ### setup_interrupts
 **In:** none
@@ -124,10 +126,11 @@ puts in place of the program's
 **On c128:** **Out:** `$0316/$0317` → the common-RAM BRK stub,
 `$0318/$0319` → the NMI stub ([memory_design.md § Common RAM (c128)](../memory_design.md#common-ram-c128)),
 each `lda #$7E` · `sta $FF00` · `jmp` `cse_brk_handler` /
-`cse_nmi_handler`; `$0314` untouched — the KERNAL's IRQ handler runs
-through the mirrored interrupt page, which the loader installed
+`cse_nmi_handler` — main.s's `COMMON` segment, with the exit stub;
+`$0314` untouched — the KERNAL's IRQ handler runs through the mirrored
+interrupt page, which the loader installed
 ([platform_layer.md § Vectors](../platform_layer.md#vectors)).
-**Clobbers:** A.
+**Clobbers:** A, X (one loop over a two-word table).
 
 ### cse_brk_handler
 On c64 in the `BORDER` segment with `cse_nmi_handler`, `take_break`'s
@@ -844,18 +847,20 @@ BASIC 65's READY prompt.  A reset boots the disk in drive 8 again;
 the D81's boot stub finds the marker (bank 0 survives the reset),
 clears it and ends, so a quit from the D81 stays in BASIC 65 instead
 of starting CSE again ([build_system.md § The m65 builds](../build_system.md#the-m65-builds),
-*Distribution*).
-
-**On c128:** `cse_exit_to_basic`: `sei`; `$0A04` bit 0 put back; the
-cold-ZP snapshot restored to `$02–$7F`; the screen cleared through
-`BSOUT`; then the common-RAM exit stub, `lda #$00` · `sta $FF00` ·
-`jmp ($0A00)` — bank 15 and BASIC 7's warm start **(record)**, whose
-`cli` ends the `sei`.  The KERNAL's vectors `$0316` / `$0318` are put
-back from the KERNAL's own table first (`RESTOR`, through `KCALL`).  The loader clears the marker at every start
+*Distribution*).  The loader clears the marker at every start
 ([loader.md § Design](loader.md#design)), so one left by a CSE started
 some other way does not stop a later boot.  Nothing is restored by hand — no vectors,
 no ZP, no CPU port.  What a user may expect afterwards is
 [userland_contract.md § 3](../userland_contract.md#3-memory-regions)'s.
+
+**On c128:** `cse_exit_to_basic`: `sei`; the KERNAL's vectors
+`$0316` / `$0318` put back from its own table (`RESTOR`, through
+`KCALL`, before the ZP: an NMI finds the KERNAL's); the screen cleared
+through `BSOUT` (`$93`); the cold-ZP snapshot restored to `$01–$7F`;
+then the common-RAM exit stub, `lda #$00` · `sta $FF00` · `lda #` the
+byte of `$0A04` the loader found · `sta $0A04` · `jmp ($0A00)` — bank
+15, BASIC's interrupt part as it was, BASIC 7's warm start, whose
+`cli` ends the `sei` (`test_c128_repl.py`: `READY.`).
 
 ### Keyboard
 

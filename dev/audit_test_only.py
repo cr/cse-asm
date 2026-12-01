@@ -25,9 +25,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # name or prefix → why it stays exported with no product reference
 EXEMPT = {
-    "kc_": "the m65 KERNAL-call thunks: KCALL / KJMP build the name "
+    "kc_": "the KERNAL-call thunks (m65, c128): KCALL / KJMP build the name "
            "with .ident (platform.inc); test_platform_audit fails on an "
            "unused one",
+    "scr_lda_": "the c128 cell routines' entries: SCR_LDA / SCR_STA build "
+                "the name with .ident (platform.inc); tests/c128 fails on "
+                "an unused one",
+    "scr_sta_": "the same, SCR_STA's",
     "stub_nmi_target": "a slot of the stub's three-entry target table, "
                        "written through stub_brk_target,x (main.s); the "
                        "tests name the slot",

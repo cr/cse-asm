@@ -28,11 +28,16 @@ table: the geometry is the m65's run-time cells; a cell is
 `SCR_LDA` / `SCR_STA` through the common-RAM routines (the VIC's
 screen at `0.0400`); the clear, the scroll, the erase, the character
 set and the editor's modes are the KERNAL editor's, through `BSOUT`
-and its `ESC` functions (`reset_screen`: the colour code and `$93`;
-`scroll_up`: `ESC V`; `kernal_screen_reset`: the m65's body); one
-colour, as on c64 — the colour RAM is filled by the clear.
-`vic_reset` sets the border and the background only: the rest of the
-VIC is the editor's, kept from its shadows by its interrupt.
+and its `ESC` functions (`reset_screen`: `restore_colors`, then `$93`;
+`scroll_up`: `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
+the m65's body, its `ESC O` through `io_esc`); one colour, as on c64 —
+`restore_colors` is the c64's (border, background, the colour RAM
+filled: I/O, which CSE's `$7E` shows) with the text colour sent as a
+colour code through `BSOUT` (`pet_colour`, the m65's table) instead of
+`CHRCOLOR`.  `vic_reset` sets the border and the background, then
+falls into `set_charset` (`$0E`, `$0B` through `BSOUT`): the rest of
+the VIC is the editor's, kept from its shadows by its interrupt.
+`screen_mode_set` is the ESC modes' (m65; `PLATFORM_ESC_MODES`).
 *(planned, C6)* The VDC's body for 80 columns.
 
 ### theme_init

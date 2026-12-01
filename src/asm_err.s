@@ -64,7 +64,7 @@ asm_err_code:   .res 1          ; 0=syntax, 1=expr, 2=cpu (see header)
 asm_pass:       .res 1          ; 0 = pass 0, 1 = pass 1
 
 ; ── CODE ─────────────────────────────────────────────────────
-.segment "CODE"
+SEG_XCODE
 
 ; ── asm_*_error entry points ─────────────────────────────────
 ; Jumped to (not called) on any assembler error.  Loads the

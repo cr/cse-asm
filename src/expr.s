@@ -116,7 +116,7 @@ EX_STK_SIZE  = 3 * (EXPR_MAX_DEPTH + 1) * EX_ENTRY
 _ex_stk:     .res EX_STK_SIZE
 .endif
 
-        .segment "CODE"
+        SEG_XCODE
 
 ; ── Macros ─────────────────────────────────────────────────
 .macro PEEK_CHAR
@@ -636,7 +636,7 @@ _ex_op_hi:
         .byte >(_ex_and-1), >(_ex_or-1), >(_ex_xor-1)
         .byte >(_ex_ops::add-1), >(_ex_ops::sub-1), >(_ex_ops::mul-1)
         .byte >(_ex_ops::div-1), >(_ex_ops::shl-1), >(_ex_ops::shr-1)
-.segment "CODE"
+SEG_XCODE
 
 ; _ex_lit_done — a literal's end: no digit is exp val; else its class
 _ex_lit_done:

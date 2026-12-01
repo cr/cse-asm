@@ -48,23 +48,34 @@ has just entered here, `$1C0D`, in bank 15 (`$FF00` = `$00`,
 `c128_premise.json`).
 **Out:** does not return.  The RAM installation is in place —
 [memory_design.md § Memory Map — c128](../memory_design.md#memory-map--c128-c128-mode):
-each segment the link places in bank 1 copied there from its load
-position in bank 0 by the **copier**, a routine the loader first puts
-in common RAM (`$FF00` the read configuration, a byte, the write
-configuration, a byte: `$3F` / `$7F` for the image); the ROM's
-interrupt page (`$FF05–$FF44`, `$FFFA–$FFFF`) copied by the same
-routine from bank 15 (`$00`) to the same addresses of RAM 1; BSS and
-KBSS cleared; CSE's common-RAM routines installed in BASIC's input
-buffer ([memory_design.md § Common RAM (c128)](../memory_design.md#common-ram-c128));
-SP at `STACK_TOP`, interrupts off; control in `_main` under `$7E`,
-entered through a common-RAM jump.
+each segment the link places in bank 1 — CODE + RODATA, KDATA +
+KCODE, XCODE — copied there from its load position in bank 0 by the
+**copier**, a 27-byte routine the loader first puts in page 1 (`$0100`,
+the stack's page, which every configuration shows): it reads under
+the loader's configuration (`$3F`, RAM 0 everywhere — BASIC's ROM
+hides the image in bank 15), writes under `$7F` (RAM 1; common RAM
+below `$0400`) and puts the read configuration back, a byte at a time,
+X pages from a biased pointer pair (exact byte counts, link-time
+constants); CSE's common-RAM routines (`COMMON`) installed in BASIC's
+input buffer by the same copier
+([memory_design.md § Common RAM (c128)](../memory_design.md#common-ram-c128));
+`$0A04` read, kept in the exit stub's operand (`c_exit_irq`, main.s)
+and its bit 0 cleared — BASIC's interrupt part off while CSE runs; the
+ROM's page above the MMU (`$FF05–$FFFF`: the interrupt page, the jump
+table, the vectors) copied from bank 15 (`$00` for the reads) to the
+same addresses of RAM 1; KBSS and BSS cleared (the copier's read
+patched to `lda #0`); SP at `STACK_TOP`, interrupts off; control in
+`_main` under `$7E`, entered from page 1 (`lda #$7E` · `sta $FF00` ·
+`jmp _main`, beside the copier).
 **Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; zero page
-`$02–$05` (the copier's pointers); BASIC's input buffer.
+`$02–$05` (the copier's pointers); `$0100–$0122` (the copier and the
+entry); BASIC's input buffer; `$0A04` bit 0.
 
 **State:** none — the loader runs once and is overwritten.
 **Depends on:** main (`_main`) — the loader's final `jmp` target after
 relocation is complete (on m65: the address it writes into the
-stub's cold target); on m65 also mem (the `BORDER` segment's image,
+stub's cold target; on c128 also `c_exit_irq`, the exit stub's
+operand); on m65 also mem (the `BORDER` segment's image,
 which it copies to `STUB_BASE`, and `stub_cold`), screen
 (`theme_defaults`, which it patches from the boot stub's hand-off), the
 Hypervisor's
@@ -81,7 +92,12 @@ linker-supplied symbols — c64: `__BORDER_LOAD__`, `__BORDER_RUN__`,
 install's one block), `__BSS_RUN__`, `__BSS_SIZE__`, for the stub
 copy `__BORDER_LOAD__`, `__BORDER_RUN__`, `__BORDER_SIZE__`, for the
 help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
-`__FDATA_SIZE__`.
+`__FDATA_SIZE__`; c128: `__CODE_LOAD__`, `__CODE_RUN__`,
+`__CODE_SIZE__`, `__RODATA_SIZE__`, `__KDATA_LOAD__`, `__KDATA_RUN__`,
+`__KDATA_SIZE__`, `__KCODE_LOAD__`, `__KCODE_RUN__`, `__KCODE_SIZE__`,
+`__XCODE_LOAD__`, `__XCODE_RUN__`, `__XCODE_SIZE__`, `__COMMON_LOAD__`,
+`__COMMON_RUN__`, `__COMMON_SIZE__`, and for the fills `__KBSS_RUN__`,
+`__KBSS_SIZE__`, `__BSS_RUN__`, `__BSS_SIZE__`.
 
 ## Test contract
 

@@ -391,7 +391,7 @@ def stack_top_count(src=SRC):
 
 # ── the raw-byte audit (platform_layer.md § Raw-byte instructions) ──
 
-_EXEC_SEGMENTS = {None, "CODE", "LOADER", "BORDER"}   # BORDER: the m65's resident stub
+_EXEC_SEGMENTS = {None, "CODE", "LOADER", "BORDER", "XCODE"}   # BORDER: the m65's resident stub
 _SEG_DIRECTIVES = {".code": "CODE", ".rodata": "RODATA", ".data": "DATA",
                    ".bss": "BSS", ".zeropage": "ZEROPAGE"}
 _DATA = {".byte", ".byt", ".word", ".addr", ".dbyt", ".dword", ".faraddr",
@@ -449,6 +449,8 @@ def raw_byte_sites(path):
             seg, prev = rest.strip('"'), None
         elif word in _SEG_DIRECTIVES:
             seg, prev = _SEG_DIRECTIVES[word], None
+        elif word in ("seg_xcode", "seg_border"):
+            seg, prev = word[4:].upper(), None
         elif word in (".macro", ".mac"):
             saved, seg, prev = seg, None, None
             defining = rest.split()[0].lower() if rest else None
@@ -480,7 +482,10 @@ def raw_byte_count(src=SRC):
 # Every call of a KERNAL jump-table entry is a KCALL / KJMP: a bare
 # `jsr` or `jmp` to one would run the entry with B = CSE_BP on m65.
 # The entries are the $FFxx names platform.inc defines (every platform
-# block; the page base itself has low byte 0 and is not an entry).
+# block) from $FF47, where the jump tables start: the page base is the
+# C128's MMU register, $FF05-$FF46 its interrupt page — code CSE runs
+# from the copy in RAM 1, not a KERNAL call (memory_design.md § Memory
+# Map — c128).
 # loader.s is exempt: both its bodies run before CSE's base page
 # exists, with B = 0.
 
@@ -493,7 +498,7 @@ def kernal_entries(src=SRC):
     names = set()
     for line in (src / "platform.inc").read_text().splitlines():
         m = _KERNAL_ENTRY.match(strip_comment(line))
-        if m and int(m.group(2), 16) & 0xFF:
+        if m and int(m.group(2), 16) & 0xFF >= 0x47:
             names.add(m.group(1))
     return names
 
@@ -518,11 +523,13 @@ def kernal_call_count(src=SRC):
 
 
 # ── the KERNAL-free check (platform_layer.md § Gates) ───────────────
-# Cold code (KCODE) holds no KERNAL call site: no KERNAL-call macro
-# stands inside the segment, in any platform's branch.  What the cold
+# Cold code (KCODE) and the c128's KERNAL-free hot code (XCODE, a
+# module's through SEG_XCODE — CODE on c64 and m65) hold no KERNAL call
+# site: no KERNAL-call macro stands inside the segment, in any
+# platform's branch.  What the cold
 # code *calls* is the harness's half (C64Emu, testing.md).
 
-KERNAL_FREE_SEGMENTS = {"KCODE"}
+KERNAL_FREE_SEGMENTS = {"KCODE", "XCODE"}
 _KERNAL_CALL_BASE = {"KCALL", "KJMP", "KCALL_B0", "KC_THUNK"}
 _KERNAL_TARGET = re.compile(r"^(?:jsr|jmp)\s+\(?(\w+)\)?\s*$", re.I)
 
@@ -597,8 +604,8 @@ def kernal_free_sites(path, family=None):
             seg = rest.strip('"')
         elif low in _SEG_DIRECTIVES:
             seg = _SEG_DIRECTIVES[low]
-        elif word.upper() == "SEG_BORDER":
-            seg = "BORDER"
+        elif word.upper() in ("SEG_BORDER", "SEG_XCODE"):
+            seg = word.upper()[4:]
         elif seg in KERNAL_FREE_SEGMENTS and word.upper() in family:
             out.append((n, raw.strip()))
     return out

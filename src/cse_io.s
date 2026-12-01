@@ -28,7 +28,13 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export _io_row_x       ; the same for row X (hilite.s, help.s, screen.s)
 .endif
 .ifdef PLATFORM_GEOMETRY
-        .export io_geometry, io_kbd_flush, io_cse_keys
+        .export io_geometry
+.endif
+.ifndef PLATFORM_KEY_CELLS
+        .export io_kbd_flush, io_cse_keys
+.endif
+.ifdef PLATFORM_KERNAL_TEXT
+        .export io_esc
 .endif
 
         .export dec_pow_lo, dec_pow_hi
@@ -83,6 +89,62 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
 ; ── CODE ────────────────────────────────────────────────────
 .segment "CODE"
 
+.ifdef PLATFORM_C128
+; ── the cells' routines (c128; platform_layer.md § Display) ─────────
+; A VIC cell is bank 0's RAM, which CSE's $7E does not show: scr_sta /
+; scr_lda run in common RAM (memory_design.md § Common RAM (c128)) with
+; $3F (RAM 0) around the access, $7E back; the pointer is the
+; (zp),y operand the entry scr_<op>_<ptr> writes (SCR_STA / SCR_LDA,
+; platform.inc).  Both keep A X Y (scr_lda: A the cell, N/Z from it).
+        .export scr_sta__io_scr, scr_sta_ed_scr, scr_sta_ed_tmp
+        .export scr_lda__io_scr, scr_lda_ed_tmp, scr_lda_rp_ptr, scr_lda_save_ptr
+        .importzp ed_scr, ed_tmp, rp_ptr, read_ptr
+save_ptr = read_ptr             ; editor.s's name for it
+
+.segment "COMMON"
+scr_sta:
+        pha
+        lda #CFG_RAM0
+        sta MMU_CR
+        pla
+ss_op:  sta ($00),y             ; the pointer: its entry's
+scr_back:
+        pha
+        lda #CFG_CSE
+        sta MMU_CR
+        pla                     ; N/Z from A
+        rts
+scr_lda:
+        lda #CFG_RAM0
+        sta MMU_CR
+sl_op:  lda ($00),y
+        jmp scr_back
+
+.segment "CODE"
+.macro SCR_STA_ENTRY ptr
+.ident(.concat("scr_sta_", .string(ptr))):
+        pha
+        lda #ptr
+        sta ss_op + 1
+        pla
+        jmp scr_sta
+.endmacro
+.macro SCR_LDA_ENTRY ptr
+.ident(.concat("scr_lda_", .string(ptr))):
+        lda #ptr
+        sta sl_op + 1
+        jmp scr_lda
+.endmacro
+        SCR_STA_ENTRY _io_scr
+        SCR_STA_ENTRY ed_scr
+        SCR_STA_ENTRY ed_tmp
+        SCR_LDA_ENTRY _io_scr
+        SCR_LDA_ENTRY ed_tmp
+        SCR_LDA_ENTRY rp_ptr
+        SCR_LDA_ENTRY save_ptr
+.endif
+
+
 ; ── io_init — must be called once at startup ──────────────────────────
 ; Disables KERNAL cursor ($CC=1).  All cse_io IRQ safety depends on this.
 ; m65: the KERNAL keeps its blink off for code started by SYS; the
@@ -120,9 +182,17 @@ io_geometry:
         sty scr_ed_rows         ; height - 3
         dey
         sty scr_ed_last         ; height - 4
+.ifdef PLATFORM_M65
         sta _io_tmp
         M45_TZA
         sta _io_tmp+1
+.endif
+.ifdef PLATFORM_C128
+        lda #<SCREEN            ; the VIC's screen, bank 0 (C6: the VDC)
+        sta _io_tmp
+        lda #>SCREEN
+        sta _io_tmp+1
+.endif
         ldx #0
 @row:   lda _io_tmp             ; row x at base + x * width
         sta scr_lo,x
@@ -136,10 +206,12 @@ io_geometry:
         inx
         cpx scr_height
         bcc @row
+.ifdef PLATFORM_COLOUR_CELLS
         lda #<(COLOUR_FLAT >> 16) ; _io_col's upper bytes: the colour RAM
         sta _io_col+2
         lda #<(COLOUR_FLAT >> 24)
         sta _io_col+3
+.endif
         lda _io_tmp             ; size = the end - the base
         sec
         sbc scr_lo
@@ -147,8 +219,10 @@ io_geometry:
         lda _io_tmp+1
         sbc scr_hi
         sta scr_size+1
+.ifdef PLATFORM_M65
         lda VIC4_SCREEN_BANK
         sta scr_bank
+.endif
         rts
 .endif
 
@@ -450,6 +524,18 @@ io_utoa:
 
 ; ── io_clear_eol — fill spaces from cursor to end of row ────
 io_clear_eol:
+.ifdef PLATFORM_KERNAL_TEXT
+        jsr io_sync             ; the KERNAL's cursor at CSE's, then
+        lda #$51                ;   ESC Q: the row erased from it
+                                ;   (falls into io_esc)
+; ── io_esc — ESC, then A, through BSOUT (c128: the editor's functions)
+; Clobbers A, X, Y.
+io_esc: pha
+        lda #$1B                ; ESC
+        KCALL CHROUT
+        pla
+        KJMP CHROUT
+.else
         jsr _io_scr_setup
         ldy IO_CX
 .ifndef PLATFORM_COLOUR_CELLS
@@ -468,6 +554,7 @@ io_clear_eol:
         iny
         bne @loop               ; always (Y < 256)
 @done:  rts
+.endif
 
 ; ── io_getc — blocking keyboard read ────────────────────────
 io_getc:

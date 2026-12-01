@@ -315,3 +315,109 @@ install_jobs:
         .word 0
 
 .endif ; PLATFORM_M65
+
+; ═════════════════════════════════════════════════════════════
+; c128: the RAM installation (loader.md § On c128).  Entered from
+; `10 SYS 7181` in bank 15 ($FF00 = $00).  Runs under $3F (RAM 0
+; everywhere: this code at $1C0D and the image it copies, which BASIC's
+; ROM hides in bank 15); every write to bank 1 goes through the copier,
+; a routine first put in page 1 — the stack's page, which every
+; configuration shows — beside the jump into _main under $7E.
+; ═════════════════════════════════════════════════════════════
+.ifdef PLATFORM_C128
+        .import _main
+        .import __CODE_LOAD__, __CODE_RUN__, __CODE_SIZE__, __RODATA_SIZE__
+        .import __KDATA_LOAD__, __KDATA_RUN__, __KDATA_SIZE__, __KCODE_SIZE__
+        .import __KCODE_LOAD__, __KCODE_RUN__
+        .import __XCODE_LOAD__, __XCODE_RUN__, __XCODE_SIZE__
+        .import __COMMON_LOAD__, __COMMON_RUN__, __COMMON_SIZE__
+        .import __KBSS_RUN__, __KBSS_SIZE__, __BSS_RUN__, __BSS_SIZE__
+        .import c_exit_irq      ; main.s: the exit stub's $0A04
+
+ptr1    = $02                   ; the source
+ptr2    = $04                   ; the destination
+XFER    = $0100                 ; the copier's home while the loader runs
+
+; COPY src, dst, n: n bytes, the pointers biased down by b = -n & $FF
+; and Y started at b, so whole turns of Y end on the last byte.
+.macro COPY src, dst, n
+        lda #<(src - ((-(n)) & $FF))
+        sta ptr1
+        lda #>(src - ((-(n)) & $FF))
+        sta ptr1+1
+        FILL dst, n
+.endmacro
+.macro FILL dst, n
+        .assert (n) > 0, error, "the copier takes 1 byte or more"
+        lda #<(dst - ((-(n)) & $FF))
+        sta ptr2
+        lda #>(dst - ((-(n)) & $FF))
+        sta ptr2+1
+        ldy #<(-(n))
+        ldx #>((n) + $FF)
+        jsr cp
+.endmacro
+
+.segment "LOADER"
+loader_entry:
+        sei
+        ldx #STACK_TOP
+        txs
+        lda #CFG_RAM0           ; RAM 0 everywhere: this code is RAM 0
+        sta MMU_CR              ;   in bank 15 too
+        ldx #XFER_LEN - 1
+@xf:    lda xfer_img,x
+        sta XFER,x
+        dex
+        bpl @xf
+        .assert __KDATA_LOAD__ + __KDATA_SIZE__ = __KCODE_LOAD__, error, "KCODE loads right after KDATA"
+        .assert __KDATA_RUN__ + __KDATA_SIZE__ = __KCODE_RUN__, error, "KCODE runs right after KDATA"
+        COPY __CODE_LOAD__,   __CODE_RUN__,   __CODE_SIZE__ + __RODATA_SIZE__
+        COPY __KDATA_LOAD__,  __KDATA_RUN__,  __KDATA_SIZE__ + __KCODE_SIZE__
+        COPY __XCODE_LOAD__,  __XCODE_RUN__,  __XCODE_SIZE__
+        COPY __COMMON_LOAD__, __COMMON_RUN__, __COMMON_SIZE__
+        lda BASIC_IRQ           ; BASIC's interrupt part off while CSE
+        sta c_exit_irq + 1      ;   runs; the exit stub puts it back
+        and #$FE
+        sta BASIC_IRQ
+        lda #CFG_SYSTEM         ; the ROM's interrupt page and vectors,
+        sta MMU_CR              ;   bank 15 to RAM 1 (the mirror)
+        sta cp_r + 1
+        COPY $FF05, $FF05, $FFFF - $FF05 + 1
+        lda #$A9                ; the copier fills: lda #0 for its read
+        sta cp_rd
+        lda #0
+        sta cp_rd + 1
+        FILL __KBSS_RUN__, __KBSS_SIZE__
+        FILL __BSS_RUN__,  __BSS_SIZE__
+        jmp enter
+
+; The copier and the entry, run at XFER.  cp: X pages, Y from its bias;
+; reads under cp_r's configuration, writes under $7F (RAM 1; common RAM
+; below $0400).  Clobbers A, X, Y.
+xfer_img:
+        .org XFER
+cp:
+cp_rd:  lda (ptr1),y            ; (the fills: lda #0)
+        pha
+        lda #CFG_RAM1
+        sta MMU_CR
+        pla
+        sta (ptr2),y
+cp_r:   lda #CFG_RAM0           ; the read configuration back
+        sta MMU_CR
+        iny
+        bne cp
+        inc ptr1+1
+        inc ptr2+1
+        dex
+        bne cp
+        rts
+enter:  lda #CFG_CSE            ; CSE's configuration, then its cold start
+        sta MMU_CR
+        jmp _main
+XFER_LEN = * - XFER
+        .reloc
+        .assert XFER_LEN <= $80, error, "the copier stays clear of the stack"
+.endif ; PLATFORM_C128
+

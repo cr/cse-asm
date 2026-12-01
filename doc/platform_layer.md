@@ -112,6 +112,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_GEOMETRY` | the screen's geometry is run-time state: `scr_width` …, the row tables | — | ✓ | ✓ |
 | `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor | — | *(ruling 7)* | ✓ |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
+| `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |
 | `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3) *(C3)* |
 | `PLATFORM_SRC_FAR` | the source text in another bank than CSE's data | — | ✓ | — |
 | `PLATFORM_APART` | CSE and the source live outside the program's RAM: a fixed `workend`, `cse_start` at the program region's top | — | ✓ | ✓ |
@@ -119,6 +120,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_BANK_STATE` | the program's machine captured and installed as bank state | — | ✓ | ✓ *(C3)* |
 | `PLATFORM_WIDE` | 32-bit values: expressions, flat addresses, the lens, address cells | — | ✓ | *(ruling 2)* |
 | `PLATFORM_KCALL_THUNK` | a KERNAL call goes through a thunk (`kc_<entry>`) | — | ✓ | ✓ |
+| `PLATFORM_XCODE` | the KERNAL-free hot code has a segment of its own: `SEG_XCODE` is `XCODE` ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)) | — | — | ✓ |
 | `PLATFORM_BORDER` | code that runs under the program's configuration lives in the `BORDER` segment | ✓ | — | *(C3, with the user transitions)* |
 | `PLATFORM_IRQ_LIVE` | the program's IRQ vector stays live across a resume (interrupts held off before it) | ✓ | — | ✓ |
 | `PLATFORM_SYM_512` | 512 symbol slots of 8 bytes by pointer, the name heap under the monitor ROM | — | ✓ | — |
@@ -307,7 +309,8 @@ machine**, `$0A` (bank 13: KERNAL, editor, I/O, RAM 0 below `$8000`;
 `c128_kcall.json`: every entry CSE calls works there and returns with
 `$0A`), through the entry's thunk in CSE's image and one **trampoline
 in common RAM** (BASIC's input buffer, [memory_design.md § Common RAM
-(c128)](memory_design.md#common-ram-c128)), since the instruction
+(c128)](memory_design.md#common-ram-c128); kc_thunks.s's `COMMON`
+segment), since the instruction
 after the switch must be seen in both configurations:
 
     kc_<entry>: pha · lda #<entry · bne kc_go     ; the image, 5 B an entry
@@ -816,18 +819,23 @@ off; the break and the resume then swap `$0314–$0319` directly
 ([§ User transitions](#user-transitions)).
 
 **c128.**  **The KERNAL's interrupt page, mirrored.**  The loader
-copies the ROM's `$FF05–$FF44` (the NMI, IRQ / BRK and reset entries
-and the exit `$FF33`) and `$FFFA–$FFFF` to the same addresses of RAM 1.
+copies the ROM's `$FF05–$FFFF` — among it the interrupt page
+`$FF05–$FF44` (the NMI, IRQ / BRK and reset entries and the exit
+`$FF33`) and the vectors `$FFFA–$FFFF` — to the same addresses of
+RAM 1; the KERNAL keeps its own copies in RAM 0 and RAM 1 from reset
+on (`c128_boot.json`), so an interrupt under `$3F` (a cell routine)
+enters RAM 0's.
 Under `$7E` the CPU takes its vectors from RAM 1 and enters the mirror,
 which sets `$FF00` to `$00` and continues — same address, same bytes —
 in the ROM; the KERNAL's own handler runs in its own machine and
 leaves through `$FF33`, which puts `$7E` back and continues in the
 mirror (`c128_irq.json`: IRQ, BRK and NMI alike).  CSE writes no IRQ
 handler and calls no KERNAL internals: `$0314` stays the KERNAL's, and
-BASIC's interrupt part is off while CSE runs (`$0A04` bit 0 cleared at
-cold start, put back at exit).  `setup_interrupts` points `$0316` and
-`$0318` at two 8-byte stubs in common RAM — `lda #$7E` · `sta $FF00` ·
-`jmp` the handler in the image — so a BRK or an NMI reaches
+BASIC's interrupt part is off while CSE runs (`$0A04` bit 0 cleared by
+the loader, which sees bank 0, its byte kept in the exit stub's
+operand and put back by the exit).  `setup_interrupts` points `$0316`
+and `$0318` at two 8-byte stubs in common RAM (main.s's) — `lda #$7E` ·
+`sta $FF00` · `jmp` the handler in the image — so a BRK or an NMI reaches
 `cse_brk_handler` / `cse_nmi_handler` in CSE's configuration, under
 `$7E` or inside a `KCALL` alike.  *(planned, C3)* The same stubs serve
 a program's break; the bank state is captured there.
@@ -889,11 +897,14 @@ is impossible.
 | m65 | `hyppo_reset` | `hyppo_reset` |
 
 **c128.**  The RAM installation starts from the loader's `SYS`
-([§ Loader](#loader)) at `_main`.  `Q` leaves through an 8-byte stub
-in common RAM, `lda #$00` · `sta $FF00` · `jmp ($0A00)` — bank 15 and
-BASIC 7's warm start **(record)** —, after `$0A04` and the screen are put back;
-`PLAT_COLD_START` is the KERNAL's reset, `jmp $FF3D` from the same
-stub's configuration.  *(planned, the ROM installation)* The image
+([§ Loader](#loader)) at `_main`.  `Q` leaves through a 13-byte stub
+in common RAM, `lda #$00` · `sta $FF00` · `lda #<$0A04's byte>` ·
+`sta $0A04` · `jmp ($0A00)` — bank 15, BASIC's interrupt part as the
+loader found it, BASIC 7's warm start (`test_c128_repl.py`: `READY.`
+on the real ROMs) —, after the KERNAL's vectors (`RESTOR`), the screen
+(`$93`) and the cold-ZP snapshot are put back; `PLAT_COLD_START` is
+the KERNAL's reset, `jmp $FF3D` — the mirror's copy, which switches to
+bank 15 and continues in the ROM.  *(planned, the ROM installation)* The image
 opens with a function ROM's header (`CARTHDR`): the cold-start entry
 at `$8000`, which the KERNAL's reset scan calls.
 
@@ -1025,22 +1036,27 @@ through far pointers with the mode's bank.
 **c128.**  The screen is a driver, the geometry is state.  **40
 columns** (C2): the VIC's screen at `0.0400` is bank 0's RAM, which
 CSE's `$7E` does not show, so `SCR_LDA ptr` / `SCR_STA ptr` expand to
-`ldx #ptr` · `jsr scr_lda` / `scr_sta`, two 20-byte routines in common
-RAM: `stx` into their own `(zp),y` operand, `$FF00` ← `$3F` (RAM 0)
-around the access, `$7E` back; A, X and Y kept, N/Z from A (~40
-cycles a cell).  The cells hold one colour, as on the C64: the colour
+`jsr scr_lda_<ptr>` / `scr_sta_<ptr>` (`PLATFORM_CELL_DRIVER`): an
+entry per pointer in CSE's image (cse_io.s; 7 / 9 B) writes the
+pointer into the `(zp),y` operand of `scr_lda` / `scr_sta`, two
+routines in common RAM (10 + 17 B, one shared tail) that put `$3F`
+(RAM 0) in `$FF00` around the access and `$7E` back; A, X and Y kept,
+N/Z from A (~50 cycles a cell).  The pointers: `_io_scr`, `ed_scr`,
+`ed_tmp` (writes), `_io_scr`, `ed_tmp`, `rp_ptr`, `save_ptr` (reads) —
+a new site with another pointer adds its entry.  The cells hold one colour, as on the C64: the colour
 RAM is filled by the clear.  Everything else is the KERNAL's, through
 `KCALL` and `BSOUT` (`PLATFORM_KERNAL_TEXT`, `c128_editor.json`):
 
 | Routine | c128 body |
 |---|---|
 | `io_geometry` | `HOME HOME`, `SCRORG`: X + 1 the width, Y + 1 the height, A the last column; `scr_lo` / `scr_hi` filled from `$0400` |
-| `reset_screen` | the colour code and `$93` through `BSOUT`: the screen and its colour |
-| `scroll_up` | `ESC V` |
-| `io_clear_eol` | `ESC Q` at the cursor |
+| `restore_colors` | the c64's — border, background, the colour RAM filled (I/O, which `$7E` shows) — with the text colour as a colour code through `BSOUT` (the m65's way) |
+| `reset_screen` | `restore_colors`, then `$93` through `BSOUT`: the screen and its colour |
+| `scroll_up` | `ESC V` (`io_esc`: ESC, then A, through `BSOUT`) |
+| `io_clear_eol` | `io_sync` (the KERNAL's cursor at CSE's), then `ESC Q` |
 | `kernal_screen_reset` | `ESC O`, `HOME HOME`, `IO_KBD_FLUSH` (the m65's body) |
-| `set_charset`, its lock | `$0E`, `$0B` through `BSOUT` (`PLATFORM_KERNAL_CHARSET`) |
-| `vic_reset` | the border and background colours; the rest of the VIC is the editor's, kept by its interrupt from its shadows |
+| `set_charset`, its lock | `$0E`, `$0B` through `BSOUT` (`PLATFORM_KERNAL_CHARSET`; `vic_reset`'s tail) |
+| `vic_reset` | the border and background colours, then `set_charset`; the rest of the VIC is the editor's, kept by its interrupt from its shadows |
 
 `WIDTH`, `HEIGHT`, `LAST_COL` and `scr_lo` / `scr_hi` are the m65's
 run-time cells (`PLATFORM_GEOMETRY`); `scr_width` and `scr_last_col`
@@ -1092,9 +1108,10 @@ filename-bank argument `BANK_CSE`.  `list_directory` passes
 ([disk.md § On m65](modules/disk.md#on-m65)); `READSS` reports either
 path's status.
 
-**c128** *(planned).*  `PLAT_SETBNK`: `KCALL SETBNK` with data bank 0
-(an `l` lands in the user's bank) and filename bank 1 (CSE's RAM: a
-filename is in RAM, never in the image).
+**c128.**  `PLAT_SETBNK` (`PLATFORM_BANKS`, since C2): `KCALL SETBNK`
+with data bank 0 (`BANK_USER`: an `l` lands in the user's bank) and
+filename bank 1 (`BANK_CSE`: CSE's RAM — a filename is in RAM, never
+in the image).  *(planned, C5)* The disk's tests on C128Emu.
 
 ### Info map
 
@@ -1111,10 +1128,12 @@ bank table — the user's regions (base page 0's `$0A–$8F` and
 and data windows — each written with its bank, `b.aaaa-bbbb`
 ([glossary.md](glossary.md)).
 
-**c128** *(planned).*  Two banks: bank 0 entire, as the user's; bank
-1 up to the source text; above it the source, CSE's state and, on
-the RAM installation, the image as CSE's rows — `b.aaaa-bbbb`, as on
-m65.
+**c128** (C2).  The c64's row shape without a bank: bank 0's free
+rows — the zero page `$02–$7F` and the program region `$1C00–$FEFF` —,
+then `cmd_info_cold`'s source row.  *(planned, C3)* Two banks: bank 0
+entire, as the user's; bank 1 up to the source text; above it the
+source, CSE's state and, on the RAM installation, the image as CSE's
+rows — `b.aaaa-bbbb`, as on m65.
 
 ### Loader
 
@@ -1124,10 +1143,12 @@ body per platform: the C64's copy loop; the m65's gate and install
 
 **c128.**  The RAM installation's loader ([loader.md](modules/loader.md)):
 a BASIC 7 `SYS` stub at `$1C01`; the image copied from bank 0 to its
-places in bank 1 by a routine in common RAM (`$FF00` `$3F` to read,
-`$7F` to write, a byte at a time); the interrupt page mirrored; the
-common-RAM routines installed; BSS and KBSS cleared; SP at `STACK_TOP`;
-`_main`.  No ROM byte is in the PRG: the mirror is copied from the
+places in bank 1 by a copier the loader first puts in page 1 (the
+stack's page, which every configuration shows; `$FF00` `$3F` to read,
+`$7F` to write, a byte at a time); the common-RAM routines installed
+by the same copier; `$0A04` bit 0 cleared; the ROM's page above the
+MMU mirrored; KBSS and BSS cleared; SP at `STACK_TOP`; `_main`, entered
+under `$7E` from page 1.  No ROM byte is in the PRG: the mirror is copied from the
 machine's ROM.  *(planned)* The ROM installation has no loader.
 
 ## Pending bodies
@@ -1192,12 +1213,15 @@ code.
    ([§ Stack](#stack): no literal `#$FF` put in SP or `reg_sp`), the
    raw-byte audit ([§ Raw-byte instructions](#raw-byte-instructions)),
    the KERNAL-call check ([§ KERNAL calls](#kernal-calls): no bare
-   `jsr` or `jmp` to a jump-table entry outside platform.inc and
-   loader.s), the KERNAL-free check (no KERNAL-call macro — `KCALL`,
-   `KJMP`, `KCALL_B0`, and those that expand to one: `IO_STOP_DOWN`,
-   `PLAT_SETBNK`, `PLAT_COLD_START`, `KC_THUNK` — inside a `KCODE`
-   segment, in any platform's branch: cold code never holds a call
-   site, [memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff)),
+   `jsr` or `jmp` to a jump-table entry — a `$FFxx` name from `$FF47`
+   on: the c128's interrupt page below it is code CSE runs from RAM —
+   outside platform.inc and loader.s), the KERNAL-free check (no
+   KERNAL-call macro — `KCALL`, `KJMP`, `KCALL_B0`, and those that
+   expand to one: `IO_STOP_DOWN`, `PLAT_SETBNK`, `PLAT_COLD_START`,
+   `KC_THUNK` — inside a `KCODE` or `XCODE` segment, `SEG_XCODE`
+   included, in any platform's branch: cold code never holds a call
+   site, [memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff),
+   nor the c128's hot code above the I/O, [build_system.md § Segments by visibility](build_system.md#segments-by-visibility)),
    the far-home check ([§ Far memory](#far-memory), *Homes*: every
    far pointer of zp.s has a row and every row a pointer; no site sets
    a pointer to a home outside its row), the trait check

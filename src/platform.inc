@@ -14,8 +14,8 @@
 .ifndef PLATFORM_INC
 PLATFORM_INC = 1
 
-.if .not (.defined(PLATFORM_C64) .or .defined(PLATFORM_M65))
-    .error "platform.inc: no platform define (PLATFORM_C64 or PLATFORM_M65)"
+.if .not (.defined(PLATFORM_C64) .or .defined(PLATFORM_M65) .or .defined(PLATFORM_C128))
+    .error "platform.inc: no platform define (PLATFORM_C64, PLATFORM_M65 or PLATFORM_C128)"
 .endif
 
 ; ── Traits (platform_layer.md § Traits) ──────────────────────────────
@@ -52,6 +52,20 @@ PLATFORM_HILITE         = 1     ; syntax highlighting
 PLATFORM_THEMES         = 1     ; the 32-colour themes
 PLATFORM_ESC_MODES      = 1     ; the ESC modes
 PLATFORM_80X50          = 1     ; the 80 x 50 screen
+.endif
+.ifdef PLATFORM_C128
+PLATFORM_ZP_SWAP        = 1     ; until C3: the user's zero page swapped
+PLATFORM_KEY_CELLS      = 1     ; the KERNAL's key count and STOP cell
+PLATFORM_GEOMETRY       = 1     ; the screen's geometry is run-time state
+PLATFORM_KERNAL_TEXT    = 1     ; clear, scroll, erase through the editor
+PLATFORM_KERNAL_CHARSET = 1     ; the character set and its lock through BSOUT
+PLATFORM_APART          = 1     ; CSE and the source in bank 1, the program in 0
+PLATFORM_BANKS          = 1     ; the user names banks (b.aaaa, SETBNK)
+PLATFORM_KCALL_THUNK    = 1     ; a KERNAL call through kc_<entry> and the trampoline
+PLATFORM_IRQ_LIVE       = 1     ; the program's IRQ vector live across a resume
+PLATFORM_TAB_KEY        = 1     ; the keyboard has a TAB key
+PLATFORM_CELL_DRIVER    = 1     ; a screen cell through the display's routine
+PLATFORM_XCODE          = 1     ; the KERNAL-free hot code in a segment of its own
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
@@ -339,17 +353,105 @@ MEM_ROW_MAX     = 16                ; an `m` row: 16 bytes in 80 columns (8 in 4
                                     ; an edit up to 16 in either (repl.md, By width)
 LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 columns' last
 
+.endif ; PLATFORM_M65
+
+; ═════════════════════════════════════════════════════════════════════
+.ifdef PLATFORM_C128
+; ═════════════════════════════════════════════════════════════════════
+; The C128 in C128 mode, the RAM installation (doc/memory_design.md
+; § Memory Map — c128): CSE's image in RAM 1 under $7E, the KERNAL's
+; interrupt page mirrored at RAM 1's top, every $FF00 switch in common
+; RAM (BASIC's input buffer, c128_common.s).
+
+; ── KERNAL jump-table entries only the c128 build calls ──────────────
+SETBNK          = $FF68             ; A: the data's bank, X: the filename's
+SCRORG          = $FFED             ; X width - 1, Y rows - 1, A the last column
+SWAPPER         = $FF5F             ; the editor's 40 / 80 switch
+PFKEY           = $FF65             ; A: zp pointer, X: the key, Y: the length
+RESTOR          = $FF8A
+KERNAL_RESET    = $FF3D             ; the reset entry: the mirror's copy runs it
+INT_EXIT        = $FF33             ; the interrupt page's exit: $FF00 Y X A
+                                    ;   pulled, rti (test_c128_irq.py)
+
+; ── The MMU, the configurations (memory_design.md § Configurations) ──
+MMU_CR          = $FF00
+CFG_CSE         = $7E               ; RAM 1 everywhere, I/O in
+CFG_KERNAL      = $0A               ; bank 13: KERNAL, editor, I/O, RAM 0
+CFG_RAM0        = $3F               ; bank 0: a VIC cell, the loader's read
+CFG_RAM1        = $7F               ; bank 1: the loader's write
+CFG_SYSTEM      = $00               ; bank 15
+
+; ── KERNAL and BASIC cells (c128_premise.json, c128_editor.json) ─────
+ST              = $90               ; I/O status
+STKEY           = $91               ; the STOP row of the last scan (record)
+NDX             = $D0               ; keyboard buffer count
+MODE_80         = $D7               ; bit 7: the VDC is the active display
+BASIC_IRQ       = $0A04             ; bit 0: the KERNAL's IRQ calls BASIC's part
+BASIC_WARM_VEC  = $0A00             ; BASIC 7's warm start (record)
+KEYS_MAX        = 10                ; PFKEY's keys
+
+; ── CSE's base page (until C3: physical page 0) ──────────────────────
+BP_PAGE         = $00
+
+; ── The CPU port and the user ZP ─────────────────────────────────────
+DDR_SEED        = $2F               ; the port as RUN leaves it (c128_premise.json)
+PORT_SEED       = $73
+ZP_FILL_END     = $80
+ZP_SAVE_LEN     = 128               ; the user ZP swapped at every transition, $00–$7F
+
+; ── Vectors ──────────────────────────────────────────────────────────
+IBRK_VEC        = $0316
+INMI_VEC        = $0318
+
+; ── The interrupt frame, the stack top ───────────────────────────────
+FRAME_DEPTH     = 4                 ; CFG Y X A above the CPU's P PCL PCH
+STACK_TOP       = $F6               ; the run premise's SP at SYS
+
+; ── Homes ────────────────────────────────────────────────────────────
+BASIC_START     = $1C01             ; BASIC 7's text start, bank 0
+PROG_LO         = $1C00             ; the program region, bank 0
+PROG_HI         = $FEFF
+HIMEM           = PROG_HI + 1       ; cse_start / cse_end
+WORKSTART       = PROG_LO
+ROM_BASE_HI     = $C0               ; the KERNAL and the editor (bank 15)
+        .import __KBSS_RUN__
+.define BUF_END   __KBSS_RUN__      ; the floor: KBSS leads the packed area
+BUF_FLOOR       = $0400             ; the source's lowest page, bank 1
+BANK_USER       = 0                 ; SETBNK's banks: the program's
+BANK_CSE        = 1                 ;   and CSE's (a filename is in RAM 1)
+
+; ── Screen (40 columns, C2) ──────────────────────────────────────────
+SCREEN          = $0400             ; the VIC's, bank 0
+COLOR_RAM       = $D800
+SCREEN_WIDTH_MAX = 40               ; the widest mode until C6 (line_buf)
+MEM_ROW_MAX     = 8
+LINE_MAX        = 39
+
+.endif ; PLATFORM_C128
+
 ; ── The terminal's cells and the geometry (§ Terminal, § Display) ────
-; CSE's base-page cells (zp.s), named at inline sites through these
-; defines; an operand define is the immediate on c64 and the cell here.
+; CSE's own cursor and the run-time geometry: base-page cells (zp.s; the
+; c128's page 0 $80-$83), named at inline sites through these defines;
+; an operand define is the immediate on c64 and the cell here.
+.ifndef PLATFORM_KERNAL_CURSOR
+  .ifndef ZP_S
+        .importzp io_cx, io_cy
+  .endif
+.define IO_CX           io_cx
+.define IO_CY           io_cy
+.endif
+.ifndef PLATFORM_KEY_CELLS
+  .ifndef ZP_S
+        .importzp io_key
+  .endif
+.endif
+.ifdef PLATFORM_GEOMETRY
   .ifndef ZP_S                  ; the hot cells: CSE's base page (zp.s)
-        .importzp io_cx, io_cy, io_key, scr_width, scr_last_col
+        .importzp scr_width, scr_last_col
   .endif
   .ifndef CSE_IO_S              ; the rest of the geometry: cse_io.s's BSS
         .import scr_height, scr_last_row, scr_ed_rows, scr_ed_last, scr_bank, scr_size
   .endif
-.define IO_CX           io_cx
-.define IO_CY           io_cy
 .define WIDTH           scr_width
 .define LAST_COL        scr_last_col
 .define HEIGHT          scr_height
@@ -357,8 +459,7 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 .define ED_ROWS         scr_ed_rows
 .define ED_STATUS_ROW   scr_ed_rows
 .define ED_LAST         scr_ed_last
-
-.endif ; PLATFORM_M65
+.endif
 
 ; ── Base page (§ Base page) ──────────────────────────────────────────
 ; The 16-bit address of a CSE base-page symbol, for an access in an
@@ -496,10 +597,19 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 .macro KC_THUNK entry, last
         .export .ident(.concat("kc_", .string(entry)))
 .ident(.concat("kc_", .string(entry))):
+  .ifdef PLATFORM_M65
         jsr kc_pre
         jsr entry
-  .ifblank last
+    .ifblank last
         jmp kc_ret
+    .endif
+  .endif
+  .ifdef PLATFORM_C128                  ; the entry's low byte to the trampoline
+        pha                             ;   (c128_common.s): A on the stack
+        lda #<entry
+    .ifblank last
+        bne kc_go                       ; always: no entry's low byte is $00
+    .endif
   .endif
 .endmacro
 
@@ -590,11 +700,29 @@ CIA1_PRB        = $DC01
 ; pointer + Y.  c64 and m65: the far access (lda / sta (ptr),y; m65 the
 ; flat access, Z clobbered); c128 (C2): the display's driver.
 .macro SCR_LDA name
+  .ifdef PLATFORM_CELL_DRIVER
+        _SCR_IMPORT lda, name
+        jsr .ident(.concat("scr_lda_", .string(name)))
+  .else
         FAR_LDA name
+  .endif
 .endmacro
 
 .macro SCR_STA name
+  .ifdef PLATFORM_CELL_DRIVER
+        _SCR_IMPORT sta, name
+        jsr .ident(.concat("scr_sta_", .string(name)))
+  .else
         FAR_STA name
+  .endif
+.endmacro
+
+; c128: the pointer's entry to the common-RAM cell routine (c128_common.s:
+; it writes the pointer into the routine's operand; A, X, Y kept).
+.macro _SCR_IMPORT op, name
+  .ifndef .ident(.concat("scr_", .string(op), "_", .string(name)))
+        .import .ident(.concat("scr_", .string(op), "_", .string(name)))
+  .endif
 .endmacro
 
 ; A cell's colour (PLATFORM_COLOUR_CELLS): SCR_COL_STA through a colour
@@ -621,7 +749,8 @@ CIA1_PRB        = $DC01
         sta SID_V1_CTRL         ;   (write-only registers: no RMW)
         sta SID_V2_CTRL
         sta SID_V3_CTRL
-  .else
+  .endif
+  .ifdef PLATFORM_M65
     .ifndef io_cse_keys
         .import io_cse_keys
     .endif
@@ -638,6 +767,12 @@ CIA1_PRB        = $DC01
         tax
         bcs :-
   .endif
+  .ifdef PLATFORM_C128                  ; (C3: the editor's cursor and keys
+        lda #0                          ;   after a program) SID voices 1-3:
+        sta SID_V1_CTRL                 ;   waveform + gate off
+        sta SID_V2_CTRL
+        sta SID_V3_CTRL
+  .endif
 .endmacro
 
 ; ── Cold start and exit (§ Cold start and exit) ──────────────────────
@@ -648,6 +783,9 @@ CIA1_PRB        = $DC01
   .endif
   .ifdef PLATFORM_M65
         HYPPO HYPPO_RESET, HYPPO_TRAP
+  .endif
+  .ifdef PLATFORM_C128
+        jmp KERNAL_RESET                ; the mirror's copy: bank 15, then the ROM
   .endif
 .endmacro
 
@@ -735,6 +873,16 @@ IU_TRANSIT      = $40
 .macro SEG_BORDER
   .ifdef PLATFORM_BORDER
         .segment "BORDER"
+  .else
+        .segment "CODE"
+  .endif
+.endmacro
+
+; The KERNAL-free hot code (build_system.md § Segments by visibility):
+; c64 and m65 CODE, the c128's XCODE (1.E000-1.FEFF).
+.macro SEG_XCODE
+  .ifdef PLATFORM_XCODE
+        .segment "XCODE"
   .else
         .segment "CODE"
   .endif

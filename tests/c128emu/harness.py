@@ -27,6 +27,7 @@ import hashlib
 import json
 import pathlib
 import pickle
+import re
 
 import pytest
 from py65.devices.mpu6502 import MPU
@@ -52,6 +53,9 @@ VIC_SCREEN = 0x0400              # bank 0
 VDC_SCREEN = 0x0000              # the VDC's screen RAM, as the KERNAL sets it
 READY = bytes([0x12, 0x05, 0x01, 0x04, 0x19, 0x2E])    # "READY." in screen codes
 BOOT_STEPS = 4_000_000
+BASIC_IRQ = 0x0A04               # bit 0: the KERNAL's IRQ calls BASIC's part (platform.inc)
+STACK_TOP = 0xF6                 # platform.inc's, c128
+CFG_CSE = 0x7E                   # RAM 1 everywhere, I/O in: CSE's configuration
 
 
 class ConfigTear(AssertionError):
@@ -171,6 +175,46 @@ class C128Emu(EmuBase):
                 self.run_steps(chunk)
                 return
         raise TimeoutError(f"no READY. after {max_steps} steps at ${cpu.pc:04X}")
+
+    # ── the c128 PRG ──────────────────────────────────────────────
+
+    def install_prg(self, prg_path, map_path=None):
+        """The c128 PRG in RAM 0 as LOAD puts it, its symbols, and the
+        machine its loader installs (loader.md, On c128): CODE + RODATA,
+        KDATA + KCODE and XCODE copied to their places in bank 1; COMMON
+        to BASIC's input buffer; $0A04 bit 0 cleared, its byte in the exit
+        stub's operand; the ROM's page $FF05-$FFFF mirrored into RAM 1;
+        KBSS and BSS cleared; SP at STACK_TOP, interrupts off, $FF00 =
+        CFG_CSE, PC at _main; tear_check on.  Return the load address."""
+        load_addr = self.place_prg(prg_path, map_path)
+        mem, cpu, s, ram = self._mem, self._cpu, self.sym, self._ram
+        for seg, more in (("CODE", "RODATA"), ("KDATA", "KCODE"), ("XCODE", None)):
+            n = s(f"__{seg}_SIZE__") + (s(f"__{more}_SIZE__") if more else 0)
+            src = s(f"__{seg}_LOAD__")
+            mem.load(1, s(f"__{seg}_RUN__"), bytes(ram[src:src + n]))
+        src, run, n = s("__COMMON_LOAD__"), s("__COMMON_RUN__"), s("__COMMON_SIZE__")
+        ram[run:run + n] = ram[src:src + n]
+        ram[s("c_exit_irq") + 1] = ram[BASIC_IRQ]
+        ram[BASIC_IRQ] &= 0xFE
+        mem.load(1, 0xFF05, bytes(self._kernal_byte(a) for a in range(0xFF05, 0x10000)))
+        for seg in ("KBSS", "BSS"):
+            mem.load(1, s(f"__{seg}_RUN__"), bytes(s(f"__{seg}_SIZE__")))
+        cpu.sp = STACK_TOP
+        cpu.p |= cpu.INTERRUPT
+        mem.cr = CFG_CSE
+        mem._rebuild()
+        cpu.pc = s("_main")
+        self.tear_check = True
+        return load_addr
+
+    def _load_symbols(self, map_path):
+        """The .lbl beside the map (VICE's label format), read here: the
+        c128 path runs apart from tests/conftest.py's SymbolTable."""
+        lbl = pathlib.Path(map_path).with_suffix(".lbl")
+        for line in lbl.read_text().splitlines():
+            m = re.match(r"al\s+([0-9a-fA-F]+)\s+\.(\S+)", line)
+            if m:
+                self._syms[m.group(2)] = int(m.group(1), 16)
 
     # ── EmuBase's hooks ───────────────────────────────────────────
 

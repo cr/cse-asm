@@ -86,15 +86,15 @@ def test_target_and_platform_must_agree():
 
 @pytest.mark.parametrize("target", ["release", "run"])     # the two guard sites
 def test_unknown_platform_prg_targets_are_refused(target):
-    r = _make_n(target, "PLATFORM=c128")
+    r = _make_n(target, "PLATFORM=vic20")
     assert r.returncode != 0
-    assert "PLATFORM=c128" in r.stderr
+    assert "PLATFORM=vic20" in r.stderr
     assert "ca65" not in r.stdout
 
 
 def test_non_prg_targets_work_on_every_platform():
     """The guard is not over-broad: `clean` works on an unknown platform."""
-    assert _make_n("clean", "PLATFORM=c128").returncode == 0
+    assert _make_n("clean", "PLATFORM=vic20").returncode == 0
 
 
 # ── the C64 configs and the RAM under the KERNAL (memory_design.md

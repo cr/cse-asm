@@ -968,7 +968,12 @@ numbers** — its entries are
    interrupt entry.**  Its configuration (`$7E`) maps no KERNAL; the
    CPU's vectors are RAM 1's, and RAM 1's interrupt page is the ROM's
    own, mirrored: an interrupt enters it, the KERNAL's handler runs in
-   its own machine and comes back (`c128_irq.json`).  The KERNAL is
+   its own machine and comes back (`c128_irq.json`).  The KERNAL
+   copies that page and its vectors into RAM 0 and RAM 1 itself at
+   reset (`c128_boot.json`: both hold them at `READY.`), so an
+   interrupt inside a cell routine, under `$3F`, takes RAM 0's copy;
+   the loader copies the ROM's page into RAM 1 again, whatever a
+   program left there.  The KERNAL is
    mapped only for the duration of a call, and then in **its own
    machine**: bank 13 (`$0A`) — every entry CSE calls works there
    (`c128_kcall.json`).
@@ -1014,18 +1019,20 @@ numbers** — its entries are
 The segments and their classes are [build_system.md § Segments by visibility](build_system.md#segments-by-visibility)'s.
 The RAM installation places them in bank 1:
 
-    1.FFFA–1.FFFF  the vectors: the ROM's, mirrored (the loader)
-    1.FF05–1.FF44  the ROM's interrupt page, mirrored (the loader); 1.FF00–1.FF04 the MMU
+    1.FF05–1.FFFF  the ROM's page above the MMU, mirrored (the loader): the interrupt
+                   page $FF05–$FF44, the jump table, the vectors; 1.FF00–1.FF04 the MMU
     1.E000–1.FEFF  XCODE — the KERNAL-free hot code: assembler, disassembler, expressions,
-                   symbols, editor, gap buffer (7 047 B of 7 936 on the 6510's sizes)
+                   symbols, editor, gap buffer (6 871 B, to 1.FAD6)
     1.D000–1.DFFF  under the I/O: IOBSS (the 40-column screen save, C4) and FDATA
-    1.C000–1.CFFF  KCODE and KDATA
-    floor–1.BFFF   CODE, RODATA, BSS, KBSS — packed down from $C000 (the layout pass)
+    1.C000–1.CFFF  KCODE and KDATA (3 584 B, to 1.CDFF)
+    floor–1.BFFF   KBSS, CODE, RODATA, BSS — packed up to $C000 (the layout pass)
 
-`1.FF45–1.FFF9` is free.  The c128's additions to the C64's image —
-the run-time geometry, the KCALL thunks, the cell and text bodies —
-are estimated at 1.5–2.5 K; the floor at about `1.8200`, and never
-below `1.8000` (the floor gate's c128 row).
+The loader copies the whole page above the MMU in one run: CSE runs
+only its interrupt page and vectors from there, the rest of
+`1.FF05–1.FFFF` is unused.  C2's link (the 6510 set): KBSS 3 967 B,
+CODE 7 926, RODATA 1 214, BSS 776 — the floor at **`1.8900`**, above
+the line at `1.8000` (the floor gate's c128 row, `tests/c128/test_c128_size.py`);
+the PRG is 19 919 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
@@ -1080,14 +1087,15 @@ program's `SYS`; BASIC writes it whenever it reads a line, and BASIC
 does not run while CSE or a program CSE started does).  CSE's
 common-RAM routines live there, installed by the loader:
 
-| Routine | Bytes | Does |
-|---|---|---|
-| `kcall` | 22 | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
-| `scr_lda`, `scr_sta` | 2 × 20 | a VIC screen cell through a pointer + Y, under `$3F` ([platform_layer.md § Display](platform_layer.md#display)) |
-| the BRK and NMI stubs | 2 × 8 | `($0316)` / `($0318)`: `$7E`, then the handler in the image ([platform_layer.md § Vectors](platform_layer.md#vectors)) |
-| the exit | 8 | `$00`, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
+| Routine | Bytes | Owner | Does |
+|---|---|---|---|
+| `kcall` | 22 | kc_thunks.s | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
+| `scr_sta`, `scr_lda` | 17 + 10 | cse_io.s | a VIC screen cell through a pointer + Y, under `$3F`; `scr_lda` ends in `scr_sta`'s tail ([platform_layer.md § Display](platform_layer.md#display)) |
+| the BRK and NMI stubs | 2 × 8 | main.s | `($0316)` / `($0318)`: `$7E`, then the handler in the image ([platform_layer.md § Vectors](platform_layer.md#vectors)) |
+| the exit | 13 | main.s | `$00`, `$0A04` as the loader found it, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
 
-86 of the buffer's 158 bytes.  A program that writes BASIC's input
+78 of the buffer's 158 bytes (`$0204–$0251`), one `COMMON` segment the
+link places there and the loader copies.  A program that writes BASIC's input
 buffer while CSE's routines live there breaks them; *(planned, C3)*
 the userland contract names the range, and every resume re-installs
 them.
@@ -1109,7 +1117,7 @@ RAM.
 | Interrupts | the KERNAL's own entry, mirrored into RAM 1 | the image's vectors |
 | `far_sta` to bank 0 | *(planned, C3)* in common RAM beside `far_lda` | a ROM routine (writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) |
 | Layout | packed down from `1.FFFF`: a floating floor, never below `1.8000` | the image at the ROM's addresses; the state hanging from `1.7FFF` |
-| Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 86 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
+| Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 78 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
 
 *(planned)* Two `.ifdef` bodies in platform.inc (`CSE_CRT`), two
 linker configs from one source, one set of tests.  An EPROM in U36 or

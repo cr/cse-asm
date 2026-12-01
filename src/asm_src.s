@@ -108,7 +108,7 @@ _org_set:       .res 1          ; non-zero after first .org on pass 0
 _dir_errs:      .res 1          ; asm_errors (low) before a directive
 
 ; ═══════════════════════════════════════════════════════════════════════════
-.segment "CODE"
+SEG_XCODE
 ; ═══════════════════════════════════════════════════════════════════════════
 
         .include "log.inc"      ; LOG_ERR / LOG_WARN / LOG_INFO
@@ -446,7 +446,7 @@ _dir_hi:
 .ifdef PLATFORM_WIDE
         .hibytes d_dd-1
 .endif
-.segment "CODE"
+SEG_XCODE
 
 ; ── cpu_lookup / name_lookup ───────────────────────────────────────────────
 ; In: expr_ptr → a word; name_lookup: X = the table's offset from

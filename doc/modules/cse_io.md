@@ -34,12 +34,26 @@ routines) also `_io_col`.
 **On c128** ([platform_layer.md § Terminal](../platform_layer.md#terminal),
 [§ Display](../platform_layer.md#display); since C2): output goes to
 the VIC's screen at `0.0400` through `SCR_STA` (the common-RAM cell
-routine; X kept); the cursor is CSE's own `IO_CX` / `IO_CY` (page 0's
-`$80`, `$81`), told to the KERNAL by `io_sync` (`PLOT`, through
-`KCALL`); `io_getc` is `GETIN` through `KCALL`, `io_kbhit` the KERNAL's
-key count `$D0`; `io_clear_eol` is `ESC Q` through `BSOUT`.  `io_init`
-runs `io_geometry`, whose c128 body is the m65's from `SCRORG` with
-the screen at `$0400` (the VIC's; no bank, no colour pointer).
+routine; A, X, Y kept); the cursor is CSE's own `IO_CX` / `IO_CY`
+(page 0's `$80`, `$81`), told to the KERNAL by `io_sync` (`PLOT`,
+through `KCALL`); `io_getc` is `GETIN` through `KCALL`, `io_kbhit` the
+KERNAL's key count `$D0`; `io_clear_eol` is `io_sync`, then `ESC Q`
+through `BSOUT` (`io_esc`).  `io_init` runs `io_geometry`, whose c128
+body is the m65's from `SCRORG` with the screen at `$0400` (the VIC's;
+no bank, no colour pointer).
+
+cse_io.s owns the display's cell routines on c128: `scr_sta` and
+`scr_lda` in its `COMMON` segment (common RAM), and in its `CODE` one
+entry per pointer, `scr_sta_<ptr>` / `scr_lda_<ptr>`, which writes
+the pointer into the routine's `(zp),y` operand — what `SCR_STA` /
+`SCR_LDA` call (platform.inc;
+[platform_layer.md § Display](../platform_layer.md#display)).
+
+### io_esc (c128)
+**In:** A = the function's character.  **Out:** ESC, then A, sent
+through `BSOUT` — one of the KERNAL editor's ESC functions at its
+cursor (`V` the scroll, `Q` the erase, `O` quote and insert mode off).
+**Clobbers:** A, X, Y.
 
 ### io_geometry (m65)
 **In:** none.  **Out:** `HOME HOME` sent (the full screen is the
@@ -297,6 +311,10 @@ jsr io_utoa in io_putdec — caller's carry passes through.
 
 **Precondition:** CUR_ROW and CUR_COL are valid
 **Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
+
+On c128 the KERNAL editor erases: `io_sync` puts its cursor at
+CSE's, then `ESC Q` (`io_esc`); the postconditions hold for the
+row's columns up to the last (`LAST_COL`).
 
 **Behavior:**
 1. Compute screen address from scr_lo/scr_hi[CUR_ROW]

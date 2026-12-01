@@ -258,10 +258,14 @@ bank-out cells (`PLATFORM_ZP_SWAP`, `PLATFORM_KERNAL_BANKED`)
 ### The c128 page 0 (C2)
 
 Until C3 gives CSE a base page of its own, the c128 build's zero page
-is physical page 0, laid out as the C64's (the table above, `$02–$7F`,
-and the user's `$00–$7F` swapped at the transitions as on the c64:
-`PLATFORM_ZP_SWAP`), plus four cells above it — BASIC's
-floating-point area, idle while BASIC does not run:
+is physical page 0, laid out as the C64's (the table above, and the
+user's `$00–$7F` swapped at the transitions as on the c64:
+`PLATFORM_ZP_SWAP`) less `kernal_out`, the `$01` regime's cell
+(`PLATFORM_KERNAL_BANKED`): the cells after it sit one lower and `$7F`
+is free (zeroed by the cold start; no `$FF` fill, whose
+`__ZP_LAST__` assert is the c64's).  Four cells lie above it, in their
+own segment `ZPEXTRA` — BASIC's floating-point area, idle while BASIC
+does not run:
 
 | Address | Cell | Trait |
 |---|---|---|

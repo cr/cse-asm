@@ -124,7 +124,7 @@ asm_rel16:     .res 1          ; caller: $80 = a branch takes REL16 (cleared her
 ; transitions, c64 — lives in mem.s beside zp_exchange, which swaps it
 ; with the live zero page.)
 
-.segment "CODE"
+SEG_XCODE
 
 ; ── asm_line ─────────────────────────────────────────────────────────────────
 ; asm_line(text)

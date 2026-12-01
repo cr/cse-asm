@@ -8,15 +8,23 @@ Contract source: [doc/testing.md § C128Emu](../../doc/testing.md#c128emu--the-c
 `golden(name)` loads tests/fixtures/golden/<name>.json; `replay(case)`
 runs a recorded probe case on a copy of the booted C128Emu (skipped
 without the C128 ROMs) and returns what it recorded beside x128's.
+`c128_prg` / `c128_debug_prg` build the c128 PRGs once per session;
+`at_prompt()` is a copy of the booted C128Emu with the debug one installed (`install_prg()`)
+and run to the REPL's key wait; `idle()` runs a machine there.
 """
 
+import copy
 import json
 import pathlib
+import subprocess
 
-from c128emu.harness import booted
+import pytest
+
+from c128emu.harness import NDX, booted
 from c128emu.probe import run_emu
 
-GOLDEN = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "golden"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+GOLDEN = ROOT / "tests" / "fixtures" / "golden"
 
 
 def golden(name):
@@ -44,3 +52,48 @@ def replay(case):
 
 def ids(cases):
     return [c["name"] for c in cases]
+
+
+def _build(profile):
+    subprocess.run(["make", profile, "PLATFORM=c128"], cwd=ROOT,
+                   check=True, capture_output=True)
+    d = ROOT / "build" / profile / "c128"
+    return d / "cse-c128.prg", d / "cse.map"
+
+
+@pytest.fixture(scope="session")
+def c128_prg():
+    """The c128 release PRG and its map, built once per session."""
+    return _build("release")
+
+
+@pytest.fixture(scope="session")
+def c128_debug_prg():
+    """The c128 debug PRG (every label in its .lbl) and its map."""
+    return _build("debug")
+
+
+def idle(emu, max_steps=4_000_000):
+    """Run until CSE waits for a key: main_loop entered with the
+    KERNAL's buffer empty (every key typed so far handled)."""
+    loop = emu.sym("main_loop")
+    while True:
+        emu.run_steps(1)
+        emu.run_until(loop, max_cycles=max_steps)
+        if emu.memory[NDX] == 0:
+            return
+
+
+_PROMPT = {}
+
+
+@pytest.fixture
+def at_prompt(c128_debug_prg):
+    """A copy of the booted C128Emu with the c128 debug PRG installed,
+    run from _main to the REPL's key wait; tear_check on."""
+    if "emu" not in _PROMPT:
+        emu = booted()
+        emu.install_prg(*c128_debug_prg)
+        idle(emu)
+        _PROMPT["emu"] = emu
+    return copy.deepcopy(_PROMPT["emu"])

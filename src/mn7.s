@@ -70,7 +70,9 @@
 ; ------------------------------------------------------------
 ; mn7_classify
 ; ------------------------------------------------------------
-.segment "CODE"
+        .include "platform.inc"         ; SEG_XCODE
+
+SEG_XCODE
 
 mn7_classify:
         ; ── fingerprint low bits: c3>>2 ───────────────────────

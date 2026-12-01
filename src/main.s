@@ -176,7 +176,8 @@ _irq_saved_a:      .res 1      ; scratch for cse_brk_handler_early's
                                 ; while we clobber A with the
                                 ; bank_out_stub address bytes, then
                                 ; restored for the FF48-style push.
-
+.endif
+.ifdef PLATFORM_ZP_SWAP
 .segment "KBSS"                 ; under the KERNAL (memory_design.md § Banked layout)
 COLD_ZP:        .res $7F        ; the cold-init snapshot of $01-$7F, for
                                 ;   cse_exit_to_basic
@@ -194,6 +195,15 @@ COLD_ZP:        .res $7F        ; the cold-init snapshot of $01-$7F, for
         .word 2026
         .byte $9E
         .byte "2061", 0
+@next:  .word 0
+.endif
+; c128: `10 SYS 7181` — the loader at $1C0D, bank 15 (loader.md).
+.ifdef PLATFORM_C128
+.segment "EXEHDR"
+        .word @next
+        .word 10
+        .byte $9E
+        .byte "7181", 0
 @next:  .word 0
 .endif
 ; m65: `10 SYS 8205` — the loader at $200D (memory_design.md § Memory
@@ -284,6 +294,24 @@ FK_F2 = * - fk_keys + 1
         and #$FE
         sta CPU_PORT
 .endif
+.ifdef PLATFORM_C128
+        ; the ten function keys' definitions emptied: a key gives its
+        ; own code (the editor expands in its scan, not in GETIN)
+        ldx #KEYS_MAX
+@fkey:  txa
+        pha
+        lda #rp_ptr             ; (any page-0 pointer: length 0)
+        ldy #0
+        KCALL PFKEY
+        pla
+        tax
+        dex
+        bne @fkey
+        bit MODE_80             ; 40 columns: the VIC's screen
+        bpl @vic
+        KCALL SWAPPER
+@vic:
+.endif
 
         ; ── 4. Install interrupt hooks BEFORE any bank-out ──
         jsr setup_interrupts
@@ -324,7 +352,8 @@ FK_F2 = * - fk_keys + 1
         inx
         bcc @zp                 ; (always: C=0 from the cpx)
 @zp_done:
-.else
+.endif
+.ifdef PLATFORM_C64
         .import __ZP_LAST__
         .assert __ZP_LAST__ = ZP_FILL_END, error, "c64: a free ZP byte, which cold init would fill"
         .import __BORDER_RUN__, __BORDER_SIZE__
@@ -341,7 +370,7 @@ FK_F2 = * - fk_keys + 1
         sta DMA_LIST_HI
         lda #<prog_fill_job
         sta DMA_START_ENH
-.else
+.elseif .not .defined(PLATFORM_APART)
         ; by pages, up to cse_start's
         jsr cse_start           ; X = its page
         ldy #<WORKSTART         ; (0: page-aligned)
@@ -469,6 +498,20 @@ cse_exit_to_basic:
         bpl @rzp
         jmp KERNAL_WARM         ; RESTOR, IOINIT, CINT's body (CHARSET_LOCK
                                 ;   0), BASIC's warm start (its cli)
+.endif
+.ifdef PLATFORM_C128
+        sei
+        KCALL RESTOR            ; before the ZP: an NMI finds the KERNAL's
+        lda #$93                ; the screen cleared
+        KCALL CHROUT
+        ldx #$7E
+@rzp128:
+        lda COLD_ZP,x           ; $7F down to $01
+        sta CPU_PORT,x
+        dex
+        bpl @rzp128
+        jmp c_exit              ; bank 15, $0A04 back, BASIC 7's warm
+                                ;   start (its cli)
 .endif
 
 ; ── run_line — line_buf through exec_line, then its run ─────
@@ -909,7 +952,42 @@ prompt_col:
         rts
         .assert VEC_INMI = VEC_IBRK + 2, error, "IBRK and INMI are adjacent"
 .endif
+.ifdef PLATFORM_C128
+        ldx #3                  ; IBRK, INMI -> the common-RAM stubs
+@v:     lda @tab,x
+        sta IBRK_VEC,x
+        dex
+        bpl @v
+        rts
+@tab:   .word c_brk_stub, c_nmi_stub
+        .assert INMI_VEC = IBRK_VEC + 2, error, "IBRK and INMI are adjacent"
+.endif
 .endproc
+
+.ifdef PLATFORM_C128
+; The c128's entries in common RAM (memory_design.md § Common RAM
+; (c128)): IBRK's and INMI's stubs — CSE's $7E, then the handler, the
+; KERNAL's frame on the stack (main.md § setup_interrupts) — and Q's
+; exit: bank 15, $0A04 as the loader found it (it writes the operand),
+; BASIC 7's warm start.
+        .export c_exit_irq      ; loader.s
+.segment "COMMON"
+c_brk_stub:
+        lda #CFG_CSE
+        sta MMU_CR
+        jmp cse_brk_handler
+c_nmi_stub:
+        lda #CFG_CSE
+        sta MMU_CR
+        jmp cse_nmi_handler
+c_exit: lda #CFG_SYSTEM
+        sta MMU_CR
+c_exit_irq:
+        lda #0                  ; $0A04 as the loader found it
+        sta BASIC_IRQ
+        jmp (BASIC_WARM_VEC)
+.segment "CODE"
+.endif
 
 ; ── reset_globals ────────────────────────────────────────────
 reset_globals:
@@ -1312,9 +1390,21 @@ cse_nmi_handler:
         rti
 @stop:
 .endif
+.ifdef PLATFORM_C128
+        ; the KERNAL's frame: CFG Y X A P PC.  RESTORE alone: left through
+        ; the interrupt page's exit, the interrupted $FF00 put back
+        STOP_KEY_UP             ; (under $7E the I/O is in)
+        bcc @stop128
+@back128:
+        jmp INT_EXIT
+@stop128:
+.endif
         bit in_userland
 .ifdef PLATFORM_C64
         bvs @back               ; a transition: as RESTORE alone
+.endif
+.ifdef PLATFORM_C128
+        bvs @back128            ; a transition: as RESTORE alone
 .endif
 .ifdef PLATFORM_M65
         bvs @held               ; a transition (the hold delivered it at

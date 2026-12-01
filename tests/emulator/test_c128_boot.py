@@ -9,14 +9,18 @@ Contract source: [doc/testing.md § Tier X on x128](../../doc/testing.md#tier-x-
 K5 for the c128 path: x128 started as tests/x128.py starts it — from
 rom/'s pinned ROMs, in console mode — reaches READY., and a three-line
 BASIC program typed through the KERNAL's buffer (x128's feed, C128Emu's
-inject_keys) runs to the same 40-column screen on both.  Skipped, with
-the reason, where x128 cannot run (x128.missing()).
+inject_keys) runs to the same 40-column screen on both.  The c128
+release PRG (since C2), where LOAD puts it, `RUN` typed: its cold start
+shows the same screen — the splash and the prompt row — on both.
+Skipped, with the reason, where x128 cannot run (x128.missing()).
 
 Not collected by a plain `pytest` (testpaths); run it by path:
 
     pytest tests/emulator
 """
 
+import pathlib
+import subprocess
 import time
 
 import pytest
@@ -26,6 +30,9 @@ from c128emu.harness import booted
 from emu_base import decode_screen_codes
 
 PROGRAM = b'10 PRINT 6*7\r20 PRINT "HI"\r30 END\rRUN\r'
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+TEXT_TOP, ENTRY = 0x1210, 0x1C0D        # as capture_c128_premise.py sets them
+PROMPT = bytes([0x31, 0x03, 0x30, 0x30, 0x3A])          # "1c00:"
 
 pytestmark = pytest.mark.skipif(x128.missing() is not None,
                                 reason=x128.missing() or "")
@@ -61,4 +68,46 @@ def x128_screen():
 def test_a_typed_program_leaves_the_same_screen_on_x128_and_c128emu():
     got, want = emu_screen(), x128_screen()
     assert want.count("ready.") == 2
+    assert got == want
+
+
+def c128_prg():
+    subprocess.run(["make", "release", "PLATFORM=c128"], cwd=ROOT,
+                   check=True, capture_output=True)
+    d = ROOT / "build" / "release" / "c128"
+    return d / "cse-c128.prg", d / "cse.map"
+
+
+def emu_cse_screen(prg, map_path):
+    emu = booted()
+    emu.place_prg(prg, map_path)
+    emu.write_word(TEXT_TOP, ENTRY)
+    emu.inject_keys(b"RUN\r")
+    emu.tear_check = True
+    for _ in range(200):
+        emu.run_steps(20_000)
+        if PROMPT in bytes(emu.screen_row(24)):
+            break
+    emu.run_steps(100_000)
+    return text(bytes(c for r in range(25) for c in emu.screen_row(r)))
+
+
+def x128_cse_screen(prg):
+    data = prg.read_bytes()
+    with x128.X128() as vc:
+        vc.wait_for_ready()
+        vc.write(data[0] | data[1] << 8, data[2:], bank="ram00")
+        vc.write(TEXT_TOP, bytes([ENTRY & 0xFF, ENTRY >> 8]), bank="ram00")
+        vc.feed(b"RUN\r")
+        vc.resume()
+        vc.wait_for_screen(PROMPT)
+        vc.resume()
+        time.sleep(0.3)
+        return text(vc.screen40())
+
+
+def test_the_c128_prg_shows_the_same_prompt_on_x128_and_c128emu():
+    prg, map_path = c128_prg()
+    got, want = emu_cse_screen(prg, map_path), x128_cse_screen(prg)
+    assert want[24] == "1c00:"
     assert got == want

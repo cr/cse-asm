@@ -42,6 +42,9 @@
         .import hl_row                                  ; hilite.s
         .import row_copy, strip_copy                    ; screen.s
 .endif
+.ifdef PLATFORM_C128
+        .import reset_screen            ; screen.s: leave_editor (C2)
+.endif
 .ifdef PLATFORM_KERNAL_BANKED
         .import cold_enter, cold_leave  ; CCALL (mem.s)
 .endif
@@ -178,7 +181,7 @@ clip_keys:
 CLIP_KEYS = * - clip_keys
 
 ; ── CODE ─────────────────────────────────────────────────────
-.segment "CODE"
+SEG_XCODE
 
 ; ── Shared internal helpers ──────────────────────────────────
 
@@ -232,6 +235,8 @@ _ed_scr_src:                    ; A = the offset's high byte
         sta ed_scr+1
         FAR_BANK ed_scr, BANK_SRC
         rts
+.endif
+.ifdef PLATFORM_GEOMETRY
 
 ; _ed_status_right — ed_scr = the status row + (width − 40), so the
 ; c64 bar's columns 19–39 (free: and LLLL,CC) are anchored to the
@@ -583,7 +588,7 @@ _line_back:                     ; ed_scr back to its line's start
         rts
         .segment "BSS"      ; CODE stays read-only
 @rem:   .res 1
-        .segment "CODE"
+        SEG_XCODE
 .endproc
 
 ; ── ed_status_pos — update cursor position (cols 33-39; m65: from
@@ -794,7 +799,7 @@ _line_back:                     ; ed_scr back to its line's start
 
         .segment "BSS"      ; CODE stays read-only
 @fn_len:  .res 1
-        .segment "CODE"
+        SEG_XCODE
 .endproc
 
 ; ── ed_render_range — render screen rows from..to ─────────────
@@ -832,7 +837,7 @@ _line_back:                     ; ed_scr back to its line's start
         .segment "BSS"      ; CODE stays read-only
 @from:   .res 1
 @to:     .res 1
-        .segment "CODE"
+        SEG_XCODE
 .endproc
 
 ; ── ed_render — full redraw (ED_ROWS lines + status) ─────────
@@ -1139,7 +1144,7 @@ line_vwidth:
 
         .segment "BSS"      ; CODE stays read-only
 @target: .res 1
-        .segment "CODE"
+        SEG_XCODE
 .endproc
 
 ; ── ed_cursor_up ──────────────────────────────────────────────
@@ -1239,7 +1244,7 @@ UNDO_REC:  .res 4               ; the undo's record
 .segment "IOBSS"                ; under the I/O, $D000-$D3E7 (copy_1000, $01 = $34)
 REPL_SCREEN: .res 1000          ; the REPL screen save (m65: screen.s's KBSS)
 .endif
-.segment "CODE"
+SEG_XCODE
 
 ; ── _sel_row — the row just drawn (rl_row; ed_tmp its screen start)
 ; inverted when its line, ed_top_line + rl_row, is selected (sel_lo ..
@@ -2232,7 +2237,7 @@ _find_here:
         lda gap_hi+1
         sta PR_POS+1
         jmp _cap_col
-.segment "CODE"
+SEG_XCODE
 
 ; ── ed_handle_key — main keystroke dispatcher ─────────────────
 ; Input: A = PETSCII key code
@@ -2552,7 +2557,7 @@ _find_here:
 
         .segment "BSS"      ; CODE stays read-only
 @key:          .res 1
-        .segment "CODE"
+        SEG_XCODE
 .endproc
 
 ; ── Mode switching ───────────────────────────────────────────
@@ -2599,7 +2604,7 @@ _find_here:
         lda IO_CY
         sta repl_cur_y
 
-.ifndef PLATFORM_DMA
+.ifdef PLATFORM_KERNAL_BANKED
         ; Save REPL screen RAM to REPL_SCREEN, under the I/O
         lda #<SCREEN
         sta save_ptr
@@ -2629,7 +2634,8 @@ _find_here:
         sta SCREEN + 23 * 40,y
         dey
         bpl @ctx
-.else
+.endif
+.ifdef PLATFORM_DMA
         jsr screen_save         ; the mode's width x height to REPL_SCREEN
         jsr colour_fill         ;   (and its colour); the editor's screen
                                 ;   starts in the foreground colour
@@ -2675,7 +2681,7 @@ _find_here:
 @in_view:
 .endif
 
-.ifdef PLATFORM_GEOMETRY
+.ifdef PLATFORM_DMA
         ; ed_render draws every source row and the bar; the context rows
         ; (height − 2, − 1) are the REPL rows max(0, cy − 2) and the next,
         ; from the saved screen, with their colours
@@ -2701,7 +2707,7 @@ _find_here:
 
 ; ── leave_editor — switch from editor to REPL ─────────────────
 .proc leave_editor
-.ifndef PLATFORM_DMA
+.ifdef PLATFORM_KERNAL_BANKED
         ; Restore REPL screen from REPL_SCREEN, under the I/O
         lda #<REPL_SCREEN
         sta save_ptr
@@ -2712,8 +2718,13 @@ _find_here:
         lda #>SCREEN
         sta ed_scr+1
         jsr copy_1000
-.else
+.endif
+.ifdef PLATFORM_DMA
         jsr screen_restore      ; REPL_SCREEN to the mode's screen
+.endif
+.ifdef PLATFORM_C128
+        jsr reset_screen        ; C2: no save yet (C4: IOBSS, far) — the
+                                ;   REPL's screen comes back cleared
 .endif
 
         ; Restore REPL cursor position

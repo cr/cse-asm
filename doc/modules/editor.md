@@ -391,6 +391,14 @@ This is a full screen swap — no shared display area.  The editor
 owns all 25 rows while active; the REPL gets its screen back
 verbatim.
 
+**On c128** (C2): the editor is built and not yet tested on the c128
+(C4 is its milestone).  There is no screen save yet: `enter_editor`
+draws over the REPL's screen (its rows 23–24 stay as they were, no
+context strip), and `leave_editor` clears the screen (`reset_screen`)
+before it restores the REPL cursor.  *(planned, C4)* The save in
+`IOBSS` under bank 1's I/O, by the far routines, the context strip
+from it (the m65's shape).
+
 ### Keystroke dispatch
 
 `ed_handle_key` handles one key per call and always ends by syncing

@@ -198,6 +198,8 @@ def test_the_kernal_call_macros_are_the_documented_family():
     ('.segment "KCODE"\n        rts\n.segment "CODE"\n        PLAT_SETBNK\n', False),
     ('.segment "KCODE"\n        rts\n.code\n        KCALL GETIN\n', False),
     ('.segment "KCODE"\n        rts\n        SEG_BORDER\n        KCALL GETIN\n', False),
+    ('SEG_XCODE\n        KCALL GETIN\n', True),            # the c128's XCODE
+    ('SEG_XCODE\n        rts\n.segment "CODE"\n        KCALL GETIN\n', False),
     # a file's own macro that wraps a call is a site where it is used
     ('.macro GETK\n        KCALL GETIN\n.endmacro\n.segment "KCODE"\n        GETK\n', True),
     ('.macro GETK\n        KCALL GETIN\n.endmacro\n.segment "KCODE"\n        rts\n', False),
@@ -257,6 +259,7 @@ def test_kernal_call_check(tmp_path):
     (tmp_path / "platform.inc").write_text(
         "CHROUT          = $FFD2         ; c\n"
         "KERNAL_JUMP_PAGE = $FF00\n"
+        "INT_EXIT        = $FF33         ; the c128's interrupt page\n"
         "VIC_BRD         = $D020\n")
     assert AUDIT.kernal_entries(tmp_path) == {"CHROUT"}
     (tmp_path / "m.s").write_text(
@@ -292,8 +295,9 @@ def test_m65_every_kernal_thunk_is_called(cse_m65_release_prg):
     entry the m65 build calls — a missing one fails the link, an unused
     one (9 bytes) fails here."""
     _, map_path = cse_m65_release_prg
-    thunks = ["kc_" + e for e in re.findall(
-        r"^\s*KC_THUNK\s+(\w+)", (ROOT / "src" / "kc_thunks.s").read_text(), re.M)]
+    text = (ROOT / "src" / "kc_thunks.s").read_text()
+    m65 = text[text.index(".ifdef PLATFORM_M65"):text.index(".ifdef PLATFORM_C128")]
+    thunks = ["kc_" + e for e in re.findall(r"^\s*KC_THUNK\s+(\w+)", m65, re.M)]
     importers = _m65_thunk_importers(map_path)
     assert len(thunks) == len(set(thunks))
     assert sorted(n for n in thunks if not importers.get(n)) == []

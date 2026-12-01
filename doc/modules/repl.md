@@ -1221,6 +1221,12 @@ page `$00–$09` and `$90–$FA`, `0.0200–0.15FF`) and the KERNAL's and
 the ROM's banks are not listed; the `zp` rows are the program's part
 of base page 0 ([userland_contract.md § 3 On m65: memory regions](../userland_contract.md#on-m65-memory-regions)).  Tests: `tests/integration/test_m65_repl.py`.
 
+**On c128** (C2; [platform_layer.md § Info map](../platform_layer.md#info-map)):
+the c64's row shape (8 bytes, no bank column) with bank 0's free rows,
+`zp` `$0002–$007F` (swapped, as on the c64) and `work` `$1C00–$FEFF`,
+then the shared `src` row; the splash shows the free rows.
+*(planned, C3)* The two banks' map, `b.aaaa-bbbb`.
+
 ### Banks (m65)
 
 Both address forms, the prompt, `@`, `m`, `.`, `d`, `+`, `-`, `h`,

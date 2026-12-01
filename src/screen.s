@@ -14,9 +14,12 @@
 .endif
         .export vic_reset
         .export kernal_screen_reset
+.ifdef PLATFORM_KERNAL_CHARSET
+        .export set_charset             ; vic_reset's tail
+.endif
         .export cursor_row
 .ifdef PLATFORM_DMA
-        .export screen_mode_set, screen_save, screen_restore, set_charset
+        .export screen_mode_set, screen_save, screen_restore
         .export screen_stash, screen_unstash
         .export colour_fill, hl_pal, row_copy, strip_copy, theme_apply
         .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
@@ -25,6 +28,9 @@
         .importzp _io_col
 .endif
         .import io_sync
+.ifdef PLATFORM_KERNAL_TEXT
+        .import io_esc
+.endif
         .import scr_lo, scr_hi
         .import _io_scr_setup
         .importzp _io_scr
@@ -125,10 +131,15 @@ hl_grp:    .byte HL_CLASSES - 1, 2 * HL_CLASSES - 1      ; each group's last
 hl_greys:  .byte 15, 12, 11, 12, 15
 hl_luma:   .byte 0, 32, 10, 22, 13, 19, 4, 28, 17, 11, 20, 11, 17, 27, 21, 23
            .byte 9, 16, 23, 26, 23, 23, 18, 21, 19, 15, 7, 3, 8, 11, 12, 15
+.endif
+.if .defined(PLATFORM_THEMES) .or .defined(PLATFORM_KERNAL_TEXT)
+        .segment "RODATA"
 ; theme colour index -> the PETSCII code BSOUT takes for it
 pet_colour:
         .byte $90, $05, $1C, $9F, $9C, $1E, $1F, $9E
         .byte $81, $95, $96, $97, $98, $99, $9A, $9B
+.endif
+.ifdef PLATFORM_DMA
 ; vic_reset: the VIC-IV register set the KERNAL leaves for each text
 ; mode (recorded on 920413 and 920421: m65_editor.json, vic_modes —
 ; test_m65_display.py holds this table to it), but 80 x 50's $D05B: the
@@ -291,6 +302,12 @@ THEME_LEN = * - theme_defaults
         lda theme_bg
         sta VIC_BG
         lda theme_fg
+.ifdef PLATFORM_KERNAL_TEXT
+        tax                     ; the KERNAL's text colour: a colour
+        lda pet_colour,x        ;   code through BSOUT
+        KCALL CHROUT
+        lda theme_fg
+.else
         ; Also update the KERNAL's text-colour variable at
         ; $0286 (CHRCOLOR — page-2 RAM, part of the KERNAL
         ; work area, NOT zero page).  KERNAL CHROUT ($FFD2)
@@ -301,6 +318,7 @@ THEME_LEN = * - theme_defaults
         ; behind, and the wrong colour persists until CSE next
         ; calls restore_colors after the user code returns.
         sta CHRCOLOR
+.endif
         ; fill color RAM with theme_fg
         ldx #0
 @fill:  sta COLOR_RAM,x
@@ -621,6 +639,17 @@ charset:                        ; (set_charset: main.s's m65 one)
         lda #$0E                ; the lower/upper-case set by the KERNAL's
         KJMP CHROUT             ;   own switch (the pointer selects it already)
 .endif
+.ifdef PLATFORM_C128
+        lda theme_border        ; the rest of the VIC is the editor's,
+        sta VIC_BRD             ;   kept from its shadows by its interrupt
+        lda theme_bg
+        sta VIC_BG
+charset:                        ; (set_charset: main.s's c128 one)
+        lda #$0E                ; lower/upper case, then the
+        KCALL CHROUT            ;   C= + SHIFT switch locked
+        lda #$0B
+        KJMP CHROUT
+.endif
 .endproc
 .ifdef PLATFORM_KERNAL_CHARSET
 set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
@@ -631,23 +660,28 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
 ; ═════════════════════════════════════════════════════════
 .proc reset_screen
         jsr restore_colors
+.ifdef PLATFORM_KERNAL_TEXT
+        lda #$93                ; the editor's clear: the cells and their
+        KCALL CHROUT            ;   colour (restore_colors' code)
+.else
         lda #$20                ; fill screen with spaces
         ldx #0
-.ifndef PLATFORM_DMA
+  .ifndef PLATFORM_DMA
 @clr:   sta SCREEN,x
         sta SCREEN+$100,x
         sta SCREEN+$200,x
         sta SCREEN+$300,x
         inx
         bne @clr
-.else
+  .else
         jsr fill_rows_from      ; the whole screen, one DMA fill
+  .endif
 .endif
         lda #0                  ; the cursor home
         jmp cursor_row
 .endproc
 
-.ifdef PLATFORM_GEOMETRY
+.ifdef PLATFORM_ESC_MODES
 ; ═════════════════════════════════════════════════════════
 ; screen_mode_set — ESC A through BSOUT (A = '4' 40 x 25, '5' 80 x 50,
 ; '8' 80 x 25: the KERNAL switches), then the geometry, the VIC set,
@@ -741,15 +775,26 @@ screen_mode_set:
         ; A1: ESC O (quote and insert mode off — first, so what follows
         ; is obeyed), HOME HOME (out of a program's window); the caller's
         ; io_sync then tells the KERNAL CSE's cursor.  No line links.
+  .ifdef PLATFORM_KERNAL_TEXT
+        lda #$4F                ; ESC O
+        jsr io_esc
+  .else
         lda #$1B                ; ESC
         KCALL CHROUT
         lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
         KCALL CHROUT
+  .endif
         lda #$13                ; HOME
         KCALL CHROUT
         lda #$13                ; HOME
         KCALL CHROUT
+  .ifdef PLATFORM_KEY_CELLS
+        lda #0                  ; and the typed keys dropped
+        IO_KBD_FLUSH
+        rts
+  .else
         jmp io_kbd_flush        ; and the typed keys dropped (c64: $C6 = 0)
+  .endif
 .endif
 .endproc
 
@@ -782,6 +827,9 @@ screen_mode_set:
         lda #$20                ;   the width; _io_scr still the row's)
         ldy #0
         jmp _fill_a
+.elseif .defined(PLATFORM_KERNAL_TEXT)
+        lda #$56                ; ESC V: the editor's scroll
+        jmp io_esc
 .else
         sei                     ; prevent VIC tearing
         ldx #0                  ; X = the destination row

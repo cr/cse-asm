@@ -13,7 +13,11 @@ operands $02AA and $02B9 zeroed: INDFET's and INDSTA's, written at run
 time), BASIC's CHRGET ($0380-$039F) and the VDC's RAM where the ROMs
 write it (the screen $0000-$07CF, the attributes $0800-$0FCF, the
 character set $2000-$3FFF; x128 powers the rest on as $FF $00 …);
-whether the VDC's glyph $81 is glyph $01 inverted.  The cursor cell's reverse bit is cleared (its blink
+whether the VDC's glyph $81 is glyph $01 inverted; whether RAM 0 and
+RAM 1 hold the KERNAL ROM's interrupt page ($FF05-$FF44) and its
+vectors ($FFFA-$FFFF) — the KERNAL's own copies, which an interrupt
+under a configuration that maps RAM there runs (memory_design.md
+§ Principles (c128)).  The cursor cell's reverse bit is cleared (its blink
 phase varies run by run).  tests/c128/test_c128emu.py holds the booted
 C128Emu to it.
 
@@ -37,10 +41,12 @@ HASHED = {"common_ram": (0x02A2, 0x5E), "chrget": (0x0380, 0x20)}
 RUN_TIME = (0x02AA, 0x02B9)             # INDFET's / INDSTA's pointer operands
 VDC_SET = ((0x0000, 0x07D0), (0x0800, 0x0FD0), (0x2000, 0x4000))  # what the ROMs write
 CHARSET = 0x2000                       # the VDC's character set, as the KERNAL loads it
+MIRRORED = ((0xFF05, 0x40), (0xFFFA, 6))  # the interrupt page, the vectors
 
 
-def facts(read, vdc):
-    """The record, from `read(addr, n)` (RAM 0) and the VDC's RAM."""
+def facts(read, vdc, read1, rom):
+    """The record, from `read(addr, n)` (RAM 0), the VDC's RAM, and
+    `read1(addr, n)` / `rom(addr, n)` (RAM 1, the KERNAL ROM)."""
     out = dict(vectors=read(0x0314, 32).hex())
     out.update({k: read(a, n).hex() for k, (a, n) in CELLS.items()})
     screen = bytearray(read(0x0400, 1000))
@@ -57,13 +63,17 @@ def facts(read, vdc):
     glyph = lambda c: vdc[CHARSET + 16 * c:CHARSET + 16 * c + 8]   # noqa: E731
     out["vdc_glyph_81_is_01_inverted"] = all(
         a == b ^ 0xFF for a, b in zip(glyph(0x81), glyph(0x01)))
+    out["kernal_page_in_ram"] = [all(r(a, n) == rom(a, n) for a, n in MIRRORED)
+                                 for r in (read, read1)]
     return out
 
 
 def main():
     with recording() as vc:
         entry = facts(lambda a, n: vc.read(a, n, bank="ram00"),
-                      vc.read(0x0000, 0x4000, bank="vdc"))
+                      vc.read(0x0000, 0x4000, bank="vdc"),
+                      lambda a, n: vc.read(a, n, bank="ram01"),
+                      lambda a, n: vc.read(a, n, bank="rom"))
         entry["mmu"] = vc.read(0xD500, 12, bank="io").hex()
         hdr = header(vc)
     write_recording(GOLDEN, hdr, "boot", [entry])

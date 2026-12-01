@@ -67,7 +67,7 @@ _dasm_pfx:     .res 1          ; the peeled prefixes (PFX_*), dasm.md § Prefix 
 .endif
 
 ; ── CODE ─────────────────────────────────────────────────
-.segment "CODE"
+SEG_XCODE
 
 ; ════════════════════════════════════════════════════════════
 ; Entry point: dasm_insn

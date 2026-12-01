@@ -28,7 +28,9 @@ TI = 0x00A0                    # the KERNAL's jiffy clock, $A0-$A2 (recorded bel
 def test_the_booted_machine_is_x128s():
     emu = booted()
     got = facts(lambda a, n: bytes(emu.memory.read_bank(0, a + k) for k in range(n)),
-                emu.vdc.ram)
+                emu.vdc.ram,
+                lambda a, n: bytes(emu.memory.read_bank(1, a + k) for k in range(n)),
+                lambda a, n: bytes(emu._kernal_byte(a + k) for k in range(n)))
     got["mmu"] = bytes(emu.memory.io_read(0x500 + k) for k in range(12)).hex()
     assert got == BOOT
 

@@ -47,6 +47,11 @@ stub_x:         .res 1          ; the entry's index across the stub's MAPs
 ; through platform.inc's IO_CX / IO_CY and WIDTH / HEIGHT defines.
 ; The hot ones only (every character's clamp); the rest of the
 ; geometry is cse_io.s's BSS — the base page has no room for it.
+.ifdef PLATFORM_ZP_SWAP                 ; c128: the C64's page kept, these
+  .ifdef PLATFORM_GEOMETRY              ;   four above it, $80-$83 (zp.md)
+        .segment "ZPEXTRA": zeropage
+  .endif
+.endif
 .ifndef PLATFORM_KERNAL_CURSOR
         .exportzp io_cx, io_cy
 io_cx:          .res 1          ; the cursor column
@@ -61,6 +66,8 @@ io_key:         .res 1          ; io_kbhit's lookahead (0: none)
 scr_width:      .res 1
 scr_last_col:   .res 1          ; width - 1
 .endif
+
+        .segment "ZEROPAGE"
 
 ; ── the terminal's colour (m65; cse_io.md § Colour on m65) ──
 ; Every cell the terminal writes gets io_colour, through _io_col: the

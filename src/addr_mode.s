@@ -95,7 +95,7 @@ _au_far:       .res 1   ; result: 1 = the operand was written in brackets ([e], 
 _str_A: .byte 'A', 0    ; PETSCII "A\0" — sym_lookup probe for shadow detection
 
 ; ── Code ──────────────────────────────────────────────────────────────────────
-        .segment "CODE"
+        SEG_XCODE
 
 ; The scanning helpers chain into one another; each keeps X (mode_parse
 ; carries the mode in X to its exit through _au_check_end).

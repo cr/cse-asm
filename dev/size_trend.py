@@ -38,6 +38,7 @@ BUILDS = {
     "c64-6510":   ("build/release/6510", "cse.prg"),
     "c64-6502":   ("build/release/6502", "cse-6502.prg"),
     "m65-45gs02": ("build/release/m65",  "cse-m65.prg"),
+    "c128-6510":  ("build/release/c128", "cse-c128.prg"),
 }
 
 BUILD_PCT = 4.0

@@ -7,8 +7,15 @@ Two-pass build:
   1. Trial link with c64_trial.cfg → trial.map (measures segment sizes)
   2. This script reads sizes, computes RUNTIME_START, writes production cfg
 
-Usage: compute_layout.py <trial.map> <cfg_template> > <output.cfg>
+Usage: compute_layout.py [--ceiling N --line N --kbss-first] <trial.map> <cfg_template> > <output.cfg>
+
+The c64's bounds are the defaults: the runtime packed down from $D000,
+the workspace from $0800.  The c128's RAM installation passes its own
+(build_system.md § The c128 builds): the ceiling $C000, the line
+$8000 below which the floor may not fall, and KBSS packed first, at
+the page-aligned floor, under CODE, RODATA and BSS.
 """
+import argparse
 import re
 import sys
 
@@ -34,15 +41,46 @@ def parse_segment_sizes(map_path):
     return sizes
 
 
-def main():
-    if len(sys.argv) != 3:
-        print(f"Usage: {sys.argv[0]} <trial.map> <cfg_template>",
-              file=sys.stderr)
+def c128_layout(sizes, ceiling, line, template):
+    """The c128's packed area: KBSS (page-aligned) at the floor, then
+    CODE, RODATA, BSS up to the ceiling.  The floor never below `line`."""
+    kbss = sizes.get("KBSS", 0)
+    code = sizes.get("BORDER", 0) + sizes.get("CODE", 0)
+    rodata = sizes.get("RODATA", 0)
+    bss = sizes.get("BSS", 0)
+    pad = (kbss + code + rodata) & 1
+    total = kbss + code + rodata + pad + bss
+    floor = (ceiling - total) & 0xFF00
+    if floor < line:
+        print(f"ERROR: the c128's floor ${floor:04X} below the line ${line:04X} "
+              f"({total} bytes packed)", file=sys.stderr)
         sys.exit(1)
+    code_start = floor + kbss
+    bss_start = code_start + code + rodata + pad
+    out = template.replace("@@RUNTIME_START@@", f"${floor:04X}")
+    out = out.replace("@@CODE_START@@", f"${code_start:04X}")
+    out = out.replace("@@BSS_START@@", f"${bss_start:04X}")
+    sys.stdout.write(out)
+    print(f"  layout: FLOOR=1.${floor:04X} CODE=${code_start:04X} BSS=${bss_start:04X} "
+          f"packed={total} (line ${line:04X}: {(floor - line) >> 8} pages above)",
+          file=sys.stderr)
 
-    map_path, template_path = sys.argv[1], sys.argv[2]
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ceiling", type=lambda v: int(v, 0))
+    ap.add_argument("--line", type=lambda v: int(v, 0))
+    ap.add_argument("--kbss-first", action="store_true")
+    ap.add_argument("map_path")
+    ap.add_argument("template_path")
+    args = ap.parse_args()
+    map_path, template_path = args.map_path, args.template_path
 
     sizes = parse_segment_sizes(map_path)
+    if args.kbss_first:
+        with open(template_path) as f:
+            c128_layout(sizes, args.ceiling, args.line, f.read())
+        return
     code_size = sizes.get("BORDER", 0) + sizes.get("CODE", 0)
     rodata_size = sizes.get("RODATA", 0)
     bss_size = sizes.get("BSS", 0)

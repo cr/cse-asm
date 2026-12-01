@@ -115,7 +115,7 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
 st_start_hi: .res 1             ; the starting slot's ninth bit (the wrap test)
 .endif
 
-.segment "CODE"
+SEG_XCODE
 
 ; ═════════════════════════════════════════════════════════
 ; sym_clear — empty every slot, reset the heap

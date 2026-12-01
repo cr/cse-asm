@@ -67,9 +67,11 @@ PLATFORM ?= c64
 _NON_PRG_GOALS := help themes clean clean-tables tables m65-rom check-roms
 ifeq ($(PLATFORM),m65)
   override CPU := 45gs02
+else ifeq ($(PLATFORM),c128)
+  override CPU := 6510
 else ifneq ($(PLATFORM),c64)
   ifneq ($(filter-out $(_NON_PRG_GOALS),$(or $(MAKECMDGOALS),all)),)
-    $(error PLATFORM=$(PLATFORM): no PRG for this platform; PLATFORM=c64 and PLATFORM=m65 build PRGs)
+    $(error PLATFORM=$(PLATFORM): no PRG for this platform; PLATFORM=c64, m65 and c128 build PRGs)
   endif
 endif
 
@@ -112,6 +114,7 @@ TAB_WIDTH ?= 8
 # § Platforms and defines).
 _c64_PDEFS    = -DPLATFORM_C64
 _m65_PDEFS    = -DPLATFORM_M65
+_c128_PDEFS   = -DPLATFORM_C128
 PLATFORM_DEFS = $(_$(PLATFORM)_PDEFS)
 
 _6510_DEFS    = -DCPU_6510 -DDEFAULT_CPU=0 -DCPU_CEIL=1 -DTAB_WIDTH=$(TAB_WIDTH)
@@ -143,6 +146,9 @@ MN_SRCS   = $(_$(CPU)_MN)
 ifeq ($(PLATFORM),m65)
   SUBDIR   = m65
   PRG_NAME = cse-m65.prg
+else ifeq ($(PLATFORM),c128)
+  SUBDIR   = c128
+  PRG_NAME = cse-c128.prg
 else
   SUBDIR   = $(_$(CPU)_SUBDIR)
   PRG_NAME = $(_$(CPU)_PRG)
@@ -169,6 +175,8 @@ endif
 # 3-digit hex code: make THEME=cb5
 ifeq ($(PLATFORM),m65)
   THEME ?= CONCRETE
+else ifeq ($(PLATFORM),c128)
+  THEME ?= C128
 else
   THEME ?= CLOUDY
 endif
@@ -214,12 +222,14 @@ endif
 
 # ── Linker config ────────────────────────────────────────────────────────
 # c64: two passes (compute_layout.py); m65: src/m65_cse.cfg as it is.
-TRIAL_CFG = $(SRC)/c64_trial.cfg
-CFG_TMPL  = $(SRC)/c64_cse.cfg.in
+TRIAL_CFG = $(SRC)/$(_CFG_PLAT)_trial.cfg
+CFG_TMPL  = $(SRC)/$(_CFG_PLAT)_cse.cfg.in
+_CFG_PLAT = $(if $(filter c128,$(PLATFORM)),c128,c64)
+_LAYOUT_ARGS = $(if $(filter c128,$(PLATFORM)),--ceiling 0xC000 --line 0x8000 --kbss-first)
 ifeq ($(PLATFORM),m65)
   LCFG    = $(SRC)/m65_cse.cfg
 else
-  LCFG    = $(BUILD)/c64_cse.cfg
+  LCFG    = $(BUILD)/$(_CFG_PLAT)_cse.cfg
 endif
 LFLAGS    = -C $(LCFG)
 
@@ -237,6 +247,9 @@ ifeq ($(PLATFORM),m65)
 release:
 	@$(MAKE) --no-print-directory _one PLATFORM=m65 _PROFILE=release _LABEL="m65   cse-m65.prg"
 	@$(MAKE) --no-print-directory _d81
+else ifeq ($(PLATFORM),c128)
+release:
+	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
 else
 release:
 	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=release _LABEL="6510  cse.prg"
@@ -255,6 +268,9 @@ endif
 ifeq ($(PLATFORM),m65)
 debug:
 	@$(MAKE) --no-print-directory _one PLATFORM=m65 _PROFILE=debug _LABEL="m65   cse-m65.prg"
+else ifeq ($(PLATFORM),c128)
+debug:
+	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=debug _LABEL="c128  cse-c128.prg"
 else
 debug:
 	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=debug _LABEL="6510  cse.prg"
@@ -295,10 +311,14 @@ ASM_SRCS += help help_text kc_thunks hilite  # the HELP popup (doc/modules/help.
                                     # syntax highlighting (doc/modules/hilite.md),
                                     # the KERNAL-call thunks (platform_layer.md)
 endif
+ifeq ($(PLATFORM),c128)
+ASM_SRCS += kc_thunks  # the KERNAL-call thunks and their trampoline
+                       # (platform_layer.md § KERNAL calls)
+endif
 ASM_OBJS = $(patsubst %,$(BUILD)/src/%.o,$(ASM_SRCS))
 
 .PHONY: _one
-ifneq ($(or $(filter debug,$(_PROFILE)),$(filter m65,$(PLATFORM))),)
+ifneq ($(or $(filter debug,$(_PROFILE)),$(filter m65 c128,$(PLATFORM))),)
 _one: $(PRG)
 	@printf "  %s  %s bytes  lbl %s syms\n" \
 	  "$(_LABEL)" "$$(wc -c < $(PRG) | tr -d ' ')" \
@@ -351,7 +371,7 @@ $(TRIAL_MAP): $(ASM_OBJS) $(TRIAL_CFG) | $(BUILD)/
 	$(LD65) -C $(TRIAL_CFG) -o $(BUILD)/trial.prg -m $@ $(ASM_OBJS)
 
 $(LCFG): $(TRIAL_MAP) $(CFG_TMPL)
-	$(PYTHON) $(DEV)/compute_layout.py $(TRIAL_MAP) $(CFG_TMPL) > $@
+	$(PYTHON) $(DEV)/compute_layout.py $(_LAYOUT_ARGS) $(TRIAL_MAP) $(CFG_TMPL) > $@
 endif
 
 $(PRG): $(ASM_OBJS) $(LCFG) | $(BUILD)/
@@ -524,6 +544,10 @@ ifeq ($(PLATFORM),m65)
 size:
 	@$(MAKE) --no-print-directory _one PLATFORM=m65 _PROFILE=release _LABEL="m65   cse-m65.prg"
 	@BUILD=$(ROOT)build/release/m65 PRG=$(ROOT)build/release/m65/cse-m65.prg $(PYTHON) $(DEV)/size_report.py --platform m65
+else ifeq ($(PLATFORM),c128)
+size:
+	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
+	@BUILD=$(ROOT)build/release/c128 PRG=$(ROOT)build/release/c128/cse-c128.prg $(PYTHON) $(DEV)/size_report.py --platform c128
 else
 size:
 	@$(MAKE) --no-print-directory _one CPU=$(CPU) _PROFILE=release _LABEL="$(CPU) $(PRG_NAME)"
@@ -541,6 +565,7 @@ _release-all:
 	@$(MAKE) --no-print-directory _one CPU=6510 _PROFILE=release _LABEL="6510 cse.prg"
 	@$(MAKE) --no-print-directory _one CPU=6502 _PROFILE=release _LABEL="6502 cse-6502.prg"
 	@$(MAKE) --no-print-directory _one PLATFORM=m65 _PROFILE=release _LABEL="m65   cse-m65.prg"
+	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
 size-trend: _release-all
 	@$(PYTHON) $(DEV)/size_trend.py
 size-baseline: _release-all

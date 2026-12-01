@@ -1,0 +1,41 @@
+# c128_cse.cfg — the c128 build's production linker config (the RAM
+# installation)
+# Owner: doc/build_system.md
+#
+# src/c128_cse.cfg.in is the template: dev/compute_layout.py (--ceiling
+# $C000 --line $8000 --kbss-first) fills in the floor, CODE's start and
+# BSS's start from the trial link's sizes (c128_trial.cfg) and writes
+# build/<profile>/c128/c128_cse.cfg on every build — edit the template.
+# The PRG loads into bank 0 at $1C01; the loader copies each segment
+# that runs in bank 1 to its place there and COMMON to BASIC's input
+# buffer (memory_design.md § Memory Map — c128).  RUNTIME, KHIGH,
+# IOHOLE and XHIGH are bank 1's addresses.
+
+MEMORY {
+    ZP:       file = "",  define = yes, start = $0002,             size = $007E;
+    ZPEXTRA:  file = "",               start = $0080,             size = $0004;   # page 0's four c128 cells
+    CRAM:     file = "",               start = $0204,             size = $009E;   # BASIC's input buffer, $0204-$02A1
+    LOADADDR: file = %O,               start = $1C01 - 2,         size = $0002;
+    HEADER:   file = %O,  define = yes, start = $1C01,            size = $000C;
+    LOADIMG:  file = %O,  define = yes, start = __HEADER_LAST__,  size = $FF00 - __HEADER_LAST__;
+    RUNTIME:  file = "",               start = @@RUNTIME_START@@, size = $C000 - @@RUNTIME_START@@;  # 1.floor-1.BFFF
+    KHIGH:    file = "",               start = $C000,             size = $1000;   # 1.C000-1.CFFF
+    IOHOLE:   file = "",               start = $D000,             size = $1000;   # 1.D000-1.DFFF, under the I/O
+    XHIGH:    file = "",               start = $E000,             size = $1F00;   # 1.E000-1.FEFF, below the mirrored page
+}
+SEGMENTS {
+    ZEROPAGE: load = ZP,       type = zp;
+    ZPEXTRA:  load = ZPEXTRA,  type = zp;
+    LOADADDR: load = LOADADDR, type = ro;
+    EXEHDR:   load = HEADER,   type = ro;
+    LOADER:   load = LOADIMG,  type = ro,  define = yes;
+    COMMON:   load = LOADIMG,  run = CRAM,    type = ro, define = yes;
+    KBSS:     load = RUNTIME,  type = bss, align = $100, define = yes;            # the floor
+    CODE:     load = LOADIMG,  run = RUNTIME, type = ro, define = yes;
+    RODATA:   load = LOADIMG,  run = RUNTIME, type = ro, define = yes;
+    BSS:      load = RUNTIME,  type = bss, define = yes, align = 2;
+    KDATA:    load = LOADIMG,  run = KHIGH,   type = ro, define = yes;
+    KCODE:    load = LOADIMG,  run = KHIGH,   type = ro, define = yes;
+    # IOBSS:  load = IOHOLE, type = bss (C4: the screen save)
+    XCODE:    load = LOADIMG,  run = XHIGH,   type = ro, define = yes;
+}

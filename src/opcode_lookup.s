@@ -28,7 +28,9 @@
         .import   asm_row, asm_delta
         .import   _bit_tab              ; cse_io.s: the mode's bit (mode & 7)
 
-.segment "CODE"
+        .include "platform.inc"         ; SEG_XCODE
+
+SEG_XCODE
 
 ; ── asm_opcode_lookup ────────────────────────────────────────────────────────
 ; Clobbers: A, X, Y

@@ -362,6 +362,17 @@ INFO_BANK5 = * - info_map
         .byte 5
 INFO_END = * - info_map
 .endif
+.ifdef PLATFORM_C128
+; c128 (C2): bank 0's free rows in the c64's shape, the source row
+; between (cmd_info_cold's common part); C3 writes the map with each
+; row's bank (b.aaaa).
+INFO_ROW        = 8
+info_map:
+        .addr str_tag_zp,   $0002,   $007F,   0         ; the user's, swapped
+        .addr str_tag_work, PROG_LO, PROG_HI, 0         ; the program region
+INFO_HEAD = * - info_map
+INFO_END = * - info_map
+.endif
 
 ; ── CODE ───────────────────────────────────────────────────
 .segment "CODE"

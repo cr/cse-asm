@@ -11,6 +11,8 @@
 | [`src/c64_trial.cfg`](../src/c64_trial.cfg) | implementation — trial linker config (size measurement) |
 | [`src/c64_cse.cfg.in`](../src/c64_cse.cfg.in) | implementation — production linker config template |
 | [`src/m65_cse.cfg`](../src/m65_cse.cfg) | implementation — the m65 linker config, one bounded area per region ([§ The m65 builds](#the-m65-builds)) |
+| [`src/c128_trial.cfg`](../src/c128_trial.cfg) | implementation — the c128 trial linker config (size measurement; [§ The c128 builds](#the-c128-builds)) |
+| [`src/c128_cse.cfg.in`](../src/c128_cse.cfg.in) | implementation — the c128 production linker config template: the RAM installation's areas in bank 1, `COMMON` in BASIC's input buffer |
 | [`dev/compute_layout.py`](../dev/compute_layout.py) | implementation — computes runtime start, generates production config |
 | [`dev/mnemonic_tables.py`](../dev/mnemonic_tables.py) | implementation — mnemonic table generator |
 | [`dev/dasm_tables.py`](../dev/dasm_tables.py) | implementation — disassembler table generator |
@@ -34,8 +36,8 @@
 | [`tests/c128emu/`](../tests/c128emu/) | implementation — C128Emu, the c128 harness: `C128Memory` with the MMU, common RAM and the page pointers (`memory.py`), the devices — VIC latch, raster and unused bits, CIA1 with the extra key lines and the serial port's flag, CIA2, the VDC (`devices.py`) —, the `C128Emu` harness, its boot of the real ROMs cached per ROM set and source, the `ConfigTear` guard (`harness.py`), the recordings' probe cases — a small assembler and their run on C128Emu (`probe.py`) ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/x128.py`](../tests/x128.py) | implementation — the `x128` driver on VICE's binary monitor (start with the four ROMs of `rom/`, memory per bank, registers, checkpoints, reset, the keyboard feed, the display; why Tier X on `x128` cannot run here, `missing()`) for Tier X on `x128` and the C128Emu recordings |
 | [`dev/capture_c128_mem.py`](../dev/capture_c128_mem.py), [`_premise`](../dev/capture_c128_premise.py), [`_irq`](../dev/capture_c128_irq.py), [`_editor`](../dev/capture_c128_editor.py), [`_far`](../dev/capture_c128_far.py), [`_vdc`](../dev/capture_c128_vdc.py), [`_kcall`](../dev/capture_c128_kcall.py), [`_boot`](../dev/capture_c128_boot.py) | implementation — record `c128_*.json` in `x128`, refusing a ROM other than `rom/`'s (run by hand) |
-| [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 60 s budget, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); `conftest.py` replays a recorded probe case ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
-| [`tests/emulator/test_c128_boot.py`](../tests/emulator/test_c128_boot.py) | test contract (Tier X on x128) — x128 boots `rom/`'s pinned C128 ROMs, and a typed BASIC program leaves the same screen on x128 and on C128Emu |
+| [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 60 s budget, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
+| [`tests/emulator/test_c128_boot.py`](../tests/emulator/test_c128_boot.py) | test contract (Tier X on x128) — x128 boots `rom/`'s pinned C128 ROMs, and a typed BASIC program leaves the same screen on x128 and on C128Emu; the c128 release PRG, `RUN` on both, shows the same splash and prompt |
 | [`tests/xmega65.py`](../tests/xmega65.py) | implementation — the xmega65 driver (headless start on a cloned SD image, optionally with a given ROM on it and a PRG it runs or a D81 it autoloads; uartmon commands; typing through the `ADDKEY` driver, `addkeys()`, and one key until it is taken, `type_key()`; a breakpoint hit in a given base page, `run_to_page()`; the mounted D81 read back, `mounted_d81()`; why Tier X cannot run here, `missing()`) for Tier X and the M65Emu recordings |
 | [`tests/unit/test_xmega65.py`](../tests/unit/test_xmega65.py) | test contract — the driver's `run_to`: the registers at the hit |
 | [`dev/capture_m65_golden.py`](../dev/capture_m65_golden.py) | implementation — records `m65_cpu.json` in xmega65 |
@@ -695,7 +697,8 @@ build of its own, as m65 is.  Its product is the **RAM installation**
 the loader, the image — and its map and labels.  `make release` /
 `debug` / `size` take `PLATFORM=c128`; the Makefile's guards,
 `conftest.PLATFORM_DEFS`, `test_build_parity` and the size tools'
-build lists know it.
+build lists (`size-trend`, `macro-cost`, `make size PLATFORM=c128`)
+know it; the test of an unknown platform's refusal names `vic20`.
 
 Its link is the C64's two passes: `src/c128_cse.cfg.in` and a trial
 config, and `dev/compute_layout.py` with the C128's bounds as
@@ -703,10 +706,13 @@ parameters — the ceiling `1.C000` and the line `1.8000` where the C64
 has `$D000` and `$0800`.  The areas above `$C000` are fixed:
 `KCODE` and `KDATA` at `1.C000–1.CFFF`, `IOBSS` and `FDATA` under the
 I/O at `1.D000–1.DFFF`, `XCODE` at `1.E000–1.FEFF` (below the
-mirrored interrupt page); the rest — `CODE`, `RODATA`, `BSS`, `KBSS`
-— is packed down from `1.C000` to a floor the pass computes,
-page-aligned, each area bounded so an overflow fails the link.  The
-floor gate holds it at or above `1.8000`
+mirrored interrupt page); the rest — `KBSS` (page-aligned, first:
+`--kbss-first`), `CODE`, `RODATA`, `BSS` — is packed below `1.C000`
+from a floor the pass computes, page-aligned, each area bounded so an
+overflow fails the link; `COMMON` runs in BASIC's input buffer
+(`$0204`), `ZPEXTRA` is page 0's `$80–$83`.  C2's first link: the
+floor `1.8900`, `XCODE` 6 871 B, the PRG 19 919 B.  The floor gate
+holds it at or above `1.8000`
 ([§ Size gate](#size-gate); [memory_design.md § RAM (c128)](memory_design.md#ram-c128)).
 Which segment goes where is [§ Segments by visibility](#segments-by-visibility).
 
@@ -911,7 +917,9 @@ build's runtime start to its floor, `RUNTIME_FLOOR`.  The c128-6510
 PRG has the same gate on the c128 path (`tests/c128/test_c128_size.py`,
 ruling 1): its budget in blocks and its floor — the packed area's
 start in bank 1, from its release map — never below `1.8000`; their
-first values are its first link's.  The gate holds
+first values are its first link's: 78 blocks, the floor `1.8900`.  The
+same file holds that every `kc_<entry>` thunk and every cell entry
+`scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
 budget`); growth inside the current block is free, and a build fails
 only when it crosses into a new block.  The budget is a ratchet in

@@ -96,7 +96,7 @@ cb_crs:         .res 2          ; _xfer: the CRs it passed
 cb_len:         .res 2          ; gb_clip_put: the clipboard's length
 
 ; ── CODE ─────────────────────────────────────────────────────────────
-.segment "CODE"
+SEG_XCODE
 
 ; ── gb_init — reset gap-buffer state ──────────────────────────
 ; Pure leaf — no symbol-table contact.  Callers:
@@ -293,7 +293,7 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
 
 .segment "BSS"
 cb_cr:  .res 1                  ; gb_clip_copy: 1 = add a CR
-.segment "CODE"
+SEG_XCODE
 
 ; ── gb_clip_drop — the clipboard emptied: clip_base = buf_base, the
 ; workend symbol republished.
@@ -515,7 +515,7 @@ _back_n:
 @r:     rts
 .endproc
 
-.segment "CODE"
+SEG_XCODE
 
 ; ══════════════════════════════════════════════════════════
 ; ══════════════════════════════════════════════════════════

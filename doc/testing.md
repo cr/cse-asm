@@ -1131,12 +1131,18 @@ its registers in `C128Memory`, added when a test or the boot needs it:
   (`c128_editor.json`).
 - **Programs.**  `load_prg()` places a PRG in RAM 0, and `RUN` typed
   starts it — the real path (the run premise's replay, the loader's
-  test).  `install_prg(prg)` does in Python what the c128 loader does
-  ([loader.md](modules/loader.md)): the segments to their places in
-  bank 1, the ROM's interrupt page mirrored into RAM 1, BSS and KBSS
-  cleared, the common-RAM routines in BASIC's input buffer, the
-  symbols loaded, SP at `STACK_TOP`, `$FF00` = `$7E`, PC at `_main` —
-  every other c128 test starts from it, with `tear_check` on.
+  test).  `install_prg(prg, map)` does in Python what the c128 loader
+  does ([loader.md](modules/loader.md)): the segments to their places
+  in bank 1, the common-RAM routines in BASIC's input buffer, `$0A04`
+  bit 0 cleared and its byte in the exit stub's operand, the ROM's
+  page `$FF05–$FFFF` mirrored into RAM 1, KBSS and BSS cleared, the
+  symbols loaded (C128Emu reads the `.lbl` itself: the c128 path runs
+  apart from `tests/conftest.py`), SP at `STACK_TOP`, interrupts off,
+  `$FF00` = `$7E`, PC at `_main` — every other c128 PRG test starts
+  from it, with `tear_check` on.  `tests/c128/conftest.py`'s
+  `at_prompt` is a copy of the booted machine with the debug PRG (every
+  label) installed and run to the REPL's key wait (`idle()`: `main_loop`
+  entered with the KERNAL's buffer empty).
 - **The disk** will be `iec_drive.IECBus` on the KERNAL's jump-table
   entries, as on the C64 (C5); until then the bus is empty.
 - **The probe cases** (`tests/c128emu/probe.py`): a recording's case
@@ -1194,14 +1200,18 @@ the same keys (Tier X, `tests/emulator/test_c128_boot.py`).
 **The c128 PRG on C128Emu** (since C2; the c128 path).  What the
 c128 build's tests rest on: the loader's install equals
 `install_prg()`'s (`test_c128_loader.py`); the mirror equals the
-ROM's page; an IRQ, a BRK and an NMI under `$7E` come back with
-`$FF00` and the registers kept, at every instruction of the
-transition's prologue (a step sweep, as the m65's transition tests);
-`KCALL` passes A, X, Y and C both ways and restores `$FF00`; the cold
+ROM's page; an IRQ and an NMI (RESTORE alone) at every instruction of
+a `KCALL` and of a cell write change nothing the call returns and
+leave `$FF00` at `$7E` (a step sweep, as the m65's transition tests);
+a BRK under `$7E` reaches `cse_brk_handler` under `$7E` with the
+KERNAL's frame; `KCALL` passes A, X, Y and C both ways and restores
+`$FF00`; a cell write keeps A, X, Y (`test_c128_kernel.py`); the cold
 start reaches the prompt in 40 columns; a typed `? 1+1`, a scroll at
-the last row; `ConfigTear` silent throughout; the size gate
-(`test_c128_size.py`).  Tier X: the PRG, `RUN` on `x128`, shows the
-same prompt row (`tests/emulator/test_c128_boot.py`).
+the last row; `Q` leaves for BASIC 7's `READY.` with `$0A04` as the
+loader found it (`test_c128_repl.py`); `ConfigTear` silent throughout;
+the size gate and no unused thunk or cell entry (`test_c128_size.py`).
+Tier X: the release PRG, `RUN` on `x128`, shows the same splash and
+prompt as on C128Emu (`tests/emulator/test_c128_boot.py`).
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the
