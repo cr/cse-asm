@@ -22,6 +22,19 @@ below (40 × 25, `$0400`, row 24) are that platform's constants.  The
 m65 screen is in the mode's bank (`scr_bank`), reached through far
 pointers or by DMA.
 
+**On c128** (since C2, 40 columns) each entry has the body of
+[platform_layer.md § Display](../platform_layer.md#display)'s c128
+table: the geometry is the m65's run-time cells; a cell is
+`SCR_LDA` / `SCR_STA` through the common-RAM routines (the VIC's
+screen at `0.0400`); the clear, the scroll, the erase, the character
+set and the editor's modes are the KERNAL editor's, through `BSOUT`
+and its `ESC` functions (`reset_screen`: the colour code and `$93`;
+`scroll_up`: `ESC V`; `kernal_screen_reset`: the m65's body); one
+colour, as on c64 — the colour RAM is filled by the clear.
+`vic_reset` sets the border and the background only: the rest of the
+VIC is the editor's, kept from its shadows by its interrupt.
+*(planned, C6)* The VDC's body for 80 columns.
+
 ### theme_init
 **In:** none
 **Out:** `theme_border` / `theme_bg` / `theme_fg` = the build-time

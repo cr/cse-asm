@@ -31,6 +31,16 @@ run-time geometry (`WIDTH`, `LAST_COL`, `HEIGHT`, `LAST_ROW`):
 Z, and every one that sets the row through `_io_scr_setup` (the output
 routines) also `_io_col`.
 
+**On c128** ([platform_layer.md § Terminal](../platform_layer.md#terminal),
+[§ Display](../platform_layer.md#display); since C2): output goes to
+the VIC's screen at `0.0400` through `SCR_STA` (the common-RAM cell
+routine; X kept); the cursor is CSE's own `IO_CX` / `IO_CY` (page 0's
+`$80`, `$81`), told to the KERNAL by `io_sync` (`PLOT`, through
+`KCALL`); `io_getc` is `GETIN` through `KCALL`, `io_kbhit` the KERNAL's
+key count `$D0`; `io_clear_eol` is `ESC Q` through `BSOUT`.  `io_init`
+runs `io_geometry`, whose c128 body is the m65's from `SCRORG` with
+the screen at `$0400` (the VIC's; no bank, no colour pointer).
+
 ### io_geometry (m65)
 **In:** none.  **Out:** `HOME HOME` sent (the full screen is the
 editor's window); `scr_width`, `scr_height`, `scr_last_col`,

@@ -41,6 +41,26 @@ through the resident stub's cold entry.
 `STACK_TOP`); the DMA registers; the LOADER segment's memory, which
 `_main` clears with the rest of the program region.
 
+**On c128** (one entry, its body by `.ifdef PLATFORM_C128`;
+[platform_layer.md § Loader](../platform_layer.md#loader)):
+**In:** the run premise: the BASIC 7 line at `$1C01` (`10 SYS7181`)
+has just entered here, `$1C0D`, in bank 15 (`$FF00` = `$00`,
+`c128_premise.json`).
+**Out:** does not return.  The RAM installation is in place —
+[memory_design.md § Memory Map — c128](../memory_design.md#memory-map--c128-c128-mode):
+each segment the link places in bank 1 copied there from its load
+position in bank 0 by the **copier**, a routine the loader first puts
+in common RAM (`$FF00` the read configuration, a byte, the write
+configuration, a byte: `$3F` / `$7F` for the image); the ROM's
+interrupt page (`$FF05–$FF44`, `$FFFA–$FFFF`) copied by the same
+routine from bank 15 (`$00`) to the same addresses of RAM 1; BSS and
+KBSS cleared; CSE's common-RAM routines installed in BASIC's input
+buffer ([memory_design.md § Common RAM (c128)](../memory_design.md#common-ram-c128));
+SP at `STACK_TOP`, interrupts off; control in `_main` under `$7E`,
+entered through a common-RAM jump.
+**Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; zero page
+`$02–$05` (the copier's pointers); BASIC's input buffer.
+
 **State:** none — the loader runs once and is overwritten.
 **Depends on:** main (`_main`) — the loader's final `jmp` target after
 relocation is complete (on m65: the address it writes into the
@@ -73,6 +93,11 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
   Tier I test loads through) produces, and the BSS must be zeroed.
   Unit-tier isolation would need synthesised linker symbols and is
   not productive ([testing.md § Principle 9](../testing.md), Pattern A).
+- **c128.**  `tests/c128/test_c128_loader.py` (the c128 path): the
+  release PRG placed where `LOAD` puts it in the booted C128Emu, `RUN`
+  typed — the real path —, the loader runs to `_main`; bank 1, the
+  mirrored interrupt page and common RAM must equal
+  `C128Emu.install_prg()`'s, and `ConfigTear` stays silent.
 - **m65.**  The same test file on the m65 PRG, on the newest ROM's
   snapshot entered with its run premise (the loader is CSE code, the
   same on every ROM): the whole of chip RAM and the registers equal to

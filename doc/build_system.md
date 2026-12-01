@@ -382,7 +382,7 @@ absolute address.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `PLATFORM` | `c64` | Target platform (`c64` / `m65`).  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
+| `PLATFORM` | `c64` | Target platform (`c64` / `m65` / `c128`).  `c128` builds the C128 PRG ([§ The c128 builds](#the-c128-builds)): `release`, `debug`, `size`.  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
 | `XMEGA65` | `/Applications/xmega65.app/Contents/MacOS/xmega65` | The xmega65 executable: `make run PLATFORM=m65` starts it, and `tests/xmega65.py` reads the same environment variable (Tier X, the M65Emu recordings) |
 | `CPU` | `6510` on `c64`; `45gs02` on `m65` (fixed) | Target CPU for `run`/`disk`/`size` (`c64`: `6502` / `6510`; any other is refused) |
 | `THEME` | `CLOUDY` (m65: `CONCRETE`) | Named theme or 3-digit hex code (`make themes` for list) |
@@ -439,7 +439,7 @@ Passed as `make OPTION=value`:
 
 | Option | Values | Default | Effect |
 |--------|--------|---------|--------|
-| `PLATFORM` | `c64` `m65` | `c64` | Selects the platform's builds ([§ Builds and CPU sets](#builds-and-cpu-sets)); sets `PLATFORM_C64` or `PLATFORM_M65` |
+| `PLATFORM` | `c64` `m65` `c128` | `c64` | Selects the platform's builds ([§ Builds and CPU sets](#builds-and-cpu-sets)); sets `PLATFORM_C64`, `PLATFORM_M65` or `PLATFORM_C128` |
 | `CPU` | `c64`: `6502` `6510`; `m65`: `45gs02` (fixed) | `6510` / `45gs02` | Selects the build within the platform; sets its defines ([§ Builds and CPU sets](#builds-and-cpu-sets)) |
 | `ROMSET` | `cbm` `mega` | `cbm` | ROM set for `make run` (see below) |
 | `THEME` | name or hex | `CLOUDY` (m65: `CONCRETE`) | Colour theme for the REPL |
@@ -459,6 +459,7 @@ member, as a global enumeration — **0 = 6502, 1 = 6510, 2 = 65C02,
 | c64-6502 | `c64` / `6502` | `PLATFORM_C64` `CPU_6502` `USE_MN6` `CPU_CEIL=0` | 6502 (0) | 0 | `mn6` |
 | c64-6510 | `c64` / `6510` | `PLATFORM_C64` `CPU_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
 | m65-45gs02 | `m65` / `45gs02` | `PLATFORM_M65` `CPU_45GS02` `MEGA_SUPPORT` `CPU_CEIL=4` | 6502, 4510, 45GS02 (0, 3, 4) | 4 | `mn7gs` (the m65 keys) |
+| c128-6510 | `c128` / `6510` | `PLATFORM_C128` `CPU_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
 | *the CMOS mode* (no build) | — | `CPU_65C02` `CMOS_SUPPORT` `CPU_CEIL=2` | 6502, 65C02 (0, 2) | 2 | `mn7` |
 
 No target has a 65C02.  The assembler and the disassembler keep a
@@ -508,8 +509,8 @@ m65-45gs02 PRG and its D81; `conftest.PROD_DEFS` holds its defines
 beside the C64 sets' and the CMOS mode's, and its test bundles run on
 M65Emu's `MPU45GS02` (its far stores need the 45GS02).
 
-*(planned)* A third platform's build, c128-6510, is
-[§ The c128 builds](#the-c128-builds)'s.
+The c128 platform has one build, **c128-6510** (the 8502 is a 6510):
+[§ The c128 builds](#the-c128-builds).
 
 ### The m65 builds
 
@@ -684,51 +685,44 @@ as above, and its size is in `BUDGET` ([§ Size gate](#size-gate)).
 
 ### The c128 builds
 
-> **Planned — not implemented.**  The native C128 build
-> ([TODO § R3](TODO.md#r3--the-native-c128-build)), under development
-> in the background ([README.md § Planned sections](README.md#planned-sections)).
-
 One build, **c128-6510**: `PLATFORM=c128`, `CPU=6510` — the defines
 `PLATFORM_C128` `CPU_6510` `CPU_CEIL=1`, the CPU set {6502, 6510},
 the classifier `mn7`.  The 8502 is a 6510, so there is no 6502-only
 c128 build, and no universal C64 / C128 binary: the c128 build is a
-build of its own, as m65 is.
+build of its own, as m65 is.  Its product is the **RAM installation**
+([memory_design.md § The virtual cartridge (c128)](memory_design.md#the-virtual-cartridge-c128)):
+`build/<profile>/c128/cse-c128.prg` — a BASIC 7 `SYS` stub at `$1C01`,
+the loader, the image — and its map and labels.  `make release` /
+`debug` / `size` take `PLATFORM=c128`; the Makefile's guards,
+`conftest.PLATFORM_DEFS`, `test_build_parity` and the size tools'
+build lists know it.
 
-Its product is one **image** — a 32 K function-ROM image for bank 9
-([memory_design.md § The image (c128)](memory_design.md#the-image-c128))
-— in two **installations**:
-
-| Installation | Define | Product | Start |
-|---|---|---|---|
-| RAM (the shipping form) | — | a PRG: a BASIC 7 `SYS` stub at `$1C01`, the loader, the image; on a D71 with the examples | the loader copies the image to the top of bank 1 |
-| ROM | `CSE_CRT` | the 32 K image for an EPROM (U36 or the port), and its `.CRT` | the KERNAL's reset scan calls the header's cold-start entry |
-
-They differ in two configuration bytes and the bodies of two macros
-([memory_design.md § The virtual cartridge (c128)](memory_design.md#the-virtual-cartridge-c128));
-layout, vectors, handlers and tests are one.
-
-Two linker configs from one source.  The ROM installation's is
-fixed, as the m65's: one MEMORY area per place — the image's four
-(`$8000–$BFFF`, `$C000–$CFFF`, `$D000–$DFFF` under the I/O,
-`$E000–$FFF9`) and its vectors, CSE's state hanging from `1.7FFF`,
-the stubs' home in common RAM — each bounded, so an overflow fails
-the link.  The RAM installation's keeps the areas above `$C000` and
-has a **layout pass**, the C64's (`compute_layout.py`): what the ROM
-does not bind is packed down below `$C000` with the state under it,
-and the pass computes the floor, page-aligned.  A floor gate holds it
-at or above `1.8000`, as the C64's
+Its link is the C64's two passes: `src/c128_cse.cfg.in` and a trial
+config, and `dev/compute_layout.py` with the C128's bounds as
+parameters — the ceiling `1.C000` and the line `1.8000` where the C64
+has `$D000` and `$0800`.  The areas above `$C000` are fixed:
+`KCODE` and `KDATA` at `1.C000–1.CFFF`, `IOBSS` and `FDATA` under the
+I/O at `1.D000–1.DFFF`, `XCODE` at `1.E000–1.FEFF` (below the
+mirrored interrupt page); the rest — `CODE`, `RODATA`, `BSS`, `KBSS`
+— is packed down from `1.C000` to a floor the pass computes,
+page-aligned, each area bounded so an overflow fails the link.  The
+floor gate holds it at or above `1.8000`
 ([§ Size gate](#size-gate); [memory_design.md § RAM (c128)](memory_design.md#ram-c128)).
-Which segment goes where is
-[§ Segments by visibility](#segments-by-visibility).
+Which segment goes where is [§ Segments by visibility](#segments-by-visibility).
+
+*(planned)* The **ROM installation** (`CSE_CRT`): the image at the
+function ROM's addresses for bank 9 — a 32 K EPROM (U36 or the port)
+and its `.CRT` — with a fixed config, one MEMORY area per place, and
+no loader: the KERNAL's reset scan calls the header's cold-start
+entry.  The two installations differ in two configuration bytes and
+the bodies of two macros.  *(planned, C5)* The disk image.
 
 ### Segments by visibility
 
-> **Planned — not implemented.**  The segment set of every build — the c64 and
-> m65 builds restated, the c128 build and the cartridges added
-> ([TODO § R3](TODO.md#r3--the-native-c128-build), milestone S); under
-> development in the background ([README.md § Planned sections](README.md#planned-sections)).
-> Until then the segments are [§ Main build pipeline](#main-build-pipeline)'s
-> and [§ The m65 builds](#the-m65-builds)'.
+> **Implemented in part.**  The segment set of every build: the c64,
+> m65 and c128 RAM builds as they link; the cartridges and the c128
+> ROM installation *(planned)*
+> ([README.md § Planned sections](README.md#planned-sections)).
 
 A segment is named for **what must be true to reach its bytes**, not
 for where a platform puts them.  Four visibility levels, every
@@ -747,8 +741,10 @@ Beside them the install-time segments: `LOADER`, `EXEHDR`, `LOADADDR`
 
 Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65 builds](#the-m65-builds)):
 
-- **`XCODE` is new**: hot code that never runs with the KERNAL
-  mapped — no `KCALL` site, no interrupt entry.  `KCODE` has meant
+- **`XCODE`** (since C2): hot code that never runs with the KERNAL
+  mapped — no `KCALL` site, no interrupt entry.  A module selects it
+  with `SEG_XCODE` (platform.inc), which is `.segment "CODE"` on c64
+  and m65 — their bytes do not move — and `.segment "XCODE"` on c128.  `KCODE` has meant
   "cold *and* KERNAL-free"; on the C128 most hot code is KERNAL-free
   too, so the constraint is the class and the frequency a packing
   preference inside it.
@@ -771,21 +767,21 @@ level above it:
 
 | | c64 PRG | c64 CRT (R5) | c128 RAM installation | c128 ROM | m65 PRG |
 |---|---|---|---|---|---|
-| `BORDER` | RAM below `$A000` | pages 2–3 | common RAM | common RAM | `0.1FA0` |
+| `BORDER` | RAM below `$A000` | pages 2–3 | with `CODE` *(C3: the user transitions decide)* | common RAM | `0.1FA0` |
 | `CODE`, `RODATA` | below `$D000` | cartridge bank 0 | packed below `1.C000` | low half | CSE's window |
-| `XCODE` | with `CODE` | bank 0 | `1.E000–1.FFF9` | `$E000–$FFF9` | CSE's window |
+| `XCODE` | `CODE` (`SEG_XCODE`) | bank 0 | `1.E000–1.FEFF` | `$E000–$FFF9` | `CODE` (`SEG_XCODE`) |
 | `KCODE`, `KDATA` | under the KERNAL | the cold bank | `1.C000–1.CFFF` | `$C000–$CFFF` | CSE's window |
 | `FDATA` | — | a far bank | `1.D000–1.DFFF`, I/O out | `$D000–$DFFF`, I/O out | the reserve `3.C000` |
-| `VECTORS` | (shadows, written at run time) | — | `1.FFFA` | `$FFFA` | — |
-| `BSS` | below `$D000` | `$C000–$CFFF` | below `CODE`, down to the floor | down from `1.7FFF` | CSE's window |
-| `KBSS` | under the KERNAL, with KDATA and KCODE | the same | with `BSS` | the same | the data window, `3.9F00` |
+| `VECTORS` | (shadows, written at run time) | — | `1.FFFA`: the ROM's, mirrored by the loader | `$FFFA` | — |
+| `BSS` | below `$D000` | `$C000–$CFFF` | below `RODATA`, down to the floor | down from `1.7FFF` | CSE's window |
+| `KBSS` | under the KERNAL, with KDATA and KCODE | the same | below `BSS`, down to the floor | the same | the data window, `3.9F00` |
 | `IOBSS` | under the I/O | the same | under the I/O; the VDC in 80 columns | with `BSS`; the VDC in 80 columns | under the monitor ROM, `3.0100` |
 
 So the c128 image ([memory_design.md § The image (c128)](memory_design.md#the-image-c128)) flows **around** the I/O hole (`KCODE` and `KDATA`
 below it, `XCODE` above) and **under** it (`FDATA`, through a far
 pointer whose configuration byte has I/O out: `$6B`, on the RAM
-installation `$7F`; CSE's IRQ handler restores the `$FF00` it
-interrupted, so such a read needs no `sei`), and the C64's region
+installation `$7F`; the KERNAL's interrupt exit restores the `$FF00`
+it interrupted, so such a read needs no `sei`), and the C64's region
 under the KERNAL is the same V2 class in its C64 place.
 
 **Gates.**  The crossings between levels are the existing macros:
@@ -822,13 +818,8 @@ in `XCODE`, and the interrupt entries, with that segment; the
 harness stops a run that reaches V2 code with the KERNAL mapped, as
 C64Emu does for KCODE today.  Each area's bound fails the link.
 
-**Cost.**  The c64 and m65 builds place `XCODE` beside `CODE`:
-addresses move, sizes do not (`KBSS` and `IOBSS` are segments since
-v1.2's M1).  The
-segmentation lands as its own cycle before the c128 build's first
-code ([TODO § R3](TODO.md#r3--the-native-c128-build), milestone S),
-its contracts here and in [memory_design.md](memory_design.md), its
-gate the c64 and m65 size budgets unchanged and the new audit green.
+**Cost.**  None on c64 and m65: `SEG_XCODE` is their `CODE`, and
+their PRGs are byte-identical across C2.
 
 ## Table generation
 
@@ -916,7 +907,11 @@ re-recording holds.
 `tests/integration/test_size_budget.py` holds each release PRG
 (unpacked, with its load address; the two C64 builds and m65-45gs02)
 to its budget in whole 256-byte blocks, `BUDGET`, and each C64
-build's runtime start to its floor, `RUNTIME_FLOOR`.  The gate holds
+build's runtime start to its floor, `RUNTIME_FLOOR`.  The c128-6510
+PRG has the same gate on the c128 path (`tests/c128/test_c128_size.py`,
+ruling 1): its budget in blocks and its floor — the packed area's
+start in bank 1, from its release map — never below `1.8000`; their
+first values are its first link's.  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
 budget`); growth inside the current block is free, and a build fails
 only when it crosses into a new block.  The budget is a ratchet in
@@ -1066,7 +1061,11 @@ These apply to all code and apply regardless of build target:
 - **Put lookup tables in `RODATA`.**  RODATA lives in ROM on the
   planned CRT target — anything written at runtime must be in BSS.
 - **No self-modifying code.**  All routines work from ROM.  Runtime
-  state lives in ZP or BSS, never in patched inline code.
+  state lives in ZP or BSS, never in patched inline code.  The rule
+  is the image's: code that always lives in RAM — the c128's
+  common-RAM routines, copied there in every installation — may patch
+  its own operands, as the KERNAL's own crossing code does (the
+  operator, 2026-12-01).
 - **Minimize initialized data.**  Prefer runtime initialization.
   The loader zeroes BSS; there is no DATA segment (all runtime
   state is in BSS, all constants in RODATA), and no linker config

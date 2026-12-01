@@ -255,6 +255,22 @@ symbol table's pointer (`PLATFORM_SYM_512`), the C64's swap and
 bank-out cells (`PLATFORM_ZP_SWAP`, `PLATFORM_KERNAL_BANKED`)
 ([platform_layer.md § Traits](../platform_layer.md#traits)).
 
+### The c128 page 0 (C2)
+
+Until C3 gives CSE a base page of its own, the c128 build's zero page
+is physical page 0, laid out as the C64's (the table above, `$02–$7F`,
+and the user's `$00–$7F` swapped at the transitions as on the c64:
+`PLATFORM_ZP_SWAP`), plus four cells above it — BASIC's
+floating-point area, idle while BASIC does not run:
+
+| Address | Cell | Trait |
+|---|---|---|
+| `$80`, `$81` | `io_cx`, `io_cy` — CSE's own cursor | not `PLATFORM_KERNAL_CURSOR` |
+| `$82`, `$83` | `scr_width`, `scr_last_col` | `PLATFORM_GEOMETRY` |
+
+The KERNAL's cells are `$90` and up.  *(planned, C3)* The base page
+behind the page-0 pointer; the swap and these four cells leave.
+
 ### Cross-module flags
 
 Seven 1-byte state values live here because they are read across

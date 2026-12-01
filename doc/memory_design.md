@@ -872,29 +872,34 @@ matrix).  The C64 keeps its workspace rule
 
 ## Memory Map — c128 (C128 mode)
 
-> **Planned — not implemented.**  The native C128 build
-> ([TODO § R3](TODO.md#r3--the-native-c128-build)), under development
-> in the background ([README.md § Planned sections](README.md#planned-sections)).
+> **Implemented in part.**  The native C128 build
+> ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
+> since C2 the RAM installation boots to the REPL's prompt in 40
+> columns, on physical page 0, without user programs.  What C3 and
+> later milestones implement — CSE's own base page, the user's machine
+> as bank state, far memory, 80 columns, the ROM installation — is
+> marked *(planned)* ([README.md § Planned sections](README.md#planned-sections)).
 > Its seams are the c128 paragraphs of
 > [platform_layer.md](platform_layer.md), its segments
 > [build_system.md § Segments by visibility](build_system.md#segments-by-visibility).
-> The C128 facts marked **(record)** are from the *Commodore 128
-> Programmer's Reference Guide* as remembered, to be recorded on `x128`
-> ([platform_layer.md § Platform references](platform_layer.md#platform-references));
-> a fact C0 has recorded names its golden file instead.
+> Its machine facts are C0's recordings (`tests/fixtures/golden/c128_*.json`,
+> named where they are used); a fact still from memory carries
+> **(record)** ([platform_layer.md § Platform references](platform_layer.md#platform-references)).
 
 The c128 build is a native C128-mode program on the stock C128
 KERNAL, with the 6510 CPU set (the 8502 is a 6510).  It is
-M65-shaped — its own base page and configurations, the user's machine
-captured and restored as bank state — and shaped by the machine's own
-design: the C128 gives a program 128 K of RAM through the KERNAL's
-crossing rules, so CSE takes as little of it as possible and puts its
-static code and data where the machine puts a cartridge's.
+M65-shaped — run-time geometry, its own configurations, and from C3
+its own base page and the user's machine captured and restored as bank
+state — and shaped by the machine's own design: the C128 gives a
+program 128 K of RAM through the KERNAL's crossing rules, so CSE takes
+as little of it as possible and puts its static code and data where
+the machine puts a cartridge's.
 
 ### The banks (c128)
 
 The MMU allows 256 configurations of `$FF00`; the KERNAL names
-sixteen of them **banks** and speaks only in those numbers:
+sixteen of them **banks** and speaks only in those numbers
+(`c128_mem.json` holds each):
 
 | Bank | `$FF00` | Configuration |
 |---|---|---|
@@ -911,14 +916,17 @@ sixteen of them **banks** and speaks only in those numbers:
 `$FF00`: bit 0 I/O out, bit 1 RAM at `$4000–$7FFF`, bits 2–3 the
 `$8000–$BFFF` unit (00 BASIC hi + monitor, 01 internal ROM, 10
 external ROM, 11 RAM), bits 4–5 the `$C000–$FFFF` unit (00 KERNAL +
-editor + character ROM, 01 / 10 function ROM, 11 RAM), bits 6–7 the
-RAM bank.  `$FF00–$FF04` are visible in every configuration; a write
-to `$FF01–$FF04` loads the preconfiguration register `$D501–$D504`
-of the same index into `$FF00`, the written value ignored.  Common
-RAM (`$D506`): 1 K at the bottom by default, `$0000–$03FF` always
-bank 0's.  The page-0 and page-1 pointers (`$D507–$D50A`) relocate
-the CPU's zero page and stack to any page of either bank **(record:
-the swap of the physical page, the bank bit)**.
+editor + character ROM, 01 / 10 function ROM, 11 RAM), bit 6 the RAM
+bank.  An empty function-ROM socket reads `$00`.  `$FF00–$FF04` are
+visible in every configuration; a write to `$FF01–$FF04` loads the
+preconfiguration register `$D501–$D504` of the same index into
+`$FF00`, the written value ignored.  Wherever the KERNAL is mapped,
+`$FF05–$FFFF` reads its ROM and a write goes to the RAM beneath.
+Common RAM (`$D506`): 1 K at the bottom by default, `$0000–$03FF`
+always bank 0's.  The page-0 and page-1 pointers (`$D507–$D50A`)
+put the CPU's zero page and stack at a page of either bank; a pointer's
+high byte (the bank) waits for its low byte to be written; the page it
+names, seen in that bank, shows physical page 0 or 1 in turn.
 
 The KERNAL's model, in one sentence: **code in bank 15's 16 K, data
 anywhere, every crossing through common RAM, in units of bank
@@ -935,160 +943,177 @@ numbers** — its entries are
 - A bank switch may execute only from memory that exists identically
   before and after — common RAM in practice.  The KERNAL copies its
   own switching code there at reset (`$02A2–$02FF`); BASIC's `CHRGET`
-  at `$0380` is there for the same reason.
+  at `$0380` is there for the same reason.  The ROM's interrupt page
+  (`$FF05–$FF44`) is written so that a copy at the same addresses in a
+  RAM bank continues in the ROM across its switch.
 
 ### Principles (c128)
 
-1. **CSE is a cartridge.**  Its code and static data form one 32 K
-   function-ROM image for bank 9 (external ROM in both halves over
-   RAM 1), whether burnt into an EPROM or — the shipping form, since
-   no cartridges will be made — loaded into RAM 1, packed against its
-   top (the *virtual cartridge*, [§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
-   The image is flat: no bank register, both halves visible at once.
+1. **CSE is a cartridge.**  Its code and static data form one image,
+   loaded into RAM 1 and packed against its top (the *virtual
+   cartridge*, [§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
+   *(planned)* The same image, linked at the function ROM's addresses,
+   is a 32 K EPROM for bank 9.
 2. **The user gets bank 0 whole**, as `RUN` leaves it, and bank 1
    below CSE.  CSE hangs from the top of bank 1 and grows downward,
    as on the C64 ([§ Design Principles](#design-principles), 1): the
    source text grows down from its floor, everything below is the
    user's, and nothing of CSE's but the source lies below `1.8000` —
    *bank 0 is your program's, bank 1 below `$8000` your source's*.
-   CSE's RAM is the state that cannot be static (~6 K), the source,
-   and on the RAM installation the image.  Nothing of CSE's is hidden
-   under the KERNAL; nothing of the user's is swapped.
-3. **While CSE runs, CSE is the system.**  Its configuration maps no
-   KERNAL; the vectors are its own; its IRQ handler calls the
-   KERNAL's tick and key scan.  The KERNAL is mapped only for the
-   duration of a call, and then in **its own machine**: bank 13 —
-   KERNAL, I/O, RAM 0, the low half of the image — so every entry
-   works, `CINT` and `SWAPPER` included.
-4. **Every crossing obeys the KERNAL's rule.**  A switch of the
-   `$C000–$FFFF` unit executes only in the image's low half, which
-   stays mapped across it; a switch of the RAM bank executes anywhere
-   in the image, which no RAM bank moves; whatever must survive both
-   the user's configuration and CSE's executes in common RAM — a few
-   dozen bytes of stubs, the C128 analogue of the m65's resident stub.
-5. **The user's machine is state, not convention.**  `$FF00`, the
-   preconfiguration registers, the RAM configuration register, the
-   page pointers and `$D030` are captured at every break and
-   installed at every resume; CSE writes none of them for its own use
-   except `$FF00` and the page-0 pointer, which it owns while it runs.
-6. **The screen is a driver, the geometry is state.**  The VDC is
-   not memory, so a screen cell is reached through screen.s's
-   driver with a body per display (VIC far store, VDC port), selected
-   at run time by the mode
-   ([platform_layer.md § Display](platform_layer.md#display)); width, height and the row tables are the
-   run-time cells the m65 build already has.  40 columns is the first
-   body, 80 the second, the seam is designed for both from the start.
-7. **One image, two installations.**  The ROM and the RAM
+   Of the user's memory CSE takes BASIC's input buffer
+   (`$0204–$02A1`, idle while BASIC does not run) for its common-RAM
+   routines ([§ Common RAM (c128)](#common-ram-c128)) and, until C3,
+   the zero page it shares by swapping as on the C64.
+3. **While CSE runs, CSE is the system — on the KERNAL's own
+   interrupt entry.**  Its configuration (`$7E`) maps no KERNAL; the
+   CPU's vectors are RAM 1's, and RAM 1's interrupt page is the ROM's
+   own, mirrored: an interrupt enters it, the KERNAL's handler runs in
+   its own machine and comes back (`c128_irq.json`).  The KERNAL is
+   mapped only for the duration of a call, and then in **its own
+   machine**: bank 13 (`$0A`) — every entry CSE calls works there
+   (`c128_kcall.json`).
+4. **Every crossing obeys the KERNAL's rule.**  CSE's image is RAM 1,
+   which no other configuration shows at the same address, so every
+   switch of `$FF00` executes in common RAM — the KCALL trampoline,
+   the cell routines, the BRK / NMI stubs, the exit, the loader's
+   copy — or in the mirrored interrupt page, whose bytes the ROM shares.
+   C128Emu's `ConfigTear` guard holds it.
+5. **The user's machine is state, not convention.**  *(planned, C3)*
+   `$FF00`, the preconfiguration registers, the RAM configuration
+   register, the page pointers and `$D030` are captured at every
+   break and installed at every resume; CSE writes none of them for
+   its own use except `$FF00` and the page-0 pointer, which it owns
+   while it runs.
+6. **The screen is a driver, the geometry is state.**  A screen cell
+   is reached through screen.s's driver with a body per display —
+   the VIC's through common-RAM routines (C2), *(planned, C6)* the
+   VDC's through its ports — selected at run time by the mode
+   ([platform_layer.md § Display](platform_layer.md#display)); width,
+   height and the row tables are the m65's run-time cells; the bulk
+   operations are the KERNAL editor's.  40 columns is the first body,
+   80 the second.
+7. **One image, two installations.**  *(planned)* The ROM and the RAM
    installation differ in two configuration bytes, the bodies of two
    macros, and where the link puts what the ROM's geometry does not
-   bind (the RAM installation packs it down from the top, so that
-   unused RAM is the user's); vectors, handlers, far access and stubs
-   are one tested behaviour.
+   bind.
 
 ### Configurations (c128)
 
 | Name | `$FF00` | CPU view | When |
 |---|---|---|---|
-| **CSE** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
-| **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the image's low half `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside `KCALL`, inside the IRQ handler's calls |
-| **User** | the program's | the run premise's bank 15 (`$00`) at a fresh start **(open: or `$0E`, BASIC out, RAM 0 to `$BFFF` — the C64 build's `$36`)**; afterwards whatever the program set | user code runs |
-| **Far read under the image** | `$3E` / `$7E` | RAM 0 / RAM 1 everywhere, I/O | one instruction in a common-RAM far routine |
-| **Far read under I/O** | `$6B` | bank 9 with I/O out: the image's `$D000–$DFFF` | one instruction in a far routine, for `FDATA` ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)) |
-
-The virtual cartridge replaces `$6A` by `$7E` (RAM 1 everywhere, I/O)
-and keeps `$0A` for the KERNAL ([§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
+| **CSE** | `$7E` | common RAM; RAM 1 above `$03FF`; I/O | kernel code runs (the RAM installation) |
+| **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the empty external socket `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside the KCALL trampoline |
+| **A cell** (bank 0) | `$3F` | RAM 0 | one instruction in a cell routine: the VIC's screen at `0.0400` |
+| **The interrupt's** (bank 15) | `$00` | the KERNAL's own machine | the mirrored entry to `$FF33`, the BRK / NMI stubs' first instruction |
+| **User** | the program's | *(planned, C3)* the run premise's bank 15 (`$00`, `c128_premise.json`; ruling 3) at a fresh start, afterwards whatever the program set | user code runs |
+| **Far** | `$3E` / `$7E`, `$7F` | *(planned, C3)* RAM 0 / RAM 1, the I/O hole | one instruction in a far routine |
+| *(planned)* **CSE, the ROM installation** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
 
 ### The image (c128)
 
-    $8000–$BFFF  low half, 16 K    CARTHDR; CODE and RODATA — the stable piece: everything with
-                                   a KCALL site or an interrupt entry (cse_io, disk, main, screen,
-                                   mem), and what the other areas do not hold
-    $C000–$CFFF  high half, 4 K    KCODE and KDATA — the cold code and the tables read beside it
-    $D000–$DFFF  under I/O, 4 K    FDATA — the help text: reached through far pointers with I/O out
-    $E000–$FFF9  high half, 8 K    XCODE — the hot KERNAL-free code: assembler, disassembler,
-                                   expressions, symbols, editor, gap buffer
-    $FFFA–$FFFF  VECTORS           NMI → cse_nmi_handler, reset, IRQ/BRK → the IRQ/BRK entry
+The segments and their classes are [build_system.md § Segments by visibility](build_system.md#segments-by-visibility)'s.
+The RAM installation places them in bank 1:
 
-The segments and their classes are [build_system.md § Segments by visibility](build_system.md#segments-by-visibility)'s; nothing
-is copied at start (KDATA is where it is read).  The C64 build's
-static part is 19.8 K (BORDER 431, CODE 14 657, RODATA 1 304, KDATA
-400, KCODE 2 995; the 6502 release); the c128 additions — run-time
-geometry, the VDC body, the far and KCALL bodies, the stubs'
-installer — are estimated at 3 K: ~23 K of the image's 32 K, with
-room in every area ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility), *Packing*).
+    1.FFFA–1.FFFF  the vectors: the ROM's, mirrored (the loader)
+    1.FF05–1.FF44  the ROM's interrupt page, mirrored (the loader); 1.FF00–1.FF04 the MMU
+    1.E000–1.FEFF  XCODE — the KERNAL-free hot code: assembler, disassembler, expressions,
+                   symbols, editor, gap buffer (7 047 B of 7 936 on the 6510's sizes)
+    1.D000–1.DFFF  under the I/O: IOBSS (the 40-column screen save, C4) and FDATA
+    1.C000–1.CFFF  KCODE and KDATA
+    floor–1.BFFF   CODE, RODATA, BSS, KBSS — packed down from $C000 (the layout pass)
 
-The placement rule: a `$C000–$FFFF` switch (`$6A` ↔ `$0A`) only in
-the low half; a RAM-bank or I/O switch anywhere.  The build enforces
-it the way `test_platform_audit.py` enforces the base-page rule:
-every `KCALL` site and the IRQ handler link into the low half.  This
-is the ROM installation's layout; the RAM installation keeps the
-areas above `$C000` and packs the rest
-([§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
+`1.FF45–1.FFF9` is free.  The c128's additions to the C64's image —
+the run-time geometry, the KCALL thunks, the cell and text bodies —
+are estimated at 1.5–2.5 K; the floor at about `1.8200`, and never
+below `1.8000` (the floor gate's c128 row).
+
+*(planned, the ROM installation)* The image at the function ROM's
+addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
+`RODATA` — every `KCALL` site and interrupt entry), `$C000–$CFFF`
+`KCODE` and `KDATA`, `$D000–$DFFF` `FDATA` under the I/O, `$E000–$FFF9`
+`XCODE`, `$FFFA–$FFFF` the vectors; a `$C000–$FFFF` switch (`$6A` ↔
+`$0A`) only in the low half, which stays mapped across it.
 
 ### RAM (c128)
 
     Bank 0 — the user's, whole
-      0.0000–0.03FF  the KERNAL's: zero page, stack (shared with CSE, the C64's stack contract),
-                     pages 2–3; CSE's stubs in a hole of pages 2–3 (~60 B; record which, fallback
-                     one page of bank 0 as the m65's 0.1F00)
-      0.0400–0.1BFF  the KERNAL's and BASIC's low memory, as the run premise leaves it
+      0.0000–0.00FF  page 0: until C3 CSE's $02–$83 while kernel code runs, the user's $00–$7F
+                     swapped as on the C64 (zp.md); the KERNAL's $90–$FF
+      0.0100–0.01FF  the stack, shared (the C64's stack contract)
+      0.0200–0.03FF  the KERNAL's and BASIC's; CSE's common-RAM routines in BASIC's input
+                     buffer, $0204–$02A1 (§ Common RAM)
+      0.0400–0.1BFF  the KERNAL's and BASIC's low memory, as the run premise leaves it;
+                     the 40-column screen at 0.0400
       0.1C00–0.FEFF  the user's program (workstart = $1C00, BASIC 7's text start)
       0.FF05–0.FFFF  RAM beneath the KERNAL, the user's in an all-RAM configuration
 
     Bank 1, the RAM installation — the user's, the source, then CSE hanging from the top
-      1.0400–        the user's
+      1.0400–        the user's (BASIC's variables)
       …–floor        the source text ↓ (grows down from CSE's floor), the clipboard below it
-      floor–1.BFFF   CSE's state (the base page, BSS, the breakpoint table, the symbol table
-                     1 536, the name heap 2 304: ≈ 4.8 K), then the code not bound above $C000
-      1.C000–1.CFFF  KCODE, KDATA
-      1.D000–1.DFFF  under the I/O: FDATA (the help text) and the 40-column screen save
-      1.E000–1.FFF9  XCODE; 1.FFFA–1.FFFF the vectors
-
-    Bank 1, the ROM installation — the image is not RAM
-      1.0400–        the user's
-      …–floor        the source text ↓, the clipboard below it
-      floor–1.7FFF   CSE's state, hanging from the highest RAM the image leaves in view (≈ 5.8 K)
-      1.8000–1.FFFF  the user's (the RAM beneath the image)
+      floor–1.FFFF   CSE (§ The image): its state, BSS and KBSS (the symbol table 1 536,
+                     the name heap 2 304), the image, the mirrored interrupt page
 
 CSE hangs from the top and grows down; everything below its floor is
 the user's and the source's.  The floor is page-aligned and computed
 by the layout pass, as the C64's runtime start is, and **never below
-`1.8000`**: the C64's line, for the same story.  On the estimates of
-[§ The image (c128)](#the-image-c128) the RAM installation's floor is
-about `1.8300` — some 32.5 K below it, and about three pages of
-reserve above the line, paid from as consciously as the C64's 13.
-The help text costs none of it: it lies in the I/O hole, which no
-code can use.  The ROM installation's floor is about `1.6900`.
+`1.8000`**: the C64's line, for the same story.
 
-CSE's base page is a page of its state (`CSE_BP`: the page-0 pointer
-→ there while kernel code runs; physical page 0 shows there — the
-live user ZP for the user-ZP view).  Gone from the C64's RAM budget:
-the cold-ZP snapshot (CSE never writes physical page 0, so nothing is
-restored at exit) and, in 80 columns, the screen save, which the
-VDC's block copy moves into the VDC's own spare 12 K; on the ROM
-installation also the code (20 K), KDATA and KCODE.  `i` shows two
-banks: bank 0 entire, bank 1 up to the source text.
+*(planned, C3)* CSE's base page is a page of its state (`CSE_BP`: the
+page-0 pointer → there while kernel code runs; physical page 0 shows
+there — the live user ZP for the user-ZP view); the C64-style swap and
+the page-0 cells above `$7F` leave then.  *(planned, C6)* In 80
+columns the screen save is the VDC's block copy into the VDC's own
+spare 12 K.  `i` shows two banks: bank 0 entire, bank 1 up to the
+source text.
+
+*(planned, the ROM installation)* Bank 1 keeps the user's, the source
+and CSE's state hanging from `1.7FFF` (≈ 5.8 K); `1.8000–1.FFFF` is the
+user's (the RAM beneath the image).
+
+### Common RAM (c128)
+
+The only memory every configuration shows at one address is common
+RAM, `0.0000–0.03FF`; pages 2–3 are the KERNAL's and BASIC's, and C0
+found no free run in them above 12 B but BASIC's input buffer
+(`c128_premise.json`: `$0204–$02A1` unwritten from power-on to a
+program's `SYS`; BASIC writes it whenever it reads a line, and BASIC
+does not run while CSE or a program CSE started does).  CSE's
+common-RAM routines live there, installed by the loader:
+
+| Routine | Bytes | Does |
+|---|---|---|
+| `kcall` | 22 | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
+| `scr_lda`, `scr_sta` | 2 × 20 | a VIC screen cell through a pointer + Y, under `$3F` ([platform_layer.md § Display](platform_layer.md#display)) |
+| the BRK and NMI stubs | 2 × 8 | `($0316)` / `($0318)`: `$7E`, then the handler in the image ([platform_layer.md § Vectors](platform_layer.md#vectors)) |
+| the exit | 8 | `$00`, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
+
+86 of the buffer's 158 bytes.  A program that writes BASIC's input
+buffer while CSE's routines live there breaks them; *(planned, C3)*
+the userland contract names the range, and every resume re-installs
+them.
 
 ### The virtual cartridge (c128)
 
-The shipped build is a second link of the same source.  What the
-ROM's geometry binds stays where it is — the areas above `$C000`, the
+The shipped build is a link of the image for RAM: what the ROM's
+geometry binds stays where it is — the areas above `$C000`, the
 vectors at `1.FFFA–1.FFFF` — and the rest is packed down below
-`$C000` with CSE's state under it, to a floor the layout pass
-computes.  It runs under `$7E`.  Same vectors, same IRQ posture, same
-`far_lda`, same stubs.  What differs, because RAM 1 vanishes where
-ROM would not, and because RAM CSE does not use is the user's:
+`$C000` with CSE's state under it, to a floor the layout pass computes
+(§ The image).  It runs under `$7E`; the KERNAL's interrupt page is
+mirrored at the top of RAM 1; every switch of `$FF00` runs in common
+RAM.
 
-| | ROM (`$6A`) | RAM (`$7E`) |
+| | RAM (`$7E`), C2 | *(planned)* ROM (`$6A`) |
 |---|---|---|
-| `KCALL` body | inline in the low half: `$0A` around the call | a ~16-byte common-RAM trampoline: the low half is RAM 1, gone under `$0A` |
-| `far_sta` to bank 0 | a ROM routine (RAM bank switched from ROM; writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) | in common RAM beside `far_lda` |
-| Layout | the image at the ROM's addresses; the state hanging from `1.7FFF` | packed down from `1.FFFF`: a floating floor, never below `1.8000` |
-| Cost to the user | ≈ 5.8 K of bank 1 | ≈ 31 K at the top of bank 1 (estimate) |
+| `KCALL` body | the 22-byte common-RAM trampoline: CSE's image is RAM 1, gone under `$0A` | inline in the low half: `$0A` around the call |
+| A VIC cell | `scr_lda` / `scr_sta` in common RAM | the same |
+| Interrupts | the KERNAL's own entry, mirrored into RAM 1 | the image's vectors |
+| `far_sta` to bank 0 | *(planned, C3)* in common RAM beside `far_lda` | a ROM routine (writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) |
+| Layout | packed down from `1.FFFF`: a floating floor, never below `1.8000` | the image at the ROM's addresses; the state hanging from `1.7FFF` |
+| Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 86 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
 
-Two `.ifdef` bodies in platform.inc (`CSE_CRT`), two linker configs
-from one source, one set of tests.  An EPROM in U36 or on the port
-turns the shipping build into the end state.
+*(planned)* Two `.ifdef` bodies in platform.inc (`CSE_CRT`), two
+linker configs from one source, one set of tests.  An EPROM in U36 or
+on the port turns the shipping build into the end state.
 
 ## Loader Module (loader.s)
 

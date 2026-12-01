@@ -4277,6 +4277,147 @@ build on -01 and -02 does not fit the main suite's budget (58.7 s of
 60) — filed in § Test gaps.  The census's per-site rows stay in
 `build/c1_census.tsv`, not committed: the source names the traits now.
 
+### C2 — the delta (2026-12-01)
+
+**Go: the operator, 2026-12-01 — as written** (page 0's `$80–$83`,
+BASIC's interrupt part off while CSE runs, NMI and BRK through the
+mirror and two stubs; Step 2's items 3–6).
+
+**The operator's rulings so far (2026-12-01).**  *Ruling 4, the
+stubs' home*: BASIC's input buffer, `$0204–$02A1` — "BASIC is out
+anyway" (C0: nothing but BASIC's line input writes it, and BASIC does
+not run while CSE or a program CSE started does).  *The KCALL
+trampoline*: the 22-byte version that patches its own operand; the
+rule against self-modifying code is the image's, not code that always
+lives in RAM (build_system.md § ROM compatibility constraints, written
+so).  Asked of the operator in passing and taken with "continue":
+page 0's four extra cells at `$80–$83`; BASIC's interrupt part off
+while CSE runs.  **Revised since** (for this gate): RAM 1's top page
+holds the mirror only, not CSE's own NMI / BRK entries — an NMI
+inside a `KCALL` (under `$0A`) takes the ROM's vector and `($0318)`,
+and a BRK shares the IRQ's, so all three come through the mirror and
+`$0316` / `$0318` point at two 8-byte stubs in the buffer; CSE's
+handlers see one frame, the KERNAL's (the plan's own design).
+
+**Step 1 — done, uncommitted.**  platform_layer.md: the platforms
+table, the traits' c128 column (`PLATFORM_BORDER` moves to C3), the
+C128 KERNAL interface, and the c128 contracts of § KERNAL calls (the
+trampoline and the thunks), § Stack, § Banking, § Vectors (the
+mirror, the stubs), § Interrupt frame, § Cold start and exit,
+§ Terminal, § Display (40 columns: the cell routines, the KERNAL's
+text functions), § Loader — the seams of C3 and later stay *(planned)*.
+memory_design.md § Memory Map — c128 rewritten to C2's state: the
+banks, the principles (the RAM installation, the KERNAL's own
+interrupt entry, every switch in common RAM), the configurations, the
+image's placement in bank 1, RAM, a new § Common RAM (c128) (86 of
+the buffer's 158 B), the virtual cartridge.  build_system.md: the
+c128-6510 build, `PLATFORM=c128`, § The c128 builds (the RAM
+installation's link and layout pass), § Segments by visibility
+(`SEG_XCODE`; the c128 RAM column), the size gate's c128 rows on the
+c128 path, the ROM rule's RAM clause.  loader.md, main.md (`_main`,
+`setup_interrupts`, the handlers' entries, the exit), cse_io.md,
+screen.md, zp.md (§ The c128 page 0), testing.md (`install_prg()`,
+§ The c128 PRG on C128Emu).
+
+*Cost line.*  c64 and m65: **0 B** — byte-identical at every commit
+(`SEG_XCODE` is their `CODE`; every c128 body is under its own define
+or a trait they lack).  c128-6510: the image ≈ 19.9 K (the 6510's
+sizes) + 1.5–2.5 K of c128 bodies (the run-time geometry, the thunks
+~103 B, the cell and text bodies, the loader's c128 body, not
+resident); common RAM 86 B; the floor ≈ `1.8200` (gate `1.8000`);
+`XCODE` 7 047 B of 7 936.  A `KCALL` +~60 cycles; a VIC cell ~40
+cycles; a full 40 × 25 repaint ≈ 1 000 cells × ~60 = 60 k cycles,
+~60 ms (C4 measures).  Test time: the c128 path + 5–10 s (one c128
+build, the install, the prompt); the main suite + < 0.5 s (the guards'
+and the parity's c128 cases).
+
+**Step 2 — CDD Analysis.**
+
+*Docs against code.*  None of it exists: no `PLATFORM=c128` in the
+Makefile (it refuses the platform), no c128 block in platform.inc (its
+guard refuses the define), no `src/c128_cse.cfg.in`, no c128 loader
+body, no `SEG_XCODE`, `dev/compute_layout.py` bound to the C64's
+`$D000` / `$0800`.  The delta is C2 whole.
+
+*Against the plan's C2* (the plan is the newer thinking; where Step 1
+differs, the facts or a ruling decided):
+1. **Common RAM is BASIC's input buffer** (ruling 4) — the plan's "a
+   hole of pages 2–3, or the twin page".
+2. **The trampoline is 22 B and ~60 cycles** — the plan estimated
+   ~30 cycles; the thunks are the m65's shape at 5 B each.
+3. **The cells' VIC body is two 20-byte routines in common RAM**
+   (`stx` into their own operand, `$3F` around the access), keeping
+   A, X and Y — the plan's "`ldx #ptr` · `jsr scr_lda`", which as
+   written would lose X at every site.
+4. **`BORDER` stays with `CODE` until C3**: on the C64 it is code
+   that runs under the user's configuration (the step chain, the ZP
+   exchange, `hw_reinit_body`, 431 B); on the C128 that is common RAM,
+   and what belongs there is C3's transition design.  The trait's
+   c128 value moved to C3.
+5. **`XCODE` through `SEG_XCODE`**: ld65 cannot place a module's code
+   "beside `CODE` where bytes do not move" as the plan put it — a
+   second segment moves every address after it; the macro is `CODE`
+   on c64 and m65.  `XCODE` ends at `1.FEFF`, below the mirrored page.
+6. **The size gate's c128 rows live on the c128 path**, not in
+   `test_size_budget.py`: building the c128 PRG in the main suite does
+   not fit its 60 s.
+7. **The function keys emptied by `PFKEY`**: what an emptied key gives
+   when pressed cannot be recorded through the monitor — a Tier M
+   check on `x128` by hand.
+8. **`vic_reset` (c128)** sets the border and the background only; the
+   rest of the VIC is the editor's, kept from its shadows by its
+   interrupt (`c128_editor.json`: `$0E` changes `$0A2C`, not `$D018`,
+   with interrupts off).
+
+*Handoff audit (C14)* — every consumer of what C2 adds or changes:
+- **The Makefile and `test_makefile_guards.py`**: the guards learn
+  `c128`; the test that refuses *an unknown platform* uses `c128`
+  today and must take another name.
+- **`conftest.PLATFORM_DEFS`, `test_build_parity.py`, the size tools**
+  (`dev/size_report.py`, `size_trend.py`, `macro_cost.py`): the c128
+  build joins their lists.
+- **`dev/compute_layout.py`**: its bounds become parameters; the c64's
+  values stay its defaults (the C64 links must not change).
+- **`dev/audit_platform_literals.py`**: the c128 trait block; the
+  KERNAL-free check reads `SEG_XCODE` as the `XCODE` segment;
+  `CPU_DEFINES["c128"]`.
+- **kc_thunks.s**: `KC_THUNK`'s body is the m65's (`kc_pre` / `kc_ret`:
+  B = 0); the c128's is the 5-byte thunk — a machine body per
+  platform, the macro's name kept.
+- **platform.inc's guard** learns `PLATFORM_C128`; its constants get a
+  c128 block (machine facts), its trait block a c128 one.
+- **C128Emu**: `install_prg()` is new (testing.md); the booted machine
+  from C0 is its start.
+- **The census's c128 column** (`build/c1_census.tsv`): the trait
+  values C2 sets are platform_layer.md § Traits'.
+
+**Step 3 — TDD Analysis.**
+
+*Gaps:* all of it — no test runs a c128 PRG.  *Tests to write* (Step 4
+writes them first; each earns its place by the K named):
+
+| Test | Where | K | Holds |
+|---|---|---|---|
+| `test_c128_loader.py` | `tests/c128` | K5 | the PRG `RUN` from where `LOAD` puts it: the loader's install equals `install_prg()`'s (bank 1's segments, the mirror, common RAM, SP, `$FF00`), `ConfigTear` silent |
+| `test_c128_kernel.py` | `tests/c128` | K1, K3 | the mirror equals the ROM's page; `KCALL` passes A X Y C both ways and returns with `$7E`; an IRQ, a BRK and an NMI under `$7E` come back with `$FF00` and the registers kept — an NMI and an IRQ at every instruction of the trampoline, the cell routines and the stubs (a step sweep, as the m65's transition tests) |
+| `test_c128_repl.py` | `tests/c128` | K1 | the cold start reaches the prompt in 40 columns (the splash, the prompt row); `? 1+1` prints `2`; a newline at the last row scrolls (`ESC V`); `ConfigTear` silent |
+| `test_c128_size.py` | `tests/c128` | K2 | the c128 PRG in its budget's blocks; the floor at or above its value and never below `1.8000` |
+| `test_c128_boot.py` | `tests/emulator` (Tier X) | K5 | the c128 PRG `RUN` on `x128` shows the prompt row C128Emu shows |
+| the guards, the parity, the KERNAL-free check | `tests/unit` | K5 | `make … PLATFORM=c128` builds the c128 PRG; an unknown platform is still refused; the c128 defines equal the Makefile's; `XCODE` holds no KERNAL call (a synthetic case) |
+
+*Feasibility:* all automated but the emptied function key's code
+(Tier M, by hand on `x128`).  *Test-only surface:* none —
+`install_prg()` is the harness's.  *Implications for the code:* the
+cell routines keep X because the sites' loops use it (item 3 above).
+
+**For the operator's Go.**
+1. The two rulings taken in passing — page 0's `$80–$83`, BASIC's
+   interrupt part off while CSE runs — and the revision (NMI and BRK
+   through the mirror and two stubs, not the top page).
+2. The plan's items changed by Step 2: 3 (the cell routines keep X),
+   4 (`BORDER` to C3), 5 (`SEG_XCODE`), 6 (the size gate on the c128
+   path).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -4293,6 +4434,8 @@ build on -01 and -02 does not fit the main suite's budget (58.7 s of
    (BASIC out, RAM 0 to `$BFFF`) as the C64 build's `$36` — from
    `c128_premise.json`.
 4. **The stubs' home**: the hole C0 finds, or the twin page.
+   *Taken 2026-12-01: BASIC's input buffer, `$0204–$02A1` (C0 found no
+   hole; "BASIC is out anyway").*
 5. **`far_lda`**: the KERNAL's `INDFET` if it returns to the caller's
    configuration, else CSE's own.
 6. **Which features the c128 carries** beyond the C64's set — after
