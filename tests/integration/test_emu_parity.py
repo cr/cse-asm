@@ -1,4 +1,4 @@
-"""test_emu_parity.py — what C64Emu and M65Emu share, tested on both.
+"""test_emu_parity.py — what C64Emu, M65Emu and C128Emu share, tested on each.
 
 Owner: doc/build_system.md
 
@@ -6,17 +6,19 @@ Contract source: [doc/testing.md § M65Emu, Interface](../../doc/testing.md#m65e
 
 Tier I.  The silent-failure guards (testing.md § What earns a test, K5)
 the interrupt-driven tests rely on, each on a blank C64Emu (the C64
-KERNAL, the synthesised state) and a blank M65Emu (no ROM, no
-snapshot): a scheduled NMI fires (whatever I), an IRQ waits for CLI,
-the jiffy tick keeps its interval, STOP sits at row 7 / column 7 of
-the matrix (the irq-off break-in reads it there), RESTORE raises an NMI
-and latches CIA2's ICR.  The same `$01` value banks the RAM vectors in
-on both.  The MEGA65 KERNAL's side (the tick's frame work, RESTORE,
+KERNAL, the synthesised state), a blank M65Emu (no ROM, no snapshot)
+and a blank C128Emu (no boot; it needs no ROM): a scheduled NMI fires
+(whatever I), an IRQ waits for CLI, the jiffy tick keeps its interval,
+STOP sits at row 7 / column 7 of the matrix (the irq-off break-in
+reads it there), RESTORE raises an NMI and latches CIA2's ICR.  The
+same `$01` value banks the RAM vectors in on the C64 and the m65;
+the C128 takes `$FF00` = `$7E` (RAM 1 everywhere, I/O in).  The MEGA65 KERNAL's side (the tick's frame work, RESTORE,
 MAP) is in test_m65emu.py.
 """
 
 import pytest
 
+from c128emu.harness import C128Emu
 from c64emu import C64Emu
 from m65emu import M65Emu
 
@@ -25,12 +27,13 @@ IRQ_HANDLER = 0x3100
 NMI_HANDLER = 0x3200
 DONE = 0xDFE0                  # run_until stops before fetching here
 IRQ_COUNT, NMI_COUNT = 0x2000, 0x2001
-RAM_VECTORS = 0x34             # $01: KERNAL out on both, RAM at $E000-$FFFF
+# The store that banks the KERNAL out and RAM in at $E000-$FFFF
+RAM_VECTORS = {C64Emu: (0x01, 0x34), M65Emu: (0x01, 0x34), C128Emu: (0xFF00, 0x7E)}
 
 
-@pytest.fixture(params=["c64", "m65"])
+@pytest.fixture(params=["c64", "m65", "c128"])
 def emu(request):
-    return {"c64": C64Emu, "m65": M65Emu}[request.param]()
+    return {"c64": C64Emu, "m65": M65Emu, "c128": C128Emu}[request.param]()
 
 
 def poke(emu, addr, data):
@@ -40,12 +43,14 @@ def poke(emu, addr, data):
 
 def install(emu):
     """A `JMP self` user loop, IRQ and NMI handlers that count and
-    jump to DONE, their vectors in RAM, and the KERNAL banked out."""
+    jump to DONE, their vectors in RAM, and the KERNAL banked out —
+    first, since on the C128 that also selects the RAM bank written."""
+    addr, value = RAM_VECTORS[type(emu)]
+    emu.memory[addr] = value
     poke(emu, USER_CODE, [0x4C, USER_CODE & 0xFF, USER_CODE >> 8])
     for handler, count in ((IRQ_HANDLER, IRQ_COUNT), (NMI_HANDLER, NMI_COUNT)):
         poke(emu, handler, [0xEE, count & 0xFF, count >> 8,        # INC count
                             0x4C, DONE & 0xFF, DONE >> 8])         # JMP DONE
-    emu.memory[0x01] = RAM_VECTORS
     emu.write_word(0xFFFE, IRQ_HANDLER)
     emu.write_word(0xFFFA, NMI_HANDLER)
     emu.memory[IRQ_COUNT] = emu.memory[NMI_COUNT] = 0

@@ -15,6 +15,9 @@ rom/kernal_cbm.bin
 rom/basic_cbm.bin
 rom/chargen_cbm.bin
 
+# Copyrighted C128 ROMs (not distributable; rom/README.md § C128 ROMs)
+rom/*_c128.bin
+
 # Proprietary MEGA65 ROM (not distributable; make m65-rom copies it)
 rom/mega65.rom
 

@@ -176,10 +176,10 @@ C64's addresses:
 |---|---|---|
 | `GETCFG` `$FF6B` | X = bank | A = the bank's `$FF00` value |
 | `SETBNK` `$FF68` | A = data bank, X = filename bank | the banks of the next `LOAD` / `SAVE` / `OPEN` (on m65 `$FF6B` is `SETBNK`) |
-| `JSRFAR` `$FF6E`, `JMPFAR` `$FF71` | `$02` bank, `$03/$04` address, `$05–$08` SR A X Y | call or jump in that bank, the registers through the cells; returns in bank 15 **(record)** |
-| `INDFET` `$FF74`, `INDSTA` `$FF77`, `INDCMP` `$FF7A` | A, or the routine's own operand byte, = the zero-page address of a pointer; X = bank; Y = index | far fetch, store, compare: pointer identity as a byte, resolved by self-modifying code in the one-copy common RAM; ~100 cycles a byte; the configuration at return **(record)** |
+| `JSRFAR` `$FF6E`, `JMPFAR` `$FF71` | `$02` bank, `$03/$04` address, `$05–$08` SR A X Y | call or jump in that bank, the registers through the cells; returns in bank 15, from `$0A` too (`c128_far.json`) |
+| `INDFET` `$FF74`, `INDSTA` `$FF77`, `INDCMP` `$FF7A` | A, or the routine's own operand byte, = the zero-page address of a pointer; X = bank; Y = index | far fetch, store, compare: pointer identity as a byte, resolved by self-modifying code in the one-copy common RAM; ~100 cycles a byte; returns in the caller's configuration, from `$00` and from `$0A` (`c128_far.json`) |
 | `SWAPPER` `$FF5F`, `PFKEY` `$FF65` | — | the editor's 40 / 80 switch; a function key's definition |
-| the interrupt entry | — | pushes A X Y and `$FF00`, sets bank 15, dispatches through `$0314` / `$0316` / `$0318`; the return path pulls `$FF00` back **(record)**; neither touches the page pointers or common RAM |
+| the interrupt entry | — | pushes A X Y and `$FF00`, sets bank 15, dispatches through `$0314` / `$0316` / `$0318`; the return path pulls `$FF00` back (`c128_irq.json`: the frame `$FF00`, Y, X, A, P, PCL, PCH; IRQ, BRK and NMI alike); neither touches the page pointers or common RAM |
 
 An interrupt while the KERNAL is unmapped fetches its vector from the
 RAM (or the function ROM) at `$FFFA–$FFFF`: whoever runs there owns
@@ -355,7 +355,7 @@ the whole page ([userland_contract.md § 4](userland_contract.md#4-stack-contrac
 **c128** *(planned).*  The stack is page 1 of common RAM, shared as
 on the other platforms; the page-1 pointer is the program's — bank
 state, captured and installed, never CSE's.  `STACK_TOP` is the run
-premise's SP at a `RUN`-started PRG's `SYS` **(record)**.
+premise's SP at a `RUN`-started PRG's `SYS`: `$F6` (`c128_premise.json`).
 
 ### Banking
 
@@ -545,7 +545,7 @@ ROM, and a write reaches the RAM beneath.  Pointer identity travels
 in X, as on m65: the routine copies the pointer through `zp,x` into
 a fixed cell and switches the RAM bank around the access (~40 cycles
 a byte).  The asymmetry of the ROM installation: a *write* to RAM
-under the image's own addresses passes through **(record)**, so
+under the image's own addresses passes through to RAM 1 (`c128_mem.json`, bank 9), so
 `far_sta` is a routine of the image; a *read* of `0.8000–0.FFFF`
 cannot see past the image, and the code that maps it out cannot be in
 it — `far_lda` and `far_ora` are ~20 B each in common RAM, the
@@ -826,7 +826,7 @@ defined away for CSE (`PFKEY`) and the program's put back with its
 bank state.  `IO_CX`, `IO_CY`: CSE's own cells, `io_sync` telling the
 KERNAL through `PLOT`.  `IO_STOP_DOWN`: the KERNAL's STOP cell, in
 common RAM.  TAB, HELP, ESC, the keypad and the 40 / 80 key as the
-hardware presents them **(record)**.
+hardware presents them **(record:** by hand on `x128` — the monitor cannot press a key**)**.
 
 ### Display
 
@@ -1114,7 +1114,10 @@ Programmer's Reference Guide* as remembered — hypotheses in this
 document's own terms.  Each fact marked **(record)** is recorded on
 `x128` (VICE, the C128 ROMs it ships) by the build's first milestone
 ([TODO § R3](TODO.md#r3--the-native-c128-build), C0) before a
-paragraph that rests on it loses its mark.
+paragraph that rests on it loses its mark.  C0 has recorded those its
+monitor can reach — `tests/fixtures/golden/c128_*.json`, each named
+where it settles a fact ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) —;
+the rest keep the mark.
 
 **A new machine fact names its source before it enters a delta.**  A
 Step-1 delta that states a fact about the MEGA65 not yet in this

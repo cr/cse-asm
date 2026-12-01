@@ -880,7 +880,8 @@ matrix).  The C64 keeps its workspace rule
 > [build_system.md § Segments by visibility](build_system.md#segments-by-visibility).
 > The C128 facts marked **(record)** are from the *Commodore 128
 > Programmer's Reference Guide* as remembered, to be recorded on `x128`
-> ([platform_layer.md § Platform references](platform_layer.md#platform-references)).
+> ([platform_layer.md § Platform references](platform_layer.md#platform-references));
+> a fact C0 has recorded names its golden file instead.
 
 The c128 build is a native C128-mode program on the stock C128
 KERNAL, with the 6510 CPU set (the 8502 is a 6510).  It is
@@ -1081,7 +1082,7 @@ ROM would not, and because RAM CSE does not use is the user's:
 | | ROM (`$6A`) | RAM (`$7E`) |
 |---|---|---|
 | `KCALL` body | inline in the low half: `$0A` around the call | a ~16-byte common-RAM trampoline: the low half is RAM 1, gone under `$0A` |
-| `far_sta` to bank 0 | a ROM routine (RAM bank switched from ROM; writes pass through under the image **(record)**) | in common RAM beside `far_lda` |
+| `far_sta` to bank 0 | a ROM routine (RAM bank switched from ROM; writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) | in common RAM beside `far_lda` |
 | Layout | the image at the ROM's addresses; the state hanging from `1.7FFF` | packed down from `1.FFFF`: a floating floor, never below `1.8000` |
 | Cost to the user | ≈ 5.8 K of bank 1 | ≈ 31 K at the top of bank 1 (estimate) |
 

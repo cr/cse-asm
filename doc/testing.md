@@ -170,13 +170,24 @@ what the C128 recorders share — the recording session and the file
 writer, `xmega65.py`'s — and what the x128 tests share: `missing()`,
 a module fixture that starts one `x128` per test module):
 
-- **Start:** `-default -silent -sounddev dummy -warp -minimized
-  -40col`, the four ROMs of `rom/` by path (`-kernal`, `-basiclo`,
+- **Start:** `-console -default -silent -sounddev dummy -warp -40col`
+  — console mode opens no window, so x128 never takes the focus from
+  the user's apps (a GTK window, even `-minimized`, is brought to the
+  front at every start, and keys typed elsewhere then reach the
+  emulator) — and a keymap of no keys (`-keymap 2 -symkeymap`: the
+  host's keystrokes never reach the emulated keyboard; the monitor's
+  feed bypasses the keymap), the four
+  ROMs of `rom/` by path (`-kernal`, `-basiclo`,
   `-basichi`, `-chargen`: the bytes C128Emu boots — [§ C128Emu](#c128emu--the-c128-harness)),
+  and no drive on unit 8 (`-drive8type 0`: the bus as empty as
+  C128Emu's — x128's default 1571 answers the boot's disk attempt and
+  writes the KERNAL's file tables), and RAM powered on as VICE's
+  pattern with no random bit flips (`-raminitrandomchance 0`; the
+  run premise reads unwritten cells by it),
   and the binary monitor on a TCP port of the loopback chosen per run
   (`-binarymonitor -binarymonitoraddress ip4://127.0.0.1:<port>`).  A
-  PRG is started by the monitor's autostart (`RUN` typed), a D64 by
-  `-8`.
+  probe is planted and run through the monitor (`RUN` typed for a
+  program), a D64 mounted by `-8` on a 1541.
 - **The monitor** (VICE's binary monitor, API 2): memory read and
   written per bank — `cpu` (the CPU's view in the configuration it
   has), `ram00`, `ram01`, `rom`, `io`, `vdc` (the VDC's 16 K) —
@@ -186,17 +197,18 @@ a module fixture that starts one `x128` per test module):
   (VICE's frame, without the window), and the resume.  An event the
   monitor sends unasked (a checkpoint hit, a stop) is read between
   answers, never taken for one.
-- **Display:** VICE 3.10's GTK3 build has no headless mode: `x128`
-  opens a minimized window, so it needs the user's window session.
-  Tier X on `x128` is therefore *local*: `missing()` names what is
-  absent — `x128` (`$X128`, else `x128` on the `PATH`), a C128 ROM in
-  `rom/`, a window session — and the tests skip with it.  The CI has
+- **Display:** VICE 3.10's GTK3 build has no headless build here;
+  in console mode it draws no window but still renders, so the
+  monitor's display command returns the frame.  Tier X on `x128` is
+  *local*: `missing()` names what is absent — `x128` (`$X128`, else
+  `x128` on the `PATH`), a C128 ROM in `rom/` (or one that is not the
+  pinned file), a CI runner — and the tests skip with it.  The CI has
   none of them; it runs the rest of the c128 path
   ([build_system.md § Continuous integration](build_system.md#continuous-integration)).
 
 Tests live in `tests/emulator/` beside xmega65's, run by path, in
-Tier X's budget; the boot to `READY.` in warp is C0's measured cost
-line.  `x128`
+Tier X's budget (the typed-program test, start and boot included,
+takes 1.9 s).  `x128`
 is an emulator: its answer to a hardware question is provisional
 until a C128 confirms it, as xmega65's is.
 
@@ -967,10 +979,9 @@ MEGA65's: the harness every gate of the C128 port runs on
 C0).  Its CPU is py65's 6502 `MPU`, unchanged: the 8502 executes the
 6510's instruction set, and the c128 build is 6510 code.  So of
 M65Emu's three layers it has two of its own, the memory and the
-devices, then the harness and a guard.  Facts below marked
-**(record)** are readings of the ROM or the books, held to the
-recording named beside them; C0's Step 5 takes the mark off each as
-its recording lands, or corrects the fact.
+devices, then the harness and a guard.  Each machine fact below names
+the recording that holds it (`tests/fixtures/golden/c128_*.json`); one
+that `x128`'s monitor cannot reach keeps **(record)**.
 
 **The ROMs.**  `rom/kernal_c128.bin` (16 KB at `$C000–$FFFF`: the
 screen editor, the Z80's BIOS, the KERNAL), `rom/basiclo_c128.bin`
@@ -994,44 +1005,48 @@ register — the guard's and the tests' question):
 
 - **RAM**: two banks of 64 KB, RAM 0 and RAM 1 — the 128 K machine.
   The configuration's second bank bit (bit 7) selects nothing more:
-  a bank 2 or 3 reads RAM 0 or 1 **(record)**.
+  a bank 2 or 3 reads RAM 0 or 1 (`c128_mem.json`).
 - **The MMU** (`$D500–$D50B` while I/O is in view; `$FF00–$FF04` in
   every configuration): the configuration register (`$FF00`, the same
   register as `$D500`); the four preconfiguration registers
   (`$D501–$D504`), each loaded into the configuration register by a
   write of any value to `$FF01–$FF04` — the value written is not
-  stored **(record)**; the mode register `$D505` (bit 0 the 8502, bits
-  4–5 the cartridge lines `GAME` / `EXROM`, read 1 with no cartridge,
-  bit 7 the 40 / 80 key, read 1 while it is up **(record)**); the RAM
+  stored; the mode register `$D505` (bits 0–3 and 6 as written,
+  bits 4–5 the cartridge lines `GAME` / `EXROM`, read 1 with no
+  cartridge, bit 7 the 40 / 80 key, read 1 while it is up); the RAM
   configuration register `$D506` (the common RAM's size and place, the
   VIC's bank); the page pointers `$D507–$D50A`, a low byte (the page)
-  and a high byte (the bank) for page 0 and for page 1, where a write
-  to the high byte is latched until the low byte is written
-  **(record: the write order)**; the version `$D50B`.  Unused bits
-  read as the recording shows them.
+  and a high byte (the bank, read with bits 4–7 set) for page 0 and
+  for page 1, where a write to the high byte waits for the next write
+  to the low byte — a high byte written alone, or after its low byte,
+  changes nothing; the version `$D50B`, `$20` (all `c128_mem.json`).
 - **The configuration decode**, per unit, from the configuration
   register: I/O at `$D000–$DFFF` (bit 0 clear) or the high unit;
   the high unit `$C000–$FFFF` — the KERNAL, the internal or external
   function ROM, or RAM (bits 4–5), with the character ROM at
-  `$D000–$DFFF` when bit 0 is set and the KERNAL is selected
-  **(record)**; the middle unit `$8000–$BFFF` — BASIC high, a function
+  `$D000–$DFFF` when bit 0 is set and the KERNAL is selected — its
+  upper 4 K; the middle unit `$8000–$BFFF` — BASIC high, a function
   ROM, or RAM (bits 2–3); the low unit `$4000–$7FFF` — BASIC low or
   RAM (bit 1); the RAM bank (bit 6).  `$0000–$3FFF` is always RAM.  A
-  function-ROM unit reads what an empty socket reads **(record)**.  A
-  write to an address a ROM unit shows writes the RAM under it, in
-  the selected bank.
+  function-ROM unit reads what an empty socket reads, `$00`.  A write
+  to an address a ROM unit shows writes the RAM under it, in the
+  selected bank (all `c128_mem.json`).
 - **Common RAM** (`$D506`): none, 1, 4, 8 or 16 KB at the bottom, the
-  top or both, always RAM 0 whatever the selected bank **(record)**.
+  top or both, always RAM 0 whatever the selected bank
+  (`c128_mem.json`).
 - **The page pointers**: CPU page 0 and page 1 read and write the page
-  their pointer names (its bank and page), and the page they name
-  reads and writes CPU page 0 or 1 — the swap **(record)**.
+  their pointer names, in the pointer's bank whatever the
+  configuration's; the page named, seen in the pointer's own bank,
+  reads and writes that bank's physical page 0 or 1 — the swap —, and
+  seen in the other bank is itself (`c128_mem.json`).
 - **The CPU port** (`$00`, `$01`): the direction and data registers
-  of the 8502; bit 0 selects the colour-RAM bank the CPU sees, bit 6
-  reads the CAPS LOCK key (1: up) **(record)**.
+  of the 8502; bit 0 selects the colour-RAM bank the CPU sees
+  (`c128_mem.json`); bit 6 reads the CAPS LOCK key (1: up)
+  **(record)**.
 - **The I/O page**: the VIC at `$D000` (and `$D02F`, `$D030`), the
   SIDs at `$D400`, the MMU at `$D500`, the VDC at `$D600`, colour RAM
-  at `$D800–$DBFF` (two banks of 1 K nibbles: the high nibble reads as
-  the recording shows), CIA1 at `$DC00`, CIA2 at `$DD00`, `$DE00` /
+  at `$D800–$DBFF` (two banks of 1 K nibbles; the high nibble is open
+  bus in `x128` and reads `$F` here), CIA1 at `$DC00`, CIA2 at `$DD00`, `$DE00` /
   `$DF00` open.  Every register is plain storage until a layer-2 device
   claims it; `io_log` counts the accesses to an unclaimed one, as
   `M65Memory`'s does.
@@ -1040,7 +1055,8 @@ register — the guard's and the tests' question):
   4 KB, because common RAM comes in 1 K steps and the page pointers
   move single pages.  A byte access is one lookup and one index.
   `load()` puts bytes into a RAM bank directly, as the loader's copy
-  and a monitor do.
+  and a monitor do.  `written23` flags each cell of RAM 0's pages 2–3
+  the CPU has written since power-on (the run premise's replay).
 
 **Layer 2 — the devices** (`tests/c128emu/devices.py`), each claiming
 its registers in `C128Memory`, added when a test or the boot needs it:
@@ -1050,13 +1066,17 @@ its registers in `C128Memory`, added when a test or the boot needs it:
   writing 1s, bit 7 the IRQ line from the mask `$D01A`; the line
   advances with the steps, so the KERNAL's raster waits end.  The
   C128 KERNAL's frame interrupt is the raster's **(record)**, so the
-  jiffy tick latches bit 0 before it raises the IRQ.  `$D02F` (the
+  jiffy tick latches bit 0 before it raises the IRQ.  `$D018`'s unused
+  bit 0 reads 1.  `$D02F` (the
   extra keyboard lines) and `$D030` (bit 0, 2 MHz) are storage the
   keyboard reads.
 - **CIA1**: the key matrix (`emu_base.KeyMatrix`, shared) on `$DC00` /
   `$DC01`, extended by the three lines `$D02F` selects (the keypad,
   HELP, ESC, TAB, ALT, LINE FEED, NO SCROLL, the cursor keys); the
-  interrupt control register reads 0.
+  interrupt control register reports one source, bit 3, the serial
+  data register's byte sent — set by a write to `$DC0C`, cleared by
+  the read — because the KERNAL's fast-serial send waits for it (the
+  boot's disk attempt, `$E5BC`); no timer.
 - **CIA2**: the serial bus with no device on it (C64Emu's model, so
   the boot's disk-boot attempt finds unit 8 absent at once) and the
   `$DD0D` RESTORE latch — `press_restore()` latches bit 4 and raises
@@ -1067,8 +1087,10 @@ its registers in `C128Memory`, added when a test or the boot needs it:
   that address and increments it; a write to register 30 (the word
   count) runs a fill (register 24 bit 7 clear) or a copy from the
   address in registers 32 / 33 (bit 7 set) to its end within the
-  step; the status's bit 7 (ready) is always set — no timing.  Held
-  to `c128_vdc.json`.
+  step; the status's bit 7 (ready) is always set and bit 5 (vertical
+  blank) clear — no timing: `x128` shows the VDC busy (bit 7 clear)
+  for a while after a data access or a block operation, which the
+  editor waits out (`$C543`).  Held to `c128_vdc.json`.
 - The SIDs are plain storage.  CIA timers, the TOD clocks and raster
   timing are not modelled, as on the other two harnesses.
 
@@ -1092,24 +1114,41 @@ its registers in `C128Memory`, added when a test or the boot needs it:
   current at that step — the KERNAL's interrupt page or the RAM under
   it.
 - **Keys.**  `inject_key()` puts PETSCII into the KERNAL's keyboard
-  buffer **(record: the buffer and its count, `c128_editor.json`)**;
-  the matrix calls press the keys the KERNAL's scan reads, the extra
-  lines included.
+  buffer, `$034A`, its count in `$D0` (`c128_editor.json`); a function
+  key's code put there comes back from `GETIN` as itself — the
+  expansion is the key scan's.  The matrix calls press the keys the
+  KERNAL's scan reads, the extra lines included **(record:** by hand —
+  the monitor cannot press a key**)**.
 - **The screen.**  `screen_row()` and `screen_text()` read the active
   display: the VIC's cells at `0.0400` or the VDC's at its screen
-  address, by the editor's 40 / 80 flag **(record: `$D7` bit 7)**.
-- **Programs.**  `install_prg()` does in Python what the c128 loader
-  does (C2); `load_prg()` places a PRG in RAM 0 and `RUN` typed
-  starts it — the real path, for the loader's own tests.
-- **The disk** is `iec_drive.IECBus` on the KERNAL's jump-table
-  entries, as on the C64.
+  address, by the editor's 40 / 80 flag, `$D7` bit 7
+  (`c128_editor.json`).
+- **Programs.**  `load_prg()` places a PRG in RAM 0, and `RUN` typed
+  starts it — the real path (the run premise's replay); C2 adds
+  `install_prg()`, the c128 loader's installation done in Python, as
+  M65Emu's.
+- **The disk** will be `iec_drive.IECBus` on the KERNAL's jump-table
+  entries, as on the C64 (C5); until then the bus is empty.
+- **The probe cases** (`tests/c128emu/probe.py`): a recording's case
+  is a probe — code assembled by a small assembler of its own (the
+  6502's documented opcodes, never the product's tables), its setup
+  writes, its registers in (A, X, Y 0 and I set by default, so where
+  `x128` stopped never leaks in) and the reads after it — run the same
+  way on `x128` (`X128.run_case()`, each case from one snapshot taken
+  at `READY.`) and on a copy of the booted C128Emu (`run_emu()`); the
+  golden file holds each case with `x128`'s result beside it, and
+  `tests/c128/conftest.py`'s `replay()` compares.  An NMI from CIA2's
+  timer, which C128Emu does not model, is a scheduled NMI at the
+  probe's wait loop.
 
-**The guard — `ConfigTear`** (K5; no test time).  After a write to an
-MMU register — `$FF00`, a load through `$FF01–$FF04`, `$D500–$D50A` —
-the next instruction must be fetched from the same physical byte that
-the configuration before the write showed at that address; otherwise
-the run stops with `ConfigTear`, naming the address, the old and the
-new configuration.  It is
+**The guard — `ConfigTear`** (K5; no test time; on with `tear_check`).
+After a write to an MMU register — `$FF00`, a load through
+`$FF01–$FF04`, `$D500–$D50A` — the next instruction's bytes must be
+those the configuration before the write showed at that address: the
+same physical bytes, or a copy of them at the same address (the
+KERNAL's interrupt page mirrored into RAM 1 is such a copy, by
+design); otherwise the run stops with `ConfigTear`, naming the
+address, the bytes before and after, and the new configuration.  It is
 [memory_design.md § Principles (c128)](memory_design.md#principles-c128)'s
 principle 4 held at run time, for CSE's code and the KERNAL's alike.
 No clean mode: the c128 build emits no raw-byte opcodes.
@@ -1124,14 +1163,14 @@ its SHA-256), and a test in `tests/c128/` replays it:
 
 | Golden file | What `x128` recorded | Replayed on |
 |---|---|---|
-| `c128_mem.json` | the hand-over (the registers and the MMU at the 8502's first `$FF3D`); then, per MMU state (configurations, preconfiguration loads, common-RAM settings, page pointers), which physical byte each probed CPU address reads and where its write lands — a page per 4 K and the common-RAM edges, both banks, the ROMs, the I/O, under-ROM writes, the empty sockets, `$FF01–$FF04`'s loads, the page pointers' swap and write order | `C128Memory` |
-| `c128_premise.json` | the machine at a `RUN`-started PRG's `SYS`: the registers, `$FF00`, `$D501–$D50B`, `$D030`, `$01`, the vectors `$0314–$0333`, `$0A04`, the editor's window and mode, and the free bytes of pages 2–3 by a write-probe, beside the book's map | the booted C128Emu |
-| `c128_irq.json` | the frame an IRQ, a BRK and an NMI leave at `($0314)`, `($0316)`, `($0318)`, from bank 15 and from an all-RAM configuration with the KERNAL's interrupt page mirrored, and the configuration at return | the booted C128Emu |
-| `c128_editor.json` | `SCRORG`, `PLOT`, `BSOUT` of `$93`, the colour codes, `$0E` / `$0B`, the `ESC` functions the port uses (the screen and cursor before and after, 40 and 80 columns), `SWAPPER`, a window by `ESC T` / `ESC B`; `GETIN` and the key count; the function keys with their definitions emptied (`PFKEY`); TAB, HELP, ESC, the keypad, the 40 / 80 key | the booted C128Emu |
-| `c128_far.json` | `INDFET`, `INDSTA`, `JSRFAR`: the configuration at return and the cells they use | the booted C128Emu |
-| `c128_vdc.json` | a cell written and read through the ports, a block copy and a fill, the status's bit 7 around them, a screen code with bit 7 set | the VDC device |
-| `c128_kcall.json` | each KERNAL entry CSE calls, called from `$0A` and from `$00` with a caller in RAM 1: whether it works, and what it leaves in `$FF00` | the booted C128Emu |
-| `c128_boot.json` | at `READY.`: the 40-column screen, the vectors `$0314–$0333`, the MMU, and the SHA-256 of the common-RAM routines (`$02A2–$02FF`, `$0380`'s) | the booted C128Emu — the boot's parity |
+| `c128_mem.json` | the hand-over (the registers and the MMU at the 8502's first `$FF3D`), the machine at `READY.`; then, per MMU state (the KERNAL's 16 banks and `$3E` `$7E` `$0E` `$4E`, `$FF01–$FF04`'s loads, every common-RAM setting, the page pointers and their write order), which physical byte each probe reads and where its write lands — `$x500` a page per 4 K (`$D810` in the I/O page, where the character ROM's halves differ), `$0300`, `$FD00`, `$FF10`, the page pointers' pages; the CPU port's colour-RAM bank | `C128Memory` |
+| `c128_premise.json` | the machine at a `RUN`-started PRG's `SYS`: the registers, the stack above SP, `$FF00`, `$D501–$D50B`, `$D030`, the CPU port, the vectors `$0314–$0333`, `$0A04`, the editor's window and mode; the cells of pages 2–3 still holding `x128`'s power-on pattern — unwritten since power-on (a marker would break the code there) | the booted C128Emu, with `RUN` typed; every cell `x128` shows written, C128Emu wrote |
+| `c128_irq.json` | the frame an IRQ, a BRK and an NMI leave at `($0314)`, `($0316)`, `($0318)` — `$FF00`, Y, X, A, P, PCL, PCH above SP, `$FF00` = `$00` in the handler —, from bank 15 and from `$7E` with the KERNAL's interrupt page mirrored into RAM 1, and the configuration and SP at return | the booted C128Emu, with `ConfigTear` on (the flags N V Z and an IRQ's or NMI's return address depend on the instruction interrupted) |
+| `c128_editor.json` | `BSOUT` of `$93` after a colour code, `ESC V` / `W` / `Q` / `@` / `O`, a window by `ESC T` / `ESC B` and `SCRORG` in it, `ESC V` inside it, `$0E` / `$0B`, `SWAPPER` and `SCRORG` after it, the 80-column screen (`ESC V`, `ESC Q`, the attributes); `GETIN` and the key count; F1's code with its definition as booted and emptied by `PFKEY` — the screen's first rows, the cursor, the window, `$D7` and each operation's answer.  Not recordable (the monitor cannot press a key): TAB, HELP, ESC, the keypad, the 40 / 80 key as the scan sees them | the booted C128Emu (colour RAM by its low nibble) |
+| `c128_far.json` | `INDFET`, `INDSTA` (to RAM 0 and RAM 1) and `JSRFAR` (to RAM 1), each called from `$00` and from `$0A`: the byte, the configuration at return, the cells each uses | the booted C128Emu |
+| `c128_vdc.json` | port sequences: a cell written and read back, a fill and a copy with the addresses after them, a fill of 256 (count 0), the status around a block operation | the VDC device (the status by its version bits) |
+| `c128_kcall.json` | `BSOUT`, `GETIN`, `PLOT` (read and set), `SCRORG`, `STOP`, `SETBNK`, `SETLFS`, `SETNAM`, `READST`, `CLRCH`, each called from `$0A` and from `$00` by a caller running in RAM 1: A X Y P after it, `$FF00` at return, the cells that show it worked | the booted C128Emu |
+| `c128_boot.json` | at `READY.`: the 40-column screen (the cursor's blink bit cleared), the vectors `$0314–$0333`, the MMU, the editor's cells, `$0A04`; the SHA-256 of the common-RAM routines (`$02A2–$02FF`, the run-time operands `$02AA` / `$02B9` zeroed), of BASIC's `$0380–$039F` and of the VDC's RAM where the ROMs write it; whether the VDC's glyph `$81` is glyph `$01` inverted | the booted C128Emu — the boot's parity |
 
 The file records the `x128` version and the ROMs' SHA-256; it is
 re-recorded by hand when VICE is updated or a case is added, and a
@@ -1145,7 +1184,8 @@ the same keys (Tier X, `tests/emulator/test_c128_boot.py`).
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the
 8502's 2 MHz is a stored bit), the VDC's timing and its attributes'
-rendering, CIA timers and TOD.  A test that needs one is Tier X on
+rendering, CIA timers and TOD, colour RAM's open-bus high nibble, the
+VIC's unused bits but `$D018`'s.  A test that needs one is Tier X on
 `x128` or Tier M.
 
 ## The TDD Method
