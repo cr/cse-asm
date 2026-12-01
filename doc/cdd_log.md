@@ -34,6 +34,52 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C1 — one source for three platforms (2026-12-01)
+
+*The port's second milestone: every platform test names its reason, the
+screen cells name their seam, the KERNAL-candidates report.  Record:
+[TODO § C128 — the port › C1 — the record](TODO.md#c1--the-record-2026-12-01).*
+
+### What worked
+
+- **A census before a rewrite.**  Classifying all 423 sites by reason
+  grew the plan's 13 traits to 26 and 5 features — every addition a
+  site where the c128 needs another body than the plan's trait would
+  give it — before a line of source changed; the rewrite itself was
+  then mechanical and byte-identical at the first build.
+- **Byte identity as the gate of a refactor.**  A clean-build `cmp` of
+  the three PRGs after each step made a 409-line rewrite safe; it also
+  showed that four files tested platform defines without the include
+  a trait needs, which would have been false silently.
+- **Measuring every revision.**  VICE ships all three C64 KERNALs, so
+  the KERNAL report verified what the plan had from memory — and found
+  the rule it cited missing.
+
+### What didn't
+
+- **Parallel readers disagreed on conventions.**  Four classifiers
+  read one trait table differently ("the c128 takes the m65 body" for
+  a trait it lacks; KEY_CELLS vs the lookahead); the merge's own
+  mapping was wrong at first and showed 43 false conflicts.  A shared
+  worked example in the brief would have saved the review pass.
+- **Step 2 promised splits it could not decide.**  Four mixed blocks
+  depend on C3's design and ruling 2; Step 2 should have said so
+  instead of scheduling them.
+
+### Suggested amendments
+
+- **C18. A plan's cited rule is looked up in Step 2, not assumed.**
+  Home: README § The CDD Method, Step 2.  Motivating evidence: the
+  KERNAL-revision rule the C1 plan cited did not exist.  **Tier C.**
+
+### Closing summary
+
+C1 left the c64 and m65 bytes untouched and the source ready for a
+third platform: each body says why it exists, the display has its
+driver seam, and the trait check keeps both true.  C2 starts with the
+c128's trait block to write, the display driver's c128 body, and four
+blocks to split at C3.
+
 ## C128 C0 — facts and harnesses (2026-12-01)
 
 *The first milestone of the C128 port (the operator's detour from

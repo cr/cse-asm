@@ -3747,6 +3747,14 @@ before choosing the twin page, and when the floor falls below
 
 #### C3 — the user's machine
 
+*From C1 (2026-12-01):* split, by what the c128 takes, the four blocks
+C1 tagged with their dominant trait — repl.s's m65 cold block
+(`PLATFORM_WIDE`: also `M`'s map fields and the far write guard),
+mem.s's far-access block (`PLATFORM_FAR`) and resident stub
+(`PLATFORM_BANK_STATE`), main.s's cold-init zero-page block
+(`PLATFORM_ZP_SWAP`); and review `PLATFORM_KEY_CELLS` once page 0
+moves behind the page-0 pointer.
+
 1. **The base page** behind the page-0 pointer (`CSE_BP`, a page of
    CSE's state), parked at 0 inside `KCALL` and around the KERNAL's
    interrupt handler; the C64's ZP swap leaves the c128 build.  If
@@ -4221,6 +4229,51 @@ identity holds them); their c128 bodies are C2's, tested on C128Emu.
    platform.inc, zp.s, the small files, editor/screen/cse_io, main,
    debugger/mem/breakpoints, repl, expr/asm_src/symtab — then the
    cell macros; one commit per group, each byte-identical.
+
+### C1 — the record (2026-12-01)
+
+**Landed** on `c128` (af581d4 opened, 4226589 the traits, 5796a8c the
+cell macros).  platform.inc § Traits defines 26 traits and 5 features
+from the platform define (c64 6, m65 25; `PLATFORM_KERNAL_TEXT` waits
+for the c128's body, C2); the 423 platform conditionals name their
+reason — 409 heads rewritten from the census, the 45GS02's code on
+`CPU_45GS02`, 35 machine bodies one-way on their define (two-way ones
+split in two), zp.s's m65 block split along its sections, the
+workstart load on `>WORKSTART <> $08`, the guard one `.if` —, and
+four files include platform.inc where a trait needs it.  The trait
+check holds it (zero sites; synthetic sources pin it); the base-page
+check evaluates zp.s with the m65's traits (the same 78 symbols).
+Every screen cell is `SCR_LDA` / `SCR_STA` (43 sites), every colour
+cell `SCR_COL_STA` / `SCR_COL_NEXT` (5).  The KERNAL-candidates report
+is in the delta above; build_system.md § ROM compatibility
+constraints has the revision rule.
+
+**Measured against the cost line.**  0 B: the three release PRGs
+byte-identical at every commit (20 083 / 19 816 / 29 485 B, clean
+builds, `cmp`).  Test time: + 13 static cases, the main suite 1 615 in
+58.7 s warm (63 s on the first run after the edit, the rebuild); the
+c128 path 115 in 1.1 s; Tier X 44 in 20.9 s.
+
+**Gate.**  Byte identity at every commit; the suite, the c128 path and
+Tier X green; the audits clean; zero `.else` / `.ifndef` on a platform
+define (the trait check).
+
+**Against Step 2 — one change, for the operator to confirm.**  Step 2
+listed seven mixed blocks to split.  zp.s's was split; platform.inc's
+two constant blocks are the machine's facts (addresses) and stay its
+own; **four are tagged with their dominant trait and not split**:
+repl.s's m65 cold block (`PLATFORM_WIDE`; it also holds `M`'s map
+fields — bank state — and the far write guard), mem.s's far-access
+and stub blocks (`PLATFORM_FAR`, `PLATFORM_BANK_STATE`), main.s's
+cold-init zero-page block (`PLATFORM_ZP_SWAP`).  Which parts the c128
+takes is C3's design and ruling 2's; a split now would be a guess C3
+redoes, and the c64 and m65 bytes are the same either way.  Filed
+under C3.
+
+**Deferred.**  The revision rule has no test: a run of the C64
+build on -01 and -02 does not fit the main suite's budget (58.7 s of
+60) — filed in § Test gaps.  The census's per-site rows stay in
+`build/c1_census.tsv`, not committed: the source names the traits now.
 
 ### Open rulings (the operator's)
 
@@ -4751,6 +4804,12 @@ CDD Log, *v1.1 release*).
 
 ### Test gaps
 
+- [ ] **The KERNAL-revision rule has no test** (C128 port, C1,
+  2026-12-01; build_system.md § ROM compatibility constraints): the C64
+  build is run on 901227-03 only.  A boot, the splash, a scroll and a
+  clear on -01 and -02 (VICE ships both; `C64Emu(rom_path=…)`) would
+  hold it, at ~1–2 s the main suite (58.7 s of 60) has not got; it
+  wants a home outside the main suite or a thinning first.
 - [x] **The editor's sequence model clears the mark on a refused key**
   — **fixed 2026-11-29**: `Model.key` restores the mark when the key
   is refused; the hand-run search, seeds 0–11 at 40 lines × 200 steps,
@@ -5616,6 +5675,10 @@ shape; *project-specific* items belong to CSE alone.
   that owned repl.s; `info_line` and `free_line` live in log.s, which
   no round owned.  The cdd-code-review skill's brief template gains
   the step.
+- [ ] **C18 — a plan's cited rule is looked up in Step 2** (the C128
+  port's C1, 2026-12-01; [CDD Log](cdd_log.md)): README § The CDD
+  Method, Step 2.  Evidence: the KERNAL-revision rule the C1 plan
+  cited (build_system.md § ROM compatibility constraints) did not exist.
 - [ ] **C16 — a recorder asserts the state it records from** (the C128
   port's C0, 2026-12-01; [CDD Log](cdd_log.md)): stopped at its
   checkpoint, and the reference deterministic — recorded twice and
