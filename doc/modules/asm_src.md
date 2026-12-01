@@ -416,9 +416,7 @@ Total 195 bytes; on m65 237 (`asm_def_bank` and the 40 more bytes of
 `_min_pc` / `_max_pc` are not exported; `seg_print_save` is their
 only reader outside the segment logger.
 
-## Caveats
-
-### Error and warning lines
+## Error and warning lines
 
 This section owns the formats of the lines an assembly prints; other
 documents point here.
@@ -448,7 +446,7 @@ marks the line as non-executable, consistent with the REPL's error
 convention.  The `;?` / `;!` / `; ` prefixes come from `log_open`
 ([log.md](log.md)).
 
-### Other caveats
+## Caveats
 
 - m65: a segment line prints its bank as one digit (`info_bank`), so a
   segment the gate refuses in bank `$A` or above, or in a megabyte,

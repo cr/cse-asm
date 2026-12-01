@@ -31,7 +31,7 @@ states the seam's contract and points there.
 | [`tests/unit/test_m45_ops.py`](../tests/unit/test_m45_ops.py) | test contract — each raw-byte macro is the compendium's encoding of its instruction |
 | [`tests/m65emu/m45_ops.py`](../tests/m65emu/m45_ops.py) | test helper — the macros assembled and decoded: clean mode's allowed keys |
 
-Also in Tier X ([`tests/emulator/test_m65_boot.py`](../tests/emulator/test_m65_boot.py), owned by build_system.md): the program's base-page cells (`$0A–$8F`, `$FB–$FF`) keep a pattern through the boot session's typed REPL script in xmega65, on each ROM ([userland_contract.md § 3 On m65: memory regions](userland_contract.md#on-m65-memory-regions)).
+**Test coverage** — also in Tier X ([`tests/emulator/test_m65_boot.py`](../tests/emulator/test_m65_boot.py), owned by build_system.md): the program's base-page cells (`$0A–$8F`, `$FB–$FF`) keep a pattern through the boot session's typed REPL script in xmega65, on each ROM ([userland_contract.md § 3 On m65: memory regions](userland_contract.md#on-m65-memory-regions)).
 
 
 ## The rule

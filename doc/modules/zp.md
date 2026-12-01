@@ -16,7 +16,8 @@ base-page guard.
 ## Interface
 
 Every ZP variable in the project is defined and `.exportzp`'d by zp.s.
-Modules `.importzp` what they need.  No other production source file
+Modules `.importzp` what they need; the cells zp.s keeps in its BSS
+(below) are `.export`ed and `.import`ed.  No other production source file
 contains a `.segment "ZEROPAGE"` section.
 
 This document owns the ZP allocation table and the cross-module flag
@@ -283,6 +284,13 @@ and a CSE cell there reads whatever the program left
 (debugger.s's BSS) and the stack; the BRK path's `cld` comes before
 any arithmetic.  A cell added to zp.s is CSE's only once the swap has
 run.
+
+**State** — **BSS (1 byte; 82 on m65):** c64: `in_userland` (§
+Cross-module flags).  m65: `cur_project_name` (17), `vec_buf` (56),
+`_asm_saved_sp`, `ed_prompt`, `fk_chain`, `ed_quote`, `ed_undo`,
+`warm_guard`, `stop_cooldown`, `main_key` and `run_user_pending` (1
+each), the cells the m65 layout above keeps out of the base page.
+**Depends on:** nothing.
 
 ## Design
 

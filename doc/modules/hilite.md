@@ -9,7 +9,7 @@
 | [`src/hilite.s`](../../src/hilite.s) | implementation |
 | [`tests/integration/test_m65_hilite.py`](../../tests/integration/test_m65_hilite.py) | test contract |
 
-Also in Tier X ([`tests/emulator/test_m65_flat.py`](../../tests/emulator/test_m65_flat.py), owned by repl.md): the same keys in xmega65 and M65Emu leave the same colour RAM (`d`, a source line in the editor); no attribute bit but bold (colours 16–31).
+**Test coverage** — also in Tier X ([`tests/emulator/test_m65_flat.py`](../../tests/emulator/test_m65_flat.py), owned by repl.md): the same keys in xmega65 and M65Emu leave the same colour RAM (`d`, a source line in the editor); no attribute bit but bold (colours 16–31).
 
 ## Purpose
 
@@ -70,6 +70,22 @@ end).
 **Depends on:** cse_io (`_io_row_x`), screen (`hl_pal`), zp (`scr_width`),
 zp (`_io_scr`, `_io_col`).
 
+## Test contract
+
+test_m65_hilite.py drives the real editor and the REPL on the m65
+PRG: for each row it computes the expected classes from the row's
+screen codes with a model of § The grammar, and checks every colour
+cell against `hl_pal` — after loading a source, after typing, after the
+view scrolls both ways, for `d`'s rows (their bytes the comment
+colour) and the `.` echo, `m`'s rows (the bytes and the `;` the
+comment colour, the characters the string colour, the address the
+foreground) in 80 and 40 columns, the step
+panel across a trace, a flat row, the editor's context strip and the
+log lines — in 80 × 25 (the grammar does not depend on the width).  A
+test pins the model itself to this document's examples.  It writes nine distinct
+colours into `hl_pal` first, so a wrong class shows as a wrong colour
+(the real palette has six classes in the foreground).
+
 ## The grammar
 
 A row is read token by token; bit 7 (the cursor, a selection) is
@@ -94,22 +110,6 @@ first on a line is a directive, `.loop:` a label, `jmp main.loop`'s
 operand a symbol, `sta $d020,x`'s `x` the rest.  A one-letter symbol
 (`ldx i`) reads as a register: the rest.  `//` is two `/`, the rest,
 like any operator: `lda #1 // one` has no comment.
-
-## Test contract
-
-test_m65_hilite.py drives the real editor and the REPL on the m65
-PRG: for each row it computes the expected classes from the row's
-screen codes with a model of § The grammar, and checks every colour
-cell against `hl_pal` — after loading a source, after typing, after the
-view scrolls both ways, for `d`'s rows (their bytes the comment
-colour) and the `.` echo, `m`'s rows (the bytes and the `;` the
-comment colour, the characters the string colour, the address the
-foreground) in 80 and 40 columns, the step
-panel across a trace, a flat row, the editor's context strip and the
-log lines — in 80 × 25 (the grammar does not depend on the width).  A
-test pins the model itself to this document's examples.  It writes nine distinct
-colours into `hl_pal` first, so a wrong class shows as a wrong colour
-(the real palette has six classes in the foreground).
 
 ## Caveats
 

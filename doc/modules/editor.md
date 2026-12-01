@@ -119,23 +119,6 @@ It must be a power of two in 1..32 — 1, 2, 4, 8, 16 or 32 — because
 value stops the build with an `.error`.  There is no runtime tab
 setting.
 
-**Depends on:** gap_buffer (gb_init, ed_ensure_init, ed_read_rewind,
-ed_read_byte, gb_insert,
-gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
-gb_clip_copy, gb_delete, gb_clip_put, gb_rev, clip_base, cb_len,
-check_buf_end, ed_total_lines, update_workend), cse_io (io_sync,
-io_blip, io_is_tab, pet_to_scr, scr_lo, scr_hi), mem (c64:
-cold_enter, cold_leave), disk (disk_save_seq, disk_load_seq,
-disk_seq_bytes, disk_seq_lines), screen (m65: screen_save,
-screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:
-hl_row),
-zp (cur_project_name, state, ed_dirty, ed_prompt,
-ed_quote, ed_undo, disk_ptr and the editor ZP below).
-`BUF_END` / `BUF_FLOOR` from platform.inc: the linker's
-`__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65; both
-page-aligned, so the `BUF_END` compares read the high byte only
-([gap_buffer.md § Buffer layout](gap_buffer.md#buffer-layout)).
-
 ### Zero-page variables
 
 Allocated in zp.s ([zp.md](zp.md)); `gap_lo`, `gap_hi`, `buf_base`
@@ -228,6 +211,24 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `advance_to_vcol` | A = target col | — | cursor right toward the target, stopping at CR/EOF or before a char that would overshoot |
 | `_strip_label_tab` / `_strip_leading_tab` | — | — | smart-colon (§ Tab character) |
 | `load_insert` | A = byte | — | `ed_load_source` callback: `gb_insert`, sets `_load_overflow` on failure, then drops the rest |
+
+`BUF_END` / `BUF_FLOOR` from platform.inc: the linker's
+`__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65; both
+page-aligned, so the `BUF_END` compares read the high byte only
+([gap_buffer.md § Buffer layout](gap_buffer.md#buffer-layout)).
+
+**Depends on:** gap_buffer (gb_init, ed_ensure_init, ed_read_rewind,
+ed_read_byte, gb_insert,
+gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
+gb_clip_copy, gb_delete, gb_clip_put, gb_rev, clip_base, cb_len,
+check_buf_end, ed_total_lines, update_workend), cse_io (io_sync,
+io_blip, io_is_tab, pet_to_scr, scr_lo, scr_hi), mem (c64:
+cold_enter, cold_leave), disk (disk_save_seq, disk_load_seq,
+disk_seq_bytes, disk_seq_lines), screen (m65: screen_save,
+screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:
+hl_row),
+zp (cur_project_name, state, ed_dirty, ed_prompt,
+ed_quote, ed_undo, disk_ptr and the editor ZP above).
 
 ## Design
 

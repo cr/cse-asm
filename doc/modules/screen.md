@@ -10,7 +10,7 @@
 | [`tests/integration/test_screen.py`](../../tests/integration/test_screen.py) | test contract — Tier I (full PRG via `C64Emu`) |
 | [`tests/integration/test_m65_display.py`](../../tests/integration/test_m65_display.py) | test contract — Tier I on the m65 PRG (`M65Emu`): `screen_mode_set`, `vic_reset` against the recorded register sets and over a program's HOTREG-off state and palette bank, the user's smoothing and CRT emulation kept, colours, clear, scroll, newline, cursor, `kernal_screen_reset`, the hygiene (the palette rule: `test_m65_theme.py`) |
 
-Also in Tier X ([`tests/emulator/test_m65_break.py`](../../tests/emulator/test_m65_break.py), owned by debugger.md): a program in VIC bank 1 (`$DD00`, which M65Emu does not model) breaks, and CSE's character pointer is its own.
+**Test coverage** — also in Tier X ([`tests/emulator/test_m65_break.py`](../../tests/emulator/test_m65_break.py), owned by debugger.md): a program in VIC bank 1 (`$DD00`, which M65Emu does not model) breaks, and CSE's character pointer is its own.
 
 ## Interface
 
@@ -54,9 +54,17 @@ palette); the mode's
 **Clobbers:** A, X (m65: A, X, Y, `sj_tmp`, `_io_scr`, `_io_col`, the
 DMA job, and what `CHROUT` clobbers)
 
-**`theme_apply`** (m65): `restore_colors` without the colour RAM's
-fill — border, background, the KERNAL's text colour, `hl_pal`,
-`io_colour`.  `restore_colors` is `theme_apply`, then `colour_fill`.  The return from a program applies only this
+Writing `$0286` keeps user code that prints with `jsr $FFD2` in the
+theme colour instead of whatever colour BASIC left behind.
+
+### theme_apply (m65)
+**In:** none (reads `theme_border`, `theme_bg`, `theme_fg`, `hl_user`)
+**Out:** `restore_colors` without the colour RAM's fill — border,
+background, the KERNAL's text colour, `hl_pal`, `io_colour`.
+**Clobbers:** A, X, Y, `sj_tmp`, and what `CHROUT` clobbers.
+
+`restore_colors` is `theme_apply`, then `colour_fill`.  The return
+from a program applies only this
 ([repl.md § hygiene_after_userland](repl.md#hygiene_after_userland)):
 the rows on the screen keep their colours — a trace's rows, `d`'s —
 and what CSE prints afterwards carries its own (every cell CSE writes
@@ -68,31 +76,37 @@ first, and the resume puts them back
 The colours are palette indices: what they look like is palette bank
 3's entries, which CSE never writes
 ([userland_contract.md § 2 On m65](../userland_contract.md#on-m65)).
-**Clobbers:** A, X, Y, `sj_tmp`, and what `CHROUT` clobbers.
 
-**`row_copy`** (m65): **In:** X = a screen row; A/Y (lo/hi) the
-screen address of another row.  **Out:** row X's `scr_width` cells
-copied to the other row, then their colour cells likewise, one DMA job
-each.  **Clobbers:** A, X, Y, `_io_scr`, `_io_col`, the DMA job.  The editor's row scrolls
+### row_copy (m65)
+**In:** X = a screen row; A/Y (lo/hi) the screen address of another
+row.
+**Out:** row X's `scr_width` cells copied to the other row, then their
+colour cells likewise, one DMA job each.
+**Clobbers:** A, X, Y, `_io_scr`, `_io_col`, the DMA job.
+
+The editor's row scrolls
 ([editor.md § Screen layout](editor.md#screen-layout)): a row's colours
 move with it.  `scroll_up` shares its second half (`_col_copy`: two
 screen addresses to their colour cells, the same copy there).
 
-**`strip_copy`** (m65): **In:** X = a row of the saved REPL screen.
+### strip_copy (m65)
+**In:** X = a row of the saved REPL screen.
 **Out:** the screen's last two rows = the saved rows X and X + 1, their
 screen codes from `REPL_SCREEN` and their colours from `REPL_COLOUR`,
-one DMA job each.  **Clobbers:** A, X, Y, `_io_scr`, `_io_col`, the DMA
-job.  The editor's context strip ([editor.md § Screen layout](editor.md#screen-layout)):
+one DMA job each.
+**Clobbers:** A, X, Y, `_io_scr`, `_io_col`, the DMA job.
+
+The editor's context strip ([editor.md § Screen layout](editor.md#screen-layout)):
 the REPL rows keep their colours, `d`'s highlighting included.
 
-**`colour_fill`** (m65): **In:** none (reads `theme_fg`).  **Out:** the
-mode's `scr_size` bytes of colour RAM = `theme_fg`, one DMA job.
+### colour_fill (m65)
+**In:** none (reads `theme_fg`).
+**Out:** the mode's `scr_size` bytes of colour RAM = `theme_fg`, one
+DMA job.
 **Clobbers:** A, X, Y, `_io_scr`, `_io_col`, the DMA job.
+
 `restore_colors`' tail; entering the editor calls it too (its screen
 starts in the foreground colour).
-
-Writing `$0286` keeps user code that prints with `jsr $FFD2` in the
-theme colour instead of whatever colour BASIC left behind.
 
 ### reset_screen
 **In:** none
@@ -213,11 +227,6 @@ program's `$D070` is not lost: `bank_state_swap` took it before
 **Clobbers:** A (m65: A, X, Y, `sj_tmp`, and what `CHROUT` clobbers —
 it tail-calls `CHROUT`)
 
-**`set_charset`** (m65): `vic_reset`'s tail alone — `$0E` (the
-lower/upper-case set) through `BSOUT`; exported for main.s, whose cold
-init and `hw_reinit_body` select the set.  **Clobbers:** what `CHROUT`
-clobbers.
-
 Called on every userland → kernel transition (via
 `hygiene_after_userland` in repl.s), so user code that flipped VIC
 into bitmap/multicolor/extended-color mode, blanked the display,
@@ -226,6 +235,15 @@ or armed a raster IRQ doesn't leave the REPL unreadable; and by
 `screen_mode_set` (m65).  Colour RAM and
 CHROUT colour are (re)applied by `restore_colors`; this routine
 only handles the mode registers.
+
+### set_charset (m65)
+**In:** none
+**Out:** `vic_reset`'s tail alone — `$0E` (the lower/upper-case set)
+through `BSOUT`.
+**Clobbers:** what `CHROUT` clobbers.
+
+Exported for main.s, whose cold init and `hw_reinit_body` select the
+set.
 
 ### The highlighting palette (m65)
 
