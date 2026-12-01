@@ -1428,7 +1428,9 @@ _goto:  lda cb_sl
 ; ── _sel_bytes — the selected lines as the bytes before the cursor: the
 ; cursor to the start of the line after them (or to the text's end:
 ; cb_eof = 1), cb_s their start, ed_tmp their count; the mark kept
-; (its caller clears it when the key acts).
+; (its caller clears it when the key acts).  Z=1: the text is empty —
+; no byte from line 0 on (a selection of no bytes ends the text, and
+; one that starts at line 0 is then all of it).
 .proc _sel_bytes
         jsr _select
         lda sel_lo
@@ -1462,6 +1464,9 @@ _goto:  lda cb_sl
         lda gap_lo+1
         sbc cb_s+1
         sta ed_tmp+1
+        ora ed_tmp
+        ora sel_lo
+        ora sel_lo+1
         rts
 .endproc
 
@@ -1499,12 +1504,13 @@ _goto:  lda cb_sl
         ; ── C=+X: cut — copied, then deleted
 @cut:   jsr _here               ; the cursor's place: a refusal returns to it
         jsr _sel_bytes
+        beq @none               ; an empty text: nothing to cut
         lsr cb_eof              ; C = at the end: add the CR
         php
         jsr gb_clip_copy
         bcs :+
         plp                     ; no room: refused — the cursor back, the
-        jmp @back               ;   mark kept (editor.md: nothing changes)
+@none:  jmp @back               ;   mark kept (editor.md: nothing changes)
 :       jsr _mark_clear         ; the lines go: the mark with them
         jsr gb_delete           ; ed_tmp still the count
         lda sel_lo
@@ -1532,6 +1538,7 @@ _goto:  lda cb_sl
         ; ── C=+C: copy; the cursor returns
 @copy:  jsr _here               ; cb_sl / cb_col = the cursor's place
         jsr _sel_bytes
+        beq @none               ; an empty text: nothing to copy
         lsr cb_eof
         jsr gb_clip_copy
         php

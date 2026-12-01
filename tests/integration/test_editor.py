@@ -760,6 +760,27 @@ def test_key_sequences(cse_prg):
     editor_seq.run(C64Ed(cse_prg), 4, 40, 100, 22)
 
 
+def test_a_cut_or_a_copy_of_an_empty_text_is_refused(cse_prg):
+    """editor.md § Keystroke dispatch, C=+X / C=+C: on an empty text there
+    is nothing to cut or copy — refused, and a refusal changes nothing:
+    the clipboard, ed_dirty, the undo and the mark as they were."""
+    ed = C64Ed(cse_prg)
+    e, m = ed.emu, ed.emu.memory
+    ed.load(b"AB")
+    assert ed.press(bytes([editor_clip.CUT])) == 0          # the only line: the text is empty
+    clip = TestClipboardFullBuffer.clip(None, ed)
+    assert ed.buffer() == b"" and clip == b"AB\r"
+    ed.press(bytes([editor_clip.MARK]))
+    m[e.sym("ed_dirty")] = 0
+    state = lambda: (ed.buffer(), TestClipboardFullBuffer.clip(None, ed),     # noqa: E731
+                     ed.cell("ed_dirty"), ed.cell("ed_undo"), ed.word("ed_mark1"),
+                     ed.word("ed_cur_line"), ed.cell("ed_cur_col"))
+    before = state()
+    for key in (editor_clip.CUT, editor_clip.COPY):
+        assert ed.press(bytes([key])) == 1                  # one blip: refused
+        assert state() == before
+
+
 class TestClipboardFullBuffer:
     """editor.md § Clipboard and line moves, *The document wins*: the
     buffer one page above its floor with a 3-byte clipboard below the

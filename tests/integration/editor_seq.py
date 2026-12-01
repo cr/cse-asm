@@ -72,6 +72,8 @@ class Model:
         if k not in KEEP_MARK:
             self.mark = None
         before = (list(L), self.cur, self.mark)
+        if k in (CUT, COPY) and L == [b""]:      # an empty text: nothing to cut or copy
+            return True
         if k in (RETURN, X, COPY):               # an edit, or the clipboard replaced
             self.undo = None
         if k == UNDO:

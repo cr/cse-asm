@@ -3963,7 +3963,12 @@ marked.
 
 ### Both platforms
 
-- [ ] **C=+X on an empty buffer is not refused** (M0's doc pass,
+- [x] **C=+X on an empty buffer is not refused** — **fixed
+  2026-12-01** (the operator: refuse an empty cut or copy): on an
+  empty text C=+X and C=+C are refused and change nothing —
+  `_sel_bytes` answers Z for it, +12 B of cold code on every build;
+  test_a_cut_or_a_copy_of_an_empty_text_is_refused, and the editor's
+  sequence model refuses it too.  The original entry: (M0's doc pass,
   2026-12-01; read from `ed_clip_key`'s `@cut`, `_sel_bytes`,
   `_to_line` and `gb_delete`; editor.md states it since).  The
   clipboard becomes one CR, the text stays empty, `ed_dirty` is set
