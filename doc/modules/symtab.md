@@ -53,6 +53,15 @@ other fields of an empty slot are never read); m65: the whole table,
 **Clobbers:** A, X; m65 also Y and `_st_ptr`.  Does not bank (pure
 writer).
 
+### fold_char_a
+**In:** A
+**Out:** A: a shifted letter $C1–$DA folded to $41–$5A, every other
+byte unchanged ([§ Case folding](#case-folding)).
+**Clobbers:** flags; keeps X and Y.
+
+The names' rule, exported for the label scanner: expr.s's `is_ident`
+and asm_src.s's `fold_block` fold with it.
+
 ### sym_stamp, sym_fwd
 Exported BSS bytes.  `sym_stamp` (1) — input of `sym_define` /
 `sym_lookup`: the current pass's stamp, `SYM_P0` ($40) during pass 0
@@ -233,7 +242,7 @@ run BEFORE the real `kernal_bank_in`.  Otherwise the very call
 that is supposed to do the bank operation short-circuits because
 the flag is already set.  See `asm_src.s::asm_assemble`.
 
-The hash (and its `fold_char`) reads only the name string at
+The hash (and its `fold_char_a`) reads only the name string at
 `sym_name`, which is in main RAM; `sym_probe` hashes *before* the
 bank-out.  The name compare reads the stored name in the heap and
 runs after it.
@@ -268,9 +277,9 @@ in Y.  The stored hash byte is `h` on both.
 ### Case folding
 
 Names are stored folded: the heap copy folds each byte as it copies,
-so the compare folds only the name being looked up (one `fold_char` a
-byte), and the hash folds as it reads.  `fold_char` maps
-a shifted letter ($C1–$DA) to the unshifted one ($41–$5A, `and #$7F`);
+so the compare folds only the name being looked up (one `fold_char_a` a
+byte), and the hash folds as it reads.  `fold_char_a` maps
+a shifted letter ($C1–$DA) to the unshifted one ($41–$5A, less `$80`);
 every other byte passes through unchanged.  Nothing reads a stored
 name back for display (a message names a symbol from the source line),
 so the folded spelling is never seen.

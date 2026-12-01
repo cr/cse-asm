@@ -90,16 +90,16 @@ strings.s).  A `last_err` of 7 or more reads as 0 (empty string)
 ### The scanner helpers
 
 Exported for asm_src's line scanner, which reads a source line through
-`expr_ptr` ([asm_src.md § Design](asm_src.md#design)); `fold_char_a` and `is_ident` live
-here because the label scanner uses them and the asm_core test bundle
-links expr.s without asm_src.s.
+`expr_ptr` ([asm_src.md § Design](asm_src.md#design)); `is_ident` lives
+here because the label scanner uses it and the asm_core test bundle
+links expr.s without asm_src.s.  It folds with symtab.s's `fold_char_a`
+([symtab.md § Case folding](symtab.md#case-folding)), the names' rule.
 
 | Routine | In | Out | Clobbers |
 |---|---|---|---|
 | `expr_skip_ws` | `expr_ptr` | `expr_ptr` past white space ($20, $A0, $09); A = the character there, Y = 0, Z = 0 (also at a NUL) | A, Y |
 | `expr_adv` | `expr_ptr` | `expr_ptr` + 1 | — |
 | `expr_add_y` | `expr_ptr`, Y | `expr_ptr` + Y | A |
-| `fold_char_a` | A | A: $C1–$DA folded to $41–$5A, else unchanged | flags |
 | `is_ident` | A | A folded (`fold_char_a`); C = 0 iff it is a letter $41–$5A, a digit or `.` | flags |
 
 ### last_err

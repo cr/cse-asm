@@ -1,14 +1,16 @@
 ; symtab.s — Symbol table: hash table with linear probing + name heap
 ; Owner: doc/modules/symtab.md
 ;
-; Entry: hash(1) + value(2) + name_ptr(2) + scope(1) = 6 bytes;
-; m65: + the value's upper word(2) at 6-7 = 8 bytes (32-bit values)
-;   hash:      full 8-bit hash (all 256 values valid)
-;   value:     16-bit symbol value
-;   name_ptr:  pointer to name in heap ($0000 = empty slot)
-;   scope:     bit 7 = ZP/ABS (0=ZP, 1=ABS)
+; c64: six arrays of 256 bytes, slot i the i-th byte of each, read and
+; written abs,x with the slot in X:
+;   sym_hash   full 8-bit hash (all 256 values valid)
+;   sym_vlo/hi the 16-bit value
+;   sym_nlo/hi the name's heap address (sym_nhi = 0: an empty slot)
+;   sym_scope  bit 7 = ZP/ABS (0=ZP, 1=ABS)
 ;              bit 6 = pass stamp (sym_stamp at the define; sym_fwd)
 ;              bits 5-0 = reserved
+; m65: 8-byte entries through _st_ptr — hash, value bits 0-15,
+; name_ptr ($0000 = empty), scope, value bits 16-31 (32-bit values).
 ;
 ; Names: PETSCII NUL-terminated strings copied into a heap on define,
 ; folded (shifted letters $C1-$DA stored as $41-$5A), so a lookup folds
@@ -23,11 +25,14 @@
 ;   sym_lookup:  in: sym_name (ptr)
 ;                out: sym_val (16-bit; m65 32-bit), sym_wide (0/1), sym_fwd, C=1 if not found
 ;   Both save $01 on entry and restore it on every exit (nesting guard).
-;   sym_clear:   (no args) — wipes all slots, resets heap
+;   sym_clear:   (no args) — empties all slots, resets heap
+;   fold_char_a: A folded (in/out); keeps X, Y — the names' rule, also
+;                expr.s's and asm_src.s's
 
         .include "platform.inc"
         .export sym_define, sym_lookup, sym_clear
         .export sym_stamp, sym_fwd
+        .export fold_char_a
 
         .import kernal_bank_out
 
@@ -35,19 +40,19 @@
 
 ; ── Constants ────────────────────────────────────────────
 SYM_SLOTS  = 256
-SYM_MASK   = SYM_SLOTS - 1         ; $FF
 .ifdef PLATFORM_M65
-ENTRY_SIZE = 8              ; + the value's upper word (bytes 6-7)
-.else
-ENTRY_SIZE = 6              ; hash(1) + value(2) + name_ptr(2) + scope(1)
+ENTRY_SIZE = 8              ; hash, value 0-15, name_ptr, scope, value 16-31
 .endif
 
-; Capacity = 256.  All slots are real entries: the empty marker is
-; the value name_ptr=$0000 (unreachable since the heap lives at $E600+).
-; Probe-wrap detection in sym_define / sym_lookup catches a full table.
+; Capacity = SYM_SLOTS.  All slots are real entries: the empty marker
+; is a name page of 0, which no heap address has (the assert below).
+; Probe-wrap detection in sym_probe catches a full table.
 
 ; ── ZP scratch ───────────────────────────────────────────
-.importzp _st_hash, _st_idx, _st_ptr, _st_nptr, _st_heap
+.importzp _st_hash, _st_idx, _st_nptr, _st_heap
+.ifdef PLATFORM_M65
+.importzp _st_ptr
+.endif
 
 SYM_P0       = $40              ; pass-0 stamp (scope bit 6)
 SYM_HEAP_SIZE = 2304            ; the name heap's bytes
@@ -55,11 +60,40 @@ SYM_HEAP_SIZE = 2304            ; the name heap's bytes
 ; ── KBSS: the table and the name heap (c64: under the KERNAL; m65: the
 ; data window's top) — the linker's places, doc/memory_design.md
 .segment "KBSS"
-        .align 256              ; entry_ptr: the table from a page (lo base 0)
+.ifdef PLATFORM_M65
+        .align 256              ; sym_probe: the table from a page (lo base 0)
 sym_table:    .res SYM_SLOTS * ENTRY_SIZE
+.else
+sym_hash:     .res SYM_SLOTS
+sym_vlo:      .res SYM_SLOTS
+sym_vhi:      .res SYM_SLOTS
+sym_nlo:      .res SYM_SLOTS
+sym_nhi:      .res SYM_SLOTS
+sym_scope:    .res SYM_SLOTS
+.endif
 sym_heap:     .res SYM_HEAP_SIZE
 sym_heap_end:                   ; (exclusive)
         .assert >sym_heap <> 0, error, "sym_define: a new name's sym_fwd is the heap's page"
+
+; A field of the slot's entry: c64 the array at X, m65 the entry at
+; _st_ptr + off (clobbers Y).
+.ifdef PLATFORM_M65
+.macro ST_LDA off, arr
+        ldy #off
+        lda (_st_ptr),y
+.endmacro
+.macro ST_STA off, arr
+        ldy #off
+        sta (_st_ptr),y
+.endmacro
+.else
+.macro ST_LDA off, arr
+        lda arr,x
+.endmacro
+.macro ST_STA off, arr
+        sta arr,x
+.endmacro
+.endif
 
 .segment "BSS"
 sym_stamp:   .res 1             ; in: stamp sym_define writes (asm_src)
@@ -69,27 +103,29 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
 .segment "CODE"
 
 ; ═════════════════════════════════════════════════════════
-; sym_clear — zero all 256 slots (6 pages; m65: 8), reset heap
-;   Pure writer: stores under KERNAL pass through to RAM,
-;   so no banking is required.
+; sym_clear — empty every slot, reset the heap
+;   c64: the name pages alone (an empty slot's other fields are never
+;   read); m65: the whole table.  Pure writer: stores under the KERNAL
+;   pass through to RAM, so no banking is required.
 ; ═════════════════════════════════════════════════════════
 .proc sym_clear
         lda #0
         tax
+.ifdef PLATFORM_M65
 @clr:   sta sym_table,x
         sta sym_table+$100,x
         sta sym_table+$200,x
         sta sym_table+$300,x
         sta sym_table+$400,x
         sta sym_table+$500,x
-.ifdef PLATFORM_M65
         sta sym_table+$600,x
         sta sym_table+$700,x
+.else
+@clr:   sta sym_nhi,x
 .endif
         inx
         bne @clr
-        ; Reset heap pointer to fixed base
-        lda #<sym_heap
+        lda #<sym_heap          ; the heap from its first byte
         sta _st_heap
         lda #>sym_heap
         sta _st_heap+1
@@ -97,17 +133,35 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
 .endproc
 
 ; ═════════════════════════════════════════════════════════
-; compute_hash — hash the name at (sym_name), case-insensitive
-;   Result in _st_hash. Full 8-bit range (0 is valid).
-;   Clobbers A, Y.
+; fold_char_a — fold a shifted letter ($C1-$DA) to the unshifted one
+;   ($41-$5A).  In/out: A; keeps X, Y.
 ; ═════════════════════════════════════════════════════════
-.proc compute_hash
+fold_char_a:
+        cmp #$C1
+        bcc @r
+        cmp #$DB
+        bcs @r
+        sbc #$7F                ; C=0: A - $80
+@r:     rts
+
+; ═════════════════════════════════════════════════════════
+; sym_probe — hash (sym_name), bank the KERNAL out, probe linearly from
+;   the hash's slot to the name's entry or an empty slot.
+;   Out: _st_idx = the slot (c64: and X; m65: its entry in _st_ptr);
+;        C=0 found (the name's entry); C=1 Z=1 an empty slot (not
+;        found); C=1 Z=0 the table is full (the probe wrapped).
+;        Clobbers A, X, Y, _st_nptr.
+;   The caller has pushed its banking (BANK_PUSH) and pops it on exit.
+; ═════════════════════════════════════════════════════════
+.proc sym_probe
+        ; ── the hash, h = h × 5 + char (folded), before the bank-out:
+        ;    the name is in main RAM.  Hash 0 is valid.
         lda #0
         sta _st_hash
         tay
-@loop:  lda (sym_name),y
-        beq @done
-        jsr fold_char
+@hash:  lda (sym_name),y
+        beq @hashed
+        jsr fold_char_a
         clc
         adc _st_hash            ; char + h
         asl _st_hash
@@ -116,30 +170,14 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
         adc _st_hash
         sta _st_hash            ; h × 5 + char
         iny
-        bne @loop
-@done:  rts                     ; hash 0 is valid — no forcing
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; fold_char — fold a shifted letter ($C1-$DA) to the unshifted one ($41-$5A)
-;   Input/output: A. Preserves Y.
-; ═════════════════════════════════════════════════════════
-.proc fold_char
-        cmp #$C1
-        bcc @done
-        cmp #$DB
-        bcs @done
-        and #$7F
-@done:  rts
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; entry_ptr — compute pointer to sym_table[_st_idx]
-;   Sets _st_ptr. Clobbers A.
-; ═════════════════════════════════════════════════════════
-.proc entry_ptr
+        bne @hash
+@hashed:
+        lda _st_hash
+        sta _st_idx             ; the starting slot
+        jsr kernal_bank_out
+@probe:
 .ifdef PLATFORM_M65
-        lda #0                  ; x8: three shifts into the high byte
+        lda #0                  ; _st_ptr = sym_table + slot x 8
         sta _st_ptr+1
         lda _st_idx
         asl
@@ -148,151 +186,45 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
         rol _st_ptr+1
         asl
         rol _st_ptr+1           ; C=0: bits 7-5 of _st_idx went in
-        sta _st_ptr             ; + sym_table base (lo base = $00)
+        sta _st_ptr             ; (the table is page-aligned)
         lda _st_ptr+1
         adc #>sym_table
         sta _st_ptr+1
-        rts
+        ldy #3
+        lda (_st_ptr),y
+        iny
+        ora (_st_ptr),y         ; name_ptr = 0: an empty slot
 .else
-        lda _st_idx
-        asl                     ; A = lo(×2)
-        tax                     ; X = lo(×2)
-        lda #0
-        rol                     ; A = hi(×2)
-        sta _st_ptr+1
-        txa                     ; A = lo(×2)
-        asl                     ; A = lo(×4), C = carry
-        sta _st_nptr
-        lda _st_ptr+1           ; A = hi(×2)
-        rol                     ; A = hi(×4)
-        sta _st_nptr+1
-        ; ×6 = ×2 + ×4 + sym_table base (lo base = $00)
-        clc
-        txa                     ; A = lo(×2)
-        adc _st_nptr            ; A = lo(×6)
-        sta _st_ptr
-        lda _st_ptr+1           ; A = hi(×2)
-        adc _st_nptr+1          ; + hi(×4) + carry
-        adc #>sym_table         ; + base hi
-        sta _st_ptr+1
-        rts
+        ldx _st_idx
+        lda sym_nhi,x           ; the name's page = 0: an empty slot
 .endif
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; is_empty — check if current entry is empty
-;   Returns Z=1 if name_ptr == $0000 (empty slot).
-;   Clobbers A, Y.
-; ═════════════════════════════════════════════════════════
-.proc is_empty
-        ldy #3
-        lda (_st_ptr),y
-        iny
-        ora (_st_ptr),y
-        rts                     ; Z=1 if both bytes zero
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; names_equal — compare (sym_name) with entry's name_ptr
-;   Case-insensitive: the stored name is folded, (sym_name) is folded
-;   here.  Returns Z=1 if equal.
-;   Clobbers A, X, Y, _st_nptr.
-; ═════════════════════════════════════════════════════════
-.proc names_equal
-        ldy #3
-        lda (_st_ptr),y
-        sta _st_nptr
-        iny
-        lda (_st_ptr),y
-        sta _st_nptr+1
-        ldy #0
-@loop:  lda (sym_name),y
-        jsr fold_char
-        cmp (_st_nptr),y
-        bne @rts                ; Z=0: differ
-        tax
-        beq @rts                ; Z=1: both ended
-        iny
-        bne @loop               ; (256 equal bytes: Z=1, equal)
-@rts:   rts
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; heap_copy_name — copy string at (sym_name) into heap, folded
-;   Measures the name first: if name + NUL would end past
-;   sym_heap_end, returns C=1 having written nothing and left
-;   _st_heap unchanged.  Otherwise copies it, returns its heap
-;   address in _st_nptr, advances _st_heap past the NUL, C=0.
-;   Heap is under KERNAL — caller must have it banked out.
-;   Clobbers A, X, Y.
-; ═════════════════════════════════════════════════════════
-.proc heap_copy_name
-        ldy #0
-@len:   lda (sym_name),y
-        beq @fit
-        iny
-        bne @len
-@fit:   ; new end = _st_heap + Y + 1 (exclusive) must be <= sym_heap_end
-        tya
-        sec                     ; +1 for the NUL byte
-        adc _st_heap
-        tax                     ; X = new end lo
-        lda _st_heap+1
-        adc #0                  ; A = new end hi
-        pha
-        cpx #<(sym_heap_end + 1)
-        sbc #>(sym_heap_end + 1) ; new end - (end + 1): C=0 iff it fits
-        bcs @refuse
-        lda _st_heap
-        sta _st_nptr            ; name address = old heap top
-        lda _st_heap+1
-        sta _st_nptr+1
-        stx _st_heap
-        pla
-        sta _st_heap+1
-        ldy #0
-@copy:  lda (sym_name),y
-        jsr fold_char
-        sta (_st_nptr),y
-        tax
-        beq @done               ; copied the NUL
-        iny
-        bne @copy
-@done:  clc
-        rts
-@refuse:
-        pla                     ; (C=1 from the bcs)
-        rts
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; sym_probe — hash (sym_name), bank the KERNAL out, probe linearly from
-;   the hash's slot to the name's entry or an empty slot.
-;   Out: _st_ptr = the slot; C=0 found (the name's entry);
-;        C=1 Z=1 an empty slot (not found); C=1 Z=0 the table is full
-;        (the probe wrapped).  Clobbers A, X, Y, _st_nptr.
-;   The caller has pushed its banking (BANK_PUSH) and pops it on exit.
-; ═════════════════════════════════════════════════════════
-.proc sym_probe
-        jsr compute_hash
-        lda _st_hash
-        sta _st_idx             ; SYM_MASK=$FF: no masking needed for 8-bit ZP
-        jsr kernal_bank_out
-@probe: jsr entry_ptr
-        jsr is_empty
         beq @empty
-        ldy #0                  ; occupied: the hash, then the name
-        lda (_st_ptr),y
+        ST_LDA 0, sym_hash      ; occupied: the hash, then the name
         cmp _st_hash
         bne @next
-        jsr names_equal
-        bne @next
-        clc                     ; found
+        ST_LDA 3, sym_nlo
+        sta _st_nptr
+        ST_LDA 4, sym_nhi
+        sta _st_nptr+1
+        ldy #0                  ; the stored name is folded: fold ours
+@cmp:   lda (sym_name),y
+        jsr fold_char_a
+        cmp (_st_nptr),y
+        bne @next               ; they differ
+        tax
+        beq @found              ; both ended
+        iny
+        bne @cmp                ; (256 equal bytes: equal)
+@found:
+.ifdef PLATFORM_C64
+        ldx _st_idx             ; X = the slot again
+.endif
+        clc
         rts
-@next:  inc _st_idx             ; wraps 255→0 naturally (8-bit ZP)
+@next:  inc _st_idx             ; wraps 255 -> 0 (8-bit ZP)
         lda _st_idx
         cmp _st_hash
-        bne @probe              ; haven't wrapped → keep probing
+        bne @probe              ; not back at the start: keep probing
         lda #1                  ; full: C=1 (equal), Z=0
         rts
 @empty: sec                     ; Z=1
@@ -313,36 +245,60 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
                                 ; (restored on every exit, never bank_in)
         jsr sym_probe
         bcs @new
-        ldy #5                  ; same name: its stamp against this pass's
-        lda (_st_ptr),y
+        ST_LDA 5, sym_scope     ; same name: its stamp against this pass's
         and #SYM_P0
         eor sym_stamp           ; 0: defined in this pass (a duplicate)
         bcc @fwd                ; (C=0 from the probe) always
 @new:   bne @exit               ; table full (C=1)
 
-        ; Empty slot found — copy name to heap (heap overflow: C=1)
-        jsr heap_copy_name
-        bcs @exit
-
-        ; Store hash byte
-        lda _st_hash
+        ; ── an empty slot: the name to the heap, folded.  Measured
+        ;    first: one that would end past sym_heap_end is refused
+        ;    (C=1) with nothing written and _st_heap unmoved.
         ldy #0
-        sta (_st_ptr),y
-
-        ; Store name_ptr (from heap copy)
-        lda _st_nptr
-        ldy #3
-        sta (_st_ptr),y
-        lda _st_nptr+1          ; the heap's page: never 0 (a new name)
+@len:   lda (sym_name),y
+        beq @fit
         iny
-        sta (_st_ptr),y
+        bne @len
+@fit:   tya                     ; new end = _st_heap + Y + 1 (exclusive)
+        sec                     ; +1 for the NUL byte
+        adc _st_heap
+        tax                     ; X = new end lo
+        lda _st_heap+1
+        adc #0                  ; A = new end hi
+        pha
+        cpx #<(sym_heap_end + 1)
+        sbc #>(sym_heap_end + 1) ; new end - (end + 1): C=0 iff it fits
+        bcs @refuse
+        lda _st_heap
+        sta _st_nptr            ; name address = old heap top
+        lda _st_heap+1
+        sta _st_nptr+1
+        stx _st_heap
+        pla
+        sta _st_heap+1
+        ldy #0
+@copy:  lda (sym_name),y
+        jsr fold_char_a
+        sta (_st_nptr),y
+        tax
+        beq @copied             ; copied the NUL
+        iny
+        bne @copy
+@copied:
+.ifdef PLATFORM_C64
+        ldx _st_idx             ; X = the slot again
+.endif
+        lda _st_hash
+        ST_STA 0, sym_hash
+        lda _st_nptr
+        ST_STA 3, sym_nlo
+        lda _st_nptr+1          ; the heap's page: never 0 (a new name)
+        ST_STA 4, sym_nhi
 @fwd:   sta sym_fwd
         lda sym_val
-        ldy #1
-        sta (_st_ptr),y
+        ST_STA 1, sym_vlo
         lda sym_val+1
-        iny
-        sta (_st_ptr),y
+        ST_STA 2, sym_vhi
 .ifdef PLATFORM_M65
         ldy #6                  ; the upper word
         lda sym_val+2
@@ -351,18 +307,17 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
         lda sym_val+3
         sta (_st_ptr),y
 .endif
-
-        ; Store scope byte (bit 7 = ZP/ABS, bit 6 = pass stamp)
-        lda sym_wide
+        lda sym_wide            ; the scope: bit 7 = ZP/ABS, bit 6 = the stamp
         beq :+
         lda #$80
 :       ora sym_stamp
-        ldy #5
-        sta (_st_ptr),y
-
+        ST_STA 5, sym_scope
         clc
 @exit:  BANK_POP                ; caller's banking (C kept)
         rts
+@refuse:
+        pla                     ; (C=1 from the bcs)
+        bcs @exit               ; always
 .endproc
 
 ; ═════════════════════════════════════════════════════════
@@ -375,13 +330,9 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
         BANK_PUSH               ; nesting guard (see sym_define)
         jsr sym_probe
         bcs @exit               ; not found (an empty slot, or full)
-
-        ; Found — read value
-        ldy #1
-        lda (_st_ptr),y
+        ST_LDA 1, sym_vlo
         sta sym_val
-        iny
-        lda (_st_ptr),y
+        ST_LDA 2, sym_vhi
         sta sym_val+1
 .ifdef PLATFORM_M65
         ldy #6                  ; the upper word
@@ -391,19 +342,20 @@ sym_fwd:     .res 1             ; out of sym_lookup: entry stamp <> sym_stamp;
         lda (_st_ptr),y
         sta sym_val+3
 .endif
-
-        ; Read scope → sym_fwd (stamp differs), sym_wide (bit 7 → 0 or 1)
-        ldy #5
-        lda (_st_ptr),y
+        ; the scope -> sym_fwd (stamp differs), sym_wide (bit 7 -> 0 or 1)
+        ST_LDA 5, sym_scope
         and #SYM_P0
         eor sym_stamp
         sta sym_fwd
-        lda (_st_ptr),y
+.ifdef PLATFORM_M65
+        lda (_st_ptr),y         ; (Y = 5 still)
+.else
+        lda sym_scope,x
+.endif
         asl
         lda #0
         rol
         sta sym_wide
-
         clc
 @exit:  BANK_POP                ; caller's banking (C kept)
         rts

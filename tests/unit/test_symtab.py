@@ -207,20 +207,43 @@ class TestNameMatching:
             assert _lookup(symt, mpu, mem, n)[:2] == (True, 0x1000 + i)
 
 
+def one_name_per_slot(slots=256):
+    """Names whose probe starts at slot 0, 1, … slots - 1 in turn, by the
+    documented hash (symtab.md § Hash function: h = h × 5 + char, the
+    name folded; on the m65 the ninth bit is the length's lowest), so a
+    table filled with them costs one probe step a define."""
+    import itertools
+    alpha = "abcdefghijklmnopqrstuvwxyz0123456789"
+    names = {}
+    for n in (2, 3, 4):
+        for first in alpha[:26]:
+            for rest in itertools.product(alpha, repeat=n - 1):
+                name = first + "".join(rest)
+                h = 0
+                for c in _petscii(name)[:-1]:
+                    h = (h * 5 + c) & 0xFF
+                slot = h + 256 * (len(name) & 1) if slots > 256 else h
+                names.setdefault(slot, name)
+        if len(names) == slots:
+            return [names[k] for k in range(slots)]
+    raise AssertionError("no name for every slot")
+
+
 def test_capacity_is_256_slots(symt):
     """symtab.md § Design: 256 slots.  The 257th define is refused (C=1),
-    a redefinition at full is taken, every slot stays reachable, and
-    sym_clear empties the table for new names."""
+    a redefinition at full is taken, the first, a middle and the last
+    slot read back, and sym_clear empties the table for new names."""
+    names = one_name_per_slot()
     mpu, mem = _setup_cpu(symt)
     _clear(symt, mpu, mem)
-    for i in range(256):
-        assert _define(symt, mpu, mem, f"f{i:03d}", i), f"define #{i} refused"
+    for i, n in enumerate(names):
+        assert _define(symt, mpu, mem, n, i), f"define #{i} refused"
     assert not _define(symt, mpu, mem, "over", 0xFFFF)
-    assert _define(symt, mpu, mem, "f000", 0xBEEF)
-    assert _lookup(symt, mpu, mem, "f000")[:2] == (True, 0xBEEF)
-    assert _lookup(symt, mpu, mem, "f255")[:2] == (True, 255)
+    assert _define(symt, mpu, mem, names[0], 0xBEEF)
+    for i, want in ((0, 0xBEEF), (128, 128), (255, 255)):
+        assert _lookup(symt, mpu, mem, names[i])[:2] == (True, want), names[i]
     _clear(symt, mpu, mem)
-    assert not _lookup(symt, mpu, mem, "f000")[0]
+    assert not _lookup(symt, mpu, mem, names[0])[0]
     assert _define(symt, mpu, mem, "g000", 1000)
 
 

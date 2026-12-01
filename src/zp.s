@@ -177,10 +177,15 @@ run_user_pending: .res 1        ; $36 main.s: MODE_* (run_state.inc), set by a
 .endif
 
 ; ── symtab.s: hash table state ────────────────────────────────────────── $37
-        .exportzp _st_hash, _st_idx, _st_ptr, _st_nptr, _st_heap
+        .exportzp _st_hash, _st_idx, _st_nptr, _st_heap
 _st_hash:       .res 1          ; computed hash
 _st_idx:        .res 1          ; current probe index
-_st_ptr:        .res 2          ; pointer to current entry
+.ifdef PLATFORM_M65
+        .exportzp _st_ptr
+_st_ptr:        .res 2          ; the slot's entry (c64: the arrays by X)
+.else
+                .res 2          ; $39-$3A unallocated (was _st_ptr; held so later addresses stay put)
+.endif
 _st_nptr:       .res 2          ; pointer for name comparison
 _st_heap:       .res 2          ; current heap write pointer
 .ifdef PLATFORM_C64

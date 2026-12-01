@@ -46,7 +46,7 @@
         .export last_err                ; asm_line sets 3 (overflow) on a $FFFF wrap
         .export expr_fwd                ; bit 7: undefined read; other bits: sym_fwd read
         .export expr_skip_ws, expr_adv, expr_add_y      ; asm_src's line scanner
-        .export fold_char_a, is_ident                   ; asm_src's names
+        .export is_ident                                ; asm_src's names
 .ifdef PLATFORM_M65
         .export expr_eval32             ; 32 bits, no range check (expr.md § 32-bit values)
         .export expr_bank               ; the bank a 16-bit consumer also takes
@@ -54,7 +54,7 @@
 .endif
 
         .import io_is_blank             ; cse_io.s
-        .import sym_lookup, sym_fwd
+        .import sym_lookup, sym_fwd, fold_char_a
         .import kernal_bank_out, kernal_bank_in
         .importzp sym_name, sym_val, sym_wide
 
@@ -1101,19 +1101,9 @@ parse_factor:
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
-; fold_char_a — fold PETSCII shifted uppercase $C1-$DA to plain
-; uppercase $41-$5A.  In/out: A; keeps X, Y.
-; is_ident — C=0 iff A (folded, returned in A) is an identifier
-; character: a letter, a digit or '.'.  Keeps X, Y.
+; is_ident — C=0 iff A (folded by symtab.s's fold_char_a, returned in
+; A) is an identifier character: a letter, a digit or '.'.  Keeps X, Y.
 ; ═══════════════════════════════════════════════════════════
-fold_char_a:
-        cmp #$C1
-        bcc @r
-        cmp #$DB
-        bcs @r
-        sbc #$7F                ; C=0: A - $80
-@r:     rts
-
 is_ident:
         jsr fold_char_a
         cmp #$41

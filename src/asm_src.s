@@ -32,7 +32,8 @@
         .import         asm_err_code, asm_pass              ; asm_err.s
         .import         expr_error_str, expr_eval, expr_fwd ; expr.s
         .import         expr_skip_ws, expr_adv, expr_add_y  ; expr.s
-        .import         fold_char_a, is_ident               ; expr.s
+        .import         is_ident                            ; expr.s
+        .import         fold_char_a                         ; symtab.s
 .ifdef PLATFORM_M65
         .import         expr_eval32, expr_bank              ; expr.s
         .import         info_bank                           ; log.s

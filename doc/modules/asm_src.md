@@ -101,7 +101,7 @@ the error and warning lines are specified in
 **Depends on:** asm_line (`asm_line`), addr_mode (`_au_ws_end`), asm_err (`asm_err_code`,
 `asm_pass`), expr (`expr_eval`, `expr_error_str`, `expr_fwd`, the
 scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
-`fold_char_a`, `is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`sym_define`, `sym_clear`,
+`is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`fold_char_a`, `sym_define`, `sym_clear`,
 `sym_stamp`, `sym_fwd`), gap_buffer (`define_ws_syms`, `ed_read_line`,
 `ed_read_rewind`, `clip_base`), log (`log_open`, `log_close`, `seg_line`,
 `puts_imm`; on m65 also `info_bank`), mem (`kernal_bank_out`,
