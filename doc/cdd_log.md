@@ -34,6 +34,102 @@ is per-session, the project's working state recap.
 
 ---
 
+## v1.2 M0 — room and shape (2026-12-01)
+
+*The first milestone of v1.2: the C64 size round, the queue v1.1
+shipped over, and three pieces of the C128 and cartridge architecture
+taken early (the m65's `BORDER` and `FDATA` segments, the KERNAL-free
+check, the far pointers' homes).  A mid-milestone entry: the tests
+and docs of the queue are still open.  Record:
+[TODO § v1.2 › M0 — the record](TODO.md#m0--the-record-2026-12-01-the-queues-tests-and-docs-still-open).*
+
+### What worked
+
+- **The survey verified the filed items before anything was planned.**
+  Three read-only agents and the lead's re-read refuted two ideas that
+  had stood in TODO for a week (`io_colour` into `theme_fg`, the four
+  OVER checks) and corrected a claim (the probe's "5×" is 2.7×) — no
+  cycle was spent on them.
+- **A table turned a comment into a check, and the check found more.**
+  The megabyte saving (S11) was planned as a macro variant resting on
+  "no `FAR_USER` reaches this pointer".  As a `FAR_HOMES` row held by
+  the far-home check it also covered `FAR_BANK_SCREEN` and four
+  hand-written stores: −68 B against an estimated −48.
+- **A derived list pinned to the documented one.**  The KERNAL-free
+  check derives the KERNAL-call macros from platform.inc's bodies, and
+  a test holds the result to § Gates' list: a new wrapper cannot pass
+  unnoticed.
+- **Landing one commit at a time found the failure at its commit.**
+  The 6502 link broke exactly at the landing that moved a buffer
+  across a page; two agents' worktrees had each been green.
+- **Reconvening at each gate changed the work.**  `XCODE` left M0 at
+  its Step 2 (wide, and without a use before the C128's link), and W3
+  changed shape between the delta and its Step 1 (a set of homes, a
+  table in platform.inc) — both before code.
+
+### What didn't
+
+- ***Three asserts held by luck.***  A link-time `.assert` on the page
+  or the low byte of a symbol that moves with the code's size.  Two
+  had sat in the m65's `take_break` since the border work; the third
+  the round wrote itself, from a survey line that read "needs a
+  link-time assert; it holds today on all three builds".  The lens
+  *Invariant or check?* does not say that the layout must make the
+  invariant true.  Evidence: the first wave passed `take_break`'s by
+  one byte; 444f322 does not link on the 6502 build.  (C10.)
+- ***Two sessions in one checkout.***  Three commits landed on `dev`
+  under a running cycle, the builds moved by 27 B between two
+  measurements, and the lead's `git stash` around a test build would
+  have carried the other session's uncommitted work.  Nothing was
+  lost; an afternoon's baseline was.  (C11.)
+- ***An item briefed to a round that did not own its file.***  S14's
+  routines were in log.s; the brief followed the survey's wording
+  ("repl.s").  The agent skipped it, correctly, and the lead did it.
+  (C12.)
+- ***A history with one unbuildable commit.***  Dropping and re-landing
+  the pick needed a hard reset, which the session's permissions
+  refused; the repair went forward and says so.  verify.sh reports it
+  as the one failure.
+- ***Estimates off in both directions.***  Q4 +27 B against ~+8 (the
+  correct room check is a 16-bit comparison), S4 −20 against −14, S11
+  −68 against −48, Q3 +3 against ~+6.  None reached the Scope Creep
+  threshold; Q4's came out of the cold area's room, which the file
+  family wants.
+- ***A commit credited to the wrong model.***  The lead's own S14
+  commit copied the agents' `Co-Authored-By` line; amended before
+  anything was built on it.
+- ***The suite at 58 s of 60.***  The round added eight tests and no
+  time, but M1 starts with two seconds of budget.
+
+### Suggested amendments
+
+- **C10. An `.assert` holds by construction.**  README § CDD Code
+  Review, *Invariant or check?*, and optimization.md's *invariants at
+  link time*: the layout must make the invariant true; "it holds
+  today" is a refusal.  A check lists every `.assert` on `<sym` /
+  `>sym` of a relocatable symbol.  Motivating evidence: `take_break`,
+  `io_putdec`, 444f322.  **Tier C** (the rule is Tier B for any
+  hand-laid-out binary).
+- **C11. One writer per checkout.**  README § The CDD Method or
+  § Principles: a second session works in its own worktree; no
+  `git stash` in a shared checkout.  Motivating evidence: the three
+  commits of 2026-11-30.  **Tier C.**
+- **C12. A brief names each item's file from `grep`.**  The
+  cdd-code-review skill's brief template.  Motivating evidence: S14.
+  **Tier C.**
+
+### Closing summary
+
+M0 confirmed that a survey before the delta pays for itself and that
+a gate per cycle is cheap when the analysis is short.  It changed the
+shape of two planned pieces — `XCODE` waits for a linker that needs
+it, and a far pointer's home is a set in a table the macros can see —
+and it showed a class of invariant the method had been counting as
+safe: an assert on where the link puts a byte.  M1 inherits a C64
+three bytes short of a page, a cold area with 466 B, the symbol
+table's new layout as its first item, and a suite two seconds under
+its budget.
+
 ## v1.1 release (2026-11-29)
 
 The milestone's close: `main` fast-forwarded to `dev` (280 commits

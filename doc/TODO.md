@@ -2577,6 +2577,90 @@ check; Q2 and Q5 beside them, since they touch no `src/`.  Gates as
 the Method has them: this delta's Go; each track-B cycle's Step 2 and
 Step 3; the round's landing and its verification; the record.
 
+### M0 — the record (2026-12-01; the queue's tests and docs still open)
+
+Tracks B and C are done, and of track A Q1, Q3 and Q4; Q2 (the tests
+that cannot fail) and Q5 (the doc leftovers) remain, and with them
+M0's close.  On `dev`, a552a3d..427a32a for the round (sixteen
+commits and the budget's) after 6b85c4c, 743e235 and a552a3d for the
+shape; each landed commit clean-built in a scratch worktree
+(verify.sh: fifteen OK, one known failure, below), the suite 1 580
+(~58 s), Tier X 41, the audits clean, the size baseline re-recorded
+(427a32a).
+
+  | Item | 6510 | 6502 | m65 | estimate |
+  |---|---|---|---|---|
+  | S1 `asm_ptr` is `expr_ptr` (inline: no cycles added) | −10 | −10 | −10 | −10 inline (−17 with a `jsr`) |
+  | S5 the CR end mark; asm_src's line end through `_au_ws_end` | −15 | −15 | −15 | −17 |
+  | S6 one `_bit_tab` | −8 | 0 | −12 | −8 / 0 / −12 |
+  | S10 `pet_to_scr`'s tail, `io_putdec`'s add (after its repair) | −5 | −5 | −5 | −8 |
+  | S2 one end-debug gate | −14 | −14 | −14 | −14 |
+  | S3 `exec_line`'s tails, the m65's dead C64 code | −10 | −10 | −52 | −10 / −10 / −52 |
+  | S4 the BSS aliases (`_seq_stats` gone) | −20 | −20 | −20 | −14; BSS −6 |
+  | S7 `Q` through `$FE66` | −9 | −9 | 0 | −9 |
+  | S8 `setup_interrupts`' loop | −7 | −7 | 0 | −7 |
+  | S9 `list_directory` reads `cur_device` | −12 | −12 | −6 | −12 / −12 / −6; BSS −1 |
+  | S11 the megabyte only for `USER` (with W3) | 0 | 0 | −68 | −48 |
+  | S12 `KC_BRANCH` gone | 0 | 0 | −9 | −9 |
+  | S14 `info_line`, `free_line` cold | 0 | 0 | 0 | resident −30 on the C64 |
+  | Q3 `io_puthex2` clamps | +3 | +3 | +3 | ~+6 |
+  | Q4 the undo's room check | +27 | +27 | +27 | ~+8 |
+  | `take_break`'s rows by offset (a repair, below) | 0 | 0 | +7 | — |
+  | **Total** | **−80** | **−72** | **−174** | −116 / −108 / −283 with S13 |
+
+  PRGs 20 214 → **20 134**, 19 939 → **19 867**, 29 601 → **29 427 B**.
+  The m65 won a block (116 → 115); the C64 budgets stay 79 / 78 (90 /
+  101 B under them) and the runtime floor `$8D00`: 253 B are free below
+  `$D000` on the 6510 (239 on the 6502) — **three bytes short of a
+  page**, which M1's symbol-table work takes.  The cold area holds
+  3 052 B, 466 / 747 B free.
+
+- **Behaviour changes, each pinned by a test first:** `Q` on the C64
+  leaves through the KERNAL's warm start and so also runs IOINIT (the
+  CIAs' masks, timers and ports, `$DD00`, the SID's volume 0; ruling
+  3) — checked on C64Emu only, VICE and hardware open; `io_puthex2`
+  clamps at the last column (Q3); a refused undo of a last-lines cut
+  changes nothing (Q4).
+- **Contract loosenings:** CR is no operand terminator (no reader
+  stores one; LF stays); `list_directory` takes no device in A;
+  `setup_interrupts` clobbers X and writes `$FFFC–$FFFD` (the KERNAL's
+  reset entry, never fetched); `cmd_jmp` has a second entry
+  (`debug_ask`); `CINT` and `BASIC_WARM` left platform.inc with their
+  last user.
+- **Found on the way:** three link-time asserts that held by where the
+  link happened to put a relocatable byte, not by construction — two
+  in the m65's `take_break` (a `BIT`-abs skip whose operand was a
+  string's low byte, refused in `$D0–$DF`; one high byte for two
+  strings), which the first wave passed by a single byte and which now
+  names its row by an offset (27c4d11, +7 B); and the round's own
+  `io_putdec` saving, whose "the buffer shares a page" assert failed
+  the 6502 link one landing later (4ee7634: the carry is taken, 3 of
+  the item's 5 B back).  **444f322 does not link on the 6502 build**
+  for that reason; 4ee7634 is its repair (a hard reset to re-land it
+  was refused, so the history keeps it).  And on m65 two REPL handlers
+  left the C64's code assembled after an `.endif` it could never
+  reach (−42 B of S3).
+- **Refuted or corrected by the survey:** the four JSR-variant OVER
+  checks (one since Code review 2); `io_colour` into `theme_fg` (log.s
+  sets it per level); the probe's "5×" (2.7×); the planned text's
+  "seven modules with a KERNAL call" (three on the C64).
+- **Not taken, filed** (§ Planned › Size optimization): S13's
+  far-access thunks and `SRC_BANKS`' second load (the operator: the
+  m65's bytes are not worth its cycles); the cold-area candidates
+  (the room is the file family's); LF as an end mark stays (ruling
+  2).  Moved to M1: the symbol table's struct-of-arrays layout and
+  its single-caller procs.  Dropped from M0: ZP compaction
+  (§ Planned › Architecture).
+- **Execution:** the shape cycles by the lead (W2, W1's check, W3
+  with S11), each with its Step 1, its analysis and its tests first;
+  the round in two worktree agents on Opus (A: the assembler side and
+  cse_io, five commits; B: the REPL, main, disk, seven), landed one
+  commit at a time with the block check; S12 and S14 by the lead (S14
+  was briefed to round B, whose files did not hold it: log.s).  A
+  second session committed to `dev` in this checkout while the shape
+  cycles ran (three commits, since on `bugfix/crt-emulation-dup-sym`);
+  the builds were re-measured from scratch after the clean-up.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -2826,7 +2910,10 @@ The m65's 4 K take these without a size round.
 
 ### Before the features
 
-- [ ] **A C64 size round** (§ Planned › Size optimization): the
+- [x] **A C64 size round** — **done 2026-12-01** ([§ M0 — the
+  record](#m0--the-record-2026-12-01-the-queues-tests-and-docs-still-open):
+  −80 / −72 / −174 B; the symbol table's layout goes with M1, the ZP
+  compaction stays filed).  The original entry: (§ Planned › Size optimization): the
   symbol table's struct-of-arrays layout (≈ −50 B, a 5× faster
   probe — and A8's natural moment), `exec_line`'s shared tails, the
   `j` / `a` gates merged (~−10 B), the exit through `$FE66` (~−8 B),
@@ -3416,7 +3503,10 @@ CDD Log, *v1.1 release*).
 
 ### Latent
 
-- [ ] **Latent — a refused undo of a last-lines cut drops the
+- [x] **Latent — a refused undo of a last-lines cut** — **fixed
+  2026-12-01** (M0's Q4, 3823bc6: a room check before the CR's insert,
+  +27 B of cold code; the test reaches it with a poked undo record).
+  The original entry: a refused undo of a last-lines cut drops the
   clipboard and sets `ed_dirty`** (fidelity prover C, live with a
   poked undo record; a key sequence that reaches it not shown).
   `@u_eof` inserts a CR before `@put`; in a full buffer the insert
@@ -3431,7 +3521,9 @@ CDD Log, *v1.1 release*).
   record passes the check and reaches the insert.  Fix when a key
   sequence reaches it (a room check before `@u_eof`'s `gb_insert`).
 
-- [ ] **`io_puthex2` writes past the last column.**  It stores its two
+- [x] **`io_puthex2` writes past the last column** — **fixed
+  2026-12-01** (M0's Q3, 821105e: it clamps between its digits as
+  `io_putc` does, +3 B).  The original entry:  It stores its two
   digits at Y and Y + 1 with no bound, so a hex pair started in the
   last column puts its second digit into the next row's first cell
   (`io_putc` clamps, `io_puthex2` does not).  Both platforms.  Found by
@@ -4151,6 +4243,30 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Tier C — project-specific
 
+- [ ] **C10 — an `.assert` holds by construction, not by the link's
+  luck** (v1.2's M0, 2026-12-01; [CDD Log](cdd_log.md)): README § CDD
+  Code Review's lens *Invariant or check?* and optimization.md's
+  *invariants at link time* class gain the condition — the layout must
+  *make* the invariant true (a segment's order, an alignment, a
+  constant), and a survey item whose assert "holds today on every
+  build" is refused.  An assert on the page or the low byte of a
+  symbol that moves with the code's size is a link failure waiting for
+  the next change.  Evidence: `take_break`'s two (m65) and
+  `io_putdec`'s (the round's own); 444f322 does not link on the 6502.
+  A check to go with it: list every `.assert` that names `<sym` or
+  `>sym` of a relocatable symbol.
+- [ ] **C11 — one writer per checkout** (v1.2's M0): a session that
+  builds or commits while another is active works in a worktree of its
+  own, and no session runs `git stash` in a shared checkout (it takes
+  the other's uncommitted work with it).  Evidence: three commits
+  landed on `dev` under a running cycle; the baseline moved by 27 B
+  between two builds and took a clean rebuild to explain.
+- [ ] **C12 — a round's brief takes each item's file from `grep`, not
+  from the survey's prose** (v1.2's M0): S14 was briefed to the round
+  that owned repl.s; `info_line` and `free_line` live in log.s, which
+  no round owned.  The cdd-code-review skill's brief template gains
+  the step.
+
 - [ ] **Review agents run on Opus** (`model: "opus"`; the border
   re-review, 2026-11-28, A2): the briefs' interrupt-handler vocabulary
   stops Fable 5.1's filter.  Lands in README § CDD Code Review,
@@ -4331,7 +4447,14 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Size optimization
 
-- [ ] **The § Code review's deferred list, filed** (it stood in a
+- [x] **The § Code review's deferred list, filed** — **settled
+  2026-12-01** by M0 (§ v1.2 › M0 — the record): taken — `_au_is_end`'s
+  CR test, `list_directory` from `cur_device`, `FAR_BANK` without the
+  megabyte clear (by the pointer's home), `KC_BRANCH`, `asm_ptr` as
+  `expr_ptr`, `pet_to_scr`'s tails and `io_putdec`'s add; already done
+  — the four OVER checks; refuted — `io_colour` into `theme_fg`; to M1
+  — the symbol table's layout; filed again, below — the far-access
+  thunks.  The original entry: (it stood in a
   closed record without a checkbox; the Maintenance pass 2026-11-28):
   `_au_is_end`'s CR/LF test; `list_directory` taking the device from
   `cur_device`; the symbol table's struct-of-arrays layout (≈ −50 B, a
@@ -4343,14 +4466,17 @@ shape; *project-specific* items belong to CSE alone.
   sweep's speed gate; and H8's `io_colour` folded into `theme_fg`.  For
   a later Code Review round (none is queued).
 
-- [ ] [main.s setup_interrupts] Four vector-write pairs (c64: IBRK,
+- [x] (done 2026-12-01, M0's S8: one loop over one table, −7 B)
+  [main.s setup_interrupts] Four vector-write pairs (c64: IBRK,
   INMI, the NMI and IRQ RAM vectors; three handlers) could use a
   small helper or indexed loop.  ~0–4 B, not ~10: the NMI pair
   already shares its loads and the targets are not contiguous
   (`$0316–$0319`, `$FFFA`, `$FFFE`), so a loop pays for its tables.
   Re-estimate or drop.
 
-- [ ] **CSE exit cleanup via KERNAL TIMB ($FE66)** (c64; the m65's
+- [x] (done 2026-12-01, M0's S7 — the operator's ruling 3 —, −9 B:
+  `RESTOR` stays before the zero-page restore)
+  **CSE exit cleanup via KERNAL TIMB ($FE66)** (c64; the m65's
   `Q` is a Hypervisor reset).  Instead of `cse_exit_to_basic`
   hand-rolling `RESTOR`, the `$01–$7F` restore from `COLD_ZP`, `CINT`
   and `jmp (BASIC_WARM)`, do only what's ours to undo (the zero
@@ -4364,12 +4490,16 @@ shape; *project-specific* items belong to CSE alone.
   the KERNAL routine's prerequisites (banking, stack shape) are met
   from our exit context.
 
-- [ ] `exec_line` handler code sharing: inline `@h_*` handlers
+- [x] (done 2026-12-01, M0's S3: the four cancels and two more tails,
+  −10 B; the tails after a `jsr` cannot share)
+  `exec_line` handler code sharing: inline `@h_*` handlers
   share common tail code (log_close, nl_clear, error paths).
   Factor into shared exit points.  `exec_line` was v1.1 A3's largest
   routine; 904 B now (6510).
 
-- [ ] **Gate shape consolidation**.  Two gates are the same code: `j` / `g`
+- [x] (done 2026-12-01, M0's S2: `a` enters `cmd_jmp`'s gate at
+  `debug_ask`, −14 B)
+  **Gate shape consolidation**.  Two gates are the same code: `j` / `g`
   (`cmd_jmp`) and `a` (`exec_line`) — a session check (`dbg_reason`
   ≥ `DBG_BRK`), `warn_if_debug`, `query_user` with the command's
   string, then `warm_cont` = 1 and `jmp cse_end_debug`, or the cancel
@@ -4465,10 +4595,13 @@ shape; *project-specific* items belong to CSE alone.
   See § Records › Fixed bugs, *RESTORE-during-CHROUT*, for the full
   three-way A/B/C analysis that produced this entry.
 
-- [ ] BSS optimization: collapse `disk_seq_bytes`/`disk_seq_lines`
+- [x] (done 2026-12-01, M0's S4: aliases, `_seq_stats` gone, −20 B
+  of code beside the BSS)
+  BSS optimization: collapse `disk_seq_bytes`/`disk_seq_lines`
   with `ed_save_bytes`/`ed_save_lines` (saves 4 B).
 
-- [ ] BSS optimization: overlap `rp_next_hi` (repl.s, 2 B;
+- [x] (done 2026-12-01, M0's S4)
+  BSS optimization: overlap `rp_next_hi` (repl.s, 2 B;
   `cmd_write`'s size) with `rp_hexbuf` (`cmd_dot`) (saves 2 B;
   `rp_next_lo` is ZP).
 
