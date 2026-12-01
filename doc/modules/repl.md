@@ -457,7 +457,7 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;!range` | a step refused: its BRK would land outside the workspace — by `t`/`o` (`cmd_step`), or a chained step at a break (`post_run_cleanup`) |
 | `;!a shadow` | `.` with an explicit accumulator operand (`. asl a`) while a label `a` exists — `mode_parse`'s warning ([asm_line.md § Label-shadow warning](asm_line.md#label-shadow-warning)) |
 | `;!unsaved`, `;!debug` | gate warnings ([§ Gating pattern](#gating-pattern)) |
-| `;!long LNN` | a loaded / saved source line wider than `LINE_MAX` columns (39; 79 on m65) |
+| `;!long LNN` | a loaded / saved source line wider than [`LINE_MAX`](../platform_layer.md#display) columns |
 | `;!stk N` | user SP below the kernel stack budget at a break; `;!stk 0` on m65: a break with the stack outside page 1, which ends the session ([main.md § cse_brk_handler](main.md#cse_brk_handler)) |
 | `;!map` | m65: a break while the program's `MAP` hid the I/O (block 6 mapped), so its bank state could not be captured; the session ends ([main.md § cse_brk_handler](main.md#cse_brk_handler)).  Printed by main.s's `take_break` (`log_warn`, `str_map_warn`) |
 
@@ -884,8 +884,8 @@ A size of 0 is `;?range`.
   BBBB its last byte.
 
 After a successful SEQ load or save the REPL prints `; Nl Mb` and
-one `;!long LNN` per line wider than `LINE_MAX` columns (39; 79 on
-m65 — `warn_long_lines`; the editor shows such lines with `>` in its
+one `;!long LNN` per line wider than [`LINE_MAX`](../platform_layer.md#display)
+columns (`warn_long_lines`; the editor shows such lines with `>` in its
 last column); a PRG load or
 save prints `; prg  AAAA-BBBB NNNNNb`, the size right-aligned in five
 columns (`; prg  1000-1010    17b`; on m65 the range is written

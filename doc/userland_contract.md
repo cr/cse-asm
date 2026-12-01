@@ -596,7 +596,7 @@ stack: `a` with a live session ends the session first (§ 1), which
 resets SP to the stack top.  `tests/unit/test_asm_src.py::TestKernelStackDepth`
 measures the assembler's depth from a fresh SP and pins ceilings: 80 B
 for realistic programs, 208 B for the deepest line a source can hold —
-LINE_MAX characters of nesting with an operator pending at every
+[`LINE_MAX`](platform_layer.md#display) characters of nesting with an operator pending at every
 level, 200 B on the c64, where a pending operator holds 8 bytes (the
 shared operator engine's two return addresses and the left operand,
 [expr.md](modules/expr.md)).  On m65 the deepest line (`1&1+1*(` ten

@@ -532,8 +532,8 @@ mode's width × height
 ESC is ignored there and the digit is typed ([main.md § REPL mode
 keys](main.md#repl-mode-keys)).
 
-**Line length on m65:** `LINE_MAX` = 79 visual columns, a platform
-constant (c64 39), not the width.  Typing is
+**Line length on m65:** [`LINE_MAX`](../platform_layer.md#display)
+(79 on m65) is a platform constant, not the width.  Typing is
 refused at `LINE_MAX` and at the screen's last column, whichever is
 smaller: in 40 × 25 the cap is 39, and a longer line (written in 80
 columns, or loaded) shows `>` in col 39 as on c64 and cannot grow
@@ -577,7 +577,7 @@ content — and col **39** is the *cursor rest*, where the cursor sits
 after a full line; no typed content goes there.  `ed_cur_col` is
 this 0-indexed visual column; its range is **0..39**.  On m65 the
 cap is `LAST_COL` (79 in 80 columns, 39 in 40 × 25) and the reader's
-`LINE_MAX` 79 (§ On m65); every 39 below is `LAST_COL` there.
+[`LINE_MAX`](../platform_layer.md#display) (§ On m65); every 39 below is `LAST_COL` there.
 
 **The invariant.**  No key makes a line wider than 39 visual
 columns, and no key puts the cursor past col 39.  This is a **hard

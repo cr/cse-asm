@@ -392,7 +392,7 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `asm_size` | 2 | exported, above |
 | `asm_errors` | 2 | exported, above |
 | `_line_num` | 2 | current source line, 1-based |
-| `_line_buf` | 40 | the line `ed_read_line` returns (`LINE_MAX` + 1; 80 on m65) |
+| `_line_buf` | 40 | the line `ed_read_line` returns ([`LINE_MAX`](../platform_layer.md#display) + 1; 80 on m65) |
 | `_scope_name` | 24 | last global label (≤ 23 chars + NUL) |
 | `_full_label` | 48 | `scope.local` (≤ 23 + `.` + ≤ 23 + NUL); also `_insn_out`, `asm_line`'s output scratch |
 | `_insn_buf` | 58 | instruction text: mnemonic word ≤ 8 + space + operand with locals expanded, NUL — `@put` refuses the 58th byte with `too long` |
@@ -424,7 +424,7 @@ documents point here.
 | Line | Printed by | When |
 |---|---|---|
 | `;?N: msg` | `emit_error` | an error on source line `N` (decimal, 1-based), pass 1 — and `fwd ref` from `.res`/`.align` on pass 0 |
-| `;!N: truncated` | `do_pass` | pass 1, a line longer than `LINE_MAX` characters (39; 79 on m65 — `ed_read_line` dropped the rest) |
+| `;!N: truncated` | `do_pass` | pass 1, a line longer than [`LINE_MAX`](../platform_layer.md#display) characters (`ed_read_line` dropped the rest) |
 | `;!a shadow` | `addr_mode.s::mode_parse` | pass 1, `ASL A` style operand while a symbol `A` is defined |
 | `; org  AAAA-BBBB NNNNNb` | `_seg_log_close` → `seg_line` (log.s) | pass 1, each non-empty segment |
 | `; N err` | repl.s `exec_line` (`a`) | after the assembly, `N` = `asm_assemble`'s nonzero error count |
@@ -451,8 +451,8 @@ convention.  The `;?` / `;!` / `; ` prefixes come from `log_open`
 - m65: a segment line prints its bank as one digit (`info_bank`), so a
   segment the gate refuses in bank `$A` or above, or in a megabyte,
   names a wrong bank; its bytes are `;?N: range` anyway.
-- `ed_read_line` keeps at most `LINE_MAX` characters of a line (39;
-  79 on m65, whose `_line_buf` is 80 bytes).  When it dropped
+- `ed_read_line` keeps at most [`LINE_MAX`](../platform_layer.md#display)
+  characters of a line (`_line_buf` is one more).  When it dropped
   characters (X ≠ 0 on return) the assembler emits the warning above;
   a line of exactly `LINE_MAX` characters is read whole and gets no
   warning.  This is not a fatal error — assembly continues

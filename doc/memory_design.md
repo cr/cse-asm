@@ -106,8 +106,8 @@ arguments and A/X for the last.  Examples:
 
 - `disk_load_prg`: `disk_ptr` = name, A/X = addr
 - `asm_line`: `asm_pc`/`asm_out` set by caller, A/X = text
-- `ed_read_line`: A/X = buf pointer (the length is `LINE_MAX`, a
-  platform constant)
+- `ed_read_line`: A/X = buf pointer (the length is
+  [`LINE_MAX`](platform_layer.md#display), a platform constant)
 
 No software parameter stack.  All arguments pass through registers
 or ZP variables.
@@ -388,10 +388,9 @@ with balanced JSR/RTS discipline.
 3. **The user leaves at least 64 bytes of stack headroom** below its
    SP for kernel re-entry on a break
    ([userland_contract.md § 4](userland_contract.md#4-stack-contract)).
-4. **`in_userland` tracks the mode**, not the SP layout: `$80` while
-   user code runs, 0 in the kernel, `$40` during a transition (a
-   break's capture; on c64 also a resume's zero-page swap).  It is the
-   single source of truth
+4. **`in_userland` tracks the mode**, not the SP layout (its values:
+   [userland_contract.md § 1](userland_contract.md#1-mode-model)).
+   It is the single source of truth
    for "kernel or user code running" and drives NMI dispatch.  On c64
    it is a BSS byte, outside the zero page the transitions swap: the
    handlers read it while the user's `$00–$7F` is live

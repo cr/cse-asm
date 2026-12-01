@@ -713,13 +713,9 @@ contract's ([§ 5.1](../userland_contract.md#51-nmi-vector-03180319-ram-fffa-ram
 
 With STOP held the handler tests `in_userland` with `bit`, which
 puts bit 7 in N and bit 6 in V without touching A (the user's, still
-unsaved).  Its values: `$80` userland (c64: `_rtu_body`'s last
-instruction before the RTI; m65: inside `PLAT_TO_USER`'s hold), 0
-kernel (`end_debug_body`, `handler_finalize`), and `$40`, a transition
-(both handlers' entries to `handler_finalize`; also `_rtu_body` from
-its entry — `patch_all`, c64 the zero-page swap, m65 the program's
-`SYSFLAGS` — to its RTI, on m65 to `PLAT_TO_USER`'s hold:
-[userland_contract.md § 1](../userland_contract.md#1-mode-model)):
+unsaved); the values and their windows are
+[userland_contract.md § 1](../userland_contract.md#1-mode-model)'s,
+the writers [zp.md § Cross-module flags](zp.md#cross-module-flags)':
 
 - **Transition** (V set): as RESTORE alone — on c64 Y, X, A pulled,
   `rti`; on m65 `jmp stub_back`, the KERNAL's frame pulled — back into

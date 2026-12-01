@@ -179,8 +179,8 @@ The gesture is RUN/STOP+RESTORE: RESTORE alone returns at once, in
 the kernel and in a program alike, so an accidental press costs
 nothing ([main.md § NMI dispatch](modules/main.md#nmi-dispatch)).
 With RUN/STOP held, the NMI handler dispatches on `in_userland`
-(`bit in_userland`, so bit 7 decides — the flag is `$80` while user
-code runs, 0 in the kernel; bit 6 marks a transition, `$40`):
+(`bit in_userland`: bit 7 userland, bit 6 a transition —
+[userland_contract.md § 1](userland_contract.md#1-mode-model)):
 
 - **userland** — push A/X/Y into the same frame shape a BRK has and
   break into the debugger through the shared capture path
