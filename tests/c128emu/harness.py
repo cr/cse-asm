@@ -56,6 +56,9 @@ BOOT_STEPS = 4_000_000
 BASIC_IRQ = 0x0A04               # bit 0: the KERNAL's IRQ calls BASIC's part (platform.inc)
 STACK_TOP = 0xF6                 # platform.inc's, c128
 CFG_CSE = 0x7E                   # RAM 1 everywhere, I/O in: CSE's configuration
+MSGFLG = 0x9D                    # the KERNAL's message flag: $00 at a RUN-started
+                                 # PRG's SYS, $80 at READY. (c128_premise.json)
+HIROM = 0x30                     # $FF00's high-ROM bits: 00 the KERNAL
 
 
 class ConfigTear(AssertionError):
@@ -184,8 +187,9 @@ class C128Emu(EmuBase):
         KDATA + KCODE and XCODE copied to their places in bank 1; COMMON
         to BASIC's input buffer; $0A04 bit 0 cleared, its byte in the exit
         stub's operand; the ROM's page $FF05-$FFFF mirrored into RAM 1;
-        KBSS and BSS cleared; SP at STACK_TOP, interrupts off, $FF00 =
-        CFG_CSE, PC at _main; tear_check on.  Return the load address."""
+        KBSS and BSS cleared; the KERNAL's messages off, as RUN leaves
+        them; SP at STACK_TOP, interrupts off, $FF00 = CFG_CSE, PC at
+        _main; tear_check on.  Return the load address."""
         load_addr = self.place_prg(prg_path, map_path)
         mem, cpu, s, ram = self._mem, self._cpu, self.sym, self._ram
         for seg, more in (("CODE", "RODATA"), ("KDATA", "KCODE"), ("XCODE", None)):
@@ -196,6 +200,7 @@ class C128Emu(EmuBase):
         ram[run:run + n] = ram[src:src + n]
         ram[s("c_exit_irq") + 1] = ram[BASIC_IRQ]
         ram[BASIC_IRQ] &= 0xFE
+        ram[MSGFLG] = 0x00                  # what RUN leaves (the booted machine is READY.'s)
         mem.load(1, 0xFF05, bytes(self._kernal_byte(a) for a in range(0xFF05, 0x10000)))
         for seg in ("KBSS", "BSS"):
             mem.load(1, s(f"__{seg}_RUN__"), bytes(s(f"__{seg}_SIZE__")))
@@ -247,6 +252,22 @@ class C128Emu(EmuBase):
             raise OverflowError("Keyboard buffer full (10 keys)")
         mem[KEYD + count] = petscii
         mem[NDX] = count + 1
+
+    def _iec_trap_live(self):
+        """The KERNAL ROM is at the PC: $FF00's high-ROM bits 00 (every
+        serial routine is above $E000).  Under $7E the PC is RAM 1's —
+        CSE's code shares the ROM's addresses (_exp_quot_err at 1.E33B)."""
+        return self._mem.cr & HIROM == 0
+
+    def _iec_served(self, routine):
+        """UNLSN ends `lda $dd00 · and #$df · sta $dd00 · rts` ($E557):
+        A and N / Z from the port, N the DATA line (released: set)."""
+        if routine == "unlsn":
+            a = self._mem[0xDD00] & 0xDF
+            cpu = self._cpu
+            self.a = a
+            self.p = (self.p & ~(cpu.NEGATIVE | cpu.ZERO)) | (a & 0x80) \
+                | (cpu.ZERO if a == 0 else 0)
 
     def _kernal_byte(self, addr):
         return self._mem.phys[ROM_AT["kernal"] + addr - 0xC000]

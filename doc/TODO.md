@@ -5282,6 +5282,9 @@ hook.  *Budget:* as the cost line; the Tier X module starts one
 uncompressed, Tier X loads from it) at the cost line — 84 blocks —, and
 the `l` guard finding: filed as its own cycle after C5, or not.
 
+**Go: the operator, 2026-12-02 — "Go, file the bug"** (as written; the
+`l` guard finding filed in § Pre-release › Bugs — both platforms).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -5724,6 +5727,23 @@ CDD Log, *v1.1 release*).
   or make it an `.assert`.
 
 ### Bugs — both platforms
+
+- [ ] **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
+  2026-12-02; filed on the operator's word with C5's Go).  The write
+  guards name `m`, `.`, `f`, `T`, the assembler and breakpoints
+  ([memory_design.md § The write guard (m65)](memory_design.md#the-write-guard-m65),
+  [§ (c128)](memory_design.md#the-write-guard-c128); on c64 `f` / `T`
+  into CSE's memory); `cmd_load` → `disk_load_prg` → the KERNAL's
+  `LOAD` checks nothing (read in the code).  A PRG `l` over CSE stops
+  it: c64 the image from `$8E00` (and `clip_base` up), m65 CSE's page
+  `0.1F00–0.1FFF`, c128 common RAM's routines `0.0204–0.0264`
+  (`SETBNK`'s bank 0 is `$3F`, common RAM's bottom shared).  The
+  guard's rule — refuse a write that invariably breaks CSE — says
+  refuse.  The check needs the load's end before the load: a given
+  address plus the file's size, which only the directory's block count
+  or the header read gives (a block count over-estimates by up to 253
+  bytes).  Own CDD cycle after C5, all three platforms (tests on
+  C64Emu, M65Emu and C128Emu with the virtual drive).
 
 - [x] **Behavioural — a name defined twice in a source is no error**
   — **fixed 2026-11-30**: `sym_define` reports a name already defined

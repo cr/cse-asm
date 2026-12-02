@@ -9,7 +9,12 @@ harness really runs the ROMs — the booted machine equals x128's at
 READY. (c128_boot.json: the screen, the vectors, the MMU, the editor's cells, the common-RAM routines, the
 VDC's RAM); a three-line BASIC program typed through the key buffer
 runs; a jiffy tick runs the KERNAL's frame work and is acknowledged;
-RESTORE reaches the KERNAL's NMI handler; set_cursor() is PLOT.
+RESTORE reaches the KERNAL's NMI handler; set_cursor() is PLOT.  The
+virtual drive (C5): a bus trap is taken only where the CPU sees the
+KERNAL ROM at its PC — CSE's code in RAM 1 shares the ROM's addresses
+(`_exp_quot_err` at 1.E33B, TALK's routine) —, and a served UNLSN leaves
+the flags the ROM's routine leaves (its last load is $DD00: N the DATA
+line, released).
 """
 
 import pytest
@@ -69,3 +74,49 @@ def test_set_cursor_is_plot():
     emu = booted()
     emu.set_cursor(5, 12)
     assert (emu.memory.read_bank(0, 0xEB), emu.memory.read_bank(0, 0xEC)) == (5, 12)
+
+
+# ── the virtual drive's traps (C5) ────────────────────────────────
+
+TALK, UNLSN, LISTEN, UNTLK = 0xFFB4, 0xFFAE, 0xFFB1, 0xFFAB
+
+
+def _configured(cr):
+    emu = booted()
+    emu.disable_jiffy_clock()
+    emu.memory.cr = cr
+    emu.memory._rebuild()
+    return emu
+
+
+def test_a_trap_is_not_taken_where_ram_1_shows_at_its_pc():
+    """Code in RAM 1 at TALK's routine, run under $7E with A = 8 and a
+    drive on 8: the code runs (A = $55), the drive is not addressed."""
+    emu = _configured(0x7E)
+    drive = emu.attach_drive(8)
+    talk = emu._bus._routine(emu, TALK)
+    emu.memory.load(1, talk, bytes([0xA9, 0x55, 0x60]))      # lda #$55 · rts
+    emu.jsr(talk, a=8)
+    assert emu.a == 0x55
+    assert emu._bus._talker is None and drive is emu.drive(8)
+
+
+def test_a_trap_is_taken_where_the_kernal_shows():
+    emu = _configured(0x00)
+    drive = emu.attach_drive(8)
+    emu.jsr(TALK, a=8)
+    assert emu._bus._talker is drive
+    emu.jsr(UNTLK)
+
+
+def test_a_served_unlsn_leaves_the_roms_flags():
+    """N = $DD00 bit 7 (the DATA line, released: set), as the ROM's
+    `lda $dd00 · and #$df · sta $dd00 · rts` leaves it."""
+    emu = _configured(0x00)
+    emu.attach_drive(8)
+    emu.jsr(LISTEN, a=8)
+    emu.p &= ~emu.cpu.NEGATIVE
+    emu.jsr(UNLSN)
+    line = emu.memory[0xDD00] & 0xDF
+    assert emu.p & emu.cpu.NEGATIVE == line & 0x80 == 0x80
+    assert bool(emu.p & emu.cpu.ZERO) == (line == 0)

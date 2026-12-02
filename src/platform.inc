@@ -26,6 +26,7 @@ PLATFORM_KERNAL_BANKED  = 1     ; the KERNAL lies under CSE's code ($01)
 PLATFORM_ZP_SWAP        = 1     ; the user's zero page swapped byte by byte
 PLATFORM_KERNAL_CURSOR  = 1     ; the terminal's state is the KERNAL's
 PLATFORM_KEY_CELLS      = 1     ; key count, STOP cell, STOP's matrix bit read directly
+PLATFORM_ST_CELL        = 1     ; the KERNAL's ST a cell CSE clears and reads ($90)
 PLATFORM_BORDER         = 1     ; code run under the program's configuration in BORDER
 PLATFORM_IRQ_LIVE       = 1     ; the program's IRQ vector live across a resume
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under the I/O by the CPU
@@ -58,6 +59,7 @@ PLATFORM_80X50          = 1     ; the 80 x 50 screen
 .ifdef PLATFORM_C128
 PLATFORM_ZP_SWAP        = 1     ; until C3: the user's zero page swapped
 PLATFORM_KEY_CELLS      = 1     ; the KERNAL's key count and STOP cell
+PLATFORM_ST_CELL        = 1     ; the KERNAL's ST a cell CSE clears and reads ($90, C5)
 PLATFORM_GEOMETRY       = 1     ; the screen's geometry is run-time state
 PLATFORM_KERNAL_TEXT    = 1     ; clear, scroll, erase through the editor
 PLATFORM_KERNAL_CHARSET = 1     ; the character set and its lock through BSOUT

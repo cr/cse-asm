@@ -441,7 +441,9 @@ bundle:
 
 # -----------------------------------------------------------------------
 # disk — single-CPU D64 (for quick iteration with make CPU=... disk);
-#        m65: the release's D81
+#        m65: the release's D81; c128: the release PRG, uncompressed, as
+#        "cse" on build/release/c128/cse.d64 (build_system.md § The c128
+#        builds: exomizer's C128 SFX would not leave the run premise)
 # -----------------------------------------------------------------------
 # Uses the release profile.
 D64 = $(ROOT)build/release/$(_$(CPU)_SUBDIR)/cse.d64
@@ -449,6 +451,13 @@ D64 = $(ROOT)build/release/$(_$(CPU)_SUBDIR)/cse.d64
 .PHONY: disk
 ifeq ($(PLATFORM),m65)
 disk: release
+else ifeq ($(PLATFORM),c128)
+C128_D64 = $(ROOT)build/release/c128/cse.d64
+disk:
+	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
+	@rm -f $(C128_D64)
+	$(C1541) -format "cse $(VERSION),01" d64 $(C128_D64) \
+	  -write $(ROOT)build/release/c128/cse-c128.prg cse
 else
 disk:
 	@$(MAKE) --no-print-directory _one CPU=$(CPU) _PROFILE=release _LABEL="$(CPU) $(PRG_NAME)"
@@ -622,7 +631,7 @@ help:
 	@printf "%-15s %s\n" ""             "  build/release/{6510,6502}/cse*.prg"
 	@printf "%-15s %s\n" "debug"        "Build the two C64 builds with -g (full symbols; PLATFORM=m65: m65)"
 	@printf "%-15s %s\n" ""             "  build/debug/{6510,6502}/cse*.prg"
-	@printf "%-15s %s\n" "disk"         "Create D64 with compressed PRG (CPU=6510|6502); PLATFORM=m65: the D81"
+	@printf "%-15s %s\n" "disk"         "Create D64 with compressed PRG (CPU=6510|6502); PLATFORM=m65: the D81; c128: its D64"
 	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (CPU=, ROMSET=cbm|mega); PLATFORM=m65: xmega65"
 	@printf "%-15s %s\n" "tables"       "Regenerate the generated tables in src/ (the three generators)"
 	@printf "%-15s %s\n" "test"         "Run all pytest tests (builds both debug + release)"

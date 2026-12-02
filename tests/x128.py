@@ -64,7 +64,7 @@ CP_SET, CP_DELETE = 0x12, 0x13
 REGS_GET, REGS_SET = 0x31, 0x32
 ADVANCE, KEYBOARD_FEED = 0x71, 0x72
 BANKS, REG_NAMES, DISPLAY_GET, VICE_INFO = 0x82, 0x83, 0x84, 0x85
-EXIT, RESET, AUTOSTART = 0xAA, 0xCC, 0xDD
+EXIT, QUIT, RESET, AUTOSTART = 0xAA, 0xBB, 0xCC, 0xDD
 DUMP, UNDUMP = 0x41, 0x42
 EV_CHECKPOINT, EV_STOPPED, EV_RESUMED, EV_JAM = 0x11, 0x62, 0x63, 0x61
 EVENT_ID = 0xFFFFFFFF
@@ -341,6 +341,16 @@ class X128:
         self.events.clear()
         self.call(ADVANCE, struct.pack("<BH", 0, count))
         self.wait_event({EV_STOPPED})
+
+    def quit(self, timeout=10):
+        """End x128 cleanly (the monitor's quit): its disk images are
+        detached, so a true drive's tracks are written back to the D64 —
+        a terminate leaves what the drive has not yet written."""
+        try:
+            self.call(QUIT)
+        except (OSError, ConnectionError, MonitorError):
+            pass                              # x128 may close the socket first
+        self.proc.wait(timeout)
 
     def reset(self, hard=True):
         self.call(RESET, bytes([1 if hard else 0]))

@@ -192,20 +192,21 @@ _close2:
         ; Probe the drive first: OPEN with an empty name sends nothing,
         ; and CHKIN on a missing device hangs in the KERNAL's talk
         ; turnaround (TKSA waits for a talker to pull CLK).
+        ; ST is read, never the flags UNLSN leaves: the c128's ends with
+        ; lda $DD00, N the DATA line, set with a drive or without.
         ; m65: no KERNAL cell is written: LISTEN starts a new operation
         ; and READSS reports it.
         lda #0
         sta fl_buf              ; empty status if no drive answers
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ST_CELL
         sta ST
 .endif
         lda cur_device
         KCALL LISTEN
         KCALL UNLSN
-.ifdef PLATFORM_C64
+.ifdef PLATFORM_ST_CELL
         lda ST
-.endif
-.ifdef PLATFORM_M65
+.else
         KCALL READST
 .endif
         bmi @done               ; device not present

@@ -398,6 +398,15 @@ class EmuBase:
         """A drive took the bus: what the KERNAL's own LISTEN / TALK
         would note of a 1541 (default: nothing)."""
 
+    def _iec_trap_live(self):
+        """Is the KERNAL's serial routine what the CPU sees at PC
+        (default: yes — nothing else lives at its address)?"""
+        return True
+
+    def _iec_served(self, routine):
+        """The registers a served `routine` (IECBus's name) leaves
+        beyond carry clear (default: the caller's)."""
+
     def attach_drive(self, device=8, drive=None):
         """Put a drive (a fresh `Drive1541` unless one is given) on
         the serial bus as `device` (8-11); return it.  The first

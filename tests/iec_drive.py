@@ -370,7 +370,12 @@ class IECBus:
     The emulator supplies `_kernal_byte(addr)` (the KERNAL as the jump
     table sees it), `_rts()` (a return through its stack) and
     `_iec_slow_device()` (what its KERNAL's own LISTEN / TALK would
-    note of a 1541 on the bus — nothing on the C64)."""
+    note of a 1541 on the bus — nothing on the C64), `_iec_trap_live()`
+    (whether the KERNAL's routine is what the CPU sees at PC — always on
+    the C64 and the MEGA65; on the C128 RAM 1 shares the ROM's
+    addresses) and `_iec_served(routine)` (the registers a served
+    routine leaves beyond carry clear — nothing on the C64 and the
+    MEGA65, whose callers read `ST` / `READSS`)."""
 
     _JUMP_TABLE = {"talk": 0xFFB4, "listen": 0xFFB1, "second": 0xFF93,
                    "tksa": 0xFF96, "ciout": 0xFFA8, "acptr": 0xFFA5,
@@ -387,7 +392,7 @@ class IECBus:
         for routine, entry in self._JUMP_TABLE.items():
             addr = self._routine(emu, entry)
             handler = getattr(self, "_" + routine)
-            emu.add_trap(addr, lambda e, h=handler: self._serve(h))
+            emu.add_trap(addr, lambda e, h=handler, r=routine: self._serve(h, r))
             self._addrs.append(addr)
 
     @staticmethod
@@ -407,13 +412,16 @@ class IECBus:
         for addr in self._addrs:
             self.emu.remove_trap(addr)
 
-    def _serve(self, handler):
-        """Run `handler`; if it served the call (a drive is addressed),
-        return from the routine as it would (carry clear, X/Y kept);
-        else leave PC, so the KERNAL's own routine runs."""
-        if handler(self.emu):
-            self.emu.carry = False
-            self.emu._rts()
+    def _serve(self, handler, routine):
+        """Where the KERNAL's routine is at PC, run `handler`; if it
+        served the call (a drive is addressed), return from the routine
+        as it would (carry clear, X/Y kept, what `_iec_served` adds);
+        else leave PC, so the code there runs."""
+        emu = self.emu
+        if emu._iec_trap_live() and handler(emu):
+            emu.carry = False
+            emu._iec_served(routine)
+            emu._rts()
 
     def _st(self, bits):
         self.emu.memory[ST] = self.emu.memory[ST] | bits

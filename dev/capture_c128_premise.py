@@ -12,7 +12,8 @@ BASIC 7 line `10 SYS7181` at $1C01, at $1C0D a JMP to itself — with
 BASIC's end of text ($1210) after it, and `RUN` is typed through the
 keyboard buffer.  Parked at $1C0D: the registers, the stack above SP
 (the SYS return path), $FF00, $D501-$D50B, $D030, the CPU port, the
-vectors $0314-$0333, $0A04, the editor's 40 / 80 flag and window, and
+vectors $0314-$0333, $0A04, the editor's 40 / 80 flag and window, the
+KERNAL's message flag $9D and fast-serial flag $0A1C (C5), and
 the cells of pages 2-3 that still hold x128's power-on pattern ($00
 where the address is 6, 7, 0 or 1 mod 8, else $FF): unwritten since
 power-on, through the boot, RUN and the SYS.  The probe writes nothing
@@ -72,7 +73,8 @@ def facts(read, io, cpu, regs, unwritten):
         ff00=cpu(0xFF00, 1).hex(), mmu=io(0xD501, 11).hex(), d030=io(0xD030, 1).hex(),
         port=cpu(0x0000, 2).hex(), vectors=read(0x0314, 32).hex(),
         init_status=read(0x0A04, 1).hex(), mode=read(0xD7, 1).hex(),
-        window=read(0xE4, 4).hex(),
+        window=read(0xE4, 4).hex(), msgflg=read(0x9D, 1).hex(),
+        fast_serial=read(0x0A1C, 1).hex(),
         unwritten=ranges(unwritten(page)))
 
 

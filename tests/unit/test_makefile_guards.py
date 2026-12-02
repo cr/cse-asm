@@ -203,3 +203,17 @@ def test_c64_builds_are_the_6502_and_the_6510():
     prgs = set(re.findall(r"build/\w+/(\w+)/cse[\w-]*\.prg", r.stdout))
     assert prgs == {"6510", "6502"}
     assert "CMOS_SUPPORT" not in r.stdout and "cse-cmos" not in r.stdout
+
+
+# ── PLATFORM=c128: the disk image (C5) ─────────────────────────────
+
+def test_c128_disk_writes_its_d64_from_the_c128_release_prg():
+    """build_system.md § The c128 builds: `make disk PLATFORM=c128`
+    writes build/release/c128/cse.d64 with the release PRG, uncompressed,
+    as `cse` — never the c64's D64 or an exomized PRG."""
+    r = _make_n("disk", "PLATFORM=c128")
+    assert r.returncode == 0, r.stderr
+    write = [ln for ln in r.stdout.splitlines() if "-format" in ln or "-write" in ln]
+    assert any("build/release/c128/cse.d64" in ln for ln in write), r.stdout
+    assert re.search(r"-write \S*build/release/c128/cse-c128\.prg cse\b", r.stdout)
+    assert "6510/cse.d64" not in r.stdout and "-exo" not in r.stdout
