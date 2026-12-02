@@ -611,7 +611,7 @@ c_resume:
 ; c64 FAR_LDA's `lda (rp_ptr2),y`, m65 a call of its local @ld (one
 ; FAR_LDA body for the routine's sites).
 .macro LDP
-  .ifdef PLATFORM_FAR
+  .ifdef PLATFORM_WIDE
         jsr @ld
   .else
         FAR_LDA rp_ptr2
@@ -991,7 +991,7 @@ peek_user:
         lda BP_ABS(userland_zp_buf),y
         rts
 @live:
-.ifdef PLATFORM_FAR
+.ifdef PLATFORM_WIDE
         lda rp_ptr              ; a copy: the step goes on from rp_ptr
         sta lens_ptr
         lda rp_ptr+1
@@ -1014,6 +1014,7 @@ peek_far:
         ldy rp_tmp
         rts
 .else
+        FAR_USER rp_ptr         ; c128: the program's configuration
         FAR_LDA rp_ptr
         rts
 .endif

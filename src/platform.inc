@@ -66,6 +66,7 @@ PLATFORM_IRQ_LIVE       = 1     ; the program's IRQ vector live across a resume
 PLATFORM_TAB_KEY        = 1     ; the keyboard has a TAB key
 PLATFORM_CELL_DRIVER    = 1     ; a screen cell through the display's routine
 PLATFORM_XCODE          = 1     ; the KERNAL-free hot code in a segment of its own
+PLATFORM_FAR            = 1     ; USER pointers carry a configuration (C3b)
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
@@ -408,8 +409,8 @@ BP_PAGE         = $00
 DDR_SEED        = $2F               ; the port as RUN leaves it (c128_premise.json)
 PORT_SEED       = $73
 ZP_FILL_END     = $80
-ZP_SAVE_LEN     = $84               ; the user ZP swapped at every transition,
-                                    ;   $00–$83: CSE's four cells above $7F too
+ZP_SAVE_LEN     = $90               ; the user ZP swapped at every transition,
+                                    ;   $00–$8F: all below the KERNAL's $90
 
 ; ── Vectors ──────────────────────────────────────────────────────────
 IBRK_VEC        = $0316
@@ -943,9 +944,13 @@ IU_TRANSIT      = $40
 
 .ifndef PLATFORM_FAR
 FAR_SIZE        = 2
-.else
+.endif
+.ifdef PLATFORM_M65
 FAR_SIZE        = 4                 ; offset lo, hi, bank, megabyte 0
 .endif
+.ifdef PLATFORM_C128
+FAR_SIZE        = 3                 ; a USER pointer: lo, hi, its $FF00 (FAR_PTR:
+.endif                              ;   2 for every other pointer)
 
 ; ── Far pointers' homes (platform_layer.md § Far memory, Homes) ─────
 ; What each far pointer may point at: USER (the program's memory, by a
@@ -988,17 +993,41 @@ FAR_SIZE        = 4                 ; offset lo, hi, bank, megabyte 0
 .endmacro
         FARH_save_ptr = 1                               ; = read_ptr
 
-; Reserve a far pointer (zp.s).
+; Reserve a far pointer (zp.s).  c128: the configuration byte only for
+; a pointer whose homes include USER.
 .macro FAR_PTR name
         _FAR_ROW name
+  .ifdef PLATFORM_C128
+    .ifdef .ident(.concat("FARU_", .string(name)))
+name:   .res 3
+    .else
+name:   .res 2
+    .endif
+  .endif
+  .ifdef PLATFORM_C64
 name:   .res FAR_SIZE
+  .endif
+  .ifdef PLATFORM_M65
+name:   .res FAR_SIZE
+  .endif
 .endmacro
 
 ; Set the pointer's bank wherever the pointer is set.  c64: empty.
-; m65: clobbers A (no site needs it kept).
+; m65: clobbers A (no site needs it kept).  c128: a USER pointer's
+; configuration — bank 0's RAM ($3F), or CSE's own ($7E) for BANK_CSE.
 .macro FAR_BANK name, bank
         _FAR_ROW name
-  .ifdef PLATFORM_FAR
+  .ifdef PLATFORM_C128
+    .ifdef .ident(.concat("FARU_", .string(name)))
+      .if .xmatch({bank}, BANK_CSE)
+        lda #CFG_CSE
+      .else
+        lda #CFG_RAM0
+      .endif
+        sta name+2
+    .endif
+  .endif
+  .ifdef PLATFORM_M65
         lda #bank
         sta name+2
     .ifdef .ident(.concat("FARU_", .string(name)))  ; the megabyte: written only
@@ -1015,7 +1044,7 @@ name:   .res FAR_SIZE
 ; m65: clobbers A (no site needs it kept).
 .macro FAR_BANK_SCREEN name
         _FAR_ROW name
-  .ifdef PLATFORM_FAR
+  .ifdef PLATFORM_M65
         lda scr_bank
         sta name+2
     .ifdef .ident(.concat("FARU_", .string(name)))  ; (as FAR_BANK)
@@ -1028,15 +1057,31 @@ name:   .res FAR_SIZE
 ; The pointer's offset is a user address: set its bank (and megabyte)
 ; to where the user map shows it — platform_layer.md § Far memory.
 ; Once per set: the I/O row rewrites the offset's high byte.
-; c64: empty.  m65: clobbers X, N/Z.
+; c64: empty.  m65: clobbers X, N/Z.  c128: the program's $FF00
+; (reg_cfg, debugger.s) as the pointer's configuration; clobbers A.
 .macro FAR_USER name
-  .ifdef PLATFORM_FAR
+  .ifdef PLATFORM_M65
     .ifndef far_user
         .import far_user
     .endif
         ldx #name
         jsr far_user
   .endif
+  .ifdef PLATFORM_C128
+    .ifndef reg_cfg
+        .import reg_cfg
+    .endif
+        lda reg_cfg
+        sta name+2
+  .endif
+.endmacro
+
+; c128: the far entry `op`<name> (cse_io.s), imported unless defined here.
+.macro _FAR_ENTRY op, name
+  .ifndef .ident(.concat(op, .string(name)))
+        .import .ident(.concat(op, .string(name)))
+  .endif
+        jsr .ident(.concat(op, .string(name)))
 .endmacro
 
 ; m65: Z <- Y for the flat [zp],Z access; A kept.
@@ -1045,34 +1090,60 @@ name:   .res FAR_SIZE
         M45_PLZ
 .endmacro
 
-; A ← the byte at the pointer + Y.  m65: clobbers Z.
+; A ← the byte at the pointer + Y.  m65: clobbers Z.  c128: a USER
+; pointer through its far entry (A X Y kept), any other as on c64.
 .macro FAR_LDA name
   .ifndef PLATFORM_FAR
         lda (name),y
-  .else
+  .endif
+  .ifdef PLATFORM_M65
         _FAR_Z
         M45_FAR_LDA name
   .endif
+  .ifdef PLATFORM_C128
+    .ifdef .ident(.concat("FARU_", .string(name)))
+        _FAR_ENTRY "far_lda_", name
+    .else
+        lda (name),y
+    .endif
+  .endif
 .endmacro
 
-; A → the byte at the pointer + Y.  m65: clobbers Z, N/Z.
+; A → the byte at the pointer + Y.  m65: clobbers Z, N/Z.  c128: as
+; FAR_LDA (N/Z clobbered through a USER pointer).
 .macro FAR_STA name
   .ifndef PLATFORM_FAR
         sta (name),y
-  .else
+  .endif
+  .ifdef PLATFORM_M65
         _FAR_Z
         M45_FAR_STA name
+  .endif
+  .ifdef PLATFORM_C128
+    .ifdef .ident(.concat("FARU_", .string(name)))
+        _FAR_ENTRY "far_sta_", name
+    .else
+        sta (name),y
+    .endif
   .endif
 .endmacro
 
 ; A compared with the byte at the pointer + Y (the flags of `cmp`).
-; m65: clobbers Z.
+; m65: clobbers Z.  c128: no USER pointer is compared (no entry).
 .macro FAR_CMP name
   .ifndef PLATFORM_FAR
         cmp (name),y
-  .else
+  .endif
+  .ifdef PLATFORM_M65
         _FAR_Z
         M45_FAR_CMP name
+  .endif
+  .ifdef PLATFORM_C128
+    .ifdef .ident(.concat("FARU_", .string(name)))
+        .error "FAR_CMP through a USER pointer: c128 has no far compare"
+    .else
+        cmp (name),y
+    .endif
   .endif
 .endmacro
 

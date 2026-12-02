@@ -84,6 +84,22 @@ def idle(emu, max_steps=4_000_000):
             return
 
 
+def type_line(emu, text, max_steps=4_000_000):
+    """Type `text` (CSE's letters as ASCII capitals: PETSCII $41-$5A is
+    lower case on CSE's screen; a shifted letter as its PETSCII byte) and RETURN, eight keys at a time — the
+    KERNAL's buffer holds ten —, then run to the next key wait."""
+    keys = text.encode("latin-1") + b"\r"           # "\xd4": SHIFT+T
+    for k in range(0, len(keys), 8):
+        emu.inject_keys(keys[k:k + 8])
+        while emu.memory[NDX]:
+            emu.run_steps(2000)
+    idle(emu, max_steps)
+
+
+def screen(emu):
+    return [emu.screen_text(r) for r in range(25)]
+
+
 _PROMPT = {}
 
 

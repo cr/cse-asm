@@ -107,6 +107,9 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
         lda bp_table+3,x
         sta rp_ptr+3
   .endif
+  .ifdef PLATFORM_C128
+        FAR_USER rp_ptr         ; the program's configuration (A clobbered)
+  .endif
 .endmacro
 ; A := the slot's address bytes ORed (0: an empty slot).  m65: the bank
 ; too (0.0000 is no target).
@@ -144,7 +147,7 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
 ; Clobbers: A, X, Y, rp_ptr.
 ;
 dbg_bp_set:
-.ifdef PLATFORM_FAR
+.ifdef PLATFORM_WIDE
         jsr bp_to_flat          ; rp_ptr := the CPU address, translated
 ; dbg_bp_set_flat — the same with the flat address already in rp_ptr.
 dbg_bp_set_flat:
@@ -249,7 +252,7 @@ bp_init:
 ; Clobbers: A, X, Y, rp_ptr.
 ;
 dbg_bp_find:
-.ifdef PLATFORM_FAR
+.ifdef PLATFORM_WIDE
         jsr bp_to_flat          ; rp_ptr := the CPU address, translated
 ; dbg_bp_find_flat — the same with the flat address already in rp_ptr.
 dbg_bp_find_flat:

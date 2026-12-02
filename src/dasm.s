@@ -103,6 +103,9 @@ SEG_XCODE
         pha
         FAR_USER _dasm_ptr
 .endif
+.ifdef PLATFORM_C128
+        FAR_USER _dasm_ptr      ; the program's configuration
+.endif
         ; Snapshot the bytes from the user address while the caller's
         ; bank state is still in force.
         ldy #INSN_MAX - 1

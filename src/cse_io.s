@@ -90,58 +90,99 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
 .segment "CODE"
 
 .ifdef PLATFORM_C128
-; ── the cells' routines (c128; platform_layer.md § Display) ─────────
-; A VIC cell is bank 0's RAM, which CSE's $7E does not show: scr_sta /
-; scr_lda run in common RAM (memory_design.md § Common RAM (c128)) with
-; $3F (RAM 0) around the access, $7E back; the pointer is the
-; (zp),y operand the entry scr_<op>_<ptr> writes (SCR_STA / SCR_LDA,
-; platform.inc).  Both keep A X Y (scr_lda: A the cell, N/Z from it).
+; ── the far routines (c128; platform_layer.md § Far memory, § Display) ──
+; Bank 0's RAM and the program's view are not CSE's $7E: far_sta /
+; far_lda run in common RAM (memory_design.md § Common RAM (c128)) with
+; the access's configuration in $FF00 around the one access, $7E back.
+; An entry per pointer writes the pointer and the configuration into
+; their operands: scr_<op>_<ptr> a screen cell ($3F), far_<op>_<ptr> a
+; USER pointer (its own third byte).  All keep A X Y (lda: A the byte,
+; N/Z from it).  SCR_STA / SCR_LDA, FAR_STA / FAR_LDA (platform.inc).
         .export scr_sta__io_scr, scr_sta_ed_scr, scr_sta_ed_tmp
         .export scr_lda__io_scr, scr_lda_ed_tmp, scr_lda_rp_ptr, scr_lda_save_ptr
-        .importzp ed_scr, ed_tmp, rp_ptr, read_ptr
+        .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc, far_sta_asm_out
+        .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
+        .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, asm_out, _dasm_ptr
 save_ptr = read_ptr             ; editor.s's name for it
 
+.segment "BSS"
+f_xs:   .res 1                  ; the entries' X while they index the pointer
+
 .segment "COMMON"
-scr_sta:
+far_sta:
         pha
-        lda #CFG_RAM0
+fs_cfg: lda #CFG_RAM0           ; the configuration: its entry's
         sta MMU_CR
         pla
-ss_op:  sta ($00),y             ; the pointer: its entry's
-scr_back:
-        pha
+fs_op:  sta ($00),y             ; the pointer: its entry's
+f_back: pha
         lda #CFG_CSE
         sta MMU_CR
         pla                     ; N/Z from A
         rts
-scr_lda:
-        lda #CFG_RAM0
+far_lda:
+fl_cfg: lda #CFG_RAM0
         sta MMU_CR
-sl_op:  lda ($00),y
-        jmp scr_back
+fl_op:  lda ($00),y
+        jmp f_back
 
 .segment "CODE"
-.macro SCR_STA_ENTRY ptr
-.ident(.concat("scr_sta_", .string(ptr))):
+; The entries' shared tails: A the pointer (a store's byte on the stack).
+cell_sta:
+        sta fs_op + 1
+        lda #CFG_RAM0           ; a VIC cell: bank 0's RAM
+        sta fs_cfg + 1
+        pla
+        jmp far_sta
+cell_lda:
+        sta fl_op + 1
+        lda #CFG_RAM0
+        sta fl_cfg + 1
+        jmp far_lda
+user_sta:
+        sta fs_op + 1
+        stx f_xs
+        tax
+        lda 2,x                 ; the pointer's configuration
+        sta fs_cfg + 1
+        ldx f_xs
+        pla
+        jmp far_sta
+user_lda:
+        sta fl_op + 1
+        stx f_xs
+        tax
+        lda 2,x
+        sta fl_cfg + 1
+        ldx f_xs
+        jmp far_lda
+
+.macro STA_ENTRY kind, ptr, tail
+.ident(.concat(kind, .string(ptr))):
         pha
         lda #ptr
-        sta ss_op + 1
-        pla
-        jmp scr_sta
+        jmp tail
 .endmacro
-.macro SCR_LDA_ENTRY ptr
-.ident(.concat("scr_lda_", .string(ptr))):
+.macro LDA_ENTRY kind, ptr, tail
+.ident(.concat(kind, .string(ptr))):
         lda #ptr
-        sta sl_op + 1
-        jmp scr_lda
+        jmp tail
 .endmacro
-        SCR_STA_ENTRY _io_scr
-        SCR_STA_ENTRY ed_scr
-        SCR_STA_ENTRY ed_tmp
-        SCR_LDA_ENTRY _io_scr
-        SCR_LDA_ENTRY ed_tmp
-        SCR_LDA_ENTRY rp_ptr
-        SCR_LDA_ENTRY save_ptr
+        STA_ENTRY "scr_sta_", _io_scr, cell_sta
+        STA_ENTRY "scr_sta_", ed_scr, cell_sta
+        STA_ENTRY "scr_sta_", ed_tmp, cell_sta
+        LDA_ENTRY "scr_lda_", _io_scr, cell_lda
+        LDA_ENTRY "scr_lda_", ed_tmp, cell_lda
+        LDA_ENTRY "scr_lda_", rp_ptr, cell_lda
+        LDA_ENTRY "scr_lda_", save_ptr, cell_lda
+        STA_ENTRY "far_sta_", rp_ptr, user_sta
+        STA_ENTRY "far_sta_", rp_ptr2, user_sta
+        STA_ENTRY "far_sta_", asm_pc, user_sta
+        STA_ENTRY "far_sta_", asm_out, user_sta
+        LDA_ENTRY "far_lda_", rp_ptr, user_lda
+        LDA_ENTRY "far_lda_", rp_ptr2, user_lda
+        LDA_ENTRY "far_lda_", _dasm_ptr, user_lda
+        LDA_ENTRY "far_lda_", _io_tmp, user_lda
 .endif
 
 

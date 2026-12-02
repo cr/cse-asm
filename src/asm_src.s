@@ -138,6 +138,14 @@ _emit_byte:
         bcc @ok
         bcs @oor
 .endif
+.ifdef PLATFORM_C128
+        ldy asm_pc+1            ; the program region, WORKSTART..$FEFF
+        cpy #>WORKSTART         ;   (bank 0's RAM: asm_pc's configuration)
+        bcc @oor
+        iny
+        bne @ok                 ; not $FF
+        beq @oor
+.endif
 .ifdef PLATFORM_C64
         ldy asm_pc+1
         cpy #>WORKSTART
@@ -1279,6 +1287,9 @@ asm_set_cpu:
         sta asm_pc
         lda _def_org+1
         sta asm_pc+1
+.ifdef PLATFORM_C128                    ; (m65: the bank's own stores below)
+        FAR_BANK asm_pc, BANK_USER      ; bank 0's RAM, the whole run
+.endif
 .ifdef PLATFORM_WIDE
         lda asm_def_bank        ; the default segment: the default
         sta asm_pc+2            ; origin's bank (a flat current address)

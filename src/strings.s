@@ -99,6 +99,12 @@ str_map_warn:   .byte "map", 0
         .export str_map_warn
 str_map_warn:   .byte "map", 0
 .endif
+.ifdef PLATFORM_C128
+; i's c128 rows (repl.s info_map): bank 1's free RAM, CSE's part of it
+        .export str_tag_ext, str_code
+str_tag_ext:    .byte "ext", 0
+str_code:       .byte "code", 0
+.endif
 .ifndef CPU_45GS02
 str_flag_ch:        .byte "nv-bdizc"
 .else

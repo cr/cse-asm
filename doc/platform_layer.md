@@ -113,7 +113,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor | — | *(ruling 7)* | ✓ |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
 | `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |
-| `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3) *(C3b)* |
+| `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3: the `USER` pointers) |
 | `PLATFORM_SRC_FAR` | the source text in another bank than CSE's data | — | ✓ | — |
 | `PLATFORM_APART` | CSE and the source live outside the program's RAM: a fixed `workend`, `cse_start` at the program region's top | — | ✓ | ✓ |
 | `PLATFORM_BANKS` | the user names banks: `b.aaaa` in `i`'s rows, `SETBNK` before a load or save | — | ✓ | ✓ |
@@ -646,9 +646,11 @@ natively or through the cells' routines).  The configuration byte:
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
 **Access.**  `FAR_LDA name` / `FAR_STA name` on a `USER` pointer call
-an entry of cse_io.s, `far_lda_<name>` / `far_sta_<name>`, which
-writes the pointer's address and its configuration byte into the
-operands of `far_lda` / `far_sta` in common RAM and jumps there: `$FF00`
+an entry of cse_io.s, `far_lda_<name>` / `far_sta_<name>` (5 / 6 B:
+the pointer's address into A, then a shared tail), which writes the
+pointer's address and its configuration byte (read through the address
+as `2,x`) into the operands of `far_lda` / `far_sta` in common RAM and
+jumps there: `$FF00`
 ← the configuration around the one access, `$7E` back; A, X and Y
 kept, N/Z from A (~50 cycles a byte).  These are C2's cell routines,
 general now (ruling 5: CSE's own — `INDFET` returns to the caller's
@@ -657,7 +659,10 @@ value): a screen cell's entry writes `$3F` as its configuration.  The
 X-keeping entry is required — the breakpoint loops, `_emit_byte` and
 `_asm_emit` and the step engine hold X across their accesses.
 
-The user's zero page `$00–$8F` is the swap's image in every space
+Since C3b the sites that are the MEGA65's lens and flat breakpoints
+(`bp_to_flat`, `LDP`'s `@ld`, `peek_user`'s lens) test
+`PLATFORM_WIDE`, and the far macros have a body per machine.  The
+user's zero page `$00–$8F` is the swap's image in every space
 (`zp_peek`, `zp_poke`, `peek_user`: [§ Base page](#base-page)); pages
 2–3 are common RAM in either bank.
 
@@ -1108,8 +1113,8 @@ through far pointers with the mode's bank.
 columns** (C2): the VIC's screen at `0.0400` is bank 0's RAM, which
 CSE's `$7E` does not show, so `SCR_LDA ptr` / `SCR_STA ptr` expand to
 `jsr scr_lda_<ptr>` / `scr_sta_<ptr>` (`PLATFORM_CELL_DRIVER`): an
-entry per pointer in CSE's image (cse_io.s; 12 / 14 B since C3b)
-writes the pointer and `$3F` (RAM 0) into the operands of `far_lda` /
+entry per pointer in CSE's image (cse_io.s; 5 / 6 B and a shared tail
+since C3b) writes the pointer and `$3F` (RAM 0) into the operands of `far_lda` /
 `far_sta`, the far routines in common RAM (10 + 17 B, one shared tail,
 [§ Far memory](#far-memory)) that put the configuration in `$FF00`
 around the access and `$7E` back; A, X and Y kept, N/Z from A (~50

@@ -269,7 +269,8 @@ six far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
 access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
 So the cells after them sit up to six higher than the C64's and the
 page runs past `$7F` into BASIC's floating-point area, idle while
-BASIC does not run (one `ZEROPAGE` segment, `$02–$8F`; no `$FF` fill,
+BASIC does not run (one `ZEROPAGE` segment, the config's `$02–$8F`,
+`$02–$88` used since C3b; no `$FF` fill,
 whose `__ZP_LAST__` assert is the c64's).  The four cells the C64 does
 not have follow the layout:
 

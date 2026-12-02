@@ -61,11 +61,8 @@ def machine(emu):
 
 
 def run(emu, program, command):
-    """The program into bank 0, and (until C3b's far reads: `c`'s BRK
-    skip reads the opcode through FAR_LDA, CSE's bank 1 today) the
-    same bytes into bank 1; then the command typed."""
+    """The program into bank 0, then the command typed."""
     emu.memory.load(0, ORG, program)
-    emu.memory.load(1, ORG, program)
     emu.inject_keys(command)
 
 

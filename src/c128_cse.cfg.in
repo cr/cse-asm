@@ -12,8 +12,7 @@
 # IOHOLE and XHIGH are bank 1's addresses.
 
 MEMORY {
-    ZP:       file = "",  define = yes, start = $0002,             size = $007E;
-    ZPEXTRA:  file = "",               start = $0080,             size = $0004;   # page 0's four c128 cells
+    ZP:       file = "",  define = yes, start = $0002,             size = $008E;   # $02-$8F: below the KERNAL's $90
     CRAM:     file = "",               start = $0204,             size = $009E;   # BASIC's input buffer, $0204-$02A1
     LOADADDR: file = %O,               start = $1C01 - 2,         size = $0002;
     HEADER:   file = %O,  define = yes, start = $1C01,            size = $000C;
@@ -25,7 +24,6 @@ MEMORY {
 }
 SEGMENTS {
     ZEROPAGE: load = ZP,       type = zp;
-    ZPEXTRA:  load = ZPEXTRA,  type = zp;
     LOADADDR: load = LOADADDR, type = ro;
     EXEHDR:   load = HEADER,   type = ro;
     LOADER:   load = LOADIMG,  type = ro,  define = yes;

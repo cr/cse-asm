@@ -1034,7 +1034,8 @@ only its interrupt page and vectors from there, the rest of
 CODE 7 926, RODATA 1 214, BSS 776 — the floor at **`1.8900`**, above
 the line at `1.8000` (the floor gate's c128 row, `tests/c128/test_c128_size.py`);
 the PRG is 19 919 B.  C3a's bank state and transitions (+202 B) put the
-floor at **`1.8800`**, the PRG at 20 121 B.
+floor at **`1.8800`**, the PRG at 20 121 B; C3b's far memory and the
+monitor's spaces (+590 B) at **`1.8700`**, 20 711 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
@@ -1117,7 +1118,9 @@ never refused and a write is refused only where it would stop CSE:
 
 Which bank a write reaches: a bank address's own; a CPU address the
 RAM under the program's configuration (`reg_cfg` bit 6: bank 1, else
-bank 0 — a write under a ROM reaches that RAM).  A **breakpoint** (`b`,
+bank 0 — a write under a ROM reaches that RAM).  `m` and `.` check a
+run's first and last byte (at most 16 bytes, which cannot straddle the
+routines); `f` and `T` the run's overlap with each row.  A **breakpoint** (`b`,
 a step's BRK) must read back as code where the program runs: it is
 taken from `workstart` to `$BFFF`, the program region bank 0 shows as
 RAM under the run premise's `$0E` (the C64 rule's sibling:

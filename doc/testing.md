@@ -1226,8 +1226,8 @@ ends at `brk_stub`; an NMI at every instruction of the resume (from
 RAM's bottom off ends the session with `;!map`; `Q` gives BASIC its
 function keys back.  The monitor (C3b, `test_c128_monitor.py`): `m`,
 `.`, `d`, `h`, `f` and `T` at a CPU address read and write what the
-program's CPU sees (`m $c000` the KERNAL ROM, `m 0.c000` the RAM
-beneath it, `m 1.2000` bank 1's RAM), the user's zero page from the
+program's CPU sees (`m $c000` the KERNAL ROM, `m 0.$c000` the RAM
+beneath it, `m 1.$2000` bank 1's RAM), the user's zero page from the
 image; the prompt and the rows in the bank space (`1.2000:`) re-execute
 there; `a` writes its code into bank 0; `b`, `j`, `t` and `o` run a
 program from bank 0 and step it there, `c` past a BRK at any address;

@@ -32,6 +32,10 @@ EXEMPT = {
                 "the name with .ident (platform.inc); tests/c128 fails on "
                 "an unused one",
     "scr_sta_": "the same, SCR_STA's",
+    "far_lda_": "the c128 far pointers' entries: FAR_LDA / FAR_STA build "
+                "the name with .ident (platform.inc); tests/c128 fails on "
+                "an unused one",
+    "far_sta_": "the same, FAR_STA's",
     "stub_nmi_target": "a slot of the stub's three-entry target table, "
                        "written through stub_brk_target,x (main.s); the "
                        "tests name the slot",

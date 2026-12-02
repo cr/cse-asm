@@ -1444,15 +1444,19 @@ C64's, and an address may carry a **bank prefix** — a digit `0` or
 | `AAAA` | **CPU address** | what the program's CPU sees at that address under its `$FF00` (`reg_cfg`: the run premise's `$0E` before a run — BASIC out, RAM 0 to `$BFFF`, the KERNAL, I/O), [platform_layer.md § Far memory](../platform_layer.md#far-memory) |
 | `0.AAAA`, `1.AAAA` | **bank address** | that bank's RAM, around the configuration (`$3F` / `$7F`): the RAM beneath the KERNAL at `0.E000`, the source text in bank 1 |
 
-The prefix opens an address argument — `m 1.2000`, `d 0.e000`,
-`h 1.0400 1.7fff 41`, `@ 1.buf+$10` (the rest is a 16-bit expression)
-— or a row (`1.2000:m`, read by its shape before the evaluator); a
-label never begins with a digit, so the two cannot meet.  The current
-address carries its space: the prompt shows it (`2000:` or
-`1.2000:`), every row a command prints carries the same form and
-re-executes in it, `@ 1.2000` enters the bank space, `@ $2000` or a
-break the CPU space.  Commands: `m`, `.` (hex and mnemonic), `d`, `h`,
-`f`, `T` (the source and the destination each in their own space),
+The prefix opens an address argument — `m 1.$2000`, `d 0.$e000`,
+`h 1.$0400 1.$7fff 41`, `@ 1.buf+$10`: the rest is a 16-bit
+expression, its numbers decimal as in every argument (`m 1.2000` is
+`1.$07d0`, as `m 2000` is `$07d0`) — or a row (`1.2000:m`, read by its
+shape before the evaluator: four hex digits, as a CPU row's prefix); a
+label never begins with a digit, so the two cannot meet.  An argument
+without the prefix is a CPU address; a command without an argument
+keeps the current address's space.  The current address carries its
+space: the prompt shows it (`2000:` or `1.2000:`), every row a command
+prints carries the same form and re-executes in it, `@ 1.$2000`
+enters the bank space, `@ $2000` or a break the CPU space.  Commands: `m`, `.` (hex and mnemonic), `d`, `h`,
+`f`, `T` (the start and the destination each in their own space,
+kept with the address in `h` / `f` / `T`'s records),
 `+`, `-` (wrapping within the 64 K of the space).  `j`, `g`, `b`,
 `t`, `o` take CPU addresses only — a program runs in its
 configuration: a bank address there, or `j` / `g` without an argument
@@ -1463,7 +1467,10 @@ In every space the user's zero page `$00–$8F` is the swap's image
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
 nothing written; reads are never refused.  `?` stays 16-bit; the bank
-prefix is not an operator (`? 1.2000` is `;?expr`).
+prefix is not an operator (`? 1.$2000` is `;?expr`).  A write run of
+`f` or `T` is refused whole when any of its bytes falls in a guarded
+row (`dest_ok`: the run's overlap with common RAM's routines, which
+are not page-aligned, and with bank 1 from the source up).
 
 ### `C` — Color (uppercase)
 

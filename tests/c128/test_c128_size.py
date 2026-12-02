@@ -48,11 +48,12 @@ def _imports(map_path, module):
 
 
 def test_every_thunk_and_cell_entry_is_called(c128_prg):
-    """platform_layer.md § KERNAL calls, § Display: a kc_<entry> thunk
-    (5 B) or a cell routine's entry (7-9 B) nothing calls is bytes lost."""
+    """platform_layer.md § KERNAL calls, § Display, § Far memory: a
+    kc_<entry> thunk (5 B) or a cell's or far pointer's entry (5-6 B)
+    nothing calls is bytes lost."""
     _, map_path = c128_prg
     text = map_path.read_text()
-    exports = set(re.findall(r"\b((?:kc_|scr_lda_|scr_sta_)\w+)\s+[0-9A-F]{6}", text))
+    exports = set(re.findall(r"\b((?:kc_|scr_lda_|scr_sta_|far_lda_|far_sta_)\w+)\s+[0-9A-F]{6}", text))
     called = {**_imports(map_path, "kc_thunks.o"), **_imports(map_path, "cse_io.o")}
     unused = sorted(e for e in exports if not called.get(e) and e != "kc_go")
     assert unused == []

@@ -918,7 +918,8 @@ PRG has the same gate on the c128 path (`tests/c128/test_c128_size.py`,
 ruling 1): its budget in blocks and its floor — the packed area's
 start in bank 1, from its release map — never below `1.8000`; their
 first values were its first link's (C2: 78 blocks, the floor
-`1.8900`); since C3a 79 blocks, the floor `1.8800`.  The
+`1.8900`); C3a 79 blocks, the floor `1.8800`; since C3b 81 blocks, the
+floor `1.8700`.  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×

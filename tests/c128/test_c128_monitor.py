@@ -1,0 +1,138 @@
+"""test_c128_monitor.py — the c128 monitor against the program's memory (C3b).
+
+Owner: doc/build_system.md
+
+Contract source: [doc/modules/repl.md § Banks (c128)](../../doc/modules/repl.md#banks-c128),
+[doc/memory_design.md § The write guard (c128)](../../doc/memory_design.md#the-write-guard-c128),
+[doc/testing.md § The c128 PRG on C128Emu](../../doc/testing.md#c128emu--the-c128-harness).
+
+Needs the C128 ROMs.  From the installed debug PRG at the prompt
+(`at_prompt`), ConfigTear on throughout.  K1: a CPU address reads and
+writes what the program's CPU sees (the run premise's `$0E`: RAM 0 to
+`$BFFF`, the KERNAL above), `0.` / `1.` a bank's RAM, the user's zero
+page the swap's image; the bank space carries into the prompt and the
+rows; `a` writes into bank 0; a program in bank 0 breaks, steps and
+continues there; `i` shows both banks.  K2: the write guard (common
+RAM's routines, bank 1 from the source up), a breakpoint outside
+`workstart`–`$BFFF`, a bank address to `j` / `b`.
+
+CSE's letters are typed as ASCII capitals (PETSCII $41-$5A, lower case
+on its screen).
+"""
+
+from conftest import idle, screen, type_line
+
+BANK0 = bytes(range(0x10, 0x20))          # distinct patterns at $2000
+BANK1 = bytes(range(0x40, 0x50))
+
+
+def hexrow(data):
+    return " ".join(f"{b:02x}" for b in data)
+
+
+def mem_row(emu, line, at):
+    """The bytes of the m row at `at` (its printed prefix) the line printed."""
+    type_line(emu, line)
+    rows = [r for r in screen(emu) if r.startswith(at + ":m ")]
+    return rows[-1].split(":m ", 1)[1].split(";")[0].strip()
+
+
+def setup(emu):
+    emu.memory.load(0, 0x2000, BANK0)
+    emu.memory.load(1, 0x2000, BANK1)
+    return emu
+
+
+def test_a_cpu_address_is_the_programs_view(at_prompt):
+    emu = setup(at_prompt)
+    kernal = bytes(emu._kernal_byte(0xC000 + k) for k in range(8))
+    emu.memory.load(0, 0xC000, bytes(range(0xA0, 0xA8)))
+    assert mem_row(emu, "M $2000", "2000") == hexrow(BANK0[:8])
+    assert mem_row(emu, "M $C000", "c000") == hexrow(kernal)
+    assert mem_row(emu, "M 0.$C000", "0.c000") == hexrow(range(0xA0, 0xA8))
+    assert mem_row(emu, "M 1.$2000", "1.2000") == hexrow(BANK1[:8])
+
+
+def test_the_users_zero_page_is_the_image(at_prompt):
+    emu = at_prompt
+    emu.memory.load(0, 0x2000, bytes([0xA9, 0x5A, 0x85, 0x10, 0x00, 0x00]))   # lda #$5a; sta $10; brk
+    type_line(emu, "J $2000")
+    assert mem_row(emu, "M $10", "0010")[:2] == "5a"
+
+
+def test_writes_land_in_their_space(at_prompt):
+    emu = setup(at_prompt)
+    type_line(emu, "M $2000 11 22")
+    type_line(emu, "M 1.$2000 33")
+    type_line(emu, "F $2100 $2103 77")
+    type_line(emu, "F 1.$2100 1.$2103 66")
+    type_line(emu, "\xd4 $2100 $2103 1.$2200")
+    type_line(emu, "@ $2010")
+    type_line(emu, ". LDA #$01")
+    phys = emu.memory.phys
+    assert phys[0x2000:0x2002] == b"\x11\x22"
+    assert phys[0x12000] == 0x33
+    assert phys[0x2100:0x2104] == b"\x77" * 4
+    assert phys[0x12100:0x12104] == b"\x66" * 4
+    assert phys[0x12200:0x12204] == b"\x77" * 4
+    assert phys[0x2010:0x2012] == b"\xA9\x01"
+    assert phys[0x12010:0x12012] != b"\xA9\x01"
+
+
+def test_the_bank_space_carries_into_the_prompt_and_rows(at_prompt):
+    emu = setup(at_prompt)
+    type_line(emu, "@ 1.$2000")
+    assert screen(emu)[24] == "1.2000:"
+    type_line(emu, "M")
+    rows = screen(emu)
+    assert any(r.startswith("1.2000:m " + hexrow(BANK1[:8])) for r in rows)
+    type_line(emu, "D 1.$2000")
+    assert any(r.startswith("1.2000:.  40") for r in screen(emu))
+
+
+def test_a_writes_its_code_into_bank_0(at_prompt):
+    emu = at_prompt
+    emu.insert_text(b" .ORG $3000\r LDA #$42\r")
+    type_line(emu, "A")
+    assert emu.memory.phys[0x3000:0x3002] == b"\xA9\x42"
+    assert emu.memory.phys[0x13000:0x13002] != b"\xA9\x42"
+
+
+def test_a_program_in_bank_0_breaks_steps_and_continues(at_prompt):
+    emu = at_prompt
+    prog = bytes([0xA2, 0x01, 0xE8, 0xE8, 0x00, 0x00, 0xE8, 0x4C, 0x07, 0x20])
+    emu.memory.load(0, 0x2000, prog)                       # bank 0 only
+    type_line(emu, "B $2002")
+    type_line(emu, "J $2000")
+    assert any(r.startswith("; brk") and r.endswith("at $2002") for r in screen(emu))
+    type_line(emu, "T")
+    assert emu.read_word(emu.sym("brk_pc")) == 0x2003
+    type_line(emu, "C")                                    # to the program's BRK
+    assert emu.read_word(emu.sym("brk_pc")) == 0x2004
+    emu.inject_keys(b"C\r")                                # past it: the program loops
+    emu.run_until(0x2007, max_cycles=1_000_000)
+    assert emu.cpu.x == 0x04
+
+
+def test_i_shows_both_banks(at_prompt):
+    emu = at_prompt
+    type_line(emu, "I")
+    rows = screen(emu)
+    assert any(r.startswith("; zp   0.0002-008f") for r in rows)
+    assert any(r.startswith("; work 0.1c00-feff") for r in rows)
+    assert any(r.startswith("; ext  1.0400-") for r in rows)
+    assert any(r.startswith("; cse  1.") and r.split()[2].endswith("-ffff") for r in rows)
+
+
+def test_the_write_guard_and_the_limits(at_prompt):
+    emu = setup(at_prompt)
+    floor = emu.sym("__KBSS_RUN__")
+    stubs = emu.sym("c_brk_stub")                          # common RAM's code that never
+    common = bytes(emu.memory.phys[stubs:stubs + 19])      #   patches itself
+    for line in ("M $0204 00", "M 1.$0210 00", f"M 1.${floor:04X} 00",
+                 "F $0200 $0230 00", "B $C000", "B 1.$2000", "J 1.$2000"):
+        type_line(emu, line)
+        assert screen(emu)[23].startswith(";?range"), line
+    assert bytes(emu.memory.phys[stubs:stubs + 19]) == common
+    type_line(emu, "M 1.$0400 5A")                          # below the source: the user's
+    assert emu.memory.phys[0x10400] == 0x5A
