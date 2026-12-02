@@ -244,7 +244,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | `rp_dis_bp` | 1 | `cmd_step`: disabled breakpoint slot × `SLOT_SIZE` (4, m65 6; $FF = none) |
 | `rp_hexbuf` | 3 (m65 5; `INSN_MAX`) | `cmd_dot` hex byte parse: up to `INSN_MAX` pairs, the longest instruction.  Its first two bytes are also `rp_next_hi`, `cmd_write`'s PRG size (the high half of the scratch pair whose low half, `rp_next_lo`, is in zp.s): the two are never live at once |
 | `cold_preview_done` | 1 | Cold-preview marker |
-| `hft_rec` | 4 (m65 10) | `h` / `f` / `T`: the start and the destination, each an address (m65: and its space); `rec_ld` / `rec_st` copy one to and from `rp_addr` ([§ `h`, `f`, `T`](#h-f-t)) |
+| `hft_rec` | 4 (m65, c128 10) | `h` / `f` / `T`: the start and the destination, each an address (m65, c128: and its space); `rec_ld` / `rec_st` copy one to and from `rp_addr` ([§ `h`, `f`, `T`](#h-f-t)) |
 | `hft_len` | 1 | `h` / `f`: the pattern's length; `T`: bit 7, the copy runs downwards |
 | `zp_stage_buf` | 8 (m65 16; `MEM_ROW_MAX`) | User-ZP staging buffer for `m` dump, `m` edit's parsed bytes, `.` disasm, `?`'s character bytes ([§ User-ZP view](#user-zp-view)) |
 | `wl_vcol` | 1 | `warn_long_lines`: visual column of the current line |
@@ -1435,42 +1435,61 @@ an `m` row with a three-digit prefix, is 75 columns.
 
 ### Banks (c128)
 
-The c128 build's values stay 16-bit (ruling 2): the evaluator is the
-C64's, and an address may carry a **bank prefix** — a digit `0` or
-`1` and a dot — that names a RAM bank instead of the program's view:
+The c128 build has the m65's two address spaces, written and shown the
+m65's way ([§ Banks (m65)](#banks-m65)): `AAAA` is a **CPU address**,
+`B.AAAA` a **bank address** — the flat address of a machine with two
+RAM banks.
 
 | Form | Space | What it reaches |
 |---|---|---|
 | `AAAA` | **CPU address** | what the program's CPU sees at that address under its `$FF00` (`reg_cfg`: the run premise's `$0E` before a run — BASIC out, RAM 0 to `$BFFF`, the KERNAL, I/O), [platform_layer.md § Far memory](../platform_layer.md#far-memory) |
-| `0.AAAA`, `1.AAAA` | **bank address** | that bank's RAM, around the configuration (`$3F` / `$7F`): the RAM beneath the KERNAL at `0.E000`, the source text in bank 1 |
+| `0.AAAA`, `1.AAAA` | **bank address** | that bank's RAM, around the configuration (`$3F` / `$7F`): the RAM beneath the KERNAL at `0.e000`, the source text at `1.0400` |
 
-The prefix opens an address argument — `m 1.$2000`, `d 0.$e000`,
-`h 1.$0400 1.$7fff 41`, `@ 1.buf+$10`: the rest is a 16-bit
-expression, its numbers decimal as in every argument (`m 1.2000` is
-`1.$07d0`, as `m 2000` is `$07d0`) — or a row (`1.2000:m`, read by its
-shape before the evaluator: four hex digits, as a CPU row's prefix); a
-label never begins with a digit, so the two cannot meet.  An argument
-without the prefix is a CPU address; a command without an argument
-keeps the current address's space.  The current address carries its
-space: the prompt shows it (`2000:` or `1.2000:`), every row a command
-prints carries the same form and re-executes in it, `@ 1.$2000`
-enters the bank space, `@ $2000` or a break the CPU space.  Commands: `m`, `.` (hex and mnemonic), `d`, `h`,
-`f`, `T` (the start and the destination each in their own space,
-kept with the address in `h` / `f` / `T`'s records),
-`+`, `-` (wrapping within the 64 K of the space).  `j`, `g`, `b`,
-`t`, `o` take CPU addresses only — a program runs in its
-configuration: a bank address there, or `j` / `g` without an argument
-at a banked current address, is `;?range`.
+The forms are the m65's and so is their code (`PLATFORM_FLAT`,
+[platform_layer.md § Traits](../platform_layer.md#traits)): the space
+cells (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`), `space_cpu`,
+`cur_from_rp`, `rp_carry`, `put_bank`, `parse_flat_ptr1`, `hft_count`,
+the prefix in `exec_line`, `load_curaddr`, `cur_stash`.  The prompt
+shows the current address's space (`2000:` or `1.2000:`), every row a
+command prints carries the same form and re-executes in it (`1.2000:m`),
+`@ 1.2000` enters a bank, `@ $2000` or a break the CPU space.  `m`, `.`
+(hex and mnemonic), `d`, `h`, `f`, `T` work in either space — the start
+and the destination each in their own, kept with the address in `h` /
+`f` / `T`'s records (`hft_rec` 10 bytes, `rec_ld` / `rec_st`) —; `+`,
+`-` and a row's advance carry between the two banks (`1.ffff` → `0.0000`
+and back; a CPU address wraps within 64 K); a bank-address `m` row in
+40 columns shows its bytes without the ASCII column, as on m65.
+A bank address's far pointer takes the bank's configuration (`far_cur`:
+`$3F` / `$7F`), a CPU address the program's (`reg_cfg`).
+
+What differs — the c128's values are 16-bit (ruling 2), the evaluator
+is the C64's:
+
+- A bank address is a **literal read by its shape**, in an argument as
+  in a row's prefix (`parse_flat_ptr1`: a bank digit `0` or `1`, a dot,
+  four hex digits): `m 1.2000`, `d 0.e000`, `h 1.0400 1.7fff 41`,
+  `@ 1.2000`, `1.2000:m`.  It is not an expression factor: `1.2000+4`,
+  `? 1.2000`, `1.label` are not forms, and neither is `2.2000` (not the
+  shape) — `;?expr`.  Every other argument is a 16-bit expression and a
+  CPU address (`m $2000`, `m 2000` is decimal 2000, `m buf+$10`); a
+  command without an argument keeps the current address's space.
+  `addr_arg` reads the literal before the evaluator, for `m`, `d`, the
+  transfers and `@`.
+- A bank address is never a start nor a breakpoint — a program runs in
+  its configuration: `j 1.2000`, `b 1.2000`, a bare `j` or a cold `t` /
+  `o` at a bank-address current address are `;?range` (the current
+  address stays); `j $2000` from a bank address starts at the CPU
+  address.  `g` starts `main`, a CPU address.
+- `?` is 16-bit.
 
 In every space the user's zero page `$00–$8F` is the swap's image
 (§ User-ZP view) and `$0204–$0264` is common RAM's.  A write the
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
-nothing written; reads are never refused.  `?` stays 16-bit; the bank
-prefix is not an operator (`? 1.$2000` is `;?expr`).  A write run of
-`f` or `T` is refused whole when any of its bytes falls in a guarded
-row (`dest_ok`: the run's overlap with common RAM's routines, which
-are not page-aligned, and with bank 1 from the source up).
+nothing written; reads are never refused.  A write run of `f` or `T` is
+refused whole when any of its bytes falls in a guarded row (`dest_ok`:
+the run's overlap with common RAM's routines, which are not
+page-aligned, and with bank 1 from the source up).
 
 ### `C` — Color (uppercase)
 

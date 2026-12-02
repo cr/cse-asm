@@ -114,11 +114,12 @@ platform define, and a site tests the trait:
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
 | `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |
 | `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3: the `USER` pointers) |
+| `PLATFORM_FLAT` | flat addresses `B.AAAA`: the two address spaces of the REPL — the current and the command address with their space (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`), the prefix on rows and in the prompt (`put_bank`, `parse_flat_ptr1`), the carry of `+` / `-` into the bank, the spaces in `h` / `f` / `T`'s records ([repl.md § Banks](modules/repl.md#banks-m65)) | — | ✓ (28 bits) | ✓ (C3c: the two banks; the literal read by shape, not an expression factor — ruling 2) |
 | `PLATFORM_SRC_FAR` | the source text in another bank than CSE's data | — | ✓ | — |
 | `PLATFORM_APART` | CSE and the source live outside the program's RAM: a fixed `workend`, `cse_start` at the program region's top | — | ✓ | ✓ |
 | `PLATFORM_BANKS` | the user names banks: `b.aaaa` in `i`'s rows, `SETBNK` before a load or save | — | ✓ | ✓ |
 | `PLATFORM_BANK_STATE` | the program's machine captured and installed as bank state through the MEGA65's machinery (`MAP`, the resident stub, `bank_state_swap`) | — | ✓ | — *(C3a: the c128's bank state is its own machine's, `PLATFORM_C128` bodies in the c64's transitions, [§ User transitions](#user-transitions))* |
-| `PLATFORM_WIDE` | 32-bit values: expressions, flat addresses, the lens, address cells | — | ✓ | — *(ruling 2: 16-bit values, a bank prefix on addresses, C3b)* |
+| `PLATFORM_WIDE` | 32-bit values: expressions, a flat address as an expression value (`addr_flat`, `try_addr_or_err`), the lens, address cells, flat breakpoints, far starts | — | ✓ | — *(ruling 2: 16-bit values; the bank address is `PLATFORM_FLAT`'s literal, C3c)* |
 | `PLATFORM_KCALL_THUNK` | a KERNAL call goes through a thunk (`kc_<entry>`) | — | ✓ | ✓ |
 | `PLATFORM_XCODE` | the KERNAL-free hot code has a segment of its own: `SEG_XCODE` is `XCODE` ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)) | — | — | ✓ |
 | `PLATFORM_BORDER` | code that runs under the program's configuration lives in the `BORDER` segment | ✓ | — | — *(that code is common RAM's: the stubs and the resume, [§ User transitions](#user-transitions))* |
@@ -642,7 +643,7 @@ natively or through the cells' routines).  The configuration byte:
 | Macro | c128 |
 |---|---|
 | `FAR_USER name` | the program's view: `reg_cfg` (its captured `$FF00`; the run premise's `$0E` before a run, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does |
-| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128)): a bank address `B.AAAA` its RAM — `$3F` for bank 0, `$7F` for bank 1 —, a CPU address `FAR_USER` |
+| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128)): a bank address `B.AAAA` (`rp_flat` set, `rp_bank` the bank) its RAM — `$3F` for bank 0, `$7F` for bank 1 —, a CPU address `FAR_USER` |
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
 **Access.**  `FAR_LDA name` / `FAR_STA name` on a `USER` pointer call

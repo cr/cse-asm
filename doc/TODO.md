@@ -4789,7 +4789,9 @@ since):
 1. **Typed bank addresses take `$`**: the part after the prefix is an
    expression and numbers are decimal in every argument, so the docs'
    `m 1.2000` is `m 1.$2000` (a row's prefix stays four hex digits by
-   shape, as a CPU row's).
+   shape, as a CPU row's).  **Reverted by C3c** (the operator,
+   2026-12-02): `0.2000` is the m65's established form; the c128 takes
+   it and the m65's code.
 2. **An argument-less command keeps the current space** (`arg_space`):
    the first draft reset it to the program's view whenever no prefix
    came, so `@ 1.$2000` then `m` dumped bank 0.
@@ -4805,6 +4807,104 @@ since):
 **Deferred.**  Tier M by hand: a zero-length function key's code (C2).
 `s` saving from user memory goes through `_io_tmp`'s far entry — C5
 tests the disk.
+
+### C3c — the m65's address forms (2026-12-02)
+
+**The operator, 2026-12-02:** "0.2000 is an established format on the
+m65, and there is no reason whatsoever to change it to 0.$2000.  Re-use
+the existing code.  And everywhere you don't you are wasting space and
+creating unnecessary complexity."  C3b's bank prefix (`1.$2000`,
+`bank_prefix` / `arg_space`, `cur_cfg` / `rp_cfg`) is replaced by the
+m65's flat-address code.
+
+**Step 1 — done.**  repl.md § Banks (c128) rewritten: the m65's forms
+and code, what differs (the literal read by shape, no start and no
+breakpoint at a bank address, `?` 16-bit); the `hft_rec` row.
+platform_layer.md § Traits: `PLATFORM_FLAT` (m65 28 bits, c128 two
+banks), `PLATFORM_WIDE`'s row narrowed to the 32-bit value, the
+`FAR_CUR` row.  glossary.md (*CPU address*, *flat address*).
+testing.md (the monitor's forms, the carry, the literal).
+
+**Step 2 — CDD analysis (doc vs code).**  The trait
+`PLATFORM_FLAT`: m65 and c128.  By site:
+
+1. **repl.s, the m65's code re-guarded `PLATFORM_WIDE` →
+   `PLATFORM_FLAT` in place** (the m65's bytes do not move): the
+   `cur_flat` export; the space cells (`spc` … `fl_y`, `SPC_*`;
+   `ta_flat` / `ta_mode` stay WIDE), `cur_save_spc`, `HFT_REC = 5`; the
+   macros `SPACE_CPU`, `CUR_FROM_RP`, `RP_CARRY`; `space_cpu`,
+   `rp_carry`, `cur_from_rp`; `put_bank`; `parse_flat_ptr1`;
+   `load_curaddr`; `io_addr`'s `put_bank` (its colour lines under
+   `PLATFORM_COLOUR_CELLS`); the 40-column flat `m` row (its
+   `hl_comment` under `PLATFORM_HILITE`); the `RP_CARRY` /
+   `CUR_FROM_RP` sites of `.`, `d`, `m`; `hft_count`; `rec_ld` /
+   `rec_st`; `T`'s direction; `cur_stash` / `cur_unstash`;
+   `exec_line`'s prefix and its `cur_flat` reset; `+` / `-`.  The
+   m65 block (space helpers … `parse_hexn`) is split into FLAT and
+   WIDE parts where it stands.
+2. **The machine's extent, one body per machine** (`PLATFORM_M65` /
+   `PLATFORM_C128`, no `.else`): `parse_flat_ptr1`'s limit (m65
+   `< $1000`, c128 `< 2`: above it is not the shape); the bank carry
+   and borrow at `rp_carry`, the transfers' `-`, `+` and `-` (m65 28
+   bits, c128 `eor #1` between the two banks).
+3. **The c128's own** (its KCODE block): `far_cur` / `far_cur_w` from
+   `rp_flat` / `rp_bank` (`$3F` / `$7F`; a CPU address `reg_cfg`); the
+   write guard (`wr_ok_ax`, `dest_ok`) on them, sharing `bank_bit` (A
+   bit 6 = bank 1 of the command's space); `addr_arg`'s literal-first
+   body (`PLATFORM_FLAT` without `PLATFORM_WIDE`: `parse_flat_ptr1`,
+   then the evaluator; an argument without a literal is a CPU
+   address, no argument keeps the space); `@` through `addr_arg`; `j`
+   and `b` refusing a literal (`parse_flat_ptr1` C=0 → `;?range`);
+   `cmd_jmp`'s refusal moved from its entry to `run` (a bank-address
+   current address: `cur_unstash`, `;?range`), so `j $2000` from a bank
+   address runs; a cold `t` / `o` at one `;?range`.
+4. **Deleted**: `cur_cfg`, `rp_cfg`, `HFT_REC = 3`, `bank_prefix`,
+   `arg_space`, the c128 `space_cpu` / `cur_from_rp`, `io_addr`'s c128
+   body, `exec_line`'s c128 prefix reader, the c128 parts of
+   `load_curaddr`, `rec_ld` / `rec_st` and the `cur_cfg` reset.
+5. **main.s**: `cur_flat`'s import, its cold-start reset and the
+   prompt's colon test on FLAT.
+6. **Unchanged, WIDE**: expr.s, asm_src.s, symtab.s, breakpoints.s,
+   debugger.s, strings.s, zp.s, bp.inc; `addr_flat`,
+   `try_addr_or_err`, `try_expr`'s address mode, `calc_32`, the lens,
+   `start_bank`, the flat breakpoints and their list.
+7. **Docs after**: platform_layer § Traits' c128 column
+   (`PLATFORM_FLAT` ✓), the trait audit's count, repl.md's cell table
+   (`cur_cfg` / `rp_cfg` gone), test_c128_size's unused-entry regex.
+
+*The cost line.*  c64, m65: 0 B, byte-identical.  c128: +200–300 B —
+gained `put_bank` 40, `parse_flat_ptr1` 95, the space helpers 30,
+`exec_line`'s prefix 48, `hft_count` 25, `+` / `-` 30, `cur_stash` 16,
+`rec_ld` / `rec_st` 12, the c128 bodies ~90; dropped C3b's ~170 —
+20 711 → ~20 960 B, **82 blocks** (the budget 81 → 82 in its own
+commit), the floor `1.8700` → `1.8600`; BSS +19 B; zero page
+unchanged.
+
+*The alternative weighed — `PLATFORM_WIDE` on c128*: the 32-bit
+evaluator with the flat literal as an expression factor (`1.2000+4`,
+`? 1.2000`, 32-bit `?`, `.dd`, 32-bit constants), the m65's grammar
+whole.  Measured: expr.s 1 102 → 1 436 B (+334; BSS +211, the operand
+stack); estimated repl.s `addr_flat` / `try_addr_or_err` / `calc_32`
++200, asm_src.s / symtab.s / gap_buffer.s +60, the symbol slot 6 → 8
+bytes: ≈ +750 B over C3b, **84 blocks**, and it revises ruling 2.
+Recommended: the delta above — the plain forms are the m65's, ruling 2
+stands, two blocks fewer.
+
+**Step 3 — TDD analysis.**  `tests/c128/test_c128_monitor.py`: the
+typed forms `1.$2000` → `1.2000` (K1, K2); new facts — the literal is
+not a factor (`M 1.2000+4`, `M 2.2000` → `;?expr`); the carry (`@
+1.FFF8` then `M`: the row wraps, the dump stops, the prompt `0.0000:`;
+`-` `1.fff0:`, `+` `0.0000:`); a bare
+`J` at a bank-address current address `;?range` with the address kept,
+then `J $2000` from there runs; a bank-address `m` row in 40 columns
+has no ASCII column.  The m65's unit tests unchanged (byte identity).
+*Feasibility:* C128Emu.  *Test-only surface:* none.  *Budget:*
+tests/c128 +2 s (27.9 of 60).
+
+**For the operator's Go.**  Step 2's items 1–7 at the cost line, or
+the alternative.
+
+**Go: the operator, 2026-12-02 — as written.**
 
 ### Open rulings (the operator's)
 
