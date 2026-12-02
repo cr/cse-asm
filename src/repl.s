@@ -17,7 +17,7 @@
         .import cold_enter, cold_leave  ; cmd_info's and h/f/T's (@h_cold) cold bodies (mem.s)
 .endif
         .export cur_addr, block_size
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         .export cur_flat
 .endif
         .export line_buf, last_cmd, cold_preview_done
@@ -227,41 +227,41 @@ FILENAME_MAX  = 16
 .segment "BSS"
 
 cur_addr:      .res 2          ; current memory address (init by main.s)
-.ifdef PLATFORM_C128
-; The address spaces (repl.md § Banks (c128)): the current address's and
-; the command's (rp_addr's) — 0 the program's view, else the bank's RAM
-; configuration ($3F bank 0, $7F bank 1).
-cur_cfg:       .res 1
-rp_cfg:        .res 1
-.endif
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
 ; The address spaces (repl.md § Banks): the current address's and the
 ; command's (rp_addr's).  A flag is $80 for a flat address (bit 7: bit /
 ; bmi keep A), 0 for a CPU address; a bank word is a flat address's
-; bits 16-27 (bank, megabyte).  SPC_RP / SPC_TMP index the block.
+; bits 16-27 (m65: bank, megabyte; c128: the bank, 0 or 1).  SPC_RP /
+; SPC_TMP index the block.
 spc:
 cur_flat:       .res 1
 cur_bank:       .res 2
 rp_flat:        .res 1
 rp_bank:        .res 2
+SPC_RP  = rp_flat - spc
+.endif
+.ifdef PLATFORM_WIDE
 tmp_flat:       .res 1          ; `M`'s rows: a flat address to print
 tmp_bank:       .res 2
-SPC_RP  = rp_flat - spc
 SPC_TMP = tmp_flat - spc
 map_start:      .res 1          ; `M`: the run's first and last 4 K page,
 map_end:        .res 1
 map_kind:       .res 1          ;   its kind (lens_kind)
 map_flat:       .res 3          ;   its flat bytes 1-3 at the first page
 map_next:       .res 3          ;   and those the next page continues
+.endif
+.ifdef PLATFORM_FLAT
 SPC_FLAT = $80
 fl_acc:         .res 2          ; parse_flat_ptr1: the digits before the dot
 fl_y:           .res 1          ;   and the offset's first digit
+.endif
+.ifdef PLATFORM_WIDE
 ta_flat:        .res 1          ; bit 7: the next try_expr reads an address
 ta_mode:        .res 1          ;   (try_addr_or_err); this call's copy
 .endif
 last_cmd:       .res 1          ; last command byte
 cur_save:       .res 2          ; `j` / `g`: cur_addr before the start
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
 cur_save_spc:   .res 3          ;   and its space (cur_flat, cur_bank)
 .endif
 block_size:     .res 2          ; block size for I/O (init by main.s)
@@ -289,14 +289,10 @@ cold_preview_done: .res 1       ; cold-preview marker.  Set by
 ; h / f / T (cold_cmd): the start and the destination, each an address
 ; and (m65) its space — rec_ld / rec_st copy one to and from rp_addr —
 ; and the pattern's length (T: bit 7, the copy runs downwards)
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
 HFT_REC = 5                     ; addr (2), flat (1), bank (2)
-.endif
-.ifdef PLATFORM_C64
+.else
 HFT_REC = 2
-.endif
-.ifdef PLATFORM_C128
-HFT_REC = 3                     ; addr (2), its space (rp_cfg)
 .endif
 HFT_SRC = 0
 HFT_DST = HFT_REC
@@ -426,7 +422,7 @@ io_addr_cmd:
 ; SPACE_CPU: the current and the command address are CPU addresses —
 ; at every site that sets them from a CPU source.  A kept.
 .macro SPACE_CPU
-  .ifdef PLATFORM_FAR
+  .ifdef PLATFORM_FLAT
         jsr space_cpu
   .endif
 .endmacro
@@ -453,7 +449,7 @@ io_addr_cmd:
 ; RP_CARRY: rp_addr's low word wrapped — a flat address carries into its
 ; bank.  Clobbers A, N/Z.
 .macro RP_CARRY
-  .ifdef PLATFORM_WIDE
+  .ifdef PLATFORM_FLAT
         jsr rp_carry
   .endif
 .endmacro
@@ -461,7 +457,7 @@ io_addr_cmd:
 ; CUR_FROM_RP: the command's space becomes the current address's (an
 ; advance: the offset is stored by the site).  Clobbers A, X.
 .macro CUR_FROM_RP
-  .ifdef PLATFORM_FAR
+  .ifdef PLATFORM_FLAT
         jsr cur_from_rp
   .endif
 .endmacro
@@ -469,67 +465,37 @@ io_addr_cmd:
 .ifdef PLATFORM_C128
 .segment "KCODE"                        ; KERNAL-free, in the open on c128
 ; ── the c128's spaces (repl.md § Banks (c128)) ────────────────────────
-; space_cpu / cur_from_rp: SPACE_CPU's and CUR_FROM_RP's bodies (A kept /
-; A clobbered; C kept).  far_cur: FAR_CUR's — the pointer at X gets the
-; command's space as its configuration: rp_cfg, or the program's view
-; (reg_cfg); A Y P kept.  bank_prefix: an address argument's `0.` /
-; `1.` at rp_ptr — rp_cfg the bank's RAM configuration and C=1, the
-; prefix skipped; else C=0, rp_cfg as it was.  arg_space: the same, and
-; an argument without a prefix is a CPU address (rp_cfg 0); no argument
-; keeps the space (`m` bare: the current address's).  Clobber A, Y.
-space_cpu:
-        pha
-        lda #0
-        sta cur_cfg
-        sta rp_cfg
-        pla
-        rts
-cur_from_rp:
-        lda rp_cfg
-        sta cur_cfg
-        rts
+; far_cur / far_cur_w: FAR_CUR's bodies — the pointer at X gets the
+; command's space as its configuration: a bank address its bank's RAM
+; ($3F / $7F), a CPU address the program's view (reg_cfg).  A Y P kept.
+; bank_bit: A bit 6 set when the command's space is bank 1 — a bank
+; address's bank, a CPU address's configuration.  Clobbers A.
 far_cur_w:
 far_cur:
         php
         pha
-        lda rp_cfg
-        bne :+
         lda reg_cfg
+        bit rp_flat
+        bpl :+
+        jsr bank_bit            ; the bank's bit 6 over bank 0's RAM
+        ora #CFG_RAM0
 :       sta 2,x
         pla
         plp
         rts
-bank_prefix:
-        jsr skip_sp_ptr1
-        ldy #1
-        lda (rp_ptr),y
-        cmp #'.'
-        bne @none
-        dey
-        lda (rp_ptr),y          ; the digit
-        lsr                     ; '0' $30 / '1' $31: C the bank
-        eor #$30 >> 1
-        bne @none
-        lda #CFG_RAM0           ; $3F, or $7F with C
-        bcc :+
-        lda #CFG_RAM1
-:       sta rp_cfg
-        lda #2
-        jsr adv_ptr1            ; past the prefix
-        sec
+bank_bit:
+        lda reg_cfg             ; a CPU address: the program's bank
+        bit rp_flat
+        bpl :+
+        lda rp_bank             ; a bank address: its bank, to bit 6
+        asl
+        asl
+        asl
+        asl
+        asl
+        asl
+:       and #$40
         rts
-@none:  clc
-        rts
-arg_space:
-        jsr bank_prefix
-        bcs @r                  ; a bank address
-        jsr skip_peek_ptr1      ; an argument at all?
-        beq @r                  ; (the end of the line)
-        cmp #';'
-        beq @r
-        lda #0
-        sta rp_cfg              ; a CPU address
-@r:     rts
 
 ; ── the c128 write guard (memory_design.md § The write guard (c128)) ──
 ; cur_write_ok: may the command write at rp_addr in its space?  C=0
@@ -557,10 +523,7 @@ cur_write_ok:
         ldx rp_addr+1
 wr_ok_ax:
         tay                     ; the low byte
-        lda rp_cfg
-        bne :+
-        lda reg_cfg             ; a CPU address: the program's bank
-:       and #$40
+        jsr bank_bit
         beq @common             ; bank 0
         cpy clip_base
         txa
@@ -580,8 +543,11 @@ wr_ok_ax:
 .segment "CODE"
 .endif
 
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
 .segment "KCODE"                        ; m65: cold code (in the open on m65)
+.ifdef PLATFORM_C128
+.segment "CODE"                         ; c128: KHIGH is full; CODE, packed
+.endif
 ; The bodies of SPACE_CPU (A kept), RP_CARRY (A) and CUR_FROM_RP (A, X
 ; clobbered); every one keeps C.
 space_cpu:
@@ -594,6 +560,7 @@ space_cpu:
 rp_carry:
         bit rp_flat
         bpl @r
+.ifdef PLATFORM_M65
         inc rp_bank
         bne @r
         lda rp_bank+1           ; the flat space wraps at 28 bits:
@@ -601,6 +568,12 @@ rp_carry:
         adc #1
         and #$0F
         sta rp_bank+1
+.endif
+.ifdef PLATFORM_C128
+        lda rp_bank             ; the two banks: 1.ffff + 1 is 0.0000
+        eor #1
+        sta rp_bank
+.endif
 @r:     rts
 cur_from_rp:
         ldx #2
@@ -609,7 +582,9 @@ cur_from_rp:
         dex
         bpl @cp
         rts
+.endif
 
+.ifdef PLATFORM_WIDE
 ; ───────────────────────────────────────────────────────────
 ; far_cur — FAR_CUR's body.  In: X = the pointer's base-page offset.
 ; Flat space: bank and megabyte from rp_bank; CPU space: far_user.
@@ -755,7 +730,9 @@ lens_at_y:
         rts
 @port:  sec
         rts
+.endif
 
+.ifdef PLATFORM_FLAT
 ; ───────────────────────────────────────────────────────────
 ; put_bank — the flat prefix `H.` of an address, if it is flat.
 ; In: X = SPC_RP or SPC_TMP.  Prints the bank word's digits (one to
@@ -815,9 +792,18 @@ parse_flat_ptr1:
         bcs flat_no             ; five digits
 @dot:   cpy #0
         beq flat_no
+.ifdef PLATFORM_M65
         lda fl_acc+1
         cmp #$10
         bcs flat_no             ; above $FFF
+.endif
+.ifdef PLATFORM_C128
+        lda fl_acc+1            ; the two banks: 0 or 1
+        bne flat_no
+        lda fl_acc
+        cmp #2
+        bcs flat_no
+.endif
         lda (rp_ptr),y
         cmp #'.'
         bne flat_no
@@ -856,7 +842,9 @@ parse_flat_ptr1:
 flat_no:
         sec
         rts
+.endif
 
+.ifdef PLATFORM_WIDE
 ; ───────────────────────────────────────────────────────────
 ; start_bank — a fresh start at the current address (repl.md § Far
 ; starts): run_bank := its bank when flat — 1, 4 or 5, the offset in
@@ -1546,11 +1534,7 @@ skip_peek_ptr1:
 ; load_curaddr — copy cur_addr to rp_addr
 ; ───────────────────────────────────────────────────────────
 load_curaddr:
-.ifdef PLATFORM_C128
-        lda cur_cfg
-        sta rp_cfg
-.endif
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda cur_flat
         sta rp_flat
         lda cur_bank
@@ -1882,8 +1866,21 @@ addr_arg:
         lda #$80
         sta ta_flat
 .endif
-.ifdef PLATFORM_C128
-        jsr arg_space           ; rp_cfg: the argument's space
+.ifdef PLATFORM_FLAT
+.ifndef PLATFORM_WIDE
+        ; c128: a bank address is a literal read by its shape, before
+        ; the evaluator (repl.md § Banks (c128))
+        jsr skip_sp_ptr1
+        jsr parse_flat_ptr1     ; rp_addr, rp_bank; Y = its length
+        bcs :+
+        tya
+        jsr adv_ptr1            ; past the literal
+        lda #SPC_FLAT
+        sta rp_flat
+        sec
+        rts
+:
+.endif
 .endif
         jsr try_expr
         bcc @r
@@ -1892,8 +1889,25 @@ addr_arg:
         sta rp_addr
         lda expr_val+1
         sta rp_addr+1
+  .ifdef PLATFORM_FLAT
+        lda #0
+        sta rp_flat             ; an expression: a CPU address
+  .endif
 .endif
 @r:     rts
+
+.ifdef PLATFORM_FLAT
+.ifndef PLATFORM_WIDE
+; try_addr_or_err — addr_arg with the end-of-line check (the m65's is
+; try_expr_or_err's address mode, above); `@`, `j`, `b`.
+try_addr_or_err:
+        jsr addr_arg
+        bcc :+
+        ldy #0
+        jmp _require_eoi_or_err
+:       rts
+.endif
+.endif
 
 ; ───────────────────────────────────────────────────────────
 ; bp_range_check / bp_range_check_step — address-write gates.
@@ -2330,22 +2344,13 @@ show_prompt:
 io_addr:
         lda #0
         sta IO_CX
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_COLOUR_CELLS
         lda theme_fg            ; the prompt in the foreground (an open
         sta io_colour           ;   log line's colour ends here)
+.endif
+.ifdef PLATFORM_FLAT
         ldx #SPC_RP
         jsr put_bank
-.endif
-.ifdef PLATFORM_C128
-        lda rp_cfg              ; a bank address: "0." / "1."
-        beq :+
-        cmp #CFG_RAM1           ; C: bank 1
-        lda #'0'
-        adc #0
-        jsr io_putc
-        lda #'.'
-        jsr io_putc
-:
 .endif
         lda rp_addr
         ldx rp_addr+1
@@ -2679,16 +2684,18 @@ zp_stage_prep_addr:                     ; convenience entry: load
 .endif
         sta rp_save2
         jsr emit_hex_cols
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         bit rp_flat             ; a flat row in 40 columns: no ASCII
         bpl :+                  ; column — the prefix took its room
         lda scr_width           ; (repl.md § Banks)
         cmp #80
         bcs :+
+  .ifdef PLATFORM_HILITE
         pla                     ; the bytes the comment colour
         ldy IO_CX
         ldx IO_CY
         jsr hl_comment
+  .endif
         jmp io_clear_eol
 :
 .endif
@@ -3080,7 +3087,7 @@ brk_at_cur:
         lda #0
         adc rp_addr+1
         sta cur_addr+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         bcc :+
         RP_CARRY                ; a flat address carries into its bank
 :       CUR_FROM_RP
@@ -3203,14 +3210,10 @@ brk_at_cur:
         sta rp_cnt+1
 :       plp
         bcc @loop
-.ifdef PLATFORM_WIDE
         RP_CARRY                ; wrapped: a flat address carries into its bank
-.endif
 
 @done:
-.ifdef PLATFORM_WIDE
         CUR_FROM_RP
-.endif
         lda rp_addr
         sta cur_addr
         lda rp_addr+1
@@ -3293,7 +3296,7 @@ brk_at_cur:
         lda #0
         adc rp_addr+1
         sta cur_addr+1          ; (a wrap past $FFFF: the sum's low word)
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         bcc @ed_nl
         RP_CARRY                ; a flat address carries into its bank
 @ed_nl:
@@ -3427,7 +3430,7 @@ hft_addr:
 ; (1-$FFFF); a CPU START with a flat END, or two flat ends more than
 ; $FFFF apart, refused.  C=1: `;?range`.
 hft_count:
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         bit hft_rec + HFT_SRC + 2
         bpl @cpu
         bit rp_flat
@@ -3455,7 +3458,7 @@ hft_count:
         lda rp_addr+1
         sbc hft_rec + HFT_SRC + 1
         sta rp_cnt+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda rp_bank             ; the bank words' difference: 0
         sbc hft_rec + HFT_SRC + 3
         tax
@@ -3595,10 +3598,7 @@ dest_ok:
         adc rp_cnt+1
         sta rp_tmp2
         bcs @no128              ; past $FFFF
-        lda rp_cfg
-        bne :+
-        lda reg_cfg             ; a CPU address: the program's bank
-:       and #$40
+        jsr bank_bit            ; the start's space: bank 1?
         beq @common
         lda rp_tmp              ; bank 1: the last byte below clip_base
         cmp clip_base
@@ -3629,7 +3629,7 @@ rec_ld:
         sta rp_addr
         lda hft_rec+1,x
         sta rp_addr+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda hft_rec+2,x
         sta rp_flat
         lda hft_rec+3,x
@@ -3637,27 +3637,19 @@ rec_ld:
         lda hft_rec+4,x
         sta rp_bank+1
 .endif
-.ifdef PLATFORM_C128
-        lda hft_rec+2,x
-        sta rp_cfg
-.endif
         rts
 rec_st:
         lda rp_addr
         sta hft_rec,x
         lda rp_addr+1
         sta hft_rec+1,x
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda rp_flat
         sta hft_rec+2,x
         lda rp_bank
         sta hft_rec+3,x
         lda rp_bank+1
         sta hft_rec+4,x
-.endif
-.ifdef PLATFORM_C128
-        lda rp_cfg
-        sta hft_rec+2,x
 .endif
         rts
 
@@ -3686,9 +3678,10 @@ rp_dec:
         bne @lo
         lda rp_addr+1
         bne @hi
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         bit rp_flat
         bpl @hi
+  .ifdef PLATFORM_M65
         lda rp_bank
         bne @bk
         lda rp_bank+1           ; the flat space wraps at 28 bits
@@ -3697,6 +3690,12 @@ rp_dec:
         and #$0F
         sta rp_bank+1
 @bk:    dec rp_bank
+  .endif
+  .ifdef PLATFORM_C128
+        lda rp_bank             ; the two banks: 0.0000 - 1 is 1.ffff
+        eor #1
+        sta rp_bank
+  .endif
 .endif
 @hi:    dec rp_addr+1
 @lo:    dec rp_addr
@@ -3765,7 +3764,7 @@ transfer:
         ldx #HFT_DST
         jsr rec_ld              ; rp = DEST
         lda #0
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         ldx rp_flat
         cpx hft_rec + HFT_SRC + 2
         bne @go                 ; two spaces: upwards
@@ -3774,7 +3773,7 @@ transfer:
         cmp rp_addr
         lda hft_rec + HFT_SRC + 1
         sbc rp_addr+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda hft_rec + HFT_SRC + 3
         sbc rp_bank
         lda hft_rec + HFT_SRC + 4
@@ -3927,10 +3926,6 @@ hygiene_after_userland:
 ; Per debugger.md § dbg_reason × command matrix.
 ; ═══════════════════════════════════════════════════════════
 .proc cmd_jmp
-.ifdef PLATFORM_C128
-        lda cur_cfg             ; a bank address is not a start
-        jne _range_err
-.endif
         lda dbg_reason
         cmp #DBG_BRK
         bcc run                 ; DBG_NONE / DBG_RTS — no gate
@@ -3955,6 +3950,13 @@ run:
         jmp dot_range
 :
 .endif
+.ifdef PLATFORM_C128
+        bit cur_flat            ; a bank address is not a start: a
+        bpl :+                  ;   program runs in its configuration
+        jsr cur_unstash         ;   (repl.md § Banks (c128))
+        jmp dot_range
+:
+.endif
         jsr brk_at_cur
         jsr pre_userland_run
         lda #MODE_JUMP
@@ -3970,7 +3972,7 @@ cur_stash:
         sta cur_save
         lda cur_addr+1
         sta cur_save+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         ldx #2
 @s:     lda cur_flat,x
         sta cur_save_spc,x
@@ -3983,7 +3985,7 @@ cur_unstash:
         sta cur_addr
         lda cur_save+1
         sta cur_addr+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         ldx #2
 @u:     lda cur_save_spc,x
         sta cur_flat,x
@@ -4095,6 +4097,12 @@ cmd_step_into:
         bcc :+                  ;   the bank state seeded first, so the
         jmp dot_range           ;   panel sees the bank (debugger.md)
 :       jsr seed_bank_state
+.endif
+.ifdef PLATFORM_C128
+        bit cur_flat            ; a bank address is not a start
+        bpl :+                  ;   (repl.md § Banks (c128))
+        jmp dot_range
+:
 .endif
         jsr show_cold_preview   ; at brk_pc := cur_addr
         lda #DBG_BRK
@@ -4296,14 +4304,20 @@ set_run_mode:
         jsr dbg_bp_set_flat
         jmp @echo
 .else
-  .ifdef PLATFORM_C128
-        jsr bank_prefix         ; a breakpoint is a CPU address
-        jcs _range_err
-  .endif
+  .ifdef PLATFORM_FLAT
+        jsr try_addr_or_err     ; c128: a bank address is not a
+        bcs :+                  ;   breakpoint (repl.md § Banks (c128))
+        bne @ret
+        jmp _syntax_err
+:       bit rp_flat
+        bpl @set                ; a CPU address: expr_val's value
+        jmp _range_err
+  .else
         jsr try_expr_or_err
         bcs @set
         bne @ret
         jmp _syntax_err
+  .endif
 .endif
 @ret:   rts
 @set:
@@ -5529,7 +5543,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 
         jsr skip_sp_ptr1
 
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         ; A command's address is a CPU one unless load_curaddr or an
         ; argument makes it flat (repl.md § Banks).
         lda #0
@@ -5556,27 +5570,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @cpu_prefix:
 .endif
         ; ── Parse optional AAAA: prefix → sets cur_addr ──
-.ifdef PLATFORM_C128
-        ldy #5                  ; `B.AAAA:` — a bank row's prefix
-@bh:    jsr is_hex_at_ptr1      ;   (its shape, before the evaluator)
-        bcs @no_bank
-        dey
-        cpy #2
-        bcs @bh
-        ldy #6
-        lda (rp_ptr),y
-        cmp #':'
-        bne @no_bank
-        jsr bank_prefix
-        bcc @no_bank            ; (rp_cfg 0: not `0.` / `1.`)
-        jsr parse_hex4_ptr1
-        sta cur_addr
-        stx cur_addr+1
-        jsr cur_from_rp
-        jsr inc_ptr1            ; past the ':'
-        jmp @no_prefix
-@no_bank:
-.endif
         jsr is_hex4_at_ptr1
         bcs @no_prefix
         ldy #4
@@ -5587,13 +5580,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr parse_hex4_ptr1
         sta cur_addr
         stx cur_addr+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda #0
         sta cur_flat            ; a CPU address
-.endif
-.ifdef PLATFORM_C128
-        lda #0
-        sta cur_cfg             ; a CPU address
 .endif
         jsr inc_ptr1            ; past the ':'
 @no_prefix:
@@ -5682,7 +5671,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @h_at:  ; @ — set address.  Parse+EOI-check → apply.
         ; Apply only after the EOI check so garbage input leaves
         ; cur_addr untouched.
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         jsr try_addr_or_err     ; an expression, flat or CPU (repl.md § Banks)
         bcc @nl                 ; empty/error → skip apply
         lda rp_addr
@@ -5691,21 +5680,12 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta cur_addr+1
         CUR_FROM_RP
 .else
-  .ifdef PLATFORM_C128
-        jsr arg_space           ; `@ 1.$2000`: the bank space
-  .endif
         jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
         bcc @nl                 ; empty/error → skip apply
         lda expr_val
         sta cur_addr
         lda expr_val+1
         sta cur_addr+1
-  .ifdef PLATFORM_C128
-        CUR_FROM_RP
-  .endif
-  .ifdef PLATFORM_C64
-        SPACE_CPU
-  .endif
 .endif
 @nl:    jmp nl_clear
 
@@ -5741,13 +5721,20 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         adc expr_val+1
         sta cur_addr+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         bcc @plus_done          ; a flat address carries into its bank
         bit cur_flat
         bpl @plus_done
+  .ifdef PLATFORM_M65
         inc cur_bank
         bne @plus_done
         inc cur_bank+1
+  .endif
+  .ifdef PLATFORM_C128
+        lda cur_bank            ; the two banks: 1.ffff + 1 is 0.0000
+        eor #1
+        sta cur_bank
+  .endif
 @plus_done:
 .endif
         jmp nl_clear
@@ -5762,10 +5749,11 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         sbc expr_val+1
         sta cur_addr+1
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         bcs @minus_done         ; a flat address borrows from its bank
         bit cur_flat
         bpl @minus_done
+  .ifdef PLATFORM_M65
         lda cur_bank
         bne :+
         lda cur_bank+1          ; 28 bits: 0.0000 - 1 is 0fff.ffff
@@ -5774,6 +5762,12 @@ cmd_info_full:                  ; `i`: C=0, the full map
         and #$0F
         sta cur_bank+1
 :       dec cur_bank
+  .endif
+  .ifdef PLATFORM_C128
+        lda cur_bank            ; the two banks: 0.0000 - 1 is 1.ffff
+        eor #1
+        sta cur_bank
+  .endif
 @minus_done:
 .endif
         jmp nl_clear
@@ -5784,26 +5778,21 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; by try_expr) runs nothing.  cur_stash: a start cmd_jmp
         ; cancels or refuses leaves the current address as it was.
         jsr cur_stash
-.ifdef PLATFORM_WIDE
-        jsr try_addr_or_err     ; flat: a far start (repl.md § Far starts)
-        bcc @j_none
+.ifdef PLATFORM_FLAT
+        jsr try_addr_or_err     ; flat: a far start (m65, repl.md § Far
+        bcc @j_none             ;   starts); c128: refused by cmd_jmp
         lda rp_addr
         sta cur_addr
         lda rp_addr+1
         sta cur_addr+1
         CUR_FROM_RP
 .else
-  .ifdef PLATFORM_C128
-        jsr bank_prefix         ; a program runs in its configuration:
-        jcs _range_err          ;   a bank address is not a start
-  .endif
         jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
         bcc @j_none
         lda expr_val
         sta cur_addr
         lda expr_val+1
         sta cur_addr+1
-        SPACE_CPU
 .endif
 @j_run:
         jmp cmd_jmp

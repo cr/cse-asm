@@ -39,7 +39,8 @@ PLATFORM_SRC_FAR        = 1     ; the source in another bank than CSE's data
 PLATFORM_APART          = 1     ; CSE and the source outside the program's RAM
 PLATFORM_BANKS          = 1     ; the user names banks (b.aaaa, SETBNK)
 PLATFORM_BANK_STATE     = 1     ; the program's machine captured as bank state
-PLATFORM_WIDE           = 1     ; 32-bit values, flat addresses, the lens
+PLATFORM_WIDE           = 1     ; 32-bit values, a flat address as a value, the lens
+PLATFORM_FLAT           = 1     ; flat addresses H.AAAA: the REPL's two spaces (28 bits)
 PLATFORM_KCALL_THUNK    = 1     ; a KERNAL call through a kc_<entry> thunk
 PLATFORM_SYM_512        = 1     ; 512 symbol slots by pointer, the heap far
 PLATFORM_DIR_BUFFER     = 1     ; the directory loaded into a far buffer
@@ -67,6 +68,7 @@ PLATFORM_TAB_KEY        = 1     ; the keyboard has a TAB key
 PLATFORM_CELL_DRIVER    = 1     ; a screen cell through the display's routine
 PLATFORM_XCODE          = 1     ; the KERNAL-free hot code in a segment of its own
 PLATFORM_FAR            = 1     ; USER pointers carry a configuration (C3b)
+PLATFORM_FLAT           = 1     ; flat addresses B.AAAA: the REPL's two spaces (two banks, C3c)
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════

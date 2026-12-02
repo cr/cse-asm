@@ -127,7 +127,7 @@ irq_rcr:        .res 1          ; the stub's read of $D506 (take_break, the
         .import step_targets_check
         .import log_info                      ; log.s
         .import cur_addr, block_size
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         .import cur_flat
 .endif
         .import ed_handle_key, enter_editor, leave_editor
@@ -854,7 +854,7 @@ main_loop:
 ; _io_scr = the cursor's row on return.  Clobbers: A, Y.
 prompt_col:
         jsr _io_scr_setup       ; _io_scr = the cursor's row
-.ifndef PLATFORM_WIDE
+.ifndef PLATFORM_FLAT
         ldx #0                  ; a prompt: ':' in column 4 (`AAAA:`)
         ldy #4
         SCR_LDA _io_scr
@@ -999,7 +999,7 @@ reset_globals:
         sta block_size+1
         sta cur_addr
         sta run_user_pending
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         sta cur_flat            ; a CPU address (repl.md § Banks)
 .endif
         lda #$08

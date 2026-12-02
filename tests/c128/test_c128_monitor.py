@@ -10,11 +10,14 @@ Needs the C128 ROMs.  From the installed debug PRG at the prompt
 (`at_prompt`), ConfigTear on throughout.  K1: a CPU address reads and
 writes what the program's CPU sees (the run premise's `$0E`: RAM 0 to
 `$BFFF`, the KERNAL above), `0.` / `1.` a bank's RAM, the user's zero
-page the swap's image; the bank space carries into the prompt and the
-rows; `a` writes into bank 0; a program in bank 0 breaks, steps and
-continues there; `i` shows both banks.  K2: the write guard (common
-RAM's routines, bank 1 from the source up), a breakpoint outside
-`workstart`–`$BFFF`, a bank address to `j` / `b`.
+page the swap's image; a bank address is the m65's literal `B.AAAA`,
+read by its shape (C3c) — not an expression factor —; the bank space
+carries into the prompt and the rows, and a row's advance carries
+between the two banks; `a` writes into bank 0; a program in bank 0
+breaks, steps and continues there; `i` shows both banks.  K2: the write
+guard (common RAM's routines, bank 1 from the source up), a breakpoint
+outside `workstart`–`$BFFF`, a bank address to `j` / `b` (the current
+address kept).
 
 CSE's letters are typed as ASCII capitals (PETSCII $41-$5A, lower case
 on its screen).
@@ -49,8 +52,8 @@ def test_a_cpu_address_is_the_programs_view(at_prompt):
     emu.memory.load(0, 0xC000, bytes(range(0xA0, 0xA8)))
     assert mem_row(emu, "M $2000", "2000") == hexrow(BANK0[:8])
     assert mem_row(emu, "M $C000", "c000") == hexrow(kernal)
-    assert mem_row(emu, "M 0.$C000", "0.c000") == hexrow(range(0xA0, 0xA8))
-    assert mem_row(emu, "M 1.$2000", "1.2000") == hexrow(BANK1[:8])
+    assert mem_row(emu, "M 0.C000", "0.c000") == hexrow(range(0xA0, 0xA8))
+    assert mem_row(emu, "M 1.2000", "1.2000") == hexrow(BANK1[:8])
 
 
 def test_the_users_zero_page_is_the_image(at_prompt):
@@ -63,10 +66,10 @@ def test_the_users_zero_page_is_the_image(at_prompt):
 def test_writes_land_in_their_space(at_prompt):
     emu = setup(at_prompt)
     type_line(emu, "M $2000 11 22")
-    type_line(emu, "M 1.$2000 33")
+    type_line(emu, "M 1.2000 33")
     type_line(emu, "F $2100 $2103 77")
-    type_line(emu, "F 1.$2100 1.$2103 66")
-    type_line(emu, "\xd4 $2100 $2103 1.$2200")
+    type_line(emu, "F 1.2100 1.2103 66")
+    type_line(emu, "\xd4 $2100 $2103 1.2200")
     type_line(emu, "@ $2010")
     type_line(emu, ". LDA #$01")
     phys = emu.memory.phys
@@ -81,13 +84,43 @@ def test_writes_land_in_their_space(at_prompt):
 
 def test_the_bank_space_carries_into_the_prompt_and_rows(at_prompt):
     emu = setup(at_prompt)
-    type_line(emu, "@ 1.$2000")
+    type_line(emu, "@ 1.2000")
     assert screen(emu)[24] == "1.2000:"
     type_line(emu, "M")
-    rows = screen(emu)
-    assert any(r.startswith("1.2000:m " + hexrow(BANK1[:8])) for r in rows)
-    type_line(emu, "D 1.$2000")
+    rows = [r for r in screen(emu) if r.startswith("1.2000:m " + hexrow(BANK1[:8]))]
+    assert rows and ";" not in rows[0]                     # 40 columns: no ASCII column
+    type_line(emu, "D 1.2000")
     assert any(r.startswith("1.2000:.  40") for r in screen(emu))
+
+
+def test_a_bank_address_is_a_literal_not_a_factor(at_prompt):
+    emu = setup(at_prompt)
+    for line in ("D 1.2000+4", "M 2.2000", "? 1.2000"):
+        type_line(emu, line)
+        assert screen(emu)[23].startswith(";?"), line
+    assert mem_row(emu, "H 1.2000 1.2003 42", "1.2002") == hexrow(BANK1[2:10])
+
+
+def test_a_rows_advance_carries_between_the_banks(at_prompt):
+    emu = at_prompt
+    type_line(emu, "@ 1.FFF8")
+    type_line(emu, "M")                                    # the row wraps: the dump stops
+    assert screen(emu)[24] == "0.0000:"
+    type_line(emu, "-")                                    # block_size back
+    assert screen(emu)[24] == "1.fff0:"
+    type_line(emu, "+")
+    assert screen(emu)[24] == "0.0000:"
+
+
+def test_a_bare_j_at_a_bank_address_is_refused(at_prompt):
+    emu = at_prompt
+    emu.memory.load(0, 0x2000, bytes([0xA9, 0x5A, 0x85, 0x10, 0x00, 0x00]))   # lda #$5a; sta $10; brk
+    type_line(emu, "@ 1.2000")
+    type_line(emu, "J")
+    assert screen(emu)[23].startswith(";?range")
+    assert screen(emu)[24] == "1.2000:"                    # the current address stays
+    type_line(emu, "J $2000")                              # a CPU address from there runs
+    assert mem_row(emu, "M $10", "0010")[:2] == "5a"
 
 
 def test_a_writes_its_code_into_bank_0(at_prompt):
@@ -129,10 +162,10 @@ def test_the_write_guard_and_the_limits(at_prompt):
     floor = emu.sym("__KBSS_RUN__")
     stubs = emu.sym("c_brk_stub")                          # common RAM's code that never
     common = bytes(emu.memory.phys[stubs:stubs + 19])      #   patches itself
-    for line in ("M $0204 00", "M 1.$0210 00", f"M 1.${floor:04X} 00",
-                 "F $0200 $0230 00", "B $C000", "B 1.$2000", "J 1.$2000"):
+    for line in ("M $0204 00", "M 1.0210 00", f"M 1.{floor:04X} 00",
+                 "F $0200 $0230 00", "B $C000", "B 1.2000", "J 1.2000"):
         type_line(emu, line)
         assert screen(emu)[23].startswith(";?range"), line
     assert bytes(emu.memory.phys[stubs:stubs + 19]) == common
-    type_line(emu, "M 1.$0400 5A")                          # below the source: the user's
+    type_line(emu, "M 1.0400 5A")                          # below the source: the user's
     assert emu.memory.phys[0x10400] == 0x5A
