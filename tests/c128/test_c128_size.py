@@ -14,7 +14,7 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 83                     # blocks (C3c: the m65's flat-address code shared)
+BUDGET = 84                     # blocks (C4: the REPL screen save under bank 1's I/O)
 FLOOR = 0x8600                  # the floor this budget leaves
 LINE = 0x8000
 
