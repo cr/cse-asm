@@ -992,8 +992,8 @@ numbers** — its entries are
    writes.
 6. **The screen is a driver, the geometry is state.**  A screen cell
    is reached through screen.s's driver with a body per display —
-   the VIC's through common-RAM routines (C2), *(planned, C6)* the
-   VDC's through its ports — selected at run time by the mode
+   the VIC's through common-RAM routines (C2), the VDC's through its
+   ports from CSE's image (C6) — selected at run time by the mode
    ([platform_layer.md § Display](platform_layer.md#display)); width,
    height and the row tables are the m65's run-time cells; the REPL's
    bulk operations are the KERNAL editor's, the source editor's row
@@ -1076,9 +1076,9 @@ by the layout pass, as the C64's runtime start is, and **never below
 The zero page stays the C64's swap (the operator, 2026-12-02): the
 page-0 pointer cannot hold CSE's page in bank 1 while common RAM is on
 (`c128_mem.json`, [platform_layer.md § Base page](platform_layer.md#base-page)).
-*(planned, C6)* In 80
+In 80
 columns the screen save is the VDC's block copy into the VDC's own
-spare 12 K.  `i` shows two banks: bank 0 entire, bank 1 up to the
+RAM, `$1000–$17FF` (C6): no CPU memory.  `i` shows two banks: bank 0 entire, bank 1 up to the
 source text.
 
 *(planned, the ROM installation)* Bank 1 keeps the user's, the source

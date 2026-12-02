@@ -132,7 +132,8 @@ platform define, and a site tests the trait:
 | `PLATFORM_TAB_KEY` | the keyboard has a TAB key | — | ✓ | ✓ |
 | `PLATFORM_COLOUR_CELLS` | a colour per cell: `_io_col`, `io_colour`, the themes' cell colours | — | ✓ | — |
 | `PLATFORM_DMA` | fills and copies by the DMAgic | — | ✓ | — |
-| `PLATFORM_HELP`, `_HILITE`, `_THEMES`, `_ESC_MODES`, `_80X50` | the features the m65 carries beyond the C64's set: the help popup, syntax highlighting, the 32-colour themes, the ESC modes, 80 × 50 | — | ✓ | *(ruling 6)* |
+| `PLATFORM_HELP`, `_HILITE`, `_THEMES`, `_80X50` | the features the m65 carries beyond the C64's set: the help popup, syntax highlighting, the 32-colour themes, 80 × 50 | — | ✓ | *(ruling 6)* |
+| `PLATFORM_ESC_MODES` | the REPL's mode switch: ESC arms, the next key picks the display (`esc_armed`, `screen_mode_set`) — m65 ESC 4 / 5 / 8, c128 ESC X (the other display) / 4 / 8 | — | ✓ | ✓ (C6) |
 
 **The rules.**
 - A site that differs for a trait tests the trait — `.ifdef`, or
@@ -1112,7 +1113,10 @@ On m65 the screen is at `0.0800` in 40 × 25 and 80 × 25 and at
 `4.0800` in 80 × 50 (recorded), so the display bodies reach it
 through far pointers with the mode's bank.
 
-**c128.**  The screen is a driver, the geometry is state.  **40
+**c128.**  The screen is a driver, the geometry is state; the display
+is the one the KERNAL has active (`$D7` bit 7: the 40/80 key's at
+power-on, or the last `SWAPPER`), and every body below picks its
+display by that bit at run time.  **40
 columns** (C2): the VIC's screen at `0.0400` is bank 0's RAM, which
 CSE's `$7E` does not show, so `SCR_LDA ptr` / `SCR_STA ptr` expand to
 `jsr scr_lda_<ptr>` / `scr_sta_<ptr>` (`PLATFORM_CELL_DRIVER`): an
@@ -1124,31 +1128,52 @@ around the access and `$7E` back; A, X and Y kept, N/Z from A (~50
 cycles a cell).  The pointers: `_io_scr`, `ed_scr`,
 `ed_tmp` (writes), `_io_scr`, `ed_tmp`, `rp_ptr`, `save_ptr` (reads) —
 a new site with another pointer adds its entry.  The cells hold one colour, as on the C64: the colour
-RAM is filled by the clear.  The source editor's row scrolls are the
-c64's `_copy_row` through these entries (C4: ≈ 31 000 cycles a row
-scroll, a full repaint ≈ 90 000).  Everything else is the KERNAL's, through
+RAM is filled by the clear.  **80 columns** (C6): the same entries;
+their shared tails (`cell_sta`, `cell_lda`) take the VDC's body when
+`$D7` bit 7 is set — the cell's address, the pointer plus Y, into the
+VDC's registers 18 / 19, the byte through register 31, each register
+selected through `$D600` and reached through `$D601` after the status's
+ready bit (`$D600` bit 7: `x128` shows it clear for a while after a
+data access, and the KERNAL waits for it too) — in CSE's image, not
+common RAM: the VDC's ports are I/O, which `$7E` shows.  A, X and Y
+kept, N/Z from A, as the VIC's.  The VDC's screen is its RAM at
+`$0000`, its attributes at `$0800` (registers 12 / 13 and 20 / 21 at a
+`RUN`-started `SYS`, recorded); CSE writes cells, never attributes: the
+clear (`$93` through `BSOUT`) fills every attribute with the editor's
+current one (`$F1`), whose bit 7 — the alternate character set — `$0E`
+sets (recorded), so CSE's cells show the lower-case set, in the one
+colour.  A screen code with bit 7 set shows its glyph inverted
+(`c128_boot.json`), so the cursor and every inverted cell are the 40
+columns' XOR of bit 7; the VDC's own cursor is off (register 10 `$A0`
+at the `SYS`, recorded) and stays off: CSE's is the only one.  CSE
+runs at 2 MHz while the VDC shows (`$D030` bit 0, which the VIC's
+display does not survive) and at 1 MHz while the VIC does; a fresh
+start gives the program the run premise's `$FC`, and a break keeps the
+program's `$D030` apart from CSE's (`c128_swap`).  The source editor's
+row scrolls are the c64's `_copy_row` through these entries in both
+displays (C4: ≈ 31 000 cycles a row scroll in 40 columns, a full
+repaint ≈ 90 000; C6 measures 80's).  Everything else is the KERNAL's, through
 `KCALL` and `BSOUT` (`PLATFORM_KERNAL_TEXT`, `c128_editor.json`):
 
 | Routine | c128 body |
 |---|---|
-| `io_geometry` | `HOME HOME`, `SCRORG`: X + 1 the width, Y + 1 the height, A the last column; `scr_lo` / `scr_hi` filled from `$0400` |
+| `io_geometry` | `HOME HOME`, `SCRORG`: X + 1 the width, Y + 1 the height, A the last column; `scr_lo` / `scr_hi` filled from `$0400` (the VIC's screen) or `$0000` (the VDC's) |
 | `restore_colors` | the c64's — border, background, the colour RAM filled (I/O, which `$7E` shows) — with the text colour as a colour code through `BSOUT` (the m65's way) |
 | `reset_screen` | `restore_colors`, then `$93` through `BSOUT`: the screen and its colour |
 | `scroll_up` | `ESC V` (`io_esc`: ESC, then A, through `BSOUT`) |
 | `io_clear_eol` | `io_sync` (the KERNAL's cursor at CSE's), then `ESC Q` |
 | `kernal_screen_reset` | `ESC O`, `HOME HOME`, `IO_KBD_FLUSH` (the m65's body) |
 | `set_charset`, its lock | `$0E`, `$0B` through `BSOUT` (`PLATFORM_KERNAL_CHARSET`; `vic_reset`'s tail) |
-| `vic_reset` | the border and background colours, then `set_charset`; the rest of the VIC is the editor's, kept by its interrupt from its shadows |
+| `vic_reset` | the border and background colours, then `set_charset`; the rest of the VIC is the editor's, kept by its interrupt from its shadows.  In 80 columns also the VDC's: its screen and attribute addresses (registers 12 / 13 `$0000`, 20 / 21 `$0800`), its cursor off (10 `$A0`) and its background (26's low nibble) the theme's, through the ROM's VIC-to-VDC colour table's values (`$CE5C`, a ROM reading: CSE carries its own copy) — written back at every return from the program, as the m65 writes its VIC-IV set |
+| `screen_mode_set` | ESC X (the other display), ESC 4, ESC 8 typed at the prompt (`PLATFORM_ESC_MODES`, the m65's arming): `SWAPPER` when the display changes, then `$D030` bit 0 (2 MHz with the VDC), `io_geometry`, `vic_reset`, `reset_screen` — the screen cleared, the prompt on the last row |
 
 `WIDTH`, `HEIGHT`, `LAST_COL` and `scr_lo` / `scr_hi` are the m65's
 run-time cells (`PLATFORM_GEOMETRY`); `scr_width` and `scr_last_col`
-are page 0's `$82`, `$83`.  The cold start forces 40 columns: when the
-KERNAL's active display is the VDC (`$D7` bit 7), it calls `SWAPPER`.
-*(planned, C6)* **80 columns**: the VDC body — the port protocol
-(`$D600` / `$D601`: registers 18 / 19 the address, 31 the data,
-auto-increment) —, `screen_mode_set` through `SWAPPER` with `$D030`
-bit 0 (2 MHz) while the VDC shows; `LINE_MAX` 79, `SCREEN_WIDTH_MAX` 80
-and `MEM_ROW_MAX` 16.
+are page 0's `$82`, `$83`.  The cold start keeps the KERNAL's active
+display (C2 to C5 forced 40 columns).  The buffers are sized for 80
+columns, as the m65's: `SCREEN_WIDTH_MAX` 80, `MEM_ROW_MAX` 16,
+`LINE_MAX` 79 — in 40 columns the editor's typing cap is `LAST_COL`,
+39, and a longer line's tail is hidden, as on the m65 in 40 × 25.
 
 ### Screen save
 
@@ -1186,10 +1211,16 @@ the bracket comes back to it: the IRQ through the mirror and
 into `irq_rcr` and RESTORE alone puts it back; RUN/STOP+RESTORE ends
 in `cse_refresh` with CSE's `$7E` and `$04`, which the stub set.  The colour RAM is not
 saved (one colour, as on c64).  *(planned)* On the ROM installation
-the save is in CSE's state.  *(planned, C6)* 80 columns: the VDC's
-block copy (register 24 bit 7, 30 the count, 32 / 33 the source) into
-the VDC's own spare 12 K, the help popup's stash likewise — no CPU
-memory.
+the save is in CSE's state.  **80 columns** (C6): the VDC's block
+copy, inside the VDC — the screen's `$0000–$07FF` (its 2 000 cells and
+the unused rest of the page) to `$1000–$17FF` and back, eight copies of
+256 bytes (register 24 bit 7 set for the copies and given back as it
+was, 32 / 33 the source, 18 / 19 the destination, 30 the count;
+`c128_vdc.json`); `$1000–$1FFF` is RAM the KERNAL's 80 columns do not
+use (the screen `$0000`, the attributes `$0800`, the character sets
+`$2000–$3FFF`).  No CPU memory; the attributes are not saved (one
+colour, as the VIC's colour RAM).  The c128 has no help popup
+(ruling 6), so nothing else stashes.
 
 ### Disk bank
 

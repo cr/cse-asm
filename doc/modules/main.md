@@ -78,8 +78,8 @@ sequence with the c128's steps: the cold-ZP snapshot of `$01–$8F`
 and the zeroing of `$02–$8F`, as on the c64 (BASIC 7's page 0, the
 swap's range), the ten function keys'
 lengths swapped with CSE's zeros (`0.1000–0.1009`, through the cell
-routines: a key gives its own code), 40 columns forced (`SWAPPER`
-when `$D7` bit 7 shows the VDC), `setup_interrupts`, `io_geometry`
+routines: a key gives its own code), the display the KERNAL has
+active kept (`$D7` bit 7, C6: the VDC at 2 MHz, `$D030` bit 0), `setup_interrupts`, `io_geometry`
 from `SCRORG`, `reset_screen` through `BSOUT`, the splash,
 `main_loop_top`; no workspace fill (the program region is bank 0's,
 apart from CSE: `PLATFORM_APART`).  BASIC's interrupt part (`$0A04`
@@ -278,7 +278,7 @@ in kernel code (`in_userland` bit 7 clear).
 
 ### cse_refresh
 **In:** jumped to by `cse_nmi_handler` (NMI in kernel mode),
-on m65 `main_loop` (ESC 4 / 5 / 8, after `screen_mode_set`) and
+on m65 and c128 `main_loop` (ESC 4 / 5 / 8; c128 ESC X / 4 / 8 — after `screen_mode_set`) and
 `repl.s`'s `R` (after
 `end_debug_body`).
 **Out:** does not return.  SP = `reg_sp` (the user's SP at the
@@ -359,7 +359,7 @@ had set it in the cycles before `run_line`'s dispatch read it is
 dropped with the rest of the interrupted work, so the next
 `main_loop_top` pass cannot take the flag for a return from userland
 and print a phantom break panel (the flag's micro-race, closed
-2026-11-29; the user types the command again); on m65 `esc_armed = 0` (an ESC before
+2026-11-29; the user types the command again); on m65 and c128 `esc_armed = 0` (an ESC before
 RUN/STOP+RESTORE arms nothing after it), `expr_reset` (expr.md: the
 abandoned assembly's `expr_bank` and an evaluation's 32-bit opt-in
 cleared) and CSE's `SYSFLAGS` (`io_cse_keys`: CSE's keys whatever a
@@ -430,7 +430,7 @@ m65 zp.s's BSS — `esc_armed` alone in CSE's base page.
 | `stop_cooldown` | `$13` | RUN/STOP edge filter (§ Keyboard), also set by repl.s's `hygiene_after_userland`; 0 from cold init (`_main` step 2, as all of CSE's ZP). |
 | `main_key` | `$2C` | the key `main_loop` is dispatching. |
 | `run_user_pending` | `$36` | `MODE_NONE` (0) / `MODE_JUMP` (1) / `MODE_RESUME` (2), from `src/run_state.inc`: set by repl.s's `j`/`g`/`c`/`t`/`o`, dispatched by `main_loop` after `exec_line` returns; 0 from `reset_globals`. |
-| `esc_armed` | — | (m65 only, base page) the REPL's last key was ESC: a following 4, 5 or 8 switches the screen mode. |
+| `esc_armed` | — | (m65, base page; c128, page 0) the REPL's last key was ESC: a following 4, 5 or 8 (c128: X, 4 or 8) switches the screen mode. |
 
 `fk_chain` — the key chain's next key, its offset into `fk_keys`
 + 1 (0 = no chain; § Layer 4) — is zp.s's: c64 ZP `$7D`, m65 zp.s's
@@ -545,7 +545,7 @@ triggering event), not what it does:
 |-------------|--------|--------------|
 | `cse_recover` | CSE internal fault (BRK in kernel code) | `cse_brk_handler` with `in_userland` bit 7 clear |
 | `cse_end_debug` | the user chose to end the debug session | `a`, `j`/`g` gates (`warm_cont = 1`, replay) |
-| `cse_refresh` | the user asked for the view back | NMI in kernel mode; m65 ESC 4 / 5 / 8; `R` |
+| `cse_refresh` | the user asked for the view back | NMI in kernel mode; m65 ESC 4 / 5 / 8, c128 ESC X / 4 / 8; `R` |
 
 They compose the three body subroutines (Interface above):
 
@@ -909,8 +909,8 @@ editor ignores them.  The codes are the same on both platforms
 | INS | Right-shift the row from the cursor, opening a space there (any column, 0 included); the character pushed into the last column (39; m65 `LAST_COL`) is dropped, that column stays blank.  Only the cursor row changes. |
 | HOME | Cursor to the column after an address prompt's `:` on the cursor's row — col 5 on an `AAAA:` row (`:` in col 4; on m65 a flat `H.AAAA:` row's `:` in cols 4–8, the prompt found by its shape as DEL finds it — main.s's `prompt_col`), col 0 on a row without one. |
 | TAB (m65) | Nothing: `$09` reaches the REPL untranslated and is not a printable character (in the editor it is a tab, [editor.md § Tab character](editor.md#tab-character)).  SHIFT+SPACE types `$A0`, a printable. |
-| CLR (SHIFT+CLR/HOME) | The cursor's row becomes an empty prompt: `show_prompt` writes the prompt from col 0 — `AAAA:` of the current address, the one RETURN on an empty row uses; on m65 with the bank prefix ([repl.md § Banks](repl.md#banks-m65)) — and `io_clear_eol` blanks the rest of the row; the cursor rests after the `:`.  Only that row changes; a debug session is untouched.  The screen redraw is RUN/STOP+RESTORE's (`cse_refresh`, § NMI dispatch; on m65 also ESC 4 / 5 / 8's).  ESC (`$1B`; on the C64 CTRL+[) does not redraw: on the C64 it is typed as any other control code, on m65 it arms the mode switch (below). |
-| ESC 4 / 5 / 8 (m65) | ESC only arms `esc_armed`, the screen kept; a `4`, `5` or `8` as the next key switches the mode (`screen_mode_set`: 40 × 25, 80 × 50, 80 × 25) and jumps to `cse_refresh` — the screen cleared, the prompt on the mode's last row.  Any other key ends the sequence and is handled as usual.  ESC is armed in the REPL only, so the editor never switches. |
+| CLR (SHIFT+CLR/HOME) | The cursor's row becomes an empty prompt: `show_prompt` writes the prompt from col 0 — `AAAA:` of the current address, the one RETURN on an empty row uses; on m65 with the bank prefix ([repl.md § Banks](repl.md#banks-m65)) — and `io_clear_eol` blanks the rest of the row; the cursor rests after the `:`.  Only that row changes; a debug session is untouched.  The screen redraw is RUN/STOP+RESTORE's (`cse_refresh`, § NMI dispatch; on m65 and c128 also the ESC modes').  ESC (`$1B`; on the C64 CTRL+[) does not redraw: on the C64 it is typed as any other control code, on m65 and c128 it arms the mode switch (below). |
+| ESC 4 / 5 / 8 (m65), ESC X / 4 / 8 (c128) | ESC only arms `esc_armed`, the screen kept; a `4`, `5` or `8` as the next key switches the mode (`screen_mode_set`: 40 × 25, 80 × 50, 80 × 25) and jumps to `cse_refresh` — the screen cleared, the prompt on the mode's last row.  On c128 `X` switches to the other display (the C128 editor's own ESC X), `4` to the VIC's 40 columns, `8` to the VDC's 80; a key that names the display already shown redraws it.  Any other key ends the sequence and is handled as usual.  ESC is armed in the REPL only, so the editor never switches. |
 
 #### Editor mode keys
 

@@ -37,8 +37,16 @@ colour code through `BSOUT` (`pet_colour`, the m65's table) instead of
 `CHRCOLOR`.  `vic_reset` sets the border and the background, then
 falls into `set_charset` (`$0E`, `$0B` through `BSOUT`): the rest of
 the VIC is the editor's, kept from its shadows by its interrupt.
-`screen_mode_set` is the ESC modes' (m65; `PLATFORM_ESC_MODES`).
-*(planned, C6)* The VDC's body for 80 columns.
+**In 80 columns** (C6) the same entries reach the VDC: the cells
+through cse_io's VDC body, the geometry from `SCRORG` with the screen
+at the VDC's `$0000`, the clear, the scroll and the erase the KERNAL
+editor's on the VDC; `vic_reset` also writes back the VDC's screen
+and attribute addresses, its cursor off and its background from the
+theme (`vdc_colour`, the ROM's VIC-to-VDC table's sixteen values).
+`screen_mode_set` (`PLATFORM_ESC_MODES`, m65 and c128): on c128 A is
+`'X'` (the other display), `'4'` or `'8'`; `SWAPPER` when the display
+changes, `$D030` bit 0 for it (2 MHz with the VDC), then the m65's
+tail — `io_geometry`, `vic_reset`, `reset_screen`.
 
 ### theme_init
 **In:** none

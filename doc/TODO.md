@@ -5340,6 +5340,171 @@ platforms), its own cycle.  The release disk's compression and the
 bundle (C7).  As before: Tier M by hand (a zero-length function key's
 code, C2); 80 columns (C6).
 
+### C6 — the delta (2026-12-02)
+
+**What C6 finds** (a survey of the code and three recordings on
+`x128`, 2026-12-02).  The m65 already runs CSE in 80 and in 40
+columns, and nearly all of it is shared with the c128 by trait:
+`mem_row`, the `m` row's width, `?`'s 16-bit binary, the step panel's
+height, the editor's `LAST_COL` and its hidden tails are
+`PLATFORM_GEOMETRY`'s, which the c128 has.  What is the c128's alone:
+1. **The cells.**  `SCR_LDA` / `SCR_STA` reach only the VIC's screen
+   (`cell_sta` / `cell_lda`: common RAM's `far_sta` / `far_lda` with
+   `$3F`).
+2. **The start.**  The cold start calls `SWAPPER` when `$D7` shows the
+   VDC (C2's 40-column force); `io_geometry`'s c128 body bases the
+   rows at `$0400`.
+3. **The constants.**  `SCREEN_WIDTH_MAX` 40, `MEM_ROW_MAX` 8,
+   `LINE_MAX` 39 in platform.inc's c128 block.
+4. **The editor.**  The save is `copy_1000` (1 000 bytes, the VIC's);
+   the strip's destination is `SCREEN + 23 * 40` and its count 80.
+5. **No mode switch**: `PLATFORM_ESC_MODES` is the m65's, and its
+   blocks in main.s also hold the help popup and `cse_refresh`'s
+   `expr_reset` / `io_cse_keys`.
+6. **`$D030`**: CSE keeps whatever `RUN` left (`$FC`, 1 MHz).
+
+*Facts recorded on `x128` for C6* (scratch runs, 2026-12-02; Step 4
+records them in the golden files — `c128_editor.json` and
+`c128_premise.json` gain the cases): in 80 columns `$0E` sets bit 7 of
+the editor's attribute `$F1` (`$07` → `$87`) and `$93` fills every
+attribute with it, `$8E` clears it again; at a `RUN`-started `SYS` in
+80 columns the VDC's registers are 10 `$A0` (the cursor off), 12 / 13
+`$0000` (the screen), 20 / 21 `$0800` (the attributes), 26 `$F0`, 28
+`$2F`, `$D7` `$80`, `$D030` `$FC`.  Already recorded:
+`c128_boot.json`'s `vdc_glyph_81_is_01_inverted` = true;
+`c128_vdc.json`'s cell, fill and copy sequences.  A ROM reading: the
+editor's VIC-to-VDC colour table at `$CE5C` (`00 0F 08 07 0B 04 02
+0D 0A 0C 09 06 01 05 03 0E`).
+
+**Step 1 — done.**  platform_layer.md (§ Traits: `PLATFORM_ESC_MODES`
+apart from the features, c128 ✓; § Display's c128 paragraph: the
+active display kept, the VDC body, the attributes, the cursor, 2 MHz,
+the table's `io_geometry`, `vic_reset` and `screen_mode_set` rows, the
+buffers at 80; § Screen save: the VDC's block copy to `$1000`).
+memory_design.md (principle 6; § RAM (c128): the save in the VDC).
+screen.md, cse_io.md, main.md (the cold start, ESC X / 4 / 8, the
+`esc_armed` row), editor.md (*On c128* in 80 columns, the strip, the
+matrices' runners), userland_contract.md (§ On c128: C6's state, the
+display, `$D030`, the VDC's layout and RAM), testing.md (the 80-column
+fixture and tests).
+
+*Cost line.*  c64 and m65: **0 B** (the guards around `ESC_MODES`'s
+help and `cse_refresh` parts become their own traits' — byte-identical
+by construction, proved by `cmp`).  c128: **+~290 B** of code and
+data — the VDC cell body ~80 (`vdc_put` / `vdc_get`, the address, the
+two tails), the mode switch ~60 (the arming, `X`, `screen_mode_set`'s
+c128 head, `set_speed`), `vic_reset`'s VDC part ~55 (five registers
+from a table, the background through a 16-byte colour table), the
+editor's VDC save and restore ~65 (`vdc_copy`: eight block copies),
+the strip at run time ~12, the geometry's base +2, `Q`'s 1 MHz +5, the
+start's `SWAPPER` −7 — 21 263 → ~21 550 B, **85 blocks** (~50 B past
+84: the budget 84 → 85 in its own commit).  BSS +89 (`line_buf` +40,
+`_line_buf` +40, `zp_stage_buf` +8, `esc_armed` in page 0's free `$89`
+instead): the floor `1.8600` → ~`1.8400` (27 B free now); `XCODE`
++~25 of its 918 free.  Cycles (estimates, measured at Step 4): a VDC
+cell ~85 at 2 MHz (~43 µs; the VIC's ~50 at 1 MHz), a full repaint in
+80 columns ~150 000 (~75 ms), a row scroll ~50 ms (the 40 columns'
+~31); the save or the restore eight block copies (~2 000 VDC cycles).
+Test time: tests/c128 +~12 s (41.9 of 60 now); Tier X +~3 s (32.3).
+
+**Step 2 — CDD analysis.**
+
+*Docs against code.*  The six items above; everything else Step 1
+states is in the code (the shared `PLATFORM_GEOMETRY` paths, the
+KERNAL's `ESC` functions on the VDC — `c128_editor.json`'s 80-column
+cases).
+
+*Against the plan's C6* (each item a change for the Go):
+1. **The keys: ESC X, ESC 4, ESC 8** at the prompt — the C128 editor's
+   own ESC X (the other display) and the m65's digits on the m65's
+   arming code (`'5'`, 80 × 50, stays the m65's).  The plan named only
+   "`screen_mode_set` through `SWAPPER`".  Alternatives: ESC X alone
+   (−8 B), the digits alone (−4 B).
+2. **2 MHz with the VDC**, as the plan says, and `Q` leaves 1 MHz
+   (`$FC`, as `RUN` left it) — BASIC does not inherit CSE's speed.
+3. **The VDC's background from the theme** (register 26's low nibble,
+   CSE's copy of the ROM's colour table; ~28 B of the ~55).  Without
+   it, `C` in 80 columns changes the text colour only (the KERNAL
+   translates colour codes) and the background stays the KERNAL's
+   black.
+4. **The VDC's layout written back at every return from the program**
+   (`vic_reset`'s 80-column part: registers 12 / 13, 20 / 21, 10) —
+   the m65's `vic_reset` model; the plan was silent.  Without it a
+   program that moves the VDC's screen leaves CSE writing cells nobody
+   sees (the contract would then name it a program's rule instead).
+5. **The help stash** of the plan is dropped: the c128 has no help
+   popup (ruling 6).
+6. **The scroll stays `_copy_row`** unless Step 4 measures a row
+   scroll or a repaint in 80 columns over half again the 40 columns'
+   (~46 ms, ~135 ms): then the scroll gets the VDC's block copy for the
+   rows (~30 B), reported in the record.
+7. **One cycle, two stages**: (a) the display and the REPL — the cell
+   body, the start, the constants, the switch, `$D030`, `vic_reset`;
+   (b) the editor — the save, the strip, the measurement.  Each stage
+   its own commits with the byte identity; one record.
+
+*Handoff audit (C14)* — every consumer of what C6 adds or moves:
+- **platform.inc**: the c128 block's `SCREEN_WIDTH_MAX` / `MEM_ROW_MAX`
+  / `LINE_MAX`; `PLATFORM_ESC_MODES` in the c128 traits; `MODE_80`
+  (`$D7`) read by the tails; `D030_CSE` also `Q`'s.
+- **main.s**: the cold start's `SWAPPER`; `main_loop`'s `@key` block
+  and `@not_esc` (`PLATFORM_HELP` for the help popup inside them);
+  `cse_refresh`'s block (`esc_armed` the trait's; `expr_reset` and
+  `io_cse_keys` the m65's — `PLATFORM_WIDE` and `PLATFORM_M65`);
+  `CH_ESC` and `KEY_HELP`.
+- **zp.s**: `esc_armed` in the c128's page 0 (`ZEROPAGE`, which then
+  ends at `$89`); the swap covers `$00–$8F`, so it travels with CSE's
+  page.
+- **screen.s**: `screen_mode_set`, `vic_reset`; **cse_io.s**: the tails,
+  `io_geometry`; **editor.s**: `enter_editor` / `leave_editor`, the
+  strip; **debugger.s**: `c128_swap`, `seed_c128` (unchanged: `$D030`
+  travels as it is); **repl.s**: `line_buf`, `zp_stage_buf` grow,
+  `mem_row` (shared); **asm_src.s**: `_line_buf`.
+- **The audits**: the trait table (`PLATFORM_ESC_MODES` leaves the
+  feature row); the KERNAL-free check (`XCODE` gains no `KCALL`:
+  `vdc_copy` is `CODE`, called from the editor through `jsr`); the
+  test-only audit (no new export for tests); `test_c128_size.py`'s
+  budget and floor; the unused-thunk check (`SWAPPER` stays used by
+  `screen_mode_set`).
+- **Tests and dev/** (grep `SCREEN_WIDTH_MAX`, `LINE_MAX`,
+  `MEM_ROW_MAX`, `MODE_80`, `SWAPPER`, `esc_armed`, `screen_mode_set`,
+  `copy_1000`, `23 \* 40`): the c128 tests that assume 39-column lines
+  or 8-byte `m` rows in 40 columns (unchanged in 40: the cap is
+  `LAST_COL`); `C128Emu.screen_row` reads the VDC by `$D7` (C0);
+  editor_cap's 79-column cases (the m65's).
+
+**Step 3 — TDD analysis.**
+
+*Gaps:* no c128 test runs in 80 columns; no test of a mode switch on
+c128; the VDC's protocol is tested on the device model only.  *Tests*,
+written first (`tests/c128/`, `at_prompt_80`: `SWAPPER` before the
+install; ConfigTear on):
+
+| Test | Where | K | Holds |
+|---|---|---|---|
+| the recordings | `test_c128_editor.py`, `test_c128_premise.py` (replays) | K5 | `$0E` / `$93` / `$8E` in 80 columns: `$F1` and the attributes; the VDC's registers 10, 12, 13, 20, 21, 26 at an 80-column `SYS` — C128Emu as `x128` |
+| the start in 80 | `test_c128_vdc_display.py` | K1 | the splash and the prompt on the VDC's rows, row 24 `1c00:`; `scr_width` 80, `LAST_COL` 79, the rows at `$0000 + 80 × r`; `$D030` bit 0 set; `$D7` kept (no `SWAPPER`) |
+| a cell through each entry | `test_c128_vdc_display.py` | K1 | `scr_sta_` / `scr_lda_` of every pointer write and read the VDC's RAM at the pointer plus Y, A X Y kept, N/Z from A |
+| the REPL at 80 | `test_c128_vdc_display.py` | K1 | `? 1+1`, `m $1c00` 16 bytes a row, `r` one row, a scroll at the last row (`ESC V` on the VDC) |
+| the switch | `test_c128_vdc_display.py` | K1 | ESC 4 from 80 and ESC 8 from 40, ESC X both ways: the display (`$D7`), the geometry, `$D030` bit 0, the screen cleared, the prompt on row 24; ESC 5 is a typed `5` |
+| the layout back | `test_c128_vdc_display.py` | K1 | a program that writes VDC register 12 and BRKs: the break panel on the VDC's `$0000` (register 12 back), the cursor mode `$A0`; the background the theme's |
+| `Q` | `test_c128_vdc_display.py` | K1 | leaves `$D030` `$FC` |
+| the editor at 80 | `test_c128_source_editor.py` (parametrized by display) | K1 | the layout (the bar on row 22, 80 wide), the save — the VDC's `$1000` holds the screen, every cell and the cursor back, the VDC's register 24 as before —, the line cap's four at 79, the selection, RETURN on the bottom row (22, 80), `editor_seq` 30 steps |
+| in 40, longer lines | `test_c128_source_editor.py` | K1 | a 60-character line loads whole, its tail hidden behind `>` (`LINE_MAX` 79) |
+| Tier X | `tests/emulator/test_c128_boot.py` | K5 | `x128 -80col`: the release PRG `RUN` shows the same VDC rows as C128Emu's 80-column start |
+
+*Feasibility:* C128Emu's VDC model holds the protocol, the block copy
+and the fill (`c128_vdc.json`); its status is always ready, so the
+ready-bit wait is held by `x128` alone (the Tier X start).  *Test-only
+surface:* none.  *Budget:* tests/c128 +~12 s; if over 55 s, the 80
+columns' editor runs the cap's and the layout only.  *Implications
+for the code:* none beyond Step 2.
+
+**For the operator's Go.**  Step 2's items 1–7 — the keys ESC X / 4 / 8,
+2 MHz and `Q`'s 1 MHz, the VDC's background, the layout written back,
+no help stash, the scroll's measured rule, two stages — at the cost
+line: 85 blocks, the floor ~`1.8400`.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

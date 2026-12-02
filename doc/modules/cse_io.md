@@ -39,8 +39,12 @@ routine; A, X, Y kept); the cursor is CSE's own `IO_CX` / `IO_CY`
 through `KCALL`); `io_getc` is `GETIN` through `KCALL`, `io_kbhit` the
 KERNAL's key count `$D0`; `io_clear_eol` is `io_sync`, then `ESC Q`
 through `BSOUT` (`io_esc`).  `io_init` runs `io_geometry`, whose c128
-body is the m65's from `SCRORG` with the screen at `$0400` (the VIC's;
-no bank, no colour pointer).
+body is the m65's from `SCRORG` with the screen at `$0400` (the VIC's)
+or `$0000` (the VDC's, `$D7` bit 7; no bank, no colour pointer).  In
+80 columns (C6) output goes to the VDC's screen through the same
+`SCR_STA` entries, whose shared tails take the VDC's body: the address
+into registers 18 / 19, the byte through 31, each register after
+`$D600`'s ready bit (`vdc_reg`); A, X, Y kept, N/Z from A.
 
 cse_io.s owns the far routines on c128: `far_sta` and `far_lda` in its
 `COMMON` segment (common RAM), and in its `CODE` one entry per

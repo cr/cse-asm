@@ -1283,7 +1283,22 @@ closing the file; no KERNAL message on the screen.  Tier X
 in `x128`, `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541
 -list` and the status, a PRG `s` with its status and `l` back, the
 source `s` listed and read back by `c1541` after `x128` quits (6.4 s,
-one `x128` for the module).
+one `x128` for the module).  80 columns (C6): `tests/c128/conftest.py`'s
+`at_prompt_80` is the booted machine with the KERNAL's `SWAPPER` run
+before the PRG is installed (C128Emu boots in 40 columns: the 40/80
+key is not modelled), so CSE's cold start finds the VDC active; on it
+(`test_c128_vdc_display.py`) the cold start reaches the prompt on the
+VDC's row 24 at 2 MHz, a cell written and read through each entry
+keeps A, X and Y, `m` shows 16 bytes and `r` one row, a scroll at the
+last row, ESC X / 4 / 8 switch the display both ways (the geometry,
+`$D030`, the screen cleared), a break after a program moved the VDC's
+screen address gets the KERNAL's layout back; the editor's tests run a
+second time in 80 columns (`C128Ed` reads the VDC's RAM): the layout,
+the VDC screen saved to `$1000` and restored cell for cell, the line
+cap's four at 79, the selection, RETURN on the bottom row, the key
+sequences (30 steps).  Tier X (`tests/emulator/test_c128_boot.py`,
+`x128 -80col`): the release PRG starts in 80 columns and shows the
+same prompt rows as C128Emu's 80-column start.
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the

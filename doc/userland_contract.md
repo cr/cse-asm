@@ -493,7 +493,7 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 > **In development** on branch `c128`
 > ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
-> this section states C5's state; 80 columns is C6's.
+> this section states C6's state.
 
 A program under the c128 build has **bank 0 whole**, as `RUN` leaves
 it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
@@ -528,6 +528,16 @@ the assembler writes bank 0's RAM from `workstart` to `$FEFF`;
 breakpoints go from `workstart` to `$BFFF`.  CSE refuses only the
 writes that would stop it: common RAM's routines and bank 1 from the
 source text up ([memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)).
+CSE shows itself on the display the KERNAL has active, the VIC's 40
+columns or the VDC's 80, and switches by ESC X / 4 / 8 at its prompt.
+With the VDC it runs at 2 MHz; a fresh start gives the program 1 MHz
+(`$D030` = `$FC`, as `RUN` leaves it) and a break keeps the program's
+`$D030` apart from CSE's.  CSE's 80 columns are the KERNAL's layout —
+the VDC's screen at `$0000`, its attributes at `$0800`, the character
+sets at `$2000` — and its own RAM at `$1000–$17FF` holds the editor's
+screen save; at every return from the program CSE writes back the
+screen and attribute addresses and the VDC's cursor mode, so a program
+may move them, but the VDC's RAM it changes stays changed.
 CSE's disk commands work on bank 0: `l` of a PRG writes bank 0's RAM
 (under the program's ROMs and I/O too), `s` saves what the program's
 CPU sees, and `$` streams the directory, writing none of the

@@ -9,9 +9,9 @@
 | [`src/editor.s`](../../src/editor.s) | implementation |
 | [`tests/integration/test_editor.py`](../../tests/integration/test_editor.py) | test contract |
 | [`tests/integration/test_m65_source_editor.py`](../../tests/integration/test_m65_source_editor.py) | test contract — the editor on the m65 PRG ([§ On m65](#on-m65-the-layout-follows-the-mode)): what m65 changes — the layout per mode, the source in bank 2, the 79 cap, the 47-row view, the colour RAM and the screen save, a mode change between visits — and representatives of the two matrices that cross the bank-2 far pointers; one ROM |
-| [`tests/integration/editor_cap.py`](../../tests/integration/editor_cap.py) | test contract — the line cap's matrix (§ Long lines and the overflow indicator): every entry point, a case that fits and one that would pass the cap; run in full by test_editor.py (c64), four cases by test_m65_source_editor.py (80 × 25) and the same four by tests/c128/test_c128_source_editor.py (40 × 25) |
-| [`tests/integration/editor_clip.py`](../../tests/integration/editor_clip.py) | test contract — the clipboard's and the line moves' matrix (§ Clipboard and line moves): each key from a load, the view on forty lines, swaps with a clipboard present, the undo; run in full by test_editor.py (c64), seven cases by test_m65_source_editor.py (80 × 25) and the same seven by tests/c128/test_c128_source_editor.py (40 × 25) |
-| [`tests/integration/editor_seq.py`](../../tests/integration/editor_seq.py) | test contract — seeded random key sequences against a line model ([testing.md § Principles](../testing.md#principles), item 22): the text, the cursor's line, the refusals, the view's least move and every source row's render after every key, the undo among the keys; one seed, run by test_editor.py (c64, 100 steps) and tests/c128/test_c128_source_editor.py (50 steps) |
+| [`tests/integration/editor_cap.py`](../../tests/integration/editor_cap.py) | test contract — the line cap's matrix (§ Long lines and the overflow indicator): every entry point, a case that fits and one that would pass the cap; run in full by test_editor.py (c64), four cases by test_m65_source_editor.py (80 × 25) and the same four by tests/c128/test_c128_source_editor.py (40 × 25 and 80 × 25) |
+| [`tests/integration/editor_clip.py`](../../tests/integration/editor_clip.py) | test contract — the clipboard's and the line moves' matrix (§ Clipboard and line moves): each key from a load, the view on forty lines, swaps with a clipboard present, the undo; run in full by test_editor.py (c64), seven cases by test_m65_source_editor.py (80 × 25) and the same seven by tests/c128/test_c128_source_editor.py (40 × 25; in 80 × 25 the selection's) |
+| [`tests/integration/editor_seq.py`](../../tests/integration/editor_seq.py) | test contract — seeded random key sequences against a line model ([testing.md § Principles](../testing.md#principles), item 22): the text, the cursor's line, the refusals, the view's least move and every source row's render after every key, the undo among the keys; one seed, run by test_editor.py (c64, 100 steps) and tests/c128/test_c128_source_editor.py (50 steps in 40 × 25, 30 in 80 × 25) |
 
 ## Purpose
 
@@ -370,7 +370,8 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
    22–23 → 23–24 (the cursor on row 24) do not overwrite their own
    source.  The strip copy reads and writes screen RAM, so it needs
    no banking (c128: through the cell entries, `SCR_LDA save_ptr` /
-   `SCR_STA ed_scr` with `ed_scr` at row 23).
+   `SCR_STA ed_scr` with `ed_scr` at row H − 2 and two rows' cells,
+   2 × width: 80 in 40 columns, 160 in 80).
 3. `ed_ensure_init`.
 4. Smart indent seed: if the buffer is **truly empty** — both
    `gap_lo == buf_base` (no content before the gap) AND
@@ -385,7 +386,8 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
 6. Sync the KERNAL cursor to the editor cursor, `state = ST_EDIT`.
 
 **`leave_editor`:** copy the saved REPL screen back (`copy_1000`,
-its own bracket: c64 `$34`, c128 `$7F` and the 4 K bottom), restore the REPL cursor (`io_sync`),
+its own bracket: c64 `$34`, c128 `$7F` and the 4 K bottom; c128 in 80
+columns the VDC's block copy back), restore the REPL cursor (`io_sync`),
 `state = ST_REPL`.
 
 This is a full screen swap — no shared display area.  The editor
@@ -404,9 +406,20 @@ read by `copy_1000` with common RAM's bottom widened to 4 K (bank 0's
 screen at `0.0400` in view) and `$FF00` = `$7F` (bank 1's RAM under the
 I/O in view) — one bracket for the whole copy, not a far access per
 byte; the context strip comes from the screen before anything draws,
-as on c64.  The rows 23–24 and the copy's 1 000 bytes are 40 × 25's
-until C6 (80 columns: the VDC's block copy,
+as on c64.  **In 80 columns** (C6) the same code on the VDC's cells
+(`$D7` bit 7 picks the body in the entries' tails): the rows 80 wide,
+`LAST_COL` 79, the strip two rows of 80; the save is the VDC's block
+copy of its screen page to its own RAM at `$1000` and back (`vdc_save`
+/ `vdc_restore` beside `copy_1000`, which stays the 40 columns' —
 [platform_layer.md § Screen save](../platform_layer.md#screen-save)).
+A VDC cell costs more than a VIC one (two address registers and the
+data, each after the ready bit) but CSE runs at 2 MHz there; C6
+measures a repaint and a row scroll, and if either passes the 40
+columns' (~90 ms, ~31 ms at 1 MHz) by half again, the scroll gets the
+VDC's block copy for the rows — its own decision at C6's Step 4.
+`LINE_MAX` is 79 on c128 in both displays (the m65's), so a line
+longer than 39 is loaded and kept in 40 columns, its tail hidden
+behind the `>` as on the m65 in 40 × 25.
 
 ### Keystroke dispatch
 
@@ -681,7 +694,8 @@ a load, checked whole — the buffer, the cursor's line and column, the
 KERNAL cursor, `>` on exactly the long rows, a refusal's blip with the
 buffer and `ed_dirty` as before — on the c64; m65, whose caps are the
 same code with `LAST_COL` 79, runs four of its cases in 80 columns
-and the 40-column long line.
+and the 40-column long line; c128 the same four in 40 and in 80
+columns.
 
 **Rationale — joins and loads keep long lines.**  A DEL join or a
 load that makes or brings a line wider than 39 preserves every byte
