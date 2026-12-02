@@ -760,12 +760,13 @@ Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65
   addresses directly.
 - **`KBSS` and `IOBSS` are in place on c64 and m65** (v1.2's W4 and
   W5: [§ Main build pipeline](#main-build-pipeline),
-  [§ The m65 builds](#the-m65-builds)) — each module reserves its
+  [§ The m65 builds](#the-m65-builds)), **and on c128** (`KBSS` since
+  C2, `IOBSS` since C4) — each module reserves its
   blocks, the linker places and bounds them, `make size` lists them.
   The class is the platform's: the REPL screen save is `IOBSS` on the
-  c64 (under the I/O) and `KBSS` on the m65 (the data window shows it,
+  c64 and the c128 (under the I/O) and `KBSS` on the m65 (the data window shows it,
   though screen.s copies it by DMA); the name heap is `KBSS` on the
-  c64 and `IOBSS` on the m65 (under the monitor ROM, far).
+  c64 and the c128 and `IOBSS` on the m65 (under the monitor ROM, far).
 
 **Placement.**  One linker config per build maps the classes to its
 places; a class a build does not constrain shares the area of the

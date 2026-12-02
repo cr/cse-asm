@@ -110,8 +110,9 @@ platform define, and a site tests the trait:
 | `PLATFORM_KERNAL_CURSOR` | the terminal's state is the KERNAL's: cursor, blink, quote, line links | ✓ | — | — |
 | `PLATFORM_KEY_CELLS` | the key count, the STOP cell and the STOP key's matrix bit are read directly | ✓ | — | ✓ |
 | `PLATFORM_GEOMETRY` | the screen's geometry is run-time state: `scr_width` …, the row tables | — | ✓ | ✓ |
-| `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor | — | *(ruling 7)* | ✓ |
+| `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor — the REPL's; the source editor's row scrolls are `_copy_row`'s on every platform ([editor.md § Mode switching](modules/editor.md#mode-switching)) | — | *(ruling 7)* | ✓ |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
+| `PLATFORM_SAVE_UNDER_IO` | the editor's REPL screen save is RAM under the I/O, copied by the CPU with the I/O switched out: `copy_1000`, `REPL_SCREEN` in `IOBSS` ([§ Screen save](#screen-save)) | ✓ | — | ✓ (C4, 40 columns) |
 | `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |
 | `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3: the `USER` pointers) |
 | `PLATFORM_FLAT` | flat addresses `B.AAAA`: the two address spaces of the REPL — the current and the command address with their space (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`), the prefix on rows and in the prompt (`put_bank`, `parse_flat_ptr1`), the carry of `+` / `-` into the bank, the spaces in `h` / `f` / `T`'s records ([repl.md § Banks](modules/repl.md#banks-m65)) | — | ✓ (28 bits) | ✓ (C3c: the two banks; the literal read by shape, not an expression factor — ruling 2) |
@@ -1122,7 +1123,9 @@ around the access and `$7E` back; A, X and Y kept, N/Z from A (~50
 cycles a cell).  The pointers: `_io_scr`, `ed_scr`,
 `ed_tmp` (writes), `_io_scr`, `ed_tmp`, `rp_ptr`, `save_ptr` (reads) —
 a new site with another pointer adds its entry.  The cells hold one colour, as on the C64: the colour
-RAM is filled by the clear.  Everything else is the KERNAL's, through
+RAM is filled by the clear.  The source editor's row scrolls are the
+c64's `_copy_row` through these entries (C4: ≈ 31 000 cycles a row
+scroll, a full repaint ≈ 90 000).  Everything else is the KERNAL's, through
 `KCALL` and `BSOUT` (`PLATFORM_KERNAL_TEXT`, `c128_editor.json`):
 
 | Routine | c128 body |
@@ -1169,10 +1172,23 @@ the same way into the directory buffer — the screen at `2.D000`, its
 colour at `HELP_COLOUR` (`2.E000`) (`screen_stash` / `screen_unstash`),
 in the REPL and in the editor alike.
 
-**c128** *(planned).*  40 columns: 1 000 bytes of `IOBSS` — under the
-I/O on the RAM installation, in CSE's state on the ROM one.  80 columns: the VDC's block copy (register 24 bit 7, 30
-the count, 32 / 33 the source) into the VDC's own spare 12 K, the
-help popup's stash likewise — no CPU memory.
+**c128** (since C4).  40 columns: the c64's save
+(`PLATFORM_SAVE_UNDER_IO`) — `REPL_SCREEN` is 1 000 bytes of `IOBSS`
+at `1.D000`, under bank 1's I/O, written and read by `copy_1000`
+inside one bracket: `$D506` from `$04` to `$05` (common RAM's bottom
+1 K → 4 K, so `$0400–$07E7` is bank 0's: the VIC's screen), then
+`$FF00` from `$7E` to `$7F` (RAM 1 everywhere, the I/O out: `1.D000`
+in view); after the copy the two back in reverse order, `inc` / `dec`
+each (`c128_mem.json`, *common 4K bottom, RAM 1*).  An interrupt inside
+the bracket comes back to it: the IRQ through the mirror and
+`$FF33` restores the `$FF00` it interrupted, the NMI stub reads `$D506`
+into `irq_rcr` and RESTORE alone puts it back; RUN/STOP+RESTORE ends
+in `cse_refresh` with CSE's `$7E` and `$04`, which the stub set.  The colour RAM is not
+saved (one colour, as on c64).  *(planned)* On the ROM installation
+the save is in CSE's state.  *(planned, C6)* 80 columns: the VDC's
+block copy (register 24 bit 7, 30 the count, 32 / 33 the source) into
+the VDC's own spare 12 K, the help popup's stash likewise — no CPU
+memory.
 
 ### Disk bank
 

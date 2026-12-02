@@ -227,7 +227,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `advance_to_vcol` | A = target col | — | cursor right toward the target, stopping at CR/EOF or before a char that would overshoot |
 | `_strip_label_tab` / `_strip_leading_tab` | — | — | smart-colon (§ Tab character) |
 | `load_insert` | A = byte | — | `ed_load_source` callback: `gb_insert`, sets `_load_overflow` on failure, then drops the rest |
-| `copy_1000` (c64) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with `$01` = `$34` (the REPL screen save is the RAM under the I/O); the caller's `$01` put back |
+| `copy_1000` (c64, c128) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with the I/O switched out (the REPL screen save is the RAM under the I/O): c64 `$01` = `$34`, the caller's `$01` put back; c128 common RAM's bottom widened to 4 K and `$FF00` = `$7F` (`inc $D506`, `inc $FF00`), so bank 0's screen and bank 1's RAM under the I/O are both in view, then `$7E` and `$04` back |
 
 `BUF_END` / `BUF_FLOOR` from platform.inc: the linker's
 `__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65; both
@@ -369,7 +369,8 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
    else draws.  The copy runs downwards (last byte first), so rows
    22–23 → 23–24 (the cursor on row 24) do not overwrite their own
    source.  The strip copy reads and writes screen RAM, so it needs
-   no banking.
+   no banking (c128: through the cell entries, `SCR_LDA save_ptr` /
+   `SCR_STA ed_scr` with `ed_scr` at row 23).
 3. `ed_ensure_init`.
 4. Smart indent seed: if the buffer is **truly empty** — both
    `gap_lo == buf_base` (no content before the gap) AND
@@ -384,20 +385,28 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
 6. Sync the KERNAL cursor to the editor cursor, `state = ST_EDIT`.
 
 **`leave_editor`:** copy the saved REPL screen back (`copy_1000`,
-its own `$34`), restore the REPL cursor (`io_sync`),
+its own bracket: c64 `$34`, c128 `$7F` and the 4 K bottom), restore the REPL cursor (`io_sync`),
 `state = ST_REPL`.
 
 This is a full screen swap — no shared display area.  The editor
 owns all 25 rows while active; the REPL gets its screen back
 verbatim.
 
-**On c128** (C2): the editor is built and not yet tested on the c128
-(C4 is its milestone).  There is no screen save yet: `enter_editor`
-draws over the REPL's screen (its rows 23–24 stay as they were, no
-context strip), and `leave_editor` clears the screen (`reset_screen`)
-before it restores the REPL cursor.  *(planned, C4)* The save in
-`IOBSS` under bank 1's I/O, by the far routines, the context strip
-from it (the m65's shape).
+**On c128** (since C4, 40 columns): the c64's editor.  Its rows are
+the cells' entries (`SCR_STA ed_tmp`, `ed_scr`; `PLATFORM_CELL_DRIVER`),
+its geometry the run-time cells, its row scrolls `_copy_row` through
+the entries (a cell ~50 cycles: a full repaint ≈ 90 000 cycles, ~90 ms
+at 1 MHz; a one-row scroll ≈ 31 000) — not the KERNAL's window and
+`ESC V` / `ESC W`, which would cost bytes for a few milliseconds.  The
+screen save is the c64's (`PLATFORM_SAVE_UNDER_IO`): `REPL_SCREEN` is
+1 000 bytes of `IOBSS` at `1.D000`, under bank 1's I/O, written and
+read by `copy_1000` with common RAM's bottom widened to 4 K (bank 0's
+screen at `0.0400` in view) and `$FF00` = `$7F` (bank 1's RAM under the
+I/O in view) — one bracket for the whole copy, not a far access per
+byte; the context strip comes from the screen before anything draws,
+as on c64.  The rows 23–24 and the copy's 1 000 bytes are 40 × 25's
+until C6 (80 columns: the VDC's block copy,
+[platform_layer.md § Screen save](../platform_layer.md#screen-save)).
 
 ### Keystroke dispatch
 

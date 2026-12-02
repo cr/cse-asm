@@ -1235,7 +1235,17 @@ program from bank 0 and step it there, `c` past a BRK at any address;
 and bank 1 from the source up, a breakpoint outside `workstart`–`$BFFF`
 and a bank address to `j`, `b`, `t`, `o`; a bank address is a literal
 (`1.2000+4` is `;?expr`) and a row's advance carries between the banks
-(`1.fff8` then `m`: the prompt `0.0000:`, `-` `1.fff0:`).
+(`1.fff8` then `m`: the prompt `0.0000:`, `-` `1.fff0:`).  The
+editor (C4, `test_c128_source_editor.py`, a third `Ed` of the shared
+matrices, `C128Ed`, keys through `main_loop`): the layout — the status
+bar reversed on row 22, the context strip on rows 23–24 the REPL rows
+above its cursor —; the REPL screen saved to `1.D000` and restored
+cell for cell with the cursor, `$FF00` `$7E` and `$D506` `$04` after;
+an IRQ and an NMI (RESTORE alone) at every instruction of
+`copy_1000`'s bracket and of one pass of its loops come back to the
+copy, the save whole; the line cap's, the clipboard's and the bottom
+row's representatives (the m65's, at 39 columns); the random key
+sequences against the line model (`editor_seq`, seed 4).
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the

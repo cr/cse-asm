@@ -493,8 +493,8 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 > **In development** on branch `c128`
 > ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
-> this section states C3b's state; the editor, the disk and 80
-> columns are C4–C6's.
+> this section states C4's state; the disk and 80 columns are
+> C5–C6's.
 
 A program under the c128 build has **bank 0 whole**, as `RUN` leaves
 it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath

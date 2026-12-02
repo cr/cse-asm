@@ -4956,6 +4956,127 @@ since):
 **Deferred.**  As C3b's: Tier M by hand (a zero-length function key's
 code, C2); `s` from user memory (C5).
 
+### C4 — the delta (2026-12-02)
+
+**What C4 finds.**  The editor already runs on the c128: C1 put every
+cell site behind `SCR_LDA` / `SCR_STA` and C2 built the module on the
+cell entries and the run-time geometry, so RUN/STOP opens it, text
+renders, the cursor keys, RETURN, DEL and the scrolls work on C128Emu
+(a survey, 2026-12-02).  Missing: the screen save — C2's interim
+`leave_editor` clears the REPL's screen (`reset_screen`) and
+`enter_editor` draws over it, the context strip is whatever rows 23–24
+held — and every test.
+
+**Step 1 — done.**  editor.md (§ Mode switching: `copy_1000` on c64
+and c128, the strip through the cell entries, `leave_editor`'s bracket;
+the *On c128* paragraph at C4's state: the rows, the scrolls by
+`_copy_row`, the measured repaint and scroll, the save).
+platform_layer.md (§ Traits: `PLATFORM_SAVE_UNDER_IO` c64 ✓ c128 ✓;
+`PLATFORM_KERNAL_TEXT` the REPL's, the editor's row scrolls
+`_copy_row`'s; § Display: the editor's scrolls through the entries;
+§ Screen save's c128 paragraph: the bracket, an interrupt inside it).
+memory_design.md (§ Configurations (c128): *The screen save* `$7F`
+with `$D506` `$05`, and the *Far* row at C3b's state; § The image:
+`IOBSS` at `1.D000–1.D3E7`; principle 6).  build_system.md (§ Segments
+by visibility: `IOBSS` in place on c128).  testing.md (the editor's
+tests).  userland_contract.md (§ On c128's banner: C4's state).
+
+*Cost line.*  c64 and m65: **0 B** (the trait's sites keep their
+bytes; the strip's store is `PLATFORM_CELL_DRIVER`'s).  c128: +~118 B —
+`copy_1000` 45 (the c64's 43 with the bracket as `inc` / `dec` of
+`$D506` and `$FF00`, 12 B, for `$01`'s 10), `enter_editor`'s save and
+strip 57 (the strip's `ed_scr` at row 23, 8 B more than the c64's
+absolute store), `leave_editor`'s restore 19, C2's interim `jsr
+reset_screen` −3 — 21 143 → ~21 261 B, **84 blocks** (13 B past 83:
+the budget 83 → 84 in its own commit); the floor stays `1.8600` (the
+editor is `XCODE`: 1 034 B free there before, ~916 after); `IOBSS`
+1 000 of `IOHOLE`'s 4 096 B; common RAM and the zero page unchanged.
+Cycles: the save and the restore ~16 000 each (16 a byte), the strip
+~9 000 (80 cells through the entries).  Test time: the c128 path
++8–10 s (25.7 of 60 now).
+
+**Step 2 — CDD analysis.**
+
+*Docs against code.*  editor.s: `copy_1000`, the save and the restore
+and `REPL_SCREEN` are c64-only (`PLATFORM_KERNAL_BANKED` /
+`PLATFORM_C64`); the c128 imports `reset_screen` and calls it in
+`leave_editor`; `c128_cse.cfg.in` and `c128_trial.cfg` have `IOBSS`
+commented out.  Everything else Step 1 states holds (the survey's
+numbers on C128Emu: a full repaint 90 111 cycles with text, 81 599
+empty; a one-row scroll ~31 000 over a plain key).
+
+*Against the plan's C4* (the plan is the newer thinking only where it
+differs by facts or rulings — each item a change for the Go):
+1. **The scrolls stay `_copy_row`** (0 B: the shared code already
+   works through the cell entries), not the KERNAL's window with
+   `ESC V` / `ESC W`: a window is a `PLOT` and an `ESC` for each
+   corner, the scroll, `HOME HOME` to drop it — ~40 B of c128 body
+   for an estimated ~10 000 cycles (~10 ms) a scroll.
+2. **The save by one bracket, not the far routines**: a far access a
+   byte is two common-RAM calls (~110 cycles, ~110 000 a save); with
+   common RAM's bottom at 4 K the VIC's screen and `1.D000` are both in
+   view under `$7F`, and the c64's `copy_1000` runs unchanged between
+   `inc` and `dec` of `$D506` and `$FF00` (recorded: `c128_mem.json`,
+   *common 4K bottom, RAM 1* reads `$0500` from bank 0 and `$D810` from
+   RAM 1).
+3. **The strip from the screen before drawing** (the c64's shape), not
+   from the save (the m65's): the same rows, and the c64's code with
+   its store through the cell entry.
+4. **Measured on C128Emu, not `x128`**: the CPU's cycles are the
+   8502's documented counts (py65); what `x128` adds is the VIC's
+   badlines, ~5 % of a frame in 40 columns.  A repaint is ~90 ms
+   (~95 ms with the badlines) against the plan's ~150 ms threshold for
+   a row writer of its own: no such cycle.
+
+*Handoff audit (C14)* — every consumer of what C4 adds or moves:
+- **platform.inc**: `PLATFORM_SAVE_UNDER_IO` in the c64 and c128 trait
+  blocks; `RCR_CSE` (`$04`) is the bracket's base (its `inc` gives
+  `$05`) — an `.assert` that its size bits are zero, by construction
+  of a constant.
+- **editor.s**: `copy_1000`'s guard, `enter_editor`'s save,
+  `leave_editor`'s restore, `REPL_SCREEN`'s reservation →
+  `PLATFORM_SAVE_UNDER_IO`; `copy_1000`'s bracket in machine bodies
+  (`PLATFORM_C64` `$01`, `PLATFORM_C128` the MMU); the strip's store
+  `PLATFORM_CELL_DRIVER`; the c128 `reset_screen` import and call
+  deleted.
+- **The link**: `IOBSS` in `c128_cse.cfg.in` and `c128_trial.cfg`
+  (`IOHOLE`, bss); `dev/compute_layout.py` places only the packed
+  segments (unchanged); the loader zeroes `BSS` and `KBSS`, not
+  `IOBSS` (written before it is read, as on c64).
+- **The audits**: the trait table's count and its c64 / c128 columns
+  (`dev/audit_platform_literals.py`'s trait check); the KERNAL-free
+  check (`copy_1000` is `XCODE`: no `KCALL`, no interrupt entry).
+- **Tests and dev/** (grep for `reset_screen`, `copy_1000`,
+  `REPL_SCREEN`, `IOBSS`): the c64's editor tests read `REPL_SCREEN`
+  by symbol (unchanged); `make size PLATFORM=c128` lists `IOBSS`.
+- **`i`**: the c128's CSE row runs from the floor to `$FFFF` and
+  covers `1.D000` (unchanged).
+
+**Step 3 — TDD analysis.**
+
+*Gaps:* no c128 test opens the editor.  *Tests*
+(`tests/c128/test_c128_source_editor.py`, the debug PRG, written
+first; `C128Ed(Ed)` of editor_cap.py, keys through `main_loop`):
+
+| Test | K | Holds |
+|---|---|---|
+| the layout | K1 | the status bar reversed on row 22 (`free:1c00-feff`, the position), rows 23–24 the REPL rows `cy − 2`, `cy − 1` |
+| the screen save | K1 | a pattern on `0.0400` and a cursor; open, type, close: every cell and the cursor back; `1.D000–1.D3E7` holds the pattern; `$FF00` `$7E`, `$D506` `$04` after either switch; `ConfigTear` silent |
+| an interrupt inside the bracket | K3 | an IRQ and an NMI (RESTORE alone) at every instruction of `copy_1000`'s bracket and of one pass of each loop: the copy whole, `$FF00` and `$D506` CSE's after |
+| the line cap | K1 | editor_cap's representatives, the m65's four, at 39 columns |
+| the clipboard | K1 | editor_clip's representatives, the m65's seven (the selection's inversion, cut and paste, the undo, find) |
+| RETURN on the bottom row | K1 | `editor_clip.return_on_the_bottom_row`, 22 rows, 40 columns (the scroll keeps the bar and the strip) |
+| key sequences | K1 | `editor_seq.run`, seed 4, 40 lines, 100 steps, 22 rows |
+
+*Feasibility:* all on C128Emu (its MMU replays `c128_mem.json`'s
+4 K-bottom case).  *Test-only surface:* none.  *Budget:* the c128
+path +8–10 s; if `editor_seq` alone passes 5 s, it runs 50 steps.
+*Implications for the code:* none beyond Step 2.
+
+**For the operator's Go.**  Step 2's items 1–4 (the plan changed:
+`_copy_row` kept, one bracket, the strip from the screen, measured on
+C128Emu) at the cost line — 84 blocks.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

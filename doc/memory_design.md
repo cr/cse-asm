@@ -995,8 +995,9 @@ numbers** — its entries are
    the VIC's through common-RAM routines (C2), *(planned, C6)* the
    VDC's through its ports — selected at run time by the mode
    ([platform_layer.md § Display](platform_layer.md#display)); width,
-   height and the row tables are the m65's run-time cells; the bulk
-   operations are the KERNAL editor's.  40 columns is the first body,
+   height and the row tables are the m65's run-time cells; the REPL's
+   bulk operations are the KERNAL editor's, the source editor's row
+   scrolls CSE's own copy through the cells (C4).  40 columns is the first body,
    80 the second.
 7. **One image, two installations.**  *(planned)* The ROM and the RAM
    installation differ in two configuration bytes, the bodies of two
@@ -1012,7 +1013,8 @@ numbers** — its entries are
 | **A cell** (bank 0) | `$3F` | RAM 0 | one instruction in a cell routine: the VIC's screen at `0.0400` |
 | **The interrupt's** (bank 15) | `$00` | the KERNAL's own machine | the mirrored entry to `$FF33`, the BRK / NMI stubs' first instruction |
 | **User** | the program's | at a fresh start `$0E` — BASIC out, RAM 0 to `$BFFF`, the KERNAL and I/O (ruling 3; `RUN` leaves `$00`, `c128_premise.json`) —, afterwards whatever the program set | user code runs |
-| **Far** | `$3E` / `$7E`, `$7F` | *(planned, C3)* RAM 0 / RAM 1, the I/O hole | one instruction in a far routine |
+| **Far** | the pointer's: the program's (a CPU address), `$3F` / `$7F` (a bank address) | what the program's CPU sees, or a bank's RAM whole | one instruction in a far routine (C3b, [platform_layer.md § Far memory](platform_layer.md#far-memory)) |
+| **The screen save** | `$7F`, with `$D506` = `$05` | common RAM's bottom 4 K (bank 0's `$0000–$0FFF`: the VIC's screen at `0.0400`); RAM 1 above it, the I/O out (`1.D000`: the save) | `copy_1000`'s copy (C4, [platform_layer.md § Screen save](platform_layer.md#screen-save)) |
 | *(planned)* **CSE, the ROM installation** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
 
 ### The image (c128)
@@ -1024,7 +1026,8 @@ The RAM installation places them in bank 1:
                    page $FF05–$FF44, the jump table, the vectors; 1.FF00–1.FF04 the MMU
     1.E000–1.FEFF  XCODE — the KERNAL-free hot code: assembler, disassembler, expressions,
                    symbols, editor, gap buffer (6 871 B, to 1.FAD6)
-    1.D000–1.DFFF  under the I/O: IOBSS (the 40-column screen save, C4) and FDATA
+    1.D000–1.DFFF  under the I/O: IOBSS — the REPL screen save, 1.D000–1.D3E7 (C4) —
+                   and FDATA (the c128 build has none yet)
     1.C000–1.CFFF  KCODE and KDATA (3 584 B, to 1.CDFF)
     floor–1.BFFF   KBSS, CODE, RODATA, BSS — packed up to $C000 (the layout pass)
 
