@@ -42,9 +42,6 @@
         .import hl_row                                  ; hilite.s
         .import row_copy, strip_copy                    ; screen.s
 .endif
-.ifdef PLATFORM_C128
-        .import reset_screen            ; screen.s: leave_editor (C2)
-.endif
 .ifdef PLATFORM_KERNAL_BANKED
         .import cold_enter, cold_leave  ; CCALL (mem.s)
 .endif
@@ -1240,8 +1237,8 @@ cb_t:      .res 2               ; _sel_row: the row's line; _select: the mark's
 .endif
 ED_PROMPT: .res 16              ; the prompt
 UNDO_REC:  .res 4               ; the undo's record
-.ifdef PLATFORM_C64
-.segment "IOBSS"                ; under the I/O, $D000-$D3E7 (copy_1000, $01 = $34)
+.ifdef PLATFORM_SAVE_UNDER_IO
+.segment "IOBSS"                ; under the I/O, $D000-$D3E7 (c128: 1.D000; copy_1000)
 REPL_SCREEN: .res 1000          ; the REPL screen save (m65: screen.s's KBSS)
 .endif
 SEG_XCODE
@@ -2562,18 +2559,28 @@ SEG_XCODE
 
 ; ── Mode switching ───────────────────────────────────────────
 
-.ifdef PLATFORM_KERNAL_BANKED                     ; m65: screen_save / screen_restore
+.ifdef PLATFORM_SAVE_UNDER_IO                     ; m65: screen_save / screen_restore
 ; ── copy_1000 — copy 1000 bytes from (save_ptr) to (ed_scr) ──
-; Ascending copy: 3 pages + 232 bytes.  With $01 = $34 (all RAM): the
-; REPL screen save is the RAM under the I/O (memory_design.md § Banked
-; layout).  The caller's $01 is put back; an IRQ in the window goes
-; through the $FFFE shadow (cse_brk_handler_early), an NMI shows the
-; I/O for its STOP check, both put $01 back as they found it.
+; Ascending copy: 3 pages + 232 bytes, with the I/O switched out: the
+; REPL screen save is the RAM under the I/O (platform_layer.md § Screen
+; save).  c64: $01 = $34 (all RAM), the caller's $01 put back; an IRQ in
+; the window goes through the $FFFE shadow (cse_brk_handler_early), an
+; NMI shows the I/O for its STOP check, both put $01 back as they found
+; it.  c128: $D506 $04 -> $05 (common RAM's bottom 4 K: the VIC's screen
+; at 0.0400 in view), $FF00 $7E -> $7F (RAM 1 under the I/O in view),
+; back in reverse order; an IRQ's exit ($FF33) restores the $FF00 it
+; interrupted, the NMI's the $D506 its stub read (irq_rcr).
 .proc copy_1000
+.ifdef PLATFORM_C64
         lda CPU_PORT
         pha
         and #$FC                ; LORAM = HIRAM = 0: all RAM
         sta CPU_PORT
+.endif
+.ifdef PLATFORM_C128
+        inc MMU_RCR             ; while the I/O shows: the 4 K bottom
+        inc MMU_CR              ; then the I/O out
+.endif
         ldx #3
         ldy #0
 @page:  FAR_LDA save_ptr
@@ -2590,8 +2597,14 @@ SEG_XCODE
         iny
         dex
         bne @rem
+.ifdef PLATFORM_C64
         pla
         sta CPU_PORT
+.endif
+.ifdef PLATFORM_C128
+        dec MMU_CR              ; the I/O back: $7E
+        dec MMU_RCR             ; then the 1 K bottom
+.endif
         rts
 .endproc
 .endif
@@ -2604,7 +2617,7 @@ SEG_XCODE
         lda IO_CY
         sta repl_cur_y
 
-.ifdef PLATFORM_KERNAL_BANKED
+.ifdef PLATFORM_SAVE_UNDER_IO
         ; Save REPL screen RAM to REPL_SCREEN, under the I/O
         lda #<SCREEN
         sta save_ptr
@@ -2629,9 +2642,19 @@ SEG_XCODE
         sta save_ptr
         lda scr_hi,x
         sta save_ptr+1
+.ifdef PLATFORM_CELL_DRIVER
+        lda #<(SCREEN + 23 * 40) ; the strip's rows through the cell
+        sta ed_scr              ;   entries: ed_scr at row 23 (40 x 25
+        lda #>(SCREEN + 23 * 40) ;   until C6)
+        sta ed_scr+1
+.endif
         ldy #79
-@ctx:   lda (save_ptr),y
+@ctx:   SCR_LDA save_ptr
+.ifdef PLATFORM_CELL_DRIVER
+        SCR_STA ed_scr
+.else
         sta SCREEN + 23 * 40,y
+.endif
         dey
         bpl @ctx
 .endif
@@ -2707,7 +2730,7 @@ SEG_XCODE
 
 ; ── leave_editor — switch from editor to REPL ─────────────────
 .proc leave_editor
-.ifdef PLATFORM_KERNAL_BANKED
+.ifdef PLATFORM_SAVE_UNDER_IO
         ; Restore REPL screen from REPL_SCREEN, under the I/O
         lda #<REPL_SCREEN
         sta save_ptr
@@ -2721,10 +2744,6 @@ SEG_XCODE
 .endif
 .ifdef PLATFORM_DMA
         jsr screen_restore      ; REPL_SCREEN to the mode's screen
-.endif
-.ifdef PLATFORM_C128
-        jsr reset_screen        ; C2: no save yet (C4: IOBSS, far) — the
-                                ;   REPL's screen comes back cleared
 .endif
 
         ; Restore REPL cursor position

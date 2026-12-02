@@ -28,6 +28,7 @@ PLATFORM_KERNAL_CURSOR  = 1     ; the terminal's state is the KERNAL's
 PLATFORM_KEY_CELLS      = 1     ; key count, STOP cell, STOP's matrix bit read directly
 PLATFORM_BORDER         = 1     ; code run under the program's configuration in BORDER
 PLATFORM_IRQ_LIVE       = 1     ; the program's IRQ vector live across a resume
+PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under the I/O by the CPU
 .endif
 .ifdef PLATFORM_M65
 PLATFORM_BASE_PAGE      = 1     ; CSE's cells on a page of its own (B)
@@ -69,6 +70,7 @@ PLATFORM_CELL_DRIVER    = 1     ; a screen cell through the display's routine
 PLATFORM_XCODE          = 1     ; the KERNAL-free hot code in a segment of its own
 PLATFORM_FAR            = 1     ; USER pointers carry a configuration (C3b)
 PLATFORM_FLAT           = 1     ; flat addresses B.AAAA: the REPL's two spaces (two banks, C3c)
+PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by the CPU (C4)
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
@@ -399,6 +401,7 @@ MMU_P0L         = $D507             ; the page-0 pointer: page (commits),
 MMU_P0H         = $D508             ;   bank (latched until P0L: c128_mem.json)
 CLK_D030        = $D030             ; bit 0: 2 MHz
 RCR_CSE         = $04               ; common RAM's bottom 1 K (READY.'s)
+        .assert RCR_CSE & 3 = 0, error, "copy_1000's inc of $D506 widens common RAM's bottom from 1 K to 4 K"
 D030_CSE        = $FC               ; 1 MHz, as RUN leaves it (c128_premise.json)
 CFG_USER        = $0E               ; a fresh start's $FF00 (ruling 3)
 PKYBUF          = $1000             ; the function keys' ten lengths, then
