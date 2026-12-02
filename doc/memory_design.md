@@ -962,8 +962,8 @@ numbers** — its entries are
    *bank 0 is your program's, bank 1 below `$8000` your source's*.
    Of the user's memory CSE takes BASIC's input buffer
    (`$0204–$02A1`, idle while BASIC does not run) for its common-RAM
-   routines ([§ Common RAM (c128)](#common-ram-c128)) and, until C3,
-   the zero page it shares by swapping as on the C64.
+   routines ([§ Common RAM (c128)](#common-ram-c128)) and the zero
+   page `$00–$83`, which it shares by swapping as on the C64.
 3. **While CSE runs, CSE is the system — on the KERNAL's own
    interrupt entry.**  Its configuration (`$7E`) maps no KERNAL; the
    CPU's vectors are RAM 1's, and RAM 1's interrupt page is the ROM's
@@ -983,12 +983,13 @@ numbers** — its entries are
    the cell routines, the BRK / NMI stubs, the exit, the loader's
    copy — or in the mirrored interrupt page, whose bytes the ROM shares.
    C128Emu's `ConfigTear` guard holds it.
-5. **The user's machine is state, not convention.**  *(planned, C3)*
-   `$FF00`, the preconfiguration registers, the RAM configuration
-   register, the page pointers and `$D030` are captured at every
-   break and installed at every resume; CSE writes none of them for
-   its own use except `$FF00` and the page-0 pointer, which it owns
-   while it runs.
+5. **The user's machine is state, not convention.**  What CSE
+   changes of the program's machine — `$FF00`, the page-0 pointer,
+   the RAM configuration register, `$D030`, the function keys'
+   lengths — is captured at every break and installed at every
+   resume (C3a, [platform_layer.md § User transitions](platform_layer.md#user-transitions));
+   the page-1 pointer and the preconfiguration registers CSE never
+   writes.
 6. **The screen is a driver, the geometry is state.**  A screen cell
    is reached through screen.s's driver with a body per display —
    the VIC's through common-RAM routines (C2), *(planned, C6)* the
@@ -1010,7 +1011,7 @@ numbers** — its entries are
 | **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the empty external socket `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside the KCALL trampoline |
 | **A cell** (bank 0) | `$3F` | RAM 0 | one instruction in a cell routine: the VIC's screen at `0.0400` |
 | **The interrupt's** (bank 15) | `$00` | the KERNAL's own machine | the mirrored entry to `$FF33`, the BRK / NMI stubs' first instruction |
-| **User** | the program's | *(planned, C3)* the run premise's bank 15 (`$00`, `c128_premise.json`; ruling 3) at a fresh start, afterwards whatever the program set | user code runs |
+| **User** | the program's | at a fresh start `$0E` — BASIC out, RAM 0 to `$BFFF`, the KERNAL and I/O (ruling 3; `RUN` leaves `$00`, `c128_premise.json`) —, afterwards whatever the program set | user code runs |
 | **Far** | `$3E` / `$7E`, `$7F` | *(planned, C3)* RAM 0 / RAM 1, the I/O hole | one instruction in a far routine |
 | *(planned)* **CSE, the ROM installation** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
 
@@ -1044,7 +1045,7 @@ addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
 ### RAM (c128)
 
     Bank 0 — the user's, whole
-      0.0000–0.00FF  page 0: until C3 CSE's $02–$83 while kernel code runs, the user's $00–$7F
+      0.0000–0.00FF  page 0: CSE's $02–$83 while kernel code runs, the user's $00–$83
                      swapped as on the C64 (zp.md); the KERNAL's $90–$FF
       0.0100–0.01FF  the stack, shared (the C64's stack contract)
       0.0200–0.03FF  the KERNAL's and BASIC's; CSE's common-RAM routines in BASIC's input
@@ -1065,10 +1066,10 @@ the user's and the source's.  The floor is page-aligned and computed
 by the layout pass, as the C64's runtime start is, and **never below
 `1.8000`**: the C64's line, for the same story.
 
-*(planned, C3)* CSE's base page is a page of its state (`CSE_BP`: the
-page-0 pointer → there while kernel code runs; physical page 0 shows
-there — the live user ZP for the user-ZP view); the C64-style swap and
-the page-0 cells above `$7F` leave then.  *(planned, C6)* In 80
+The zero page stays the C64's swap (the operator, 2026-12-02): the
+page-0 pointer cannot hold CSE's page in bank 1 while common RAM is on
+(`c128_mem.json`, [platform_layer.md § Base page](platform_layer.md#base-page)).
+*(planned, C6)* In 80
 columns the screen save is the VDC's block copy into the VDC's own
 spare 12 K.  `i` shows two banks: bank 0 entire, bank 1 up to the
 source text.
@@ -1091,11 +1092,13 @@ common-RAM routines live there, installed by the loader:
 |---|---|---|---|
 | `kcall` | 22 | kc_thunks.s | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
 | `scr_sta`, `scr_lda` | 17 + 10 | cse_io.s | a VIC screen cell through a pointer + Y, under `$3F`; `scr_lda` ends in `scr_sta`'s tail ([platform_layer.md § Display](platform_layer.md#display)) |
-| the BRK and NMI stubs | 2 × 8 | main.s | `($0316)` / `($0318)`: `$7E`, then the handler in the image ([platform_layer.md § Vectors](platform_layer.md#vectors)) |
+| the BRK and NMI stubs | 2 × 13 | main.s | `($0316)` / `($0318)`: the program's RAM configuration into X, CSE's (`$04`) and `$7E` in place, then the handler in the image ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
+| the resume, `c_resume` | 13 | main.s | the program's RAM configuration and `$FF00`, X and A pulled, `in_userland` `$40` → `$80`, `rti` |
+| `in_userland` | 1 | zp.s | the handlers' mode byte, reached in the program's configuration |
 | the exit | 13 | main.s | `$00`, `$0A04` as the loader found it, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
 
-78 of the buffer's 158 bytes (`$0204–$0251`), one `COMMON` segment the
-link places there and the loader copies.  A program that writes BASIC's input
+102 of the buffer's 158 bytes (`$0204–$0269`), one `COMMON` segment
+the link places there and the loader copies.  A program that writes BASIC's input
 buffer while CSE's routines live there breaks them; *(planned, C3)*
 the userland contract names the range, and every resume re-installs
 them.
@@ -1117,7 +1120,7 @@ RAM.
 | Interrupts | the KERNAL's own entry, mirrored into RAM 1 | the image's vectors |
 | `far_sta` to bank 0 | *(planned, C3)* in common RAM beside `far_lda` | a ROM routine (writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) |
 | Layout | packed down from `1.FFFF`: a floating floor, never below `1.8000` | the image at the ROM's addresses; the state hanging from `1.7FFF` |
-| Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 78 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
+| Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 102 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
 
 *(planned)* Two `.ifdef` bodies in platform.inc (`CSE_CRT`), two
 linker configs from one source, one set of tests.  An EPROM in U36 or

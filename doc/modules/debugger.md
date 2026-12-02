@@ -77,6 +77,14 @@ start installs are the run premise's: `A X Y Z B` = 0, P = `$20`,
 (§ restore_userland_state;
 [userland_contract.md § 3 On m65](../userland_contract.md#on-m65-memory-regions)).
 
+**On c128** (C3a): the c64's seed of the port bytes (the run
+premise's `$2F` / `$73`), then the bank state's — `reg_cfg` = `$0E`
+(ruling 3), `um_p0` the physical page 0, `um_rcr` = `$04`, `um_d030`
+= `$FC` (`c128_premise.json`) —, which every fresh start seeds again
+(§ run_user).  The function keys' lengths (`um_fkeys`) are not
+seeded: they are KERNAL state that travels as it is
+([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
+
 ### save_userland_state
 **In:** reached by the handlers' `jsr take_break` (the same label on c64; on m65 `take_break` tail-calls this routine) with
 the $FF48-shape frame above the return address: SP+3..SP+8 = Y, X,
@@ -119,6 +127,16 @@ program's `SYSFLAGS` (`um_sysflags`), a KERNAL call that could not run
 inside the hold
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
 Every offset derives from `FRAME_DEPTH`.
+
+**On c128** (C3a): the frame is the KERNAL's, SP+3..SP+9 = CFG, Y, X,
+A, P, PCL, PCH (`FRAME_DEPTH` 4); `reg_cfg` takes CFG — the program's
+`$FF00` —, `reg_sp` = SP + 9.  The handler has already taken the
+program's RAM configuration (`um_rcr`) and page-0 pointer (`um_p0`)
+and put the pointer at physical page 0 (main.md); after `zp_exchange`
+the c128's tail swaps `$D030` (`um_d030`; CSE's `$FC` in its place)
+and the function keys' ten lengths at `0.1000` (`um_fkeys`; CSE's
+zeros in their place) — bank 0, through the cell routines' `$3F`
+access.
 
 ### run_user
 On c64 `run_user`, `restore_userland_state` (`_rtu_body`),
@@ -209,6 +227,20 @@ goes back (`um_sysflags`): a KERNAL call, made before the hold and
 inside the transition.
 A fresh start (`MODE_JUMP`) first seeds the m65 bank state
 (§ seed_bank_state), so every fresh start begins as a `RUN` does.
+
+**On c128** (C3a): as c64 — `sei`, `in_userland := $40`,
+`patch_all` —, then the c128's swap back (the function keys' lengths,
+`$D030`), `zp_exchange` (`$00–$83`), steps 3–5, the program's page-0
+pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`
+and `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`,
+`jmp c_resume`, main.s's stub in common RAM: `sta $D506` · `stx $FF00`
+· `pla` · `tax` · `pla` · `asl in_userland` · `rti` — an NMI before the
+`asl` is ignored, one at the `rti` breaks with the whole user state and
+`brk_pc` at the stub's `rti`
+([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
+A fresh start seeds the bank state (§ dbg_init, On c128) first; a
+program in a RAM-1 configuration with common RAM's bottom off cannot be
+resumed — its break ends the session with `;!map` (main.md).
 
 **Clobbers:** everything.
 

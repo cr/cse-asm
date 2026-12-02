@@ -255,12 +255,14 @@ symbol table's pointer (`PLATFORM_SYM_512`), the C64's swap and
 bank-out cells (`PLATFORM_ZP_SWAP`, `PLATFORM_KERNAL_BANKED`)
 ([platform_layer.md § Traits](../platform_layer.md#traits)).
 
-### The c128 page 0 (C2)
+### The c128 page 0
 
-Until C3 gives CSE a base page of its own, the c128 build's zero page
-is physical page 0, laid out as the C64's (the table above, and the
-user's `$00–$7F` swapped at the transitions as on the c64:
-`PLATFORM_ZP_SWAP`) less `kernal_out`, the `$01` regime's cell
+The c128 build's zero page is physical page 0, laid out as the C64's
+(the table above, and the user's `$00–$83` swapped at the transitions
+as on the c64, `PLATFORM_ZP_SWAP`, `ZP_SAVE_LEN` `$84`: the four cells
+below included; the operator, 2026-12-02, after the page-0 pointer's
+facts, [platform_layer.md § Base page](../platform_layer.md#base-page))
+less `kernal_out`, the `$01` regime's cell
 (`PLATFORM_KERNAL_BANKED`): the cells after it sit one lower and `$7F`
 is free (zeroed by the cold start; no `$FF` fill, whose
 `__ZP_LAST__` assert is the c64's).  Four cells lie above it, in their
@@ -272,8 +274,10 @@ does not run:
 | `$80`, `$81` | `io_cx`, `io_cy` — CSE's own cursor | not `PLATFORM_KERNAL_CURSOR` |
 | `$82`, `$83` | `scr_width`, `scr_last_col` | `PLATFORM_GEOMETRY` |
 
-The KERNAL's cells are `$90` and up.  *(planned, C3)* The base page
-behind the page-0 pointer; the swap and these four cells leave.
+The KERNAL's cells are `$90` and up.  `in_userland` is not in the
+page: on c128 it is a byte of common RAM (zp.s's `COMMON` segment), so
+the resume's stub reaches it in the program's configuration
+([§ Cross-module flags](#cross-module-flags)).
 
 ### Cross-module flags
 
@@ -283,7 +287,9 @@ writes them.  Hosting them in zp.s removes the back-edges that would
 otherwise arise.  Six are zero-page cells on both platforms;
 `in_userland` is zp.s's BSS on c64 (`PLATFORM_ZP_SWAP`, exported
 with `.export`, imported by main.s and debugger.s with `.import` and
-read and written absolutely) and a base-page cell on m65, where the
+read and written absolutely), a byte of common RAM on c128 (the same
+absolute accesses; the resume's stub in common RAM reads it in the
+program's configuration) and a base-page cell on m65, where the
 resident stub reads it from bank 0 under the user map
 (`bit a:BP_ABS(in_userland)`) and cannot reach bank 3.  The reason is
 the c64's ZP swap: the user's `$00–$7F` is live in the zero page from

@@ -3747,6 +3747,17 @@ before choosing the twin page, and when the floor falls below
 
 #### C3 — the user's machine
 
+*Split by the operator, 2026-12-02, after C0's facts on the page-0
+pointer:* **the ZP swap stays** (C2's C64 body) — recorded
+(`c128_mem.json`, *P0 -> 1.CF*): with common RAM's bottom on, as CSE
+runs, the pointer's bank bit is overridden (CSE's page would be bank
+0's) and the swapped page answers in bank 1, so neither the KERNAL's
+cells nor the user's zero page are reachable from `$7E` through it;
+with ruling 2's 16-bit values the C64's monitor and user-ZP view fit
+the swap.  Item 1 below is dropped.  **C3a**: the bank state and the
+transitions (item 2); **C3b**: far memory, the monitor and the
+debugger against bank 0, `i` (items 3–5).
+
 *From C1 (2026-12-01):* the c128's own bodies where the m65's are the
 MEGA65's — `far_user` (from `$FF00`), the write guard's rows, the
 stubs, `M`'s fields if it has one —; review `PLATFORM_KEY_CELLS` once
@@ -4491,6 +4502,114 @@ page 0) is idle on c128 — the scroll is the editor's —, left for C3's
 base page.  `Q` leaves the function keys empty (C3: the program's
 definitions as bank state).
 
+### C3a — the delta (2026-12-02)
+
+**Go: the operator, 2026-12-02 — as written** (Step 2's items 1–5,
+the `;!map` limit among them).
+
+**The operator's rulings (2026-12-02).**  Ruling 2: 16-bit values, a
+bank prefix on addresses only (C3b).  Ruling 3: a fresh start gives
+`$0E`.  Ruling 5: CSE's own far routines (C3b).  The base page: **the
+ZP swap stays** (recorded, `c128_mem.json` *P0 -> 1.CF*: common RAM
+overrides the pointer's bank); C3 split into C3a (the bank state and
+the transitions) and C3b (far memory, the monitor and debugger, `i`).
+Recorded for C3a: the function keys' buffer (`c128_editor.json`:
+lengths `$1000–$1009`, the strings from `$100A`).
+
+**Step 1 — done.**  platform_layer.md: the traits' c128
+column (`ZP_SWAP` ✓, `BASE_PAGE` / `CELLS_IN_BSS` / `WIDE` / `BORDER`
+—, `BANK_STATE` C3a, `FAR` C3b), § Base page (the swap, the facts),
+§ Stack (the page-1 pointer the program's), § User transitions (the
+c128 bank state, the stubs, `c_resume`, the fresh start, the limit),
+§ Vectors, § Interrupt frame, § Terminal (the function keys'
+lengths), § Cold start and exit, the KERNAL interface's `PFKEY` row,
+§ Far memory (ruling 5, C3b).  memory_design.md: principles 2 and 5,
+the User configuration (`$0E`), RAM (c128)'s page 0, § Common RAM (102
+of 158 B).  userland_contract.md § On c128 (the premise, the state,
+what a program leaves alone, the limit).  debugger.md (dbg_init,
+save_userland_state, restore_userland_state on c128), main.md (the
+handlers' userland path, the cold start, the exit), mem.md
+(`zp_exchange` over `$00–$83`), zp.md (§ The c128 page 0,
+`in_userland` in common RAM), testing.md (the transitions' tests).
+
+*Cost line.*  c64 and m65: **0 B** (every c128 body under its define
+or a trait they lack).  c128: common RAM +24 B (the stubs 2 × 13
+against 2 × 8, `c_resume` 13, `in_userland` 1: 102 of 158); the image
+~+150 B (the handlers' capture, the c128 swap and its seeds, the
+`;!map` test, the pointer's install; less the cold start's `PFKEY`
+loop and its thunk, −21 B); the floor stays `1.8900` unless a page is
+crossed.  A transition: the c64's ZP swap of 132 bytes each way, the
+c128's swap ~10 bytes of `$3F` accesses (~500 cycles).  Test time:
+the c128 path + ~2 s.
+
+**Step 2 — CDD Analysis.**
+
+*Docs against code.*  The c128 build's transitions are the c64's
+bodies as C2 left them, unexercised: no `reg_cfg`, the stubs 8 B, no
+`c_resume` (the c64's `PLAT_TO_USER` ends in an `rti` under `$7E`),
+`in_userland` in zp.s's BSS (bank 1), the swap over `$00–$7F`, the
+cold start's `PFKEY` loop, no bank-state cells or seeds.  The delta
+is C3a whole.
+
+*Against the plan's C3* (item 2; the plan is the newer thinking where
+it differs only by facts or rulings):
+1. **Not captured**: the page-1 pointer and the preconfiguration
+   registers — CSE never writes them, so they are resumed exactly
+   without a byte of code; the plan listed them.
+2. **The function keys** travel as their ten lengths, not as
+   definitions: CSE never calls `PFKEY` (it moves the strings), so
+   zero lengths while CSE runs and the program's (or BASIC's) back
+   at the resume and at `Q` keep every string where it was — the C2
+   deferral "`Q` leaves the keys empty" closes.
+3. **The RAM configuration register** is captured by the stubs (X)
+   and set to CSE's before the handler runs — a program's common RAM
+   could otherwise hide CSE's image or its routines — and installed
+   by `c_resume`; hence **the limit**, for the operator's Go: a
+   program in a RAM-1 configuration with common RAM's bottom off
+   cannot be resumed (the stub's next fetch after `sta $D506` comes
+   from RAM 1); proposed: its break ends the session with `;!map`, as
+   the m65's unmappable break.  The alternative — writing the resume
+   onto the program's stack page, which every configuration shows —
+   costs ~30 B and is not proposed.
+4. **`in_userland` moves to common RAM** (1 B): the c64's resume
+   design (`asl in_userland` · `rti`, a break at the `rti` resumable)
+   needs the byte in the program's configuration.
+5. **The swap's range grows to `$00–$83`** (`ZP_SAVE_LEN` `$84`) and
+   the cold snapshot to `$01–$83`: CSE's four cells above `$7F` are
+   BASIC's floating-point area, a program's to use.
+
+*Handoff audit (C14).*  `PLAT_TO_USER`'s m65 body is the MEGA65's
+(`MAP`, `$DD0D`) under `PLATFORM_BANK_STATE` today — it becomes
+`PLATFORM_M65`, the c128's its own (a machine body each, the c64's
+under the trait's absence); likewise `seed_bank_state`,
+`bank_state_swap`, `take_break`'s bank-state branch and the handlers'
+m65 entries where `PLATFORM_BANK_STATE` names the MEGA65's code;
+`kc_thunks.s` loses `PFKEY`; zp.s's `in_userland` gains a c128 home;
+`ZP_SAVE_LEN` and `COLD_ZP`'s size follow the range; the test-only
+audit and `test_c128_size.py`'s unused-entry check see the new
+common-RAM labels; the loader installs the larger `COMMON` unchanged.
+
+**Step 3 — TDD Analysis.**
+
+*Gaps:* no c128 test runs a program.  *Tests* (Step 4 writes them
+first; `tests/c128/test_c128_transit.py`, on the debug PRG):
+
+| Test | K | Holds |
+|---|---|---|
+| a fresh start's machine | K1 | at the program's first instruction: `$FF00` `$0E`, the page-0 pointer physical page 0, `$D030` `$FC`, SP `$F6` with `brk_stub − 1` above it, BASIC's interrupt part off |
+| a program's machine resumed exactly | K1 | a program sets `$FF00`, the page-0 pointer, `$D030` and F1's length, then BRKs: CSE runs with `$7E`, page 0, `$04`, `$FC`, the lengths zero; `c` continues with the program's machine and registers |
+| the top-level `RTS` | K1 | ends at `brk_stub` (`DBG_RTS`), the prompt back |
+| an NMI at every instruction of the resume and of the break's entry | K3 | ignored, or a break `c` resumes exactly; `ConfigTear` silent (the m65's sweep's sibling) |
+| the limit | K2 | a break from `$7F` with `$D506`'s bottom off ends the session with `;!map` |
+| `Q` after a program | K1 | the function keys' lengths are BASIC's as booted again |
+
+*Feasibility:* all on C128Emu (its MMU, page pointers, common RAM and
+interrupts are the recorded ones).  *Test-only surface:* none.
+*Implications for the code:* none beyond Step 2's.
+
+**For the operator's Go.**  Step 2's items 1–5, item 3's limit above
+all.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -4503,14 +4622,23 @@ definitions as bank state).
 2. **Wide values on the c128** (C3): the m65's 32-bit expressions
    and `b.aaaa` addresses as they are (tested code, more bytes on a
    6510), or 16-bit values with a bank prefix on addresses only.
+   *Taken 2026-12-02: 16-bit values, a bank prefix on addresses only*
+   (measured: ~2.3 K of m65 code under `PLATFORM_WIDE`, tangled with
+   the MEGA65's far code; the room after C2 ~3.8 K).
 3. **The run premise**: bank 15 (`$00`) as `RUN` leaves it, or `$0E`
    (BASIC out, RAM 0 to `$BFFF`) as the C64 build's `$36` — from
-   `c128_premise.json`.
+   `c128_premise.json`.  *Taken 2026-12-02: `$0E`* (under `$00` a
+   program could execute only in `$1C00–$3FFF`); BASIC's interrupt
+   part stays off for the program too.
 4. **The stubs' home**: the hole C0 finds, or the twin page.
    *Taken 2026-12-01: BASIC's input buffer, `$0204–$02A1` (C0 found no
    hole; "BASIC is out anyway").*
 5. **`far_lda`**: the KERNAL's `INDFET` if it returns to the caller's
-   configuration, else CSE's own.
+   configuration, else CSE's own.  *Taken 2026-12-02: CSE's own* —
+   `INDFET` returns to the caller's configuration (C0) but takes a
+   bank number of GETCFG's table, not a `$FF00` value, so it cannot
+   read as the program's CPU sees it; C2's cell routines become the
+   far routines.
 6. **Which features the c128 carries** beyond the C64's set — after
    C7's room report, not before.
 7. **KERNAL adoption on c64 and m65** — per candidate of C1's

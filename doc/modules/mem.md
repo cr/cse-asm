@@ -69,7 +69,10 @@ the buffer's DDR is applied.
 runs with the user's `$01` live
 ([build_system.md § Main build pipeline](../build_system.md#main-build-pipeline)).
 **On m65:** it is not assembled — there is no ZP swap (§ Design, *ZP
-swap on m65*).
+swap on m65*).  **On c128** it is the c64's body in `CODE` (no
+`BORDER`: CSE runs it under its own `$7E`, the page-0 pointer at
+physical page 0), over `$00..$83` (`ZP_SAVE_LEN` `$84`, the four
+cells above the C64's range included; [zp.md § The c128 page 0](zp.md#the-c128-page-0)).
 
 The exchange swaps live ZP against the one buffer at every
 kernel↔userland transition: the buffer holds the zero page that is not
@@ -270,7 +273,7 @@ cross-module flags in `zp.s` ([zp.md](zp.md)).
 | Symbol | Value | Purpose |
 |--------|-------|---------|
 | `ZP_SAVE_LO` | $00 | First ZP address covered by the exchange buffer |
-| `ZP_SAVE_LEN` | 128; 2 on m65 | Length of the save range (so `[ZP_SAVE_LO, ZP_SAVE_LO + ZP_SAVE_LEN)` = $00..$7F; on m65 the CPU port, $00..$01) |
+| `ZP_SAVE_LEN` | 128; 2 on m65; `$84` on c128 | Length of the save range (so `[ZP_SAVE_LO, ZP_SAVE_LO + ZP_SAVE_LEN)` = $00..$7F; on m65 the CPU port, $00..$01; on c128 $00..$83) |
 
 `userland_zp_buf[i]` mirrors live ZP address `ZP_SAVE_LO + i`.
 `repl.s::zp_stage_prep` and `repl.s::zp_poke` (the `m` / `.` user-ZP

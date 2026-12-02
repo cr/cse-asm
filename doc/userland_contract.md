@@ -491,20 +491,36 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 ### On c128: memory regions
 
-> **Planned — not implemented.**  The native C128 build
-> ([TODO § R3](TODO.md#r3--the-native-c128-build)), under development
-> in the background ([README.md § Planned sections](README.md#planned-sections)).
+> **In development** on branch `c128`
+> ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
+> this section states C3a's state; the monitor's bank prefix and far
+> reads are C3b's.
 
 A program under the c128 build has **bank 0 whole**, as `RUN` leaves
 it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
 the ROMs in its all-RAM configurations — and **bank 1 below the
 source text**, which grows down from CSE's floor.  CSE hangs from the
 top of bank 1, and nothing of it but the source lies below `1.8000`
-([memory_design.md § RAM (c128)](memory_design.md#ram-c128)).  Its
-machine is state, not convention: `$FF00`, the preconfiguration
-registers, the RAM configuration register, the page pointers and
-`$D030` are captured at every break and installed at every resume
+([memory_design.md § RAM (c128)](memory_design.md#ram-c128)).  A fresh
+start gives it `$FF00` = `$0E` (BASIC out, RAM 0 to `$BFFF`, the KERNAL
+and I/O; ruling 3), SP `$F6` with the sentinel on top, and BASIC's
+interrupt part off.  Its machine is state, not convention: what CSE
+changes of it — `$FF00`, the page-0 pointer, the RAM configuration
+register, `$D030`, the function keys' lengths — is captured at every
+break and installed at every resume; the page-1 pointer and the
+preconfiguration registers CSE never writes
 ([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
+As on the C64 its zero page `$00–$83` is swapped with CSE's at every
+transition, and `$0314` stays live.
+
+Three things a program must leave alone: **BASIC's input buffer**
+`$0204–$0269` (CSE's common-RAM routines and `in_userland`), the
+**vectors** `$0316` / `$0318` (CSE's break entries, as on the C64),
+and the **KERNAL's interrupt page** where its configuration takes the
+CPU's vectors from (`$FF05–$FF44` and `$FFFA–$FFFF` of RAM 0 or RAM 1
+in an all-RAM configuration: the KERNAL's own copy).  And one limit:
+a program that runs in a RAM-1 configuration with common RAM's bottom
+off cannot be resumed — its break ends the session with `;!map`.
 
 ## 4. Stack contract
 

@@ -1211,7 +1211,20 @@ the last row; `Q` leaves for BASIC 7's `READY.` with `$0A04` as the
 loader found it (`test_c128_repl.py`); `ConfigTear` silent throughout;
 the size gate and no unused thunk or cell entry (`test_c128_size.py`).
 Tier X: the release PRG, `RUN` on `x128`, shows the same splash and
-prompt as on C128Emu (`tests/emulator/test_c128_boot.py`).
+prompt as on C128Emu (`tests/emulator/test_c128_boot.py`).  The
+transitions (C3a, `test_c128_transit.py`): a fresh start gives the run
+premise (`$FF00` = `$0E`, the page-0 pointer at physical page 0,
+`$D030` = `$FC`, SP `$F6` with the `brk_stub` sentinel on top); a
+program that changes `$FF00`, the page-0 pointer, `$D030` and a
+function key's length, then BRKs, is resumed by `c` with exactly that
+machine and its registers, while CSE ran with its own (`$7E`, physical
+page 0, `$04`, `$FC`, the keys' lengths zero); its top-level `RTS`
+ends at `brk_stub`; an NMI at every instruction of the resume (from
+`_rtu_body`'s `sei` to `c_resume`'s `rti`) and of the break's entry
+(the stub to the pointer's switch) is either ignored or a break that
+`c` resumes exactly; a break from a RAM-1 configuration with common
+RAM's bottom off ends the session with `;!map`; `Q` gives BASIC its
+function keys back.
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the

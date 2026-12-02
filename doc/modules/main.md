@@ -74,9 +74,11 @@ differences of § Layer 1.
 
 **On c128:** jumped to under `$7E` after the loader's install
 ([loader.md](loader.md)); SP = `STACK_TOP`, interrupts off.  The
-sequence with the c128's steps: the cold-ZP snapshot and the zeroing
-of `$02–$7F` as on the c64 (BASIC 7's page 0), the ten function keys'
-definitions emptied (`PFKEY`, length 0), 40 columns forced (`SWAPPER`
+sequence with the c128's steps: the cold-ZP snapshot of `$01–$83`
+and the zeroing of `$02–$83`, as on the c64 (BASIC 7's page 0, the
+swap's range), the ten function keys'
+lengths swapped with CSE's zeros (`0.1000–0.1009`, through the cell
+routines: a key gives its own code), 40 columns forced (`SWAPPER`
 when `$D7` bit 7 shows the VDC), `setup_interrupts`, `io_geometry`
 from `SCRORG`, `reset_screen` through `BSOUT`, the splash,
 `main_loop_top`; no workspace fill (the program region is bank 0's,
@@ -193,9 +195,17 @@ user map, not through whatever the stub left in `um_map`
 **On c128:** **In:** entered from the common-RAM BRK stub (reached
 through `IBRK`, `$0316`) under `$7E`: SP+1..SP+7 = CFG, Y, X, A, P,
 PCL, PCH — the KERNAL's frame, `FRAME_DEPTH` 4
-([platform_layer.md § Interrupt frame](../platform_layer.md#interrupt-frame)).
-**Out:** a kernel fault → `cse_recover`, as on c64.  *(planned, C3)*
-The userland path, the bank state captured.
+([platform_layer.md § Interrupt frame](../platform_layer.md#interrupt-frame));
+X = the interrupted RAM configuration (the stub's read of `$D506`),
+`$D506` = CSE's `$04`.  The handler keeps X in `irq_rcr` first.
+**Out:** a kernel fault → `cse_recover`, as on c64.  The userland path
+(C3a), before any zero-page access: `um_rcr` := `irq_rcr`, `um_p0` :=
+the page-0 pointer, the pointer := physical page 0; a program in a
+RAM-1 configuration (`reg_cfg` bit 6) with common RAM's bottom off
+(`um_rcr` bit 2 clear) cannot be resumed — the session ends with
+`;!map`, as the m65's unmappable break does; else the c64's sequence
+([§ BRK dispatch](#brk-dispatch)), `save_userland_state` with its
+c128 tail ([debugger.md § save_userland_state](debugger.md#save_userland_state)).
 
 ### cse_nmi_handler
 **In:** entered via $0318 (KERNAL in, after $FE43) or $FFFA (KERNAL
@@ -221,10 +231,12 @@ is kept only because it is the shared code.  **Clobbers:** everything.
 **On c128:** **In:** entered from the common-RAM NMI stub (`INMI`,
 `$0318`) under `$7E`, during kernel code or inside a `KCALL`: the
 KERNAL's frame, SP+1..SP+7 = CFG, Y, X, A, P, PCL, PCH.  **Out:**
-RESTORE alone (the STOP key's matrix bit read on CIA1, as on c64): the
-frame left through `$FF33`, which puts the interrupted `$FF00` back;
-with RUN/STOP held, kernel mode → `cse_refresh`.  *(planned, C3)* The
-userland path.  **Clobbers:** nothing on the returning path; else
+RESTORE alone (the STOP key's matrix bit read on CIA1, as on c64), and
+an NMI in a transition (`in_userland` = `$40`): `$D506` put back from
+`irq_rcr`, the frame left through `$FF33`, which puts the interrupted
+`$FF00` back; with RUN/STOP held, kernel mode → `cse_refresh`; the
+userland path as the BRK's (C3a; `dbg_reason = DBG_NMI`).  X on entry
+as the BRK's.  **Clobbers:** nothing on the returning path; else
 everything.
 
 ### cse_brk_handler_early
@@ -856,7 +868,9 @@ no ZP, no CPU port.  What a user may expect afterwards is
 **On c128:** `cse_exit_to_basic`: `sei`; the KERNAL's vectors
 `$0316` / `$0318` put back from its own table (`RESTOR`, through
 `KCALL`, before the ZP: an NMI finds the KERNAL's); the screen cleared
-through `BSOUT` (`$93`); the cold-ZP snapshot restored to `$01–$7F`;
+through `BSOUT` (`$93`); the function keys' lengths swapped back
+(BASIC's, or the last program's); the cold-ZP snapshot restored to
+`$01–$83`;
 then the common-RAM exit stub, `lda #$00` · `sta $FF00` · `lda #` the
 byte of `$0A04` the loader found · `sta $0A04` · `jmp ($0A00)` — bank
 15, BASIC's interrupt part as it was, BASIC 7's warm start, whose
