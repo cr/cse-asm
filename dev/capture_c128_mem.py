@@ -16,7 +16,9 @@ monitor: the MMU's `$D5xx` registers through the `io` bank, `$FF00`–
 store by the CPU reaches them).  Per state, at each probe address
 (one per 4 K page, `$x500` — `$D810` in the I/O page, where the
 character ROM's two halves differ —, and the common-RAM edges `$0300`, `$FD00`,
-`$FF10`, and the page pointers' pages) unique 16-byte signatures are
+`$FF10`, and the page pointers' pages — for CSE's base page at
+`1.CF00`, under READY.'s common RAM, page 0 at `$10` and `$A8` and the
+swapped page `$CF10`, `$CF90`) unique 16-byte signatures are
 planted in RAM 0 and RAM 1, then the CPU view's 16 bytes are matched
 against the candidates: either RAM bank, a ROM at the unit's offset
 (matched by content, never recorded), the I/O page as the `io` bank
@@ -48,6 +50,7 @@ GETCFG = (0x3F, 0x7F, 0xBF, 0xFF, 0x16, 0x56, 0x96, 0xD6,
 PROBES = ([0x0300] + [p * 0x1000 + 0x0500 for p in range(13)] + [0xD810]
           + [0xE500, 0xF500, 0xFD00, 0xFF10])   # $D810: the chargen's halves differ
 PP_PROBES = [0x0010, 0x0110, 0x1310, 0x1410]     # page 0 / 1 and their targets
+CSE_BP_PROBES = [0x0010, 0x00A8, 0x0110, 0xCF10, 0xCFA8]   # page 0 and its swap at $CF00
 N = 16
 
 ROMS = {k.split("_")[0]: v.read_bytes() for k, v in rom_paths().items()}
@@ -144,6 +147,12 @@ def states():
     out.append(dict(name="P0 -> 1.13, RAM 1", pp=True,
                     set=base + [["io", 0xD508, 0x01], ["io", 0xD507, 0x13],
                                 ["cpu", 0xFF00, 0x7F]]))
+    # CSE's base page (C3a): READY.'s common RAM (1 K bottom), P0 at
+    # 1.CF00, under CSE's $7E and a cell routine's $3F.
+    for cfg in (0x7E, 0x3F):
+        out.append(dict(name=f"P0 -> 1.CF, common 1K bottom, ${cfg:02X}", pp=CSE_BP_PROBES,
+                        set=[["io", 0xD506, 0x04], ["io", 0xD508, 0x01],
+                             ["io", 0xD507, 0xCF], ["cpu", 0xFF00, cfg]]))
     return out
 
 
@@ -197,7 +206,8 @@ def main():
                             reads=probe(vc, PROBES)[0]))
         for st in states():
             mmu_set(vc, st["set"])
-            addrs = PROBES + (PP_PROBES if st.get("pp") else [])
+            pp = st.get("pp")
+            addrs = PROBES + (PP_PROBES if pp is True else pp or [])
             reads, writes = probe(vc, addrs)
             e = dict(name=st["name"], set=[[b, f"{a:04X}", f"{v:02X}"]
                                            for b, a, v in st["set"]],

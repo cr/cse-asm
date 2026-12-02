@@ -282,8 +282,9 @@ class C128Memory:
         for page in range(256):
             addr = page << 8
             b = 0 if addr < bottom or addr >= top else bank
-            if page == 0:
-                ram = p0bank * RAM_BANK + p0page * 256
+            if page == 0:                         # common RAM over page 0 wins
+                ram = (0 if bottom else p0bank) * RAM_BANK + p0page * 256   # over P0's bank
+                                                  # (c128_mem.json, P0 -> 1.CF)
             elif page == 1:
                 ram = p1bank * RAM_BANK + p1page * 256
             elif page == p0page and b == p0bank:
