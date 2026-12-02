@@ -109,6 +109,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_CELLS_IN_BSS` | cells the zero page has no room for live in BSS; the C64's layout and its held holes otherwise | — | ✓ | — |
 | `PLATFORM_KERNAL_CURSOR` | the terminal's state is the KERNAL's: cursor, blink, quote, line links | ✓ | — | — |
 | `PLATFORM_KEY_CELLS` | the key count, the STOP cell and the STOP key's matrix bit are read directly | ✓ | — | ✓ |
+| `PLATFORM_ST_CELL` | the KERNAL's I/O status `ST` is a cell CSE clears and reads (`$90`): the device probe of `floppy_read_status` and `$`'s listing; on m65 `READSS` ([disk.md § On c128](modules/disk.md#on-c128)) | ✓ | — | ✓ (C5) |
 | `PLATFORM_GEOMETRY` | the screen's geometry is run-time state: `scr_width` …, the row tables | — | ✓ | ✓ |
 | `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor — the REPL's; the source editor's row scrolls are `_copy_row`'s on every platform ([editor.md § Mode switching](modules/editor.md#mode-switching)) | — | *(ruling 7)* | ✓ |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
@@ -1203,9 +1204,14 @@ filename-bank argument `BANK_CSE`.  `list_directory` passes
 path's status.
 
 **c128.**  `PLAT_SETBNK` (`PLATFORM_BANKS`, since C2): `KCALL SETBNK`
-with data bank 0 (`BANK_USER`: an `l` lands in the user's bank) and
-filename bank 1 (`BANK_CSE`: CSE's RAM — a filename is in RAM, never
-in the image).  *(planned, C5)* The disk's tests on C128Emu.
+with data bank 0 (`BANK_USER`: an `l` lands in bank 0's RAM, under
+the program's ROMs and I/O too) and filename bank 1 (`BANK_CSE`: CSE's
+RAM — the RAM installation's image is RAM 1, so every name CSE hands
+the KERNAL is there, the read-only `"$"` included; the ROM
+installation needs v1.2's W6, the name copied to RAM).  Every `OPEN`
+and `LOAD` passes it (`_open_lfn`, `_setlfs`).  Tested on C128Emu with
+a virtual 1541 and on `x128` with the c128 D64 (C5,
+[disk.md § On c128](modules/disk.md#on-c128)).
 
 ### Info map
 

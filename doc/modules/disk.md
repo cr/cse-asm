@@ -27,8 +27,13 @@ kept).  The REPL
 commands over them (`l`, `s`, `$`) are tested in
 `test_repl_disk.py`.  On m65 the same contract runs on M65Emu on an
 IEC unit (`test_m65_disk.py`), and CBDOS on a D81 in xmega65
-(`test_m65_d81.py`).  Left to manual walks: real drive timing, a
-physical MEGA65's internal drive, the release D81's `DLOAD` start.
+(`test_m65_d81.py`).  On c128 the same contract runs on C128Emu with
+a virtual 1541 on unit 8 (`tests/c128/test_c128_disk.py`, owned with
+the c128 path by [build_system.md](../build_system.md)), and the c128
+D64 on a true-drive 1541 in `x128` (`tests/emulator/test_c128_d64.py`)
+— § On c128.  Left to manual walks: real drive timing, a
+physical MEGA65's internal drive, the release D81's `DLOAD` start, a
+real C128's 1571 and 1581.
 
 ## Interface
 
@@ -45,7 +50,9 @@ SA 15 and closes it.  `fl_buf` empty, nothing opened, when no drive
 answers.
 **Clobbers:** A, X, Y
 
-The device is probed first (`LISTEN` + `UNLSN`, then `ST` bit 7):
+The device is probed first (`LISTEN` + `UNLSN`, then `ST` bit 7 —
+on c64 and c128 the KERNAL's cell `$90`, cleared first; on m65
+`READSS`, § On m65):
 `OPEN` with an empty name sends nothing on the bus, and the KERNAL's
 `CHKIN` on a missing serial device waits forever in its talk
 turnaround — a stock C64 hangs there.  With no drive the routine
@@ -220,13 +227,54 @@ jump table ([platform_layer.md § Constants](../platform_layer.md#constants),
   `CHRIN` and the insert callback into the source region, as on
   c64.
 
+### On c128
+
+The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
+([platform_layer.md § KERNAL calls](../platform_layer.md#kernal-calls),
+[§ Disk bank](../platform_layer.md#disk-bank)).  What differs:
+
+- **The units** are the serial bus's — a 1541, 1571 or 1581 on 8–11
+  (C128Emu's virtual drive and `x128`'s true-drive 1541 are both a
+  1541; the 1571's burst mode is not used: the KERNAL's slow path
+  serves every call, `$0A1C` as `RUN` leaves it, `$00`).
+- **`ST`** is the KERNAL's cell `$90` in physical page 0, CSE's zero
+  page as the KERNAL's (`PLATFORM_ST_CELL`,
+  [platform_layer.md § Traits](../platform_layer.md#traits)): the
+  device probe clears and reads it, as on c64.
+- **The banks** (`PLAT_SETBNK` before every `OPEN` and `LOAD`, through
+  `_open_lfn` / `_setlfs`): the filename's is bank 1, `BANK_CSE` —
+  every name CSE hands the KERNAL is in RAM 1, `open_buf`, the typed
+  name and `$`'s `str_dname` alike (the RAM installation's image is
+  RAM); the data's is bank 0, `BANK_USER`.
+- **The load target** of a PRG `l` is bank 0's RAM: the KERNAL stores
+  through `SETBNK`'s bank 0 (`$3F` in its `GETCFG` table, a ROM reading;
+  C128Emu runs that code against the recorded MMU), so a load reaches the
+  RAM under the program's ROMs and I/O.  A PRG `s` reads the program's
+  bytes as its CPU sees them (`FAR_USER _io_tmp`: its configuration
+  `reg_cfg`), as `m` does
+  ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
+  `s` and `l` take 16-bit addresses in the program's bank; a bank
+  address (`1.4000`) is `;?expr`, nothing transferred.
+- **The listing streams** (the c64's body: LFN 3, `CHRIN`): bank 0's
+  program region and the source in bank 1 stay untouched.
+- **The KERNAL's messages** stay off: `RUN` leaves `$9D` at `$00`
+  (`c128_premise.json`), so `LOAD` prints no `SEARCHING FOR` and
+  `LOADING` onto CSE's screen.
+- **RUN/STOP+RESTORE** during `l`, `s` or `$` reaches `cse_refresh`
+  through the NMI stub and `disk_abort`, as on c64.
+
+The disk image: `make disk PLATFORM=c128` writes
+`build/release/c128/cse.d64`, the release PRG as `cse`
+([build_system.md § The c128 builds](../build_system.md#the-c128-builds)).
+
 ### Memory
 
 **ZP** (allocation in [zp.md](zp.md)): `disk_ptr` (2; 4 on m65, a far
 pointer: filename pointer, set by the caller and only read; on m65
 `list_directory` also walks the loaded directory with it and sets its
-bank to `DIR_BANK`), `_io_tmp` (2; 4 on m65, a far pointer whose bank
-`disk_save_prg` sets through `FAR_USER`: cse_io's
+bank to `DIR_BANK`), `_io_tmp` (2; 4 on m65, 3 on c128 — a far
+pointer whose bank or configuration `disk_save_prg` sets through
+`FAR_USER`: cse_io's
 scratch: the load / save address), `_io_scr` (cse_io's row pointer:
 `list_directory`'s reverse-video cell), `cur_device` (1, read).  No
 ZP of its own: the user's free `$FB`–`$FE` stay untouched
@@ -255,7 +303,7 @@ KERNAL (the file I/O calls, § Design).
 
 All file I/O uses direct KERNAL calls: SETLFS, SETNAM, OPEN, CLOSE,
 CHKIN, CHKOUT, CHRIN, CHROUT, LOAD, READST, CLRCHN, LISTEN and UNLSN
-(the device probe), and on m65 SETBNK.  SAVE is never
+(the device probe), and on m65 and c128 SETBNK.  SAVE is never
 called (PRG save writes through CHROUT).
 
 **Device number** comes from `cur_device`, a cross-module byte in
@@ -271,7 +319,7 @@ already ends with `,s` / `,p`, or nothing if it ends with `,r` /
 clears the transfer counters).  Shared by the SEQ paths and PRG save.
 
 **The KERNAL sequences** go through small helpers, each call order
-unchanged: `_open_lfn` (SETLFS with `cur_device`, the m65's SETBNK,
+unchanged: `_open_lfn` (SETLFS with `cur_device`, the m65's and the c128's SETBNK,
 OPEN — the status channel, the PRG header, LFN 2, the c64's
 listing; the m65's listing calls SETLFS itself, its SETBNK being
 `DIR_BANK`'s), `_setlfs` (the

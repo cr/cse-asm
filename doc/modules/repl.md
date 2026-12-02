@@ -1482,6 +1482,11 @@ is the C64's:
   address stays); `j $2000` from a bank address starts at the CPU
   address.  `g` starts `main`, a CPU address.
 - `?` is 16-bit.
+- `s` and `l` take 16-bit expressions (no bank address: `s "t" 1.2000
+  1.200f` is `;?expr`, nothing sent): `s` saves what the program's CPU
+  sees, as `m` reads it, and `l` writes bank 0's RAM, under its ROMs and
+  I/O too — the KERNAL's `SETBNK` bank 0
+  ([disk.md § On c128](disk.md#on-c128)).
 
 In every space the user's zero page `$00–$8F` is the swap's image
 (§ User-ZP view) and `$0204–$0264` is common RAM's.  A write the

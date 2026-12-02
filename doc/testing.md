@@ -1143,8 +1143,24 @@ its registers in `C128Memory`, added when a test or the boot needs it:
   `at_prompt` is a copy of the booted machine with the debug PRG (every
   label) installed and run to the REPL's key wait (`idle()`: `main_loop`
   entered with the KERNAL's buffer empty).
-- **The disk** will be `iec_drive.IECBus` on the KERNAL's jump-table
-  entries, as on the C64 (C5); until then the bus is empty.
+- **The disk** (C5) is `iec_drive.IECBus` on the KERNAL's jump-table
+  entries, as on the C64: `attach_drive()` puts a virtual 1541 on the
+  bus, whose traps serve TALK, LISTEN and the rest at the routines the
+  ROM's jump table leads to.  A trap is taken only where the CPU sees
+  the KERNAL ROM at that PC (`$FF00`'s high-ROM bits `00`): CSE's own
+  code in RAM 1 shares those addresses (`_exp_quot_err` sits at
+  `1.E33B`, TALK's routine in the ROM).  The KERNAL's fast-serial
+  handshake is part of the trapped LISTEN / TALK, so `$0A1C` stays as
+  `RUN` leaves it, `$00`: every transfer takes the slow path a 1541
+  gets.  A served `UNLSN` leaves N as the ROM's routine does — its last
+  load is `$DD00` (`$E557`), bit 7 the DATA line, released: N set —
+  so a caller that tests the flags `UNLSN` leaves sees the machine's
+  answer, not the trap's.  Without a drive the bus is empty: CIA2's serial lines answer
+  as no device does.
+- **What `RUN` leaves** that the booted machine at `READY.` lacks:
+  `install_prg()` sets the KERNAL's message flag `$9D` to `$00`
+  (`c128_premise.json`; at `READY.` it is `$80`, and `LOAD` would print
+  `SEARCHING FOR` onto CSE's screen), as M65Emu's `_run_leaves()`.
 - **The probe cases** (`tests/c128emu/probe.py`): a recording's case
   is a probe — code assembled by a small assembler of its own (the
   6502's documented opcodes, never the product's tables), its setup
@@ -1180,7 +1196,7 @@ its SHA-256), and a test in `tests/c128/` replays it:
 | Golden file | What `x128` recorded | Replayed on |
 |---|---|---|
 | `c128_mem.json` | the hand-over (the registers and the MMU at the 8502's first `$FF3D`), the machine at `READY.`; then, per MMU state (the KERNAL's 16 banks and `$3E` `$7E` `$0E` `$4E`, `$FF01–$FF04`'s loads, every common-RAM setting, the page pointers and their write order), which physical byte each probe reads and where its write lands — `$x500` a page per 4 K (`$D810` in the I/O page, where the character ROM's halves differ), `$0300`, `$FD00`, `$FF10`, the page pointers' pages; the CPU port's colour-RAM bank | `C128Memory` |
-| `c128_premise.json` | the machine at a `RUN`-started PRG's `SYS`: the registers, the stack above SP, `$FF00`, `$D501–$D50B`, `$D030`, the CPU port, the vectors `$0314–$0333`, `$0A04`, the editor's window and mode; the cells of pages 2–3 still holding `x128`'s power-on pattern — unwritten since power-on (a marker would break the code there) | the booted C128Emu, with `RUN` typed; every cell `x128` shows written, C128Emu wrote |
+| `c128_premise.json` | the machine at a `RUN`-started PRG's `SYS`: the registers, the stack above SP, `$FF00`, `$D501–$D50B`, `$D030`, the CPU port, the vectors `$0314–$0333`, `$0A04`, the editor's window and mode, the KERNAL's message flag `$9D` and fast-serial flag `$0A1C` (C5); the cells of pages 2–3 still holding `x128`'s power-on pattern — unwritten since power-on (a marker would break the code there) | the booted C128Emu, with `RUN` typed; every cell `x128` shows written, C128Emu wrote |
 | `c128_irq.json` | the frame an IRQ, a BRK and an NMI leave at `($0314)`, `($0316)`, `($0318)` — `$FF00`, Y, X, A, P, PCL, PCH above SP, `$FF00` = `$00` in the handler —, from bank 15 and from `$7E` with the KERNAL's interrupt page mirrored into RAM 1, and the configuration and SP at return | the booted C128Emu, with `ConfigTear` on (the flags N V Z and an IRQ's or NMI's return address depend on the instruction interrupted) |
 | `c128_editor.json` | `BSOUT` of `$93` after a colour code, `ESC V` / `W` / `Q` / `@` / `O`, a window by `ESC T` / `ESC B` and `SCRORG` in it, `ESC V` inside it, `$0E` / `$0B`, `SWAPPER` and `SCRORG` after it, the 80-column screen (`ESC V`, `ESC Q`, the attributes); `GETIN` and the key count; F1's code with its definition as booted and emptied by `PFKEY` — the screen's first rows, the cursor, the window, `$D7` and each operation's answer.  Not recordable (the monitor cannot press a key): TAB, HELP, ESC, the keypad, the 40 / 80 key as the scan sees them | the booted C128Emu (colour RAM by its low nibble) |
 | `c128_far.json` | `INDFET`, `INDSTA` (to RAM 0 and RAM 1) and `JSRFAR` (to RAM 1), each called from `$00` and from `$0A`: the byte, the configuration at return, the cells each uses | the booted C128Emu |
@@ -1250,7 +1266,20 @@ sequences against the line model (`editor_seq`, seed 4, 50 steps:
 common RAM below `$0400`, bank 1 above) and stops a run only in CSE's
 code under `$7E`: a run stopped after a fixed count of steps can be
 inside a cell routine, whose `$3F` makes the CPU's view of `$BFDB`
-bank 0's — an undo that was right read as line 255.
+bank 0's — an undo that was right read as line 255.  The disk
+(C5, `test_c128_disk.py`, a virtual 1541 on unit 8 of the prompt's
+machine): with no drive, `$`, `s` and `l` answer the C64's rows,
+no hang, no file left open (the KERNAL's `$98`); with one, the drive's
+status after each, `$` the listing with bank 0 untouched,
+STOP breaking it, a PRG range `s` from bank 0 as the program sees it
+and `l` back to a given address and to its header, a load under the
+I/O landing in RAM 0, the source `s` and `l` with their counts, a bank
+address `;?expr` with nothing sent, RUN/STOP+RESTORE during a SEQ load
+closing the file; no KERNAL message on the screen.  Tier X
+(`tests/emulator/test_c128_d64.py`): the c128 D64 on a true-drive 1541
+in `x128`, `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541
+-list` and the status, a PRG `s` with its status and `l` back, the
+source `s` read back by `c1541` after `x128` ends.
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the

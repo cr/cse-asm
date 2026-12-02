@@ -493,8 +493,7 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 > **In development** on branch `c128`
 > ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
-> this section states C4's state; the disk and 80 columns are
-> C5–C6's.
+> this section states C5's state; 80 columns is C6's.
 
 A program under the c128 build has **bank 0 whole**, as `RUN` leaves
 it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
@@ -529,6 +528,10 @@ the assembler writes bank 0's RAM from `workstart` to `$FEFF`;
 breakpoints go from `workstart` to `$BFFF`.  CSE refuses only the
 writes that would stop it: common RAM's routines and bank 1 from the
 source text up ([memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)).
+CSE's disk commands work on bank 0: `l` of a PRG writes bank 0's RAM
+(under the program's ROMs and I/O too), `s` saves what the program's
+CPU sees, and `$` streams the directory, writing none of the
+program's memory ([disk.md § On c128](modules/disk.md#on-c128)).
 
 ## 4. Stack contract
 

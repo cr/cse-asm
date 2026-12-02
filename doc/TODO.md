@@ -5123,6 +5123,165 @@ since):
 **Deferred.**  As before: Tier M by hand (a zero-length function key's
 code, C2); `s` from user memory (C5).  80 columns' save is C6's.
 
+### C5 — the delta (2026-12-02)
+
+**What C5 finds** (a survey on C128Emu, 2026-12-02, a virtual 1541 on
+unit 8 of the prompt's machine).  The disk already runs on the c128:
+C2 built disk.s on the thunks with `PLAT_SETBNK` in `_open_lfn` /
+`_setlfs`, and C3b's `FAR_USER _io_tmp` reads a PRG `s` from bank 0.
+`$` lists the drive and (on C128Emu only, item 1) its status, `s` and `l` of a PRG range move
+the bytes to and from bank 0, `s` and `l` of the source round-trip,
+and with no drive every command answers the C64's rows without a hang.
+Missing or wrong:
+1. **Every status read is skipped on a real C128** — recorded on
+   `x128` (a scratch run, a true-drive 1541 on a blank D64): `s "pp"
+   $3000 $300f` writes the file, then prints `;?fail` and an empty
+   status; `$` lists the disk and an empty status.  `floppy_read_status`'s
+   device probe clears and reads `ST` under `PLATFORM_C64` only (C1
+   took the site for the machine itself); on c128 `bmi @done` tests the
+   flags `UNLSN` leaves, and the ROM's `UNLSN` ends `lda $DD00 · and
+   #$DF · sta $DD00 · rts` (read in the ROM): N is the serial DATA line,
+   released — 1 — with a drive or without.  So no status is read, and a
+   save, which checks the status's code, reports a failure.  `ST` is
+   the KERNAL's `$90` in physical page 0, as on c64.  C128Emu hid it:
+   `IECBus` serves `UNLSN` with the caller's flags (N clear after `lda
+   cur_device`), and with no drive the ROM's own `UNLSN` gives N = 1, the
+   right answer by accident.
+2. **`make disk PLATFORM=c128`** falls into the c64's rule and writes
+   `build/release/6510/cse.d64` from a `cse-c128-exo.prg` nothing
+   builds.
+3. **The harness**: `install_prg()` leaves `$9D` at `READY.`'s `$80`,
+   so the KERNAL's `LOAD` prints `SEARCHING FOR` / `LOADING` onto CSE's
+   screen — recorded on `x128` (a scratch run of the premise probe):
+   `RUN` leaves `$9D` = `$00` (and `$0A1C` = `$00`), so the product is
+   right and the harness lacks what `RUN` leaves, as M65Emu's
+   `_run_leaves()` models it.  And `IECBus`'s traps fire by PC alone,
+   while CSE's own code in RAM 1 shares the ROM's addresses:
+   `_exp_quot_err` is at `1.E33B`, TALK's routine — a disk test could
+   serve TALK in the middle of the expression code.
+4. No c128 disk test, no Tier X disk run.
+
+**Step 1 — done.**  disk.md (*Test coverage*: the c128 runners;
+`floppy_read_status`'s probe per platform; **§ On c128**: the units, `ST`,
+the banks, the load target, `s` / `l`'s 16-bit addresses, the streamed
+listing, the messages, RUN/STOP+RESTORE, the disk image; *Memory*:
+`_io_tmp` 3 on c128).  platform_layer.md (§ Traits: `PLATFORM_ST_CELL`
+c64 ✓ c128 ✓; § Disk bank's c128 paragraph without its planned mark).
+build_system.md (§ The c128 builds: the disk image; the target table's
+*Disk* row; the owned files: the `tests/c128/` row naming the transitions', the monitor's, the source
+editor's and the disk's tests — three missing since C3a–C4; the
+row of `tests/emulator/test_c128_d64.py` lands with the file, as the
+audits check an Owned-files link).
+testing.md (§ C128Emu: the disk, the trap's configuration check, what
+`RUN` leaves; the premise's two new cells; the disk's tests).
+repl.md (§ Banks (c128): `s` and `l`).  userland_contract.md (§ On
+c128: C5's state; the disk commands on bank 0).
+
+*Cost line.*  c64 and m65: **0 B** (the trait's sites keep their
+bytes).  c128: **+4 B** — the probe's `sta ST` and `lda ST` —, 21 259 →
+21 263 B, 84 blocks (241 B to spare); the floor stays `1.8600` (31 B
+free below `1.C000` in the packed area before, 27 after); common RAM
+and the zero page unchanged.  Test time: tests/c128 +~4 s (37.1 of 60
+now); Tier X +~10–15 s (25.7 of 60 now: `LOAD"CSE",8` over a
+true-drive 1541 at warp); the main suite +<0.1 s (one `make -n`).
+
+**Step 2 — CDD analysis.**
+
+*Docs against code.*  disk.s: `floppy_read_status`'s two
+`.ifdef PLATFORM_C64` (`sta ST`, `lda ST`) and `.ifdef PLATFORM_M65`
+(`KCALL READST`) → `PLATFORM_ST_CELL` and its `.else`.  platform.inc:
+the trait in the c64 and c128 blocks.  Makefile: `disk` has no c128
+rule; `make help`'s *disk* line.  tests/c128emu: `install_prg()`
+without `$9D`; `C128Emu` without a configuration check for the bus
+traps, and `IECBus` serving `UNLSN` with the caller's flags.  `c128_premise.json` without `$9D` and `$0A1C`.  Everything else
+§ On c128 states holds (the survey).
+
+*Against the plan's C5* (the plan is the newer thinking only where it
+differs by facts or rulings — each item a change for the Go):
+1. **v1.2's W6 is not done here.**  The plan took it "since the c128
+   body needs the name copied to RAM and the bank set at every open".
+   Facts: the RAM installation's image is RAM 1, so every name CSE
+   hands the KERNAL — `str_dname`'s `"$"` included — is in `BANK_CSE`,
+   and every `OPEN` and `LOAD` already passes `PLAT_SETBNK` (C2,
+   `_open_lfn` / `_setlfs`).  What W6 buys the c128 is the ROM
+   installation's, after C7; W6 stays v1.2's M2 (0 B here, against
+   W6's ~40–80 B of restructuring in the hottest disk code).
+2. **The D64 holds the PRG uncompressed** (`build/release/c128/cse.d64`,
+   `cse`), not exomized as the c64's: exomizer's C128 SFX leaves its
+   own machine at the `SYS`, not the recorded run premise the loader
+   rests on; the release disk and its compression are C7's, with the
+   bundle (a 1541's slow serial loads the 21 K in ~55 s on hardware).
+3. **The disk's Tier X** loads CSE from the D64 (`LOAD"CSE",8`, `RUN`)
+   instead of starting the PRG another way, so the image itself is
+   tested.
+
+*Found in passing, not C5's* (for the operator): **`l` is not under
+the write guard on any platform.**  The guards name `m`, `.`, `f`,
+`T`, the assembler and breakpoints
+([memory_design.md § The write guard (m65)](memory_design.md#the-write-guard-m65),
+[§ (c128)](memory_design.md#the-write-guard-c128); on c64 `f` / `T`
+into CSE's memory, repl.md § Error reporting); `cmd_load` →
+`disk_load_prg` → the KERNAL's `LOAD` checks nothing (read in the
+code).  A PRG `l` over CSE stops it: c64 the image from `$8E00`, m65
+CSE's page `0.1F00–0.1FFF`, c128 common RAM's routines
+`0.0204–0.0264` (`SETBNK`'s bank 0 is `$3F`, common RAM's bottom
+shared).  Proposed: filed in § Bugs as one cycle for the three
+platforms after C5 — the guard's "will it invariably break CSE?" rule
+says yes; the check needs the file's end, which only the header and
+the drive's block count give before the load.
+
+*Handoff audit (C14)* — every consumer of what C5 adds or moves:
+- **platform.inc**: `PLATFORM_ST_CELL` in the c64 and c128 trait
+  blocks; `ST` is defined in both (`$90`).
+- **disk.s**: the probe's three sites; `list_directory`'s `sta ST` /
+  `lda ST` are in its `.ifndef PLATFORM_DIR_BUFFER` body, which only
+  c64 and c128 assemble (unchanged).
+- **The audits**: the trait table's rows against platform.inc
+  (`dev/audit_platform_literals.py`'s `traits()`); the static check of
+  `.else` (a trait's `.else` is allowed, a platform define's is not).
+- **Makefile**: `disk` for `PLATFORM=c128`; `test_makefile_guards.py`'s
+  `make -n` tests (grep `disk`: the c64's CPU refusal only).
+- **Tests and dev/** (grep `ST`, `PLATFORM_C64` in disk.s,
+  `install_prg`, `attach_drive`, `_kernal_byte`, `_iec_slow_device`,
+  `c128_premise`): `tests/c128/test_c128_premise.py` replays the
+  recording field by field (the two new cells join it);
+  `dev/capture_c128_premise.py` records them; `iec_drive.IECBus` gains
+  two emulator hooks — whether a trap is live at its PC, the flags a
+  served routine leaves — whose defaults keep C64Emu's and M65Emu's
+  behaviour (their callers read `ST` / `READSS`, not the flags).
+
+**Step 3 — TDD analysis.**
+
+*Gaps:* no c128 test runs a disk command; the harness's traps and
+`$9D`; the D64.  *Tests*, written first:
+
+| Test | Where | K | Holds |
+|---|---|---|---|
+| the premise's message and fast-serial flags | `test_c128_premise.py` (the recording replayed; `x128` re-recorded) | K5 | `RUN` typed on C128Emu leaves `$9D` and `$0A1C` as `x128` does (`$00`, `$00`) |
+| `install_prg` leaves what `RUN` leaves | `test_c128_loader.py` | K5 | `$9D` = the premise's |
+| a bus trap only under the KERNAL | `test_c128emu.py` | K5 | with a drive on 8, code in RAM 1 at TALK's address run under `$7E` with A = 8 runs as code, the drive not addressed; the same call through the jump table under `$0A` is served |
+| a served `UNLSN` leaves the ROM's flags | `test_c128emu.py` | K5 | N = `$DD00` bit 7, as the routine's last load (`$E557`) — the line released, N set |
+| no drive | `test_c128_disk.py` | K1 | `$` (`;`), `s` and `l` (`;?fail`, the empty status) — the C64's rows; no file left open (`$98` 0); no hang |
+| the drive's status | `test_c128_disk.py` | K1 | after `$`, a PRG `s` and `l`, the source `s`: `; 00, ok,00,00`, and the `s` succeeds (red before on C128Emu once its served `UNLSN` leaves the ROM's N: item 1) |
+| `$` | `test_c128_disk.py` | K1 | the header, the entries, blocks free, the status; bank 0's program region and bank 1's source untouched; `$ 9` another unit; STOP breaks it (`break`, no blocks-free line) |
+| a PRG range | `test_c128_disk.py` | K1 | `s` from bank 0 as the program sees it (the file's header and bytes), `l` back to a given address and to its header (the range rows), a load to `$D000` lands in RAM 0 under the I/O |
+| the source | `test_c128_disk.py` | K1 | `s` and `l` of the editor's text with their counts; the text in bank 1 |
+| a bank address | `test_c128_disk.py` | K1 | `s "t" 1.4000 1.4007` and `l "t." 1.5000`: `;?expr`, the drive sees nothing |
+| RESTORE during a SEQ load | `test_c128_disk.py` | K3 | RUN/STOP+RESTORE mid-load reaches the prompt with LFN 2 closed and the default channels |
+| no KERNAL message | (every row assertion above) | K1 | the rows are CSE's only |
+| the disk target | `tests/unit/test_makefile_guards.py` | K1 | `make -n disk PLATFORM=c128` writes `build/release/c128/cse.d64` from `cse-c128.prg` (red before: item 2) |
+| the D64 on `x128` | `tests/emulator/test_c128_d64.py` | K1/K5 | a true-drive 1541: `LOAD"CSE",8`, `RUN` to the prompt; `$` as `c1541 -list`, then the status; `s` a PRG range — the status, no `;?fail` (red before: item 1) — and `l` it back to another address, the bytes equal; the source `s` read back by `c1541` after `x128` ends |
+
+*Feasibility:* all on C128Emu with `ConfigTear` on, the virtual 1541
+of the C64's and m65's tests; the Tier X run is local (skips without
+`x128`).  *Test-only surface:* none in the product; the harness's trap
+hook.  *Budget:* as the cost line; the Tier X module starts one
+`x128`.  *Implications for the code:* none beyond Step 2.
+
+**For the operator's Go.**  Step 2's items 1–3 (W6 stays M2, the D64
+uncompressed, Tier X loads from it) at the cost line — 84 blocks —, and
+the `l` guard finding: filed as its own cycle after C5, or not.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
