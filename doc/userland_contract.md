@@ -536,8 +536,9 @@ With the VDC it runs at 2 MHz; a fresh start gives the program 1 MHz
 the VDC's screen at `$0000`, its attributes at `$0800`, the character
 sets at `$2000` — and its own RAM at `$1000–$17FF` holds the editor's
 screen save; at every return from the program CSE writes back the
-screen and attribute addresses and the VDC's cursor mode, so a program
-may move them, but the VDC's RAM it changes stays changed.
+screen and attribute addresses and the VDC's cursor mode, and every
+redraw the VDC's background (register 26), so a program may move
+them, but the VDC's RAM it changes stays changed.
 CSE's disk commands work on bank 0: `l` of a PRG writes bank 0's RAM
 (under the program's ROMs and I/O too), `s` saves what the program's
 CPU sees, and `$` streams the directory, writing none of the

@@ -41,8 +41,10 @@ the VIC is the editor's, kept from its shadows by its interrupt.
 through cse_io's VDC body, the geometry from `SCRORG` with the screen
 at the VDC's `$0000`, the clear, the scroll and the erase the KERNAL
 editor's on the VDC; `vic_reset` also writes back the VDC's screen
-and attribute addresses, its cursor off and its background from the
-theme (`vdc_colour`, the ROM's VIC-to-VDC table's sixteen values).
+and attribute addresses and its cursor off (`vdc_lay_r` / `vdc_lay_v`),
+and `restore_colors` its background from the theme (`vdc_colour`, the
+ROM's VIC-to-VDC table's sixteen values with the KERNAL's foreground
+nibble).
 `screen_mode_set` (`PLATFORM_ESC_MODES`, m65 and c128): on c128 A is
 `'X'` (the other display), `'4'` or `'8'`; `SWAPPER` when the display
 changes, `$D030` bit 0 for it (2 MHz with the VDC), then the m65's

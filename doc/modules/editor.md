@@ -409,14 +409,16 @@ byte; the context strip comes from the screen before anything draws,
 as on c64.  **In 80 columns** (C6) the same code on the VDC's cells
 (`$D7` bit 7 picks the body in the entries' tails): the rows 80 wide,
 `LAST_COL` 79, the strip two rows of 80; the save is the VDC's block
-copy of its screen page to its own RAM at `$1000` and back (`vdc_save`
-/ `vdc_restore` beside `copy_1000`, which stays the 40 columns' —
-[platform_layer.md § Screen save](../platform_layer.md#screen-save)).
-A VDC cell costs more than a VIC one (two address registers and the
-data, each after the ready bit) but CSE runs at 2 MHz there; C6
-measures a repaint and a row scroll, and if either passes the 40
-columns' (~90 ms, ~31 ms at 1 MHz) by half again, the scroll gets the
-VDC's block copy for the rows — its own decision at C6's Step 4.
+copy of its screen page to its own RAM at `$1000` and back
+(`vdc_move`, cse_io.s, on `copy_1000`'s pointers `save_ptr` and
+`ed_scr`; `copy_1000` stays the 40 columns' —
+[platform_layer.md § Screen save](../platform_layer.md#screen-save)),
+and `_copy_row` copies a row in one VDC block.  A VDC cell costs more
+than a VIC one (two address registers and the data, each after the
+ready bit), so the row copy cell by cell took 1.8 times the 40
+columns' scroll (C6 on C128Emu, a 40-line text: a key that scrolls one
+row 319 ms against 179; the rule was half again): by block it is 39 ms.
+A full repaint is 207 ms in 80 columns at 2 MHz, 159 in 40 at 1 MHz.
 `LINE_MAX` is 79 on c128 in both displays (the m65's), so a line
 longer than 39 is loaded and kept in 40 columns, its tail hidden
 behind the `>` as on the m65 in 40 × 25.

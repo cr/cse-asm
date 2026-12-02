@@ -5507,6 +5507,70 @@ line: 85 blocks, the floor ~`1.8400`.
 
 **Go: the operator, 2026-12-02 — "Go"** (as written).
 
+### C6 — the record (2026-12-02)
+
+**Landed** on `c128` (b8951c5 opened; f806e39 stage (a); e8a9043 the
+size budget; 3e4218d stage (b); the record).  CSE on the c128 shows
+itself on the display the KERNAL has active: in 80 columns the cells go
+through the VDC's ports from CSE's image (the entries' shared tails,
+`vdc_put` / `vdc_get` after the ready bit), the geometry is 80 × 25 from
+the VDC's `$0000`, CSE runs at 2 MHz, ESC X / 4 / 8 at the prompt
+switch the display, every return from a program writes the VDC's layout
+and cursor mode back and every redraw its background, `Q` leaves 1 MHz;
+the editor saves the REPL screen by the VDC's block copy to its own
+`$1000`, copies a scrolled row in one block, and its strip is two rows
+of the width.  `LINE_MAX` 79, `MEM_ROW_MAX` 16, `SCREEN_WIDTH_MAX` 80.
+
+**Measured against the cost line.**  c64 and m65: 0 B, byte-identical
+(clean builds of b8951c5, f806e39 and 3e4218d in scratch worktrees,
+`cmp`).  c128: **+364 B** (the line ~+290: the scroll's block copy
+~35 B that the measured rule added, `vdc_move`'s generality, the
+explicit low bytes of the save's pointers, the guards' split), 21 263 →
+21 627 B, **85 blocks** (123 B past 84), the floor `1.8400` (the line
+~`1.8400`), `XCODE` 7 093 of 7 936 B, `BSS` to `1.BF5E`.  Cycles on
+C128Emu, a 40-line text: a full repaint 159 428 (159 ms at 1 MHz) in 40
+columns, 413 162 (207 ms at 2 MHz) in 80; a key that scrolls one row
+178 880 (179 ms) in 40, in 80 638 149 (319 ms) cell by cell — 1.8 times,
+past the rule's half again — and 77 656 (39 ms) by block.  Test time:
+tests/c128 214 in 47.3 s (+31 tests, +5.4 s; the line +~12); Tier X 50
+in 39.1 s (+1 test, +6.8 s: one more `x128`; the line +~3); the main
+suite 1 618 in 58.7 s warm (59.4 on the rebuild run).
+
+**Gate.**  Byte identity; the three suites green, no skips; the audits
+clean; stage (a)'s tests red before its code (16 of 17: `Q` passed
+already, it guards the new 2 MHz), stage (b)'s save and layout red
+against (a)'s `editor.s`; the 80-column start equal on `x128` (its busy
+VDC, the ready-bit waits) and C128Emu.
+
+**Against Steps 1–3 — what the implementation changed** (in the docs
+since):
+1. **The scroll's block copy** (item 6's rule fired): `_copy_row` in 80
+   columns is one `vdc_move` of the width; `vdc_move` (cse_io.s) copies
+   from `read_ptr` to `ed_scr`, `copy_1000`'s pointers, Y blocks of A
+   bytes, and serves the save and the restore too.
+2. **The background is `restore_colors`'s**, not `vic_reset`'s: every
+   redraw and `C` reach it, in either display.
+3. **Register 10 is written `$20`** and reads `$A0`: its bit 7 is unused
+   and `x128` reads it as 1 (28's bits 0–3 too); C128Emu's VDC models
+   those two masks.  The VDC's registers are recorded after `SWAPPER`
+   (`c128_editor.json`'s new case), not at an 80-column `SYS` in
+   `c128_premise.json` as the delta said: CSE writes the layout itself
+   at every return, so the scratch run's `SYS` reading stays a note.
+4. **Register 24's bit 7 is cleared after the copies**, not restored
+   "as it was": the KERNAL sets it for each of its own block operations.
+5. **`esc_armed` is the c128's page 0's last cell, `$89`**, so no cell
+   moves; the m65's stays in its base page.
+6. **A doc drift found on the way** (Step 5): zp.md's c128 table,
+   platform_layer.md, cse_io.md, build_system.md and platform.inc's
+   comment put `io_cx` / `io_cy` / `scr_width` / `scr_last_col` at
+   `$80–$83` (C2's `ZPEXTRA`); since C3b they lead the page, `$02–$05`.
+   Fixed; amendment C23.
+
+**Deferred.**  The `l` guard bug (§ Pre-release); the release disk's
+compression and the user's documents (C7); Tier M by hand (a
+zero-length function key's code, C2; the 40/80 key at power-on and ESC
+on a real keyboard — the monitor cannot press keys).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -6929,6 +6993,11 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Tier C — project-specific
 
+- [ ] **C23 — a platform's page-0 table is checked against its map**
+  (the C128 port's C6, 2026-12-02; [CDD Log](cdd_log.md)): the
+  numerical-drift audit (1D) reads each platform's zero-page addresses
+  from its map, the c128's too, against zp.md's tables.  Evidence: the
+  c128's `$80–$83` stood in four docs and a comment from C3b to C6.
 - [ ] **C10 — an `.assert` holds by construction, not by the link's
   luck** (v1.2's M0, 2026-12-01; [CDD Log](cdd_log.md)): README § CDD
   Code Review's lens *Invariant or check?* and optimization.md's

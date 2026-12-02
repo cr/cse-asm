@@ -455,7 +455,7 @@ VDC_SAVE_HI     = $10               ; the editor's screen save, the VDC's $1000-
 
 ; ── The terminal's cells and the geometry (§ Terminal, § Display) ────
 ; CSE's own cursor and the run-time geometry: base-page cells (zp.s; the
-; c128's page 0 $80-$83), named at inline sites through these defines;
+; c128's page 0 $02-$05), named at inline sites through these defines;
 ; an operand define is the immediate on c64 and the cell here.
 .ifndef PLATFORM_KERNAL_CURSOR
   .ifndef ZP_S

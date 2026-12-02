@@ -1099,7 +1099,9 @@ its registers in `C128Memory`, added when a test or the boot needs it:
   step; the status's bit 7 (ready) is always set and bit 5 (vertical
   blank) clear — no timing: `x128` shows the VDC busy (bit 7 clear)
   for a while after a data access or a block operation, which the
-  editor waits out (`$C543`).  Held to `c128_vdc.json`.
+  editor waits out (`$C543`).  A register's unused bits read as 1
+  where `x128` shows them so: 10's bit 7, 28's bits 0–3
+  (`c128_editor.json`, the layout registers).  Held to `c128_vdc.json`.
 - The SIDs are plain storage.  CIA timers, the TOD clocks and raster
   timing are not modelled, as on the other two harnesses.
 
@@ -1201,7 +1203,7 @@ its SHA-256), and a test in `tests/c128/` replays it:
 | `c128_mem.json` | the hand-over (the registers and the MMU at the 8502's first `$FF3D`), the machine at `READY.`; then, per MMU state (the KERNAL's 16 banks and `$3E` `$7E` `$0E` `$4E`, `$FF01–$FF04`'s loads, every common-RAM setting, the page pointers and their write order), which physical byte each probe reads and where its write lands — `$x500` a page per 4 K (`$D810` in the I/O page, where the character ROM's halves differ), `$0300`, `$FD00`, `$FF10`, the page pointers' pages; the CPU port's colour-RAM bank | `C128Memory` |
 | `c128_premise.json` | the machine at a `RUN`-started PRG's `SYS`: the registers, the stack above SP, `$FF00`, `$D501–$D50B`, `$D030`, the CPU port, the vectors `$0314–$0333`, `$0A04`, the editor's window and mode, the KERNAL's message flag `$9D` and fast-serial flag `$0A1C` (C5); the cells of pages 2–3 still holding `x128`'s power-on pattern — unwritten since power-on (a marker would break the code there) | the booted C128Emu, with `RUN` typed; every cell `x128` shows written, C128Emu wrote |
 | `c128_irq.json` | the frame an IRQ, a BRK and an NMI leave at `($0314)`, `($0316)`, `($0318)` — `$FF00`, Y, X, A, P, PCL, PCH above SP, `$FF00` = `$00` in the handler —, from bank 15 and from `$7E` with the KERNAL's interrupt page mirrored into RAM 1, and the configuration and SP at return | the booted C128Emu, with `ConfigTear` on (the flags N V Z and an IRQ's or NMI's return address depend on the instruction interrupted) |
-| `c128_editor.json` | `BSOUT` of `$93` after a colour code, `ESC V` / `W` / `Q` / `@` / `O`, a window by `ESC T` / `ESC B` and `SCRORG` in it, `ESC V` inside it, `$0E` / `$0B`, `SWAPPER` and `SCRORG` after it, the 80-column screen (`ESC V`, `ESC Q`, the attributes); `GETIN` and the key count; F1's code with its definition as booted and emptied by `PFKEY` — the screen's first rows, the cursor, the window, `$D7` and each operation's answer.  Not recordable (the monitor cannot press a key): TAB, HELP, ESC, the keypad, the 40 / 80 key as the scan sees them | the booted C128Emu (colour RAM by its low nibble) |
+| `c128_editor.json` | `BSOUT` of `$93` after a colour code, `ESC V` / `W` / `Q` / `@` / `O`, a window by `ESC T` / `ESC B` and `SCRORG` in it, `ESC V` inside it, `$0E` / `$0B`, `SWAPPER` and `SCRORG` after it, the 80-column screen (`ESC V`, `ESC Q`, the attributes), in 80 columns `$0E` or `$8E` then `$93` (`$F1` and the attributes the clear writes) and the VDC's registers 10, 12, 13, 20, 21, 24, 26, 28 (C6); `GETIN` and the key count; F1's code with its definition as booted and emptied by `PFKEY` — the screen's first rows, the cursor, the window, `$D7` and each operation's answer.  Not recordable (the monitor cannot press a key): TAB, HELP, ESC, the keypad, the 40 / 80 key as the scan sees them | the booted C128Emu (colour RAM by its low nibble) |
 | `c128_far.json` | `INDFET`, `INDSTA` (to RAM 0 and RAM 1) and `JSRFAR` (to RAM 1), each called from `$00` and from `$0A`: the byte, the configuration at return, the cells each uses | the booted C128Emu |
 | `c128_vdc.json` | port sequences: a cell written and read back, a fill and a copy with the addresses after them, a fill of 256 (count 0), the status around a block operation | the VDC device (the status by its version bits) |
 | `c128_kcall.json` | `BSOUT`, `GETIN`, `PLOT` (read and set), `SCRORG`, `STOP`, `SETBNK`, `SETLFS`, `SETNAM`, `READST`, `CLRCH`, each called from `$0A` and from `$00` by a caller running in RAM 1: A X Y P after it, `$FF00` at return, the cells that show it worked | the booted C128Emu |
@@ -1291,14 +1293,19 @@ key is not modelled), so CSE's cold start finds the VDC active; on it
 VDC's row 24 at 2 MHz, a cell written and read through each entry
 keeps A, X and Y, `m` shows 16 bytes and `r` one row, a scroll at the
 last row, ESC X / 4 / 8 switch the display both ways (the geometry,
-`$D030`, the screen cleared), a break after a program moved the VDC's
-screen address gets the KERNAL's layout back; the editor's tests run a
-second time in 80 columns (`C128Ed` reads the VDC's RAM): the layout,
-the VDC screen saved to `$1000` and restored cell for cell, the line
-cap's four at 79, the selection, RETURN on the bottom row, the key
-sequences (30 steps).  Tier X (`tests/emulator/test_c128_boot.py`,
-`x128 -80col`): the release PRG starts in 80 columns and shows the
-same prompt rows as C128Emu's 80-column start.
+`$D030`, the screen cleared; ESC 8 in 80 columns redraws, ESC 5 is a
+typed `5`), a break after a program moved the VDC's screen address and
+turned its cursor on gets the KERNAL's layout back, the cursor off and
+the theme's background (the ROM's table), `Q` leaves 1 MHz (17 tests);
+the editor's tests run a second time in 80 columns (`C128Ed` reads the
+display `screen_row` shows, its cap `LAST_COL`'s): the layout, the VDC
+screen saved to `$1000` and restored cell for cell with register 24
+kept, the line cap's four at 79, the selection, RETURN on the bottom
+row, the key sequences (30 steps); and in 40 columns a 61-character
+line kept whole behind `>`, the assembler's 79-character read.  Tier X
+(`tests/emulator/test_c128_boot.py`, `x128 -80col`, the 40/80 key
+down): the release PRG starts in 80 columns and shows the same VDC
+rows as C128Emu's 80-column start, at 2 MHz (`$D030` bit 0).
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the

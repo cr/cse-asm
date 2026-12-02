@@ -34,6 +34,56 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C6 — 80 columns (2026-12-02)
+
+*The port's ninth step: the VDC's display, the switch, the editor in
+80 columns.  Record:
+[TODO § C128 — the port › C6 — the record](TODO.md#c6--the-record-2026-12-02).*
+
+### What worked
+
+- **The m65 had done most of it.**  Every width-dependent path —
+  `mem_row`, the `m` row, the step panel, the editor's `LAST_COL` and
+  hidden tails — was `PLATFORM_GEOMETRY`'s, which the c128 already had;
+  C6 was the cells, the start, the switch and the save.
+- **Three scratch recordings before Step 1** (the attributes after
+  `$0E` and `$93`, the VDC's registers at an 80-column `SYS`, the
+  colour table in the ROM) turned the plan's open questions — will the
+  cells show lower case, will a second cursor blink — into facts.
+- **A measured rule instead of a guess.**  The delta fixed the
+  threshold for a block-copy scroll before the code; the measurement
+  fired it (1.8×), and the block made the scroll eight times faster.
+- **Two stages, each byte-identical**, kept the m65's guard split
+  (help, `expr_reset`, `io_cse_keys` out of `PLATFORM_ESC_MODES`)
+  provable before the editor work began.
+
+### What didn't
+
+- **A register passed through to a routine kept a stale value**: the
+  editor's save left the save page in A, which `vdc_move` took as the
+  block count — 128 bytes copied of 2 048.  The test caught it at once;
+  the routine's interface (A = the count) was new that hour.
+- **Docs stale since C3b**: the c128's page-0 addresses for CSE's own
+  cursor and geometry cells were written for C2's `ZPEXTRA` and never
+  moved with them.  No audit reads the c128's map against zp.md.
+- **An `.assert` on a segment start's low byte** was written and taken
+  out again (the project's rule: an assert holds by construction); the
+  save sets both bytes of its pointers instead, 8 B.
+
+### Suggested amendments
+
+- *(Tier C, C23)* The numerical-drift audit checks each platform's
+  zero-page table against its map, the c128's included.
+
+### Closing summary
+
+Five commits (b8951c5, f806e39, e8a9043, 3e4218d, the record); c64 and
+m65 byte-identical; c128 +364 B (85 blocks, floor `1.8400`); the three
+suites green.  80 columns is the VDC's cells, a block copy for the save
+and the scroll, and the m65's width logic, which was already there.
+
+---
+
 ## C128 C5 — the disk (2026-12-02)
 
 *The port's eighth step: the disk commands and the disk image on the

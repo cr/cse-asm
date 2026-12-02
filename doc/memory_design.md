@@ -1025,7 +1025,7 @@ The RAM installation places them in bank 1:
     1.FF05–1.FFFF  the ROM's page above the MMU, mirrored (the loader): the interrupt
                    page $FF05–$FF44, the jump table, the vectors; 1.FF00–1.FF04 the MMU
     1.E000–1.FEFF  XCODE — the KERNAL-free hot code: assembler, disassembler, expressions,
-                   symbols, editor, gap buffer (7 018 B since C4, to 1.FB69)
+                   symbols, editor, gap buffer (7 093 B since C6, to 1.FBB4)
     1.D000–1.DFFF  under the I/O: IOBSS — the REPL screen save, 1.D000–1.D3E7 (C4) —
                    and FDATA (the c128 build has none yet)
     1.C000–1.CFFF  KDATA and KCODE (3 889 B since C3c, to 1.CF30)
@@ -1040,7 +1040,9 @@ the PRG is 19 919 B.  C3a's bank state and transitions (+202 B) put the
 floor at **`1.8800`**, the PRG at 20 121 B; C3b's far memory and the
 monitor's spaces (+590 B) at **`1.8700`**, 20 711 B; C3c's flat
 addresses (+432 B) at **`1.8600`**, 21 143 B; C4's screen save (+116 B,
-all of it `XCODE`) leaves the floor there, 21 259 B.
+all of it `XCODE`) leaves the floor there, 21 259 B; C5's status probe
+21 263 B; C6's 80 columns (+364 B, and the buffers at 80 columns: BSS
++88) at **`1.8400`**, 21 627 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,

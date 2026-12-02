@@ -270,14 +270,16 @@ access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-me
 So the cells after them sit up to six higher than the C64's and the
 page runs past `$7F` into BASIC's floating-point area, idle while
 BASIC does not run (one `ZEROPAGE` segment, the config's `$02–$8F`,
-`$02–$88` used since C3b; no `$FF` fill,
-whose `__ZP_LAST__` assert is the c64's).  The four cells the C64 does
-not have follow the layout:
+`$02–$89` used since C6; no `$FF` fill,
+whose `__ZP_LAST__` assert is the c64's).  The five cells the C64 does
+not have: four lead the page (zp.s's terminal block, as on m65's base
+page), one ends it:
 
 | Address | Cell | Trait |
 |---|---|---|
-| `$80`, `$81` | `io_cx`, `io_cy` — CSE's own cursor | not `PLATFORM_KERNAL_CURSOR` |
-| `$82`, `$83` | `scr_width`, `scr_last_col` | `PLATFORM_GEOMETRY` |
+| `$02`, `$03` | `io_cx`, `io_cy` — CSE's own cursor | not `PLATFORM_KERNAL_CURSOR` |
+| `$04`, `$05` | `scr_width`, `scr_last_col` | `PLATFORM_GEOMETRY` |
+| `$89` | `esc_armed` — the REPL's last key was ESC (C6) | `PLATFORM_ESC_MODES`, not `PLATFORM_BASE_PAGE` |
 
 The KERNAL's cells are `$90` and up.  `in_userland` is not in the
 page: on c128 it is a byte of common RAM (zp.s's `COMMON` segment), so
