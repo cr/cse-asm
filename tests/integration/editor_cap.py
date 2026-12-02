@@ -1,6 +1,7 @@
 """
 editor_cap.py — the line cap's contract matrix: run in full on the c64
-(test_editor.py), by named representatives on m65 (test_m65_source_editor.py).
+(test_editor.py), by named representatives on m65 (test_m65_source_editor.py)
+and c128 (tests/c128/test_c128_source_editor.py).
 
 Owner: doc/modules/editor.md
 

@@ -34,6 +34,51 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C4 — the editor, 40 columns (2026-12-02)
+
+*The port's seventh step: the editor's screen save and the editor's
+tests on the c128.  Record:
+[TODO § C128 — the port › C4 — the record](TODO.md#c4--the-record-2026-12-02).*
+
+### What worked
+
+- **A survey before Step 1.**  Running the editor on C128Emu first
+  showed it already worked (C1's cell macros, C2's entries): C4 shrank
+  from "port the editor" to "the screen save and the tests", and the
+  plan's window scrolls were weighed against code that ran.
+- **The C64's shape first** (C3c's lesson applied): the save is the
+  c64's `copy_1000` with a two-instruction bracket per machine, not a
+  far access a byte; the recorded 4 K-bottom case made it a fact, not a
+  reading.
+- **A baseline build to bisect against**: HEAD's c128 debug PRG in a
+  scratch worktree showed in one run that the undo "regression" was a
+  difference in where a run stopped, not in what the code did.
+
+### What didn't
+
+- **The new test class read state through the CPU's view.**  On a
+  machine whose configuration changes inside routines, a cell read at
+  an arbitrary stop is not CSE's cell.  The c128 path's other tests
+  stop at `main_loop`'s entry and never met it.
+- **A `sed` with an unescaped `.`** rewrote the size budget's line to
+  `X` (the apostrophe matched); caught by the diff before the commit.
+
+### Suggested amendments
+
+- *(Tier B, C21)* testing.md § C128Emu: a harness helper reads CSE's
+  state physically (or stops only under `$7E` in CSE's code); the CPU's
+  view is for what the program sees.  Filed with C3c's two, which its
+  entry suggested and the inbox had not received (C19, C20).
+
+### Closing summary
+
+Four commits (8c3a3c8, 68b4c84, the code, the record); c64 and m65
+byte-identical; c128 +116 B (84 blocks, floor `1.8600`); the three
+suites green.  The editor was the C64's all along, through the cell
+entries; the port's work was one bracket and the proof.
+
+---
+
 ## C128 C3c — the m65's address forms (2026-12-02)
 
 *A correction to C3b, the operator's: `0.2000` is the m65's form; the

@@ -1025,10 +1025,10 @@ The RAM installation places them in bank 1:
     1.FF05–1.FFFF  the ROM's page above the MMU, mirrored (the loader): the interrupt
                    page $FF05–$FF44, the jump table, the vectors; 1.FF00–1.FF04 the MMU
     1.E000–1.FEFF  XCODE — the KERNAL-free hot code: assembler, disassembler, expressions,
-                   symbols, editor, gap buffer (6 871 B, to 1.FAD6)
+                   symbols, editor, gap buffer (7 018 B since C4, to 1.FB69)
     1.D000–1.DFFF  under the I/O: IOBSS — the REPL screen save, 1.D000–1.D3E7 (C4) —
                    and FDATA (the c128 build has none yet)
-    1.C000–1.CFFF  KCODE and KDATA (3 584 B, to 1.CDFF)
+    1.C000–1.CFFF  KDATA and KCODE (3 889 B since C3c, to 1.CF30)
     floor–1.BFFF   KBSS, CODE, RODATA, BSS — packed up to $C000 (the layout pass)
 
 The loader copies the whole page above the MMU in one run: CSE runs
@@ -1038,7 +1038,9 @@ CODE 7 926, RODATA 1 214, BSS 776 — the floor at **`1.8900`**, above
 the line at `1.8000` (the floor gate's c128 row, `tests/c128/test_c128_size.py`);
 the PRG is 19 919 B.  C3a's bank state and transitions (+202 B) put the
 floor at **`1.8800`**, the PRG at 20 121 B; C3b's far memory and the
-monitor's spaces (+590 B) at **`1.8700`**, 20 711 B.
+monitor's spaces (+590 B) at **`1.8700`**, 20 711 B; C3c's flat
+addresses (+432 B) at **`1.8600`**, 21 143 B; C4's screen save (+116 B,
+all of it `XCODE`) leaves the floor there, 21 259 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,

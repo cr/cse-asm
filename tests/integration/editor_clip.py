@@ -1,7 +1,7 @@
 """
 editor_clip.py — the clipboard's and the line moves' contract matrix:
 run in full on the c64 (test_editor.py), by named representatives on
-m65 (test_m65_source_editor.py).
+m65 (test_m65_source_editor.py) and c128 (tests/c128/test_c128_source_editor.py).
 
 Owner: doc/modules/editor.md
 

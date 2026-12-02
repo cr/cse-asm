@@ -1245,7 +1245,12 @@ an IRQ and an NMI (RESTORE alone) at every instruction of
 `copy_1000`'s bracket and of one pass of its loops come back to the
 copy, the save whole; the line cap's, the clipboard's and the bottom
 row's representatives (the m65's, at 39 columns); the random key
-sequences against the line model (`editor_seq`, seed 4).
+sequences against the line model (`editor_seq`, seed 4, 50 steps:
+100 took 9 s).  `C128Ed` reads CSE's cells physically (page 0 and
+common RAM below `$0400`, bank 1 above) and stops a run only in CSE's
+code under `$7E`: a run stopped after a fixed count of steps can be
+inside a cell routine, whose `$3F` makes the CPU's view of `$BFDB`
+bank 0's — an undo that was right read as line 255.
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the

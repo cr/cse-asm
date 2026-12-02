@@ -1,6 +1,6 @@
 """test_c128_source_editor.py — the source editor on the c128 PRG (C4).
 
-Owner: doc/modules/editor.md
+Owner: doc/build_system.md
 
 Contract source: [doc/modules/editor.md § Mode switching](../../doc/modules/editor.md#mode-switching)
 (*On c128*), [doc/platform_layer.md § Screen save](../../doc/platform_layer.md#screen-save),

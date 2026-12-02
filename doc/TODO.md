@@ -5077,6 +5077,52 @@ path +8–10 s; if `editor_seq` alone passes 5 s, it runs 50 steps.
 `_copy_row` kept, one bracket, the strip from the screen, measured on
 C128Emu) at the cost line — 84 blocks.
 
+**Go: the operator, 2026-12-02 — "Go on"** (as written).
+
+### C4 — the record (2026-12-02)
+
+**Landed** on `c128` (8c3a3c8 opened; 68b4c84 the size budget; the
+code and tests; the record).  The editor on the c128 saves and restores
+the REPL's screen: `REPL_SCREEN` is `IOBSS` at `1.D000–1.D3E7`, written
+and read by the c64's `copy_1000` between `inc` and `dec` of `$D506`
+and `$FF00` (`PLATFORM_SAVE_UNDER_IO`); the context strip shows the
+REPL rows above the cursor; C2's interim clear is gone.  The layout,
+the save, an interrupt inside the bracket, the matrices'
+representatives, RETURN on the bottom row and the key sequences pass
+on C128Emu with `ConfigTear` on.
+
+**Measured against the cost line.**  c64 and m65: 0 B, byte-identical
+(clean builds of both commits in scratch worktrees, `cmp`).  c128:
+**+116 B** (the line ~+118), 21 143 → 21 259 B, 84 blocks (11 B past
+83), the floor `1.8600` unchanged, `XCODE` 7 018 of 7 936 B, `IOBSS`
+1 000 B.  Cycles (C128Emu): a full repaint 90 111, a row scroll
+~31 000, the save or the restore ~16 000.  Test time: tests/c128 166 in
+37.1 s (+17 tests, +11.4 s; the line +8–10); the main suite 1 617 in
+57.2 s warm (66 s on the run that rebuilt every PRG after
+`platform.inc` changed); Tier X 45 in 25.7 s.
+
+**Gate.**  Byte identity; the three suites green, no skips; the audits
+clean; an IRQ and an NMI at each swept instruction of `copy_1000` taken
+and come back to the copy.
+
+**Against Steps 1–3 — what the implementation changed** (in the docs
+since):
+1. **`editor_seq` runs 50 steps** (the TDD analysis' fallback): 100
+   took 9.4 s; seed 4's RETURN on the bottom row is step 15.
+2. **The test harness, not the code**: after the code landed, the
+   undo case read `ed_cur_line` 255 — `C128Ed.cell()` read through the
+   CPU's view, and the fixed-count settle had stopped inside a cell
+   routine (`$3F`: bank 0 at `$BFDB`).  The code's shift moved the
+   stop; the undo was right.  `C128Ed` now reads cells physically and
+   settles only in CSE's code under `$7E` (testing.md).
+3. **The test file's owner is build_system.md**, as every
+   `tests/c128/` file's (the owned-files audit); editor.md's matrix rows
+   name it as a runner, and their m65 counts (four and seven, not three
+   and five) were corrected on the way.
+
+**Deferred.**  As before: Tier M by hand (a zero-length function key's
+code, C2); `s` from user memory (C5).  80 columns' save is C6's.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -6456,6 +6502,19 @@ shape; *project-specific* items belong to CSE alone.
   checked once per tool with `lsappinfo front` before and during a
   run; testing.md § Tier X.  Evidence: `x128`'s GTK window, even
   minimized, took the focus and the operator's keystrokes.
+- [ ] **C19 — a clean build is made in a scratch worktree** (the C128
+  port's C3c, 2026-12-02; [CDD Log](cdd_log.md)): testing.md /
+  build_system.md — byte identity and size budgets from a worktree of
+  the commit, never `make clean` in the working checkout (it wipes the
+  emulators' state snapshots), and a suite with skips is read with
+  `-rs` before it is called green.  Evidence: 1 254 passed, 323 skipped
+  read as green.
+- [ ] **C21 — a harness reads the product's state physically** (the
+  C128 port's C4, 2026-12-02; [CDD Log](cdd_log.md)): testing.md
+  § C128Emu — a helper that reads CSE's cells uses their physical
+  address, or stops only where CSE's configuration is in place; the
+  CPU's view is for what the program sees.  Evidence: a correct undo
+  read as line 255 through a cell routine's `$3F`.
 
 ### Tier C — project-specific
 
@@ -6488,6 +6547,12 @@ shape; *project-specific* items belong to CSE alone.
   that owned repl.s; `info_line` and `free_line` live in log.s, which
   no round owned.  The cdd-code-review skill's brief template gains
   the step.
+- [ ] **C20 — a c128 milestone's Step 1 begins with the m65's
+  behaviour** (the C128 port's C3c, 2026-12-02; [CDD Log](cdd_log.md)):
+  grep the m65's code and its module docs for the same user-visible
+  thing before designing a c128 body; a c128 body exists only where
+  the machine differs.  Evidence: C3b's `1.$2000` and its own readers,
+  replaced by the m65's code a milestone later.
 - [ ] **C18 — a plan's cited rule is looked up in Step 2** (the C128
   port's C1, 2026-12-01; [CDD Log](cdd_log.md)): README § The CDD
   Method, Step 2.  Evidence: the KERNAL-revision rule the C1 plan

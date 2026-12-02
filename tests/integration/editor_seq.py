@@ -1,7 +1,8 @@
 """
 editor_seq.py — random key sequences against a line model, run on the
-c64 (test_editor.py): the editor's logic is one source for both
-platforms, and the c64 runs it cheapest.
+c64 (test_editor.py) and, shorter, on the c128
+(tests/c128/test_c128_source_editor.py): the editor's logic is one
+source for every platform, and the c64 runs it cheapest.
 
 Owner: doc/modules/editor.md
 
