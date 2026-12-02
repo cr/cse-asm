@@ -4759,6 +4759,53 @@ drop their bank-1 copy of the program.
 
 **For the operator's Go.**  Step 2's items 1–7.
 
+### C3b — the record (2026-12-02)
+
+**Landed** on `c128` (2378de0 opened; d884fd6 the size budget; 2ec62d5
+far memory and the monitor).  The monitor reads and writes what the
+program's CPU sees — `m $c000` the KERNAL ROM, `m 0.$c000` the RAM
+beneath it, `m 1.$2000` bank 1's RAM, `m $10` the user's zero page
+from the swap's image —; `m`, `.`, `d`, `h`, `f`, `T` work in either
+space, the prompt and the rows carry it (`1.2000:`); `a` writes its
+code into bank 0; a program in bank 0 breaks at a breakpoint, steps
+and continues there; `i` shows the two banks; the write guard refuses
+common RAM's routines and bank 1 from the source up (C128Emu,
+`ConfigTear` on).  C3 (C3a + C3b) is closed.
+
+**Measured against the cost line.**  c64 and m65: 0 B, byte-identical
+at every step.  c128: +590 B (the line +450–600), 20 121 → 20 711 B,
+81 blocks, the floor `1.8800` → `1.8700` (the budget in its own
+commit); zero page +5 B used (`$02–$88`), the swap `$00–$8F`; common
+RAM unchanged (97 B).  Test time: the c128 path 146 in 27.9 s (+3.5 s:
+8 monitor tests; the line +5 s); the main suite 1 617 in 57.6 s warm;
+Tier X 45 in 25.7 s.
+
+**Gate.**  Byte identity; the suite, the c128 path and Tier X green;
+the audits clean; the transition tests pass with the program in bank 0
+alone (C3a's interim bank-1 copy dropped).
+
+**Against Steps 1–3 — what the implementation changed** (in the docs
+since):
+1. **Typed bank addresses take `$`**: the part after the prefix is an
+   expression and numbers are decimal in every argument, so the docs'
+   `m 1.2000` is `m 1.$2000` (a row's prefix stays four hex digits by
+   shape, as a CPU row's).
+2. **An argument-less command keeps the current space** (`arg_space`):
+   the first draft reset it to the program's view whenever no prefix
+   came, so `@ 1.$2000` then `m` dumped bank 0.
+3. **`f` / `T` check the run's overlap** with the guard's rows
+   (`dest_ok`'s c128 body): the m65's check at page edges misses common
+   RAM's routines, which are not page-aligned.
+4. **The entries share tails** (5 / 6 B an entry, the pointer's
+   configuration read through `2,x`), the cells' too.
+5. **`dot_range`** is the plain `;?range` on c128 (no REL16 request to
+   drop); the `i` rows' strings `ext` and `code` are c128 copies (the
+   m65's RODATA order unchanged).
+
+**Deferred.**  Tier M by hand: a zero-length function key's code (C2).
+`s` saving from user memory goes through `_io_tmp`'s far entry — C5
+tests the disk.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

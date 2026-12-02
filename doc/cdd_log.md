@@ -34,6 +34,50 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C3b — the program's memory (2026-12-02)
+
+*The port's fifth step: far memory, the monitor's two spaces, the c128
+write guard; C3 closed.  Record:
+[TODO § C128 — the port › C3b — the record](TODO.md#c3b--the-record-2026-12-02).*
+
+### What worked
+
+- **A survey before Step 1.**  Listing every user-memory access with
+  whether X is live across it decided the access's shape (entries that
+  keep X, not the plan's `ldx #name`) and found two bugs before a line
+  was written (the assembler's c64-only gate, `zp_peek`'s `$01`).
+- **Tests that name the view**: `m $c000` against the KERNAL ROM's
+  bytes, `m 0.$c000` against the RAM beneath — the difference between
+  the program's view and a bank's RAM is one row each.
+- **Byte identity caught a shared-path edit**: a `FAR_BANK` at the
+  assembler's pass start was a real store on m65; the cmp failed at
+  once.
+
+### What didn't
+
+- **Step 1 wrote addresses the way they print, not the way they are
+  typed** (`m 1.2000`); every argument in CSE reads numbers as decimal.
+  The memory note on that rule existed — it was not consulted for the
+  new syntax.
+- **A first insert landed inside another platform's conditional
+  block** (the c128 helpers inside the m65's `PLATFORM_WIDE` region);
+  the assembler accepted it silently.  Read the nesting at an insertion
+  point.
+
+### Suggested amendments
+
+- **C21. A new syntax is written in Step 1 as it is typed, checked
+  against the existing input rules.**  Home: README § The CDD Method,
+  Step 1.  Motivating evidence: `m 1.2000` vs decimal arguments.
+  **Tier C.**
+
+### Closing summary
+
+C3b gave the c128 build its monitor against the program's memory: the
+program's view and the banks' RAM, the assembler into bank 0, breaks
+and steps in bank 0, the write guard.  C3 is closed; C4 brings the
+editor in 40 columns (its screen save in `IOBSS`, by the far routines).
+
 ## C128 C3a — the program's machine (2026-12-02)
 
 *The port's fourth step: the c128's bank state and the transitions —
