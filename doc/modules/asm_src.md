@@ -142,6 +142,14 @@ X (callers loop on X).
 
 `_emit_word` emits A (lo) then X (hi) through it.
 
+**On c128** `asm_pc` is a far pointer (lo, hi, a configuration) set to
+bank 0's RAM (`FAR_BANK asm_pc, BANK_USER`: `$3F`) at each pass start
+and by `.org`: the assembler writes the program region in bank 0 as
+the C64's writes all RAM, a KERNAL ROM or BASIC's configuration
+notwithstanding.  The gate: `WORKSTART` ≤ `asm_pc` ≤ `$FEFF`, the
+program region; `_emit_byte` stores through `far_sta_asm_pc`, A and X
+kept.
+
 **On m65** `asm_pc` is a far pointer whose bank
 bytes (`asm_pc+2/+3`) are the segment's bank — 0 for a CPU segment,
 set by `.org` from its 28-bit value, by each pass start from

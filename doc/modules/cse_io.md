@@ -42,12 +42,15 @@ through `BSOUT` (`io_esc`).  `io_init` runs `io_geometry`, whose c128
 body is the m65's from `SCRORG` with the screen at `$0400` (the VIC's;
 no bank, no colour pointer).
 
-cse_io.s owns the display's cell routines on c128: `scr_sta` and
-`scr_lda` in its `COMMON` segment (common RAM), and in its `CODE` one
-entry per pointer, `scr_sta_<ptr>` / `scr_lda_<ptr>`, which writes
-the pointer into the routine's `(zp),y` operand — what `SCR_STA` /
-`SCR_LDA` call (platform.inc;
-[platform_layer.md § Display](../platform_layer.md#display)).
+cse_io.s owns the far routines on c128: `far_sta` and `far_lda` in its
+`COMMON` segment (common RAM), and in its `CODE` one entry per
+pointer — `scr_sta_<ptr>` / `scr_lda_<ptr>` for a screen pointer
+(`SCR_STA` / `SCR_LDA`), `far_sta_<ptr>` / `far_lda_<ptr>` for a far
+pointer (`FAR_STA` / `FAR_LDA` on a `USER` pointer) —, which writes
+the pointer and its configuration (`$3F`, or the pointer's own third
+byte) into the routine's operands (platform.inc;
+[platform_layer.md § Far memory](../platform_layer.md#far-memory),
+[§ Display](../platform_layer.md#display)).
 
 ### io_esc (c128)
 **In:** A = the function's character.  **Out:** ESC, then A, sent

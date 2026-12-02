@@ -493,8 +493,8 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 > **In development** on branch `c128`
 > ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
-> this section states C3a's state; the monitor's bank prefix and far
-> reads are C3b's.
+> this section states C3b's state; the editor, the disk and 80
+> columns are C4–C6's.
 
 A program under the c128 build has **bank 0 whole**, as `RUN` leaves
 it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
@@ -510,7 +510,7 @@ register, `$D030`, the function keys' lengths — is captured at every
 break and installed at every resume; the page-1 pointer and the
 preconfiguration registers CSE never writes
 ([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
-As on the C64 its zero page `$00–$83` is swapped with CSE's at every
+As on the C64 its zero page `$00–$8F` is swapped with CSE's at every
 transition, and `$0314` stays live.
 
 Three things a program must leave alone: **BASIC's input buffer**
@@ -521,6 +521,14 @@ CPU's vectors from (`$FF05–$FF44` and `$FFFA–$FFFF` of RAM 0 or RAM 1
 in an all-RAM configuration: the KERNAL's own copy).  And one limit:
 a program that runs in a RAM-1 configuration with common RAM's bottom
 off cannot be resumed — its break ends the session with `;!map`.
+
+The monitor sees what the program's CPU sees: an address without a
+prefix is read and written under the program's `$FF00`, `0.AAAA` and
+`1.AAAA` reach a bank's RAM ([repl.md § Banks (c128)](modules/repl.md#banks-c128));
+the assembler writes bank 0's RAM from `workstart` to `$FEFF`;
+breakpoints go from `workstart` to `$BFFF`.  CSE refuses only the
+writes that would stop it: common RAM's routines and bank 1 from the
+source text up ([memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)).
 
 ## 4. Stack contract
 

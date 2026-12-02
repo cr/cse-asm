@@ -406,9 +406,9 @@ addressing, and a far pointer never shows it.
 
 **c128.**  The c64's: CSE's zero page is physical page 0 with the
 C64's layout ([zp.md § The c128 page 0](modules/zp.md#the-c128-page-0)),
-and the user's `$00–$83` is swapped at every transition by the same
-`zp_exchange` (`ZP_SAVE_LEN` `$84`: the C64's `$00–$7F` and CSE's
-four cells above it).  The MMU's page-0 pointer is not CSE's base
+and the user's `$00–$8F` is swapped at every transition by the same
+`zp_exchange` (`ZP_SAVE_LEN` `$90`: everything below the KERNAL's
+`$90`, CSE's cells past `$7F` included).  The MMU's page-0 pointer is not CSE's base
 page — **recorded** (`c128_mem.json`, *P0 -> 1.CF*): with common RAM's
 bottom 1 K on, as CSE runs, the pointer's bank bit is overridden (a
 page "in bank 1" lands in bank 0), and the swapped page answers in the
@@ -476,7 +476,7 @@ The two routines' bodies:
 |---|---|
 | c64 | `$01` bit 1 cleared / set; an IRQ in between is carried by the [IRQ early entry](#irq-early-entry) |
 | m65 | `rts`: nothing of CSE's is under the KERNAL; the data window is mapped at all times.  `kernal_out` stays — its writers (asm_src.s, main.s's `refresh_body`) are platform-neutral — and means nothing |
-| c128 *(planned)* | `rts`: nothing of CSE's is under a ROM it has mapped ([memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode)) |
+| c128 | `rts`: nothing of CSE's is under a ROM it has mapped ([memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode)) |
 
 **c128.**  There is no bank-out regime: CSE's configuration (`$7E`,
 RAM 1 everywhere, I/O in) maps no KERNAL, so `kernal_out` means
@@ -620,7 +620,7 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
 |---|---|---|
 | c64 | `lda (name),y` / `sta (name),y` / `cmp (name),y` | load: A, N/Z; store: nothing; compare: the flags |
 | m65 | `PHY` · `PLZ` · `lda [name],z` / `sta [name],z` / `cmp [name],z` (the 45GS02 has no `TYZ`; `PHY` · `PLZ` keeps A) | load: A, N/Z, the `Z` register; store: N/Z, the `Z` register; compare: the flags, the `Z` register |
-| c128 *(planned)* | `ldx #name` · `jsr far_lda` / `far_sta` / `far_ora` (below) | load and or: A, X, N/Z; store: X, N/Z |
+| c128 (C3b) | a pointer whose homes include `USER`: `jsr far_lda_<name>` / `far_sta_<name>` (below); any other: the c64's | load: A, N/Z; store: N/Z — A, X and Y kept; `FAR_CMP` on a `USER` pointer does not assemble (no site has one) |
 
 The store's added N/Z clobber matters only at a site that tests a
 flag set before the store; no `FAR_STA` site does: each is followed
@@ -632,26 +632,40 @@ far access: page 1 is bank 0, visible in both maps.  What user memory is per pla
 where the source text lives,
 [memory_design.md § Source Code Storage](memory_design.md#source-code-storage).
 
-**c128** *(planned, C3b)*.  A far pointer is 3 bytes (`FAR_SIZE`: lo, hi,
-the `$FF00` value for the access).  `FAR_BANK name, bank` stores a
-configuration; `FAR_USER name` the program's captured `$FF00`, so
-`m`, `d` and `.` see what the program's CPU sees — ROM where it has
-ROM, and a write reaches the RAM beneath.  Pointer identity travels
-in X, as on m65: the routine copies the pointer through `zp,x` into
-a fixed cell and switches the RAM bank around the access (~40 cycles
-a byte).  The asymmetry of the ROM installation: a *write* to RAM
-under the image's own addresses passes through to RAM 1 (`c128_mem.json`, bank 9), so
-`far_sta` is a routine of the image; a *read* of `0.8000–0.FFFF`
+**c128** (C3b).  The far pointers are the six whose homes include
+`USER` — `rp_ptr`, `rp_ptr2`, `asm_pc`, `asm_out`, `_dasm_ptr`,
+`_io_tmp`: `FAR_PTR` reserves them 3 bytes (lo, hi, the `$FF00` value
+the access runs under), every other pointer 2 (`FAR_SIZE` by the
+pointer's home: the source, the screen and CSE's buffers are reached
+natively or through the cells' routines).  The configuration byte:
+
+| Macro | c128 |
+|---|---|
+| `FAR_USER name` | the program's view: `reg_cfg` (its captured `$FF00`; the run premise's `$0E` before a run, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does |
+| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128)): a bank address `B.AAAA` its RAM — `$3F` for bank 0, `$7F` for bank 1 —, a CPU address `FAR_USER` |
+| `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
+
+**Access.**  `FAR_LDA name` / `FAR_STA name` on a `USER` pointer call
+an entry of cse_io.s, `far_lda_<name>` / `far_sta_<name>`, which
+writes the pointer's address and its configuration byte into the
+operands of `far_lda` / `far_sta` in common RAM and jumps there: `$FF00`
+← the configuration around the one access, `$7E` back; A, X and Y
+kept, N/Z from A (~50 cycles a byte).  These are C2's cell routines,
+general now (ruling 5: CSE's own — `INDFET` returns to the caller's
+configuration but takes a bank number of GETCFG's table, not a `$FF00`
+value): a screen cell's entry writes `$3F` as its configuration.  The
+X-keeping entry is required — the breakpoint loops, `_emit_byte` and
+`_asm_emit` and the step engine hold X across their accesses.
+
+The user's zero page `$00–$8F` is the swap's image in every space
+(`zp_peek`, `zp_poke`, `peek_user`: [§ Base page](#base-page)); pages
+2–3 are common RAM in either bank.
+
+*(planned, the ROM installation)* A *write* to RAM under the image's
+own addresses passes through to RAM 1 (`c128_mem.json`, bank 9), so
+`far_sta` can be a routine of the image; a *read* of `0.8000–0.FFFF`
 cannot see past the image, and the code that maps it out cannot be in
-it — `far_lda` and `far_ora` are ~20 B each in common RAM, CSE's own
-(ruling 5: `INDFET` returns to the caller's configuration, but takes a
-bank number of GETCFG's table, not a `$FF00` value), and C2's cell
-routines become the far routines with `$3F`.  On the RAM installation
-`far_sta` to bank 0 is in common RAM beside them.  Far on c128 are
-the user-memory pointers, the VIC-screen pointers and the pointers to
-`FDATA`; the source pointers are CSE's own bank — `FAR_PTR` gains the
-pointer's home, so that the access macros expand to a native
-`(zp),y` where the home is CSE's, byte-identical on c64 and m65.
+it — `far_lda` stays in common RAM.
 
 ### User transitions
 
@@ -1094,11 +1108,12 @@ through far pointers with the mode's bank.
 columns** (C2): the VIC's screen at `0.0400` is bank 0's RAM, which
 CSE's `$7E` does not show, so `SCR_LDA ptr` / `SCR_STA ptr` expand to
 `jsr scr_lda_<ptr>` / `scr_sta_<ptr>` (`PLATFORM_CELL_DRIVER`): an
-entry per pointer in CSE's image (cse_io.s; 7 / 9 B) writes the
-pointer into the `(zp),y` operand of `scr_lda` / `scr_sta`, two
-routines in common RAM (10 + 17 B, one shared tail) that put `$3F`
-(RAM 0) in `$FF00` around the access and `$7E` back; A, X and Y kept,
-N/Z from A (~50 cycles a cell).  The pointers: `_io_scr`, `ed_scr`,
+entry per pointer in CSE's image (cse_io.s; 12 / 14 B since C3b)
+writes the pointer and `$3F` (RAM 0) into the operands of `far_lda` /
+`far_sta`, the far routines in common RAM (10 + 17 B, one shared tail,
+[§ Far memory](#far-memory)) that put the configuration in `$FF00`
+around the access and `$7E` back; A, X and Y kept, N/Z from A (~50
+cycles a cell).  The pointers: `_io_scr`, `ed_scr`,
 `ed_tmp` (writes), `_io_scr`, `ed_tmp`, `rp_ptr`, `save_ptr` (reads) —
 a new site with another pointer adds its entry.  The cells hold one colour, as on the C64: the colour
 RAM is filled by the clear.  Everything else is the KERNAL's, through
@@ -1185,12 +1200,13 @@ bank table — the user's regions (base page 0's `$0A–$8F` and
 and data windows — each written with its bank, `b.aaaa-bbbb`
 ([glossary.md](glossary.md)).
 
-**c128** (C2).  The c64's row shape without a bank: bank 0's free
-rows — the zero page `$02–$7F` and the program region `$1C00–$FEFF` —,
-then `cmd_info_cold`'s source row.  *(planned, C3)* Two banks: bank 0
-entire, as the user's; bank 1 up to the source text; above it the
-source, CSE's state and, on the RAM installation, the image as CSE's
-rows — `b.aaaa-bbbb`, as on m65.
+**c128** (C3b).  The m65's row shape (with the bank) over two banks,
+each row `b.aaaa-bbbb`: bank 0's free rows — the zero page `0.0002–0.008F`
+(the user's, swapped) and the program region `0.1C00–0.FEFF` —, bank
+1's free RAM up to the source (`1.0400` to `clip_base − 1`, computed
+as the c64's `work` row is), the shared source row, and CSE's
+`1.floor–1.FFFF` (its state, its image, the mirrored page).  The
+splash shows the free rows.
 
 ### Loader
 

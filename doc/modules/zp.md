@@ -257,17 +257,21 @@ bank-out cells (`PLATFORM_ZP_SWAP`, `PLATFORM_KERNAL_BANKED`)
 
 ### The c128 page 0
 
-The c128 build's zero page is physical page 0, laid out as the C64's
-(the table above, and the user's `$00–$83` swapped at the transitions
-as on the c64, `PLATFORM_ZP_SWAP`, `ZP_SAVE_LEN` `$84`: the four cells
-below included; the operator, 2026-12-02, after the page-0 pointer's
-facts, [platform_layer.md § Base page](../platform_layer.md#base-page))
+The c128 build's zero page is physical page 0, laid out in the C64's
+order (the table above; the user's `$00–$8F` swapped at the
+transitions as on the c64, `PLATFORM_ZP_SWAP`, `ZP_SAVE_LEN` `$90`:
+everything below the KERNAL's `$90`; the operator, 2026-12-02, after
+the page-0 pointer's facts, [platform_layer.md § Base page](../platform_layer.md#base-page)),
 less `kernal_out`, the `$01` regime's cell
-(`PLATFORM_KERNAL_BANKED`): the cells after it sit one lower and `$7F`
-is free (zeroed by the cold start; no `$FF` fill, whose
-`__ZP_LAST__` assert is the c64's).  Four cells lie above it, in their
-own segment `ZPEXTRA` — BASIC's floating-point area, idle while BASIC
-does not run:
+(`PLATFORM_KERNAL_BANKED`), and with a third byte after each of the
+six far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
+`asm_pc`, `asm_out`, `_io_tmp`, `_dasm_ptr`: the configuration their
+access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
+So the cells after them sit up to six higher than the C64's and the
+page runs past `$7F` into BASIC's floating-point area, idle while
+BASIC does not run (one `ZEROPAGE` segment, `$02–$8F`; no `$FF` fill,
+whose `__ZP_LAST__` assert is the c64's).  The four cells the C64 does
+not have follow the layout:
 
 | Address | Cell | Trait |
 |---|---|---|

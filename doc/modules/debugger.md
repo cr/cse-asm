@@ -230,7 +230,7 @@ A fresh start (`MODE_JUMP`) first seeds the m65 bank state
 
 **On c128** (C3a): as c64 — `sei`, `in_userland := $40`,
 `patch_all` —, then the c128's swap back (the function keys' lengths,
-`$D030`), `zp_exchange` (`$00–$83`), steps 3–5, the program's page-0
+`$D030`), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
 pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`
 and `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`,
 `jmp c_resume`, this module's stub in common RAM: `sta $D506` · `stx $FF00`
@@ -293,7 +293,12 @@ port, every other byte translated by itself (`far_user`, so a vector
 across a block edge reads each byte through its own block, and a
 vector in a block mapped onto `0.0000` reads RAM, not the port) and
 through `swap_image` — a vector at a swapped cell (`JMP ($0314)`):
-the program's, which the resume installs, not CSE's.  Callers: `repl.s::cmd_step` (first step)
+the program's, which the resume installs, not CSE's.  On c128 the
+c64's: `$00–$8F` from the image, every other byte through
+`FAR_USER rp_ptr` — the `JMP (ind)` vector's pointer is set with it as
+well — and the disassembler's `_dasm_ptr` with `FAR_USER` too; X held
+across a read (a branch's slot, a word's high byte) survives the far
+entry.  Callers: `repl.s::cmd_step` (first step)
 and `cse_brk_handler` (each chained step).
 
 ### bank_state_swap (m65)
@@ -658,7 +663,8 @@ b -N            delete slot N (1-8)
 b *             delete all
 ```
 
-`b ADDR` requires `$0800 ≤ addr < clip_base` on c64 (m65: a byte the
+`b ADDR` requires `$0800 ≤ addr < clip_base` on c64 (c128: a CPU
+address from `workstart` to `$BFFF`, a bank address refused; m65: a byte the
 write guard takes a breakpoint on — not CSE's page, the DOS buffers,
 banks 2–3 or the I/O megabyte, [repl.md § Banks](repl.md#banks-m65);
 else `;?range`) and reuses the slot that already holds

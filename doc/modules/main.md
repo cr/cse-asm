@@ -74,8 +74,8 @@ differences of § Layer 1.
 
 **On c128:** jumped to under `$7E` after the loader's install
 ([loader.md](loader.md)); SP = `STACK_TOP`, interrupts off.  The
-sequence with the c128's steps: the cold-ZP snapshot of `$01–$83`
-and the zeroing of `$02–$83`, as on the c64 (BASIC 7's page 0, the
+sequence with the c128's steps: the cold-ZP snapshot of `$01–$8F`
+and the zeroing of `$02–$8F`, as on the c64 (BASIC 7's page 0, the
 swap's range), the ten function keys'
 lengths swapped with CSE's zeros (`0.1000–0.1009`, through the cell
 routines: a key gives its own code), 40 columns forced (`SWAPPER`
@@ -870,7 +870,7 @@ no ZP, no CPU port.  What a user may expect afterwards is
 `KCALL`, before the ZP: an NMI finds the KERNAL's); the screen cleared
 through `BSOUT` (`$93`); the function keys' lengths swapped back
 (BASIC's, or the last program's); the cold-ZP snapshot restored to
-`$01–$83`;
+`$01–$8F`;
 then the common-RAM exit stub, `lda #$00` · `sta $FF00` · `lda #` the
 byte of `$0A04` the loader found · `sta $0A04` · `jmp ($0A00)` — bank
 15, BASIC's interrupt part as it was, BASIC 7's warm start, whose

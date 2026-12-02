@@ -177,6 +177,15 @@ is the byte restored whatever the map did in between.  A target is
 whatever `b` and the step gate admit: user memory in banks 0, 1, 4
 or 5, or `brk_stub` ([debugger.md § `b`](debugger.md#b)).
 
+**On c128** (both routines): a slot holds a CPU address, as on c64;
+each slot's turn sets `rp_ptr` from it with `FAR_USER` — the program's
+configuration (`reg_cfg`) at the moment of the patch or the unpatch,
+which is the configuration the program runs in — and the read and the
+write go through `far_lda_rp_ptr` / `far_sta_rp_ptr`, X (the slot
+offset) kept.  A target is what `b` and the step gate admit:
+`workstart`–`$BFFF`, or `brk_stub` in common RAM
+([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
+
 ### dbg_step_clear
 **In:** none
 **Out:** slots 8–9 (step pair) zeroed.  Slots 0–7 (user) untouched.

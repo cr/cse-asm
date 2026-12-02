@@ -4662,6 +4662,103 @@ C128Emu.  Until C3b's far reads the transition tests put the program
 into bank 1 as well.  Tier M, by hand: a zero-length function key's
 code (C2's deferral, still open).
 
+### C3b — the delta (2026-12-02)
+
+**Go: the operator, 2026-12-02 — as written** (Step 2's items 1–7).
+
+**Step 1 — done.**  platform_layer.md: § Far memory's
+c128 paragraph (the six `USER` pointers with a configuration byte,
+`FAR_USER` / `FAR_CUR` / `FAR_BANK` as configurations, the access
+through per-pointer entries into the far routines, which C2's cell
+routines become; the ROM installation's asymmetry kept *(planned)*),
+the access table's c128 row, § Banking's c128 row, § Base page and
+§ Display (the cells' entries write `$3F`), § Info map (two banks).
+memory_design.md: § Common RAM (`far_sta` / `far_lda`), RAM (c128)'s
+page 0 (`$02–$8F`), a new § The write guard (c128).  repl.md: a new
+§ Banks (c128) (16-bit values, the bank prefix `0.` / `1.`, the
+spaces, the commands), the User-ZP view's c128 notes, `bp_range_check`,
+`i`.  asm_src.md (`asm_pc` to bank 0's RAM, the gate), debugger.md
+(`b`, the step engine), breakpoints.md (the patch through `FAR_USER`),
+zp.md (§ The c128 page 0: the configuration bytes, `$02–$8F`), mem.md
+(`ZP_SAVE_LEN` `$90`), cse_io.md (the far routines and their entries),
+userland_contract.md § On c128 (the monitor's view, the guard),
+testing.md (the monitor's tests).
+
+*Cost line.*  c64 and m65: **0 B**.  c128: ~+450–600 B (the far
+entries ~110, the cells' entries +35, the configuration stores at ~12
+set sites, the bank prefix's parse and print ~100, the guard and its
+hooks ~80, the emit gate, `i`'s rows ~60) — two or three blocks, the
+floor to ~`1.8600`; zero page +6 B (`$02–$8F`), the swap 144 B each
+way; common RAM unchanged (97 of 158 B).  A far byte ~50 cycles.
+Test time: the c128 path + ~5 s.
+
+**Step 2 — CDD Analysis.**
+
+*Docs against code* (the survey of every user-memory access, 2026-12-02):
+the c128 reads and writes user memory in CSE's bank 1 — `FAR_*` are
+the c64's plain `(zp),y`, `FAR_USER` / `FAR_CUR` / `FAR_BANK` empty;
+`zp_peek` writes the C64's `$01` seed around its read (its banking sits
+under `PLATFORM_ZP_SWAP`, not `PLATFORM_KERNAL_BANKED`); `_emit_byte`'s
+gate is c64-only, so on c128 `a` drops every byte; no bank prefix, no
+c128 write guard, `i` without banks.  The delta is C3b whole.
+
+*Against the plan's C3 (items 3–5)*:
+1. **A bank address is its RAM** (`$3F` / `$7F`), not a configuration
+   of the user's choosing: with 16-bit values (ruling 2) the prefix is
+   one digit, and every other view is the program's own.
+2. **The access keeps X** — per-pointer entries, not the plan's
+   `ldx #name` · `jsr`: the survey found X live across the breakpoint
+   loops, `_emit_byte`, `_asm_emit` and the step engine.
+3. **No `far_cmp` / `far_ora`**: no `USER` site compares or ors.
+4. **Far are only the `USER` pointers**; the screen keeps C2's cell
+   entries (now writing `$3F` into the shared routine), the source and
+   `FDATA` are CSE's bank or C4's.
+5. **The assembler writes bank 0's RAM** (`$3F`), as the C64 writes
+   with all RAM; its gate `workstart`–`$FEFF`.
+6. **Breakpoints `workstart`–`$BFFF`**, CPU addresses only: a BRK must
+   read back as code where the program runs, and `$C000` up is the
+   KERNAL under the premise; `j`, `g`, `t`, `o` take CPU addresses only.
+7. **The zero page grows to `$8F`** for the six configuration bytes;
+   the swap covers `$00–$8F` (BASIC's floating-point area, a program's
+   while BASIC is out).
+
+*Handoff audit (C14).*  The `PLATFORM_FAR` sites that are the MEGA65's
+lens and flat breakpoints (`bp_to_flat`, `dbg_bp_set_flat` /
+`_find_flat`, `LDP`'s `@ld`, `peek_user`'s lens) move to
+`PLATFORM_WIDE`; the write-guard hooks under it (`cur_write_ok`,
+`run_write_ok`, `dot_range`, `dest_ok`'s far body) get c128 bodies;
+`dasm_insn`'s `FAR_USER` moves from `MEGA_SUPPORT` to `PLATFORM_FAR`;
+`zp_peek`'s `$01` banking to `PLATFORM_KERNAL_BANKED`; the set sites
+without a far macro gain one (`asm_pc` at each pass and `.org`, the
+`JMP (ind)` vector's `rp_ptr`, `SLOT_PTR`, `asm_out`'s zero-page path);
+`FAR_PTR` sizes by home; the parser (`addr_arg`, `@`, `j`, `b`, the
+row prefix in `exec_line`) and the printers (`io_addr`, the rows) learn
+the prefix; `info_rows`' bank read moves from `PLATFORM_M65` to
+`PLATFORM_BANKS`; zp.s's `ZPEXTRA` segment and the c128 config's area
+merge into `ZEROPAGE`; the test-only audit and `test_c128_size.py`'s
+unused-entry check learn `far_lda_` / `far_sta_`; the transition tests
+drop their bank-1 copy of the program.
+
+**Step 3 — TDD Analysis.**
+
+*Gaps:* nothing tests the c128 monitor.  *Tests*
+(`tests/c128/test_c128_monitor.py`, the debug PRG, first):
+
+| Test | K | Holds |
+|---|---|---|
+| the program's view | K1 | `m $c000` shows the KERNAL ROM, `m 0.c000` the RAM beneath, `m 1.2000` bank 1's RAM, `m $2000` bank 0's; `m 10` the user's zero page (the image) |
+| writes in each space | K1 | `m` edit, `.` hex and mnemonic, `f`, `T` land in bank 0 at a CPU address and in the named bank at a bank address |
+| the bank space | K1 | `@ 1.2000` → the prompt `1.2000:`; a row's prefix re-executes there; `d 1.2000` disassembles bank 1 |
+| the assembler | K1 | `a` writes a source's code into bank 0 at its `.org`; `;?N: range` below `workstart` |
+| breakpoints and steps | K1 | `b` + `j` breaks at a bank-0 address; `t` / `o` step there; `c` past a BRK (the transition tests without their bank-1 copy) |
+| `i` | K1 | the two banks' rows |
+| the guard and the limits | K2 | `$0204`–`$0264` and bank 1 from the source up refused to `m`, `.`, `f`, `T`; `b $c000` and a bank address to `j` / `b` → `;?range` |
+
+*Feasibility:* all on C128Emu.  *Test-only surface:* none.
+*Implications for the code:* the entries must keep X (item 2).
+
+**For the operator's Go.**  Step 2's items 1–7.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

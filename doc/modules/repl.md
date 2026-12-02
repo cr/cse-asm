@@ -619,7 +619,7 @@ Every refusal comes from `asm_line`, so the tag is always its own:
 ### User-ZP view
 
 ZP locations in the save range `[ZP_SAVE_LO, ZP_SAVE_LO +
-ZP_SAVE_LEN)` ($00–$7F on c64; the constants are platform.inc's)
+ZP_SAVE_LEN)` ($00–$7F on c64, $00–$8F on c128; the constants are platform.inc's)
 have two images:
 
 - **Live ZP** — CSE's own ZP while the kernel runs.
@@ -658,7 +658,10 @@ mirrored.
 `zp_poke`: the `userland_zp_buf` byte in the save range, else memory
 — on the C64 read with `$01` = `PORT_SEED` (`$36`), and `zp_poke`
 writes with it, so cold code, which runs with `$01` = `$34`, sees and
-writes the KERNAL ROM and the I/O as `m` does.  `zp_stage_prep` fills
+writes the KERNAL ROM and the I/O as `m` does.  On c128 there is no `$01`
+banking: outside the save range both go through the pointer's far
+access (`FAR_LDA` / `FAR_STA rp_ptr2`, its configuration from
+`FAR_CUR`).  `zp_stage_prep` fills
 `zp_stage_buf` (`MEM_ROW_MAX` bytes) from `(rp_ptr2)` through it,
 every row (c64), then points `rp_ptr2` at the buffer, so `emit_dot`
 (which copies the staged bytes into `_dasm_in` and enters
@@ -1091,7 +1094,9 @@ the same for `t 100` as for `t 1`.
 
 `bp_range_check` (the `b` gate) is the strict form.  On c64
 `WORKSTART` ≤ addr < `clip_base`, the workspace
-([platform_layer.md § Constants](../platform_layer.md#constants)).
+([platform_layer.md § Constants](../platform_layer.md#constants)).  On c128 `WORKSTART` ≤ addr ≤
+`$BFFF`, a CPU address ([memory_design.md § The write guard
+(c128)](../memory_design.md#the-write-guard-c128)).
 On m65 `bp_cpu_ok` takes the address through the program's bank state
 to its physical byte, and `bp_flat_ok` asks `far_bp_ok` (the write
 guard's breakpoint entry): refused in CSE's page, the DOS buffers, banks
@@ -1221,11 +1226,11 @@ page `$00–$09` and `$90–$FA`, `0.0200–0.15FF`) and the KERNAL's and
 the ROM's banks are not listed; the `zp` rows are the program's part
 of base page 0 ([userland_contract.md § 3 On m65: memory regions](../userland_contract.md#on-m65-memory-regions)).  Tests: `tests/integration/test_m65_repl.py`.
 
-**On c128** (C2; [platform_layer.md § Info map](../platform_layer.md#info-map)):
-the c64's row shape (8 bytes, no bank column) with bank 0's free rows,
-`zp` `$0002–$007F` (swapped, as on the c64) and `work` `$1C00–$FEFF`,
-then the shared `src` row; the splash shows the free rows.
-*(planned, C3)* The two banks' map, `b.aaaa-bbbb`.
+**On c128** ([platform_layer.md § Info map](../platform_layer.md#info-map)):
+the m65's row shape (9 bytes, with the bank) — `zp` `0.0002–0.008F`
+(swapped), `work` `0.1C00–0.FEFF`, `ext` `1.0400` up to the source
+(computed), the shared `src` row (bank 1), `cse` `1.floor–1.FFFF`; the
+splash shows the free rows.
 
 ### Banks (m65)
 
@@ -1427,6 +1432,38 @@ columns at most, and with a wider prefix it is clipped at the right
 edge — the mnemonic and operand stay readable for banks 0–9 and A–F,
 the cases a program uses.  In 80 columns every row fits: the widest,
 an `m` row with a three-digit prefix, is 75 columns.
+
+### Banks (c128)
+
+The c128 build's values stay 16-bit (ruling 2): the evaluator is the
+C64's, and an address may carry a **bank prefix** — a digit `0` or
+`1` and a dot — that names a RAM bank instead of the program's view:
+
+| Form | Space | What it reaches |
+|---|---|---|
+| `AAAA` | **CPU address** | what the program's CPU sees at that address under its `$FF00` (`reg_cfg`: the run premise's `$0E` before a run — BASIC out, RAM 0 to `$BFFF`, the KERNAL, I/O), [platform_layer.md § Far memory](../platform_layer.md#far-memory) |
+| `0.AAAA`, `1.AAAA` | **bank address** | that bank's RAM, around the configuration (`$3F` / `$7F`): the RAM beneath the KERNAL at `0.E000`, the source text in bank 1 |
+
+The prefix opens an address argument — `m 1.2000`, `d 0.e000`,
+`h 1.0400 1.7fff 41`, `@ 1.buf+$10` (the rest is a 16-bit expression)
+— or a row (`1.2000:m`, read by its shape before the evaluator); a
+label never begins with a digit, so the two cannot meet.  The current
+address carries its space: the prompt shows it (`2000:` or
+`1.2000:`), every row a command prints carries the same form and
+re-executes in it, `@ 1.2000` enters the bank space, `@ $2000` or a
+break the CPU space.  Commands: `m`, `.` (hex and mnemonic), `d`, `h`,
+`f`, `T` (the source and the destination each in their own space),
+`+`, `-` (wrapping within the 64 K of the space).  `j`, `g`, `b`,
+`t`, `o` take CPU addresses only — a program runs in its
+configuration: a bank address there, or `j` / `g` without an argument
+at a banked current address, is `;?range`.
+
+In every space the user's zero page `$00–$8F` is the swap's image
+(§ User-ZP view) and `$0204–$0264` is common RAM's.  A write the
+c128 write guard refuses ([memory_design.md § The write guard
+(c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
+nothing written; reads are never refused.  `?` stays 16-bit; the bank
+prefix is not an operator (`? 1.2000` is `;?expr`).
 
 ### `C` — Color (uppercase)
 

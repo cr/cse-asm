@@ -963,7 +963,7 @@ numbers** — its entries are
    Of the user's memory CSE takes BASIC's input buffer
    (`$0204–$02A1`, idle while BASIC does not run) for its common-RAM
    routines ([§ Common RAM (c128)](#common-ram-c128)) and the zero
-   page `$00–$83`, which it shares by swapping as on the C64.
+   page `$00–$8F`, which it shares by swapping as on the C64.
 3. **While CSE runs, CSE is the system — on the KERNAL's own
    interrupt entry.**  Its configuration (`$7E`) maps no KERNAL; the
    CPU's vectors are RAM 1's, and RAM 1's interrupt page is the ROM's
@@ -1046,7 +1046,7 @@ addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
 ### RAM (c128)
 
     Bank 0 — the user's, whole
-      0.0000–0.00FF  page 0: CSE's $02–$83 while kernel code runs, the user's $00–$83
+      0.0000–0.00FF  page 0: CSE's $02–$8F while kernel code runs, the user's $00–$8F
                      swapped as on the C64 (zp.md); the KERNAL's $90–$FF
       0.0100–0.01FF  the stack, shared (the C64's stack contract)
       0.0200–0.03FF  the KERNAL's and BASIC's; CSE's common-RAM routines in BASIC's input
@@ -1092,7 +1092,7 @@ common-RAM routines live there, installed by the loader:
 | Routine | Bytes | Owner | Does |
 |---|---|---|---|
 | `kcall` | 22 | kc_thunks.s | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
-| `scr_sta`, `scr_lda` | 17 + 10 | cse_io.s | a VIC screen cell through a pointer + Y, under `$3F`; `scr_lda` ends in `scr_sta`'s tail ([platform_layer.md § Display](platform_layer.md#display)) |
+| `far_sta`, `far_lda` | 17 + 10 | cse_io.s | a byte through a pointer + Y under the configuration its entry writes (`$3F` for a VIC screen cell, a far pointer's own byte for user memory); `far_lda` ends in `far_sta`'s tail ([platform_layer.md § Far memory](platform_layer.md#far-memory), [§ Display](platform_layer.md#display)) |
 | the BRK and NMI stubs | 19 | main.s | `($0316)` / `($0318)`: C clear or set, then one tail — the program's RAM configuration into X, CSE's (`$04`) and `$7E` in place, the handler in the image ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
 | the resume, `c_resume` | 13 | debugger.s | the program's RAM configuration and `$FF00`, X and A pulled, `in_userland` `$40` → `$80`, `rti` |
 | `brk_stub` | 2 | debugger.s | `brk` + the signature: where a program's top-level `RTS` lands, in its configuration |
@@ -1104,6 +1104,27 @@ the link places there and the loader copies.  A program that writes BASIC's inpu
 buffer while CSE's routines live there breaks them; *(planned, C3)*
 the userland contract names the range, and every resume re-installs
 them.
+
+### The write guard (c128)
+
+As on m65 ([§ The write guard (m65)](#the-write-guard-m65)), reads are
+never refused and a write is refused only where it would stop CSE:
+
+| Refused for every write | Why |
+|---|---|
+| `$0204–$0264` in either bank, `0.` / `1.` or a CPU address — common RAM's routines | every KERNAL call, cell, far access, break and resume runs through them |
+| bank 1 from the source's bottom (`clip_base`) to `$FFFF` | the source text, the clipboard, CSE's state and image, the mirrored top page |
+
+Which bank a write reaches: a bank address's own; a CPU address the
+RAM under the program's configuration (`reg_cfg` bit 6: bank 1, else
+bank 0 — a write under a ROM reaches that RAM).  A **breakpoint** (`b`,
+a step's BRK) must read back as code where the program runs: it is
+taken from `workstart` to `$BFFF`, the program region bank 0 shows as
+RAM under the run premise's `$0E` (the C64 rule's sibling:
+`WORKSTART` to `clip_base`); `brk_stub` (common RAM) is a step's one
+exemption.  The answer is `;?range` (`;?N: range` from the assembler,
+`;!range` for a step), nothing written.  The assembler writes bank 0's
+RAM only, from `workstart` to `$FEFF`.
 
 ### The virtual cartridge (c128)
 
