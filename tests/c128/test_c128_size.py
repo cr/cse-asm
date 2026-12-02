@@ -14,8 +14,8 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 81                     # blocks (C3b: far memory, the monitor's spaces)
-FLOOR = 0x8700                  # the floor this budget leaves
+BUDGET = 83                     # blocks (C3c: the m65's flat-address code shared)
+FLOOR = 0x8600                  # the floor this budget leaves
 LINE = 0x8000
 
 
