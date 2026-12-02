@@ -14,8 +14,8 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 79                     # blocks (C3a: the bank state and transitions)
-FLOOR = 0x8800                  # the floor this budget leaves
+BUDGET = 81                     # blocks (C3b: far memory, the monitor's spaces)
+FLOOR = 0x8700                  # the floor this budget leaves
 LINE = 0x8000
 
 
