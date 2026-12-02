@@ -63,6 +63,9 @@ ed_save_lines = disk_seq_lines
 .endif
         .import scr_lo, scr_hi
         .importzp disk_ptr
+.ifdef PLATFORM_C128
+        .import vdc_move                ; cse_io.s: the VDC's block copy (C6)
+.endif
 
 ; ── Constants ────────────────────────────────────────────────
 ; The rows (platform.inc's operand defines; m65 run-time cells):
@@ -868,6 +871,19 @@ _line_back:                     ; ed_scr back to its line's start
         sta save_ptr
         lda scr_hi,x
         sta save_ptr+1
+  .ifdef PLATFORM_C128
+        bit MODE_80             ; 80 columns: the row in one VDC block
+        bpl @cells              ;   copy (C6: cell by cell a row scroll
+        txa                     ;   took 1.8 times the 40 columns')
+        pha
+        lda WIDTH
+        ldy #1
+        jsr vdc_move
+        pla
+        tax
+        rts
+@cells:
+  .endif
         ldy LAST_COL
 @byte:  SCR_LDA save_ptr
         SCR_STA ed_scr
@@ -2627,7 +2643,22 @@ SEG_XCODE
         sta ed_scr
         lda #>REPL_SCREEN
         sta ed_scr+1
+  .ifdef PLATFORM_C128
+        bit MODE_80             ; 80 columns: the VDC's block copy of its
+        bpl @vic                ;   screen page, $0000, to its own RAM at
+        lda #VDC_SAVE_HI        ;   $1000
+        sta ed_scr+1
+        lda #0                  ; (and A: a block of 256)
+        sta save_ptr
+        sta save_ptr+1
+        sta ed_scr
+        ldy #8                  ; eight blocks
+        jsr vdc_move
+        jmp @strip
+@vic:
+  .endif
         jsr copy_1000
+@strip:
         ; The context strip, from the screen itself: REPL rows
         ; max(0, cy - 2) and the next to rows 23-24.  Downwards, so
         ; rows 22-23 (the cursor on row 24) do not overwrite their own
@@ -2643,20 +2674,28 @@ SEG_XCODE
         lda scr_hi,x
         sta save_ptr+1
 .ifdef PLATFORM_CELL_DRIVER
-        lda #<(SCREEN + 23 * 40) ; the strip's rows through the cell
-        sta ed_scr              ;   entries: ed_scr at row 23 (40 x 25
-        lda #>(SCREEN + 23 * 40) ;   until C6)
+        ldx LAST_ROW            ; the strip's rows through the cell
+        dex                     ;   entries: ed_scr at row H - 2, two
+        lda scr_lo,x            ;   rows' cells (79 or 159 down to 0)
+        sta ed_scr
+        lda scr_hi,x
         sta ed_scr+1
-.endif
+        lda WIDTH
+        asl
+        tay
+        dey
+@ctx:   SCR_LDA save_ptr
+        SCR_STA ed_scr
+        dey
+        cpy #$FF
+        bne @ctx
+.else
         ldy #79
 @ctx:   SCR_LDA save_ptr
-.ifdef PLATFORM_CELL_DRIVER
-        SCR_STA ed_scr
-.else
         sta SCREEN + 23 * 40,y
-.endif
         dey
         bpl @ctx
+.endif
 .endif
 .ifdef PLATFORM_DMA
         jsr screen_save         ; the mode's width x height to REPL_SCREEN
@@ -2740,13 +2779,27 @@ SEG_XCODE
         sta ed_scr
         lda #>SCREEN
         sta ed_scr+1
+  .ifdef PLATFORM_C128
+        bit MODE_80             ; 80 columns: the VDC's save back (C6)
+        bpl @vic
+        lda #VDC_SAVE_HI
+        sta save_ptr+1
+        lda #0                  ; (and A: a block of 256)
+        sta save_ptr
+        sta ed_scr
+        sta ed_scr+1
+        ldy #8
+        jsr vdc_move
+        jmp @cur
+@vic:
+  .endif
         jsr copy_1000
 .endif
 .ifdef PLATFORM_DMA
         jsr screen_restore      ; REPL_SCREEN to the mode's screen
 .endif
 
-        ; Restore REPL cursor position
+@cur:   ; Restore REPL cursor position
         lda repl_cur_x
         sta IO_CX
         lda repl_cur_y

@@ -16,7 +16,12 @@ save in `IOBSS` under bank 1's I/O inside `copy_1000`'s bracket
 (`$D506` 4 K bottom, `$FF00` `$7F`) — and the matrices'
 representatives (the m65's, at 39 columns).  K1: the layout, the save
 and its strip, the representatives, the key sequences; K3: an IRQ and
-an NMI inside the bracket.
+an NMI inside the bracket.  In 80 columns (C6, `at_prompt_80`: the
+VDC's cells through the same entries): the layout, the VDC's screen
+saved to its own $1000 by the block copy and restored, the line cap's
+four at 79, the selection, RETURN on the bottom row, the key sequences;
+in 40 columns a line longer than 39 (LINE_MAX 79) and the assembler's
+79-character read.
 """
 
 import copy
@@ -45,6 +50,7 @@ class C128Ed(Ed):
 
     def __init__(self, emu):
         self.emu = emu
+        self.cap = self.last_col = 79 if emu.is_80() else 39     # LAST_COL
         self.loop = emu.sym("main_loop")
         self.blip = emu.sym("io_blip")
         self._settle()
@@ -242,3 +248,102 @@ def test_return_on_the_bottom_row(at_prompt):
 
 def test_key_sequences(at_prompt):
     editor_seq.run(C128Ed(at_prompt), 4, 40, 50, 22)       # step 15: RETURN on the bottom row
+
+
+# ── 80 columns, the VDC's (C6) ─────────────────────────────────────
+
+VDC_SAVE = 0x1000
+
+
+def test_layout_in_80_columns(at_prompt_80):
+    emu = at_prompt_80
+    type_line(emu, "? 1")
+    type_line(emu, "? 2")
+    ed = C128Ed(emu)
+    cy = ed.cell("io_cy")
+    above = [emu.screen_text(cy - 2), emu.screen_text(cy - 1)]
+    ed.press(bytes([STOP]))
+    assert ed.cell("state") == ST_EDIT
+    assert len(ed.row(22)) == 80 and all(c & 0x80 for c in ed.row(22))
+    bar = emu.screen_text(22)
+    assert "free:1c00-feff" in bar and bar.endswith("   1,09")
+    assert [emu.screen_text(23), emu.screen_text(24)] == above
+    assert ed.cursor() == (0, 8)
+
+
+def test_the_vdc_screen_is_saved_and_restored(at_prompt_80):
+    """platform_layer.md § Screen save (c128, 80 columns): the VDC's
+    block copy of its screen page to $1000 and back — every cell and the
+    cursor back, register 24 as it was."""
+    emu = at_prompt_80
+    vdc = emu.vdc
+    cy, cx = 12, 50
+    for k in range(2000):
+        vdc.ram[k] = (k * 7 + 3) & 0x7F
+    chars = bytes(vdc.ram[:2000])
+    emu.memory[emu.sym("io_cy")], emu.memory[emu.sym("io_cx")] = cy, cx
+    r24 = vdc.regs[24]
+    ed = C128Ed(emu)
+    shown = bytes(vdc.ram[:2000])
+    ed.press(bytes([STOP]))
+    assert ed.cell("state") == ST_EDIT
+    saved = bytes(vdc.ram[VDC_SAVE:VDC_SAVE + 2000])
+    at = cy * 80 + cx                                # the cursor's cell: hidden for the save
+    assert saved[:at] == chars[:at] and saved[at + 1:] == chars[at + 1:]
+    assert ed.row(23) + ed.row(24) == list(chars[(cy - 2) * 80:cy * 80])
+    assert vdc.regs[24] == r24
+    ed.press(b"X" + bytes([STOP]))
+    assert ed.cell("state") == ST_REPL
+    assert bytes(vdc.ram[:2000]) == shown
+    assert ed.cursor() == (cy, cx)
+    assert (emu.memory.cr, vdc.regs[24]) == (CFG_CSE, r24)
+
+
+CAP_80 = [c for c in cases(79) if c.name in (
+    "printable at the end, would pass",
+    "TAB before text, would pass",
+    "DEL join under a long line",
+    "find a hidden match rests on the '>'")]
+
+
+@pytest.mark.parametrize("case", CAP_80, ids=[c.name for c in CAP_80])
+def test_the_line_cap_in_80_columns(at_prompt_80, case):
+    C128Ed(at_prompt_80).check(case)
+
+
+SELECTION = [c for c in editor_clip.CASES if c.name == "the selection runs down to the cursor"]
+
+
+@pytest.mark.parametrize("case", SELECTION, ids=[c.name for c in SELECTION])
+def test_the_selection_in_80_columns(at_prompt_80, case):
+    editor_clip.check(C128Ed(at_prompt_80), case)
+
+
+def test_return_on_the_bottom_row_in_80_columns(at_prompt_80):
+    editor_clip.return_on_the_bottom_row(C128Ed(at_prompt_80), 22, 80, 3)
+
+
+def test_key_sequences_in_80_columns(at_prompt_80):
+    editor_seq.run(C128Ed(at_prompt_80), 4, 40, 30, 22)
+
+
+# ── LINE_MAX 79 in 40 columns (C6) ─────────────────────────────────
+
+def test_a_long_line_in_40_columns(at_prompt):
+    """A 61-character line loads whole; row 0 shows its first 39
+    columns and `>` in column 39 (editor.md § Long lines)."""
+    line = b"\xa0" + b"Y" * 60
+    ed = C128Ed(at_prompt)
+    ed.load(line)
+    assert ed.buffer() == line
+    assert ed.row(0)[39] == 0x3E
+
+
+def test_the_assembler_reads_79_characters(at_prompt):
+    emu = at_prompt
+    ed = C128Ed(emu)
+    ed.load(b"\xa0NOP ;" + b"C" * 73 + b"\r" + b"\xa0NOP ;" + b"D" * 74 + b"\r")
+    ed.press(bytes([STOP]))
+    type_line(emu, "A")
+    rows = [emu.screen_text(r) for r in range(25)]
+    assert ";!2: truncated" in rows and ";!1: truncated" not in rows

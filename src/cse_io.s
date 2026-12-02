@@ -102,7 +102,7 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export scr_lda__io_scr, scr_lda_ed_tmp, scr_lda_rp_ptr, scr_lda_save_ptr
         .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc, far_sta_asm_out
         .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
-        .export vdc_put, vdc_get
+        .export vdc_put, vdc_get, vdc_move
         .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, asm_out, _dasm_ptr
 save_ptr = read_ptr             ; editor.s's name for it
 
@@ -197,6 +197,43 @@ vdc_get:
         bpl :-
         lda VDC_DATA
         rts
+
+; vdc_move — the VDC's block copy inside its own RAM, from (read_ptr)
+; to (ed_scr) — copy_1000's pointers —: Y blocks of A bytes (0: 256),
+; both addresses advancing from block to block, ascending (C6: the
+; editor's screen save, eight blocks of 256 from the screen at $0000 to
+; VDC_SAVE_HI's $1000 and back; _copy_row's row, one block of the
+; width).  Register 24's other bits as they were (bit 7: copy, not
+; fill).  Clobbers A, X, Y.
+vdc_move:
+        pha                     ; the block's count
+        lda ed_scr + 1          ; the destination: the update address
+        ldx #18
+        jsr vdc_put
+        lda ed_scr
+        inx
+        jsr vdc_put
+        lda read_ptr + 1        ; the source
+        ldx #32
+        jsr vdc_put
+        lda read_ptr
+        inx
+        jsr vdc_put
+        ldx #24
+        jsr vdc_get
+        ora #$80
+        jsr vdc_put
+@blk:   pla
+        pha
+        ldx #30
+        jsr vdc_put
+        dey
+        bne @blk
+        pla
+        ldx #24
+        jsr vdc_get
+        and #$7F
+        jmp vdc_put
 user_sta:
         sta fs_op + 1
         stx f_xs
