@@ -93,6 +93,12 @@ str_stk_0:      .byte "stk 0", 0
 str_map_warn:   .byte "map", 0
         .assert str_map_warn > str_stk_0 && str_map_warn - str_stk_0 < 256, error, "take_break: str_map_warn follows str_stk_0"
 .endif
+.ifdef PLATFORM_C128
+; main.s's take_break: the row of a break that cannot be resumed (a
+; RAM-1 configuration without common RAM's bottom)
+        .export str_map_warn
+str_map_warn:   .byte "map", 0
+.endif
 .ifndef CPU_45GS02
 str_flag_ch:        .byte "nv-bdizc"
 .else

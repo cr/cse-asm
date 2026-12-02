@@ -88,6 +88,13 @@
         .import help_popup              ; help.s (help.md)
 .endif
         .import scr_lo, scr_hi
+.ifdef PLATFORM_C128
+        .import um_rcr, um_p0, c128_swap, fkey_swap     ; debugger.s
+        .import zp_exchange, log_warn, str_map_warn
+.segment "BSS"
+irq_rcr:        .res 1          ; the stub's read of $D506 (take_break, the
+.segment "CODE"                 ;   NMI's returns)
+.endif
         .import define_ws_syms
         .import cse_zp_end, cse_start
         .import sym_clear
@@ -179,7 +186,7 @@ _irq_saved_a:      .res 1      ; scratch for cse_brk_handler_early's
 .endif
 .ifdef PLATFORM_ZP_SWAP
 .segment "KBSS"                 ; under the KERNAL (memory_design.md § Banked layout)
-COLD_ZP:        .res $7F        ; the cold-init snapshot of $01-$7F, for
+COLD_ZP:        .res ZP_SAVE_LEN - 1 ; the cold-init snapshot of $01-$7F (c128 $83), for
                                 ;   cse_exit_to_basic
 .endif
 
@@ -273,21 +280,19 @@ FK_F2 = * - fk_keys + 1
         ; m65: both absent — Q is a Hypervisor reset, and the CSE map
         ; has no BASIC ROM in it (doc/modules/main.md § Layer 1).
 .ifdef PLATFORM_ZP_SWAP
-        ldx #$7E
+        ldx #ZP_SAVE_LEN - 2
 @save_zp:
         lda CPU_PORT,x
         sta COLD_ZP,x
-        dex
-        bpl @save_zp
+        ZP_LOOP @save_zp
         ; CSE's ZP held BASIC's bytes (CHRGET at $73-$8A, the FP work
         ; area): every cell starts at 0, as BSS does (the m65 loader
         ; clears CSE's base page the same way).
         lda #0
-        ldx #$7D
+        ldx #ZP_SAVE_LEN - 3
 @zero_zp:
-        sta $02,x               ; $7F down to $02
-        dex
-        bpl @zero_zp
+        sta $02,x               ; $7F (c128 $83) down to $02
+        ZP_LOOP @zero_zp
 .endif
 .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT            ; BASIC's ROM out: the $01 regime's
@@ -295,18 +300,9 @@ FK_F2 = * - fk_keys + 1
         sta CPU_PORT
 .endif
 .ifdef PLATFORM_C128
-        ; the ten function keys' definitions emptied: a key gives its
-        ; own code (the editor expands in its scan, not in GETIN)
-        ldx #KEYS_MAX
-@fkey:  txa
-        pha
-        lda #rp_ptr             ; (any page-0 pointer: length 0)
-        ldy #0
-        KCALL PFKEY
-        pla
-        tax
-        dex
-        bne @fkey
+        jsr fkey_swap           ; the keys' lengths CSE's zeros, BASIC's
+                                ;   kept: a key gives its own code (the
+                                ;   editor expands in its scan)
         bit MODE_80             ; 40 columns: the VIC's screen
         bpl @vic
         KCALL SWAPPER
@@ -504,12 +500,12 @@ cse_exit_to_basic:
         KCALL RESTOR            ; before the ZP: an NMI finds the KERNAL's
         lda #$93                ; the screen cleared
         KCALL CHROUT
-        ldx #$7E
+        jsr fkey_swap           ; BASIC's (or the last program's) keys back
+        ldx #ZP_SAVE_LEN - 2
 @rzp128:
-        lda COLD_ZP,x           ; $7F down to $01
+        lda COLD_ZP,x           ; $83 down to $01
         sta CPU_PORT,x
-        dex
-        bpl @rzp128
+        ZP_LOOP @rzp128
         jmp c_exit              ; bank 15, $0A04 back, BASIC 7's warm
                                 ;   start (its cli)
 .endif
@@ -966,20 +962,24 @@ prompt_col:
 
 .ifdef PLATFORM_C128
 ; The c128's entries in common RAM (memory_design.md § Common RAM
-; (c128)): IBRK's and INMI's stubs — CSE's $7E, then the handler, the
-; KERNAL's frame on the stack (main.md § setup_interrupts) — and Q's
-; exit: bank 15, $0A04 as the loader found it (it writes the operand),
-; BASIC 7's warm start.
+; (c128)): IBRK's and INMI's stubs — the program's RAM configuration
+; into X, CSE's and $7E in place, then the handler (C: 0 a BRK, 1 an
+; NMI), the KERNAL's frame on the stack (platform_layer.md § User
+; transitions); Q's exit: bank 15, $0A04 as the loader found it (it
+; writes the operand), BASIC 7's warm start.
         .export c_exit_irq      ; loader.s
 .segment "COMMON"
 c_brk_stub:
-        lda #CFG_CSE
-        sta MMU_CR
-        jmp cse_brk_handler
+        clc
+        .byte $24               ; bit zp: skips the sec
 c_nmi_stub:
+        sec
+        ldx MMU_RCR             ; the program's (or CSE's, in kernel mode)
+        lda #RCR_CSE
+        sta MMU_RCR
         lda #CFG_CSE
         sta MMU_CR
-        jmp cse_nmi_handler
+        jmp c_entry
 c_exit: lda #CFG_SYSTEM
         sta MMU_CR
 c_exit_irq:
@@ -1131,10 +1131,19 @@ bank_out_stub:
 ; cse_brk_handler — unified BRK dispatcher.
 ; Entered via $0316 (kernal-in, after $FF48 pushed Y/X/A) OR from
 ; cse_brk_handler_early (same stack shape after its prologue).
+; c128: from the common-RAM stubs, X the interrupted RAM configuration.
 ; ═════════════════════════════════════════════════════════════
+.ifdef PLATFORM_C128
+c_entry:
+        bcc cse_brk_handler
+        jmp cse_nmi_handler
+.endif
 cse_brk_handler:
         cld                     ; user code may have left D set; every
                                 ; adc/sbc below and in the kernel is binary
+.ifdef PLATFORM_C128
+        stx irq_rcr             ; the stub's read of $D506
+.endif
         bit in_userland
         bmi @userland_brk
         ; Kernel fault — BRK in kernel code (or in a transition, $40,
@@ -1317,7 +1326,9 @@ take_break_off:                 ; from the handlers: SPH not 1 (E as the
 :       jsr log_warn
         jmp main_loop_top
 .else
+  .ifdef PLATFORM_C64
 take_break = save_userland_state
+  .endif
 .endif
 
 ; ── handler_finalize ─────────────────────────────────────────
@@ -1344,6 +1355,47 @@ handler_finalize:
         txs
         jmp main_loop_top
 
+.ifdef PLATFORM_C128
+; take_break (c128) — before any zero-page access: the program's RAM
+; configuration (the stub's) and page-0 pointer into the bank state,
+; the pointer at physical page 0; then save_userland_state (tail: the
+; frame is one jsr deep).  A RAM-1 configuration with common RAM's
+; bottom off cannot be resumed (c_resume would vanish under its own
+; sta): the session ends with ";!map" (platform_layer.md § User
+; transitions, the limit).
+take_break:
+        lda irq_rcr
+        sta um_rcr
+        lda MMU_P0H
+        sta um_p0 + 1
+        lda MMU_P0L
+        sta um_p0
+        lda #0
+        sta MMU_P0H             ; high, then low: the low byte commits
+        sta MMU_P0L
+        tsx
+        lda $0100 + 3,x         ; the frame's $FF00, above the return address
+        and #$40                ; RAM 1
+        beq @go
+        lda um_rcr
+        and #$04                ; common RAM's bottom
+        beq @no_map
+@go:    jmp save_userland_state
+@no_map:
+        jsr zp_exchange         ; CSE's zero page back
+        ldx #STACK_TOP
+        txs
+        jsr c128_swap           ; CSE's $D030 and keys in place
+        jsr dbg_init            ; the bank state the premise's, not the
+                                ;   aborted capture's
+        jsr end_debug_body      ; the session is over
+        jsr hygiene_after_userland
+        lda #<str_map_warn
+        ldx #>str_map_warn
+        jsr log_warn
+        jmp main_loop_top
+.endif
+
 ; ═════════════════════════════════════════════════════════════
 ; cse_nmi_handler — NMI dispatcher.  Reached from both:
 ;   * $0318 (kernal-in): KERNAL's $FE43 dispatch does SEI + JMP
@@ -1362,6 +1414,9 @@ handler_finalize:
 ; ═════════════════════════════════════════════════════════════
 cse_nmi_handler:
         cld                     ; as cse_brk_handler: kernel runs binary
+.ifdef PLATFORM_C128
+        stx irq_rcr             ; the stub's read of $D506
+.endif
 .ifdef PLATFORM_C64
         ; Normalize stack to match $FF48-BRK shape (Y/X/A/P/PClo/PChi)
         ; so save_userland_state can be shared.  The CPU didn't push
@@ -1396,6 +1451,8 @@ cse_nmi_handler:
         STOP_KEY_UP             ; (under $7E the I/O is in)
         bcc @stop128
 @back128:
+        lda irq_rcr             ; the interrupted RAM configuration back
+        sta MMU_RCR
         jmp INT_EXIT
 @stop128:
 .endif

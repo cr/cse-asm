@@ -117,7 +117,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_SRC_FAR` | the source text in another bank than CSE's data | — | ✓ | — |
 | `PLATFORM_APART` | CSE and the source live outside the program's RAM: a fixed `workend`, `cse_start` at the program region's top | — | ✓ | ✓ |
 | `PLATFORM_BANKS` | the user names banks: `b.aaaa` in `i`'s rows, `SETBNK` before a load or save | — | ✓ | ✓ |
-| `PLATFORM_BANK_STATE` | the program's machine captured and installed as bank state | — | ✓ | ✓ *(C3a)* |
+| `PLATFORM_BANK_STATE` | the program's machine captured and installed as bank state through the MEGA65's machinery (`MAP`, the resident stub, `bank_state_swap`) | — | ✓ | — *(C3a: the c128's bank state is its own machine's, `PLATFORM_C128` bodies in the c64's transitions, [§ User transitions](#user-transitions))* |
 | `PLATFORM_WIDE` | 32-bit values: expressions, flat addresses, the lens, address cells | — | ✓ | — *(ruling 2: 16-bit values, a bank prefix on addresses, C3b)* |
 | `PLATFORM_KCALL_THUNK` | a KERNAL call goes through a thunk (`kc_<entry>`) | — | ✓ | ✓ |
 | `PLATFORM_XCODE` | the KERNAL-free hot code has a segment of its own: `SEG_XCODE` is `XCODE` ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)) | — | — | ✓ |
@@ -811,10 +811,12 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
   page the KERNAL keeps in RAM 0 and RAM 1 (`c128_boot.json`), so a
   program in an all-RAM configuration breaks too while it leaves that
   page alone —, which pushes the frame, switches to bank 15 and jumps
-  through `$0316` / `$0318` to a stub in common RAM: `ldx $D506` (the
+  through `$0316` / `$0318` to a stub in common RAM — `c_brk_stub`
+  `clc`, `c_nmi_stub` `sec`, then one shared tail: `ldx $D506` (the
   program's RAM configuration) · `lda #$04` · `sta $D506` (CSE's:
   common RAM's bottom 1 K, `READY.`'s) · `lda #$7E` · `sta $FF00` ·
-  `jmp` the handler — 13 B each; X is the program's in the frame.  The
+  `jmp c_entry`, which branches on C to the BRK or the NMI handler —
+  19 B for both; X is the program's in the frame.  The
   handler keeps X (`irq_rcr`); its userland path, before its first
   zero-page access, takes `um_rcr` from it and `um_p0` from the
   pointer and sets the pointer to physical page 0 (high byte, then
@@ -830,13 +832,15 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
   lengths, `$D030`), `zp_exchange`, SP, the sentinel, PC and P; then
   the program's page-0 pointer, then `PLAT_TO_USER`: `reg_a` and
   `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`, `jmp
-  c_resume` — 13 B of common RAM: `sta $D506` · `stx $FF00` · `pla` ·
+  c_resume` — debugger.s's, 13 B of common RAM: `sta $D506` · `stx $FF00` · `pla` ·
   `tax` · `pla` · `asl in_userland` · `rti`.  `in_userland` is a byte
   of common RAM on c128 (zp.s's BSS on c64), so the stub reaches it in
   the program's configuration.  An NMI before the `asl` is ignored;
   one at the `rti` breaks with the whole user state — the program's
   configuration and registers, `brk_pc` at the stub's `rti`, from which
-  `c` resumes — the C64's design.
+  `c` resumes — the C64's design.  `brk_stub` (`brk` + its signature)
+  is in common RAM too: a program's top-level `RTS` lands on it in the
+  program's configuration.
 - **Fresh start** (`j`, `g`): `reg_cfg` = `$0E` (ruling 3: BASIC
   out, RAM 0 to `$BFFF`, the KERNAL and I/O), the page-0 pointer
   physical page 0, `um_rcr` = `$04`, `um_d030` = `$FC`
@@ -887,7 +891,7 @@ and `$0318` at two 8-byte stubs in common RAM (main.s's) — `lda #$7E` ·
 `cse_brk_handler` / `cse_nmi_handler` in CSE's configuration, under
 `$7E` or inside a `KCALL` alike.  The same stubs serve a program's
 break (C3a): they take the program's RAM configuration and put CSE's
-in place, 13 B each ([§ User transitions](#user-transitions)).
+in place, 19 B for the two ([§ User transitions](#user-transitions)).
 
 ### Interrupt frame
 

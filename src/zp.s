@@ -287,7 +287,12 @@ cur_device:     .res 1          ; floppy device number (default 8)
 
 .ifdef PLATFORM_ZP_SWAP
         .export in_userland
+  .ifdef PLATFORM_C64
 .segment "BSS"
+  .endif
+  .ifdef PLATFORM_C128                  ; common RAM: the resume's stub reads
+.segment "COMMON"                       ;   it in the program's configuration
+  .endif
 in_userland:    .res 1          ; $80 = user code running (bit 7: bit/bmi), 0 = kernel,
                                 ;   $40 = a transition (bit 6: bit/bvs; platform.inc)
 .segment "ZEROPAGE"

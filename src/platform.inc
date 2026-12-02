@@ -390,14 +390,26 @@ BASIC_IRQ       = $0A04             ; bit 0: the KERNAL's IRQ calls BASIC's part
 BASIC_WARM_VEC  = $0A00             ; BASIC 7's warm start (record)
 KEYS_MAX        = 10                ; PFKEY's keys
 
-; ── CSE's base page (until C3: physical page 0) ──────────────────────
+; ── The bank state (platform_layer.md § User transitions) ─────────────
+MMU_RCR         = $D506             ; the RAM configuration register
+MMU_P0L         = $D507             ; the page-0 pointer: page (commits),
+MMU_P0H         = $D508             ;   bank (latched until P0L: c128_mem.json)
+CLK_D030        = $D030             ; bit 0: 2 MHz
+RCR_CSE         = $04               ; common RAM's bottom 1 K (READY.'s)
+D030_CSE        = $FC               ; 1 MHz, as RUN leaves it (c128_premise.json)
+CFG_USER        = $0E               ; a fresh start's $FF00 (ruling 3)
+PKYBUF          = $1000             ; the function keys' ten lengths, then
+                                    ;   their strings (c128_editor.json)
+
+; ── CSE's zero page: physical page 0 (zp.md § The c128 page 0) ───────
 BP_PAGE         = $00
 
 ; ── The CPU port and the user ZP ─────────────────────────────────────
 DDR_SEED        = $2F               ; the port as RUN leaves it (c128_premise.json)
 PORT_SEED       = $73
 ZP_FILL_END     = $80
-ZP_SAVE_LEN     = 128               ; the user ZP swapped at every transition, $00–$7F
+ZP_SAVE_LEN     = $84               ; the user ZP swapped at every transition,
+                                    ;   $00–$83: CSE's four cells above $7F too
 
 ; ── Vectors ──────────────────────────────────────────────────────────
 IBRK_VEC        = $0316
@@ -488,14 +500,43 @@ LINE_MAX        = 39
 ; and the second MAP's operands (offsets, masks) pushed for stub_user;
 ; E (cle) when reg_p's bit 5 is clear; the megabyte operands in A X Y
 ; Z; into the stub.
+; ZP_LOOP label — the end of a loop that counts X down over the save
+; range ($00 .. ZP_SAVE_LEN - 1, or part of it): dex, then on while X
+; has not wrapped — bpl below $80 (c64), cpx #$FF / bne for c128's
+; $84 (X starts negative).
+.macro ZP_LOOP label
+        dex
+  .if ::ZP_SAVE_LEN > $80
+        cpx #$FF
+        bne label
+  .else
+        bpl label
+  .endif
+.endmacro
+
 .macro PLAT_TO_USER
-  .ifndef PLATFORM_BANK_STATE
+  .ifdef PLATFORM_C64
         ldx reg_x
         ldy reg_y
         lda reg_a
         asl in_userland             ; IU_TRANSIT -> $80 (userland)
         rti
-  .else
+  .endif
+  .ifdef PLATFORM_C128              ; the program's page-0 pointer (high,
+        lda um_p0 + 1               ;   then low: c128_mem.json), then
+        sta MMU_P0H                 ;   common RAM's c_resume (main.s): its
+        lda um_p0                   ;   RAM configuration and $FF00, X and
+        sta MMU_P0L                 ;   A pulled, in_userland $40 -> $80, rti
+        lda reg_a
+        pha
+        lda reg_x
+        pha
+        ldy reg_y
+        ldx reg_cfg
+        lda um_rcr
+        jmp c_resume
+  .endif
+  .ifdef PLATFORM_M65
         lda #MAP_CSE_A              ; the hold: the CSE map onto itself
         ldx #MAP_CSE_X
         ldy #MAP_CSE_Y

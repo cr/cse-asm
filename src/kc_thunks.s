@@ -67,7 +67,6 @@ kc_pre: pha
         KC_THUNK LISTEN
         KC_THUNK LOAD
         KC_THUNK OPEN
-        KC_THUNK PFKEY
         KC_THUNK PLOT
         KC_THUNK READST
         KC_THUNK RESTOR

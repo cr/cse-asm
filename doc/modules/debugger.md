@@ -233,7 +233,7 @@ A fresh start (`MODE_JUMP`) first seeds the m65 bank state
 `$D030`), `zp_exchange` (`$00–$83`), steps 3–5, the program's page-0
 pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`
 and `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`,
-`jmp c_resume`, main.s's stub in common RAM: `sta $D506` · `stx $FF00`
+`jmp c_resume`, this module's stub in common RAM: `sta $D506` · `stx $FF00`
 · `pla` · `tax` · `pla` · `asl in_userland` · `rti` — an NMI before the
 `asl` is ignored, one at the `rti` breaks with the whole user state and
 `brk_pc` at the stub's `rti`
@@ -258,7 +258,9 @@ handlers' `save_userland_state` + `unpatch_all`.
 
 ### brk_stub
 **Address:** on c64 a `BORDER`-segment label of debugger.s, exported (imported by
-main.s and repl.s); on m65 mem.s's, which debugger.s imports.
+main.s and repl.s); on m65 mem.s's, which debugger.s imports; on c128
+debugger.s's in common RAM (its `COMMON` segment, beside `c_resume`),
+which every configuration of the program's shows.
 
 `BRK` followed by the signature byte `$42`.  On m65 it is part of
 the resident stub at `0.1FA0–0.1FFF`, which the user map shows

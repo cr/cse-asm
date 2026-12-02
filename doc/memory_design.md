@@ -1033,7 +1033,8 @@ only its interrupt page and vectors from there, the rest of
 `1.FF05–1.FFFF` is unused.  C2's link (the 6510 set): KBSS 3 967 B,
 CODE 7 926, RODATA 1 214, BSS 776 — the floor at **`1.8900`**, above
 the line at `1.8000` (the floor gate's c128 row, `tests/c128/test_c128_size.py`);
-the PRG is 19 919 B.
+the PRG is 19 919 B.  C3a's bank state and transitions (+202 B) put the
+floor at **`1.8800`**, the PRG at 20 121 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
@@ -1092,12 +1093,13 @@ common-RAM routines live there, installed by the loader:
 |---|---|---|---|
 | `kcall` | 22 | kc_thunks.s | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
 | `scr_sta`, `scr_lda` | 17 + 10 | cse_io.s | a VIC screen cell through a pointer + Y, under `$3F`; `scr_lda` ends in `scr_sta`'s tail ([platform_layer.md § Display](platform_layer.md#display)) |
-| the BRK and NMI stubs | 2 × 13 | main.s | `($0316)` / `($0318)`: the program's RAM configuration into X, CSE's (`$04`) and `$7E` in place, then the handler in the image ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
-| the resume, `c_resume` | 13 | main.s | the program's RAM configuration and `$FF00`, X and A pulled, `in_userland` `$40` → `$80`, `rti` |
+| the BRK and NMI stubs | 19 | main.s | `($0316)` / `($0318)`: C clear or set, then one tail — the program's RAM configuration into X, CSE's (`$04`) and `$7E` in place, the handler in the image ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
+| the resume, `c_resume` | 13 | debugger.s | the program's RAM configuration and `$FF00`, X and A pulled, `in_userland` `$40` → `$80`, `rti` |
+| `brk_stub` | 2 | debugger.s | `brk` + the signature: where a program's top-level `RTS` lands, in its configuration |
 | `in_userland` | 1 | zp.s | the handlers' mode byte, reached in the program's configuration |
 | the exit | 13 | main.s | `$00`, `$0A04` as the loader found it, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
 
-102 of the buffer's 158 bytes (`$0204–$0269`), one `COMMON` segment
+97 of the buffer's 158 bytes (`$0204–$0264`), one `COMMON` segment
 the link places there and the loader copies.  A program that writes BASIC's input
 buffer while CSE's routines live there breaks them; *(planned, C3)*
 the userland contract names the range, and every resume re-installs
@@ -1120,7 +1122,7 @@ RAM.
 | Interrupts | the KERNAL's own entry, mirrored into RAM 1 | the image's vectors |
 | `far_sta` to bank 0 | *(planned, C3)* in common RAM beside `far_lda` | a ROM routine (writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) |
 | Layout | packed down from `1.FFFF`: a floating floor, never below `1.8000` | the image at the ROM's addresses; the state hanging from `1.7FFF` |
-| Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 102 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
+| Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 97 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
 
 *(planned)* Two `.ifdef` bodies in platform.inc (`CSE_CRT`), two
 linker configs from one source, one set of tests.  An EPROM in U36 or

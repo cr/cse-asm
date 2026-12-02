@@ -1,0 +1,191 @@
+"""test_c128_transit.py — the c128's bank state and transitions on C128Emu (C3a).
+
+Owner: doc/build_system.md
+
+Contract source: [doc/platform_layer.md § User transitions](../../doc/platform_layer.md#user-transitions),
+[doc/testing.md § The c128 PRG on C128Emu](../../doc/testing.md#c128emu--the-c128-harness).
+
+Needs the C128 ROMs.  From the installed debug PRG at the prompt
+(`at_prompt`), ConfigTear on throughout.  K1: a fresh start's machine
+is the run premise; a program that changes `$FF00`, the page-0 pointer,
+`$D030` and a function key's length, then BRKs, finds CSE's machine in
+place while CSE runs and is resumed by `c` with exactly its own; its
+top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its keys back.  K3:
+an NMI with RUN/STOP held at every instruction of the resume and of the
+break's entry is ignored, or a break `c` resumes exactly.  K2: a break
+from a RAM-1 configuration with common RAM's bottom off ends the
+session with `;!map`.
+"""
+
+import copy
+
+from conftest import idle
+
+ORG = 0x2000
+CFG_CSE, RCR_CSE, D030_CSE = 0x7E, 0x04, 0xFC
+BOOTED_KEYS = bytes.fromhex("07060a07060405080905")   # c128_editor.json
+KEYS = 0x1000
+
+
+class _Stop(Exception):
+    pass
+
+
+def asm(*parts):
+    return bytes(b for p in parts for b in (p if isinstance(p, (bytes, list)) else [p]))
+
+
+def lda(v):
+    return [0xA9, v]
+
+
+def sta(a):
+    return [0x8D, a & 0xFF, a >> 8]
+
+
+# A program that changes its machine, then BRKs; AFTER is where `c` resumes.
+MACHINE = asm(0x78,                                    # sei: its page 0 moves
+              lda(0x00), sta(0xD508), lda(0x13), sta(0xD507),   # P0 -> 0.13
+              [0xAD, 0x30, 0xD0], [0x09, 0x01], sta(0xD030),    # 2 MHz
+              lda(0x03), sta(KEYS),                    # F1's length 3
+              lda(0x3F), sta(0xFF00),                  # RAM 0 everywhere
+              [0xA2, 0x11], [0xA0, 0x22], lda(0x33),
+              [0x00, 0x00])                            # BRK + signature
+AFTER = ORG + len(MACHINE)
+MACHINE += asm(0xEA, [0x4C, AFTER & 0xFF, AFTER >> 8])   # nop; jmp AFTER
+
+
+def machine(emu):
+    m = emu.memory
+    return (m.cr, tuple(m.p0), m.rcr, m.io[0x030], bytes(m.phys[KEYS:KEYS + 10]))
+
+
+def run(emu, program, command):
+    """The program into bank 0, and (until C3b's far reads: `c`'s BRK
+    skip reads the opcode through FAR_LDA, CSE's bank 1 today) the
+    same bytes into bank 1; then the command typed."""
+    emu.memory.load(0, ORG, program)
+    emu.memory.load(1, ORG, program)
+    emu.inject_keys(command)
+
+
+def to_prompt_or(emu, addr, max_steps=3_000_000):
+    """Run until PC = addr (True) or CSE waits at its prompt (False)."""
+    loop = emu.sym("main_loop")
+
+    def stop(e):
+        if e.memory[0xD0] == 0:
+            raise _Stop
+    emu.add_trap(loop, stop)
+    try:
+        emu.run_until(addr, max_cycles=max_steps)
+        return True
+    except _Stop:
+        return False
+    finally:
+        emu.remove_trap(loop)
+
+
+def at_break(emu):
+    run(emu, MACHINE, b"J $2000\r")
+    idle(emu)
+    return emu
+
+
+def test_a_fresh_start_is_the_run_premise(at_prompt):
+    emu = at_prompt
+    run(emu, asm(0xEA, [0x4C, ORG & 0xFF, ORG >> 8]), b"J $2000\r")
+    emu.run_until(ORG, max_cycles=3_000_000)
+    stub = emu.sym("brk_stub") - 1
+    assert machine(emu)[:4] == (0x0E, (0, 0), RCR_CSE, D030_CSE)
+    assert emu.cpu.sp == 0xF4
+    assert emu.memory.phys[0x01F5:0x01F7] == bytes([stub & 0xFF, stub >> 8])
+    assert emu.memory.phys[0x0A04] & 1 == 0                # BASIC's interrupt part off
+
+
+def test_a_programs_machine_is_resumed_exactly(at_prompt):
+    emu = at_break(at_prompt)
+    assert machine(emu) == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE, bytes(10))
+    emu.inject_keys(b"C\r")
+    emu.run_until(AFTER, max_cycles=3_000_000)
+    keys = b"\x03" + BOOTED_KEYS[1:]
+    assert machine(emu) == (0x3F, (0x13, 0), RCR_CSE, D030_CSE | 1, keys)
+    assert (emu.cpu.a, emu.cpu.x, emu.cpu.y) == (0x33, 0x11, 0x22)
+
+
+def test_the_top_level_rts_ends_at_brk_stub(at_prompt):
+    emu = at_prompt
+    run(emu, asm(0x60), b"J $2000\r")
+    emu.run_until(emu.sym("brk_stub"), max_cycles=3_000_000)
+    assert emu.memory.cr == 0x0E                            # the program's, in common RAM
+    idle(emu)
+    assert emu.memory[emu.sym("in_userland")] == 0
+    assert machine(emu) == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE, bytes(10))
+
+
+def test_a_break_without_common_ram_in_ram_1_ends_the_session(at_prompt):
+    emu = at_prompt
+    run(emu, asm(lda(0x00), sta(0xD506), lda(0x7F), sta(0xFF00)), b"J $2000\r")
+    emu.memory.load(1, ORG + 10, bytes(2))                 # where RAM 1 takes over: BRK
+    emu.tear_check = False                                 # the program tears itself on purpose:
+    emu.add_trap(emu.sym("c_brk_stub"),                     #   CSE's switches are guarded again
+                 lambda e: setattr(e, "tear_check", True))  #   from its BRK stub on
+    idle(emu)
+    rows = [emu.screen_text(r) for r in range(25)]
+    assert any("map" in r for r in rows)
+    assert emu.memory[emu.sym("in_userland")] == 0
+    assert machine(emu)[:4] == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE)
+
+
+def test_q_gives_basic_its_function_keys_back(at_prompt):
+    emu = at_prompt
+    assert emu.memory.phys[KEYS:KEYS + 10] == bytes(10)
+    emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))             # Q, RETURN, y
+    for _ in range(100):
+        emu.run_steps(20_000)
+        if emu.memory.cr == 0x00:
+            break
+    emu.run_steps(50_000)
+    assert emu.memory.phys[KEYS:KEYS + 10] == BOOTED_KEYS
+
+
+def _sweep(start, until, want):
+    """An NMI with RUN/STOP held at each instruction from `start` (a
+    machine) to the first PC in `until`: ignored, or a break that `c`
+    resumes; at AFTER the program's machine and registers are `want`."""
+    probe = copy.deepcopy(start)
+    probe.run_until(until, max_cycles=200_000)
+    steps = probe._steps - start._steps
+    assert steps >= 10
+    for i in range(steps):
+        emu = copy.deepcopy(start)
+        emu.press_stop()
+        emu.schedule_nmi(i)
+        emu.run_steps(i + 60)
+        emu.release_stop()
+        for _ in range(4):
+            if to_prompt_or(emu, AFTER):
+                break
+            emu.inject_keys(b"C\r")
+        else:
+            raise AssertionError(f"NMI at step {i}: no resume")
+        got = machine(emu) + (emu.cpu.a, emu.cpu.x, emu.cpu.y)
+        assert got == want, f"NMI at step {i}"
+
+
+WANT = (0x3F, (0x13, 0), RCR_CSE, D030_CSE | 1,
+        b"\x03" + BOOTED_KEYS[1:], 0x33, 0x11, 0x22)
+
+
+def test_an_nmi_at_every_instruction_of_the_resume(at_prompt):
+    emu = at_break(at_prompt)
+    emu.inject_keys(b"C\r")
+    emu.run_until(emu.sym("_rtu_body"), max_cycles=3_000_000)
+    _sweep(emu, AFTER, WANT)
+
+
+def test_an_nmi_at_every_instruction_of_the_breaks_entry(at_prompt):
+    emu = at_prompt
+    run(emu, MACHINE, b"J $2000\r")
+    emu.run_until(AFTER - 2, max_cycles=3_000_000)          # the BRK
+    _sweep(emu, emu.sym("save_userland_state"), WANT)

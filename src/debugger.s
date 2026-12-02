@@ -58,6 +58,9 @@
         .export step_next_lo, step_next_hi
 
         .importzp rp_ptr, rp_ptr2
+.ifdef PLATFORM_C128
+        .importzp _io_scr       ; zp.s: fkey_swap's pointer into bank 0
+.endif
         .import reg_a, reg_x, reg_y, reg_sp, reg_p
 .ifndef PLATFORM_BANK_STATE
         .import userland_zp_buf
@@ -142,6 +145,18 @@ run_bank:       .res 1          ; a fresh start's bank: 0 plain, else the far
 _step_state_end:
 STEP_STATE_SIZE = _step_state_end - brk_pc
         .assert STEP_STATE_SIZE <= 128, error, "dbg_init's sweep counts down with bpl"
+.ifdef PLATFORM_C128
+; the program's bank state (platform_layer.md § User transitions):
+; reg_cfg the frame's $FF00, um_p0 its page-0 pointer (page, bank),
+; um_rcr its RAM configuration; um_d030 and um_fkeys swap with the live
+; ones (c128_swap): the program's while CSE runs, CSE's while it runs
+        .export reg_cfg, um_p0, um_rcr, c128_swap, fkey_swap
+reg_cfg:        .res 1
+um_p0:          .res 2
+um_rcr:         .res 1
+um_d030:        .res 1
+um_fkeys:       .res KEYS_MAX
+.endif
 .ifdef PLATFORM_BANK_STATE
 um_kmap:        .res 4          ; the program's KERNAL map record and
 um_sysflags:    .res 1          ;   its SYSFLAGS: its bank state
@@ -215,6 +230,22 @@ dbg_init:
         sta userland_zp_buf + CPU_DDR
         lda #PORT_SEED
         sta userland_zp_buf + CPU_PORT
+  .ifdef PLATFORM_C128
+; seed_c128 — the run premise's bank state (ruling 3; c128_premise.json):
+; $FF00 $0E, the page-0 pointer physical page 0, common RAM's bottom
+; 1 K, 1 MHz.  The keys' lengths are not seeded: KERNAL state that
+; travels as it is.  Every fresh start (run_user) seeds it again.
+seed_c128:
+        lda #CFG_USER
+        sta reg_cfg
+        lda #RCR_CSE
+        sta um_rcr
+        lda #D030_CSE
+        sta um_d030
+        lda #0
+        sta um_p0
+        sta um_p0 + 1
+  .endif
         rts
 .endif                          ; m65: fall through
 
@@ -311,6 +342,10 @@ save_userland_state:
         ; the interrupt frame.  tsx gives SP at function entry (after
         ; the jsr push); on c64 the frame is at SP+3..SP+8.
         tsx
+.ifdef PLATFORM_C128
+        lda _SUS_P - 4,x        ; the KERNAL's frame: CFG above Y X A
+        sta reg_cfg
+.endif
 .ifdef CPU_45GS02
         lda _SUS_P - 4,x        ; the KERNAL's frame: B Z above Y X A
         sta reg_z
@@ -352,9 +387,38 @@ save_userland_state:
         ; m65: no swap — the transitions switch B (§ Base page).  The
         ; stub captured the port and the map; the rest of the bank
         ; state is the kernel's to swap (bank_state_swap, below).
-.ifdef PLATFORM_ZP_SWAP
+.ifdef PLATFORM_C64
         jmp zp_exchange             ; tail call
-.else
+.endif
+.ifdef PLATFORM_C128
+        jsr zp_exchange             ; then CSE's $D030 and keys' lengths
+        ; fall into c128_swap
+; c128_swap — swap $D030 and the function keys' ten lengths (bank 0's
+; PKYBUF, through the cell routines' $3F access) with um_d030 /
+; um_fkeys; fkey_swap the lengths alone (the cold start, Q).  CSE's
+; zero page live (_io_scr).  Clobbers A, X, Y, _io_scr.
+c128_swap:
+        ldx um_d030
+        lda CLK_D030
+        sta um_d030
+        stx CLK_D030
+fkey_swap:
+        lda #<PKYBUF
+        sta _io_scr
+        lda #>PKYBUF
+        sta _io_scr + 1
+        ldy #KEYS_MAX - 1
+@k:     SCR_LDA _io_scr         ; the live length (A X Y kept)
+        tax
+        lda um_fkeys,y
+        SCR_STA _io_scr
+        txa
+        sta um_fkeys,y
+        dey
+        bpl @k
+        rts
+.endif
+.ifndef PLATFORM_ZP_SWAP
         ; fall through
 
 ; ── bank_state_swap (m65) ───────────────────────────────────────────
@@ -450,6 +514,11 @@ run_user:
         bcc _rtu_body
         jsr seed_bank_state     ; a fresh start begins as RUN does
 .endif
+.ifdef PLATFORM_C128
+        lsr a                   ; C: MODE_JUMP
+        bcc _rtu_body
+        jsr seed_c128           ; a fresh start begins at the premise
+.endif
 _rtu_body:
 .ifdef PLATFORM_IRQ_LIVE
         sei                     ; no IRQ into a half-made transition (the
@@ -461,6 +530,9 @@ _rtu_body:
                                 ;   swap, m65 the program's SYSFLAGS) — not
                                 ;   cse_refresh with the breakpoints patched
         jsr patch_all
+.ifdef PLATFORM_C128
+        jsr c128_swap           ; the program's $D030 and keys' lengths
+.endif
 .ifdef PLATFORM_BANK_STATE
         lda um_sysflags         ; the program's SYSFLAGS back, here:
         clc                     ;   a KERNAL call cannot run inside
@@ -508,9 +580,26 @@ _rtu_body:
 ; the sentinel pushed by run_user (MODE_JUMP).  BRK + 1 signature byte.
 ; m65: in the resident stub (mem.s), which the user map shows.
 .ifndef PLATFORM_BANK_STATE
+  .ifdef PLATFORM_C128
+.segment "COMMON"               ; the program's configuration shows common RAM
+  .endif
 brk_stub:
         brk
         .byte $42               ; signature (arbitrary non-$00)
+.endif
+.ifdef PLATFORM_C128
+; c_resume — PLAT_TO_USER's end (platform_layer.md § User transitions):
+; A the program's RAM configuration, X its $FF00, its X and A on the
+; stack above the RTI frame; in_userland $40 -> $80 last, so an NMI
+; before it is ignored and one at the rti breaks resumably.
+c_resume:
+        sta MMU_RCR
+        stx MMU_CR
+        pla
+        tax
+        pla
+        asl in_userland
+        rti
 .endif
 .segment "CODE"
 
