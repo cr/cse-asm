@@ -47,6 +47,7 @@ C1541     ?= c1541
 PETCAT    ?= petcat
 EXOMIZER  ?= exomizer
 XMEGA65   ?= /Applications/xmega65.app/Contents/MacOS/xmega65
+X128      ?= x128
 
 # ── Platform selection ───────────────────────────────────────────────────
 # PLATFORM=c64 (default) builds the two C64 PRGs; PLATFORM=m65 builds
@@ -447,12 +448,12 @@ bundle:
 # -----------------------------------------------------------------------
 # Uses the release profile.
 D64 = $(ROOT)build/release/$(_$(CPU)_SUBDIR)/cse.d64
+C128_D64 = $(ROOT)build/release/c128/cse.d64
 
 .PHONY: disk
 ifeq ($(PLATFORM),m65)
 disk: release
 else ifeq ($(PLATFORM),c128)
-C128_D64 = $(ROOT)build/release/c128/cse.d64
 disk:
 	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
 	@rm -f $(C128_D64)
@@ -500,10 +501,17 @@ $(TABLE_OUTS): $(TABLES_STAMP)
 # -prg loads the PRG and RUNs it once BASIC 65 is up, -8 mounts the
 # release's D81 on unit 8.  Never from
 # automation: Tier X starts xmega65 -headless (tests/xmega65.py).
+# c128: x128 with the user's own configuration (its ROMs, its windows,
+# the 40 / 80 key as set there), the release PRG autostarted, the c128
+# D64 on unit 8.  Never from automation: Tier X starts x128 -console
+# (tests/x128.py).
 .PHONY: run
 ifeq ($(PLATFORM),m65)
 run: release
 	$(XMEGA65) -prg $(ROOT)build/release/m65/cse-m65.prg -prgmode 65 -8 $(DIST_D81)
+else ifeq ($(PLATFORM),c128)
+run: disk
+	$(X128) -autostart $(ROOT)build/release/c128/cse-c128.prg -8 $(C128_D64)
 else
 run: release
 	$(VICE) -kernal $(KERNAL_IMG) -basic $(BASIC_IMG) -chargen $(CHARGEN_IMG) \
@@ -632,7 +640,7 @@ help:
 	@printf "%-15s %s\n" "debug"        "Build the two C64 builds with -g (full symbols; PLATFORM=m65: m65)"
 	@printf "%-15s %s\n" ""             "  build/debug/{6510,6502}/cse*.prg"
 	@printf "%-15s %s\n" "disk"         "Create D64 with compressed PRG (CPU=6510|6502); PLATFORM=m65: the D81; c128: its D64"
-	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (CPU=, ROMSET=cbm|mega); PLATFORM=m65: xmega65"
+	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (CPU=, ROMSET=cbm|mega); PLATFORM=m65: xmega65; c128: x128"
 	@printf "%-15s %s\n" "tables"       "Regenerate the generated tables in src/ (the three generators)"
 	@printf "%-15s %s\n" "test"         "Run all pytest tests (builds both debug + release)"
 	@printf "%-15s %s\n" "check-roms"   "Fail with copy instructions if rom/kernal_cbm.bin is missing"

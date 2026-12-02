@@ -350,7 +350,7 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Bundle | `make bundle` | Both platforms' releases, then the release bundle in `build/bundle/` ([§ The release bundle](#the-release-bundle)) |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
 | Disk (single) | `make disk` | `c64`: a D64 per build in the build dir (for quick iteration); `m65`: as `release`, the distribution D81; `c128`: the release PRG on `build/release/c128/cse.d64` ([§ The c128 builds](#the-c128-builds)) |
-| Run | `make run` | Build release + launch in VICE (`c64`) or xmega65 (`m65`) |
+| Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG autostarted, its D64 on unit 8; `X128=` names the binary) |
 | Tables | `make tables` | Run the generators, `dev/mnemonic_tables.py`, `dev/dasm_tables.py` and `dev/help_text.py`, when a generator or its input is newer than `build/.tables.stamp` ([§ Table generation](#table-generation)) |
 | Tests | `make test` | Build both debug + release, check the ROMs, then run pytest on its `testpaths` (Tier U and Tier I; Tier X runs by path, [§ Running tests](#running-tests)) |
 | Check ROMs | `make check-roms` | Fail with copy instructions when `rom/kernal_cbm.bin` is missing (a prerequisite of `test`) |
@@ -731,7 +731,10 @@ every C128's drive reads — with the PRG as `cse`, uncompressed:
 `LOAD"CSE",8` and `RUN` start it.  Exomizer's C128 decruncher would
 leave its own machine at the `SYS`, not the run premise the loader is
 recorded against (`c128_premise.json`); the release disk and its
-compression are C7's, with the bundle.
+compression are C7's, with the bundle.  `make run PLATFORM=c128`
+builds that disk and starts `x128` with the user's own configuration
+(its ROMs, its window, the 40 / 80 key as set there), the release PRG
+autostarted and the D64 on unit 8.
 
 ### Segments by visibility
 
