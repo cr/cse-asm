@@ -8,8 +8,9 @@ Contract source: [doc/testing.md § Tier X on x128](../doc/testing.md#tier-x-on-
 Starts `x128` in console mode (`-console`: no window, so it never takes
 the focus from the user's apps — a GTK window, even minimized, does at
 every start) at full speed, with a keymap of no keys (the host's
-keystrokes must never reach the emulated keyboard), no drive on unit 8 unless a D64 is given
-(then a 1541) — the serial bus as empty as C128Emu's —, and RAM
+keystrokes must never reach the emulated keyboard), no drive on unit 8 unless a disk image is
+given (then its drive: a D64 on a 1541, a D71 on a 1571, a D81 on a
+1581) — the serial bus as empty as C128Emu's —, and RAM
 powered on as VICE's pattern without its random bit flips, with the four
 C128 ROMs of `rom/` by path — the bytes C128Emu boots — and its binary
 monitor (API 2) on a loopback TCP port chosen per run.  The monitor
@@ -127,7 +128,9 @@ class MonitorError(RuntimeError):
 
 
 class X128:
-    def __init__(self, *, d64=None, columns=40, warp=True, extra=()):
+    DRIVES = {".d64": "1541", ".d71": "1571", ".d81": "1581"}   # -drive8type
+
+    def __init__(self, *, disk=None, columns=40, warp=True, extra=()):
         self.port = _free_port()
         self.work = pathlib.Path(tempfile.mkdtemp(prefix="x128-"))
         keymap = self.work / "no_keys.vkm"
@@ -142,10 +145,11 @@ class X128:
             args.append("-warp")
         for name, path in rom_paths().items():
             args += [ROMS[name][0], str(path)]
-        if d64 is not None:
-            disk = self.work / pathlib.Path(d64).name
-            shutil.copy(d64, disk)                # never write the original
-            args += ["-drive8type", "1541", "-8", str(disk)]
+        if disk is not None:
+            image = self.work / pathlib.Path(disk).name
+            shutil.copy(disk, image)              # never write the original
+            kind = self.DRIVES[image.suffix.lower()]
+            args += ["-drive8type", kind, "-8", str(image)]
         else:
             args += ["-drive8type", "0"]          # the bus empty, as C128Emu's
         args += list(extra)
@@ -344,7 +348,7 @@ class X128:
 
     def quit(self, timeout=10):
         """End x128 cleanly (the monitor's quit): its disk images are
-        detached, so a true drive's tracks are written back to the D64 —
+        detached, so a true drive's tracks are written back to the image —
         a terminate leaves what the drive has not yet written."""
         try:
             self.call(QUIT)

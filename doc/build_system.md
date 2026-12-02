@@ -38,7 +38,7 @@
 | [`dev/capture_c128_mem.py`](../dev/capture_c128_mem.py), [`_premise`](../dev/capture_c128_premise.py), [`_irq`](../dev/capture_c128_irq.py), [`_editor`](../dev/capture_c128_editor.py), [`_far`](../dev/capture_c128_far.py), [`_vdc`](../dev/capture_c128_vdc.py), [`_kcall`](../dev/capture_c128_kcall.py), [`_boot`](../dev/capture_c128_boot.py) | implementation — record `c128_*.json` in `x128`, refusing a ROM other than `rom/`'s (run by hand) |
 | [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 60 s budget, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), 80 columns (`test_c128_vdc_display.py`), the transitions (`test_c128_transit.py`), the monitor and the debugger (`test_c128_monitor.py`), the source editor (`test_c128_source_editor.py`), the disk on a virtual 1541 (`test_c128_disk.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/emulator/test_c128_boot.py`](../tests/emulator/test_c128_boot.py) | test contract (Tier X on x128) — x128 boots `rom/`'s pinned C128 ROMs, and a typed BASIC program leaves the same screen on x128 and on C128Emu; the c128 release PRG, `RUN` on both, shows the same splash and prompt |
-| [`tests/emulator/test_c128_d64.py`](../tests/emulator/test_c128_d64.py) | test contract (Tier X on x128) — the c128 D64 (`make disk PLATFORM=c128`) on a true-drive 1541: `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)) |
+| [`tests/emulator/test_c128_d71.py`](../tests/emulator/test_c128_d71.py) | test contract (Tier X on x128) — the c128 D71 (`make disk PLATFORM=c128`) on a true-drive 1571: `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)) |
 | [`tests/xmega65.py`](../tests/xmega65.py) | implementation — the xmega65 driver (headless start on a cloned SD image, optionally with a given ROM on it and a PRG it runs or a D81 it autoloads; uartmon commands; typing through the `ADDKEY` driver, `addkeys()`, and one key until it is taken, `type_key()`; a breakpoint hit in a given base page, `run_to_page()`; the mounted D81 read back, `mounted_d81()`; why Tier X cannot run here, `missing()`) for Tier X and the M65Emu recordings |
 | [`tests/unit/test_xmega65.py`](../tests/unit/test_xmega65.py) | test contract — the driver's `run_to`: the registers at the hit |
 | [`dev/capture_m65_golden.py`](../dev/capture_m65_golden.py) | implementation — records `m65_cpu.json` in xmega65 |
@@ -126,7 +126,7 @@
 | `make` | Build orchestration |
 | `python3` | Table generation (`dev/mnemonic_tables.py`, `dev/dasm_tables.py`, `dev/help_text.py`) |
 | `exomizer` | SFX compressor — produces self-extracting PRG for disk |
-| `c1541` | VICE's disk tool — writes the D64 and the D81 |
+| `c1541` | VICE's disk tool — writes the D64s, the c128's D71 and the D81 |
 | `petcat` | VICE's BASIC tool — tokenises the m65 D81's boot stub (`-w65`, BASIC 65) |
 | `x64sc` / `xmega65` | VICE's C64 / Xemu's MEGA65 emulator — `make run`; xmega65 also runs Tier X and the M65Emu recordings |
 | `pytest` | Test runner (via pipenv virtualenv) |
@@ -349,8 +349,8 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Release | `make release` | `c64`: both CPU variants, optimized + exomizer + D64; `m65`: the m65 PRG + D81, uncompressed |
 | Bundle | `make bundle` | Both platforms' releases, then the release bundle in `build/bundle/` ([§ The release bundle](#the-release-bundle)) |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
-| Disk (single) | `make disk` | `c64`: a D64 per build in the build dir (for quick iteration); `m65`: as `release`, the distribution D81; `c128`: the release PRG on `build/release/c128/cse.d64` ([§ The c128 builds](#the-c128-builds)) |
-| Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG autostarted, its D64 on unit 8; `X128=` names the binary) |
+| Disk (single) | `make disk` | `c64`: a D64 per build in the build dir (for quick iteration); `m65`: as `release`, the distribution D81; `c128`: the release PRG on `build/release/c128/cse.d71` ([§ The c128 builds](#the-c128-builds)) |
+| Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG autostarted, its D71 on unit 8; `X128=` names the binary) |
 | Tables | `make tables` | Run the generators, `dev/mnemonic_tables.py`, `dev/dasm_tables.py` and `dev/help_text.py`, when a generator or its input is newer than `build/.tables.stamp` ([§ Table generation](#table-generation)) |
 | Tests | `make test` | Build both debug + release, check the ROMs, then run pytest on its `testpaths` (Tier U and Tier I; Tier X runs by path, [§ Running tests](#running-tests)) |
 | Check ROMs | `make check-roms` | Fail with copy instructions when `rom/kernal_cbm.bin` is missing (a prerequisite of `test`) |
@@ -726,15 +726,17 @@ entry.  The two installations differ in two configuration bytes and
 the bodies of two macros.
 
 **The disk image** (C5): `make disk PLATFORM=c128` builds the release
-PRG and writes `build/release/c128/cse.d64` — a 1541 image, the format
-every C128's drive reads — with the PRG as `cse`, uncompressed:
+PRG and writes `build/release/c128/cse.d71` — a 1571 image,
+double-sided, the C128's distribution media (the operator, 2026-12-02)
+— with the PRG as `cse`, uncompressed:
 `LOAD"CSE",8` and `RUN` start it.  Exomizer's C128 decruncher would
 leave its own machine at the `SYS`, not the run premise the loader is
 recorded against (`c128_premise.json`); the release disk and its
 compression are C7's, with the bundle.  `make run PLATFORM=c128`
 builds that disk and starts `x128` with the user's own configuration
 (its ROMs, its window, the 40 / 80 key as set there), the release PRG
-autostarted and the D64 on unit 8.
+autostarted and the D71 on unit 8 (on a 1571: `x128`'s drive type is
+the user's configuration).
 
 ### Segments by visibility
 

@@ -30,7 +30,7 @@ IEC unit (`test_m65_disk.py`), and CBDOS on a D81 in xmega65
 (`test_m65_d81.py`).  On c128 the same contract runs on C128Emu with
 a virtual 1541 on unit 8 (`tests/c128/test_c128_disk.py`, owned with
 the c128 path by [build_system.md](../build_system.md)), and the c128
-D64 on a true-drive 1541 in `x128` (`tests/emulator/test_c128_d64.py`)
+D71 on a true-drive 1571 in `x128` (`tests/emulator/test_c128_d71.py`)
 — § On c128.  Left to manual walks: real drive timing, a
 physical MEGA65's internal drive, the release D81's `DLOAD` start, a
 real C128's 1571 and 1581.
@@ -233,10 +233,13 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
 ([platform_layer.md § KERNAL calls](../platform_layer.md#kernal-calls),
 [§ Disk bank](../platform_layer.md#disk-bank)).  What differs:
 
-- **The units** are the serial bus's — a 1541, 1571 or 1581 on 8–11
-  (C128Emu's virtual drive and `x128`'s true-drive 1541 are both a
-  1541; the 1571's burst mode is not used: the KERNAL's slow path
-  serves every call, `$0A1C` as `RUN` leaves it, `$00`).
+- **The units** are the serial bus's — a 1571 (the distribution
+  media's drive: the D71), a 1541 or a 1581 on 8–11.  The KERNAL picks
+  the transfer: a drive that answers its fast-serial handshake, as a
+  1571 in C128 mode does, gets the fast path, a 1541 the slow one; CSE's
+  calls are the same either way.  C128Emu's virtual drive is a 1541
+  (the slow path, `$0A1C` as `RUN` leaves it, `$00`); `x128`'s
+  true-drive 1571 with the D71 runs the KERNAL's fast one (Tier X).
 - **`ST`** is the KERNAL's cell `$90` in physical page 0, CSE's zero
   page as the KERNAL's (`PLATFORM_ST_CELL`,
   [platform_layer.md § Traits](../platform_layer.md#traits)): the
@@ -264,7 +267,8 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   through the NMI stub and `disk_abort`, as on c64.
 
 The disk image: `make disk PLATFORM=c128` writes
-`build/release/c128/cse.d64`, the release PRG as `cse`
+`build/release/c128/cse.d71`, the release PRG as `cse` — the D71, the
+C128's distribution media (the operator, 2026-12-02)
 ([build_system.md § The c128 builds](../build_system.md#the-c128-builds)).
 
 ### Memory

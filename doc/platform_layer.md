@@ -1244,7 +1244,7 @@ RAM — the RAM installation's image is RAM 1, so every name CSE hands
 the KERNAL is there, the read-only `"$"` included; the ROM
 installation needs v1.2's W6, the name copied to RAM).  Every `OPEN`
 and `LOAD` passes it (`_open_lfn`, `_setlfs`).  Tested on C128Emu with
-a virtual 1541 and on `x128` with the c128 D64 (C5,
+a virtual 1541 and on `x128` with the c128 D71 on a 1571 (C5,
 [disk.md § On c128](modules/disk.md#on-c128)).
 
 ### Info map

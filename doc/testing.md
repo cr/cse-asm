@@ -193,7 +193,8 @@ a module fixture that starts one `x128` per test module):
   and the binary monitor on a TCP port of the loopback chosen per run
   (`-binarymonitor -binarymonitoraddress ip4://127.0.0.1:<port>`).  A
   probe is planted and run through the monitor (`RUN` typed for a
-  program), a D64 mounted by `-8` on a 1541.
+  program), a disk image mounted by `-8` on its own drive type — a
+  D64 on a 1541, a D71 on a 1571, a D81 on a 1581 (`X128(disk=…)`).
 - **The monitor** (VICE's binary monitor, API 2): memory read and
   written per bank — `cpu` (the CPU's view in the configuration it
   has), `ram00`, `ram01`, `rom`, `io`, `vdc` (the VDC's 16 K) —
@@ -1281,8 +1282,8 @@ and `l` back to a given address and to its header, a load under the
 I/O landing in RAM 0, the source `s` and `l` with their counts, a bank
 address `;?expr` with nothing sent, RUN/STOP+RESTORE during a SEQ load
 closing the file; no KERNAL message on the screen.  Tier X
-(`tests/emulator/test_c128_d64.py`): the c128 D64 on a true-drive 1541
-in `x128`, `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541
+(`tests/emulator/test_c128_d71.py`): the c128 D71 on a true-drive 1571
+in `x128` (the KERNAL's fast serial), `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541
 -list` and the status, a PRG `s` with its status and `l` back, the
 source `s` listed and read back by `c1541` after `x128` quits (6.4 s,
 one `x128` for the module).  80 columns (C6): `tests/c128/conftest.py`'s

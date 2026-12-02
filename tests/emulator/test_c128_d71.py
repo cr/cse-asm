@@ -1,4 +1,4 @@
-"""test_c128_d64.py — the c128 D64 on a true-drive 1541 in x128 (Tier X, C5).
+"""test_c128_d71.py — the c128 D71 on a true-drive 1571 in x128 (Tier X, C5).
 
 Owner: doc/build_system.md
 
@@ -6,9 +6,10 @@ Contract source: [doc/modules/disk.md § On c128](../../doc/modules/disk.md#on-c
 [doc/build_system.md § The c128 builds](../../doc/build_system.md#the-c128-builds)
 (the disk image), [doc/testing.md § Tier X on x128](../../doc/testing.md#tier-x-on-x128-c128-local).
 
-`make disk PLATFORM=c128` writes the D64; x128 mounts a copy on unit 8,
-a 1541 with true-drive emulation — the drive's own DOS, the serial bus
-as a C128 drives it, none of C128Emu's traps.  Typed through the
+`make disk PLATFORM=c128` writes the D71, the C128's distribution
+media; x128 mounts a copy on unit 8, a 1571 with true-drive emulation —
+the drive's own DOS, the KERNAL's fast serial as a C128 drives a 1571,
+none of C128Emu's traps.  Typed through the
 KERNAL's buffer (x128's feed), CSE's letters as PETSCII capitals:
 
 - `LOAD"CSE",8` and `RUN` start CSE from the disk to the prompt;
@@ -18,7 +19,7 @@ KERNAL's buffer (x128's feed), CSE's letters as PETSCII capitals:
 - `s` of a PRG range from bank 0 prints its range row and the status,
   no `;?fail`, and `l` back to another address gives the bytes;
 - a line typed in the editor, `s` of the source: `$` lists it as c1541
-  lists the D64 after x128 ends, and c1541 reads it back.
+  lists the D71 after x128 ends, and c1541 reads it back.
 
 Skipped where x128 or c1541 cannot run.  Not collected by a plain
 `pytest` (testpaths); run it by path:
@@ -38,7 +39,7 @@ import x128
 from emu_base import decode_screen_codes
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-D64 = ROOT / "build" / "release" / "c128" / "cse.d64"
+D71 = ROOT / "build" / "release" / "c128" / "cse.d71"
 PROMPT = bytes([0x31, 0x03, 0x30, 0x30, 0x3A])          # "1c00:"
 PROMPT_ROW = re.compile(r"^(?:[01]\.)?[0-9a-f]{4}:$")
 OK = "; 00, ok,00,00"
@@ -84,9 +85,9 @@ def typed(vc, line, timeout=60):
 def run(tmp_path_factory):
     subprocess.run(["make", "disk", "PLATFORM=c128"], cwd=ROOT, check=True,
                    capture_output=True)
-    work = tmp_path_factory.mktemp("d64")
-    out = {"c1541": c1541("-attach", str(D64), "-list")}
-    with x128.X128(d64=D64) as vc:
+    work = tmp_path_factory.mktemp("d71")
+    out = {"c1541": c1541("-attach", str(D71), "-list")}
+    with x128.X128(disk=D71) as vc:
         vc.wait_for_ready(60)
         vc.feed(b'LOAD"CSE",8\rRUN\r')
         vc.resume()
@@ -102,9 +103,9 @@ def run(tmp_path_factory):
         time.sleep(2)
         out["src"] = typed(vc, 's "src"')
         out["dir2"] = typed(vc, "$")                       # the drive done writing
-        vc.quit()                                          # the D64 written back
-        disk = work / "cse.d64"
-        shutil.copy(vc.work / D64.name, disk)
+        vc.quit()                                          # the D71 written back
+        disk = work / "cse.d71"
+        shutil.copy(vc.work / D71.name, disk)
     out["after"] = c1541("-attach", str(disk), "-list")
     c1541("-attach", str(disk), "-read", "t1.", str(work / "t1.prg"))
     c1541("-attach", str(disk), "-read", "src,s", str(work / "src.seq"))
@@ -126,7 +127,7 @@ def listing(text):
     return out
 
 
-def test_the_d64_starts_cse_to_the_prompt(run):
+def test_the_d71_starts_cse_to_the_prompt(run):
     assert run["start"][24] == "1c00:"
     assert any(r.startswith("; cse v") for r in run["start"])
 

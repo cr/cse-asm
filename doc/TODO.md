@@ -3812,9 +3812,9 @@ for the row instead of a call per cell — its own cycle.
 `l`, `s`, `$`, `@`, the directory, the drive's status; v1.2's W6
 (one file-stream layer in disk.s) is done here if it has not landed,
 since the c128 body needs the name copied to RAM and the bank set at
-every open.  `make disk PLATFORM=c128`: a D64 (the 1541 is every
-C128's lowest common drive; a D71 when the examples need it).  Tier X
-on `x128` with a true-drive D64: save, load, the directory.
+every open.  `make disk PLATFORM=c128`: a D71, the C128's
+distribution media (the operator, 2026-12-02; the plan had a D64).  Tier X
+on `x128` with a true-drive D71: save, load, the directory.
 
 #### C6 — 80 columns
 
@@ -5334,6 +5334,15 @@ page — is the c128's too; C2's gate ran no disk command; and C128Emu's
 trap returned the caller's flags where the ROM's routine leaves the
 DATA line's, so the reference-free harness agreed with the bug.  Found
 by C5's survey on `x128`, before Step 1.  Amendment C22.
+
+**Amended 2026-12-02 (the operator): "Distribution media for the C128
+is D71."**  `make disk PLATFORM=c128` writes `build/release/c128/cse.d71`
+(a 1571 image, `cse` 86 blocks of 1 328), `make run PLATFORM=c128`
+mounts it, and the Tier X test is `test_c128_d71.py` on a true-drive
+1571 (`X128(disk=…)` picks the drive by the image: D64 1541, D71 1571,
+D81 1581) — 4 tests in 5.1 s, the KERNAL's fast serial (`$0A1C` bit 6
+set with the 1571, recorded); C128Emu's virtual drive stays a 1541 on
+the slow path.  The D64 above is this cycle's history.
 
 **Deferred.**  The `l` guard bug (§ Pre-release › Bugs — both
 platforms), its own cycle.  The release disk's compression and the
