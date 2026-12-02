@@ -200,7 +200,10 @@ a module fixture that starts one `x128` per test module):
   registers read and set, execution checkpoints that stop the CPU,
   a reset (hard, so the Z80's part of the reset runs), the keyboard
   feed (PETSCII into the KERNAL's keyboard buffer), the display
-  (VICE's frame, without the window), and the resume.  An event the
+  (VICE's frame, without the window), the resume, and the quit
+  (`quit()`: x128 ends cleanly and detaches its disk images, so a true
+  drive's tracks reach the D64 file — a terminate loses what the drive
+  holds in memory).  An event the
   monitor sends unasked (a checkpoint hit, a stop) is read between
   answers, never taken for one.
 - **Display:** VICE 3.10's GTK3 build has no headless build here;
@@ -1279,7 +1282,8 @@ closing the file; no KERNAL message on the screen.  Tier X
 (`tests/emulator/test_c128_d64.py`): the c128 D64 on a true-drive 1541
 in `x128`, `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541
 -list` and the status, a PRG `s` with its status and `l` back, the
-source `s` read back by `c1541` after `x128` ends.
+source `s` listed and read back by `c1541` after `x128` quits (6.4 s,
+one `x128` for the module).
 
 **Not modelled.**  The Z80 and its BIOS, the 1571's burst mode, the
 REU, the second SID, the VIC's sprites and bitmap modes, cycles (the
@@ -2473,9 +2477,10 @@ emu.attach_drive(9, Drive1541.from_d64("dev/test.d64"))
 ```
 
 The drive is `tests/iec_drive.py`'s and the calls are `EmuBase`'s, so
-C64Emu and M65Emu share them; on M65Emu it serves the units CBDOS does
-not manage (10, 11), as [§ The m65 PRG on M65Emu](#the-m65-prg-on-m65emu)
-(*The disk on m65*) states.
+C64Emu, M65Emu and C128Emu share them; on M65Emu it serves the units
+CBDOS does not manage (10, 11), as [§ The m65 PRG on M65Emu](#the-m65-prg-on-m65emu)
+(*The disk on m65*) states, and on C128Emu units 8–11
+([§ C128Emu](#c128emu--the-c128-harness), *The disk*).
 `attach_drive(device=8, drive=None)` puts a drive on the serial bus as
 device 8–11 (a fresh `Drive1541` unless one is given) and returns it;
 `detach_drive(device)` takes it off, and with the last drive gone the
@@ -2487,7 +2492,12 @@ routines — `TALK`, `LISTEN`, `SECOND`, `TKSA`, `CIOUT`, `ACPTR`,
 `UNTLK`, `UNLSN`, at the addresses the KERNAL's jump table names — are
 trapped (`EmuBase.add_trap()`): each carries its byte to or from the
 addressed drive in Python and returns as the routine would (carry
-clear, X and Y kept).  Everything above them is the KERNAL's own code:
+clear, X and Y kept, and what the emulator's `_iec_served()` adds — on
+C128Emu `UNLSN`'s A, N and Z from `$DD00`, as the ROM's last load
+leaves them); a trap is taken only where the emulator's
+`_iec_trap_live()` says the KERNAL's routine is at the PC (always on
+C64Emu and M65Emu; on C128Emu under a configuration with the KERNAL
+ROM, since CSE's code in RAM 1 shares its addresses).  Everything above them is the KERNAL's own code:
 `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CHRIN`, `CHROUT`, `CLRCHN`,
 `LOAD`, `SAVE`, the file table, `ST`.  So:
 

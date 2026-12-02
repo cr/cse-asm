@@ -34,6 +34,55 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C5 — the disk (2026-12-02)
+
+*The port's eighth step: the disk commands and the disk image on the
+c128.  Record:
+[TODO § C128 — the port › C5 — the record](TODO.md#c5--the-record-2026-12-02).*
+
+### What worked
+
+- **A survey on both emulators before Step 1.**  C128Emu said the disk
+  worked; one `s` on `x128` with a true-drive 1541 said every save
+  failed.  The reference found the defect the harness hid, and the
+  delta went to the operator with the cause read in the ROM.
+- **Making the harness show the bug before fixing the product**: the
+  served `UNLSN` given the ROM's flags turned five C128Emu tests red
+  for the reason `x128` showed — the fix then had a red test on both.
+- **Recording a fact instead of assuming it**: `$9D` at a `RUN`-started
+  SYS (`$00`) came from a scratch run of the premise probe, and the
+  recorder now keeps it; the "searching for" on C128Emu's screen was
+  the harness, not CSE.
+
+### What didn't
+
+- **C1's census, C2's gate and C128Emu's trap agreed on a wrong
+  answer for three milestones.**  The `ST` site was classified as the
+  machine itself, no disk command ran at C2's gate, and the trap
+  returned the caller's flags; nothing reached the reference.
+- **A first Tier X run ended `x128` with a terminate**, and the true
+  drive's last tracks never reached the file; the test read a splat
+  file until `X128.quit()` detached the image.
+- **`tests/.DS_Store` was committed** by a directory `git add`; amended
+  out before anything else was built on it.
+
+### Suggested amendments
+
+- *(Tier B, C22)* testing.md: a trap that stands in for a ROM routine
+  leaves the routine's registers and flags; a new platform's first I/O
+  milestone runs a command end to end on the reference emulator before
+  its gate.
+
+### Closing summary
+
+Three commits (ef1d456, ad7d250, the record); c64 and m65
+byte-identical; c128 +4 B (84 blocks, floor `1.8600`); the three suites
+green.  The disk was the C64's code on the C128's KERNAL from C2 on —
+except one probe that read the CPU's flags where the C64 reads `ST`,
+which only the reference emulator could show.
+
+---
+
 ## C128 C4 — the editor, 40 columns (2026-12-02)
 
 *The port's seventh step: the editor's screen save and the editor's

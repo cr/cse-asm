@@ -5285,6 +5285,61 @@ the `l` guard finding: filed as its own cycle after C5, or not.
 **Go: the operator, 2026-12-02 — "Go, file the bug"** (as written; the
 `l` guard finding filed in § Pre-release › Bugs — both platforms).
 
+### C5 — the record (2026-12-02)
+
+**Landed** on `c128` (ef1d456 opened; ad7d250 the code and tests; the
+record).  The c128's disk reads the drive's status: `floppy_read_status`'s
+device probe clears and reads `ST` (`PLATFORM_ST_CELL`, c64 and c128),
+so `$`, `l` and `s` print the status and a save is judged by it — before,
+on `x128` and on a real C128, every save said `;?fail`.  `make disk
+PLATFORM=c128` writes `build/release/c128/cse.d64`; CSE loads from it
+with `LOAD"CSE",8` and runs.  C128Emu's disk is the virtual 1541 with a
+trap taken only under the KERNAL and `UNLSN`'s flags as the ROM leaves
+them, and its installed PRG starts with the KERNAL's messages off, as
+`RUN` leaves them.
+
+**Measured against the cost line.**  c64 and m65: 0 B, byte-identical
+(clean builds of ef1d456 and ad7d250 in scratch worktrees, `cmp`).
+c128: **+4 B** (the line +4), 21 259 → 21 263 B, 84 blocks, the floor
+`1.8600` unchanged (`BSS` to `1.BFE4`).  Test time: tests/c128 183 in
+41.9 s (+17 tests, +4.8 s; the line +~4); Tier X 49 in 32.3 s (+4
+tests, +6.6 s: one `x128` with a true-drive 1541, `LOAD"CSE",8` included;
+the line +10–15); the main suite 1 618 in 58.9 s warm (60.5 s on the run
+after the rebuilds; +1 test).
+
+**Gate.**  Byte identity; the three suites green, no skips; the audits
+clean; the new disk tests red before the fix on C128Emu (the status
+rows, `;?fail` after a save) and on `x128` (the same rows, with the old
+`disk.s` in place), green after.
+
+**Against Steps 1–3 — what the implementation changed** (in the docs
+since):
+1. **`X128.quit()`** (tests/x128.py, testing.md § Tier X on x128): the
+   source saved on the true drive read back as `*seq`, 0 blocks — VICE
+   keeps a true drive's tracks in memory and writes them back on detach;
+   a terminate lost them.  The monitor's quit (`$BB`) ends `x128` with
+   its images detached.  A second `$` after the save waits for the
+   drive's last write before the quit.
+2. **The served `UNLSN`'s flags** became a harness hook of their own
+   (`_iec_served`, beside `_iec_trap_live`): C128Emu showed the bug
+   only once its virtual drive answered as the ROM does — the red test
+   needed it.
+3. **The editor's file** on the D64 is `$A0 " LDA #1" CR $A0` — each
+   line's seeded tab, the C4 layout's; the test asserts the bytes.
+
+**Escape analysis** (item 1 of the delta, a C2 defect live through
+C4): C1's census took `floppy_read_status`'s `ST` site for the C64's
+machine, though its reason — the KERNAL's `$90` readable in CSE's zero
+page — is the c128's too; C2's gate ran no disk command; and C128Emu's
+trap returned the caller's flags where the ROM's routine leaves the
+DATA line's, so the reference-free harness agreed with the bug.  Found
+by C5's survey on `x128`, before Step 1.  Amendment C22.
+
+**Deferred.**  The `l` guard bug (§ Pre-release › Bugs — both
+platforms), its own cycle.  The release disk's compression and the
+bundle (C7).  As before: Tier M by hand (a zero-length function key's
+code, C2); 80 columns (C6).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -6694,6 +6749,16 @@ shape; *project-specific* items belong to CSE alone.
   address, or stops only where CSE's configuration is in place; the
   CPU's view is for what the program sees.  Evidence: a correct undo
   read as line 255 through a cell routine's `$3F`.
+- [ ] **C22 — a stand-in for a ROM routine leaves what the routine
+  leaves** (the C128 port's C5, 2026-12-02; [CDD Log](cdd_log.md)):
+  testing.md § Virtual IEC drives / § C128Emu — a trap that serves a
+  KERNAL routine returns its registers and flags as the routine's own
+  last instructions do (read in the ROM), or a caller that tests them
+  passes in the harness and fails on the machine; and a new platform's
+  first milestone with I/O runs one command end to end on the reference
+  emulator (`x128`, xmega65) before its gate.  Evidence: the c128's
+  status probe tested `UNLSN`'s flags; C128Emu's trap gave N clear, the
+  ROM gives N set: every save `;?fail` on `x128` through C2–C4.
 
 ### Tier C — project-specific
 
