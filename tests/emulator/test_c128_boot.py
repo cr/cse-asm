@@ -32,6 +32,7 @@ from emu_base import decode_screen_codes
 PROGRAM = b'10 PRINT 6*7\r20 PRINT "HI"\r30 END\rRUN\r'
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEXT_TOP, ENTRY = 0x1210, 0x1C0D        # as capture_c128_premise.py sets them
+SWAPPER = 0xFF5F
 PROMPT = bytes([0x31, 0x03, 0x30, 0x30, 0x3A])          # "1c00:"
 
 pytestmark = pytest.mark.skipif(x128.missing() is not None,
@@ -104,6 +105,62 @@ def x128_cse_screen(prg):
         vc.resume()
         time.sleep(0.3)
         return text(vc.screen40())
+
+
+def emu_cse_screen_80(prg, map_path):
+    """The release PRG RUN on C128Emu after SWAPPER: the VDC's rows."""
+    emu = booted()
+    pc = emu.cpu.pc
+    emu.jsr(SWAPPER)
+    emu.cpu.pc = pc                                      # back to READY.'s key wait
+    emu.place_prg(prg, map_path)
+    emu.write_word(TEXT_TOP, ENTRY)
+    emu.inject_keys(b"RUN\r")
+    emu.tear_check = True
+    for _ in range(200):
+        emu.run_steps(20_000)
+        if bytes(emu.screen_row(24))[:5] == PROMPT:
+            break
+    emu.run_steps(100_000)
+    return [text80(bytes(emu.screen_row(r))) for r in range(25)]
+
+
+def text80(row):
+    return decode_screen_codes(bytes(c & 0x7F for c in row)).rstrip()
+
+
+def x128_cse_screen_80(prg):
+    """x128 -80col (the 40/80 key down): the PRG RUN, the VDC's rows."""
+    data = prg.read_bytes()
+    with x128.X128(columns=80) as vc:
+        vc.resume()
+        time.sleep(2)                                    # READY. on the VDC
+        vc.write(data[0] | data[1] << 8, data[2:], bank="ram00")
+        vc.write(TEXT_TOP, bytes([ENTRY & 0xFF, ENTRY >> 8]), bank="ram00")
+        vc.feed(b"RUN\r")
+        end = time.time() + 30
+        while time.time() < end:
+            vc.resume()
+            time.sleep(0.25)
+            screen = vc.read(0x0000, 2000, bank="vdc")
+            if screen[24 * 80:24 * 80 + 5] == PROMPT:
+                break
+        vc.resume()
+        time.sleep(0.3)
+        screen = vc.read(0x0000, 2000, bank="vdc")
+        d030 = vc.read(0xD030, 1, bank="io")[0]
+    return [text80(screen[r * 80:r * 80 + 80]) for r in range(25)], d030
+
+
+def test_the_c128_prg_starts_in_80_columns_on_x128_as_on_c128emu():
+    """C6: the KERNAL's display kept — the splash and the prompt on the
+    VDC's rows, through the VDC body's ready-bit waits on x128's busy
+    VDC; 2 MHz."""
+    prg, map_path = c128_prg()
+    (want, d030), got = x128_cse_screen_80(prg), emu_cse_screen_80(prg, map_path)
+    assert want[24] == "1c00:"
+    assert got == want
+    assert d030 & 1
 
 
 def test_the_c128_prg_shows_the_same_prompt_on_x128_and_c128emu():

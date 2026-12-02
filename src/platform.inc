@@ -73,6 +73,7 @@ PLATFORM_XCODE          = 1     ; the KERNAL-free hot code in a segment of its o
 PLATFORM_FAR            = 1     ; USER pointers carry a configuration (C3b)
 PLATFORM_FLAT           = 1     ; flat addresses B.AAAA: the REPL's two spaces (two banks, C3c)
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by the CPU (C4)
+PLATFORM_ESC_MODES      = 1     ; ESC X / 4 / 8: the display switched at the prompt (C6)
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
@@ -440,12 +441,15 @@ BUF_FLOOR       = $0400             ; the source's lowest page, bank 1
 BANK_USER       = 0                 ; SETBNK's banks: the program's
 BANK_CSE        = 1                 ;   and CSE's (a filename is in RAM 1)
 
-; ── Screen (40 columns, C2) ──────────────────────────────────────────
+; ── Screen (40 columns C2, 80 columns C6) ────────────────────────────
 SCREEN          = $0400             ; the VIC's, bank 0
 COLOR_RAM       = $D800
-SCREEN_WIDTH_MAX = 40               ; the widest mode until C6 (line_buf)
-MEM_ROW_MAX     = 8
-LINE_MAX        = 39
+SCREEN_WIDTH_MAX = 80               ; the widest mode, the VDC's (line_buf)
+MEM_ROW_MAX     = 16                ; an `m` row: 16 bytes in 80 columns (8 in 40)
+LINE_MAX        = 79                ; a source line: 80 columns' last column (the m65's)
+VDC_REG         = $D600             ; write: the register; read: the status (bit 7 ready)
+VDC_DATA        = $D601             ; the selected register
+VDC_SAVE_HI     = $10               ; the editor's screen save, the VDC's $1000-$17FF
 
 .endif ; PLATFORM_C128
 

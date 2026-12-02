@@ -80,8 +80,8 @@ io_colour:      .res 1          ; the colour each written cell gets
 lens_ptr:       .res 4          ; a far pointer (FAR_SIZE)
 .endif
 
-; ── main.s: the ESC mode switch (m65; main.md § Layer 4) ──
-.ifdef PLATFORM_ESC_MODES
+; ── main.s: the ESC mode switch (m65; main.md § Layer 4; c128 at the end) ──
+.ifdef PLATFORM_BASE_PAGE
         .exportzp esc_armed
 esc_armed:      .res 1          ; the REPL's last key was ESC: a 4, 5 or 8
                                 ;   next switches the mode (D-P2-9)
@@ -399,4 +399,15 @@ ed_undo:        .res 1
 .segment "BSS"
 ed_undo:        .res 1
 .segment "ZEROPAGE"
+.endif
+
+; ── main.s: the ESC mode switch (c128; main.md § Layer 4) ──────────── $89
+; The page's last cell, so no c128 cell moves for it (C6); the m65's is
+; its base page's, above.
+.ifdef PLATFORM_ESC_MODES
+  .ifndef PLATFORM_BASE_PAGE
+        .exportzp esc_armed
+esc_armed:      .res 1          ; the REPL's last key was ESC: an X, 4 or 8
+                                ;   next switches the display
+  .endif
 .endif

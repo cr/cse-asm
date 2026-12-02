@@ -15,7 +15,7 @@ import re
 
 BLOCK = 256
 BUDGET = 84                     # blocks (C4: the REPL screen save under bank 1's I/O)
-FLOOR = 0x8600                  # the floor this budget leaves
+FLOOR = 0x8400                  # the floor this budget leaves (C6: the buffers at 80 columns)
 LINE = 0x8000
 
 

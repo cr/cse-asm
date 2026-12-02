@@ -18,6 +18,10 @@
         .export set_charset             ; vic_reset's tail
 .endif
         .export cursor_row
+.ifdef PLATFORM_C128
+        .export screen_mode_set, set_speed
+        .import io_geometry, vdc_put
+.endif
 .ifdef PLATFORM_DMA
         .export screen_mode_set, screen_save, screen_restore
         .export screen_stash, screen_unstash
@@ -138,6 +142,20 @@ hl_luma:   .byte 0, 32, 10, 22, 13, 19, 4, 28, 17, 11, 20, 11, 17, 27, 21, 23
 pet_colour:
         .byte $90, $05, $1C, $9F, $9C, $1E, $1F, $9E
         .byte $81, $95, $96, $97, $98, $99, $9A, $9B
+.endif
+.ifdef PLATFORM_C128
+; restore_colors: a VIC colour -> the VDC's register 26, its background
+; in the low nibble (the ROM's own table at $CE5C, read 2026-12-02 —
+; test_c128_vdc_display.py holds this copy to it), the foreground nibble
+; the KERNAL's $F (c128_editor.json: 26 = $F0)
+vdc_colour:
+        .byte $F0, $FF, $F8, $F7, $FB, $F4, $F2, $FD
+        .byte $FA, $FC, $F9, $F6, $F1, $F5, $F3, $FE
+; vic_reset: the VDC's layout as the KERNAL's 80 columns have it
+; (c128_editor.json: the layout registers), last to first
+vdc_lay_r:  .byte 12, 13, 20, 21, 10
+vdc_lay_v:  .byte $00, $00, $08, $00, $20      ; screen $0000, attributes $0800, no cursor
+VDC_LAY = * - vdc_lay_v
 .endif
 .ifdef PLATFORM_DMA
 ; vic_reset: the VIC-IV register set the KERNAL leaves for each text
@@ -301,6 +319,13 @@ THEME_LEN = * - theme_defaults
         sta VIC_BRD
         lda theme_bg
         sta VIC_BG
+.ifdef PLATFORM_C128
+        and #$0F                ; the VDC's background, in either display
+        tax                     ;   (the VDC has no border of its own)
+        lda vdc_colour,x
+        ldx #26
+        jsr vdc_put
+.endif
         lda theme_fg
 .ifdef PLATFORM_KERNAL_TEXT
         tax                     ; the KERNAL's text colour: a colour
@@ -644,6 +669,14 @@ charset:                        ; (set_charset: main.s's m65 one)
         sta VIC_BRD             ;   kept from its shadows by its interrupt
         lda theme_bg
         sta VIC_BG
+        bit MODE_80             ; 80 columns: the VDC's layout back (a
+        bpl charset             ;   program may have moved it), its
+        ldy #VDC_LAY - 1        ;   cursor off: CSE's is the only one
+@vdc:   ldx vdc_lay_r,y
+        lda vdc_lay_v,y
+        jsr vdc_put
+        dey
+        bpl @vdc
 charset:                        ; (set_charset: main.s's c128 one)
         lda #$0E                ; lower/upper case, then the
         KCALL CHROUT            ;   C= + SHIFT switch locked
@@ -681,19 +714,48 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
         jmp cursor_row
 .endproc
 
+.ifdef PLATFORM_C128
+; ── set_speed — $D030 bit 0 for the active display: 2 MHz with the
+; VDC, 1 MHz with the VIC, whose screen 2 MHz garbles (C6).  Clobbers A.
+set_speed:
+        lda CLK_D030
+        and #$FE
+        bit MODE_80
+        bpl :+
+        ora #1
+:       sta CLK_D030
+        rts
+.endif
 .ifdef PLATFORM_ESC_MODES
 ; ═════════════════════════════════════════════════════════
-; screen_mode_set — ESC A through BSOUT (A = '4' 40 x 25, '5' 80 x 50,
-; '8' 80 x 25: the KERNAL switches), then the geometry, the VIC set,
-; and reset_screen for the colours, the clear and the cursor home
-; (screen.md; m65 only).  Clobbers A, X, Y.
+; screen_mode_set — m65: ESC A through BSOUT (A = '4' 40 x 25, '5'
+; 80 x 50, '8' 80 x 25: the KERNAL switches); c128: A = 'X', '4' or
+; '8', SWAPPER when the display changes, then set_speed.  Then the
+; geometry, the VIC set, and reset_screen for the colours, the clear
+; and the cursor home (screen.md).  Clobbers A, X, Y.
 ; ═════════════════════════════════════════════════════════
 screen_mode_set:
+  .ifdef PLATFORM_M65
         pha
         lda #$1B                ; ESC
         KCALL CHROUT
         pla
         KCALL CHROUT
+  .endif
+  .ifdef PLATFORM_C128
+        ; c128: A = 'X' the other display, '4' the VIC's, '8' the VDC's
+        cmp #$58                ; 'X'
+        beq @swap
+        ldx #0
+        cmp #'8'
+        bne :+
+        ldx #$80                ; the display wanted, as $D7 bit 7
+:       txa
+        eor MODE_80
+        bpl @same               ; shown already: a redraw
+@swap:  KCALL SWAPPER
+@same:  jsr set_speed
+  .endif
         jsr io_geometry
         jsr vic_reset
         jmp reset_screen

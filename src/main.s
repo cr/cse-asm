@@ -51,6 +51,9 @@
         .importzp ed_prompt, fk_chain, ed_quote                 ; zp.s
         .importzp warm_guard, stop_cooldown, main_key           ; zp.s: the
         .importzp run_user_pending                              ;   old holes
+  .ifdef PLATFORM_ESC_MODES
+        .importzp esc_armed                                     ; zp.s (c128)
+  .endif
 .else
         .import ed_prompt, fk_chain, ed_quote                   ; zp.s's BSS (zp.md)
         .import warm_guard, stop_cooldown, main_key
@@ -84,12 +87,16 @@
         .import asm_set_cpu, asm_abort  ; asm_src.s (asm_src.md)
         .import cursor_show, cursor_hide
 .ifdef PLATFORM_HELP
-        .import io_cse_keys, screen_mode_set
+        .import io_cse_keys
         .import help_popup              ; help.s (help.md)
+.endif
+.ifdef PLATFORM_ESC_MODES
+        .import screen_mode_set         ; screen.s: ESC 4 / 5 / 8 (c128 X / 4 / 8)
 .endif
         .import scr_lo, scr_hi
 .ifdef PLATFORM_C128
         .import um_rcr, um_p0, c128_swap, fkey_swap     ; debugger.s
+        .import set_speed                               ; screen.s
         .import zp_exchange, log_warn, str_map_warn
 .segment "BSS"
 irq_rcr:        .res 1          ; the stub's read of $D506 (take_break, the
@@ -303,11 +310,8 @@ FK_F2 = * - fk_keys + 1
         jsr fkey_swap           ; the keys' lengths CSE's zeros, BASIC's
                                 ;   kept: a key gives its own code (the
                                 ;   editor expands in its scan)
-        bit MODE_80             ; 40 columns: the VIC's screen
-        bpl @vic
-        KCALL SWAPPER
-@vic:
-.endif
+        jsr set_speed           ; the KERNAL's display kept: 2 MHz with
+.endif                          ;   the VDC (C6)
 
         ; ── 4. Install interrupt hooks BEFORE any bank-out ──
         jsr setup_interrupts
@@ -501,6 +505,8 @@ cse_exit_to_basic:
         lda #$93                ; the screen cleared
         KCALL CHROUT
         jsr fkey_swap           ; BASIC's (or the last program's) keys back
+        lda #D030_CSE           ; 1 MHz, as RUN left it: BASIC does not
+        sta CLK_D030            ;   inherit CSE's 2 MHz
         ldx #ZP_SAVE_LEN - 2
 @rzp128:
         lda COLD_ZP,x           ; $83 down to $01
@@ -635,21 +641,29 @@ main_loop:
         jsr cursor_hide
 @key:
 .ifdef PLATFORM_ESC_MODES
-        lsr esc_armed           ; ESC 4 / 5 / 8: the mode switch; any
-        bcc @no_esc             ; key ends the sequence (1 -> 0).  ESC
-                                ; is armed in the REPL only, so the
-                                ; editor never switches (D-P2-9)
+        lsr esc_armed           ; ESC 4 / 5 / 8 (c128 X / 4 / 8): the
+        bcc @no_esc             ; mode switch; any key ends the sequence
+                                ; (1 -> 0).  ESC is armed in the REPL
+                                ; only, so the editor never switches
+                                ; (D-P2-9)
         lda main_key
+  .ifdef PLATFORM_C128
+        cmp #$58                ; 'X': the other display (the editor's ESC X)
+        beq @mode
+  .endif
         cmp #'4'
         beq @mode
+  .ifdef PLATFORM_80X50
         cmp #'5'
         beq @mode
+  .endif
         cmp #'8'
         bne @no_esc
 @mode:  jsr screen_mode_set
         jmp cse_refresh         ; (SP reset: this frame is dropped)
 @no_esc:
         lda main_key            ; HELP: the help popup, in either state
+  .ifdef PLATFORM_HELP
         cmp #KEY_HELP           ;   (help.md); C = 1 when RUN/STOP closed
         bne @no_help            ;   it — the key still held must not
         jsr help_popup          ;   toggle the editor
@@ -658,6 +672,7 @@ main_loop:
         sta stop_cooldown
         rts
 @no_help:                       ; A = main_key
+  .endif
 .else
         lda main_key            ; (cursor_hide took A)
 .endif
@@ -1575,6 +1590,8 @@ refresh_body:
         sta fk_chain            ; a key chain ends (main.md § Layer 4)
 .ifdef PLATFORM_ESC_MODES
         sta esc_armed           ; an ESC before the RESTORE arms nothing
+.endif
+.ifdef PLATFORM_M65
         jsr expr_reset          ; nor its bank or a `?`'s 32-bit opt-in
         jsr io_cse_keys         ; CSE's SYSFLAGS: an NMI may have found
                                 ;   the program's (_rtu_body, before the hold)

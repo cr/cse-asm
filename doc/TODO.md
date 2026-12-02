@@ -5505,6 +5505,8 @@ for the code:* none beyond Step 2.
 no help stash, the scroll's measured rule, two stages — at the cost
 line: 85 blocks, the floor ~`1.8400`.
 
+**Go: the operator, 2026-12-02 — "Go"** (as written).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

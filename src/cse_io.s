@@ -102,6 +102,7 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export scr_lda__io_scr, scr_lda_ed_tmp, scr_lda_rp_ptr, scr_lda_save_ptr
         .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc, far_sta_asm_out
         .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
+        .export vdc_put, vdc_get
         .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, asm_out, _dasm_ptr
 save_ptr = read_ptr             ; editor.s's name for it
 
@@ -128,17 +129,74 @@ fl_op:  lda ($00),y
 
 .segment "CODE"
 ; The entries' shared tails: A the pointer (a store's byte on the stack).
+; The display by $D7 bit 7: the VIC's cell in bank 0's RAM through the
+; common-RAM routine, or the VDC's at the pointer plus Y through its
+; ports, which CSE's $7E shows (C6).
 cell_sta:
+        bit MODE_80
+        bmi @vdc
         sta fs_op + 1
         lda #CFG_RAM0           ; a VIC cell: bank 0's RAM
         sta fs_cfg + 1
         pla
         jmp far_sta
+@vdc:   jsr vdc_at
+        pla                     ; the byte
+        stx f_xs
+        ldx #31                 ; the data register: the RAM there
+        jsr vdc_put
+vdc_tail:
+        ldx f_xs
+        ora #0                  ; N/Z from A, C kept
+        rts
 cell_lda:
+        bit MODE_80
+        bmi @vdc
         sta fl_op + 1
         lda #CFG_RAM0
         sta fl_cfg + 1
         jmp far_lda
+@vdc:   jsr vdc_at
+        stx f_xs
+        ldx #31
+        jsr vdc_get
+        jmp vdc_tail
+
+; vdc_at — the VDC's update address (registers 18 / 19) := the pointer
+; whose zero-page address is A, plus Y.  X, Y kept; clobbers A.
+vdc_at:
+        stx f_xs
+        tax
+        tya
+        clc
+        adc 0,x
+        pha                     ; the low byte
+        lda 1,x
+        adc #0
+        ldx #18
+        jsr vdc_put
+        pla
+        inx                     ; 19
+        jsr vdc_put
+        ldx f_xs
+        rts
+
+; vdc_put — VDC register X := A; vdc_get — A := VDC register X.  The
+; register selected, then reached after the status's ready bit, as the
+; KERNAL does (x128 shows the VDC busy after a data access).  A, X, Y
+; kept but the read's A; N/V/Z the status's.
+vdc_put:
+        stx VDC_REG
+:       bit VDC_REG
+        bpl :-
+        sta VDC_DATA
+        rts
+vdc_get:
+        stx VDC_REG
+:       bit VDC_REG
+        bpl :-
+        lda VDC_DATA
+        rts
 user_sta:
         sta fs_op + 1
         stx f_xs
@@ -229,10 +287,13 @@ io_geometry:
         sta _io_tmp+1
 .endif
 .ifdef PLATFORM_C128
-        lda #<SCREEN            ; the VIC's screen, bank 0 (C6: the VDC)
-        sta _io_tmp
+        lda #<SCREEN            ; the VIC's screen, bank 0, or the VDC's
+        sta _io_tmp             ;   at its $0000 ($D7 bit 7)
+        .assert <SCREEN = 0, error, "the two screens share the low byte 0"
+        bit MODE_80
+        bmi :+
         lda #>SCREEN
-        sta _io_tmp+1
+:       sta _io_tmp+1
 .endif
         ldx #0
 @row:   lda _io_tmp             ; row x at base + x * width

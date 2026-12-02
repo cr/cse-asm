@@ -112,10 +112,13 @@ class VDC(Device):
     and increments it; a write to register 30 (the word count, 0 =
     256) runs a fill with register 31's last byte (register 24 bit 7
     clear) or a copy from the address in registers 32 / 33 (bit 7 set),
-    to its end at once, both addresses advancing."""
+    to its end at once, both addresses advancing.  A register's unused
+    bits read as 1 where x128 shows them so (c128_editor.json, the
+    layout registers: 10 bit 7, 28 bits 0-3)."""
 
     REGISTERS = 37
     VERSION = 2
+    UNUSED = {10: 0x80, 28: 0x0F}
 
     def __init__(self):
         self.ram = bytearray(0x4000)
@@ -140,7 +143,7 @@ class VDC(Device):
             v = self.ram[a]
             self.update = a + 1
             return v
-        return self.regs[r] if r < self.REGISTERS else 0xFF
+        return self.regs[r] | self.UNUSED.get(r, 0) if r < self.REGISTERS else 0xFF
 
     def write(self, off, v):
         if off & 1 == 0:

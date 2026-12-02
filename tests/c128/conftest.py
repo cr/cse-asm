@@ -113,3 +113,20 @@ def at_prompt(c128_debug_prg):
         idle(emu)
         _PROMPT["emu"] = emu
     return copy.deepcopy(_PROMPT["emu"])
+
+
+SWAPPER = 0xFF5F
+
+
+@pytest.fixture
+def at_prompt_80(c128_debug_prg):
+    """at_prompt in 80 columns: the KERNAL's SWAPPER run on the booted
+    machine before the install (C128Emu boots in 40 columns: the 40/80
+    key is not modelled), so CSE's cold start finds the VDC active."""
+    if "emu80" not in _PROMPT:
+        emu = booted()
+        emu.jsr(SWAPPER)
+        emu.install_prg(*c128_debug_prg)
+        idle(emu)
+        _PROMPT["emu80"] = emu
+    return copy.deepcopy(_PROMPT["emu80"])

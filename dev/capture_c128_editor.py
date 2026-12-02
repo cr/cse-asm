@@ -18,6 +18,10 @@ x128), ESC V, ESC W, ESC Q, ESC @, a window by ESC T / ESC B and
 SCRORG in it, ESC V inside the window, ESC O after a quote, $0E and
 $0B (the VIC's $D018, its shadow $0A2C — the frame interrupt copies
 it, and interrupts are off —, the lock $F7), SWAPPER and SCRORG after it, the 80-column clear, ESC V and ESC Q,
+in 80 columns $0E or $8E then $93 (the editor's attribute $F1 and the
+attributes the clear writes: C6) and the VDC's registers 10, 12, 13,
+20, 21, 24, 26, 28 (the cursor mode, the screen and attribute
+addresses, the copy bit, the colours, the character set: C6),
 GETIN with two keys queued, PFKEY emptying F1 and F1's code taken by
 GETIN with the definition emptied and as booted.
 
@@ -78,6 +82,20 @@ def esc(letter):
     return prints(f"e{letter}", bytes([ESC, ord(letter)]))
 
 
+VDC_REGS = (10, 12, 13, 20, 21, 24, 26, 28)
+
+
+def vdc_regs():
+    """Each of VDC_REGS into OUT + k, read as the KERNAL reads one:
+    the register selected, the status's ready bit waited for."""
+    lines = []
+    for k, r in enumerate(VDC_REGS):
+        w = f"vw{k}"
+        lines += [("LDX", "#", r), ("STX", 0xD600), w, ("BIT", 0xD600), ("BPL", w),
+                  ("LDA", 0xD601), ("STA", OUT + k)]
+    return lines
+
+
 CASES = [
     ed_case("$93 after a colour code", prints("c", b"\x1c\x93"),
             extra=[("io", 0xD800, 4), ("ram00", 0xF1, 1)], nibble=[4]),
@@ -100,6 +118,14 @@ CASES = [
             vdc=True, extra=[("ram00", OUT, 3), ("vdc", 0x0800, 8)]),
     ed_case("80 columns: ESC V", esc("V"), vdc=True),
     ed_case("80 columns: ESC Q at row 1, column 2", plot(1, 2) + esc("Q"), vdc=True),
+    ed_case("80 columns: $0E then $93, the attributes", prints("a", b"\x0e\x93"),
+            vdc=True, extra=[("vdc", 0x0800, 8), ("vdc", 0x0800 + 80 * 24, 8),
+                             ("ram00", 0xF1, 1)]),
+    ed_case("80 columns: $8E then $93, the attributes", prints("u", b"\x0e\x8e\x93"),
+            vdc=True, extra=[("vdc", 0x0800, 8), ("vdc", 0x0800 + 80 * 24, 8),
+                             ("ram00", 0xF1, 1)]),
+    ed_case("80 columns: the VDC's layout registers", vdc_regs(), vdc=True,
+            extra=[("ram00", OUT, len(VDC_REGS))]),
     ed_case("GETIN with two keys queued", [("JSR", GETIN)] + store_regs(),
             keys=b"XY", extra=[("ram00", OUT, 1), ("ram00", 0xD0, 1)]),
     ed_case("F1's code, its definition as booted", [("JSR", GETIN)] + store_regs(),
