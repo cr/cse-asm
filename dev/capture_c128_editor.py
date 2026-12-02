@@ -103,7 +103,8 @@ CASES = [
     ed_case("GETIN with two keys queued", [("JSR", GETIN)] + store_regs(),
             keys=b"XY", extra=[("ram00", OUT, 1), ("ram00", 0xD0, 1)]),
     ed_case("F1's code, its definition as booted", [("JSR", GETIN)] + store_regs(),
-            keys=b"\x85", extra=[("ram00", OUT, 1), ("ram00", 0xD0, 1)]),
+            keys=b"\x85", extra=[("ram00", OUT, 1), ("ram00", 0xD0, 1),
+                                  ("ram00", 0x1000, 32)]),   # the lengths, then the strings
     ed_case("PFKEY empties F1; F1's code", [
         ("LDA", "#", 0x80), ("STA", PTR), ("LDA", "#", 0x14), ("STA", PTR + 1),
         ("LDA", "#", PTR), ("LDX", "#", 1), ("LDY", "#", 0), ("JSR", PFKEY),
