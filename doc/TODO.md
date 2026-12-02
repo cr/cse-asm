@@ -4906,6 +4906,56 @@ the alternative.
 
 **Go: the operator, 2026-12-02 — as written.**
 
+### C3c — the record (2026-12-02)
+
+**Landed** on `c128` (8f7c067 opened; 423f03b the size budget; 6a44eae
+the code).  The c128 writes and reads a bank address as the m65 writes
+a flat one — `m 1.2000`, `d 0.e000`, `h 1.0400 1.7fff 41`, `@ 1.2000`,
+`1.2000:m`, the prompt `1.2000:` — with the m65's code under
+`PLATFORM_FLAT`; C3b's `1.$2000`, `bank_prefix`, `arg_space`,
+`cur_cfg` / `rp_cfg` are gone.  `+` / `-` carry between the two banks;
+a bare `j` or a cold `t` / `o` at a bank address is `;?range` with the
+address kept, `j $2000` from there runs (C128Emu, `ConfigTear` on).
+
+**Measured against the cost line.**  c64 and m65: 0 B, byte-identical
+at every step (cmp against a clean baseline worktree).  c128: **+432 B**
+(the line +200–300), 20 711 → 21 143 B, **83 blocks** (the line said
+82; the budget in its own commit), the floor `1.8700` → `1.8600`; BSS
++14 B; zero page unchanged.  repl.s CODE +341, its KCODE +54 (the cold
+transfers' `hft_count`, the records, `T`'s direction), main.s +37
+(`prompt_col` by shape).  Test time: tests/c128 149 in 25.7 s (+3
+tests); the main suite 1 617 in 59.0 s; Tier X 45 in 25.9 s.
+
+**Gate.**  Byte identity; the three suites green on both ROM
+snapshots; the audits clean (the trait check: the flat space's extent
+in `PLATFORM_M65` / `PLATFORM_C128` bodies, no `.else`).
+
+**Against Steps 1–3 — what the implementation changed** (in the docs
+since):
+1. **The estimate was 130 B short**: `exec_line`'s prefix by shape is
+   the m65's full reader, `prompt_col` finds the prompt by shape (main.s
+   +37), and the `+` / `-` bodies, the cold code's records and
+   `hft_count` were under-counted.  83 blocks, not 82.
+2. **A wrapping `m` row stops the dump** (c64 and m65 alike), so the
+   carry shows as `1.fff8` → `0.0000:` on the prompt, `-` `1.fff0:`,
+   `+` `0.0000:` — the TDD analysis' `0.0008:` was wrong; testing.md
+   corrected.
+3. **The c128's shared flat code lands in `CODE`**, not `KCODE`:
+   `KHIGH` (`1.C000–1.CFFF`) had 12 B too little for it; on m65 the
+   block stays `KCODE` (a `.segment` under `PLATFORM_C128`).
+4. **Fewer c128 bodies than Step 2 listed**: a c128 `try_addr_or_err`
+   (`addr_arg` + the end-of-line check, 10 B) lets `@`, `j` and `b`
+   take the m65's branch unchanged; `bank_bit` serves `far_cur`, the
+   guard and `dest_ok`.
+5. **Process:** a `make clean` before the baseline build wiped
+   `build/m65_state`; the main suite ran 1 254 passed / 323 skipped
+   until `-rs` was read — both snapshots recaptured (the 920413 ROM
+   outside the repo), the memory note written: clean builds in a
+   scratch worktree only.
+
+**Deferred.**  As C3b's: Tier M by hand (a zero-length function key's
+code, C2); `s` from user memory (C5).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

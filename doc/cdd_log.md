@@ -34,6 +34,66 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C3c — the m65's address forms (2026-12-02)
+
+*A correction to C3b, the operator's: `0.2000` is the m65's form; the
+c128 takes the m65's flat-address code instead of a bank prefix of its
+own.  Record:
+[TODO § C128 — the port › C3c — the record](TODO.md#c3c--the-record-2026-12-02).*
+
+### What worked
+
+- **Measuring the alternative before the Go.**  expr.s assembled for
+  the c128 with and without the 32-bit trait (1 102 → 1 436 B) put a
+  number on "reuse the evaluator too"; the operator chose with it.
+- **Byte identity against a baseline worktree** (a clean build of
+  HEAD in the scratchpad, `cmp` on the three PRGs) after every
+  re-guarding step: moving fifty `PLATFORM_WIDE` guards to
+  `PLATFORM_FLAT` in place left the m65 untouched, and it was proved,
+  not argued.
+- **The linker as the packing audit**: the first c128 link overflowed
+  `KHIGH` by 1 266 B — the shared block's `.segment "KCODE"` had
+  carried the c128's resident code with it — then by 12 B, which
+  decided `CODE` for the c128's flat code.
+
+### What didn't
+
+- **C3b's Step 1 invented a form the m65 already had.**  "The c128 is
+  the m65's shape" (platform_layer § Traits) was written down and not
+  applied: the bank prefix was designed from the C64's 16-bit evaluator
+  outward, and `1.$2000` followed from that.  The operator caught it a
+  milestone late.
+- **The size line was 130 B short**: the m65's readers by shape
+  (`exec_line`, `prompt_col`) and the cold code's share were
+  under-counted; 83 blocks, not 82.
+- **`make clean` in the main checkout** wiped the M65Emu snapshots; the
+  main suite reported 1 254 passed and 323 skipped — read as green until
+  `-rs` was consulted.  The 920413 ROM is not in the repo.
+- **One expected fact was wrong** (`m` at a wrapping row: the dump
+  stops, the prompt is `0.0000:`): a TDD line written from the doc's
+  "carries into the next bank", not from a run.
+
+### Suggested amendments
+
+- *(Tier C)* A C-milestone's Step 1 begins with the m65's behaviour for
+  the same user-visible thing: grep the m65's code and repl.md § Banks
+  before designing a c128 body; a c128 body exists only where the
+  machine differs.
+- *(Tier B)* testing.md / build_system.md: a clean build for byte
+  identity or a size budget is made in a scratch worktree, never with
+  `make clean` in the working checkout (the snapshots); and a suite
+  with skips is read with `-rs` before it is called green.
+
+### Closing summary
+
+Four commits (8f7c067, 423f03b, 6a44eae, the record); c64 and m65
+byte-identical; c128 +432 B (83 blocks, floor `1.8600`); the three
+suites green on both ROMs.  The lesson is C1's again, from the other
+side: the c128 is the m65's shape, so the m65's code comes first and
+the c128 writes only what its machine makes different.
+
+---
+
 ## C128 C3b — the program's memory (2026-12-02)
 
 *The port's fifth step: far memory, the monitor's two spaces, the c128

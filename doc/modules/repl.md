@@ -1473,8 +1473,9 @@ is the C64's:
   shape) — `;?expr`.  Every other argument is a 16-bit expression and a
   CPU address (`m $2000`, `m 2000` is decimal 2000, `m buf+$10`); a
   command without an argument keeps the current address's space.
-  `addr_arg` reads the literal before the evaluator, for `m`, `d`, the
-  transfers and `@`.
+  `addr_arg` reads the literal before the evaluator (`m`, `d`, the
+  transfers); `try_addr_or_err` — on c128 `addr_arg` with the
+  end-of-line check — serves `@`, `j` and `b` as on m65.
 - A bank address is never a start nor a breakpoint — a program runs in
   its configuration: `j 1.2000`, `b 1.2000`, a bare `j` or a cold `t` /
   `o` at a bank-address current address are `;?range` (the current
