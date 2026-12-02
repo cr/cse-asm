@@ -34,6 +34,49 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C3a — the program's machine (2026-12-02)
+
+*The port's fourth step: the c128's bank state and the transitions —
+a program broken into and resumed exactly.  Record:
+[TODO § C128 — the port › C3a — the record](TODO.md#c3a--the-record-2026-12-02).*
+
+### What worked
+
+- **Recording before designing.**  Probing the page-0 pointer under
+  the common RAM CSE runs with showed the base page the plan assumed
+  could not exist; the operator re-ruled on the facts before a line of
+  it was written, and the C64's swap, already working, carried C3a.
+- **Swaps instead of saves.**  `$D030` and the keys' lengths swap
+  with one routine at the break, the resume, the cold start and `Q` —
+  the same code in all four places.
+- **The NMI sweeps** found a real interaction at their first run (an
+  aborted resume plus the monitor's bank-1 read) and placed it in the
+  milestone that owns it.
+
+### What didn't
+
+- **Step 1 missed `brk_stub`.**  A program's top-level `RTS` returns
+  in the program's configuration; the docs listed every other piece of
+  common RAM but not the address the sentinel points at.  Where a
+  transition ends in the program's configuration, every address it
+  can reach there must be named.
+- **The cost line had no test time for the sweeps** (+15 s of the
+  c128 path's 60).
+
+### Suggested amendments
+
+- **C20. A cost line's test time counts every sweep it plans.**
+  Home: README § The CDD Method, Step 1 (the cost line).  Motivating
+  evidence: C3a's +2 s estimate against +16 s.  **Tier C.**
+
+### Closing summary
+
+C3a gave the c128 build running programs: the premise at a fresh
+start, a break with CSE's machine in place, an exact resume, the C64's
+resumable-`rti` design through common RAM.  C3b brings far memory —
+the monitor and the debugger reading and writing bank 0 —, the bank
+prefix of ruling 2 and `i`'s two banks.
+
 ## C128 C2 — the c128 build boots (2026-12-01)
 
 *The port's third milestone: the RAM installation in bank 1, the

@@ -4610,6 +4610,58 @@ interrupts are the recorded ones).  *Test-only surface:* none.
 **For the operator's Go.**  Step 2's items 1–5, item 3's limit above
 all.
 
+### C3a — the record (2026-12-02)
+
+**Landed** on `c128` (dfccec6 opened; 54f0375 and e0eca9f the facts —
+the page-0 pointer under common RAM, the function keys' buffer;
+9e91e3d the size budget; 9d4f07f the bank state and the transitions).
+A program started by `j` runs at the premise (`$0E`, page 0, `$04`,
+`$FC`, SP `$F6` with `brk_stub` above); a BRK or an NMI with RUN/STOP
+held breaks into CSE, which runs with its own machine; `c` resumes the
+program's exactly — its `$FF00`, page-0 pointer, RAM configuration,
+`$D030`, function keys and registers (C128Emu, `ConfigTear` on); its
+top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its function keys
+back (C2's deferral closed).
+
+**Measured against the cost line.**  c64 and m65: 0 B, byte-identical
+at every step.  c128: +202 B (the line ~+150 B), 19 919 → 20 121 B —
+a 79th block, the floor `1.8900` → `1.8800` (the budget raised in its
+own commit); common RAM 97 of 158 B (the line 102: the stubs share one
+tail).  Test time: the c128 path 138 in 22.4 s (+16 s: the two NMI
+sweeps 15 s of it; the line +2 s — the sweeps were not in its
+estimate); the main suite 1 617 in 57.7 s warm; Tier X 45 in 25.4 s.
+
+**Gate.**  Byte identity; the suite, the c128 path and Tier X green;
+the audits clean; an NMI at every instruction of the resume and of the
+break's entry ignored or resumed exactly.
+
+**Against Steps 1–3 — what the implementation changed** (in the docs
+since):
+1. **The stubs share one tail**: `c_brk_stub` `clc`, `c_nmi_stub`
+   `sec`, then the 13-byte capture and `jmp c_entry`, which branches on
+   C — 19 B for both, not 2 × 13.
+2. **`c_resume` and `brk_stub` are debugger.s's**, in its `COMMON`
+   segment: the layer check refused debugger.s importing main.s; and
+   `brk_stub` must be in common RAM — a program's top-level `RTS`
+   returns in its own configuration (Step 1 had missed it).
+3. **`PLATFORM_BANK_STATE` stays the m65's**: every site under it is
+   the MEGA65's machinery (`MAP`, the resident stub, the hyppo trap);
+   the c128's bank state is `PLATFORM_C128` bodies inside the c64's
+   transitions (the trait table says so).
+4. **The swap's loops** count X from `$83`: `ZP_LOOP` (platform.inc)
+   ends them with `cpx #$FF` · `bne` where the range passes `$80`, with
+   `bpl` on c64 (its bytes unchanged).
+5. **The `;!map` session end** reuses `dbg_init` for the premise's
+   seeds (the m65's `seed_bank_state` has no c128 sibling).
+
+**Found and deferred to C3b.**  The monitor still reads user memory in
+CSE's bank 1: `c`'s BRK skip (`brk_skip_user`) reads the opcode
+through `FAR_LDA`, so after an aborted resume (a kernel-mode NMI
+before the transition) a second `c` skipped two bytes too many on
+C128Emu.  Until C3b's far reads the transition tests put the program
+into bank 1 as well.  Tier M, by hand: a zero-length function key's
+code (C2's deferral, still open).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
