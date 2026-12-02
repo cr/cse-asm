@@ -14,7 +14,7 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 84                     # blocks (C4: the REPL screen save under bank 1's I/O)
+BUDGET = 85                     # blocks (C6: 80 columns, the VDC's)
 FLOOR = 0x8400                  # the floor this budget leaves (C6: the buffers at 80 columns)
 LINE = 0x8000
 
