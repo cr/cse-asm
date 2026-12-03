@@ -144,6 +144,10 @@ a command's write, `far_bp_ok` for a breakpoint's (`b`, a step's BRK):
 page `0.1F00–0.1FFF`, the DOS buffers `1.0000–1.1FFF` and banks 2–3
 (`2.0000–3.FFFF`); for a breakpoint also megabyte `$FF` (the I/O and
 the colour RAM, where a `$00` never reads back as a BRK); else C=0.
+The address judged is the one the CPU writes, the pointer's 28 bits:
+the 45GS02 ignores the top four, so a run the REPL carried past
+`0fff.ffff` (`1000.0000`) is judged as `0.0000` (`and #$0F` on byte
+3; a breakpoint's pointer holds 28 bits already).
 The m65 write guard's one definition
 ([memory_design.md § The write guard](../memory_design.md#the-write-guard-m65));
 `far_write_ok`'s callers are the REPL's `cur_write_ok` and

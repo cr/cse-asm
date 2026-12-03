@@ -228,7 +228,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 ### Memory
 
 **BSS (91 bytes; 178 on m65):** on m65 the rows below marked m65
-(29 bytes) and the wider `line_buf`,
+(31 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
 | Variable | Size | Purpose |
@@ -1335,7 +1335,7 @@ flat address in lower case with the fewest digits before the dot.
 | `m` (dump, edit), `.` (poke) | the bytes the program would read and write there; at `$00` / `$01` the program's port ([§ User-ZP view](#user-zp-view)), at the other cells the bank state swaps the program's copy (*The swapped cells*, below) | the physical bytes; `0.0000` / `0.0001` are the RAM beneath the port, the swapped cells CSE's while it has the machine |
 | `.` (assemble) | at the address (over a swapped cell, the live cell: the resume writes the program's copy over it) | the bytes go to the flat address; the instruction's own address — a branch's base, `*` — is the low word, the address the code has when its bank is started ([§ Far starts](#far-starts)) |
 | `d` | through the bank state (a swapped cell live, CSE's: `d` reads code, the swapped cells are data) | the physical bytes; a branch target is shown in the low word |
-| `+`, `-`, and a row's advance | wraps from `$FFFF` to `$0000`; the translation is made again at every 4 K page edge | carries into the next bank (`4.ffff` → `5.0000`); the flat space wraps at 28 bits (`0fff.ffff` → `0.0000`, and back) |
+| `+`, `-`, and a row's advance | wraps from `$FFFF` to `$0000`; the translation is made again at every 4 K page edge | carries into the next bank (`4.ffff` → `5.0000`) and borrows from it, the bank word as 16 bits (`rp_carry`, `rp_borrow`): no wrap of CSE's own — the 45GS02 ignores a pointer's top four bits, so `0fff.ffff` + 1, `1000.0000`, is `0.0000`, and the prompt, the bank's 12 bits, shows it so (`0.0000:`; `0.0000` − 1 shows `fff.ffff:`) |
 | `j`, `g`, `t`, `o` | start or continue the program at the address, in its map | a far start ([§ Far starts](#far-starts)) |
 | `b` | a breakpoint at the byte the address resolves to now | a breakpoint at that byte ([breakpoints.md](breakpoints.md)) |
 

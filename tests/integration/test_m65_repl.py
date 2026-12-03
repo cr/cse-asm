@@ -844,12 +844,27 @@ def test_flat_zero_is_ram_the_cpu_view_is_the_programs_port(s):
     assert row.split()[1] == "ff"                       # the run premise's port
 
 
-def test_flat_walks_wrap_at_28_bits(s):
+def test_flat_walks_show_the_cpus_28_bit_alias(s):
+    """The bank word carries and borrows as 16 bits; the 45GS02 ignores a
+    pointer's top four bits, so 1000.0000 is 0.0000 — and the prompt,
+    the bank's 12 bits, shows it so (repl.md § Banks)."""
     s.type("@ 0.0010")
     s.type("- $20")
     assert prompt(s) == "fff.fff0:"
     s.line("0fff.fff8:m")
     assert prompt(s) == "0.0008:"
+
+
+def test_a_run_carried_past_28_bits_into_cses_page_is_range(s):
+    """memory_design.md § The write guard: it judges the address the CPU
+    writes (bits 24-27 of the 28), so a run carried past 0fff.ffff
+    into CSE's page (0.1f00, through the alias) is refused whole."""
+    before = fpeek(s, 0, 0x1F00, 16)
+    fpoke(s, 0xFFF, 0xFFF0, [0x99] * 16)
+    s.type("f 0fff.fff0 $2000 00")
+    s.find(r"^;\?range$")
+    assert fpeek(s, 0, 0x1F00, 16) == before
+    assert fpeek(s, 0xFFF, 0xFFF0, 16) == [0x99] * 16
 
 
 # ── h / f / T on m65: both spaces (TODO § Phase E) ──────────────────

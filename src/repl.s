@@ -587,31 +587,44 @@ G_ROWS = 4                      ; the MMU's last
 .ifdef PLATFORM_C128
 .segment "CODE"                         ; c128: KHIGH is full; CODE, packed
 .endif
-; The bodies of SPACE_CPU and RP_CARRY (A clobbered); both keep C.
+; The bodies of SPACE_CPU and RP_CARRY, and rp_borrow: rp_addr's low
+; word wrapped downwards — a flat address borrows from its bank.  A
+; clobbered; all keep C.  m65: the bank word carries and borrows as 16
+; bits, with no wrap of CSE's own — the 45GS02 ignores a pointer's top
+; four bits, so 0fff.ffff + 1, 1000.0000, is 0.0000 (and the prompt,
+; the bank's 12 bits, shows it so).  c128: the two banks, one flip —
+; 1.ffff + 1 is 0.0000, 0.0000 - 1 is 1.ffff.
 space_cpu:
         lda #0
         sta cur_flat
         sta rp_flat
         rts
-rp_carry:
 .ifdef PLATFORM_M65
+rp_carry:
         bit rp_flat
         bpl @r
         inc rp_bank
         bne @r
-        lda rp_bank+1           ; the flat space wraps at 28 bits:
-        clc                     ; 0fff.ffff + 1 is 0.0000
-        adc #1
-        and #$0F
-        sta rp_bank+1
+        inc rp_bank+1
+@r:     rts
+rp_borrow:
+        bit rp_flat
+        bpl @r
+        lda rp_bank
+        bne :+
+        dec rp_bank+1
+:       dec rp_bank
+@r:     rts
 .endif
 .ifdef PLATFORM_C128
-        lda rp_flat             ; the two banks: 1.ffff + 1 is 0.0000
+rp_borrow:
+rp_carry:
+        lda rp_flat
         bpl @r
         eor #1
         sta rp_flat
-.endif
 @r:     rts
+.endif
 .endif
 
 .ifdef PLATFORM_WIDE
@@ -3689,7 +3702,7 @@ rec_st:
         rts
 
 ; rp_inc / rp_dec — rp_addr one up / down: a CPU address wraps at
-; $FFFF, a flat one carries into its bank (m65).
+; $FFFF, a flat one carries into its bank (rp_carry, rp_borrow).
 rp_inc:
         inc rp_addr
         bne @r
@@ -3705,21 +3718,7 @@ rp_dec:
 .ifdef PLATFORM_FLAT
         lda rp_addr+1
         bne @hi
-.endif
-.ifdef PLATFORM_M65
-        bit rp_flat
-        bpl @hi
-        lda rp_bank
-        bne @bk
-        lda rp_bank+1           ; the flat space wraps at 28 bits
-        sec
-        sbc #1
-        and #$0F
-        sta rp_bank+1
-@bk:    dec rp_bank
-.endif
-.ifdef PLATFORM_C128
-        RP_CARRY                ; 0.0000 - 1 is 1.ffff: the carry's flip
+        jsr rp_borrow           ; a flat address borrows from its bank
 .endif
 @hi:    dec rp_addr+1
 @lo:    dec rp_addr
@@ -5716,7 +5715,38 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta expr_val
         lda block_size+1
         sta expr_val+1
-@pm_go: lda rp_opc
+@pm_go:
+.ifdef PLATFORM_FLAT
+        jsr load_curaddr        ; rp_addr, its space
+        lda rp_opc
+        cmp #'-'
+        beq @minus
+        lda rp_addr
+        clc
+        adc expr_val
+        sta rp_addr
+        lda rp_addr+1
+        adc expr_val+1
+        sta rp_addr+1
+        bcc @pm_st
+        jsr rp_carry            ; a flat address carries into its bank
+        bcs @pm_st              ; (C=1 kept: always)
+@minus: lda rp_addr
+        sec
+        sbc expr_val
+        sta rp_addr
+        lda rp_addr+1
+        sbc expr_val+1
+        sta rp_addr+1
+        bcs @pm_st
+        jsr rp_borrow           ; a flat address borrows from its bank
+@pm_st: jsr store_curaddr
+        jmp nl_clear
+@pm_none:
+        beq @pm_blk             ; empty: block_size
+        rts                     ; an error: nothing
+.else
+        lda rp_opc
         cmp #'-'
         beq @minus
         lda cur_addr
@@ -5726,18 +5756,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         adc expr_val+1
         sta cur_addr+1
-.ifdef PLATFORM_M65
-        bcc @plus_done          ; a flat address carries into its bank
-        bit cur_flat
-        bpl @plus_done
-        inc cur_bank
-        bne @plus_done
-        inc cur_bank+1
-@plus_done:
-.endif
-.ifdef PLATFORM_C128
-        bcs @pm_flip            ; carried: the other bank (1.ffff + 1 is 0.0000)
-.endif
         jmp nl_clear
 @pm_none:
         beq @pm_blk             ; empty: block_size
@@ -5750,31 +5768,8 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         sbc expr_val+1
         sta cur_addr+1
-.ifdef PLATFORM_FLAT
-        bcs @minus_done         ; a flat address borrows from its bank
-.ifdef PLATFORM_C128
-@pm_flip:                       ; the two banks: 0.0000 - 1 is 1.ffff
-.endif
-        bit cur_flat
-        bpl @minus_done
-  .ifdef PLATFORM_M65
-        lda cur_bank
-        bne :+
-        lda cur_bank+1          ; 28 bits: 0.0000 - 1 is 0fff.ffff
-        sec
-        sbc #1
-        and #$0F
-        sta cur_bank+1
-:       dec cur_bank
-  .endif
-  .ifdef PLATFORM_C128
-        lda cur_flat            ; and +'s carry: one flip of the bank
-        eor #1                  ;   (in the flag)
-        sta cur_flat
-  .endif
-@minus_done:
-.endif
         jmp nl_clear
+.endif
 
 @h_j:   ; j — jump/execute
         ; Same pattern as @h_at: parse+EOI-check, then apply.  Bare

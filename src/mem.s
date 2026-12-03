@@ -313,6 +313,10 @@ fu_go:  sta fu_w
 ; CSE's page 0.1F00-0.1FFF, the DOS buffers 1.0000-1.1FFF, banks 2-3
 ; (2.0000-3.FFFF); for a breakpoint also megabyte $FF (the I/O, the
 ; colour RAM: a $00 there never reads back as a BRK).  C=0 elsewhere.
+; The address judged is the one the CPU writes: its 28 bits — the
+; 45GS02 ignores a pointer's top four, so a run the REPL carried past
+; 0fff.ffff (1000.0000) is judged as 0.0000.  (A breakpoint's pointer
+; holds 28 bits already: `b`'s argument, far_user's translation.)
 ; Clobbers A.  Preserves X, Y.
 ; ═══════════════════════════════════════════════════════════
         .export far_write_ok, far_bp_ok
@@ -325,7 +329,8 @@ far_bp_ok:                      ; a breakpoint: megabyte $FF too
         bcc far_write_ok
         rts
 far_write_ok:
-        lda 3,x                 ; bits 24-27
+        lda 3,x                 ; bits 24-27 (the top four ignored)
+        and #$0F
         bne @ok                 ; above megabyte 0
         lda 2,x                 ; megabyte 0: the bank
         cmp #4

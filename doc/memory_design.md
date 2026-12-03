@@ -854,7 +854,11 @@ it (banks 6–7 on a 384 K machine, megabytes 1–7 and 9–`$FE`) takes a
 write that lands nowhere: CSE does not pretend to know the machine's
 RAM size.  A CPU address is translated through the program's bank
 state before the test (`m e000 00` under the standard map is
-`3.E000`, refused; `m c000 00` writes `0.C000`).  The answer is
+`3.E000`, refused; `m c000 00` writes `0.C000`).  The test judges
+the address the CPU writes: the REPL's flat walks carry past
+`0fff.ffff` without a wrap of their own, and the 45GS02 ignores a
+pointer's top four bits, so `1000.0000` is `0.0000` — a run carried
+there into CSE's page is refused as one starting there.  The answer is
 `;?range` (`;?N: range` from the assembler, `;!range` for a step),
 nothing written.
 
