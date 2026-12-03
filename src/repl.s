@@ -5248,39 +5248,28 @@ prg_ok_done:
         lda rp_cnt
         ora rp_cnt+1
         bne @end_nonzero
-        lda block_size
-        sta rp_next_hi
+        lda block_size          ; bare: block_size, as a length
+        sta rp_cnt
         lda block_size+1
-        sta rp_next_hi+1
-        jmp @validate
-
+        sta rp_cnt+1
+        bcs @len                ; (C=1 from the mode's lsr: always)
 @end_nonzero:
-        sec
-        lda rp_cnt
-        sbc rp_addr
-        lda rp_cnt+1
-        sbc rp_addr+1
-        bcs @abs_end            ; end >= start → absolute inclusive (one
-                                ;   byte when equal: a one-byte save line)
-        ; end < start — end-as-length fallback; size = end as-is
-        lda rp_cnt
-        sta rp_next_hi
-        lda rp_cnt+1
-        sta rp_next_hi+1
-        jmp @validate
-
-@abs_end:
-        ; size = end - start + 1
-        lda rp_cnt
+        lda rp_cnt              ; end - start, once
         sec
         sbc rp_addr
         sta rp_next_hi
         lda rp_cnt+1
         sbc rp_addr+1
         sta rp_next_hi+1
-        inc rp_next_hi
-        bne @validate
-        inc rp_next_hi+1
+        bcc @len                ; end < start: end is the length
+        inc rp_next_hi          ; end >= start: + 1, the absolute
+        bne @validate           ;   inclusive end (one byte when equal:
+        inc rp_next_hi+1        ;   a one-byte save line)
+        bcs @validate           ; (C=1 from the sbc: always)
+@len:   lda rp_cnt
+        sta rp_next_hi
+        lda rp_cnt+1
+        sta rp_next_hi+1
 
 @validate:
         ; size must be > 0
