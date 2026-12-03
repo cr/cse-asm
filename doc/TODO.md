@@ -5708,6 +5708,8 @@ surface:* none.
 
 **For the operator's Go.**  The split (C7a–C7d), and C7a's items 1–4.
 
+**Go: the operator, 2026-12-03 — "Go"** (the split and C7a as written).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

@@ -250,6 +250,7 @@ release:
 else ifeq ($(PLATFORM),c128)
 release:
 	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
+	@$(MAKE) --no-print-directory _d71
 else
 release:
 	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=release _LABEL="6510  cse.prg"
@@ -409,6 +410,13 @@ _d81:
 	  -write $(_REL)/m65/cse-m65.prg cse
 	@echo "  disk  cse-m65.d81"
 
+.PHONY: _d71
+_d71:
+	@rm -f $(C128_D71)
+	$(C1541) -format "cse $(VERSION),01" d71 $(C128_D71) \
+	  -write $(_REL)/c128/cse-c128.prg cse
+	@echo "  disk  cse.d71 (c128)"
+
 .PHONY: _dist
 _dist:
 	@rm -f $(DIST_D64)
@@ -418,16 +426,17 @@ _dist:
 	@echo "  disk  $$($(C1541) -attach $(DIST_D64) -list 2>/dev/null | grep -c prg) files on cse-c64.d64"
 
 # -----------------------------------------------------------------------
-# bundle — the release bundle in build/bundle/: both platforms' release
-# PRGs, named cse-<platform>[-<cpu>[-exo]].prg (a platform's default
-# CPU without its part), and their disk images cse-c64.d64 and
-# cse-m65.d81 (build_system.md § The release bundle)
+# bundle — the release bundle in build/bundle/: the three platforms'
+# release PRGs, named cse-<platform>[-<cpu>[-exo]].prg (a platform's
+# default CPU without its part), and their disk images cse-c64.d64,
+# cse-c128.d71 and cse-m65.d81 (build_system.md § The release bundle)
 # -----------------------------------------------------------------------
 BUNDLE = $(ROOT)build/bundle
 
 .PHONY: bundle
 bundle:
 	@$(MAKE) --no-print-directory release PLATFORM=c64
+	@$(MAKE) --no-print-directory release PLATFORM=c128
 	@$(MAKE) --no-print-directory release PLATFORM=m65
 	@mkdir -p $(BUNDLE)
 	@rm -f $(BUNDLE)/cse-*
@@ -435,8 +444,10 @@ bundle:
 	cp $(_REL)/6510/cse-exo.prg      $(BUNDLE)/cse-c64-exo.prg
 	cp $(_REL)/6502/cse-6502.prg     $(BUNDLE)/cse-c64-6502.prg
 	cp $(_REL)/6502/cse-6502-exo.prg $(BUNDLE)/cse-c64-6502-exo.prg
+	cp $(_REL)/c128/cse-c128.prg     $(BUNDLE)/cse-c128.prg
 	cp $(_REL)/m65/cse-m65.prg       $(BUNDLE)/cse-m65.prg
 	cp $(DIST_D64) $(DIST_D81) $(BUNDLE)/
+	cp $(C128_D71)                   $(BUNDLE)/cse-c128.d71
 	@echo "  bundle  $$(ls $(BUNDLE) | wc -l | tr -d ' ') files in build/bundle"
 
 # -----------------------------------------------------------------------
@@ -454,11 +465,7 @@ C128_D71 = $(ROOT)build/release/c128/cse.d71
 ifeq ($(PLATFORM),m65)
 disk: release
 else ifeq ($(PLATFORM),c128)
-disk:
-	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
-	@rm -f $(C128_D71)
-	$(C1541) -format "cse $(VERSION),01" d71 $(C128_D71) \
-	  -write $(ROOT)build/release/c128/cse-c128.prg cse
+disk: release
 else
 disk:
 	@$(MAKE) --no-print-directory _one CPU=$(CPU) _PROFILE=release _LABEL="$(CPU) $(PRG_NAME)"

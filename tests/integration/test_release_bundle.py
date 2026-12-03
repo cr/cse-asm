@@ -3,12 +3,14 @@
 Owner: doc/build_system.md
 
 Contract source: [build_system.md § The release bundle](../../doc/build_system.md#the-release-bundle):
-`make bundle` leaves exactly the seven release files in build/bundle/,
+`make bundle` leaves exactly the nine release files in build/bundle/,
 named `cse-<platform>[-<cpu>[-exo]].prg` (a platform's default CPU
-without its part) and `cse-<platform>.d64` / `.d81`; each PRG is its
-release build byte for byte; the D64 holds the c64's exomizer builds,
-the default one (6510) as `cse` and the 6502's as `cse-6502`, the D81
-the m65's boot stub as `autoboot.c65`, the file the MEGA65 boots, then its PRG as `cse`; each disk is named `cse <VERSION>`, id `01`.
+without its part) and `cse-<platform>.d64` / `.d71` / `.d81`; each PRG
+is its release build byte for byte; the D64 holds the c64's exomizer
+builds, the default one (6510) as `cse` and the 6502's as `cse-6502`,
+the D71 the c128's raw PRG as `cse`, the D81 the m65's boot stub as
+`autoboot.c65`, the file the MEGA65 boots, then its PRG as `cse`; each
+disk is named `cse <VERSION>`, id `01`.
 c1541 (VICE's disk tool) writes and reads the images; without it the
 module is skipped, saying so.
 """
@@ -33,11 +35,13 @@ PRGS = {
     "cse-c64-exo.prg":      REL / "6510" / "cse-exo.prg",
     "cse-c64-6502.prg":     REL / "6502" / "cse-6502.prg",
     "cse-c64-6502-exo.prg": REL / "6502" / "cse-6502-exo.prg",
+    "cse-c128.prg":         REL / "c128" / "cse-c128.prg",
     "cse-m65.prg":          REL / "m65" / "cse-m65.prg",
 }
 DISKS = {
     "cse-c64.d64": {"cse": REL / "6510" / "cse-exo.prg",
                     "cse-6502": REL / "6502" / "cse-6502-exo.prg"},
+    "cse-c128.d71": {"cse": REL / "c128" / "cse-c128.prg"},
     "cse-m65.d81": {"autoboot.c65": REL / "m65" / "autoboot.prg",   # the boot stub, first
                     "cse": REL / "m65" / "cse-m65.prg"},
 }
@@ -62,7 +66,7 @@ def listing(image):
     return head.group(1), head.group(2), re.findall(r'^\d+\s+"(.*?)"\s+prg', out, re.M)
 
 
-def test_the_bundle_is_the_seven_release_files(bundle):
+def test_the_bundle_is_the_nine_release_files(bundle):
     assert sorted(p.name for p in bundle.iterdir()) == sorted([*PRGS, *DISKS])
     for name, build in PRGS.items():
         assert (bundle / name).read_bytes() == build.read_bytes(), name

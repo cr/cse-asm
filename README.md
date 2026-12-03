@@ -14,8 +14,9 @@ sixteen colours — and each uses what its machine adds.
 
 <table>
 <tr>
-  <td align="center"><img src="img/editor.png" width="360" alt="The CSE editor on the Commodore 64"><br><sub>Commodore 64</sub></td>
-  <td align="center"><img src="img/m65-editor.png" width="360" alt="The CSE editor on the MEGA65, 80 columns"><br><sub>MEGA65</sub></td>
+  <td align="center"><img src="img/editor.png" width="260" alt="The CSE editor on the Commodore 64"><br><sub>Commodore 64</sub></td>
+  <td align="center"><img src="img/c128-editor.png" width="260" alt="The CSE editor on the Commodore 128, 80 columns"><br><sub>Commodore 128</sub></td>
+  <td align="center"><img src="img/m65-editor.png" width="260" alt="The CSE editor on the MEGA65, 80 columns"><br><sub>MEGA65</sub></td>
 </tr>
 </table>
 
@@ -193,7 +194,8 @@ directives on one page.
 
 ## A look
 
-The C64 in CLOUDY, the MEGA65 in CONCRETE — each one's default theme.
+The C64 and the C128 in CLOUDY, the MEGA65 in CONCRETE — each one's
+default theme.
 
 <table>
 <tr><th width="50%">Commodore 64</th><th width="50%">MEGA65</th></tr>
@@ -213,6 +215,12 @@ The C64 in CLOUDY, the MEGA65 in CONCRETE — each one's default theme.
   <td align="center"><img src="img/tracing.png" width="380" alt="C64: stepping with t"><br><sub>Stepping with <code>t</code>, then <code>m</code> on the string</sub></td>
   <td align="center"><img src="img/m65-tracing.png" width="380" alt="MEGA65: stepping with t"><br><sub>Stepping with <code>t</code> — Z, B and the memory map in <code>r</code> — then <code>m</code></sub></td>
 </tr>
+<tr><th colspan="2">Commodore 128</th></tr>
+<tr>
+  <td align="center"><img src="img/c128-splash.png" width="380" alt="C128: the start screen, 40 columns"><br><sub>40 columns, the VIC-II: the start</sub></td>
+  <td align="center"><img src="img/c128-running.png" width="380" alt="C128: load, assemble, save, disassemble, 80 columns"><br><sub>80 columns, the VDC: load, assemble, save, <code>d</code> at <code>main</code></sub></td>
+</tr>
+<tr><th colspan="2">MEGA65</th></tr>
 <tr>
   <td align="center"><img src="img/m65-banks.png" width="380" alt="MEGA65: 45GS02 code in bank 4, the memory map"><br><sub>MEGA65: 45GS02 code in bank 4, a 32-bit <code>?</code>, the map with <code>M</code></sub></td>
   <td align="center"><img src="img/m65-help.png" width="380" alt="MEGA65: the HELP popup"><br><sub>MEGA65: the HELP key's cheat sheet</sub></td>

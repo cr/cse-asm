@@ -390,6 +390,11 @@ FK_F2 = * - fk_keys + 1
         ; ── 12. I/O + screen ──
         jsr io_init
         jsr theme_init
+.ifdef PLATFORM_C128
+        jsr set_charset         ; first: $0E sets the editor's attribute $F1
+                                ;   bit 7 (the lower-case set), which the
+                                ;   VDC's clear copies into every cell (C7a)
+.endif
         jsr reset_screen
         jsr set_charset
 

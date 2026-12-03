@@ -134,6 +134,7 @@ def test_esc_switches_to_80_columns(at_prompt, key):
     assert emu.is_80()
     assert emu.memory.phys[emu.sym("scr_width")] == 80
     assert mhz2(emu) == 1
+    assert lower_case_everywhere(emu)
     text = rows(emu)
     assert text[24] == "1c00:" and not any(text[:24])
 
@@ -199,6 +200,13 @@ def theme(emu):
     return tuple(emu.memory.phys[a:a + 3])
 
 
+def lower_case_everywhere(emu):
+    """Every attribute selects the VDC's second character set (bit 7):
+    the clear copies $F1, so $0E must come before it (C7a: the cold start
+    cleared first, and the rows it drew showed the upper-case set)."""
+    return all(b & 0x80 for b in emu.vdc.ram[0x0800:0x0800 + 2000])
+
+
 def text_colours(emu):
     """The low nibbles of $F1 and of the VDC's 2 000 attributes."""
     return emu.memory.phys[ATTR] & 0x0F, {b & 0x0F for b in emu.vdc.ram[0x0800:0x0800 + 2000]}
@@ -226,6 +234,7 @@ def test_cloudy_in_80_columns(at_prompt_80):
     assert emu.vdc.regs[26] & 0x0F == VDC[0xC] == 14               # light grey, as the VIC's grey reads
     assert text_colours(emu) == (15, {15})                         # white
     assert emu.memory.phys[ATTR] & 0x80                            # the lower-case set kept
+    assert lower_case_everywhere(emu)
 
 
 @pytest.mark.parametrize("cmd,bg,fg", [("\xc3 6", 0xC, 0x6),      # `C`: SHIFT+C; blue text

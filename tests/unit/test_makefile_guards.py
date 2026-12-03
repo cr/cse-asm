@@ -231,3 +231,13 @@ def test_c128_run_starts_x128_with_the_release_prg_and_its_d71():
     assert "-autostart" in start[0] and "build/release/c128/cse-c128.prg" in start[0]
     assert start[0].rstrip().endswith("-8 " + str(ROOT / "build/release/c128/cse.d71"))
     assert "x64sc" not in r.stdout and "/6510/" not in r.stdout
+
+
+def test_c128_release_writes_its_d71():
+    """build_system.md § The c128 builds: `make release PLATFORM=c128`
+    writes the D71 with the release PRG, as the m65's release writes
+    its D81."""
+    r = _make_n("release", "PLATFORM=c128")
+    assert r.returncode == 0, r.stderr
+    assert re.search(r"-format .* d71 \S*build/release/c128/cse\.d71", r.stdout), r.stdout
+    assert re.search(r"-write \S*build/release/c128/cse-c128\.prg cse\b", r.stdout)

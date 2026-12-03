@@ -80,7 +80,9 @@ swap's range), the ten function keys'
 lengths swapped with CSE's zeros (`0.1000–0.1009`, through the cell
 routines: a key gives its own code), the display the KERNAL has
 active kept (`$D7` bit 7, C6: the VDC at 2 MHz, `$D030` bit 0), `setup_interrupts`, `io_geometry`
-from `SCRORG`, `reset_screen` through `BSOUT`, the splash,
+from `SCRORG`, the character set before `reset_screen` (`$0E` sets the
+editor's attribute `$F1` bit 7, which the VDC's clear copies into every
+cell: C7a), `reset_screen` through `BSOUT`, the splash,
 `main_loop_top`; no workspace fill (the program region is bank 0's,
 apart from CSE: `PLATFORM_APART`).  BASIC's interrupt part (`$0A04`
 bit 0) is already off: the loader, which sees bank 0, cleared it.
