@@ -6677,8 +6677,21 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   `$D7` against the geometry, `io_geometry` + `set_speed` when they
   differ (or CSE's display put back — a decision).
 
-- [ ] **Severe — the write guard admits writes that stop CSE.**
-  `wr_ok_yx` (repl.s) refuses common RAM's routines and bank 1 from
+- [x] **Severe — the write guard admits writes that stop CSE** —
+  **fixed 2026-12-03**: one span check, `span_ok`, for every write
+  (`cur_write_ok`, `run_write_ok`, `dest_ok` its entries): bank 1 from
+  `clip_base` up by the run's last byte, then the run's overlap with a
+  table of rows — common RAM's routines, bank 0's `$FF05–$FF44` and
+  `$FFFA–$FFFF`, and `$D505–$D50A` for a CPU address under an I/O
+  configuration.  Found while writing the test: `m`'s first-and-last
+  check could not hold a six-byte row (`M $D504` and seven bytes
+  writes all of the MMU), so `m` and `.`'s bytes take the overlap test
+  too.  x128 (a scratch run): the MMU is not mirrored, `$D50C–$D5FF`
+  read `$FF` and take no write.  Test: test_c128_monitor.py
+  `test_the_guard_keeps_the_interrupt_page_and_the_mmu` (failed:
+  `M 0.FF05 00` written).  c128 21 086 → 21 108 B (+22; the cost line's
+  ≈ +65: the table replaced both old row tests); c64 and m65
+  byte-identical.  The original entry: `wr_ok_yx` (repl.s) refuses common RAM's routines and bank 1 from
   `clip_base` up, nothing else.  (a) The MMU under an I/O
   configuration: `m d506 00` turns common RAM off and `far_sta`'s own
   `sta MMU_CR` then fetches from RAM 1; `m d507 …` (P0), `m d505 …`

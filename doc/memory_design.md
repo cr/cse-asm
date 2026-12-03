@@ -1130,9 +1130,15 @@ never refused and a write is refused only where it would stop CSE:
 
 Which bank a write reaches: a bank address's own; a CPU address the
 RAM under the program's configuration (`reg_cfg` bit 6: bank 1, else
-bank 0 — a write under a ROM reaches that RAM).  `m` and `.` check a
-run's first and last byte (at most 16 bytes, which cannot straddle the
-routines); `f` and `T` the run's overlap with each row.  A **breakpoint** (`b`,
+bank 0 — a write under a ROM reaches that RAM).  Every write checks
+its run's overlap with each row (repl.s `span_ok`, the rows a table):
+`m` and `.`'s bytes their run of up to 16 (one past `$FFFF` checked to
+`$FFFF`: what wraps lands below every row), `f` and `T` their whole run
+(one past `$FFFF` refused) — the MMU's and the vectors' rows are six
+bytes, which a 16-byte run can hold whole.  `.`'s mnemonic checks its
+first byte only (§ Bugs — c128, filed).  The MMU's registers are not
+mirrored: `$D50C–$D5FF` read `$FF` and take no write (x128,
+2026-12-03; C128Emu decodes `$D500–$D50B`).  A **breakpoint** (`b`,
 a step's BRK) must read back as code where the program runs: it is
 taken from `workstart` to `$BFFF`, the program region bank 0 shows as
 RAM under the run premise's `$0E` (the C64 rule's sibling:

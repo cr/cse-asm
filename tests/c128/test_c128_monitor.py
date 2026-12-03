@@ -20,7 +20,9 @@ outside `workstart`–`$BFFF`, a bank address to `j` / `b` (the current
 address kept).  S2 (the C128 review): a breakpoint is bank 0's RAM byte
 whatever the program's `$FF00` at the patch and at the restore (a break
 under `$7F`, a breakpoint under BASIC's ROM), and a step whose target
-the program's `$FF00` does not show as bank 0's RAM is `;!range`.
+the program's `$FF00` does not show as bank 0's RAM is `;!range`.  S4:
+the guard keeps bank 0's interrupt page and vectors and the MMU's
+`$D505–$D50A` (a CPU address under an I/O configuration).
 
 CSE's letters are typed as ASCII capitals (PETSCII $41-$5A, lower case
 on its screen).
@@ -172,6 +174,40 @@ def test_the_write_guard_and_the_limits(at_prompt):
     assert bytes(emu.memory.phys[stubs:stubs + 19]) == common
     type_line(emu, "M 1.0400 5A")                          # below the source: the user's
     assert emu.memory.phys[0x10400] == 0x5A
+
+
+def test_the_guard_keeps_the_interrupt_page_and_the_mmu(at_prompt):
+    """S4: bank 0's interrupt page and vectors (an interrupt under $3F
+    enters them) and the MMU's $D505-$D50A at a CPU address under an
+    I/O configuration are refused; their neighbours are the user's.
+    (x128, 2026-12-03: the MMU's registers are not mirrored — $D50C-$D5FF
+    read $FF and take no write.)"""
+    emu = at_prompt
+    top = bytes(emu.memory.phys[0xFF05:0x10000])
+    mmu = (emu.memory.mcr, emu.memory.rcr, tuple(emu.memory.p0), tuple(emu.memory.p1))
+    for line in ("M 0.FF05 00", "M 0.FF44 00", "M 0.FFFA 00", "M 0.FFFF 00",
+                 "M $FFFE 00",                             # under $0E: RAM 0 beneath the ROM
+                 "M 0.FEFF 00 00 00 00 00 00 00",          # a row reaching $FF05
+                 "F 0.FF00 0.FFFF 00", "F 0.FFF0 0.FFFA 00",
+                 "M $D505 00", "M $D506 00", "M $D507 00", "M $D50A 00",
+                 "M $D504 41 00",                          # a row reaching $D505
+                 "M $D504 41 00 00 00 00 00 00 00",        # one over the MMU: first and
+                 "M 0.FFF9 00 00 00 00 00 00 00 00",       #   last outside, the vectors
+                                                           #   inside (into bank 1)
+                 "F $D500 $D50F 00", "F $D50A $D520 00"):
+        type_line(emu, line)
+        assert screen(emu)[23].startswith(";?range"), line
+    assert bytes(emu.memory.phys[0xFF05:0x10000]) == top
+    assert (emu.memory.mcr, emu.memory.rcr, tuple(emu.memory.p0), tuple(emu.memory.p1)) == mmu
+    for line, at, value in (("M 0.FF45 5A", 0xFF45, 0x5A), ("M 0.FFF9 5A", 0xFFF9, 0x5A),
+                            ("M 0.D506 5A", 0xD506, 0x5A)):   # a bank address: RAM
+        type_line(emu, line)
+        assert not screen(emu)[23].startswith(";?range"), line
+        assert emu.memory.phys[at] == value, line
+    type_line(emu, "M $D504 41")                           # a preconfiguration register:
+    assert not screen(emu)[23].startswith(";?range")       #   CSE never uses them
+    type_line(emu, "M $D50B 00")                           # the version: read-only
+    assert not screen(emu)[23].startswith(";?range")
 
 
 def _break_in_ram_1(emu):

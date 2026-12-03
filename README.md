@@ -1069,8 +1069,10 @@ over it.
 - Your program runs in bank 0 at a CPU address: `j`, `b`, `t` and
   `o` take CPU addresses only, and `s` and `l` save and load bank 0.
 - Everything is readable; CSE refuses to write only where a write
-  would stop it — common RAM's routines at `$0204`–`$0264` and bank 1
-  from your source text up ([Your program's rules](#your-programs-rules)).
+  would stop it — common RAM's routines at `$0204`–`$0264`, bank 1
+  from your source text up, the KERNAL's interrupt page and vectors in
+  bank 0 and the MMU's `$d505`–`$d50a`
+  ([Your program's rules](#your-programs-rules)).
 
 A break keeps your program's `$ff00`, its zero-page pointer, its RAM
 configuration, `$d030` and its function keys, and a resume puts them

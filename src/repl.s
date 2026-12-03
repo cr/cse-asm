@@ -501,45 +501,70 @@ bank_flat:
         rts
 
 ; ── the c128 write guard (memory_design.md § The write guard (c128)) ──
-; cur_write_ok: may the command write at rp_addr in its space?  C=0
-; yes; C=1 refused — common RAM's routines in either bank, bank 1 from
-; the source (clip_base) up.  run_write_ok: the same for a run of
-; rp_cnt bytes (1-16), its first and its last byte.  wr_ok_yx: Y/X the
-; address.  Clobbers A, X, Y.
+; cur_write_ok: may the command write the byte at rp_addr in its space?
+; run_write_ok: the run of rp_cnt bytes (1-16) from it?  span_ok: the
+; bytes from rp_addr to rp_tmp / rp_tmp2 (the last, rp_addr's space)?
+; C=0 yes; C=1 refused — bank 1 from the source (clip_base) up, and any
+; overlap with a row of the g_ tables: common RAM's routines in either
+; bank, bank 0's interrupt page and vectors (bank 1's lie above
+; clip_base), and — a CPU address while the program's configuration
+; shows the I/O — the MMU's $D505-$D50A.  A run carrying past $FFFF is
+; checked to $FFFF: what wraps lands below every row.  Clobbers A, X,
+; Y, rp_tmp, rp_tmp2.
 run_write_ok:
-        jsr cur_write_ok        ; the first byte
-        bcs @r
-        lda rp_cnt              ; (C=0) n - 1
-        sbc #0
+        ldx rp_cnt              ; n - 1
+        dex
+        txa
+        .byte $2C               ; bit abs: skips the lda #0
+cur_write_ok:
+        lda #0                  ; one byte: n - 1 = 0
         clc
         adc rp_addr
-        tay
+        sta rp_tmp
         lda rp_addr+1
         adc #0
-        tax
-        jmp wr_ok_yx
-@r:     rts
-cur_write_ok:
-        ldy rp_addr
-        ldx rp_addr+1
-wr_ok_yx:
+        bcc :+
+        lda #$FF                ; past $FFFF: to $FFFF
+        sta rp_tmp
+:       sta rp_tmp2
+span_ok:
         jsr bank_bit
-        beq @common             ; bank 0
-        cpy clip_base
-        txa
+        beq @rows               ; bank 0
+        lda rp_tmp              ; bank 1: the last byte below clip_base
+        cmp clip_base
+        lda rp_tmp2
         sbc clip_base+1
-        bcs @no                 ; bank 1 at or above the source
-@common:
-        cpx #>__COMMON_RUN__    ; common RAM's routines (CRAM: page 2,
-        bne @ok                 ;   the linker config's area)
-        cpy #<__COMMON_RUN__
-        bcc @ok
-        cpy #<(__COMMON_RUN__ + __COMMON_SIZE__)
-        bcs @ok
+        bcs @no
+@rows:  ldx #G_ROWS - 2         ; every row but the MMU's (the last)
+        bit rp_flat
+        bmi @row                ; a bank address: RAM, no I/O
+        lda reg_cfg
+        lsr                     ; C: bit 0, the I/O hidden
+        bcs @row
+        inx                     ; the MMU's row too
+@row:   lda g_hi_lo,x           ; the start at or below the row's end
+        cmp rp_addr
+        lda g_hi_hi,x
+        sbc rp_addr+1
+        bcc @next
+        lda rp_tmp              ; and the last at or above its start
+        cmp g_lo_lo,x
+        lda rp_tmp2
+        sbc g_lo_hi,x
+        bcs @no                 ; an overlap
+@next:  dex
+        bpl @row
+        clc
+        rts
 @no:    sec
         rts
-@ok:    clc
-        rts
+
+G_COMMON_END = __COMMON_RUN__ + __COMMON_SIZE__ - 1
+g_lo_lo: .byte <__COMMON_RUN__, $05, $FA, $05
+g_lo_hi: .byte >__COMMON_RUN__, $FF, $FF, $D5
+g_hi_lo: .byte <G_COMMON_END,   $44, $FF, $0A
+g_hi_hi: .byte >G_COMMON_END,   $FF, $FF, $D5
+G_ROWS = 4                      ; the MMU's last
 .segment "CODE"
 .endif
 
@@ -3600,33 +3625,19 @@ dest_ok:
 .endif
 .ifdef PLATFORM_C128
         ; c128: the run's overlap with the guard's rows (memory_design.md
-        ; § The write guard (c128)) — common RAM's routines, not
-        ; page-aligned, and bank 1 from the source up
+        ; § The write guard (c128)): span_ok from the start to the last
+        ; byte; a run past $FFFF is refused
         jsr rec_ld              ; the start, its space
         lda rp_addr
         clc
         adc rp_cnt
         sta rp_tmp              ; the last byte
-        tay
         lda rp_addr+1
         adc rp_cnt+1
         sta rp_tmp2
-        bcs @r128               ; past $FFFF (C=1: refused)
-        tax
-        jsr wr_ok_yx            ; the last byte: in bank 1 below clip_base
-        bcs @r128
-        lda #<(__COMMON_RUN__ + __COMMON_SIZE__ - 1)
-        cmp rp_addr             ; the routines' end below the start: clear
-        lda #>(__COMMON_RUN__ + __COMMON_SIZE__ - 1)
-        sbc rp_addr+1
-        bcc @ok128
-        lda rp_tmp              ; or the last byte below their start (C=0);
-        cmp #<__COMMON_RUN__    ;   at or above it, C=1: refused
-        lda rp_tmp2
-        sbc #>__COMMON_RUN__
-        rts
-@ok128: clc
-@r128:  rts
+        bcs :+                  ; past $FFFF (C=1: refused)
+        jmp span_ok
+:       rts
 .endif
 
 ; rec_ld / rec_st — rp_addr (m65: and its space) from / to the record

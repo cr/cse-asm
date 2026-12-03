@@ -1509,10 +1509,13 @@ In every space the user's zero page `$00–$8F` is the swap's image
 (§ User-ZP view) and `$0204–$0264` is common RAM's.  A write the
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
-nothing written; reads are never refused.  A write run of `f` or `T` is
-refused whole when any of its bytes falls in a guarded row (`dest_ok`:
-the run's overlap with common RAM's routines, which are not
-page-aligned, and with bank 1 from the source up).
+nothing written; reads are never refused.  A write run — `m`'s and
+`.`'s bytes, `f`'s and `T`'s range — is refused whole when any of its
+bytes falls in a guarded row (`span_ok`: bank 1 from the source up by
+the run's last byte; the run's overlap with each row of a table —
+common RAM's routines, bank 0's interrupt page and vectors, and the
+MMU's `$D505–$D50A` for a CPU address under an I/O configuration;
+`dest_ok` and `run_write_ok` its entries).
 
 ### `C` — Color (uppercase)
 
