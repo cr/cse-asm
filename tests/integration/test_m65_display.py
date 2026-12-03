@@ -17,7 +17,7 @@ job's constant options).
   $D054's SMTH and PALEMU (the user's) are kept, $D053 not written.
 - restore_colors: border and background, the colour RAM of the mode
   (width x height at the colour RAM), the KERNAL's text colour.
-- reset_screen, scroll_up, newline, cursor_show in the mode's bank.
+- reset_screen, newline (its scroll), cursor_show in the mode's bank.
 - The palette rule: test_m65_theme.py.
 - kernal_screen_reset ends a program's quote mode and window and
   drops the keys typed meanwhile.
@@ -224,29 +224,25 @@ def test_reset_screen_clears_the_mode_and_homes(emu):
 
 
 @pytest.mark.parametrize("name", ["40x25", "80x50"])
-def test_scroll_up_moves_the_rows_in_the_modes_bank(emu, name):
-    """The rows and their colours move up; the new row is blank in
-    io_colour.  newline at the last row scrolls."""
+def test_newline_scrolls_the_rows_in_the_modes_bank(emu, name):
+    """newline at the last row: the rows and their colours move up; the
+    new row is blank in io_colour; the cursor at its start.  (scroll_up's
+    test until C7b inlined it in newline, its one caller.)"""
     set_mode(emu, name)
     _, width, height, _ = MODES[name]
     fill_screen(emu, name, lambda k: 1 + (k // width) % 60)  # row r holds 1 + r
     fill_colours(emu, name, lambda k: 1 + (k // width) % 14)
     m = emu.memory
     m[emu.cell("io_colour")] = 0x0F
-    m[emu.cell("io_cy")] = height - 1
-    call(emu, "scroll_up")
+    m[emu.cell("io_cy")], m[emu.cell("io_cx")] = height - 1, 5
+    call(emu, "newline")
     s, c = screen(emu, name), colours(emu, name)
     for row in range(height - 1):
         assert set(s[row * width:(row + 1) * width]) == {1 + (row + 1) % 60}, row
         assert set(c[row * width:(row + 1) * width]) == {1 + (row + 1) % 14}, row
     assert set(s[(height - 1) * width:]) == {0x20}
     assert set(c[(height - 1) * width:]) == {0x0F}
-    assert m[emu.cell("io_cy")] == height - 1       # the cursor: newline's
-    fill_screen(emu, name, lambda k: 0x41)
-    m[emu.cell("io_cx")] = 5
-    call(emu, "newline")
     assert (m[emu.cell("io_cy")], m[emu.cell("io_cx")]) == (height - 1, 0)
-    assert set(screen(emu, name)[(height - 1) * width:]) == {0x20}
 
 
 def test_cursor_show_inverts_the_cell_in_the_modes_bank(emu):

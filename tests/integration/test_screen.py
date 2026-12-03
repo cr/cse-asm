@@ -5,7 +5,7 @@ Owner: doc/modules/screen.md
 Contract source: [doc/modules/screen.md](../../doc/modules/screen.md).
 
 One test per entry point: restore_colors (and the default theme),
-reset_screen, kernal_screen_reset, newline, scroll_up, cursor_show /
+reset_screen, kernal_screen_reset, newline (its scroll), cursor_show /
 cursor_hide, vic_reset.  C64Emu treats the VIC-II registers as flat RAM:
 vic_reset's values are checked, the VIC's response is the VICE
 checklist's (screen.md § vic_reset).
@@ -122,7 +122,7 @@ class TestKernalScreenReset:
             [0x00 if r & 1 else 0x80 for r in range(25)]
 
 
-# ── newline, scroll_up ──────────────────────────────────────────────────────
+# ── newline, its scroll ──────────────────────────────────────────────────────
 
 def test_newline_advances_a_row(cse_prg):
     emu = make_emu(cse_prg)
@@ -146,20 +146,21 @@ def test_newline_scrolls_at_the_bottom(cse_prg):
     assert [emu.memory[a] for a in USER_ZP] == [0x55] * 4
 
 
-def test_scroll_up_one_row(cse_prg):
-    """screen.md § scroll_up: one row up, the last cleared; the cursor
-    and the user's $FB–$FE untouched."""
+def test_the_scroll_moves_every_row(cse_prg):
+    """screen.md § newline: at the last row one row up, the last
+    cleared; the user's $FB–$FE untouched.  (scroll_up's test until
+    C7b inlined it in newline, its one caller.)"""
     emu = make_emu(cse_prg)
     for r in range(ROWS):
         fill_row(emu, r, r + 1)
     for a in USER_ZP:
         emu.memory[a] = 0x55
-    emu.set_cursor(10, 5)
-    emu.jsr(emu.sym("scroll_up"))
+    emu.set_cursor(24, 5)
+    emu.jsr(emu.sym("newline"))
     for r in range(ROWS - 1):
         assert row_is(emu, r, r + 2), f"row {r} should hold row {r + 1}"
     assert row_is(emu, 24, 0x20)
-    assert (emu.memory[0xD6], emu.memory[0xD3]) == (10, 5)
+    assert (emu.memory[0xD6], emu.memory[0xD3]) == (24, 0)
     assert [emu.memory[a] for a in USER_ZP] == [0x55] * 4
 
 

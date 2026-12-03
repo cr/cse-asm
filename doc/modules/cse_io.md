@@ -133,7 +133,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 | Name | Size | Purpose |
 |------|------|---------|
 | `_io_tmp` | 2 (m65: 4, far) | Scratch: string pointer (`io_puts`), dividend (`io_utoa`), repeat counter (`io_repc`) |
-| `_io_scr` | 2 (m65: 4, far) | Screen row pointer, re-derived by `_io_scr_setup` before every use (screen.s reuses it as `scroll_up`'s destination pointer); on m65 its bank is the screen's (`FAR_BANK_SCREEN`) |
+| `_io_scr` | 2 (m65: 4, far) | Screen row pointer, re-derived by `_io_scr_setup` before every use (screen.s reuses it as `newline`'s scroll's destination pointer); on m65 its bank is the screen's (`FAR_BANK_SCREEN`) |
 | `_io_col` | m65 only: 4, far | The colour RAM byte of `_io_scr`'s row: set by `_io_scr_setup` (the offset) and `io_geometry` (the bank and megabyte) — § Colour on m65 |
 | `io_colour` | m65 only: 1 | The colour the terminal writes with each cell; `restore_colors` sets it to `theme_fg` |
 
@@ -580,7 +580,7 @@ Therefore:
 - io_putc, io_repc, io_puts, io_puthex2/4, io_putdec, io_clear_eol: **no SEI needed**
 - io_sync (KERNAL PLOT): **no SEI needed** (PLOT is reentrant)
 - cursor_show/cursor_hide: **no SEI needed** (IRQ doesn't touch screen RAM)
-- scroll_up (memmove screen RAM): **SEI optional** — prevents VIC-II from
+- newline's scroll (memmove screen RAM): **SEI optional** — prevents VIC-II from
   reading partially scrolled data (cosmetic: avoids 1-frame visual tear)
 
 **If $CC is ever set to 0 (cursor enabled), all bets are off** — the KERNAL

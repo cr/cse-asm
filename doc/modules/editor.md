@@ -610,7 +610,7 @@ The row scrolls (`ed_scroll_up` / `ed_scroll_down`) copy row by row,
 `ED_LAST` rows: on c64 a byte loop, on m65 `row_copy`'s two DMA jobs a
 row (the row and its colours; a quarter of the byte loop's
 instructions in 80 × 50); the one-DMA-job scroll is screen.s's
-`scroll_up`, the REPL's.
+`newline`'s, the REPL's.
 The status bar's right fields are written through `_ed_status_right`
 (the row's address + width − 40, so the c64 columns 19–39 serve);
 `free:` shows `PROG_LO`–`PROG_HI`, the whole field in `st_free`, and

@@ -29,7 +29,7 @@ table: the geometry is the m65's run-time cells; a cell is
 screen at `0.0400`); the clear, the scroll, the erase, the character
 set and the editor's modes are the KERNAL editor's, through `BSOUT`
 and its `ESC` functions (`reset_screen`: `restore_colors`, then `$93`;
-`scroll_up`: `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
+`newline`'s scroll: `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
 the m65's body, its `ESC O` through `io_esc`); one colour, as on c64 —
 `restore_colors` is the c64's (border, background, the colour RAM
 filled: I/O, which CSE's `$7E` shows) with the text colour sent as a
@@ -117,7 +117,7 @@ colour cells likewise, one DMA job each.
 
 The editor's row scrolls
 ([editor.md § Screen layout](editor.md#screen-layout)): a row's colours
-move with it.  `scroll_up` shares its second half (`_col_copy`: two
+move with it.  `newline`'s scroll shares its second half (`_col_copy`: two
 screen addresses to their colour cells, the same copy there).
 
 ### strip_copy (m65)
@@ -363,25 +363,20 @@ bank 3 (`vic_reset`'s `$D070`): they look as the table says while bank
 3 holds the ROM's values (or the boot stub's `PALETTE COLOR`); a
 program that rewrites bank 3 recolours them until it puts them back.
 
-### scroll_up
-**In:** none
-**Out:** screen RAM scrolled up one row, the last row cleared with
-spaces.  The cursor cells are untouched: `newline`, its one caller,
-keeps the cursor on the last row.  m65: one DMA copy of the rows and
-one DMA fill, and the same for the colour RAM (the rows' colours move
-with them, the new row gets `io_colour`).
-**Clobbers:** A, X, Y, `scr_src`, `_io_scr` (m65: A, X, Y, `_io_scr`,
-`_io_col`, the DMA job)
-
-One row is all the product scrolls; a row count would be surface only
-a test uses ([testing.md § Test-only surface](../testing.md#test-only-surface)).
-
 ### newline
 **In:** none (uses `IO_CY`)
 **Out:** `IO_CX` = 0, `IO_CY` incremented.  At the last row
-(`LAST_ROW`, c64 24) it scrolls up 1 and stays on that row instead.
-Calls `io_sync` (its tail is `cursor_row`).
-**Clobbers:** what `scroll_up` and `cursor_row` clobber
+(`LAST_ROW`, c64 24) it scrolls instead and stays on that row: screen
+RAM up one row, the last row cleared with spaces (the scroll inline,
+its one caller since C7b; `scroll_up` before).  m65: one DMA copy of
+the rows and one DMA fill, and the same for the colour RAM (the rows'
+colours move with them, the new row gets `io_colour`).  Calls
+`io_sync` (its tail is `cursor_row`).
+**Clobbers:** A, X, Y, `scr_src`, `_io_scr` (m65: A, X, Y, `_io_scr`,
+`_io_col`, the DMA job), and what `cursor_row` clobbers
+
+One row is all the product scrolls; a row count would be surface only
+a test uses ([testing.md § Test-only surface](../testing.md#test-only-surface)).
 
 ### cursor_row
 **In:** A = a row
@@ -438,8 +433,8 @@ The help popup's ([help.md § Saving the screen](help.md#saving-the-screen)):
 ### Memory
 
 **ZP (from zp.s, allocation in [zp.md](zp.md)):** `scr_src` (2, c64
-only) — the c64 `scroll_up`'s source row pointer; the destination row
-pointer is cse_io's transient `_io_scr`.  The m65 `scroll_up` copies by
+only) — the c64 `newline` scroll's source row pointer; the destination
+row pointer is cse_io's transient `_io_scr`.  The m65 scroll copies by
 DMA: no `scr_src` there.
 
 **BSS (3 bytes; 41 on m65):** `theme_border` (1), `theme_bg` (1),
@@ -569,13 +564,13 @@ job's options follow each other in BSS (asserted), one copy.
 Pure 6502 assembly.
 
 **Color RAM.**  On c64 it is static: `restore_colors` fills it and
-`scroll_up` only scrolls screen RAM (CSE writes one text colour,
+`newline`'s scroll only scrolls screen RAM (CSE writes one text colour,
 `theme_fg`).  On m65 every cell the terminal writes gets a colour
-([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)), so `scroll_up`
+([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)), so the scroll
 moves the colour rows with the screen's, and the screen saves carry
 the colour RAM with the screen.
 
-On c64 `scroll_up` uses SEI/CLI around the screen RAM copy to prevent
+On c64 `newline`'s scroll uses SEI/CLI around the screen RAM copy to prevent
 the VIC from reading partially scrolled data (cosmetic: avoids 1-frame
 tear); on m65 each DMA job runs to its end before the next
 instruction.
@@ -588,18 +583,18 @@ m65: the KERNAL keeps its blink off for code started by `SYS`).
 
 - c64: requires `$CC` = 1 (KERNAL cursor disabled).  Set by `io_init`
   (cold init, `cse_recover`) and by `hygiene_after_userland`.
-- c64: `scroll_up`'s row pointers live in CSE's own ZP: the source in
+- c64: `newline`'s scroll keeps its row pointers in CSE's own ZP: the source in
   `scr_src` (zp.s), the destination in cse_io's transient `_io_scr`
   (every reader re-derives it via `_io_scr_setup`).  It never writes
   ZP `$80`–`$FF`, so `$FB`–`$FE` survive every REPL scroll
   ([userland_contract.md § 2](../userland_contract.md)).
-- On c64 `scroll_up` ends with an unconditional CLI: called with
-  I = 1, it returns with interrupts enabled.  The m65 body (two DMA
+- On c64 `newline`'s scroll ends with an unconditional CLI: called
+  with I = 1 at the last row, `newline` returns with interrupts enabled.  The m65 body (two DMA
   jobs) does not touch I.
-- c64: `scroll_up` walks the destination rows in X and takes each
+- c64: the scroll walks the destination rows in X and takes each
   source row from X + 1, so no row index goes on the stack.  Stack
-  depth during the scroll: c64 the JSR return address only; m65 three
-  nested JSRs more (`fill_col_from` → `rows_from` → cse_io's
+  depth during the scroll: c64 `newline`'s return address only; m65
+  three nested JSRs more (`fill_col_from` → `rows_from` → cse_io's
   `_io_row_x`).
 - m65: the hardware turns the CRT emulation off while V400 is set, so
   80 × 50 (`$D031` = `$E8`) shows none whatever `$D054` bit 5 holds;

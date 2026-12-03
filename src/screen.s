@@ -5,7 +5,7 @@
 
         .include "platform.inc"
         .export restore_colors, reset_screen
-        .export scroll_up, newline
+        .export newline
         .export cursor_show, cursor_hide
         .export theme_border, theme_bg, theme_fg
         .export theme_init
@@ -45,9 +45,9 @@
 .ifndef PLATFORM_DMA
         .importzp scr_src
 ; ── ZP pointers (CSE's own ZP — never the user's $80–$FF) ─
-; c64 scroll_up's.  dst_ptr reuses cse_io's _io_scr: it is transient
-; (every reader re-derives it via _io_scr_setup right before use), and
-; scroll_up's only caller, newline, moves the cursor anyway.
+; c64 newline's scroll.  dst_ptr reuses cse_io's _io_scr: it is
+; transient (every reader re-derives it via _io_scr_setup right before
+; use), and newline moves the cursor anyway.
 src_ptr = scr_src       ; zp.s
 dst_ptr = _io_scr       ; zp.s, cse_io
 .endif
@@ -906,12 +906,15 @@ screen_mode_set:
 .endproc
 
 ; ═════════════════════════════════════════════════════════
-; scroll_up — scroll screen RAM up one row, the last row cleared
-; Color RAM: c64 static (restore_colors fills it once, nothing scrolls
-; it); m65 scrolled with the screen.  The cursor cells are newline's
-; (its one caller) to set.
+; newline — advance to next row, scroll if at bottom
+; The scroll, inline (its one caller): screen RAM up one row, the last
+; row cleared.  Color RAM: c64 static (restore_colors fills it once,
+; nothing scrolls it); m65 scrolled with the screen.
 ; ═════════════════════════════════════════════════════════
-.proc scroll_up
+.proc newline
+        lda IO_CY
+        cmp LAST_ROW
+        bcc @no_scroll          ; at the bottom row: up one row
 .ifdef PLATFORM_DMA
         ; one DMA copy of rows 1.. to row 0, one fill of the last row
         ldx #1
@@ -933,10 +936,10 @@ screen_mode_set:
         jsr _scr_dst            ;   then its screen cells (sj_count kept:
         lda #$20                ;   the width; _io_scr still the row's)
         ldy #0
-        jmp _fill_a
+        jsr _fill_a
 .elseif .defined(PLATFORM_KERNAL_TEXT)
         lda #$56                ; ESC V: the editor's scroll
-        jmp io_esc
+        jsr io_esc
 .else
         sei                     ; prevent VIC tearing
         ldx #0                  ; X = the destination row
@@ -963,19 +966,8 @@ screen_mode_set:
         dey
         bpl @fill
         cli                     ; screen done, VIC safe
-        rts
 .endif
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; newline — advance to next row, scroll if at bottom
-; ═════════════════════════════════════════════════════════
-.proc newline
-        lda IO_CY
-        cmp LAST_ROW
-        bcc @no_scroll
-        jsr scroll_up           ; at the bottom row: up one row
-        lda LAST_ROW
+        lda LAST_ROW            ; the cursor stays on the last row
         bne cursor_row          ; always taken (the last row ≠ 0)
 @no_scroll:
         adc #1                  ; the next row (C = 0)
@@ -1004,4 +996,4 @@ cursor_row:
 cursor_hide = cursor_show
 
 ; Color RAM: c64 static (restore_colors fills it, nothing scrolls it);
-; m65 scroll_up moves it with the rows.
+; m65 newline's scroll moves it with the rows.

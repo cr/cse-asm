@@ -53,7 +53,7 @@ every module that `.importzp`s at least one of the block's variables
 | $58–$5D | **cross-module flags** | `state` (1), `warm_cont` (1), `kernal_out` (1), `ed_dirty` (1), `dbg_reason` (1), `cur_device` (1); `in_userland` is BSS on c64 | see [Cross-module flags](#cross-module-flags) |
 | $5E–$6E | **project name** | `cur_project_name` (17 = `FILENAME_MAX` + NUL) — filename stem | written by repl (`parse_ls_args` and `get_filename`, through `copy_stem_to_project`), cleared by editor (`ed_new`); read by editor (status bar), asm_src (`;asm "NAME"` log line, save suggestion), repl |
 | $6F–$77 | **shared output scratch** | `rp_addr` (2), `rp_cnt` (2), `rp_save` (1), `rp_save2` (1), `rp_next_lo` (2), `_info_mode` (1) | repl (command-handler scratch), log (range-line calling convention), asm_src (`rp_addr`, `rp_cnt`, `rp_save2`) |
-| $78–$79 | screen | `scr_src` (2) — `scroll_up`'s source row pointer (c64 only: the m65 `scroll_up` copies by DMA) | screen |
+| $78–$79 | screen | `scr_src` (2) — `newline`'s scroll's source row pointer (c64 only: the m65 scroll copies by DMA) | screen |
 | $7A–$7B | — | unallocated (2) — disk.s's filename pointer until disk.s read the name through `disk_ptr` | — |
 | $7C | editor | `ed_prompt` (1) — the open prompt: 0 none, 1 find, 2 go-to ([editor.md § Find and go-to](editor.md#find-and-go-to)); m65 zp.s's BSS, below | editor, main |
 | $7D | main | `fk_chain` (1) — the F1 / F2 key chain's next key, 0 none ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)); m65 zp.s's BSS | main, log (`log_open` ends it), repl (`query_user` ends it) |
@@ -94,7 +94,7 @@ above keep their order there, and the far pointers among them widen:
   pointer `_io_scr` (the 80 × 50 screen is in bank 4), and symtab's
   `_st_nptr` (the name heap is under the monitor ROM) — 16 pointers,
   32 bytes more than on c64.  `scr_src` is not on the m65 base page:
-  only the c64 `scroll_up` uses it.
+  only the c64 `newline` scroll uses it.
 - **Their homes** — what each may point at
   ([platform_layer.md § Far memory](../platform_layer.md#far-memory),
   *Homes*; platform.inc's `FAR_HOMES` rows, held to the set sites by
