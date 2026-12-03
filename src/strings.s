@@ -40,7 +40,10 @@
         .export str_del_src, str_quit, str_load
         .export str_init, str_asm, str_go
         .export str_debug, str_qynq
-        .export str_color, str_cpu, str_cpu_err, str_stk_warn
+        .export str_cpu, str_cpu_err, str_stk_warn
+.ifndef PLATFORM_THEMES
+        .export str_color               ; show_theme_colors' (m65: the themes')
+.endif
 .ifdef PLATFORM_BANK_STATE
         .export str_stk_0, str_map_warn
 .endif
@@ -49,7 +52,10 @@
         .export str_main
         .export str_tag_cpu
         .export str_tag_work, str_tag_src
-        .export str_tag_low, str_tag_zp
+        .export str_tag_zp
+.if .defined(PLATFORM_C64) .or .defined(PLATFORM_M65)
+        .export str_tag_low             ; i's "low" rows (the c128 has none)
+.endif
 .ifdef PLATFORM_C64
         .export str_ioport, str_stack, str_kernal, str_screen
         .export str_tag_stk, str_tag_sys
@@ -160,7 +166,9 @@ str_go:         .byte "go", 0          ; j/g end-debug prompt
 str_qynq:       .byte "? y/n", 0
 str_ok:         .byte "ok", 0
 str_blk_eq:       .byte "blk=", 0
+.ifndef PLATFORM_THEMES
 str_color:      .byte "color: ", 0
+.endif
 str_cpu:        .byte "cpu:", 0
 str_stk_warn:   .byte "stk ", 0
 str_asm_ing:    .byte "asm...", 0          ; no trailing space: "asm...ok:"
@@ -198,7 +206,9 @@ str_tag_sys:    .byte "sys", 0
 .endif
 str_tag_work:   .byte "work", 0
 str_tag_src     = str_del_src + 4        ; "src" is suffix of "del src"
+.if .defined(PLATFORM_C64) .or .defined(PLATFORM_M65)
 str_tag_low:    .byte "low", 0
+.endif
 .ifdef PLATFORM_C64
 str_banked:     .byte "banked", 0
 .endif
