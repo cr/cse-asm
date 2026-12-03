@@ -100,12 +100,6 @@ str_map_warn:   .byte "map", 0
         .assert str_map_warn > str_stk_0 && str_map_warn - str_stk_0 < 256, error, "take_break: str_map_warn follows str_stk_0"
 .endif
 .ifdef PLATFORM_C128
-; main.s's take_break: the row of a break that cannot be resumed (a
-; RAM-1 configuration without common RAM's bottom)
-        .export str_map_warn
-str_map_warn:   .byte "map", 0
-.endif
-.ifdef PLATFORM_C128
 ; i's c128 rows (repl.s info_map): bank 1's free RAM, CSE's part of it
         .export str_tag_ext, str_code
 str_tag_ext:    .byte "ext", 0
