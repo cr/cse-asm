@@ -237,9 +237,10 @@ _asm_rel8:
         sbc asm_tmp             ; A = its high byte
         cpx #$80                ; C = the low byte's sign
         adc #0                  ; 0 exactly when A is its extension
-        bne @range
+        bne _asm_err
         rts
-@range: jmp asm_error
+_asm_err:                       ; (_asm_line_core's word errors too)
+        jmp asm_error
 
 .else
 ; ── _asm_reld — a branch offset, 16 bits ──────────────────────────────────────
@@ -315,6 +316,9 @@ _asm_prefixes:
         jsr _asm_emit
 :       pla
         rts
+
+_asm_err:                       ; (_asm_line_core's word errors)
+        jmp asm_error
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════════════
@@ -346,7 +350,7 @@ _asm_line_core:
         sec
         sbc #$41                ; 'A' → 0
         cmp #26
-        bcs @bad                ; not a letter
+        bcs _asm_err            ; not a letter
         adc #1                  ; C=0: A = 1..26
         sta mn_c1,x
         inx
@@ -394,8 +398,7 @@ _asm_line_core:
         jsr io_is_blank         ; space, $A0, $09
         beq @word_ok
         cmp #';'
-        beq @word_ok
-@bad:   jmp asm_error
+        bne _asm_err            ; (above _asm_line_core)
 @word_ok:
         ; Skip the whitespace after the word; asm_ptr to the operand's
         ; start (mode_parse reads from Y = 0).
@@ -404,7 +407,7 @@ _asm_line_core:
 
         ; ── classify mnemonic ─────────────────────────────────────────────────
         jsr mn_classify
-        bcs @bad                ; unknown mnemonic
+        bcs _asm_err            ; unknown mnemonic
         tax
         lda mn_base_op,x
         sta asm_base
