@@ -14,8 +14,8 @@
 ;                via dbg_bp_set / dbg_bp_del / dbg_bp_clear / dbg_bp_find).
 ;     Slots 8–9: ad-hoc step BRKs (alias `step_bp`).  patch_all /
 ;                unpatch_all iterate all 10 slots.
-;     Slot format (bp.inc): c64 4 bytes [addr_lo, addr_hi, saved_byte,
-;     flags]; m65 6 bytes, a flat address [offset lo, hi, bank,
+;     Slot format (bp.inc): c64, c128 4 bytes [addr_lo, addr_hi,
+;     saved_byte, flags]; m65 6 bytes, a flat address [offset lo, hi, bank,
 ;     megabyte, saved_byte, flags].  flags bit 0 = enabled, bit 7 =
 ;     patched (set by patch_all, cleared by unpatch_all).
 ;   * `dbg_bp_hit`: slot number of the last breakpoint that fired

@@ -103,7 +103,7 @@ scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`fold_char_a`, `sym_define`, `sym_clear`,
 `sym_stamp`, `sym_fwd`), gap_buffer (`define_ws_syms`, `ed_read_line`,
 `ed_read_rewind`; on m65 `clip_base`), log (`log_open`, `log_close`, `seg_line`,
-`puts_imm`; on m65 also `info_bank`), mem (`kernal_bank_out`,
+`puts_imm`; on m65 also `info_bank`), mem (c64 `kernal_bank_out`,
 `kernal_bank_in`; on m65 `far_write_ok`, the emit gate), cse_io (`io_is_blank`, `pet_to_scr`, `io_puts`,
 `io_putc`, `io_putdec`, `io_puthex4`, `io_clear_eol`, `io_utoa`,
 `dec_buf`), screen

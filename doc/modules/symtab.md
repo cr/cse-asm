@@ -93,7 +93,7 @@ monitor ROM.  The linker places both; their places are owned by
 [memory_design.md](../memory_design.md) (§ Banked layout on c64,
 § Memory Map — m65).
 
-**Depends on:** mem (`kernal_bank_out`), zp (`sym_name`, `sym_val`,
+**Depends on:** mem (c64: `kernal_bank_out`), zp (`sym_name`, `sym_val`,
 `sym_wide`, `_st_*`).
 
 ## Design

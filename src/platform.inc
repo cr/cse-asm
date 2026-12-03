@@ -615,10 +615,11 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; ── KERNAL calls (§ KERNAL calls) ────────────────────────────────────
 ; Call / tail-jump to a KERNAL jump-table entry under the KERNAL's
 ; prerequisites.  A, X, Y and C pass through in both directions; N/Z
-; follow A on m65.  m65: through the entry's thunk kc_<entry>
-; (kc_thunks.s): the jump table needs B = 0 (book I-3), CSE runs with
-; its own base page.  An entry without a thunk is an unresolved
-; external at link time.
+; follow A on m65 and c128.  m65, c128: through the entry's thunk
+; kc_<entry> (kc_thunks.s) — m65: the jump table needs B = 0 (book
+; I-3), CSE runs with its own base page; c128: the KERNAL's
+; configuration around the entry (the trampoline kcall).  An entry
+; without a thunk is an unresolved external at link time.
 .macro KCALL entry
   .ifndef PLATFORM_KCALL_THUNK
         jsr entry
@@ -637,16 +638,18 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
   .endif
 .endmacro
 
-; m65: the thunk kc_<entry>, imported unless this module defines it.
+; m65, c128: the thunk kc_<entry>, imported unless this module defines it.
 .macro _KC_IMPORT entry
   .ifndef .ident(.concat("kc_", .string(entry)))
         .import .ident(.concat("kc_", .string(entry)))
   .endif
 .endmacro
 
-; KC_THUNK entry — m65: the entry's thunk, kc_<entry>: B = 0 around
-; the call (kc_pre, kc_ret: kc_thunks.s), A X Y C kept, N/Z from A.
-; `last` nonblank: the thunk falls into kc_ret, which must follow.
+; KC_THUNK entry — the entry's thunk, kc_<entry> (kc_thunks.s): A X Y
+; C kept, N/Z from A.  m65: B = 0 around the call (kc_pre, kc_ret);
+; c128: A pushed, the entry's low byte to the trampoline (kc_go).
+; `last` nonblank: the thunk falls into what must follow it — m65
+; kc_ret, c128 kc_go.
 .macro KC_THUNK entry, last
         .export .ident(.concat("kc_", .string(entry)))
 .ident(.concat("kc_", .string(entry))):
@@ -677,8 +680,8 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; CCALL target — call cold code (the KCODE segment).  c64: KCODE runs
 ; in the RAM under the KERNAL, so the call banks the KERNAL out around
 ; it (mem.s cold_enter / cold_leave: A, X, Y and the routine's P kept);
-; cold code calls no KERNAL routine and nothing that does.  m65: KCODE
-; is in CSE's window, a plain jsr.
+; cold code calls no KERNAL routine and nothing that does.  m65, c128:
+; KCODE is in CSE's view, a plain jsr.
 .macro CCALL target
   .ifdef PLATFORM_KERNAL_BANKED
         jsr cold_enter
@@ -888,7 +891,7 @@ CIA1_PRB        = $DC01
 ; ── Disk bank (§ Disk bank) ──────────────────────────────────────────
 ; Precedes each OPEN and LOAD (before LOAD's register arguments): the
 ; banks of the data (`bank`, BANK_USER when blank) and of the filename
-; (CSE's view).  c64: empty.  m65: clobbers A, X.  `tail` nonblank:
+; (CSE's view).  c64: empty.  m65, c128: clobbers A, X.  `tail` nonblank:
 ; the routine's end (_TAIL).
 .macro PLAT_SETBNK bank, tail
   .ifdef PLATFORM_BANKS
@@ -911,7 +914,7 @@ CIA1_PRB        = $DC01
 ; ── Banking (§ Banking) ──────────────────────────────────────────────
 ; For the sites whose banking does not fit kernal_bank_out / _in's
 ; batch protocol.  They compose: BANK_PUSH · BANK_IN_A … BANK_POP.
-; m65: empty — nothing of CSE's is under the KERNAL.
+; m65, c128: empty — nothing of CSE's is under the KERNAL.
 
 ; A ← the caller's configuration, pushed.
 .macro BANK_PUSH
@@ -957,14 +960,16 @@ CIA1_PRB        = $DC01
 ; ── in_userland's third value (main.md § NMI dispatch) ──────────────
 ; $80 user code running, 0 the kernel, $40 a transition: a break from
 ; its entry to handler_finalize, a resume from _rtu_body to the rti
-; (c64; on m65 PLAT_TO_USER's store).  The NMI handler ignores an NMI
+; (c64; on m65 PLAT_TO_USER's store, on c128 its asl before the
+; KERNAL's $FF33).  The NMI handler ignores an NMI
 ; in it; the BRK handler takes a BRK in it as a fault.
 IU_TRANSIT      = $40
 
 ; ── The border's segment (build_system.md § Main build) ─────────────
 ; c64: BORDER, the runtime's first segment, below $A000 — the code that
-; runs while the user's $01 is live (BASIC ROM may be banked in).  m65:
-; CODE (the user's banking never covers CSE's window).
+; runs while the user's $01 is live (BASIC ROM may be banked in).  m65,
+; c128: CODE (m65: the user's banking never covers CSE's window; c128:
+; what runs under the program's configuration is common RAM's).
 .macro SEG_BORDER
   .ifdef PLATFORM_BORDER
         .segment "BORDER"
@@ -1111,8 +1116,9 @@ name:   .res FAR_SIZE
 .endmacro
 
 ; A screen pointer: its bank is the current mode's (scr_bank, 4 in
-; 80 x 50), set wherever the pointer is set (§ Display).  c64: empty.
-; m65: clobbers A (no site needs it kept).
+; 80 x 50), set wherever the pointer is set (§ Display).  c64, c128:
+; empty (the c128's cells go through the display's routine).  m65:
+; clobbers A (no site needs it kept).
 .macro FAR_BANK_SCREEN name
         _FAR_ROW name
   .ifdef PLATFORM_M65

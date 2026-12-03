@@ -323,7 +323,7 @@ cold_preview_done: .res 1       ; cold-preview marker.  Set by
                                 ; by main.s's end_debug_body too.
 
 ; h / f / T (cold_cmd): the start and the destination, each an address
-; and (m65) its space — rec_ld / rec_st copy one to and from rp_addr —
+; and (m65, c128) its space — rec_ld / rec_st copy one to and from rp_addr —
 ; and the pattern's length (T: bit 7, the copy runs downwards)
 .ifdef PLATFORM_FLAT
 HFT_REC = 3 + BANK_W            ; addr (2), flat (1), m65 bank (BANK_W)
@@ -460,7 +460,7 @@ io_addr_cmd:
 ; the LOG_ERR/WARN/INFO level constants.
 .include "log.inc"
 
-; ── The address spaces (m65; repl.md § Banks) ─────────────────────────
+; ── The address spaces (m65, c128; repl.md § Banks) ───────────────────
 ; SPACE_CPU: the current and the command address are CPU addresses —
 ; at every site that sets them from a CPU source.  Clobbers A; C kept.
 .macro SPACE_CPU
@@ -470,8 +470,9 @@ io_addr_cmd:
 .endmacro
 
 ; FAR_CUR name: the pointer's offset holds rp_addr's low word; set its
-; bank and megabyte for the command's space (platform_layer.md § Far
-; memory).  Clobbers A, P.  c64: empty, as FAR_USER.
+; bank and megabyte (c128: its configuration) for the command's space
+; (platform_layer.md § Far memory).  Clobbers A, X, P.  c64: empty, as
+; FAR_USER.
 .macro FAR_CUR name
   .ifdef PLATFORM_FAR
         ldx #name
@@ -1927,8 +1928,8 @@ try_addr_or_err:
         rts
 .endproc
 
-; addr_arg — an address argument into rp_addr (m65: and its space,
-; addr_flat's rule), try_expr's contract: C=1 taken; C=0 and Z=1
+; addr_arg — an address argument into rp_addr (m65, c128: and its
+; space; m65 by addr_flat's rule), try_expr's contract: C=1 taken; C=0 and Z=1
 ; none (rp_addr as it was), Z=0 an expression error, printed.  `d`
 ; (resident) and the transfers' hft_addr (cold code, KCODE) share
 ; it, so it is resident: cold code may call resident code.
@@ -2383,7 +2384,7 @@ c_k:    .res 1                          ;   the position shown
 ; - Reverse-video bit is stripped; scr_to_pet turns each screen code
 ;   into PETSCII (the lowercase set: lowercase letters $41-$5A,
 ;   SHIFTed letters $C1-$DA, graphics and SHIFT+SPACE $A0-$BF).
-; - All WIDTH columns are read (m65: 40 or 80, the mode's).
+; - All WIDTH columns are read (m65, c128: 40 or 80, the mode's).
 ; Clobbers: A, X, Y, _io_scr (m65: _io_col, Z).
 ; ═══════════════════════════════════════════════════════════
 .proc read_line
@@ -2413,7 +2414,7 @@ c_k:    .res 1                          ;   the position shown
 
 ; ═══════════════════════════════════════════════════════════
 ; show_prompt — print "AAAA:" for cur_addr at column 0 of the cursor
-; row; io_addr — the same for rp_addr.  rp_addr (m65: and its space)
+; row; io_addr — the same for rp_addr.  rp_addr (m65, c128: and its space)
 ; := the current address.  Clobbers A, X, Y.
 ; ═══════════════════════════════════════════════════════════
 show_prompt:
@@ -2443,7 +2444,7 @@ io_addr:
 
 ; at_rp — rp_ptr2 := rp_addr in its space (FAR_CUR), Y = 0: for zp_peek /
 ; zp_poke (`m`'s and `.`'s rows and writes, `h` `f` `T`'s bytes; resident:
-; cold code may call it).  Clobbers A, P (m65: and X).
+; cold code may call it).  Clobbers A, P (m65, c128: and X).
 at_rp:
         lda rp_addr
         sta rp_ptr2
@@ -2728,7 +2729,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ; ═══════════════════════════════════════════════════════════
 ; emit_mem — print memory dump line
 ;   rp_addr = address, A = cols (0 → a full row; capped at the row:
-;   8, m65 mem_row's 8 or 16).  Out: rp_save = the cols shown.
+;   8; m65, c128 mem_row's 8 or 16).  Out: rp_save = the cols shown.
 ; ═══════════════════════════════════════════════════════════
 .proc emit_mem
 .ifndef PLATFORM_GEOMETRY
@@ -3268,7 +3269,7 @@ brk_at_cur:
 ; ═══════════════════════════════════════════════════════════
 .proc cmd_disasm
         ; An optional address argument (addr_arg: the expression `j`
-        ; takes, m65 flat when it is), else cur_addr — the addressed
+        ; takes, flat when it is), else cur_addr — the addressed
         ; form `1000:d` set it via exec_line before this proc runs;
         ; then nothing else on the line (pop-trick).
         jsr load_curaddr
@@ -3327,11 +3328,12 @@ brk_at_cur:
         ; The first word (repl.md § Banks): two hex digits begin the
         ; edit bytes; anything else is an address expression — the one
         ; reader every address argument has (addr_arg): `m 2000` is
-        ; decimal, as `j 2000`; `m $2000`, `m main`, m65 `m 4.2000`
+        ; decimal, as `j 2000`; `m $2000`, `m main`, m65 `m 4.2000`,
+        ; c128 `m 1.2000`
         jsr pair_at_ptr1
         jcc @no_addr            ; the edit bytes at the current address
         jsr addr_arg
-        bcs :+                  ; the address in rp_addr (m65: its space)
+        bcs :+                  ; the address in rp_addr (m65, c128: its space)
         jeq @no_addr            ; empty: the current address
         rts                     ; an error, printed
 :       jsr skip_sp_ptr1
@@ -3342,7 +3344,7 @@ brk_at_cur:
         jcs @dump
 
 @edit:  ; Parse every edit byte into zp_stage_buf first, check the
-        ; line's end, then (m65) the whole run, then write: a refused
+        ; line's end, then (m65, c128) the whole run, then write: a refused
         ; line writes nothing.
         lda #0
         sta rp_cnt              ; nbytes
@@ -3436,8 +3438,8 @@ brk_at_cur:
 ;                          where the pattern begins
 ;   f START END PATTERN    the pattern repeated over the range
 ;   T START END DEST       the range copied to DEST, overlap-safe
-; The range is START-END, both included, 64 K at most; m65: a flat
-; START with a CPU END takes END as the length.  The bytes are `m`'s:
+; The range is START-END, both included, 64 K at most; m65, c128: a
+; flat START with a CPU END takes END as the length.  The bytes are `m`'s:
 ; read by zp_peek, written by zp_poke.  A destination in CSE's memory
 ; is refused before any byte is written.
 ; c64: cold code, run by exec_line's @h_cold through cold_enter /
@@ -3485,8 +3487,8 @@ brk_at_cur:
 @r:     rts
 .endproc
 
-; hft_addr — the next address argument into rp_addr (m65: and its
-; space, addr_flat's rule).  C=0 done; C=1 an error, printed (no
+; hft_addr — the next address argument into rp_addr (m65, c128: and
+; its space; m65 by addr_flat's rule).  C=0 done; C=1 an error, printed (no
 ; argument: `;?syntax`).
 hft_addr:
         jsr addr_arg
@@ -3499,9 +3501,9 @@ hft_addr:
         rts
 
 ; hft_count — rp_cnt := END (rp) - START (the record), the range's
-; bytes - 1.  m65: a flat START with a CPU END: END is the length
-; (1-$FFFF); a CPU START with a flat END, or two flat ends more than
-; $FFFF apart, refused.  C=1: `;?range`.
+; bytes - 1.  m65, c128: a flat START with a CPU END: END is the
+; length (1-$FFFF); a CPU START with a flat END, or two flat ends more
+; than $FFFF apart (c128: in two banks), refused.  C=1: `;?range`.
 hft_count:
 .ifdef PLATFORM_FLAT
         bit hft_rec + HFT_SRC + 2
@@ -3599,7 +3601,7 @@ hft_pattern:
 ; $E000-$FFFF (the RAM under the KERNAL) — a run wrapping past $FFFF
 ; reaches it too.  m65: no byte the write guard refuses (cur_write_ok:
 ; CSE's page, the DOS buffers, banks 2-3), checked at the start and at
-; every page edge after it.
+; every page edge after it.  c128: no byte in the guard's rows (span_ok).
 dest_ok:
 .ifndef PLATFORM_FAR
         lda hft_rec,x
@@ -3679,7 +3681,7 @@ dest_ok:
 :       rts
 .endif
 
-; rec_ld / rec_st — rp_addr (m65: and its space) from / to the record
+; rec_ld / rec_st — rp_addr (m65, c128: and its space) from / to the record
 ; at X (HFT_SRC, HFT_DST).  Preserve X, Y.
 rec_ld:
         lda hft_rec,x
@@ -3778,7 +3780,7 @@ fill:
         jsr rec_ld
         ldx #0
 @lp:    stx rp_save             ; the pattern's index
-        jsr at_rp               ; (m65: clobbers X)
+        jsr at_rp               ; (m65, c128: clobbers X)
         ldx rp_save
         lda line_buf,x
         jsr zp_poke
@@ -5325,7 +5327,7 @@ prg_ok_done:
 ; Full mode:   all sections, highlighted free, caller does newline
 ; The body is cold code (repl.md § cmd_info): c64, cmd_info is a
 ; resident entry that runs it with the KERNAL banked out (cold_enter
-; and cold_leave pass C through); m65, cmd_info is the body.
+; and cold_leave pass C through); m65, c128: cmd_info is the body.
 .ifdef PLATFORM_KERNAL_BANKED
 cmd_info_full:                  ; `i`: C=0, the full map
         clc

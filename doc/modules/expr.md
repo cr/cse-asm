@@ -129,7 +129,7 @@ stack `_ex_stk` (198,
 `_ex_binop`'s dispatch to the operators.
 
 **Depends on:** cse_io (`io_is_blank`), symtab (`sym_lookup`,
-`sym_fwd`), mem (`kernal_bank_out` / `kernal_bank_in` for the
+`sym_fwd`), mem (c64: `kernal_bank_out` / `kernal_bank_in` for the
 wrapper), strings
 (`err_str_lo` / `err_str_hi`), zp (`expr_ptr`,
 `expr_val`, `expr_wide`, `asm_pc`, `sym_name`, `sym_val`, `sym_wide`,

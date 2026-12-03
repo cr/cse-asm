@@ -34,7 +34,9 @@
         .export sym_stamp, sym_fwd
         .export fold_char_a
 
-        .import kernal_bank_out
+.ifdef PLATFORM_KERNAL_BANKED
+        .import kernal_bank_out         ; mem.s (KERNAL_BANK)
+.endif
 
         .importzp sym_name, sym_val, sym_wide
 

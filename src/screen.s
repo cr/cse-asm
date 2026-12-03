@@ -794,8 +794,8 @@ screen_mode_set:
 
 ; ═════════════════════════════════════════════════════════
 ; kernal_screen_reset — restore KERNAL screen-edit ZP to a
-; pristine post-init state (the c64 body; the m65 body below has its
-; own note).  Defends against NMI-during-CHROUT
+; pristine post-init state (the c64 body; the m65 and c128 body below
+; has its own note).  Defends against NMI-during-CHROUT
 ; corruption (RESTORE pressed mid-`$FFD2` loop): KERNAL CHROUT
 ; transiently mutates several ZP bytes that PLOT does not touch,
 ; and an interrupting NMI captures those bytes mid-update.  Left
@@ -895,7 +895,8 @@ screen_mode_set:
 ; newline — advance to next row, scroll if at bottom
 ; The scroll, inline (its one caller): screen RAM up one row, the last
 ; row cleared.  Color RAM: c64 static (restore_colors fills it once,
-; nothing scrolls it); m65 scrolled with the screen.
+; nothing scrolls it); m65 scrolled with the screen; c128 the editor's
+; ESC V scrolls both.
 ; ═════════════════════════════════════════════════════════
 .proc newline
         lda IO_CY
@@ -981,4 +982,4 @@ cursor_row:
 cursor_hide = cursor_show
 
 ; Color RAM: c64 static (restore_colors fills it, nothing scrolls it);
-; m65 newline's scroll moves it with the rows.
+; m65 newline's scroll moves it with the rows (c128: the editor's).

@@ -78,8 +78,10 @@
         .importzp asm_tmp2              ; ZPREL's zero-page byte (mode_parse)
 .endif
 
-        ; banking
+        ; banking (KERNAL_BANK: c64)
+.ifdef PLATFORM_KERNAL_BANKED
         .import kernal_bank_out, kernal_bank_in
+.endif
 
 .ifdef MEGA_SUPPORT
 PFX_Q      = %00000001      ; asm_pfx: emit $42 $42

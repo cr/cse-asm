@@ -100,7 +100,7 @@ used by the error exits to unwind nested `jsr` frames in one step
 |---|---|---|
 | `asm_err_code` | 1 | Error category (0/1/2 per the table above), set by every error exit; read by callers (asm_src.s, repl.s) for tag dispatch |
 
-**Depends on:** mem (`kernal_bank_in`), zp (`_asm_saved_sp`)
+**Depends on:** mem (c64: `kernal_bank_in`), zp (`_asm_saved_sp`)
 
 ## Design
 
@@ -177,7 +177,8 @@ live.
 - `_asm_saved_sp` is written exactly once per top-level `asm_line`
   invocation.  Nested re-entry would corrupt it; asm_line is not
   re-entrant.
-- `kernal_bank_in` is called unconditionally on error.  Inside an
+- `kernal_bank_in` is called unconditionally on error (c64; the
+  `KERNAL_BANK` macro is empty on m65 and c128).  Inside an
   `asm_assemble` batch (`kernal_out=1`) this is a no-op, which is
   the correct behaviour — the batch caller will re-bank at its own
   exit.

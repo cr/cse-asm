@@ -57,7 +57,9 @@
 
         .import io_is_blank             ; cse_io.s
         .import sym_lookup, sym_fwd, fold_char_a
-        .import kernal_bank_out, kernal_bank_in
+.ifdef PLATFORM_KERNAL_BANKED
+        .import kernal_bank_out, kernal_bank_in ; mem.s (KERNAL_BANK)
+.endif
         .importzp sym_name, sym_val, sym_wide
 
 ; ── Imports: strings.s ──────────────────────────────────────

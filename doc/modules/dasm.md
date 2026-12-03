@@ -92,7 +92,7 @@ Caveats); after the peel `_dasm_in[0]` is the base opcode; `_dasm_pfx`
 **Depends on:** dasm_tables (GENERATED — `dasm_mne_str`,
 `dasm_mode_len`, `dasm_mode_fmt`, `dasm_cpu_map_lo/hi`;
 `dasm_view_bm` where `DASM_SUBSET_CPU`; `dasm_q_map` on m65), mem
-(`kernal_bank_out` / `kernal_bank_in`), cse_io (`_bit_tab`, where
+(c64: `kernal_bank_out` / `kernal_bank_in`), cse_io (`_bit_tab`, where
 `DASM_SUBSET_CPU`), zp (`asm_cpu`, `_dasm_*`).
 It `.include`s the generated `dasm_mne_idx.s` (constants, not
 linked), `cpu_set.inc` (`MODE_*`, `ASM_CPU_*`, `INSN_MAX` —

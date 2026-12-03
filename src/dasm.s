@@ -48,7 +48,9 @@ PFX_Q     = %00000001           ; _dasm_pfx: $42 $42 peeled
 PFX_FAR   = %00000010           ;            $EA peeled: [ ] for ( )
 PFX_ASZPI = %00000100           ;            ZPIZ printed ($nn): a Q-map 2 form
 .endif
-        .import kernal_bank_out, kernal_bank_in
+.ifdef PLATFORM_KERNAL_BANKED
+        .import kernal_bank_out, kernal_bank_in ; mem.s (KERNAL_BANK)
+.endif
 
 ; ── ZP usage ─────────────────────────────────────────────
 .importzp _dasm_ptr, _dasm_mne, _dasm_wptr, _dasm_midx, _dasm_mode

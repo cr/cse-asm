@@ -69,7 +69,8 @@
         ; The buffer's ceiling BUF_END (exclusive) and floor BUF_FLOOR
         ; are platform.inc's: the c64 runtime start and growth limit
         ; (linker symbols, page-aligned by compute_layout.py), the m65
-        ; source region's offsets.  Both page-aligned: a pointer in the
+        ; source region's offsets, the c128's bank-1 floor and KBSS's
+        ; start.  Both page-aligned: a pointer in the
         ; buffer is at or past BUF_END when its high byte is, and
         ; buf_base moves by whole pages, so the compares here and in
         ; editor.s read high bytes only.
@@ -147,13 +148,13 @@ gb_done:
         rts                     ; leaf — caller publishes workend
 
 ; ── define_ws_syms — register both workspace symbols ─────────
-; workstart = $0800 (fixed), workend = clip_base - 1 (dynamic; m65:
-; PROG_HI).
+; workstart = WORKSTART (fixed: c64 $0800; m65, c128 PROG_LO),
+; workend = clip_base - 1 (c64, dynamic; m65, c128: PROG_HI, fixed).
 ; Called from main.s cold-init and asm_src.s::asm_assemble after
 ; sym_clear.  Falls through into update_workend for the workend
 ; half — saves bytes vs. two independent procs.
 .proc define_ws_syms
-        ; workstart ($0800, fixed)
+        ; workstart (WORKSTART, fixed)
 .ifdef PLATFORM_WIDE
         lda #0                  ; 32-bit values: a zero upper word
         sta sym_val+2
@@ -170,7 +171,7 @@ gb_done:
 .endproc
 
 ; ── update_workend — redefine workend symbol from clip_base ───
-; workend = clip_base - 1 (c64; m65: PROG_HI).  Called after any
+; workend = clip_base - 1 (c64; m65, c128: PROG_HI).  Called after any
 ; clip_base change (ed_init, gb_ensure_room, the clipboard routines)
 ; and also falls-into from define_ws_syms above.
 .proc update_workend

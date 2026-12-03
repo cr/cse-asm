@@ -187,7 +187,7 @@ mn_asm_tables (`asm_oplen`, `ASM_ZONE_G`, `ASM_ZONE_D`; on m65
 `mn_base_op`, `mn_profile`), mn_modes (`mn_modes_lo` — the ACC-bit
 test that sets `_au_no_acc`), asm_err (`asm_error`, `asm_expr_error`,
 `asm_cpu_error`), mem
-(`kernal_bank_out` / `kernal_bank_in`), zp (`_asm_saved_sp`,
+(c64: `kernal_bank_out` / `kernal_bank_in`), zp (`_asm_saved_sp`,
 `asm_pc`, `asm_out`, `asm_len`, `asm_cpu`, `asm_prof`,
 `asm_pidx`, `asm_base`, `asm_mode`, `asm_tmp`, `asm_tmp2`, `asm_ptr`,
 `asm_opr`, `mn_c1`–`mn_c3`); `.include`s `cpu_set.inc` (`MODE_*`, `ASM_CPU_*`,

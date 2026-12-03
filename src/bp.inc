@@ -2,9 +2,9 @@
 ; Owner: doc/modules/breakpoints.md
 ;
 ; Included after platform.inc by breakpoints.s and by the modules that
-; index bp_table by slot (debugger.s, repl.s).  c64: [lo, hi, saved,
-; flags]; m65: a flat address [offset lo, hi, bank, megabyte, saved,
-; flags] — a breakpoint belongs to its physical byte.
+; index bp_table by slot (debugger.s, repl.s).  c64, c128: [lo, hi,
+; saved, flags]; m65: a flat address [offset lo, hi, bank, megabyte,
+; saved, flags] — a breakpoint belongs to its physical byte.
 
 .include "platform.inc"
 

@@ -2,7 +2,7 @@
 ; Owner: doc/modules/editor.md
 ;
 ; Screen layout:
-;   Rows 0 .. ED_LAST   Source text (ED_ROWS lines: 22 on c64; m65 height − 3)
+;   Rows 0 .. ED_LAST   Source text (ED_ROWS lines: 22 on c64; m65, c128 height − 3)
 ;   Row  ED_STATUS_ROW  Status bar
 ;   The two rows below  Last 2 lines preserved from REPL
 
@@ -73,7 +73,7 @@ ed_save_lines = disk_seq_lines
 .endif
 
 ; ── Constants ────────────────────────────────────────────────
-; The rows (platform.inc's operand defines; m65 run-time cells):
+; The rows (platform.inc's operand defines; m65, c128 run-time cells):
 ; ED_ROWS source rows (0 .. ED_LAST), the status bar on ED_STATUS_ROW,
 ; the two context rows below it.
 ; BUF_END (exclusive) and BUF_FLOOR: platform.inc's, page-aligned
@@ -116,7 +116,8 @@ CH_ESC       = $1B              ; the MEGA65's ESC
 ; P_GOTO while one is open; its text (PETSCII, as typed), length, key
 ; and the find position (the current match, which a hidden one leaves
 ; right of the capped cursor) in ED_PROMPT — on the c64 KBSS, under
-; the KERNAL, where only the cold code reads them; on m65 BSS (below).
+; the KERNAL, where only the cold code reads them; on m65 and c128 BSS
+; (below).
 P_FIND   = 1
 P_GOTO   = 2
 PR_MAX   = 12                   ; the find's characters (the go-to's: 5)
@@ -164,7 +165,7 @@ sel_m0:         .res 2          ;   and ed_mark1 (the same order)
 
 ; The status bar's fixed field from col 19, reversed screen codes:
 ; `free:` and workstart, `-` (c64: then ed_status_free's workend, cols
-; 29-32; m65: workend fixed, PROG_HI, so in the table too)
+; 29-32; m65, c128: workend fixed, PROG_HI, so in the table too)
 .define HEXSC(n) ($80 | (((n) < 10) * ($30 + (n)) + ((n) >= 10) * ((n) - 9)))
 st_free:
         .byte $86, $92, $85, $85, $BA   ; free:
@@ -599,8 +600,8 @@ _line_back:                     ; ed_scr back to its line's start
         SEG_XCODE
 .endproc
 
-; ── ed_status_pos — update cursor position (cols 33-39; m65: from
-; the right edge, _ed_status_right) ──────────────────────────────
+; ── ed_status_pos — update cursor position (cols 33-39; m65, c128:
+; from the right edge, _ed_status_right) ─────────────────────────
 .proc ed_status_pos
         ; Screen pointer to status row
 .ifndef PLATFORM_GEOMETRY
@@ -782,7 +783,7 @@ _line_back:                     ; ed_scr back to its line's start
         jsr _ed_status_right    ; the fields below anchored right
 .endif
 
-        ; the fixed field: free:WWWW- (m65: and workend) from col 19
+        ; the fixed field: free:WWWW- (m65, c128: and workend) from col 19
         ldy #19 + ST_FREE_N - 1
 @free:  lda st_free - 19,y
         SCR_STA ed_scr

@@ -54,7 +54,9 @@
 .else
         .importzp _asm_saved_sp
 .endif
-        .import kernal_bank_in
+.ifdef PLATFORM_KERNAL_BANKED
+        .import kernal_bank_in          ; mem.s (KERNAL_BANK)
+.endif
 
 ; ── BSS ──────────────────────────────────────────────────────
 .segment "BSS"

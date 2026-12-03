@@ -41,11 +41,11 @@
 .endif
         .import         sym_define, sym_clear, sym_stamp, sym_fwd   ; symtab.s
 SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp)
-        .import         kernal_bank_out, kernal_bank_in     ; mem.s
 .ifdef PLATFORM_M65
         .import         far_write_ok                        ; mem.s: the emit gate
 .endif
 .ifdef PLATFORM_KERNAL_BANKED
+        .import         kernal_bank_out, kernal_bank_in     ; mem.s (KERNAL_BANK)
         .importzp       kernal_out                          ; zp.s
 .endif
         .import         io_puts, io_putc, io_putdec, io_puthex4, io_clear_eol, newline

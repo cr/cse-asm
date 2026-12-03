@@ -3,9 +3,11 @@
 ;
 ; Screen I/O functions.  Single arg in A or A/X.
 ; Cursor position: IO_CX / IO_CY — the KERNAL's $D3 / $D6 on c64, CSE's
-; own base-page cells on m65.  Call io_sync after changing IO_CY to
-; tell the KERNAL.  m65: the geometry is run-time (io_geometry), the
-; screen pointer far, in the screen's bank (doc/modules/cse_io.md).
+; own zero-page cells on m65 (its base page) and c128.  Call io_sync
+; after changing IO_CY to tell the KERNAL.  m65, c128: the geometry is
+; run-time (io_geometry); m65: the screen pointer far, in the screen's
+; bank; c128: a cell through the display's routine
+; (doc/modules/cse_io.md).
 ;
 ; INVARIANT (c64): $CC must be 1 (KERNAL cursor disabled).  io_init
 ; enforces this.  All IRQ safety guarantees depend on it.
@@ -314,8 +316,8 @@ user_lda:
 
 ; ── io_init — must be called once at startup ──────────────────────────
 ; Disables KERNAL cursor ($CC=1).  All cse_io IRQ safety depends on this.
-; m65: the KERNAL keeps its blink off for code started by SYS; the
-; geometry is read (io_geometry, tail call).
+; m65: the KERNAL keeps its blink off for code started by SYS; m65,
+; c128: the geometry is read (io_geometry, tail call).
 io_init:
 .ifdef PLATFORM_KERNAL_CURSOR
         lda #1
