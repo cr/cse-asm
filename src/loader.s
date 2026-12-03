@@ -318,10 +318,11 @@ install_jobs:
 
 ; ═════════════════════════════════════════════════════════════
 ; c128: the RAM installation (loader.md § On c128).  Entered from
-; `10 SYS 7181` in bank 15 ($FF00 = $00).  Runs under $3F (RAM 0
-; everywhere: this code at $1C0D and the image it copies, which BASIC's
-; ROM hides in bank 15); every write to bank 1 goes through the copier,
-; a routine first put in page 1 — the stack's page, which every
+; `10 SYS 7181` in bank 15 ($FF00 = $00).  Runs under $0E (BASIC out:
+; RAM 0 to $BFFF — this code at $1C0D and the image, which the link
+; bounds below $C000 — and the KERNAL's ROM above, whose page above the
+; MMU it mirrors); every write to bank 1 goes through the copier, a
+; routine first put in page 1 — the stack's page, which every
 ; configuration shows — beside the jump into _main under $7E.
 ; ═════════════════════════════════════════════════════════════
 .ifdef PLATFORM_C128
@@ -334,28 +335,24 @@ install_jobs:
         .import __KBSS_RUN__, __KBSS_SIZE__, __BSS_RUN__, __BSS_SIZE__
         .import c_exit_irq      ; main.s: the exit stub's $0A04
 
+; The job: six bytes, the copier's state, loaded to $02-$07.
 ptr1    = $02                   ; the source
 ptr2    = $04                   ; the destination
+cp_y    = $06                   ; Y's start
+cp_n    = $07                   ; the pages
 XFER    = $0100                 ; the copier's home while the loader runs
 
-; COPY src, dst, n: n bytes, the pointers biased down by b = -n & $FF
+; JOB src, dst, n: n bytes, the pointers biased down by b = -n & $FF
 ; and Y started at b, so whole turns of Y end on the last byte.
-.macro COPY src, dst, n
-        lda #<(src - ((-(n)) & $FF))
-        sta ptr1
-        lda #>(src - ((-(n)) & $FF))
-        sta ptr1+1
-        FILL dst, n
-.endmacro
-.macro FILL dst, n
+.macro JOB src, dst, n
         .assert (n) > 0, error, "the copier takes 1 byte or more"
-        lda #<(dst - ((-(n)) & $FF))
-        sta ptr2
-        lda #>(dst - ((-(n)) & $FF))
-        sta ptr2+1
-        ldy #<(-(n))
-        ldx #>((n) + $FF)
-        jsr cp
+        .word src - ((-(n)) & $FF), dst - ((-(n)) & $FF)
+        .byte <(-(n)), >((n) + $FF)
+.endmacro
+; FILL v, dst, n: a job whose source pointer's low byte is v — the
+; byte the copier's first read, `lda ptr1`, takes.
+.macro FILL v, dst, n
+        JOB (v) + ((-(n)) & $FF), dst, n
 .endmacro
 
 .segment "LOADER"
@@ -363,54 +360,65 @@ loader_entry:
         sei
         ldx #STACK_TOP
         txs
-        lda #CFG_RAM0           ; RAM 0 everywhere: this code is RAM 0
-        sta MMU_CR              ;   in bank 15 too
-        ldx #XFER_LEN - 1
+        lda #CFG_USER           ; BASIC out: the image and this code are
+        sta MMU_CR              ;   RAM 0, the ROM's page above the MMU
+        ldx #XFER_LEN - 1       ;   the KERNAL's
 @xf:    lda xfer_img,x
         sta XFER,x
         dex
         bpl @xf
-        .assert __KDATA_LOAD__ + __KDATA_SIZE__ = __KCODE_LOAD__, error, "KCODE loads right after KDATA"
-        .assert __KDATA_RUN__ + __KDATA_SIZE__ = __KCODE_RUN__, error, "KCODE runs right after KDATA"
-        COPY __CODE_LOAD__,   __CODE_RUN__,   __CODE_SIZE__ + __RODATA_SIZE__
-        COPY __KDATA_LOAD__,  __KDATA_RUN__,  __KDATA_SIZE__ + __KCODE_SIZE__
-        COPY __XCODE_LOAD__,  __XCODE_RUN__,  __XCODE_SIZE__
-        COPY __COMMON_LOAD__, __COMMON_RUN__, __COMMON_SIZE__
+        ldx #JOBS_LEN - 1       ; the jobs, from the table's end
+@job:   ldy #5
+@b:     lda jobs,x
+        sta a:ptr1,y
+        dex
+        dey
+        bpl @b
+        ldy cp_y
+        jsr cp                  ; (X kept)
+        txa
+        bpl @job
         lda BASIC_IRQ           ; BASIC's interrupt part off while CSE
         sta c_exit_irq + 1      ;   runs; the exit stub puts it back
         and #$FE
         sta BASIC_IRQ
-        lda #CFG_SYSTEM         ; the ROM's interrupt page and vectors,
-        sta MMU_CR              ;   bank 15 to RAM 1 (the mirror)
-        sta cp_r + 1
-        COPY $FF05, $FF05, $FFFF - $FF05 + 1
-        lda #$A9                ; the copier fills: lda #0 for its read
-        sta cp_rd
-        lda #0
-        sta cp_rd + 1
-        FILL __KBSS_RUN__, __KBSS_SIZE__
-        FILL __BSS_RUN__,  __BSS_SIZE__
         jmp enter
 
-; The copier and the entry, run at XFER.  cp: X pages, Y from its bias;
-; reads under cp_r's configuration, writes under $7F (RAM 1; common RAM
-; below $0400).  Clobbers A, X, Y.
+; The jobs, run bottom to top: the fills while the copier's read is
+; `lda ptr1`, the last of them its opcode ($B1: lda (ptr1),y), then the
+; copies — COMMON last, before c_exit_irq's operand is written.
+        .assert __KDATA_LOAD__ + __KDATA_SIZE__ = __KCODE_LOAD__, error, "KCODE loads right after KDATA"
+        .assert __KDATA_RUN__ + __KDATA_SIZE__ = __KCODE_RUN__, error, "KCODE runs right after KDATA"
+jobs:   JOB __COMMON_LOAD__, __COMMON_RUN__, __COMMON_SIZE__
+        JOB __XCODE_LOAD__,  __XCODE_RUN__,  __XCODE_SIZE__
+        JOB __KDATA_LOAD__,  __KDATA_RUN__,  __KDATA_SIZE__ + __KCODE_SIZE__
+        JOB __CODE_LOAD__,   __CODE_RUN__,   __CODE_SIZE__ + __RODATA_SIZE__
+        JOB $FF05, $FF05, $FFFF - $FF05 + 1     ; the ROM's page above the MMU
+        FILL $B1, cp_rd, 1                      ; the read: lda (ptr1),y
+        FILL 0, __BSS_RUN__,  __BSS_SIZE__
+        FILL 0, __KBSS_RUN__, __KBSS_SIZE__
+JOBS_LEN = * - jobs
+        .assert JOBS_LEN <= $80, error, "the job loop counts X down with bpl"
+
+; The copier and the entry, run at XFER.  cp: cp_n pages, Y from cp_y;
+; reads under $0E, writes under $7F (RAM 1; common RAM below $0400).
+; Clobbers A, Y; X kept.
 xfer_img:
         .org XFER
 cp:
-cp_rd:  lda (ptr1),y            ; (the fills: lda #0)
+cp_rd:  lda ptr1                ; the fills' read; then lda (ptr1),y
         pha
         lda #CFG_RAM1
         sta MMU_CR
         pla
         sta (ptr2),y
-cp_r:   lda #CFG_RAM0           ; the read configuration back
+        lda #CFG_USER           ; the read configuration back
         sta MMU_CR
         iny
         bne cp
         inc ptr1+1
         inc ptr2+1
-        dex
+        dec cp_n
         bne cp
         rts
 enter:  lda #CFG_CSE            ; CSE's configuration, then its cold start
@@ -420,4 +428,3 @@ XFER_LEN = * - XFER
         .reloc
         .assert XFER_LEN <= $80, error, "the copier stays clear of the stack"
 .endif ; PLATFORM_C128
-

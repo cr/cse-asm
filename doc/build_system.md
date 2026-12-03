@@ -711,7 +711,9 @@ I/O at `1.D000–1.DFFF`, `XCODE` at `1.E000–1.FEFF` (below the
 mirrored interrupt page); the rest — `KBSS` (page-aligned, first:
 `--kbss-first`), `CODE`, `RODATA`, `BSS` — is packed below `1.C000`
 from a floor the pass computes, page-aligned, each area bounded so an
-overflow fails the link; `COMMON` runs in BASIC's input buffer
+overflow fails the link; the PRG's own area, `LOADIMG`, ends below
+`$C000`, as the loader reads it under `$0E` ([loader.md](modules/loader.md));
+`COMMON` runs in BASIC's input buffer
 (`$0204`), `ZEROPAGE` is page 0's `$02–$8F` (`ZPEXTRA`, C2's
 `$80–$83`, left at C3b).  C2's first link: the
 floor `1.8900`, `XCODE` 6 871 B, the PRG 19 919 B.  The floor gate

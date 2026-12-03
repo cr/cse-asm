@@ -1280,11 +1280,11 @@ body per platform: the C64's copy loop; the m65's gate and install
 **c128.**  The RAM installation's loader ([loader.md](modules/loader.md)):
 a BASIC 7 `SYS` stub at `$1C01`; the image copied from bank 0 to its
 places in bank 1 by a copier the loader first puts in page 1 (the
-stack's page, which every configuration shows; `$FF00` `$3F` to read,
-`$7F` to write, a byte at a time); the common-RAM routines installed
-by the same copier; `$0A04` bit 0 cleared; the ROM's page above the
-MMU mirrored; KBSS and BSS cleared; SP at `STACK_TOP`; `_main`, entered
-under `$7E` from page 1.  No ROM byte is in the PRG: the mirror is copied from the
+stack's page, which every configuration shows; `$FF00` `$0E` to read,
+`$7F` to write, a byte at a time), one job table run by one loop:
+KBSS and BSS cleared; the ROM's page above the MMU mirrored; the
+image and the common-RAM routines copied; `$0A04` bit 0 cleared; SP
+at `STACK_TOP`; `_main`, entered under `$7E` from page 1.  No ROM byte is in the PRG: the mirror is copied from the
 machine's ROM.  *(planned)* The ROM installation has no loader.
 
 ## Pending bodies

@@ -50,26 +50,33 @@ has just entered here, `$1C0D`, in bank 15 (`$FF00` = `$00`,
 [memory_design.md § Memory Map — c128](../memory_design.md#memory-map--c128-c128-mode):
 each segment the link places in bank 1 — CODE + RODATA, KDATA +
 KCODE, XCODE — copied there from its load position in bank 0 by the
-**copier**, a 27-byte routine the loader first puts in page 1 (`$0100`,
+**copier**, a 28-byte routine the loader first puts in page 1 (`$0100`,
 the stack's page, which every configuration shows): it reads under
-the loader's configuration (`$3F`, RAM 0 everywhere — BASIC's ROM
-hides the image in bank 15), writes under `$7F` (RAM 1; common RAM
-below `$0400`) and puts the read configuration back, a byte at a time,
-X pages from a biased pointer pair (exact byte counts, link-time
-constants); CSE's common-RAM routines (`COMMON`) installed in BASIC's
-input buffer by the same copier
+the loader's configuration (`$0E`, the run premise's: BASIC's ROM out,
+RAM 0 to `$BFFF` — the image, which the link bounds below `$C000`
+(`LOADIMG` in `c128_cse.cfg.in`) — and the KERNAL's ROM above), writes
+under `$7F` (RAM 1; common RAM below `$0400`) and puts the read
+configuration back, a byte at a time, from a biased pointer pair
+(exact byte counts, link-time constants).  One job table drives it,
+six bytes a job — the source, the destination, Y's start and the
+page count, loaded to `$02–$07` — run from the table's end by one
+loop: KBSS and BSS cleared first, while the copier's read is
+`lda $02` (a fill job's source pointer has the fill byte, 0, as its
+low byte); a one-byte fill of `$B1` over that read's opcode
+(`lda ($02),y`); then the copies — the ROM's page above the MMU
+(`$FF05–$FFFF`: the interrupt page, the jump table, the vectors) to
+the same addresses of RAM 1, CODE + RODATA, KDATA + KCODE, XCODE and
+CSE's common-RAM routines (`COMMON`) into BASIC's input buffer
 ([memory_design.md § Common RAM (c128)](../memory_design.md#common-ram-c128));
-`$0A04` read, kept in the exit stub's operand (`c_exit_irq`, main.s)
-and its bit 0 cleared — BASIC's interrupt part off while CSE runs; the
-ROM's page above the MMU (`$FF05–$FFFF`: the interrupt page, the jump
-table, the vectors) copied from bank 15 (`$00` for the reads) to the
-same addresses of RAM 1; KBSS and BSS cleared (the copier's read
-patched to `lda #0`); SP at `STACK_TOP`, interrupts off; control in
-`_main` under `$7E`, entered from page 1 (`lda #$7E` · `sta $FF00` ·
-`jmp _main`, beside the copier).
+then `$0A04` read, kept in the exit stub's operand (`c_exit_irq`,
+main.s) and its bit 0 cleared — BASIC's interrupt part off while CSE
+runs; SP at `STACK_TOP`, interrupts off; control in `_main` under
+`$7E`, entered from page 1 (`lda #$7E` · `sta $FF00` · `jmp _main`,
+beside the copier).
 **Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; zero page
-`$02–$05` (the copier's pointers); `$0100–$0122` (the copier and the
-entry); BASIC's input buffer; `$0A04` bit 0.
+`$02–$07` (the job: the copier's pointers, Y's start and the page
+count; `$06` / `$07` are where `SYS` leaves A and X); `$0100–$0123`
+(the copier and the entry); BASIC's input buffer; `$0A04` bit 0.
 
 **State:** none — the loader runs once and is overwritten.
 **Depends on:** main (`_main`) — the loader's final `jmp` target after
@@ -223,9 +230,9 @@ this document.
   the KERNAL's jump table excepted — until the relocation is
   complete.  After `jmp _main`, the LOADER memory becomes
   user workspace.
-- `_main` snapshots `$01–$7F` for the exit to BASIC after the loader
-  ran, so the BASIC-side values of `$02–$05` are the loader's pointer
-  leftovers, not BASIC's.
+- `_main` snapshots `$01–$7F` (c128 `$01–$8F`) for the exit to BASIC
+  after the loader ran, so the BASIC-side values of `$02–$05` (c128
+  `$02–$07`) are the loader's leftovers, not BASIC's.
 - Only assembled with `.setcpu "6502"` — never use illegal or CMOS
   opcodes here.  The loader runs on every CSE target regardless of
   build profile.  The m65 body's 45GS02-only instructions come from
