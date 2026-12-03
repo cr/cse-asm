@@ -1220,7 +1220,8 @@ into `irq_rcr` and RESTORE alone puts it back; RUN/STOP+RESTORE ends
 in `cse_refresh` with CSE's `$7E` and `$04`, which the stub set.  The colour RAM is not
 saved (one colour, as on c64).  *(planned)* On the ROM installation
 the save is in CSE's state.  **80 columns** (C6): the VDC's block
-copy, inside the VDC (`vdc_move`, from `copy_1000`'s pointers) — the
+copy, inside the VDC (`vdc_move`, from `copy_1000`'s head on its
+pointers: at the screen a save, else a restore) — the
 screen's `$0000–$07FF` (its 2 000 cells and the unused rest of the
 page) to `$1000–$17FF` and back, eight copies of 256 bytes (register 24
 bit 7 set for the copies and cleared after them, 32 / 33 the source, 18 / 19 the destination, 30 the count;

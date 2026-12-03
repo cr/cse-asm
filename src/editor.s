@@ -2585,8 +2585,28 @@ SEG_XCODE
 ; it.  c128: $D506 $04 -> $05 (common RAM's bottom 4 K: the VIC's screen
 ; at 0.0400 in view), $FF00 $7E -> $7F (RAM 1 under the I/O in view),
 ; back in reverse order; an IRQ's exit ($FF33) restores the $FF00 it
-; interrupted, the NMI's the $D506 its stub read (irq_rcr).
+; interrupted, the NMI's the $D506 its stub read (irq_rcr).  c128 in 80
+; columns (C6): the VDC's block copy instead, its screen page $0000 to
+; its own RAM at VDC_SAVE_HI's $1000 (a save: save_ptr at the screen)
+; or back (a restore).
 .proc copy_1000
+.ifdef PLATFORM_C128
+        bit MODE_80
+        bpl @vic
+        lda save_ptr+1
+        eor #>SCREEN
+        beq :+                  ; a save: from the screen's $0000
+        lda #VDC_SAVE_HI        ; a restore: from $1000
+:       sta save_ptr+1
+        eor #VDC_SAVE_HI        ; the other one the destination
+        sta ed_scr+1
+        lda #0                  ; (and A: a block of 256)
+        sta save_ptr
+        sta ed_scr
+        ldy #8                  ; eight blocks
+        jmp vdc_move
+@vic:
+.endif
 .ifdef PLATFORM_C64
         lda CPU_PORT
         pha
@@ -2643,22 +2663,7 @@ SEG_XCODE
         sta ed_scr
         lda #>REPL_SCREEN
         sta ed_scr+1
-  .ifdef PLATFORM_C128
-        bit MODE_80             ; 80 columns: the VDC's block copy of its
-        bpl @vic                ;   screen page, $0000, to its own RAM at
-        lda #VDC_SAVE_HI        ;   $1000
-        sta ed_scr+1
-        lda #0                  ; (and A: a block of 256)
-        sta save_ptr
-        sta save_ptr+1
-        sta ed_scr
-        ldy #8                  ; eight blocks
-        jsr vdc_move
-        jmp @strip
-@vic:
-  .endif
-        jsr copy_1000
-@strip:
+        jsr copy_1000           ; (c128 80 columns: the VDC's to its $1000)
         ; The context strip, from the screen itself: REPL rows
         ; max(0, cy - 2) and the next to rows 23-24.  Downwards, so
         ; rows 22-23 (the cursor on row 24) do not overwrite their own
@@ -2669,27 +2674,27 @@ SEG_XCODE
         bcs :+
         lda #0
 :       tax
+.ifdef PLATFORM_CELL_DRIVER
+        inx                     ; the second row first, each by _copy_row
+        ldy LAST_ROW            ;   (80 columns: a VDC block copy)
+@ctx:   lda scr_lo,y            ; ed_scr = row Y, row X's destination
+        sta ed_scr
+        lda scr_hi,y
+        sta ed_scr+1
+        tya
+        pha
+        jsr _copy_row           ; X kept
+        pla
+        tay
+        dex
+        dey
+        cpy ED_ROWS             ; H - 3: rows H - 1 and H - 2 done
+        bne @ctx
+.else
         lda scr_lo,x
         sta save_ptr
         lda scr_hi,x
         sta save_ptr+1
-.ifdef PLATFORM_CELL_DRIVER
-        ldx LAST_ROW            ; the strip's rows through the cell
-        dex                     ;   entries: ed_scr at row H - 2, two
-        lda scr_lo,x            ;   rows' cells (79 or 159 down to 0)
-        sta ed_scr
-        lda scr_hi,x
-        sta ed_scr+1
-        lda WIDTH
-        asl
-        tay
-        dey
-@ctx:   SCR_LDA save_ptr
-        SCR_STA ed_scr
-        dey
-        cpy #$FF
-        bne @ctx
-.else
         ldy #79
 @ctx:   SCR_LDA save_ptr
         sta SCREEN + 23 * 40,y
@@ -2779,27 +2784,13 @@ SEG_XCODE
         sta ed_scr
         lda #>SCREEN
         sta ed_scr+1
-  .ifdef PLATFORM_C128
-        bit MODE_80             ; 80 columns: the VDC's save back (C6)
-        bpl @vic
-        lda #VDC_SAVE_HI
-        sta save_ptr+1
-        lda #0                  ; (and A: a block of 256)
-        sta save_ptr
-        sta ed_scr
-        sta ed_scr+1
-        ldy #8
-        jsr vdc_move
-        jmp @cur
-@vic:
-  .endif
-        jsr copy_1000
+        jsr copy_1000           ; (c128 80 columns: the VDC's save back)
 .endif
 .ifdef PLATFORM_DMA
         jsr screen_restore      ; REPL_SCREEN to the mode's screen
 .endif
 
-@cur:   ; Restore REPL cursor position
+        ; Restore REPL cursor position
         lda repl_cur_x
         sta IO_CX
         lda repl_cur_y

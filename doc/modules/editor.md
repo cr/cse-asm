@@ -227,7 +227,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `advance_to_vcol` | A = target col | — | cursor right toward the target, stopping at CR/EOF or before a char that would overshoot |
 | `_strip_label_tab` / `_strip_leading_tab` | — | — | smart-colon (§ Tab character) |
 | `load_insert` | A = byte | — | `ed_load_source` callback: `gb_insert`, sets `_load_overflow` on failure, then drops the rest |
-| `copy_1000` (c64, c128) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with the I/O switched out (the REPL screen save is the RAM under the I/O): c64 `$01` = `$34`, the caller's `$01` put back; c128 common RAM's bottom widened to 4 K and `$FF00` = `$7F` (`inc $D506`, `inc $FF00`), so bank 0's screen and bank 1's RAM under the I/O are both in view, then `$7E` and `$04` back |
+| `copy_1000` (c64, c128) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with the I/O switched out (the REPL screen save is the RAM under the I/O): c64 `$01` = `$34`, the caller's `$01` put back; c128 common RAM's bottom widened to 4 K and `$FF00` = `$7F` (`inc $D506`, `inc $FF00`), so bank 0's screen and bank 1's RAM under the I/O are both in view, then `$7E` and `$04` back; c128 in 80 columns the VDC's block copy instead (its screen page to `$1000` when `save_ptr` is at the screen, else back), the pointers rewritten |
 
 `BUF_END` / `BUF_FLOOR` from platform.inc: the linker's
 `__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65; both
@@ -369,9 +369,9 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
    else draws.  The copy runs downwards (last byte first), so rows
    22–23 → 23–24 (the cursor on row 24) do not overwrite their own
    source.  The strip copy reads and writes screen RAM, so it needs
-   no banking (c128: through the cell entries, `SCR_LDA save_ptr` /
-   `SCR_STA ed_scr` with `ed_scr` at row H − 2 and two rows' cells,
-   2 × width: 80 in 40 columns, 160 in 80).
+   no banking (c128: two `_copy_row`, row H − 1 first, then H − 2 —
+   through the cell entries in 40 columns, one VDC block copy each in
+   80).
 3. `ed_ensure_init`.
 4. Smart indent seed: if the buffer is **truly empty** — both
    `gap_lo == buf_base` (no content before the gap) AND
@@ -410,8 +410,9 @@ as on c64.  **In 80 columns** (C6) the same code on the VDC's cells
 (`$D7` bit 7 picks the body in the entries' tails): the rows 80 wide,
 `LAST_COL` 79, the strip two rows of 80; the save is the VDC's block
 copy of its screen page to its own RAM at `$1000` and back
-(`vdc_move`, cse_io.s, on `copy_1000`'s pointers `save_ptr` and
-`ed_scr`; `copy_1000` stays the 40 columns' —
+(`vdc_move`, cse_io.s, from `copy_1000`'s head on its pointers
+`save_ptr` and `ed_scr`, the direction by `save_ptr`: at the screen a
+save, else a restore —
 [platform_layer.md § Screen save](../platform_layer.md#screen-save)),
 and `_copy_row` copies a row in one VDC block.  A VDC cell costs more
 than a VIC one (two address registers and the data, each after the
