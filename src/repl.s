@@ -232,14 +232,19 @@ cur_addr:      .res 2          ; current memory address (init by main.s)
 .ifdef PLATFORM_FLAT
 ; The address spaces (repl.md § Banks): the current address's and the
 ; command's (rp_addr's).  A flag is $80 for a flat address (bit 7: bit /
-; bmi keep A), 0 for a CPU address; a bank word is a flat address's
-; bits 16-27 (m65: bank, megabyte; c128: the bank, 0 or 1).  SPC_RP /
-; SPC_TMP index the block.
+; bmi keep A), 0 for a CPU address; a bank word (BANK_W bytes) is a flat
+; address's bits 16-27 (m65: bank, megabyte; c128: one byte, the bank,
+; 0 or 1).  SPC_RP / SPC_TMP index the block.
+.ifdef PLATFORM_WIDE
+BANK_W = 2
+.else
+BANK_W = 1
+.endif
 spc:
 cur_flat:       .res 1
-cur_bank:       .res 2
+cur_bank:       .res BANK_W
 rp_flat:        .res 1
-rp_bank:        .res 2
+rp_bank:        .res BANK_W
 SPC_RP  = rp_flat - spc
 .endif
 .ifdef PLATFORM_WIDE
@@ -264,7 +269,7 @@ ta_mode:        .res 1          ;   (try_addr_or_err); this call's copy
 last_cmd:       .res 1          ; last command byte
 cur_save:       .res 2          ; `j` / `g`: cur_addr before the start
 .ifdef PLATFORM_FLAT
-cur_save_spc:   .res 3          ;   and its space (cur_flat, cur_bank)
+cur_save_spc:   .res 1 + BANK_W ;   and its space (cur_flat, cur_bank)
 .endif
 block_size:     .res 2          ; block size for I/O (init by main.s)
 disk_name_buf:     .res FILENAME_MAX + 2   ; composed disk name (stem + optional ".")
@@ -292,7 +297,7 @@ cold_preview_done: .res 1       ; cold-preview marker.  Set by
 ; and (m65) its space — rec_ld / rec_st copy one to and from rp_addr —
 ; and the pattern's length (T: bit 7, the copy runs downwards)
 .ifdef PLATFORM_FLAT
-HFT_REC = 5                     ; addr (2), flat (1), bank (2)
+HFT_REC = 3 + BANK_W            ; addr (2), flat (1), bank (BANK_W)
 .else
 HFT_REC = 2
 .endif
@@ -573,7 +578,7 @@ rp_carry:
 .endif
 @r:     rts
 cur_from_rp:
-        ldx #2
+        ldx #BANK_W
 @cp:    lda rp_flat,x
         sta cur_flat,x
         dex
@@ -725,9 +730,10 @@ lens_at_y:
         rts
 .endif
 
-.ifdef PLATFORM_FLAT
+.ifdef PLATFORM_WIDE
 ; ───────────────────────────────────────────────────────────
-; put_bank — the flat prefix `H.` of an address, if it is flat.
+; put_bank — the flat prefix `H.` of an address, if it is flat (m65;
+; the c128's one bank digit is io_addr's own).
 ; In: X = SPC_RP or SPC_TMP.  Prints the bank word's digits (one to
 ; three: the megabyte nibble when nonzero, then the bank — one digit
 ; below $10) and the dot; nothing for a CPU address.
@@ -757,7 +763,9 @@ lens_at_y:
         jmp io_putc
 @r:     rts
 .endproc
+.endif
 
+.ifdef PLATFORM_FLAT
 ; ───────────────────────────────────────────────────────────
 ; parse_flat_ptr1 — a flat literal at rp_ptr: one to four hex digits
 ; (a value up to $FFF: the bank word), a dot, four hex digits.  Not
@@ -825,8 +833,10 @@ parse_flat_ptr1:
         sta rp_ptr
         lda fl_acc
         sta rp_bank
+.ifdef PLATFORM_WIDE
         lda fl_acc+1
         sta rp_bank+1
+.endif
         lda fl_y
         clc
         adc #4
@@ -1524,16 +1534,16 @@ skip_peek_ptr1:
         rts
 
 ; ───────────────────────────────────────────────────────────
-; load_curaddr — copy cur_addr to rp_addr
+; load_curaddr — copy cur_addr (m65, c128: and its space) to rp_addr.
+; Clobbers A (m65, c128: and X).
 ; ───────────────────────────────────────────────────────────
 load_curaddr:
 .ifdef PLATFORM_FLAT
-        lda cur_flat
-        sta rp_flat
-        lda cur_bank
-        sta rp_bank
-        lda cur_bank+1
-        sta rp_bank+1
+        ldx #BANK_W             ; the space too
+@sp:    lda cur_flat,x
+        sta rp_flat,x
+        dex
+        bpl @sp
 .endif
         lda cur_addr
         sta rp_addr
@@ -2341,9 +2351,18 @@ io_addr:
         lda theme_fg            ; the prompt in the foreground (an open
         sta io_colour           ;   log line's colour ends here)
 .endif
-.ifdef PLATFORM_FLAT
+.ifdef PLATFORM_WIDE
         ldx #SPC_RP
         jsr put_bank
+.elseif .defined(PLATFORM_FLAT)
+        bit rp_flat             ; c128: a bank address's `B.`
+        bpl :+
+        lda rp_bank
+        ora #$30                ; the bank's digit
+        jsr io_putc
+        lda #$2E                ; '.'
+        jsr io_putc
+:
 .endif
         lda rp_addr
         ldx rp_addr+1
@@ -3454,13 +3473,15 @@ hft_count:
 .ifdef PLATFORM_FLAT
         lda rp_bank             ; the bank words' difference: 0
         sbc hft_rec + HFT_SRC + 3
+  .ifdef PLATFORM_WIDE
         tax
         lda rp_bank+1
         sbc hft_rec + HFT_SRC + 4
         bcc @bad                ; END below START
         stx rp_tmp
         ora rp_tmp
-        bne @bad                ; more than 64 K
+  .endif
+        bne @bad                ; more than 64 K, or END below START
         clc
         rts
 .else
@@ -3627,8 +3648,10 @@ rec_ld:
         sta rp_flat
         lda hft_rec+3,x
         sta rp_bank
+  .ifdef PLATFORM_WIDE
         lda hft_rec+4,x
         sta rp_bank+1
+  .endif
 .endif
         rts
 rec_st:
@@ -3641,8 +3664,10 @@ rec_st:
         sta hft_rec+2,x
         lda rp_bank
         sta hft_rec+3,x
+  .ifdef PLATFORM_WIDE
         lda rp_bank+1
         sta hft_rec+4,x
+  .endif
 .endif
         rts
 
@@ -3769,8 +3794,10 @@ transfer:
 .ifdef PLATFORM_FLAT
         lda hft_rec + HFT_SRC + 3
         sbc rp_bank
+  .ifdef PLATFORM_WIDE
         lda hft_rec + HFT_SRC + 4
         sbc rp_bank+1
+  .endif
 .endif
         lda #0
         bcs @go
@@ -3966,7 +3993,7 @@ cur_stash:
         lda cur_addr+1
         sta cur_save+1
 .ifdef PLATFORM_FLAT
-        ldx #2
+        ldx #BANK_W
 @s:     lda cur_flat,x
         sta cur_save_spc,x
         dex
@@ -3979,7 +4006,7 @@ cur_unstash:
         lda cur_save+1
         sta cur_addr+1
 .ifdef PLATFORM_FLAT
-        ldx #2
+        ldx #BANK_W
 @u:     lda cur_save_spc,x
         sta cur_flat,x
         dex

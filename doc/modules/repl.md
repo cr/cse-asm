@@ -189,7 +189,8 @@ row below that output ([userland_contract.md § 6](../userland_contract.md#6-ker
 - **m65:** the current address carries its
   space ([§ Banks](#banks-m65)): `cur_flat` (byte, BSS: 0 = a CPU
   address, `SPC_FLAT` = $80 = flat; read by bit 7) and `cur_bank`
-  (word, BSS: the flat address's bank and megabyte, bits 16–27).
+  (`BANK_W` bytes, BSS: the flat address's bank and megabyte, bits
+  16–27, a word; on c128 one byte, the bank).
   `reset_globals`, a break panel and an `AAAA:` prefix clear
   `cur_flat`; an `H.AAAA:` prefix sets all three; `@` and `j` with an
   argument take the argument's space (flat when the expression's
@@ -224,8 +225,8 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | Variable | Size | Purpose |
 |----------|------|---------|
 | `cur_addr` | 2 | Current address (REPL prompt) |
-| `cur_flat`, `cur_bank` | 1 + 2 | m65: the current address's space ($80 = flat) and its bits 16–27 ([§ Banks](#banks-m65)) |
-| `rp_flat`, `rp_bank` | 1 + 2 | m65: the command address's (`rp_addr`'s) space and bank |
+| `cur_flat`, `cur_bank` | 1 + 2 (c128 1 + 1) | m65, c128: the current address's space ($80 = flat) and its bits 16–27, the bank word (`BANK_W` bytes; [§ Banks](#banks-m65)) |
+| `rp_flat`, `rp_bank` | 1 + 2 (c128 1 + 1) | m65, c128: the command address's (`rp_addr`'s) space and bank |
 | `tmp_flat`, `tmp_bank` | 1 + 2 | m65: `M`'s rows — a flat address to print |
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
@@ -233,7 +234,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | `ta_flat`, `ta_mode` | 1 + 1 | m65: bit 7 = the next `try_expr` reads an address (`try_addr_or_err`); this call's copy |
 | `last_cmd` | 1 | Repeatable command byte |
 | `cur_save` | 2 | `j` / `g`: `cur_addr` before the start, restored on a cancel or refusal (`cur_stash`) |
-| `cur_save_spc` (m65) | 3 | … and its space (`cur_flat`, `cur_bank`) |
+| `cur_save_spc` (m65, c128) | 3 (c128 2) | … and its space (`cur_flat`, `cur_bank`) |
 | `c_pass`, `c_val`, `c_k` (m65) | 1 + 1 + 1 | `cmd_color` (§ `C`): the pass (0 check, 1 set), the byte read, the position shown |
 | `block_size` | 2 | Block size |
 | `disk_name_buf` | 18 | Composed disk filename (FILENAME_MAX + 2) |
@@ -244,7 +245,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | `rp_dis_bp` | 1 | `cmd_step`: disabled breakpoint slot × `SLOT_SIZE` (4, m65 6; $FF = none) |
 | `rp_hexbuf` | 3 (m65 5; `INSN_MAX`) | `cmd_dot` hex byte parse: up to `INSN_MAX` pairs, the longest instruction.  Its first two bytes are also `rp_next_hi`, `cmd_write`'s PRG size (the high half of the scratch pair whose low half, `rp_next_lo`, is in zp.s): the two are never live at once |
 | `cold_preview_done` | 1 | Cold-preview marker |
-| `hft_rec` | 4 (m65, c128 10) | `h` / `f` / `T`: the start and the destination, each an address (m65, c128: and its space); `rec_ld` / `rec_st` copy one to and from `rp_addr` ([§ `h`, `f`, `T`](#h-f-t)) |
+| `hft_rec` | 4 (m65 10, c128 8) | `h` / `f` / `T`: the start and the destination, each an address (m65, c128: and its space); `rec_ld` / `rec_st` copy one to and from `rp_addr` ([§ `h`, `f`, `T`](#h-f-t)) |
 | `hft_len` | 1 | `h` / `f`: the pattern's length; `T`: bit 7, the copy runs downwards |
 | `zp_stage_buf` | 8 (m65 16; `MEM_ROW_MAX`) | User-ZP staging buffer for `m` dump, `m` edit's parsed bytes, `.` disasm, `?`'s character bytes ([§ User-ZP view](#user-zp-view)) |
 | `wl_vcol` | 1 | `warn_long_lines`: visual column of the current line |
@@ -1448,14 +1449,17 @@ RAM banks.
 The forms are the m65's and so is their code (`PLATFORM_FLAT`,
 [platform_layer.md § Traits](../platform_layer.md#traits)): the space
 cells (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`), `space_cpu`,
-`cur_from_rp`, `rp_carry`, `put_bank`, `parse_flat_ptr1`, `hft_count`,
-the prefix in `exec_line`, `load_curaddr`, `cur_stash`.  The prompt
+`cur_from_rp`, `rp_carry`, `parse_flat_ptr1`, `hft_count`,
+the prefix in `exec_line`, `load_curaddr`, `cur_stash`.  The bank word
+is one byte (`BANK_W` = 1: its high byte would only ever be 0), and
+the prefix a row and the prompt print is `io_addr`'s own: the bank's
+digit and the dot (the m65's `put_bank` is not built).  The prompt
 shows the current address's space (`2000:` or `1.2000:`), every row a
 command prints carries the same form and re-executes in it (`1.2000:m`),
 `@ 1.2000` enters a bank, `@ $2000` or a break the CPU space.  `m`, `.`
 (hex and mnemonic), `d`, `h`, `f`, `T` work in either space — the start
 and the destination each in their own, kept with the address in `h` /
-`f` / `T`'s records (`hft_rec` 10 bytes, `rec_ld` / `rec_st`) —; `+`,
+`f` / `T`'s records (`hft_rec` 8 bytes, `rec_ld` / `rec_st`) —; `+`,
 `-` and a row's advance carry between the two banks (`1.ffff` → `0.0000`
 and back; a CPU address wraps within 64 K); a bank-address `m` row in
 40 columns shows its bytes without the ASCII column, as on m65.
