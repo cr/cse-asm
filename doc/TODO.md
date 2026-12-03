@@ -6228,15 +6228,26 @@ asm_line / asm_src** (≈ −73 / −73 / −89 / −180):
 - A2 `parse_flat_ptr1` through one hex-run accumulator `hex_acc`
   (0/0/≈−9/≈−18); A3 `exec_line`'s two prefix readers as one (FLAT)
   (0/0/−17/−17); A4 FLAT `+`/`-` through `rp_addr`, `RP_CARRY` and an
-  `rp_borrow` (0/0/≈−29/≈−13).  No visible change (the operator's
-  question, answered 2026-12-03, probed on M65Emu): `+` past
-  `0fff.ffff` leaves `cur_bank` = `$1000` — the 2026-11-21 fix wrapped
-  `rp_carry` and `-` at 28 bits and missed `+` — but the prompt prints
-  12 bits (`0.0000:`) and the next RETURN reads that prefix back, so
-  the cell is `$0000` before any command uses it.  Through `rp_carry`
-  the cell never leaves the 28-bit space, which `far_write_ok` assumes
-  (its byte 3 ≠ 0 is "above megabyte 0"; the 45GS02 ignores the top
-  four bits, as M65Emu's `_M28` does: `1002.4000` is `2.4000`).
+  `rp_borrow`, **with no wrap of its own** (the operator, 2026-12-03:
+  "Don't do special wrap-around handling.  Assume the user knows what
+  they're doing and let the CPU do their job"): on m65 the bank word
+  carries and borrows as 16 bits (`rp_carry`'s and `-`'s 28-bit
+  `and #$0F` gone, `+` through `rp_carry`); the 45GS02 ignores a
+  pointer's top four bits (M65Emu's `_M28`), so `1000.0000` *is*
+  `0.0000`, and the prompt, which prints the bank's 12 bits, already
+  shows it so.  `far_write_ok` / `far_bp_ok` judge the address the CPU
+  writes: byte 3 `and #$0F` (+2 B) — else a run carried past
+  `0fff.ffff` would pass as "above megabyte 0" and land in CSE's
+  page or banks 2–3.  `@`'s literal limit (`$0FFFFFFF`, `;?expr
+  range`) stays: an argument's width, not a wrap.  Visible behaviour
+  unchanged (`test_flat_walks_wrap_at_28_bits`' prompts hold; renamed
+  for the alias); tests first: a run carried past `0fff.ffff` into
+  CSE's page is `;?range` (0/0/≈−35/≈−13).
+  **The Attic RAM** (the operator: "exposed as expected"): it is —
+  reads, `m` / `.` / `f` / `T` writes, `b` and `.org 800.0000` take
+  `800.0000`+ (test_m65_repl.py's matrix and `b` cases,
+  test_m65_asm_src.py); `i` lists no row for it, since its size is the
+  board's (none on boards without HyperRAM), and no item changes that.
 - A5 the c64's `cse` row of `i` as an `info_map` row (−31/−31/0/0);
   A6 `try_addr_or_err` on every build, `@h_at` / `@h_j` / `cmd_disasm`
   through it (−13/−13/−5/−10); A7 `cmd_write`'s end − start once
@@ -6359,7 +6370,7 @@ first; the operator's list): A13 (`.` on c128: the
 bug fixed, two error orders), B3 (`$D030` on the recover path), B5 (a
 name's glyphs), C1 (the `;!map` limit lifted), C5 (the c64 cold start's
 `vic_reset`); contract-only: A12 (Y), B4 (the table's reachable rows),
-C7 (`kcall`'s flags), A4 (`+`'s bank cell, no visible change); the
+C7 (`kcall`'s flags), A4 (no wrap: the CPU's alias; the guard on 28 bits); the
 operator's choices: B11 taken, C3 declined.
 
 **Declined** (recorded, not taken): T2 `brk_stub` at the ROM's `$00`
