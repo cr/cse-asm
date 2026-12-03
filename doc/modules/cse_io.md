@@ -132,7 +132,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 
 | Name | Size | Purpose |
 |------|------|---------|
-| `_io_tmp` | 2 (m65: 4, far) | Scratch: string pointer (`io_puts`), dividend (`io_utoa`), repeat counter (`io_repc`) |
+| `_io_tmp` | 2 (m65: 4, far) | Scratch: string pointer (`io_puts`; log.s's `log_open_puts` sets it before `log_open`, which does not touch it), dividend (`io_utoa`), repeat counter (`io_repc`) |
 | `_io_scr` | 2 (m65: 4, far) | Screen row pointer, re-derived by `_io_scr_setup` before every use (screen.s reuses it as `newline`'s scroll's destination pointer); on m65 its bank is the screen's (`FAR_BANK_SCREEN`) |
 | `_io_col` | m65 only: 4, far | The colour RAM byte of `_io_scr`'s row: set by `_io_scr_setup` (the offset) and `io_geometry` (the bank and megabyte) — § Colour on m65 |
 | `io_colour` | m65 only: 1 | The colour the terminal writes with each cell; `restore_colors` sets it to `theme_fg` |
@@ -244,6 +244,8 @@ bank is set to `BANK_CSE` each call, so the string must lie in bank
 3's `$2000–$BFFF` — CSE's code, RODATA, KDATA or BSS.  A string in
 CSE's base page (a `BP_ABS` address, `0.1Fxx`) or in user memory is
 not one: `io_puts` would read `3.1Fxx` or bank 3 instead.
+`io_puts_tmp` is the same with the pointer in `_io_tmp` already (log.s's
+`log_open_puts`, which parks it there across `log_open`).
 
 **Postconditions:**
 - N bytes written to screen RAM starting at (CUR_ROW, original_CUR_COL)

@@ -43,10 +43,10 @@
         .export bank_dot                ; repl.s's io_addr (c128)
 .endif
 
-        .import io_putc, io_puts, io_puthex4, io_putdec_pd
+        .import io_putc, io_puts, io_puts_tmp, io_puthex4, io_putdec_pd
         .import io_clear_eol, newline
         .import _io_scr_setup
-        .importzp _io_scr
+        .importzp _io_scr, _io_tmp
         .importzp rp_tmp, rp_ptr, rp_ptr2
         .importzp rp_addr, rp_cnt, rp_save2
         .importzp _info_mode
@@ -103,17 +103,13 @@ log_info:
 
 ; ── log_open_puts — log_open, then the string A/X; the row stays
 ; open (the caller adds to it and closes it).  Y = level char.
-; Clobbers: A, X, Y (the string pointer waits on the stack across
-; log_open).
+; Clobbers: A, X, Y, _io_tmp (the string pointer waits in io_puts'
+; own pointer across log_open, which leaves it alone).
 log_open_puts:
-        pha
-        txa
-        pha
+        sta _io_tmp
+        stx _io_tmp+1
         jsr log_open
-        pla
-        tax
-        pla
-        jmp io_puts
+        jmp io_puts_tmp
 
 ; ── log_open — open a log line at current cursor ─────────
 ; Y = level char

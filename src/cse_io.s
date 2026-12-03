@@ -13,7 +13,7 @@
 CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .include "platform.inc"
         .export io_init
-        .export io_putc, io_repc, io_puts
+        .export io_putc, io_repc, io_puts, io_puts_tmp
         .export pet_to_scr, scr_to_pet
         .export io_puthex4, io_puthex2, io_putdec, io_putdec_pd
         .export io_utoa, dec_buf
@@ -540,10 +540,12 @@ io_repc:
 :       rts
 
 ; ── io_puts — write NUL-terminated PETSCII string ───────────
-; A/X = string pointer (A=lo, X=hi)
+; A/X = string pointer (A=lo, X=hi); io_puts_tmp: the pointer in
+; _io_tmp already (log.s's log_open_puts)
 io_puts:
         sta _io_tmp
         stx _io_tmp+1
+io_puts_tmp:
         FAR_BANK _io_tmp, BANK_CSE      ; a string in CSE's view
 @loop:  ldy #0
         FAR_LDA _io_tmp

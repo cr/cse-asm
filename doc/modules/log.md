@@ -49,8 +49,10 @@ mid-line, as `log_open`); the cursor after the content — the row stays
 open for the caller to add to and close (`log_close`)
 **Clobbers:** as `log_open`, plus `_io_tmp`
 
-Composes `log_open` + `io_puts(content)`; the content pointer waits on
-the 6502 stack across `log_open`, so `rp_tmp` is kept.  The shared head
+Composes `log_open` + `io_puts(content)`; the content pointer waits in
+`_io_tmp`, `io_puts`' own pointer, across `log_open` (which leaves it
+alone: neither `newline` nor `io_putc` uses it), then `io_puts_tmp`
+prints it; `rp_tmp` is kept.  The shared head
 of a row whose first words are a string: repl.s's `;?expr …`, `; bp N`,
 `; b=…`, the `y/n` queries, the break panel's tag.
 
