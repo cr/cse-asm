@@ -138,9 +138,17 @@ Used by `cmd_info` for multi-line memory-map displays.
 `0.aaaa-bbbb` — except while the assembler writes a segment row (the
 segment's bank, asm_src.s's `_seg_log_close`,
 [asm_src.md](asm_src.md)) and while `cmd_info` writes its rows; both
-set it back to 0.
+set it back to 0.  **On c128** the same, with the bank digit and the
+dot through `bank_dot` (below).
 
-**State:** m65 only: `info_bank` (BSS, 1 byte, exported).
+**State:** m65 and c128: `info_bank` (BSS, 1 byte, exported).
+
+### bank_dot (c128)
+**In:** A = a bank (0–9).  **Out:** its digit and `.` through
+`io_putc`: a bank address's prefix `B.`, `info_line_head`'s and
+repl.s's `io_addr`'s (exported; `PLATFORM_FLAT` without
+`PLATFORM_WIDE`: the m65's wider prefix is repl.s's `put_bank`).
+**Clobbers:** A, X, Y.
 
 **Depends on:** cse_io (`io_putc`, `io_puts`, `io_putdec_pd`,
 `io_puthex4`, `io_clear_eol`, `_io_scr_setup`, `_io_scr`), screen

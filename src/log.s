@@ -39,6 +39,9 @@
 .ifdef PLATFORM_BANKS
         .export info_bank
 .endif
+.if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
+        .export bank_dot                ; repl.s's io_addr (c128)
+.endif
 
         .import io_putc, io_puts, io_puthex4, io_putdec_pd
         .import io_clear_eol, newline
@@ -229,10 +232,14 @@ info_line_head:
 
 .ifdef PLATFORM_BANKS
         lda info_bank           ; the range's bank: "b." (a digit)
-        ora #'0'
+  .if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
+        jsr bank_dot
+  .else
+        ora #$30
         jsr io_putc
-        lda #'.'
+        lda #$2E                ; '.'
         jsr io_putc
+  .endif
 .endif
         ; print lo-hi + space
         lda rp_addr
@@ -245,6 +252,17 @@ info_line_head:
         jsr io_puthex4
         lda #' '
         jmp io_putc
+
+.if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
+; bank_dot — the bank's digit (A: 0-9) and '.', the prefix of a bank
+; address B.AAAA (c128: the info lines' and repl.s's io_addr's; the m65's
+; wider prefix is put_bank's).  Clobbers A, X, Y.
+bank_dot:
+        ora #$30
+        jsr io_putc
+        lda #$2E                ; '.'
+        jmp io_putc
+.endif
 
 .segment "KCODE"                ; cold, as info_line
 free_line:

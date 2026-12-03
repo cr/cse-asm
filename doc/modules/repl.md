@@ -1459,8 +1459,9 @@ cells (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`), `space_cpu`,
 `store_curaddr`, `rp_carry`, `parse_flat_ptr1`, `hft_count`,
 the prefix in `exec_line`, `load_curaddr`, `cur_stash`.  The bank word
 is one byte (`BANK_W` = 1: its high byte would only ever be 0), and
-the prefix a row and the prompt print is `io_addr`'s own: the bank's
-digit and the dot (the m65's `put_bank` is not built).  The prompt
+the prefix a row and the prompt print is `io_addr`'s: the bank's
+digit and the dot through log.s's `bank_dot`, which the info lines
+share (the m65's `put_bank` is not built).  The prompt
 shows the current address's space (`2000:` or `1.2000:`), every row a
 command prints carries the same form and re-executes in it (`1.2000:m`),
 `@ 1.2000` enters a bank, `@ $2000` or a break the CPU space.  `m`, `.`

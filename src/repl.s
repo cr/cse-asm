@@ -29,6 +29,9 @@
         .import log_line, log_err, log_warn, log_info
         .import prg_line, free_line
         .import info_line, info_line_head, info_line_tail
+.if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
+        .import bank_dot                ; log.s: io_addr's `B.` (c128)
+.endif
         .import puts_imm
 
 ; ── Imports: zp.s ──────────────────────────────────────────
@@ -2361,10 +2364,7 @@ io_addr:
         bit rp_flat             ; c128: a bank address's `B.`
         bpl :+
         lda rp_bank
-        ora #$30                ; the bank's digit
-        jsr io_putc
-        lda #$2E                ; '.'
-        jsr io_putc
+        jsr bank_dot            ; (log.s)
 :
 .endif
         lda rp_addr
