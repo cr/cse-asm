@@ -874,11 +874,11 @@ matrix).  The C64 keeps its workspace rule
 
 > **Implemented in part.**  The native C128 build
 > ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
-> since C2 the RAM installation boots to the REPL's prompt in 40
-> columns, on physical page 0, without user programs.  What C3 and
-> later milestones implement — CSE's own base page, the user's machine
-> as bank state, far memory, 80 columns, the ROM installation — is
-> marked *(planned)* ([README.md § Planned sections](README.md#planned-sections)).
+> the RAM installation is implemented (C2–C6: the REPL, the user's
+> machine as bank state, far memory, the editor, the disk, 40 and 80
+> columns), on physical page 0 with the C64's zero-page swap (the
+> operator, 2026-12-02: no base page of its own).  The ROM
+> installation is marked *(planned)* ([README.md § Planned sections](README.md#planned-sections)).
 > Its seams are the c128 paragraphs of
 > [platform_layer.md](platform_layer.md), its segments
 > [build_system.md § Segments by visibility](build_system.md#segments-by-visibility).
@@ -1109,9 +1109,10 @@ common-RAM routines live there, installed by the loader:
 
 97 of the buffer's 158 bytes (`$0204–$0264`), one `COMMON` segment
 the link places there and the loader copies.  A program that writes BASIC's input
-buffer while CSE's routines live there breaks them; *(planned, C3)*
-the userland contract names the range, and every resume re-installs
-them.
+buffer while CSE's routines live there breaks them: the userland
+contract names the range as one a program leaves alone
+([userland_contract.md § On c128](userland_contract.md#on-c128-memory-regions));
+the loader installs them once.
 
 ### The write guard (c128)
 
@@ -1151,7 +1152,7 @@ RAM.
 | `KCALL` body | the 22-byte common-RAM trampoline: CSE's image is RAM 1, gone under `$0A` | inline in the low half: `$0A` around the call |
 | A VIC cell | `scr_lda` / `scr_sta` in common RAM | the same |
 | Interrupts | the KERNAL's own entry, mirrored into RAM 1 | the image's vectors |
-| `far_sta` to bank 0 | *(planned, C3)* in common RAM beside `far_lda` | a ROM routine (writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) |
+| `far_sta` to bank 0 | in common RAM beside `far_lda` (C3b) | a ROM routine (writes pass through under the image, to RAM 1: `c128_mem.json`, bank 9) |
 | Layout | packed down from `1.FFFF`: a floating floor, never below `1.8000` | the image at the ROM's addresses; the state hanging from `1.7FFF` |
 | Cost to the user | the image and CSE's state at the top of bank 1 (the first link's: the size gate) and 97 B of BASIC's input buffer | ≈ 5.8 K of bank 1 |
 

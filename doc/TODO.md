@@ -5601,6 +5601,113 @@ gray"): grey goes to the VDC's light grey, not its nearest by distance,
 so CLOUDY's background reads in 80 columns as in 40; grey and light grey
 now share a VDC colour (grey's second: dark grey), 0 B.
 
+### C7 — the delta (2026-12-03)
+
+**The split.**  C7's four items are four cycles, each its own delta,
+Go and record:
+- **C7a — the user's documents and the release** (item 1): the
+  README's C128 throughout, the stale *(planned)* marks of the c128
+  passages, the contract's banner, architecture.md; the release
+  bundle's c128 files; CI; the README's C128 pictures.
+- **C7b — the backport round** (item 2): a CDD Code Review of the
+  modules the port forked (cse_io, screen, editor, main, debugger,
+  repl, disk, loader, the common-RAM routines), growth refused, through
+  the `cdd-code-review` skill's discipline; the c128's 19 B left in 85
+  blocks makes it pressing.
+- **C7c — the room report** (item 3): per platform the bytes free in
+  every area and each open feature's cost line, for the operator's
+  rulings feature by feature; v1.2 resumes at M2 with them.
+- **C7d — the close** (item 4): the CDD Log's port entry, the size
+  baseline with the c128 in it, the hardware walk's C128 list, the
+  merge of `c128` into `dev` (the operator's word).
+
+#### C7a — the user's documents and the release
+
+**What C7a finds** (a survey, 2026-12-03).  The README names two
+platforms in its title, intro, platforms table, get / start tables,
+workspace, memory, rules, messages and ~60 sentences; the C128 is "next".
+`make bundle` gathers seven files, none the c128's; `make release
+PLATFORM=c128` writes the PRG only (the D71 is `make disk`'s); CI runs
+the c128 path's ROM-free tests but bundles c64 and m65.
+architecture.md calls the C128 build planned; userland_contract.md's
+c128 section says "in development"; seven passages keep *(planned)* or
+*(planned, C3)* marks that C3–C6 implemented or ruled otherwise
+(platform_layer.md's `KCALL` page-0 parking and the c128 facts'
+provenance, memory_design.md's c128 banner, common RAM's "re-install"
+— never built: the loader installs the routines once — and `far_sta`,
+main.md's "user side", doc/README.md's standing case).  Facts walked on
+C128Emu for the README (2026-12-03): the splash's rows (`zp
+0.0002-008f`, `work 0.1c00-feff`, `ext 1.0400-83ff`), `i`'s `cse
+1.8400-ffff`, `a`'s `; org  0.1c01-…` with the bank, `.bas` at `$1c01`,
+`r` the C64's row, `.` three bytes (the 5 is the 45GS02's), the
+symbol table the C64's (256, 2 304 B), C= the editor's key.
+
+**Step 1 — done.**  README.md (the title and intro; the platforms,
+get-it and start-it tables a C128 column; the workspace table; the
+current address, `.` / `m` / `a` / `Q` / `C`, DEL, ESC (C128), the
+step's ROM, breakpoints, the line widths, the drives, the editor's
+screen, TAB, C=, the clipboard, the status bar, the CPU-mode table,
+`.bas`, the symbol table, 16-bit values; § Banks: *The C128's banks*;
+§ Memory: *The C128's memory*; § Your program's rules: the C128
+column and its start; the `;!map` and `;!long` rows; § On the C128;
+§ Development and its requirements).  build_system.md (§ The release
+bundle: nine files, the c128's two; § The c128 builds: the raw PRG on
+the D71 is the release, `make release PLATFORM=c128` writes it; the
+target table; CI's bundle).  architecture.md, doc/README.md,
+userland_contract.md (no banner), platform_layer.md, memory_design.md,
+main.md (the stale marks).  *Held to Step 4* (the audits check a
+link's file): the README's C128 pictures in the top table and § A
+look, with their files.
+
+*Cost line.*  0 B in every PRG (Makefile, tests, docs, pictures).  The
+bundle: 7 → 9 files (+21 741 B the PRG, +349 696 B the D71).  Test time: the
+main suite +~2 s (the bundle test makes the c128 release and reads
+the D71: c1541); Tier X 0.
+
+**Step 2 — CDD analysis.**
+
+*Docs against code.*  The Makefile: `release` for `PLATFORM=c128`
+builds the PRG only (Step 1: also the D71); `bundle` gathers seven
+files (Step 1: nine); `_dist` is c64-only (unchanged: the c128's
+release disk is its per-build D71).  `tests/integration/test_release_bundle.py`
+holds seven.  The README's every other statement was checked against
+the code or a C128Emu walk (above).
+
+*Items for the Go:*
+1. **The release ships the c128 raw**: `cse-c128.prg` and the D71
+   with it as `cse`, no `-exo` (C5's reason: the run premise; a 1571
+   loads 21 K by fast serial in seconds).  A 1541 user waits ~55 s.
+2. **The bundle's names**: `cse-c128.prg`, `cse-c128.d71`.
+3. **The README's pictures**: the top table becomes three (C64, C128
+   in 80 columns, MEGA65); § A look gains a C128 row (40 and 80
+   columns, the start screen and the editor); taken on `x128` in
+   console mode through the binary monitor's display (VIC and VDC
+   frames), by the screenshot driver gaining a c128 path — the driver
+   then committed as `dev/shoot.py` (today a scratchpad's).
+4. **CI's branches** stay `main` and `m65`: `c128` reaches CI when it
+   merges into `dev` → `main` (C7d).
+
+*Handoff audit (C14)*: `make release` / `disk` / `bundle` / `run`
+(the c128's disk path `build/release/c128/cse.d71`, used by `run`,
+`disk`, the Tier X test and now the bundle); `test_release_bundle.py`
+(its module docstring, the PRG and disk maps); `test_makefile_guards.py`
+(`release PLATFORM=c128` now runs c1541); the CI workflow (unchanged:
+`make bundle`); the README's anchors (`#on-the-c128`,
+`#the-c128s-banks`, `#the-c128s-memory`).
+
+**Step 3 — TDD analysis.**
+
+| Test | Where | K | Holds |
+|---|---|---|---|
+| the bundle | `test_release_bundle.py` | K1 | nine files; `cse-c128.prg` the c128 release PRG byte for byte; `cse-c128.d71` named `cse <VERSION>`, id `01`, holding the PRG as `cse` (red before: seven) |
+| the release writes the D71 | `test_makefile_guards.py` | K1 | `make -n release PLATFORM=c128` runs `c1541 -format … d71 …/c128/cse.d71` (red before) |
+| the pictures | — | — | none: the images are checked by eye, as the m65's and the C64's |
+
+*Budget:* the main suite +~2 s (58.7 s at C6, unloaded).  *Test-only
+surface:* none.
+
+**For the operator's Go.**  The split (C7a–C7d), and C7a's items 1–4.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

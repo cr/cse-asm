@@ -26,12 +26,15 @@ Vocabulary distinction (also in [glossary.md](glossary.md)):
 Full design: [design_cse_as_kernel.md](design_cse_as_kernel.md).
 Contract user code may rely on / must preserve:
 [userland_contract.md](userland_contract.md).
-The native C128 build and the cartridges are planned
-([README.md § Planned sections](README.md#planned-sections)): their
-memory design is [memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode)
-and [§ Memory Map — Cartridge](memory_design.md#memory-map--cartridge-crt),
-their seams the c128 paragraphs of [platform_layer.md](platform_layer.md),
-their plan [TODO § R3](TODO.md#r3--the-native-c128-build).
+The native C128 build is the third platform, beside the C64 and the
+MEGA65, from one source: its memory design is
+[memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode),
+its seams the c128 paragraphs of [platform_layer.md](platform_layer.md),
+its port's record [TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01).
+The C128's ROM installation and the cartridges are planned
+([README.md § Planned sections](README.md#planned-sections)):
+[§ Memory Map — Cartridge](memory_design.md#memory-map--cartridge-crt),
+[TODO § R5](TODO.md#r5--cartridge-rom-crt).
 
 ## Layer Diagram
 

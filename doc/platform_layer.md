@@ -330,8 +330,8 @@ compatibility constraints](build_system.md#rom-compatibility-constraints)).
 A, X, Y and C pass through both ways; P comes back as the entry left
 it.  About 60 cycles above a plain `jsr`.  An interrupt during the call
 enters the ROM's own entry under `$0A` and returns there.  `KJMP
-entry` = `KCALL entry` · `rts`.  *(planned, C3)* The page-0 pointer
-parked at 0 around the call once CSE has a base page of its own.
+entry` = `KCALL entry` · `rts`.  The page-0 pointer stays at physical
+page 0 (the swap stayed, § Base page), so the call parks nothing.
 
 ### Base page
 
@@ -954,7 +954,7 @@ the first byte of its bank state (C3a).
 ([main.md § IRQ early-entry bank-out](modules/main.md#irq-early-entry-bank-out))
 exist where the KERNAL can be unmapped while interrupts run: c64
 only (`PLATFORM_KERNAL_BANKED`).  On m65 the KERNAL is mapped in every
-map; on c128 *(planned)* there is none either:
+map; on c128 there is none either:
 CSE's configuration maps no KERNAL, and its vectors are its own
 ([§ Vectors](#vectors)).
 
@@ -1414,15 +1414,12 @@ The m65 column rests on two sources.
   `tests/fixtures/golden/`, which the M65Emu tests hold the harness to
   ([testing.md § The m65 PRG on M65Emu](testing.md#the-m65-prg-on-m65emu)).
 
-The c128 paragraphs *(planned)* rest on the *Commodore 128
-Programmer's Reference Guide* as remembered — hypotheses in this
-document's own terms.  Each fact marked **(record)** is recorded on
-`x128` (VICE, the C128 ROMs it ships) by the build's first milestone
-([TODO § R3](TODO.md#r3--the-native-c128-build), C0) before a
-paragraph that rests on it loses its mark.  C0 has recorded those its
-monitor can reach — `tests/fixtures/golden/c128_*.json`, each named
-where it settles a fact ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) —;
-the rest keep the mark.
+The c128 paragraphs rest on recordings on `x128` (VICE, the C128 ROMs
+it ships): `tests/fixtures/golden/c128_*.json`, made from C0 on, each
+named where it settles a fact ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)),
+and the ROM readings each names as one.  A fact still marked
+**(record)** is one the monitor cannot reach (a key pressed on the
+matrix): Tier M confirms it by hand.
 
 **A new machine fact names its source before it enters a delta.**  A
 Step-1 delta that states a fact about the MEGA65 not yet in this

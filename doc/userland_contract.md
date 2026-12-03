@@ -491,10 +491,6 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 ### On c128: memory regions
 
-> **In development** on branch `c128`
-> ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)):
-> this section states C6's state.
-
 A program under the c128 build has **bank 0 whole**, as `RUN` leaves
 it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
 the ROMs in its all-RAM configurations — and **bank 1 below the

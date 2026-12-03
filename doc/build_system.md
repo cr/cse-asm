@@ -346,8 +346,8 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Target | Command | Output |
 |--------|---------|--------|
 | All (default) | `make` | Same as `release` |
-| Release | `make release` | `c64`: both CPU variants, optimized + exomizer + D64; `m65`: the m65 PRG + D81, uncompressed |
-| Bundle | `make bundle` | Both platforms' releases, then the release bundle in `build/bundle/` ([§ The release bundle](#the-release-bundle)) |
+| Release | `make release` | `c64`: both CPU variants, optimized + exomizer + D64; `c128`: the c128 PRG + D71, uncompressed; `m65`: the m65 PRG + D81, uncompressed |
+| Bundle | `make bundle` | The three platforms' releases, then the release bundle in `build/bundle/` ([§ The release bundle](#the-release-bundle)) |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
 | Disk (single) | `make disk` | `c64`: a D64 per build in the build dir (for quick iteration); `m65`: as `release`, the distribution D81; `c128`: the release PRG on `build/release/c128/cse.d71` ([§ The c128 builds](#the-c128-builds)) |
 | Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG autostarted, its D71 on unit 8; `X128=` names the binary) |
@@ -731,8 +731,10 @@ double-sided, the C128's distribution media (the operator, 2026-12-02)
 — with the PRG as `cse`, uncompressed:
 `LOAD"CSE",8` and `RUN` start it.  Exomizer's C128 decruncher would
 leave its own machine at the `SYS`, not the run premise the loader is
-recorded against (`c128_premise.json`); the release disk and its
-compression are C7's, with the bundle.  `make run PLATFORM=c128`
+recorded against (`c128_premise.json`), and a 1571 loads the raw PRG
+with the KERNAL's fast serial: the release ships it raw on this D71
+(C7).  `make release PLATFORM=c128` writes the D71 too, as the m65's
+release writes its D81; `make disk PLATFORM=c128` is that release.  `make run PLATFORM=c128`
 builds that disk and starts `x128` with the user's own configuration
 (its ROMs, its window, the 40 / 80 key as set there), the release PRG
 autostarted and the D71 on unit 8 (on a 1571: `x128`'s drive type is
@@ -996,11 +998,12 @@ blocks:
 
 ## The release bundle
 
-`make bundle` builds the release of both platforms and gathers what a
-release ships in `build/bundle/`: every release PRG, named
+`make bundle` builds the release of the three platforms and gathers
+what a release ships in `build/bundle/`: every release PRG, named
 `cse-<platform>[-<cpu>[-exo]].prg` — a platform's default CPU (`c64`:
-6510; `m65`: 45GS02) without its part — and one disk image per
-platform, `cse-<platform>.d64` / `.d81`.
+6510; `c128`: 6510, the only one; `m65`: 45GS02) without its part —
+and one disk image per platform, `cse-<platform>.d64` / `.d71` /
+`.d81`: nine files.
 
 | File | Is |
 |------|----|
@@ -1008,13 +1011,16 @@ platform, `cse-<platform>.d64` / `.d81`.
 | `cse-c64-exo.prg` | `release/6510/cse-exo.prg` |
 | `cse-c64-6502.prg` | `release/6502/cse-6502.prg` |
 | `cse-c64-6502-exo.prg` | `release/6502/cse-6502-exo.prg` |
+| `cse-c128.prg` | `release/c128/cse-c128.prg` (the c128 ships raw: [§ The c128 builds](#the-c128-builds)) |
 | `cse-m65.prg` | `release/m65/cse-m65.prg` (the m65 ships raw: [§ The m65 builds](#the-m65-builds)) |
 | `cse-c64.d64` | `cse` (the 6510's exomizer build), `cse-6502` (the 6502's) |
+| `cse-c128.d71` | `cse` (the c128 PRG): `release/c128/cse.d71` |
 | `cse-m65.d81` | `cse` (the m65 PRG), `autoboot.c65` (its boot stub) |
 
 The names on a disk carry no platform part.  The c64's image holds
 its exomizer builds, without `-exo` in the name: the default one as
-`cse`, so `LOAD "CSE",8,1` starts it.  The m65's holds its raw PRG as
+`cse`, so `LOAD "CSE",8,1` starts it.  The c128's holds its raw PRG
+as `cse`, so `LOAD "CSE",8` and `RUN` start it.  The m65's holds its raw PRG as
 `cse` and the boot stub as `autoboot.c65`, so a MEGA65 boots it from
 the mounted image at reset.
 Each disk is named `cse <VERSION>`, id
@@ -1040,8 +1046,8 @@ every pull request, every `v*` tag and on demand
    skipped, each saying why ([§ KERNAL ROM](#kernal-rom), [§ MEGA65
    ROM](#mega65-rom), [§ C128 ROMs](#c128-roms)): of the c128 path
    the CI runs the replays that need no ROM.
-3. **Bundle** — `make bundle`, uploaded as the run's `cse-bundle`
-   artifact.
+3. **Bundle** — `make bundle` (the three platforms: the c128's needs
+   no ROM), uploaded as the run's `cse-bundle` artifact.
 4. **Release** (a `v*` tag only) — a draft GitHub release of the tag
    with the bundle's files attached, published by hand after the
    [pre-flight](#release-pre-flight).

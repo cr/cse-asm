@@ -1,4 +1,4 @@
-# cse — the integrated 6502 environment for the C64 and the MEGA65
+# cse — the integrated 6502 environment for the C64, the C128 and the MEGA65
 
 CSE is a native, integrated assembler and debugger environment for
 Commodore's 6502 machines — editor, assembler, disassembler, hex
@@ -7,8 +7,8 @@ and one command grammar.  Its workflows are inspired by MasterSeka
 and radare2, its monitor by SMON.  Edit, assemble, run, and debug in
 one place, natively on the machine itself.  Pure and simple.
 
-It runs on the **Commodore 64** and on the **MEGA65**; the Commodore
-128 is next.  The builds come from one source and share their C64
+It runs on the **Commodore 64**, the **Commodore 128** and the
+**MEGA65**.  The builds come from one source and share their C64
 heritage — the screen you type into, PETSCII, the KERNAL's calls, the
 sixteen colours — and each uses what its machine adds.
 
@@ -54,18 +54,18 @@ One CSE, built for each machine.  The commands, the editor, the
 assembler's syntax and the debugger are the same everywhere; this is
 where the builds differ:
 
-| | Commodore 64 | MEGA65 |
-|---|---|---|
-| Runs | on a C64 or in VICE | in MEGA65 mode (not GO64), on a MEGA65 or in xemu |
-| Screen | 40 × 25 | 80 × 25, 40 × 25 or 80 × 50 |
-| CPU modes | 6502, and 6510 with the illegal opcodes | 6502, 4510, 45GS02 |
-| Addresses | 16-bit | 16-bit, and flat 28-bit ones (`4.2000`) for every bank |
-| Workspace | `$0800` up to your source text: 33 K, shared with the source | `$2000`–`$bfff`: 40 K, plus banks 1, 4 and 5 |
-| Source text | in the same 64 K, below CSE | 32 K in a bank of its own |
-| Source line | 39 columns | 79 columns |
-| On-screen help | — | the HELP key |
-| The editor's command key | C= | MEGA |
-| Release files | `cse-c64.d64`, `cse-c64*.prg` | `cse-m65.d81`, `cse-m65.prg` |
+| | Commodore 64 | Commodore 128 | MEGA65 |
+|---|---|---|---|
+| Runs | on a C64 or in VICE | in C128 mode, on a C128 or in VICE's x128 | in MEGA65 mode (not GO64), on a MEGA65 or in xemu |
+| Screen | 40 × 25 | 40 × 25 (VIC-II) or 80 × 25 (VDC) | 80 × 25, 40 × 25 or 80 × 50 |
+| CPU modes | 6502, and 6510 with the illegal opcodes | 6502, and 6510 with the illegal opcodes (the 8502 is a 6510) | 6502, 4510, 45GS02 |
+| Addresses | 16-bit | 16-bit, and bank addresses (`1.2000`) for its two RAM banks | 16-bit, and flat 28-bit ones (`4.2000`) for every bank |
+| Workspace | `$0800` up to your source text: 33 K, shared with the source | `$1c00`–`$feff` of bank 0: 57 K, plus bank 1 below the source text | `$2000`–`$bfff`: 40 K, plus banks 1, 4 and 5 |
+| Source text | in the same 64 K, below CSE | in bank 1, below CSE | 32 K in a bank of its own |
+| Source line | 39 columns | 79 columns | 79 columns |
+| On-screen help | — | — | the HELP key |
+| The editor's command key | C= | C= | MEGA |
+| Release files | `cse-c64.d64`, `cse-c64*.prg` | `cse-c128.d71`, `cse-c128.prg` | `cse-m65.d81`, `cse-m65.prg` |
 
 Throughout this manual, a statement that names no platform holds on
 all of them, and a difference names each platform.  The example
@@ -85,10 +85,11 @@ The manual:
 - [Files and disks](#files-and-disks)
 - [Editor](#editor)
 - [Assembler](#assembler)
-- [Banks and flat addresses](#banks-and-flat-addresses) (MEGA65)
+- [Banks and flat addresses](#banks-and-flat-addresses) (C128, MEGA65)
 - [Memory](#memory) and [your program's rules](#your-programs-rules)
 - [Error and warning messages](#error-and-warning-messages)
 - [On the C64](#on-the-c64)
+- [On the C128](#on-the-c128)
 - [On the MEGA65](#on-the-mega65)
 - [Development](#development)
 - [License](#license)
@@ -107,6 +108,8 @@ platform:
 | C64 | `cse-c64.d64` | Disk image for VICE or a real 1541: `cse` (the 6510 build) and `cse-6502`, both compressed |
 | C64 | `cse-c64.prg`, `cse-c64-exo.prg` | The 6510 build — the default; it knows the illegal opcodes too — raw and exomizer-compressed |
 | C64 | `cse-c64-6502.prg`, `cse-c64-6502-exo.prg` | The 6502 build — legal opcodes only, a little smaller — raw and compressed |
+| C128 | `cse-c128.d71` | Disk image for x128 or a real 1571: `cse` |
+| C128 | `cse-c128.prg` | The C128 build |
 | MEGA65 | `cse-m65.d81` | Disk image for the MEGA65's drive, its SD card or xemu: `cse`, and `autoboot.c65`, which the MEGA65 boots and which starts `cse` in your colours |
 | MEGA65 | `cse-m65.prg` | The MEGA65 build |
 
@@ -114,10 +117,10 @@ Or [build from source](#development).
 
 ### Start it
 
-| | Commodore 64 | MEGA65 |
-|---|---|---|
-| Put in the drive | `cse-c64.d64` | `cse-m65.d81` (from the SD card: `MOUNT "CSE-M65.D81"`) |
-| Type | `LOAD "CSE",8,1` then `RUN` | Nothing — reset, and the MEGA65 boots CSE from the disk; or `RUN "AUTOBOOT.C65"` |
+| | Commodore 64 | Commodore 128 | MEGA65 |
+|---|---|---|---|
+| Put in the drive | `cse-c64.d64` | `cse-c128.d71` | `cse-m65.d81` (from the SD card: `MOUNT "CSE-M65.D81"`) |
+| Type | `LOAD "CSE",8,1` then `RUN` | `LOAD "CSE",8` then `RUN`, in C128 mode | Nothing — reset, and the MEGA65 boots CSE from the disk; or `RUN "AUTOBOOT.C65"` |
 
 CSE boots into the **REPL** and shows the memory that is yours.  Type
 commands at the `AAAA:` prompt, in lowercase.
@@ -126,7 +129,7 @@ commands at the `AAAA:` prompt, in lowercase.
 
 Press **RUN/STOP** to open the editor and type this in.  New lines
 start indented; a label's `:` pulls its line to the left edge, and
-SHIFT+SPACE (or TAB on the MEGA65) jumps to the next tab stop:
+SHIFT+SPACE (or TAB on the C128 and the MEGA65) jumps to the next tab stop:
 
     main:   ldx #0
     .l:     lda msg,x
@@ -249,15 +252,17 @@ msg:    .str "hello, mega65", 13, 0
 CSE ships with eighteen colour themes, chosen at build time — pick
 one with `make THEME=NAME`, or any border, background and foreground
 as three hex digits, `make THEME=cb5` — and the `C` command changes
-the colours while it runs.  CLOUDY is the default on the C64, CONCRETE
-on the MEGA65 (the syntax highlighting reads best on its dark grey) —
+the colours while it runs.  CLOUDY is the default on the C64 and the
+C128, CONCRETE on the MEGA65 (the syntax highlighting reads best on
+its dark grey) —
 the built-in ones; the MEGA65's disk starts CSE in CONCRETE too, its
 boot stub's `default`, unless its GOSUB is changed (below).
 The pictures below show the C64's start screen in each theme.
 
-**On the C64**, `C` takes one to three adjacent hex digits: the
-foreground (`C 1`), background and foreground (`C c1`), or border,
-background and foreground (`C fc1`).
+**On the C64 and the C128**, `C` takes one to three adjacent hex
+digits: the foreground (`C 1`), background and foreground (`C c1`), or
+border, background and foreground (`C fc1`).  The C128's 80 columns
+show the same theme in the VDC's colours ([§ On the C128](#on-the-c128)).
 
 **On the MEGA65** there are twelve colours: border, background and
 text, then the highlighting's label, mnemonic, number, string,
@@ -374,11 +379,11 @@ SHIFT is an error.
 Your programs and data live in the **workspace**, from `workstart` to
 `workend`:
 
-| | Commodore 64 | MEGA65 |
-|---|---|---|
-| `workstart` | `$0800` | `$2000` |
-| `workend` | the byte below your source text and clipboard; it moves down as they grow (`i` shows it) | `$bfff`, fixed |
-| Beyond it | the source text, then CSE, up to `$cfff` | banks 1, 4 and 5 are yours too ([Banks](#banks-and-flat-addresses)); CSE and the source text live in banks 2 and 3 |
+| | Commodore 64 | Commodore 128 | MEGA65 |
+|---|---|---|---|
+| `workstart` | `$0800` | `$1c00` (bank 0) | `$2000` |
+| `workend` | the byte below your source text and clipboard; it moves down as they grow (`i` shows it) | `$feff`, fixed | `$bfff`, fixed |
+| Beyond it | the source text, then CSE, up to `$cfff` | bank 1 below your source text is yours too ([Banks](#banks-and-flat-addresses)); the source text and CSE live at its top | banks 1, 4 and 5 are yours too ([Banks](#banks-and-flat-addresses)); CSE and the source text live in banks 2 and 3 |
 
 `workstart` and `workend` are built-in symbols: `.org workstart` in
 a source, `@ workstart` or `? workend` in the REPL.  The assembler
@@ -415,8 +420,8 @@ an `AAAA:` prefix in front of a command, or navigate with `+`/`-`.
 `d`, `m` and `.` leave it after the bytes they showed.  After a
 successful `a`, the current address moves to the `main:` label if
 the source defines one; a break in your program moves it to the
-break address.  On the MEGA65 the current address can also be a flat
-one, in any bank: the prompt then reads `4.2000:`
+break address.  On the C128 and the MEGA65 the current address can
+also name a bank: the prompt then reads `1.2000:` or `4.2000:`
 ([Banks](#banks-and-flat-addresses)).
 
 ### Block size
@@ -498,6 +503,7 @@ program sees there:
 - C64: CSE keeps your `$00`–`$7f` apart from its own use of those
   bytes and swaps them in for every run; `m` and `.` show and edit
   your copy.
+- C128: as on the C64, with `$00`–`$8f`.
 - MEGA65: CSE has a base page of its own and never touches yours;
   `m` and `.` show base page 0 as it is, and at `$00`/`$01` your
   program's CPU port.
@@ -509,8 +515,8 @@ program sees there:
 | `a` | `a` | Assemble the source in the editor; code before the first `.org` goes to the current address |
 | `u` | `u [MODE]` | Show or set the CPU mode of the assembler and the disassembler ([CPU modes](#cpu-modes)) |
 
-`a` prints one `; org AAAA-BBBB NNb` row per block of code (the
-MEGA65 names the bank: `; org  0.2000-201b`), then `; ok` and a
+`a` prints one `; org AAAA-BBBB NNb` row per block of code (the C128
+and the MEGA65 name the bank: `; org  0.2000-201b`), then `; ok` and a
 ready-made save line for the code in bank 0 (`AAAA:s "proj" $bbbb` —
 cursor up and RETURN saves the binary; none when all of it went to
 another bank), or `; N err` after the error rows.  After a
@@ -562,11 +568,12 @@ unsaved edits.  Any key other than `y` cancels.
 `Q` returns to BASIC on the C64 through the KERNAL's warm start, the
 one RUN/STOP+RESTORE takes: the screen, the interrupt timers, the I/O
 ports and the SID's volume are reset, your program in memory stays.
-On the MEGA65 it resets the
+On the C128 it returns to BASIC 7's `READY.` in the display CSE was
+in, at 1 MHz, your program in bank 0 kept.  On the MEGA65 it resets the
 machine into BASIC 65, as at power-on: your program in bank 0
 survives, the source text does not.
 
-On the C64, colour values are hex digits `0`–`f`, written together:
+On the C64 and the C128, colour values are hex digits `0`–`f`, written together:
 `C 6` sets the text colour; `C 06` background and text; `C 0e6`
 border, background and text.  `C` alone shows the current three
 (`; color: fc1`).  On the MEGA65 `C` takes up to twelve bytes
@@ -585,13 +592,14 @@ stopped.
 | RETURN | Execute the row the cursor is on |
 | Cursor keys | Move anywhere on the screen (no wrap) |
 | Printable keys | Type over the character at the cursor, up to the column before the last |
-| DEL | Delete left; never deletes into an `AAAA:` prompt (on the MEGA65 a `4.2000:` one too) |
+| DEL | Delete left; never deletes into an `AAAA:` prompt (on the C128 and the MEGA65 a `1.2000:` one too) |
 | INS | Open a space at the cursor |
 | HOME | Cursor to the start of the row, after its `AAAA:` prompt |
 | SHIFT+CLR/HOME | Clear the row to an empty prompt |
 | RUN/STOP | Switch to the editor |
 | RUN/STOP+RESTORE | Break into running code; at the prompt, redraw |
 | RESTORE alone | Nothing, anywhere — it is easy to hit by accident; RUN/STOP+RESTORE breaks and redraws |
+| ESC (C128) | Then `x` switches to the other display, `4` to the VIC-II's 40 columns, `8` to the VDC's 80; ESC alone leaves the screen as it is |
 | ESC (MEGA65) | Then `4`, `5` or `8` switches to 40 × 25, 80 × 50 or 80 × 25; ESC alone leaves the screen as it is |
 | HELP (MEGA65) | The cheat sheet, over the REPL or the editor; cursor keys scroll, HELP, ESC or RUN/STOP close |
 | F1 | Assemble and run: types `a`, then `g` when it assembled without error — from the editor too |
@@ -621,7 +629,8 @@ stopped program.
 - A step whose next instruction lies outside your memory (a jump
   into ROM or into CSE) is refused with `;!range`; the session
   stays, `c` runs on.  Stepping into a `jsr` to the ROM (C64:
-  `$e000`–`$ffff`; MEGA65: `$c000`–`$ffff`) steps over it instead.
+  `$e000`–`$ffff`; C128 and MEGA65: `$c000`–`$ffff`) steps over it
+  instead.
 - After the program has returned (`; rts`) the session is over:
   `c`, `t` and `o` answer `;?no ctx`; run it again with `j` or `g`.
 
@@ -636,8 +645,9 @@ in 40.  A bad field is `;?syntax` and changes nothing.  Edit a shown
 `r` row on screen and press RETURN to set it.
 
 **Breakpoints.**  Eight slots.  `b ADDR` must name an instruction in
-your memory — on the C64 the workspace; on the MEGA65 any RAM CSE
-writes (`b 4.2005`, `b $1600`), but not the I/O.  Anything else is
+your memory — on the C64 the workspace; on the C128 `$1c00`–`$bfff`,
+the RAM bank 0 shows when your program starts; on the MEGA65 any RAM
+CSE writes (`b 4.2005`, `b $1600`), but not the I/O.  Anything else is
 `;?range`.
 
 **RUN/STOP+RESTORE** breaks into the debugger while your code is
@@ -679,11 +689,12 @@ treated as a length.  End = 0 saves one block size.
 
 After a source load or save CSE prints `; Nl Mb` (lines, bytes) and
 warns `;!long LNN` for each line wider than a source line may be (39
-columns on the C64, 79 on the MEGA65).  Loading source over unsaved
+columns on the C64, 79 on the C128 and the MEGA65).  Loading source over unsaved
 edits asks `;!load? y/n` first.
 
 **Drives.**  `$` lists the current drive and shows its status; `$ 9`
-switches to device 9 first.  On the C64 these are the IEC drives.  On
+switches to device 9 first.  On the C64 and the C128 these are the
+IEC drives (a 1571 on the C128 loads fast).  On
 the MEGA65 units 8 and 9 are usually the internal drive or a mounted
 D81, the others IEC drives.  A directory listing does not touch your
 memory; RUN/STOP stops it (`break`).
@@ -691,18 +702,19 @@ memory; RUN/STOP stops it (`break`).
 ## Editor
 
 Press RUN/STOP to enter the editor from the REPL and back.  The
-editor uses the whole screen above its status bar; on the MEGA65
-that is the current screen mode (switch modes at the REPL prompt).
+editor uses the whole screen above its status bar; on the C128 and
+the MEGA65 that is the current screen mode (switch modes at the REPL
+prompt).
 
 | Key | Action |
 |-----|--------|
-| Printable | Insert a character; refused with a blip when the line is full (39 columns on the C64, 79 on the MEGA65) or the buffer is |
+| Printable | Insert a character; refused with a blip when the line is full (39 columns on the C64, the screen's last column on the C128 and the MEGA65) or the buffer is |
 | RETURN | Newline with auto-indent (see below) |
 | DEL | Delete left; at the start of a line, join it to the line above |
 | INS | Insert a space at the cursor (the cursor stays) |
 | Cursor keys | Navigate |
 | HOME | Start of line |
-| SHIFT+SPACE, or TAB on the MEGA65 | Tab: to the next tab stop, every 8 columns.  SHIFT+SPACE stores `$a0`, CSE's tab; TAB stores the real TAB, `$09`, so the file reads as indented elsewhere; both are tabs to the editor and the assembler |
+| SHIFT+SPACE, or TAB on the C128 and the MEGA65 | Tab: to the next tab stop, every 8 columns.  SHIFT+SPACE stores `$a0`, CSE's tab; TAB stores the real TAB, `$09`, so the file reads as indented elsewhere; both are tabs to the editor and the assembler |
 | C=+B / MEGA+B | Mark the cursor's line (again: unmark); the lines from the mark to the cursor are shown inverted |
 | C=+X, C=+C / MEGA+X, MEGA+C | Cut / copy the lines from the mark to the cursor (or the cursor's line) |
 | C=+V / MEGA+V | Paste the clipboard's lines above the cursor's line |
@@ -716,8 +728,8 @@ that is the current screen mode (switch modes at the REPL prompt).
 | F1, F2 (SHIFT+F1) | Leave the editor and assemble and run (F2 also saves), as in the REPL |
 | F3 | Quote mode: every C= / MEGA letter types its graphic, an inverted `q` in the status bar; F3 again turns it off |
 
-The command key is C= on the C64 and MEGA on the MEGA65 — the same
-key in the same place.
+The command key is C= on the C64 and the C128 and MEGA on the MEGA65
+— the same key in the same place.
 
 **Smart indent.**  New lines start with a tab.  Typing `:` removes
 the line's leading tab, so a label moves to the left edge — labels are recognised by the colon
@@ -732,20 +744,21 @@ V inserts them above the cursor's line — as often as you like.  The
 clipboard needs no memory of its own: it sits right below the source
 text and gives its space up when the source needs it.  On the C64
 that space comes off the top of your workspace (`workend` moves down
-while the clipboard holds lines); on the MEGA65 off the source
-text's bank.
+while the clipboard holds lines); on the C128 off bank 1, below the
+source text; on the MEGA65 off the source text's bank.
 
 **Long lines.**  Typing never makes a line wider than the editor's
 line width.  A line that is wider — loaded from a file written
 elsewhere, or joined to the line above by DEL — shows `>` in the
 last column and cannot be extended.  The assembler reads the first
-39 characters of a line (79 on the MEGA65) and warns
+39 characters of a line (79 on the C128 and the MEGA65) and warns
 `;!N: truncated` about the rest.
 
 **The status bar** shows `*` when there are unsaved changes, the
 project name, the free workspace (`free:0800-XXXX` on the C64, where
 `XXXX` is `workend`, the byte below your source text and clipboard,
-and moves down as they grow; `free:2000-bfff` on the MEGA65) and the
+and moves down as they grow; `free:1c00-feff` on the C128,
+`free:2000-bfff` on the MEGA65) and the
 cursor's line and column.
 
 ## Assembler
@@ -778,7 +791,8 @@ under each global label.
 
 The symbol table holds 256 symbols — your labels and constants, and
 the built-in `workstart` and `workend` — and 2304 bytes of their
-names; on the MEGA65 512 symbols and 7936 bytes of names.
+names, on the C64 and the C128; on the MEGA65 512 symbols and 7936
+bytes of names.
 
 ### Constants
 
@@ -838,12 +852,12 @@ assembler accepts and how the disassembler reads memory.  `u` shows
 and sets it in the REPL (`; cpu: 6502* 6510`, the active one
 starred); `.cpu` sets it in a source, from its line on.
 
-| Mode | Instructions | C64, 6510 build | C64, 6502 build | MEGA65 |
-|------|--------------|:---:|:---:|:---:|
-| `6502` | the 56 documented instructions | ✓ (at start) | ✓ | ✓ |
-| `6510` | 6502 + the illegal opcodes | ✓ | | |
-| `4510` | 6502 + the 4510's: the Z register, `bra`, `bsr`, `phx`/`ply`…, `trb`/`tsb`, `inw`/`dew`, `map`, the bit instructions | | | ✓ |
-| `45gs02` | 4510 + the quad (`q`) and 32-bit pointer (`[ ]`) forms | | | ✓ (at start) |
+| Mode | Instructions | C64, 6510 build | C64, 6502 build | C128 | MEGA65 |
+|------|--------------|:---:|:---:|:---:|:---:|
+| `6502` | the 56 documented instructions | ✓ (at start) | ✓ | ✓ (at start) | ✓ |
+| `6510` | 6502 + the illegal opcodes | ✓ | | ✓ | |
+| `4510` | 6502 + the 4510's: the Z register, `bra`, `bsr`, `phx`/`ply`…, `trb`/`tsb`, `inw`/`dew`, `map`, the bit instructions | | | | ✓ |
+| `45gs02` | 4510 + the quad (`q`) and 32-bit pointer (`[ ]`) forms | | | | ✓ (at start) |
 
 A mnemonic of another mode of the build is `;?cpu`; one that no mode
 of the build knows is `;?syntax`.  The debugger's steps follow the
@@ -894,7 +908,8 @@ A directive's arguments end its line; only a comment may follow.
   fill byte.  Their sizes must be known where they stand: they
   cannot use a label defined further down (`;?N: fwd ref`).
 - **`.bas`** moves the program counter to the start of BASIC —
-  `$0801` on the C64, `$2001` on the MEGA65 — and emits a one-line
+  `$0801` on the C64, `$1c01` on the C128, `$2001` on the MEGA65 —
+  and emits a one-line
   BASIC program, `0 SYS <address>`, that calls the code after it.
   The saved PRG then starts with `RUN`.  `.bas "text"` appends
   `:REM text`.
@@ -931,7 +946,7 @@ absolute through an expression.  A label defined further down is
 always taken as absolute: define your zero-page constants above
 their first use to get the short form.
 
-**Values** are 16 bits on the C64.  On the MEGA65 they are 32 bits:
+**Values** are 16 bits on the C64 and the C128.  On the MEGA65 they are 32 bits:
 `$` takes up to 8 hex digits, and a flat address `4.2000` (bank,
 dot, offset) is a number too.  Where 16 bits are needed — an
 operand, a `.dw` — a larger value is refused, never cut;
@@ -1029,6 +1044,30 @@ program started with `j 4.2000`:
 A break keeps your program's map, CPU port and `$d030`, and a resume
 puts them back, so you can debug code that maps memory itself.
 
+### The C128's banks
+
+The C128 has two 64 K RAM banks, and CSE names them the MEGA65's way:
+`2000` is a CPU address — what your program's CPU sees there, through
+its `$ff00` (at a start BASIC out, RAM 0 to `$bfff`, the KERNAL and the
+I/O) — and `0.2000` or `1.2000` is that bank's RAM, whatever is mapped
+over it.
+
+- `m`, `d`, `.`, `h`, `f` and `T` work at either kind; the prompt and
+  every row show the kind (`1.2000:`), and `+` / `-` run from `1.ffff`
+  on to `0.0000`.  `m 0.e000` shows the RAM beneath the KERNAL, `m
+  1.0400` the start of bank 1.
+- A bank address is a literal: `1.2000` as typed, never part of an
+  expression (`1.2000+4` is `;?expr`).  Values are 16 bits.
+- Your program runs in bank 0 at a CPU address: `j`, `b`, `t` and
+  `o` take CPU addresses only, and `s` and `l` save and load bank 0.
+- Everything is readable; CSE refuses to write only where a write
+  would stop it — common RAM's routines at `$0204`–`$0264` and bank 1
+  from your source text up ([Your program's rules](#your-programs-rules)).
+
+A break keeps your program's `$ff00`, its zero-page pointer, its RAM
+configuration, `$d030` and its function keys, and a resume puts them
+back.
+
 On the C64 every address is a CPU address; there is nothing to
 choose.
 
@@ -1060,6 +1099,25 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
 `$0800` up to the source text.  CSE itself never reaches below
 `$8000`: your program and its source share at least `$0800`–`$7fff`,
 30 K, in every version.
+
+### The C128's memory
+
+    ; zp   0.0002-008f   142b free
+    ; work 0.1c00-feff 58112b free
+    ; ext  1.0400-83ff 32768b free
+
+| Region | Address | Use |
+|--------|---------|-----|
+| Your zero page | `$02`–`$8f` | Your variables (CSE keeps its own apart, as on the C64) |
+| KERNAL and BASIC | `$0090`–`$1bff` | The KERNAL's and BASIC's pages; `$0204`–`$0264` (BASIC's input buffer) holds CSE's way in and out |
+| Workspace | `0.1c00`–`0.feff` | Your programs and data |
+| Bank 1 | `1.0400` up to your source text | Yours too |
+| Source text | below CSE, bank 1 | The editor's source and its clipboard |
+| CSE | the top of bank 1, from about `1.8400` | CSE's code and data (`i` shows where it starts) |
+
+CSE lives at the top of bank 1 and runs with bank 1 mapped, so bank 0
+from `$1c00` up is all yours; in 80 columns the editor saves the REPL's
+screen in the VDC's own memory, not in yours.
 
 ### The MEGA65's memory
 
@@ -1102,27 +1160,29 @@ GETIN, the disk calls) normally, and a final `rts` returns to CSE.
 
 **It may freely use**
 
-| Commodore 64 | MEGA65 |
-|---|---|
-| `$02`–`$7f` — yours across runs | `$0a`–`$8f` and `$fb`–`$ff` in the base page |
-| `$02a7`–`$02ff`, `$0334`–`$03ff` (restore the tape buffer `$033c`–`$03fb` if you need tape) | `$1600`–`$1eff` |
-| `$0800`–`workend`, the workspace | `$2000`–`$bfff`, the workspace |
-| the I/O at `$d000` | bank 1 from `1.2000`, banks 4 and 5, the attic RAM, the I/O |
+| Commodore 64 | Commodore 128 | MEGA65 |
+|---|---|---|
+| `$02`–`$7f` — yours across runs | `$02`–`$8f` — yours across runs | `$0a`–`$8f` and `$fb`–`$ff` in the base page |
+| `$02a7`–`$02ff`, `$0334`–`$03ff` (restore the tape buffer `$033c`–`$03fb` if you need tape) | — | `$1600`–`$1eff` |
+| `$0800`–`workend`, the workspace | `$1c00`–`$feff` of bank 0, the workspace, and its RAM under the ROMs | `$2000`–`$bfff`, the workspace |
+| the I/O at `$d000` | bank 1 below your source text, the I/O, `$ff00` and the MMU | bank 1 from `1.2000`, banks 4 and 5, the attic RAM, the I/O |
 
 **It must leave alone**
 
-| Commodore 64 | MEGA65 |
-|---|---|
-| `$80`–`$ff`, the KERNAL's zero page (`$fb`–`$fe` are free) | `$02`–`$09` and `$90`–`$fa`, the KERNAL's base page |
-| `$0200`–`$02a6` and `$0300`–`$0333`, KERNAL state and vectors | `$0200`–`$15ff`, the KERNAL's pages |
-| the source text and CSE, from `workend`+1 to `$cfff`, and the RAM under the KERNAL | CSE's page `$1f00`–`$1fff`, the DOS buffers `1.0000`–`1.1fff`, banks 2 and 3 |
+| Commodore 64 | Commodore 128 | MEGA65 |
+|---|---|---|
+| `$80`–`$ff`, the KERNAL's zero page (`$fb`–`$fe` are free) | `$90`–`$ff`, the KERNAL's zero page | `$02`–`$09` and `$90`–`$fa`, the KERNAL's base page |
+| `$0200`–`$02a6` and `$0300`–`$0333`, KERNAL state and vectors | `$0204`–`$0264`, CSE's way in and out; the vectors `$0316` / `$0318`; the KERNAL's interrupt page in RAM (`$ff05`–`$ff44`, `$fffa`–`$ffff`) whenever an all-RAM configuration shows it | `$0200`–`$15ff`, the KERNAL's pages |
+| the source text and CSE, from `workend`+1 to `$cfff`, and the RAM under the KERNAL | the source text and CSE at the top of bank 1 | CSE's page `$1f00`–`$1fff`, the DOS buffers `1.0000`–`1.1fff`, banks 2 and 3 |
 
 **What CSE refuses to write.**  Everything is readable: `m`, `d`,
 `h` and `?` show any address, CSE and the ROMs included.  A write by
 `m`, `.`, `f`, `T` or the assembler, and a breakpoint, are refused
 with `;?range` only where they would break CSE itself — on the C64
 the source text and CSE above `workend`, and for `f`/`T` the RAM
-under the KERNAL; on the MEGA65 CSE's page `$1f00`–`$1fff`, the DOS
+under the KERNAL; on the C128 common RAM's routines `$0204`–`$0264`
+and bank 1 from the source text up, and for a breakpoint anything
+outside `$1c00`–`$bfff`; on the MEGA65 CSE's page `$1f00`–`$1fff`, the DOS
 buffers `1.0000`–`1.1fff` and banks 2 and 3, and for a breakpoint
 the I/O, where a `brk` byte never reads back.  Everything else, the
 KERNAL's own cells included, is yours to write when you know what you
@@ -1151,6 +1211,13 @@ are doing.  The full table with the reasons:
   character set and cursor on return, so a picture your program
   drew does not survive a break.  If your program cleared or
   repainted the screen, `x` clears it and RUN/STOP+RESTORE redraws it.
+
+**On the C128, a program starts as `RUN` would leave it** — bank 0,
+`$ff00` = `$0e` (BASIC out, RAM to `$bfff`, the KERNAL and the I/O),
+1 MHz, BASIC's interrupt work off — and may switch banks, the MMU and
+`$d030` as it likes: a break keeps its machine and a resume restores
+it.  The one limit: a program running in bank 1 must keep common RAM's
+bottom on (`$d506`), or its break ends the session with `;!map`.
 
 **On the MEGA65, a program that changes the memory map** keeps the
 KERNAL at `$e000` and the first 8 K unmapped whenever interrupts are
@@ -1192,8 +1259,8 @@ runs nothing, `+ nosuch` moves nowhere.
 | `;!<action>? y/n` | Confirm `del src` (`k`), `quit` (`Q`), `init` (`R`), `load`, `asm`, `go`; `y` proceeds, any other key cancels |
 | `;!range` | A step was refused: its next instruction is outside your memory |
 | `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
-| `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; the session ends |
-| `;!long LNN` | Source line `NN` is wider than a source line may be: 39 columns on the C64, 79 on the MEGA65 (after a load or save) |
+| `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; C128: your program ran in bank 1 with common RAM's bottom switched off, so CSE could not come back into it; the session ends |
+| `;!long LNN` | Source line `NN` is wider than a source line may be: 39 columns on the C64, 79 on the C128 and the MEGA65 (after a load or save) |
 | `;!a shadow` | An instruction — in the source or after `.` — wrote `asl a` (or another accumulator form) while a label `a` is defined.  The accumulator wins. |
 
 ### Source-assembly messages
@@ -1220,7 +1287,7 @@ correct the source and assemble again before you run it.
 | `range` | The line would write outside your memory; nothing is written.  On the MEGA65 also an operand in another bank than its instruction |
 
 `;!N: truncated` warns that line `N` is longer than the assembler
-reads: 39 characters on the C64, 79 on the MEGA65.
+reads: 39 characters on the C64, 79 on the C128 and the MEGA65.
 
 ## On the C64
 
@@ -1235,6 +1302,39 @@ reads: 39 characters on the C64, 79 on the MEGA65.
   left below it.  `i` and the editor's status bar show how much.
 - **The disk** holds the compressed programs; they unpack themselves
   when you `RUN` them.
+
+## On the C128
+
+CSE runs in C128 mode (not C64 mode: there the C64 build runs).  The
+disk is a D71, the 1571's, and holds the release's PRG, `cse-c128.prg`, as `cse`: `LOAD "CSE",8` and `RUN`.
+
+- **Two displays.**  CSE starts on the display the C128 shows — the
+  VIC-II's 40 columns, or the VDC's 80 when the 40/80 key was down at
+  power-on — and ESC then `x` switches to the other at the REPL prompt
+  (ESC `4`, ESC `8` pick one), clearing the screen.  The editor uses
+  the display you entered it in; a source line may be 79 columns wide
+  in both, and in 40 columns a longer one shows `>` at its edge.
+- **Speed.**  With the VDC CSE runs at 2 MHz (the VIC-II's picture
+  does not survive that); with the VIC-II at 1 MHz.  Your program
+  starts at 1 MHz and keeps what it sets.
+- **Colours.**  CLOUDY by default.  The VDC has its own sixteen
+  colours: CSE shows the theme there through a table of the nearest
+  ones (the VDC has no border; grey and light grey share its light
+  grey, orange and brown its brown), and text that would vanish into
+  the background takes the next nearest colour.
+  [doc/modules/screen.md § Theme System](doc/modules/screen.md#theme-system)
+  has the table.
+- **Keys.**  TAB is the editor's tab, as SHIFT+SPACE; C= is its command
+  key.  ESC arms the display switch.  The function keys reach CSE raw:
+  their BASIC definitions are off while CSE reads keys and back when you
+  run a program or quit.
+- **Memory.**  Your program has bank 0 from `$1c00`; CSE and your
+  source live at the top of bank 1 ([The C128's memory](#the-c128s-memory)),
+  and bank addresses reach both banks ([The C128's banks](#the-c128s-banks)).
+- **The disk** is the serial bus's: a 1571 loads with the KERNAL's
+  fast serial, a 1541 or 1581 works too.
+- **Quitting.**  `Q` returns to BASIC 7's `READY.` at 1 MHz, in the
+  display CSE was in; your program in bank 0 stays.
 
 ## On the MEGA65
 
@@ -1296,9 +1396,11 @@ them again.
 ## Development
 
     make                    # the C64 release: the PRGs + cse-c64.d64
+    make PLATFORM=c128      # the C128 release: cse-c128.prg + its D71
     make PLATFORM=m65       # the MEGA65 release: cse-m65.prg + cse-m65.d81
-    make bundle             # both, named as a release ships them, in build/bundle/
+    make bundle             # all three, named as a release ships them, in build/bundle/
     make run                # build + launch in VICE
+    make run PLATFORM=c128  # the C128 build in VICE's x128, its D71 on unit 8
     make run PLATFORM=m65   # the MEGA65 build in xemu's xmega65
     make test               # run the test suite
 
@@ -1318,9 +1420,10 @@ user needs; this manual does not depend on them.
   C compiler is not used.
 - [exomizer](https://bitbucket.org/magli143/exomizer) -- PRG
   compressor used by the C64 release build.
-- [VICE](https://vice-emu.sourceforge.io/) -- C64 emulator.
-  Required for `make run`; also bundles `c1541`, which the
-  release builds use to write the `.d64` and `.d81` disk images.
+- [VICE](https://vice-emu.sourceforge.io/) -- C64 and C128 emulator.
+  Required for `make run` (`x64sc`; `x128` for the C128); also bundles
+  `c1541`, which the release builds use to write the `.d64`, `.d71`
+  and `.d81` disk images.
 - Python 3 + [pipenv](https://pipenv.pypa.io/) -- pipenv manages
   the test virtualenv (py65, pytest).  `make
   tables` (auto-triggered by `make`) also runs Python.
@@ -1330,6 +1433,8 @@ user needs; this manual does not depend on them.
   `make m65-rom`; and, for its tests, the post-boot snapshots that
   `dev/capture_m65_state.py` records in xmega65
   ([doc/build_system.md § MEGA65 ROM](doc/build_system.md#mega65-rom)).
+- For the C128 build's tests: the four C128 ROMs, copied from VICE
+  ([rom/README.md § C128 ROMs](rom/README.md#c128-roms--gitignored-not-in-the-repo)).
 
 ## License
 

@@ -239,8 +239,9 @@ report.
 ### Planned sections
 
 A passage may describe a feature that is **not implemented and not
-yet a milestone's work** — the native C128 build and the cartridges
-are the standing case — in the place where its contract will stand,
+yet a milestone's work** — the cartridges and the C128's ROM
+installation are the standing case — in the place where its contract
+will stand,
 so that the architecture around it can align to where it is heading.
 Such a passage is marked, and the mark keeps it out of the delta:
 

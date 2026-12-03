@@ -57,8 +57,8 @@ main.s hosts the entry and exit bodies of the platform driver layer
 — vectors, cold start, exit, the IRQ early entry
 ([platform_layer.md](../platform_layer.md)).  The entries below state
 the c64 body; an **On m65** paragraph states the m65 body of the same
-entry, an **On c128** paragraph the c128's (since C2: the kernel side;
-the user side is C3's, *(planned)*).
+entry, an **On c128** paragraph the c128's (since C2 the kernel side,
+since C3 the user side).
 
 ### _main
 **In:** jumped to by `loader.s` after relocation (BSS zero, KDATA in
