@@ -725,16 +725,15 @@ main_loop:
         jsr leave_editor        ; from the editor: to the REPL first
 :       jsr show_prompt         ; a fresh prompt on the cursor's row
         jmp io_clear_eol
-@no_fkey:
-        lda state
-        cmp #ST_EDIT
-        bne @repl_mode
+@no_fkey:                       ; A = main_key
+        ldx state
+        cpx #ST_EDIT
+        bne @repl_mode          ; (A = main_key there)
 @to_editor:
         lda main_key
         jmp ed_handle_key
 
-@repl_mode:
-        lda main_key
+@repl_mode:                     ; A = main_key
 .ifdef PLATFORM_TAB_KEY
         cmp #$09                ; TAB: nothing in the REPL, not a printable
         beq @done               ; (main.md § REPL mode keys; the editor's tab)
