@@ -188,9 +188,11 @@ gb_done:
         sta sym_val             ; is not in bank 0
         lda #>PROG_HI
         sta sym_val+1
-        lda #0                  ; a zero upper word
-        sta sym_val+2
+  .ifdef PLATFORM_WIDE
+        lda #0                  ; a zero upper word (c128: 16-bit values,
+        sta sym_val+2           ;   no upper word)
         sta sym_val+3
+  .endif
 .endif
         lda #<s_workend
         ldx #>s_workend

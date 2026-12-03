@@ -341,8 +341,9 @@ the `workend` symbol at `clip_base - 1` (dynamic — tracks buffer
 growth).  Both symbols are absolute (`sym_wide = 1`).
 **Clobbers:** A, X, Y, symtab ZP.
 
-**On m65:** `workstart` and `workend` are the program region's
-bounds, `PROG_LO` and `PROG_HI`
+**On m65 and c128** (`PLATFORM_APART`): `workstart` and `workend`
+are the program region's bounds, `PROG_LO` and `PROG_HI` (m65 with a
+zero upper word: 32-bit values; c128 16-bit, no upper word)
 ([memory_design.md § Memory Map — m65](../memory_design.md#memory-map--m65-mega65-mode));
 `workend` does not move, because the source text is not in bank 0.
 `update_workend` still runs where it runs on c64 and defines the same
@@ -374,7 +375,7 @@ and `clip_base` (c64, c128; m65 the BSS above).
 **Depends on:** `zp` (ZP vars), `strings` (`s_workstart`,
 `s_workend`), `symtab` (`sym_define` + sym_name/val/wide ZP),
 `platform.inc` (`FAR_BANK`, `FAR_LDA`, `FAR_STA`, `BUF_END`,
-`BUF_FLOOR`, `WORKSTART`; m65 `PROG_HI`): linker-provided
+`BUF_FLOOR`, `WORKSTART`; m65, c128 `PROG_HI`): linker-provided
 `__BORDER_RUN__` (= BUF_END) and `__BUF_FLOOR__` on c64, platform
 constants on m65.
 
