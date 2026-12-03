@@ -974,8 +974,7 @@ cursor_row:
         ldy IO_CX
         SCR_LDA _io_scr
         eor #$80
-        SCR_STA _io_scr
-        rts
+        SCR_STA _io_scr, rts
 .endproc
 
 ; cursor_hide is identical

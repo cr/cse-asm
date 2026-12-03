@@ -942,19 +942,15 @@ brk_stub:
         adc step_next_lo+1,x
         sta step_next_lo+1,x
         rts
-
-; @ld — LDP's m65 body: the byte at rp_ptr2 + Y.
-@ld:    FAR_LDA rp_ptr2
-        rts
 .endif
 
 ; @word — A / X := the operand word at rp_ptr2 + 1 (lo / hi).
 @word:  ldy #2
         LDP
         tax
-        dey
-        LDP
-        rts
+        dey                     ; falls into @ld: the low byte
+; @ld — LDP's m65 body: the byte at rp_ptr2 + Y.
+@ld:    FAR_LDA rp_ptr2, rts
 
 .ifdef MEGA_SUPPORT
 .segment "RODATA"
@@ -1025,8 +1021,7 @@ peek_far:
         rts
 .else
         FAR_USER rp_ptr         ; c128: the program's configuration
-        FAR_LDA rp_ptr
-        rts
+        FAR_LDA rp_ptr, rts
 .endif
 
 .ifdef PLATFORM_BANK_STATE

@@ -163,9 +163,12 @@ _open_lfn:
         KJMP  OPEN
 _setlfs:
         ldx cur_device
+.ifdef PLATFORM_BANKS
         KCALL SETLFS
-        PLAT_SETBNK             ; m65: the data the user's, the name CSE's
-        rts
+        PLAT_SETBNK , rts       ; the data the user's, the name CSE's
+.else
+        KJMP SETLFS
+.endif
 ; ═════════════════════════════════════════════════════════
 ; disk_abort — the end of a transfer a warm start abandons (main.s
 ; refresh_body: RUN/STOP+RESTORE or a kernel fault during l, s or $):
@@ -571,8 +574,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         dey
         SCR_LDA _io_scr
         ora #$80
-        SCR_STA _io_scr
-        rts
+        SCR_STA _io_scr, rts
 
 @putc_x:
         stx @fn_tmp

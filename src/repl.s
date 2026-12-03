@@ -2559,8 +2559,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         txa
         rts
   .else
-        FAR_LDA rp_ptr2         ; c128: in the pointer's configuration
-        rts
+        FAR_LDA rp_ptr2, rts    ; c128: in the pointer's configuration
   .endif
 .endif
 .endproc
@@ -2585,8 +2584,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
 .proc zp_poke
 .ifdef INTROSPECT
         ; Introspection build: no redirect.  Direct live write.
-        FAR_STA rp_ptr2
-        rts
+        FAR_STA rp_ptr2, rts
 .else                                   ; m65: the save range is the port
 .ifdef PLATFORM_WIDE
         bit rp_flat                     ; a flat address: the byte itself
@@ -2617,10 +2615,10 @@ zp_stage_prep_addr:                     ; convenience entry: load
         pla
         sta (rp_ptr2),y
         stx CPU_PORT
-.else
-        FAR_STA rp_ptr2
-.endif
         rts
+.else
+        FAR_STA rp_ptr2, rts
+.endif
 .endif
 .endproc
 
@@ -4035,8 +4033,7 @@ cur_unstash:
 pre_userland_run:
         jsr nl_clear
         lda #0
-        IO_KBD_FLUSH
-        rts
+        IO_KBD_FLUSH rts
 
 ; ═══════════════════════════════════════════════════════════
 ; cmd_step — 't' (step-into) / 'o' (step-over) command.

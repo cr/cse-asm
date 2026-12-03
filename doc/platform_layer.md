@@ -632,6 +632,15 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
 | m65 | `PHY` · `PLZ` · `lda [name],z` / `sta [name],z` / `cmp [name],z` (the 45GS02 has no `TYZ`; `PHY` · `PLZ` keeps A) | load: A, N/Z, the `Z` register; store: N/Z, the `Z` register; compare: the flags, the `Z` register |
 | c128 (C3b) | a pointer whose homes include `USER`: `jsr far_lda_<name>` / `far_sta_<name>` (below); any other: the c64's | load: A, N/Z; store: N/Z — A, X and Y kept; `FAR_CMP` on a `USER` pointer does not assemble (no site has one) |
 
+**The tail form.**  At a routine's end the call-shaped macros take a
+last argument `rts` — `FAR_LDA name, rts`, `FAR_STA name, rts`,
+`SCR_STA ptr, rts`, `PLAT_SETBNK [bank], rts`, `IO_KBD_FLUSH rts`
+(platform.inc's `_TAIL_CALL` / `_TAIL_RTS`): where the expansion is a
+call (the c128's far and cell entries, the m65's and c128's `SETBNK`
+thunk, the m65's `io_kbd_flush`) it becomes a `jmp`, one byte and an
+`rts` less; elsewhere the plain instructions and the `rts`, the bytes
+the site had.
+
 The store's added N/Z clobber matters only at a site that tests a
 flag set before the store; no `FAR_STA` site does: each is followed
 by an instruction that sets N/Z itself, a `jmp`, or an `rts` whose
@@ -1287,7 +1296,8 @@ colour, as the VIC's colour RAM).  The c128 has no help popup
 ### Disk bank
 
 `PLAT_SETBNK [bank]` (macro) precedes each `OPEN` and `LOAD` in
-disk.s ([disk.md](modules/disk.md)).  c64: empty.  m65: `KCALL
+disk.s ([disk.md](modules/disk.md)); `_setlfs` ends in its tail form
+(§ Far memory, *The tail form*).  c64: empty.  m65: `KCALL
 SETBNK` with `SETBNK`'s data-bank argument `bank` (default
 `BANK_USER`: a PRG `l` lands in the user's bank 0) and its
 filename-bank argument `BANK_CSE`.  `list_directory` passes

@@ -736,15 +736,17 @@ CIA1_PRB        = $DC01
   .endif
 .endmacro
 
-; Drop the typed keys waiting.  In: A = 0.  Out: A = 0.
-.macro IO_KBD_FLUSH
+; Drop the typed keys waiting.  In: A = 0.  Out: A = 0.  `tail`
+; nonblank: the routine's end (_TAIL).
+.macro IO_KBD_FLUSH tail
   .ifdef PLATFORM_KEY_CELLS
         sta NDX
+        _TAIL_RTS tail
   .else
     .ifndef io_kbd_flush
         .import io_kbd_flush
     .endif
-        jsr io_kbd_flush        ; GETIN until 0, the lookahead emptied
+        _TAIL_CALL io_kbd_flush, tail   ; GETIN until 0, the lookahead emptied
   .endif
 .endmacro
 
@@ -761,12 +763,12 @@ CIA1_PRB        = $DC01
   .endif
 .endmacro
 
-.macro SCR_STA name
+.macro SCR_STA name, tail
   .ifdef PLATFORM_CELL_DRIVER
         _SCR_IMPORT sta, name
-        jsr .ident(.concat("scr_sta_", .string(name)))
+        _TAIL_CALL {.ident(.concat("scr_sta_", .string(name)))}, tail
   .else
-        FAR_STA name
+        FAR_STA name, tail
   .endif
 .endmacro
 
@@ -886,8 +888,9 @@ CIA1_PRB        = $DC01
 ; ── Disk bank (§ Disk bank) ──────────────────────────────────────────
 ; Precedes each OPEN and LOAD (before LOAD's register arguments): the
 ; banks of the data (`bank`, BANK_USER when blank) and of the filename
-; (CSE's view).  c64: empty.  m65: clobbers A, X.
-.macro PLAT_SETBNK bank
+; (CSE's view).  c64: empty.  m65: clobbers A, X.  `tail` nonblank:
+; the routine's end (_TAIL).
+.macro PLAT_SETBNK bank, tail
   .ifdef PLATFORM_BANKS
     .ifblank bank
         lda #BANK_USER              ; the data: the user's bank 0
@@ -895,7 +898,13 @@ CIA1_PRB        = $DC01
         lda #bank
     .endif
         ldx #BANK_CSE               ; the filename: CSE's view
+    .ifblank tail
         KCALL SETBNK
+    .else
+        KJMP SETBNK
+    .endif
+  .else
+        _TAIL_RTS tail
   .endif
 .endmacro
 
@@ -1139,11 +1148,30 @@ name:   .res FAR_SIZE
 .endmacro
 
 ; c128: the far entry `op`<name> (cse_io.s), imported unless defined here.
-.macro _FAR_ENTRY op, name
+.macro _FAR_ENTRY op, name, tail
   .ifndef .ident(.concat(op, .string(name)))
         .import .ident(.concat(op, .string(name)))
   .endif
-        jsr .ident(.concat(op, .string(name)))
+        _TAIL_CALL {.ident(.concat(op, .string(name)))}, tail
+.endmacro
+
+; _TAIL — a call-shaped macro's `tail` argument (any nonblank word,
+; `rts` by convention: `FAR_LDA rp_ptr, rts`) ends the routine: where
+; the macro's expansion is a call it is a jmp, else the plain
+; instructions are followed by an rts.  _TAIL_CALL the call, _TAIL_RTS
+; the rts.
+.macro _TAIL_CALL target, tail
+  .ifblank tail
+        jsr target
+  .else
+        jmp target
+  .endif
+.endmacro
+
+.macro _TAIL_RTS tail
+  .ifnblank tail
+        rts
+  .endif
 .endmacro
 
 ; m65: Z <- Y for the flat [zp],Z access; A kept.
@@ -1154,38 +1182,45 @@ name:   .res FAR_SIZE
 
 ; A ← the byte at the pointer + Y.  m65: clobbers Z.  c128: a USER
 ; pointer through its far entry (A X Y kept), any other as on c64.
-.macro FAR_LDA name
+; `tail` nonblank: the routine's end (_TAIL).
+.macro FAR_LDA name, tail
   .ifndef PLATFORM_FAR
         lda (name),y
+        _TAIL_RTS tail
   .endif
   .ifdef PLATFORM_M65
         _FAR_Z
         M45_FAR_LDA name
+        _TAIL_RTS tail
   .endif
   .ifdef PLATFORM_C128
     .ifdef .ident(.concat("FARU_", .string(name)))
-        _FAR_ENTRY "far_lda_", name
+        _FAR_ENTRY "far_lda_", name, tail
     .else
         lda (name),y
+        _TAIL_RTS tail
     .endif
   .endif
 .endmacro
 
 ; A → the byte at the pointer + Y.  m65: clobbers Z, N/Z.  c128: as
-; FAR_LDA (N/Z clobbered through a USER pointer).
-.macro FAR_STA name
+; FAR_LDA (N/Z clobbered through a USER pointer).  `tail` as FAR_LDA's.
+.macro FAR_STA name, tail
   .ifndef PLATFORM_FAR
         sta (name),y
+        _TAIL_RTS tail
   .endif
   .ifdef PLATFORM_M65
         _FAR_Z
         M45_FAR_STA name
+        _TAIL_RTS tail
   .endif
   .ifdef PLATFORM_C128
     .ifdef .ident(.concat("FARU_", .string(name)))
-        _FAR_ENTRY "far_sta_", name
+        _FAR_ENTRY "far_sta_", name, tail
     .else
         sta (name),y
+        _TAIL_RTS tail
     .endif
   .endif
 .endmacro
