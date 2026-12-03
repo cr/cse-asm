@@ -28,3 +28,6 @@ rom/*_upatched.bin
 paper
 
 .claude/
+
+# macOS Finder metadata
+.DS_Store

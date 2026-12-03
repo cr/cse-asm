@@ -5744,6 +5744,154 @@ fix above, which C7a's TDD table did not foresee.
 60 s budget — both are the backport round's and the room report's
 inputs.
 
+#### C7b — the delta (2026-12-03)
+
+**The trigger.**  platform_layer.md § Gates, item 4: the port's close
+schedules a CDD Code Review of the forked modules, growth refused,
+shrink welcome.  It is pressing: the c128 has 16 B left in its 85
+blocks.  The c128 is 1 661 B over the 6510 build (21 744 / 20 083),
+by module (the release maps): repl +687, cse_io +349, screen +164,
+debugger +127, the thunks +118, editor +102, loader +94, main +82, log
++30, disk +15, breakpoints +13.  No *shape backport* item was filed
+during the port.  `make macro-cost` stopped on the c64 build: it
+counted `KBSS` and `IOBSS` (no bytes in the image) as image bytes — the
+tool's fix is in the working tree (0 B); its c128 part still stops on
+zp.s's `COMMON` `.res` and the loader's listing (T1 below).
+
+**The survey** (read-only, three agents, 2026-12-03: repl / breakpoints
+/ mem; cse_io / screen / editor / the thunks / log; main / debugger /
+loader / disk; each candidate read in the body and its callers, sized
+from c128 and 6510 listings; the lead re-read `fkey_swap`, `scr_size`,
+`put_bank`'s callers).  Estimates per build, c64-6510 / c64-6502 / m65 /
+c128; the c128's split by area where it matters.
+
+**A bug first (B0), from C6.**  `fkey_swap` reaches the function keys'
+lengths at `0.1000` through `SCR_LDA` / `SCR_STA _io_scr`, the screen
+cells' entries — and since C6 those entries take the VDC's body in 80
+columns.  Reproduced on C128Emu: after an 80-column start the lengths
+are still BASIC's (`07 06 0a 07 06 04 05 08 09 05`), so F1 / F2 / F3
+expand to BASIC's strings inside CSE, `um_fkeys` holds the VDC's bytes,
+and `Q` writes them to the VDC instead of bank 0.  Fix (D2): `fkey_swap`
+widens common RAM's bottom to 8 K (`$D506` `$06`) around a direct copy
+— no zero page, faster, −1 B; an NMI inside the window is the
+`copy_1000` bracket's case (C4).  Tests first: the lengths zero after
+an 80-column start, BASIC's back after `Q` in 80 columns, a program's
+own across a break in 80 columns.
+
+**Round A — repl, breakpoints, mem, kernal_bank_out / _in** (c128
+≈ −330, m65 ≈ −190, c64 ≈ −70):
+- R1 the bank prefix inline on c128, `put_bank` WIDE-only (0/0/0/−43);
+  R2 `store_curaddr` before `cur_from_rp` for five copies of the same
+  sequence (−17/−17/−46/−46); R3 a one-byte bank word on c128
+  (`BANK_W`; the high byte is only ever 0 there) (0/0/0/−41); R4
+  `at_rp` shared by three inline copies, moved KCODE → CODE
+  (−15/−15/−30/−30); R5 `cur_after` (−9/−9/−20/−20); R6 the c128 `+`
+  / `−` carry one flip (0/0/0/−14); R7 `rp_dec` on c128 is `rp_carry`
+  (−10 c128); R8 c128 `dest_ok` through `wr_ok_ax` (−9); R9
+  `show_theme_colors` a loop (−9/−9/0/−9); R10 `emit_mem`'s width
+  tests merged (−8 c128); R11 `load_curaddr` a loop (0/0/−7/−1); R12
+  `run_write_ok` reads `rp_cnt` (0/0/−5/−6); R13 `bp_range_check` by
+  arithmetic (−5 c128); R14 `far_cur` without `php`/`pha`/`pla`/`plp`
+  (0/0/−4/−4; its "A Y P kept" goes from the doc); R15 `space_cpu`'s
+  `pha`/`pla` (0/0/−2/−2); `bank_bit`, the bank check, a `jne` (−9
+  c128).
+- M1 the dead exports of mem.s on each build (`cse_start`, `cse_end`,
+  `cse_zp_end`; their test in test_mem.py retired with them: test-only
+  surface) (−13/−13/−15/−13).
+- X1 `kernal_bank_out` / `_in` a macro, empty where the KERNAL is not
+  banked: ten `jsr` sites in asm_src, asm_err, asm_line, dasm, expr,
+  symtab, the `pha`/`pla` around them, `expr_eval` an alias (0/0/≈−37/
+  ≈−37).
+
+**Round B — cse_io, screen, editor, the thunks, log** (c128 ≈ −170,
+m65 −12, c64 −9):
+- C1 the cell and far tails pass the `$FF00` value in A: no operand
+  patch, no `pla`/`pha` (−19: CODE −14, COMMON −5; a VIC cell −13 / −6
+  cycles); C2 each entry group falls through to its tail, `bne`
+  (always: a zero-page pointer is never `$00`) (−23); C6 `vdc_at`
+  returns X = 31 (−11); C3 the editor's VDC save in `copy_1000`'s head
+  (−21); C7 the strip by two `_copy_row` (−11; in 80 columns two block
+  copies); C4 `scr_size` computed only for the DMA (−17 c128, and its
+  dead store on m65 0); C5 `read_line` through `_io_scr_setup` and
+  `SCR_LDA _io_scr` (`scr_lda_rp_ptr` and rp_ptr's SCREEN home go)
+  (−9/−9/−18/−14); C8 c128 `vic_reset` without the border and
+  background `restore_colors` writes next (−12); C9 `vdc_text` reads
+  `ATTR_80` again, clobbers Y (−8); C10 log.s's bank digit through
+  `put_bank`'s digit entry (0/0/−8/−8); C11 `vdc_fill` shared (−7); C12
+  `screen_mode_set`'s key by `asl` ×4 (−5); C13 the attribute fill from
+  `$07FF`, 8 × 256 (−5; writes the unused `$07FF`); C15 `io_home`
+  shared (0/0/−4/−4); C17 `scroll_up` inlined in `newline` (−3); C18,
+  C19 idioms (−4).
+- Declined: C14 (`kcall` through `f_back`: −4 COMMON, +12 cycles a
+  KERNAL call) and C16 (thunks inlined: −6, +3 cycles a call) — cycles
+  on every KERNAL call for bytes the round does not need.
+
+**Round C — main, debugger, loader, disk** (c128 ≈ −130: LOADER −82,
+CODE −40, COMMON −2; m65 −2):
+- L1 the c128 loader as one job table and one loop, read under `$0E`
+  (232 → 144 B, a prototype assembled; the image bounded below `$C000`
+  by LOADIMG's size in the config; it also clobbers `$06`/`$07`,
+  SYS's A / X cells, which `Q` puts back as junk today for `$02–$05`:
+  loader.md's Clobbers); L2 the cold start's `$01–$8F` save as a loader
+  job (CODE −12, LOADER +6); D1 `seed_c128` a table and a loop (−7);
+  M1′ the ZP loops rebased so `c_exit` writes `$FF00` from X = 0 (−6
+  CODE, −2 COMMON); M2 `cld · stx irq_rcr` in `c_entry` (−4); M3, P1
+  the page-0 pointer's capture and restore as loops (−5); M4 the
+  second `set_charset` dead on c128 since C7a (−3); M5 take_break's
+  `@no_map` through `save_userland_state` (−3); E9 `lda main_key` once
+  (0/0/−2/−2).
+- Declined: none of the agent's; the "rejected" lists are recorded in
+  the record.
+
+**T1 — tooling** (0 B): `dev/macro_cost.py` excludes the no-load
+segments (done), reads a `COMMON` `.res` and the c128 loader's macros.
+**Stale comments**: platform.inc's three `c128_common.s`, the `$83` /
+`$84` of the ZP save (`$8F`), "until C3", the "$3F access".
+
+*Cost line.*  c64 ≈ −80 / −80 B (79 / 78 blocks kept unless one is
+crossed), m65 ≈ −200 B (115 blocks possible), c128 ≈ −630 B: 21 744 →
+≈ 21 110, **83 blocks**, the floor ≈ `1.8600` again (CODE ≈ −250 of
+it).  Test time ≈ 0, plus the bug's three tests (~1 s on the c128
+path); test_mem.py loses three.
+
+**Step 2 — CDD analysis.**  Docs against code: the round changes
+contracts only where listed — `far_cur` (A, Y, P no longer kept),
+`restore_colors` on c128 (Y clobbered), the cell entries' description
+(platform_layer.md § Display: no operand patch, the tail by
+fall-through), `vic_reset`'s c128 row (no colours), the loader's
+clobbers (`$06`/`$07`), the common-RAM table's sizes (memory_design.md),
+`rp_ptr`'s homes (zp.md, platform_layer.md § Far memory: no SCREEN),
+mem.md's exports.  Behaviour: the same bytes on every screen and
+every disk, but the attribute fill writes `$07FF` (unused).  *Handoff
+audit*: each round's items name their consumers; `fkey_swap`'s callers
+(the cold start, `Q`, `c128_swap` at every transition); the cell
+entries' test (`test_c128_kernel.py`, `test_c128_vdc_display.py`),
+the far-home check, the KERNAL-free check (X1 touches XCODE modules:
+the macro must expand to nothing there on c128), the loader's test
+(`test_c128_loader.py`: bank 1, COMMON, `$0A04` against
+`install_prg()`), the transition sweeps (NMI at every instruction:
+M2, M3, P1, D2).
+
+**Step 3 — TDD analysis.**  The bug's three tests first (red now).
+Each item is behaviour-preserving and held by the existing suites
+(main, tests/c128, Tier X's c128 and c64-free tests); X1 and Round A's
+REPL rewrites by a **differential sweep** against the round's base: on
+C128Emu and M65Emu, every REPL command form over a fixed set of
+addresses in both spaces (`m`, `.`, `d`, `h`, `f`, `T`, `@`, `+`, `−`,
+`?`, the prompt's prefix), the screen rows compared; the assembler's
+golden files unchanged.  The c64's items by the existing c64 suite and
+`cmp`-checked sizes.  The bug's test in 80 columns joins
+test_c128_vdc_display.py.
+
+**How it runs** (the skill's): the bug fix by the lead first; then the
+three rounds as worktree agents from that commit (A and C together, B
+after A — they share screen.s / log.s's `put_bank` entry), each one
+commit per item with its `sizes:` line; the lead lands, clean-verifies
+every commit, lowers the budget at the close, runs Tier X.
+
+**For the operator's Go.**  The bug fix (D2) first; Rounds A–C as
+listed (the declines C14, C16 included); T1.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
