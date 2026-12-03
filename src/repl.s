@@ -2568,25 +2568,21 @@ zp_stage_prep_addr:                     ; convenience entry: load
         ldy #0
 @loop:  cpy rp_save2
         bcs @done
+        sty rp_tmp              ; Y across the printers
         cpy rp_save
         bcs @pad
         lda #' '
-        sty rp_tmp
         jsr io_putc
         ldy rp_tmp
         FAR_LDA rp_ptr2
-        sty rp_tmp
         jsr io_puthex2
-        ldy rp_tmp
-        iny
-        bne @loop
+        jmp @next
 @pad:   lda #<str_3sp
         ldx #>str_3sp
-        sty rp_tmp
         jsr io_puts
-        ldy rp_tmp
+@next:  ldy rp_tmp
         iny
-        bne @loop
+        bne @loop               ; always
 @done:  rts
 .endproc
 
