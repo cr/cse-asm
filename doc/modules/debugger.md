@@ -135,8 +135,11 @@ program's RAM configuration (`um_rcr`) and page-0 pointer (`um_p0`)
 and put the pointer at physical page 0 (main.md); after `zp_exchange`
 the c128's tail swaps `$D030` (`um_d030`; CSE's `$FC` in its place)
 and the function keys' ten lengths at `0.1000` (`um_fkeys`; CSE's
-zeros in their place) — bank 0, through the cell routines' `$3F`
-access.
+zeros in their place) — bank 0's RAM read and written directly with
+common RAM's bottom widened to 8 K around the copy (`$D506` `$06`,
+then CSE's `$04`; `c128_mem.json`).  Not through the screen cells'
+entries: since C6 they follow the display and reach the VDC in 80
+columns (C7b).
 
 ### run_user
 On c64 `run_user`, `restore_userland_state` (`_rtu_body`),

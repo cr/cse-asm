@@ -5892,6 +5892,8 @@ every commit, lowers the budget at the close, runs Tier X.
 **For the operator's Go.**  The bug fix (D2) first; Rounds A–C as
 listed (the declines C14, C16 included); T1.
 
+**Go: the operator, 2026-12-03 — "Go"** (as written).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

@@ -59,7 +59,6 @@
 
         .importzp rp_ptr, rp_ptr2
 .ifdef PLATFORM_C128
-        .importzp _io_scr       ; zp.s: fkey_swap's pointer into bank 0
 .endif
         .import reg_a, reg_x, reg_y, reg_sp, reg_p
 .ifndef PLATFORM_BANK_STATE
@@ -394,28 +393,30 @@ save_userland_state:
         jsr zp_exchange             ; then CSE's $D030 and keys' lengths
         ; fall into c128_swap
 ; c128_swap — swap $D030 and the function keys' ten lengths (bank 0's
-; PKYBUF, through the cell routines' $3F access) with um_d030 /
-; um_fkeys; fkey_swap the lengths alone (the cold start, Q).  CSE's
-; zero page live (_io_scr).  Clobbers A, X, Y, _io_scr.
+; PKYBUF) with um_d030 / um_fkeys; fkey_swap the lengths alone (the cold
+; start, Q).  Common RAM's bottom widened to 8 K around the copy, so
+; bank 0's $1000 is in view under CSE's $7E (c128_mem.json); an NMI
+; inside is copy_1000's case (C4).  Not through the screen cells'
+; entries: in 80 columns they reach the VDC (C7b).  Entered with
+; RCR_CSE.  Clobbers A, X, Y.
 c128_swap:
         ldx um_d030
         lda CLK_D030
         sta um_d030
         stx CLK_D030
 fkey_swap:
-        lda #<PKYBUF
-        sta _io_scr
-        lda #>PKYBUF
-        sta _io_scr + 1
+        lda #RCR_CSE + 2        ; common RAM's bottom 8 K
+        sta MMU_RCR
         ldy #KEYS_MAX - 1
-@k:     SCR_LDA _io_scr         ; the live length (A X Y kept)
-        tax
+@k:     ldx PKYBUF,y            ; the live length
         lda um_fkeys,y
-        SCR_STA _io_scr
+        sta PKYBUF,y
         txa
         sta um_fkeys,y
         dey
         bpl @k
+        lda #RCR_CSE
+        sta MMU_RCR
         rts
 .endif
 .ifndef PLATFORM_ZP_SWAP

@@ -10,7 +10,11 @@ Needs the C128 ROMs.  From the installed debug PRG at the prompt
 is the run premise; a program that changes `$FF00`, the page-0 pointer,
 `$D030` and a function key's length, then BRKs, finds CSE's machine in
 place while CSE runs and is resumed by `c` with exactly its own; its
-top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its keys back.  K3:
+top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its keys back.  The
+function keys' lengths in both displays (C7b: since C6 the swap went
+through the screen cells' entries, which in 80 columns reach the VDC):
+CSE's zeros after the start, BASIC's back after `Q`, a program's own
+across a break and its resume.  K3:
 an NMI with RUN/STOP held at every instruction of the resume and of the
 break's entry is ignored, or a break `c` resumes exactly.  K2: a break
 from a RAM-1 configuration with common RAM's bottom off ends the
@@ -18,6 +22,8 @@ session with `;!map`.
 """
 
 import copy
+
+import pytest
 
 from conftest import idle
 
@@ -134,8 +140,26 @@ def test_a_break_without_common_ram_in_ram_1_ends_the_session(at_prompt):
     assert machine(emu)[:4] == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE)
 
 
-def test_q_gives_basic_its_function_keys_back(at_prompt):
-    emu = at_prompt
+@pytest.fixture(params=[40, 80], ids=["40", "80"])
+def either(request):
+    """The prompt's machine in 40 columns (the VIC's) and in 80 (the VDC's)."""
+    return request.getfixturevalue("at_prompt" if request.param == 40 else "at_prompt_80")
+
+
+def test_cses_keys_are_its_own_in_either_display(either):
+    assert either.memory.phys[KEYS:KEYS + 10] == bytes(10)
+
+
+def test_a_programs_keys_survive_a_break_in_either_display(either):
+    emu = at_break(either)
+    assert emu.memory.phys[KEYS:KEYS + 10] == bytes(10)        # CSE's while it runs
+    emu.inject_keys(b"C\r")
+    emu.run_until(AFTER, max_cycles=3_000_000)
+    assert emu.memory.phys[KEYS:KEYS + 10] == b"\x03" + BOOTED_KEYS[1:]
+
+
+def test_q_gives_basic_its_function_keys_back(either):
+    emu = either
     assert emu.memory.phys[KEYS:KEYS + 10] == bytes(10)
     emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))             # Q, RETURN, y
     for _ in range(100):

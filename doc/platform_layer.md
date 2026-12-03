@@ -847,7 +847,8 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
   `FRAME_DEPTH` 4 (`reg_cfg` ← the frame's `$FF00`), `zp_exchange`,
   and the c128's swap — `$D030` (CSE's: `$FC`, 1 MHz for the VIC) and
   the function keys' lengths (CSE's: zeros, so a key gives its own
-  code; the strings stay where they are).  A RESTORE alone, and an NMI
+  code; the strings stay where they are; bank 0's `$1000–$1009` in view
+  through an 8 K common bottom around the copy, in either display).  A RESTORE alone, and an NMI
   in a transition, put `$D506` back from `irq_rcr` before they leave
   through `$FF33`.
 - **CSE → user.**  `_rtu_body` as on c64 — `sei`, `in_userland` :=
