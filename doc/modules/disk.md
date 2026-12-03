@@ -141,8 +141,8 @@ and `disk_seq_lines` = CRs + 1.  `fl_buf` = the drive's status.
 **Clobbers:** A, X, Y, `open_buf`, `eof_flag`, `callback`, `fl_buf`,
 and what the callback clobbers
 
-The callback is called once per byte with the byte in A, before the
-counters are updated; it may clobber A, X, Y and the KERNAL status
+The callback is called once per byte with the byte in A, after the
+counters are updated (no callback reads them); it may clobber A, X, Y and the KERNAL status
 byte `$90`.  The loop runs until READST reports EOF (bit 6).  For a
 missing file the drive sends one byte with error status; it reaches
 the callback before the error is detected.

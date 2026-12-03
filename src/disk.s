@@ -742,17 +742,13 @@ _seq_count:
         KCALL READST
         sta eof_flag            ; save full READST
 
-        ; Call callback(byte), then count it
+        ; Count the byte (A kept), then callback(byte)
         pla                     ; byte → A
-        pha                     ; keep byte on stack for the count
-        jsr _callback
-        pla
         jsr _seq_count
+        jsr _callback
 
-        ; EOF check (bit 6)
-        lda eof_flag
-        and #$40
-        beq @read
+        bit eof_flag            ; EOF (bit 6)?
+        bvc @read
 
         jsr _close2_status      ; the drive's word into fl_buf
 
@@ -822,10 +818,8 @@ _fail_ret:
         cpx #$FF
         beq _close2_status      ; EOF: A = 0 unless the drive refused
 
-        pha                     ; save byte for the count
+        jsr _seq_count          ; count it (A kept)
         KCALL CHROUT            ; write it
-        pla
-        jsr _seq_count
         jmp @write
 .endproc
 
