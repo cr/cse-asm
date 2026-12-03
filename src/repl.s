@@ -347,9 +347,11 @@ REG_LABEL_LAST = 4
 
 ; ── The rows of `i` (repl.md § `i`): one table per platform
 ; (doc/platform_layer.md § Info map), INFO_ROW bytes a row: tag(2)
-; lo(2) hi(2) desc(2; 0 = a free row, its size computed), on m65 also
-; the bank(1).  info_rows writes them; cmd_info_cold adds the computed
-; rows between.  INFO_HEAD: the rows before them, INFO_END: the end.
+; lo(2) hi(2) desc(2; 0 = a free row, its size computed), on m65 and
+; c128 also the bank(1).  A free row's hi 0 (c64, c128): up to the
+; source, clip_base - 1.  info_rows writes them; cmd_info_cold adds
+; the source's row between.  INFO_HEAD: the rows before it, INFO_END:
+; the end.
 .ifdef PLATFORM_C64
 INFO_ROW        = 8
 .segment "KCODE"                ; under the KERNAL: cmd_info_cold reads it
@@ -363,7 +365,9 @@ info_map:
         .addr str_tag_sys,  $0300, $0333, str_kernal
         .addr str_tag_low,  $0334, $03FF, 0
         .addr str_tag_scr,  $0400, $07FF, str_screen
-INFO_HEAD = * - info_map        ; then work, src and the runtime's cse
+        .addr str_tag_work, WORKSTART, 0, 0             ; up to the source
+INFO_HEAD = * - info_map        ; then src
+        .addr str_tag_cse,  __BORDER_RUN__, HIMEM - 1, str_cse_rt ; the runtime
         .addr str_tag_io,   $D000, $DFFF, str_io
         .addr str_tag_cse,  $E000, $FFFF, str_banked
 INFO_END = * - info_map
@@ -405,14 +409,16 @@ INFO_END = * - info_map
 .endif
 .ifdef PLATFORM_C128
 ; c128: the m65's row shape over two banks (platform_layer.md § Info
-; map): bank 0's free rows; then cmd_info_cold's bank-1 row up to the
-; source and the source row; then CSE's part of bank 1.
+; map): bank 0's free rows and bank 1's up to the source; then
+; cmd_info_cold's source row; then CSE's part of bank 1.
 INFO_ROW        = 9
 info_map:
         .addr str_tag_zp,   $0002,   $008F,   0         ; the user's, swapped
         .byte 0
         .addr str_tag_work, PROG_LO, PROG_HI, 0         ; the program region
         .byte 0
+        .addr str_tag_ext,  BUF_FLOOR, 0,     0         ; up to the source
+        .byte 1                                         ;   (and its row's bank)
 INFO_HEAD = * - info_map
         .addr str_tag_cse,  __KBSS_RUN__, $FFFF, str_code ; its state, image, mirror
         .byte 1
@@ -5348,50 +5354,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda #0
         adc #0
         sta _info_mode
-        ldx #0                          ; the head: c64 cpu-scr, m65 banks
-        ldy #INFO_HEAD                  ;   0 and 1
-        jsr info_rows
-.ifdef PLATFORM_C64
-        ; ── Dynamic: free workspace ──
-        ; Free = $0800 to clip_base-1 (up to the clipboard and the source)
-        lda #<str_tag_work
-        sta rp_ptr2
-        lda #>str_tag_work
-        sta rp_ptr2+1
-        lda #<WORKSTART
-        sta rp_addr
-        lda #>WORKSTART
-        sta rp_addr+1
-        lda clip_base
-        sec
-        sbc #1
-        sta rp_cnt
-        lda clip_base+1
-        sbc #0
-        sta rp_cnt+1
-        jsr free_line
-.endif
-.ifdef PLATFORM_C128
-        ; ── Dynamic: bank 1's free RAM, BUF_FLOOR up to the source ──
-        lda #1
-        sta info_bank           ; (and the source row's after it)
-        lda #<str_tag_ext
-        sta rp_ptr2
-        lda #>str_tag_ext
-        sta rp_ptr2+1
-        lda #<BUF_FLOOR
-        sta rp_addr
-        lda #>BUF_FLOOR
-        sta rp_addr+1
-        lda clip_base
-        sec
-        sbc #1
-        sta rp_cnt
-        lda clip_base+1
-        sbc #0
-        sta rp_cnt+1
-        jsr free_line
-.endif
+        ldx #0                          ; the head: c64 cpu-work, m65 banks
+        ldy #INFO_HEAD                  ;   0 and 1, c128 bank 0 and bank 1's
+        jsr info_rows                   ;   free RAM
 
         ; ── sections below are full-mode only ──
         lda _info_mode
@@ -5444,33 +5409,10 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr print_seq_stats     ; "Nl Nb" streamed
         jsr info_line_tail
 @no_src:
-.ifdef PLATFORM_C64
-
-        ; ── Dynamic: cse XXXX-CFFF  cse runtime ──
-        lda #0
-        sta rp_save2
-        lda #<str_tag_cse
-        sta rp_ptr2
-        lda #>str_tag_cse
-        sta rp_ptr2+1
-        lda #<__BORDER_RUN__
-        sta rp_addr
-        lda #>__BORDER_RUN__
-        sta rp_addr+1
-        lda #<(HIMEM - 1)       ; the runtime's last byte
-        sta rp_cnt
-        lda #>(HIMEM - 1)
-        sta rp_cnt+1
-        lda #<str_cse_rt
-        sta rp_ptr
-        lda #>str_cse_rt
-        sta rp_ptr+1
-        jsr info_line
-.endif
 .ifdef PLATFORM_M65
 @rows_b:
 .endif
-        ; ── The tail: c64 io, kern; m65 banks 2-5 ──
+        ; ── The tail: c64 cse, io, kern; m65 banks 2-5; c128 cse ──
         ldx #INFO_HEAD
         ldy #INFO_END
 .ifdef PLATFORM_80X50
@@ -5537,7 +5479,20 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta rp_save2            ; no highlight
         jsr info_line
         jmp @next
-@free:  jsr free_line
+@free:
+.ifndef PLATFORM_SRC_FAR
+        lda rp_cnt              ; hi 0: up to the source, clip_base - 1
+        ora rp_cnt+1            ;   (the source right above the free RAM)
+        bne :+
+        lda clip_base
+        sbc #0                  ; (C=0 from the adc: - 1)
+        sta rp_cnt
+        lda clip_base+1
+        sbc #0
+        sta rp_cnt+1
+:
+.endif
+        jsr free_line
 @next:  pla
         tax
         bne @lp                 ; always (offset > 0)

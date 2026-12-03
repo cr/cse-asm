@@ -1206,11 +1206,12 @@ The work row spans $0800 to `clip_base - 1`; the `src` row is the
 source text and the clipboard below it (`clip_base`..`BUF_END - 1`,
 with `ed_total_lines`); the
 first `cse` row runs from `__BORDER_RUN__` (the runtime start) to
-`HIMEM - 1`.  The `work`, `src` and first `cse` rows are computed
-in `cmd_info_cold`; the others are the rows of the `info_map` table
-(8 bytes a row: tag, lo, hi, desc — 0 for a free row, whose size is
-computed), written by `info_rows` — the head up to `scr`, then after
-the computed rows the tail (on the C64 in KCODE, beside the body).  The banked row is
+`HIMEM - 1`.  The `src` row is computed in `cmd_info_cold`; the
+others are the rows of the `info_map` table (8 bytes a row: tag, lo,
+hi, desc — 0 for a free row, whose size is computed; a free row's hi
+0 is `clip_base - 1`, the `work` row's end), written by `info_rows` —
+the head up to `work`, then after the `src` row the tail, the first
+`cse` row on (on the C64 in KCODE, beside the body).  The banked row is
 all of the RAM under the KERNAL ROM, `$E000`–`$FFFF`: the symbol
 table, the name heap, the other KBSS blocks, KDATA, KCODE and the
 vector shadows

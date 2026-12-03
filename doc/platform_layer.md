@@ -1321,8 +1321,9 @@ and data windows — each written with its bank, `b.aaaa-bbbb`
 **c128** (C3b).  The m65's row shape (with the bank) over two banks,
 each row `b.aaaa-bbbb`: bank 0's free rows — the zero page `0.0002–0.008F`
 (the user's, swapped) and the program region `0.1C00–0.FEFF` —, bank
-1's free RAM up to the source (`1.0400` to `clip_base − 1`, computed
-as the c64's `work` row is), the shared source row, and CSE's
+1's free RAM up to the source (`1.0400` to `clip_base − 1`, a row
+whose hi 0 `info_rows` reads as `clip_base − 1`, as the c64's `work`
+row), the shared source row, and CSE's
 `1.floor–1.FFFF` (its state, its image, the mirrored page).  The
 splash shows the free rows.
 
