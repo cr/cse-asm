@@ -6199,6 +6199,179 @@ order; `$DD00`) and the Cosmetic one (`;!map`'s cooldown); the Test
 gap (ConfigTear); the Latent store (`update_workend`); the hypotheses,
 the m65's display switch among them.
 
+#### Code review 4 — the whole port: the delta (2026-12-03)
+
+**The trigger.**  The operator, 2026-12-03: the `cdd-code-review` skill
+over every module the port touched (a739bfd..a11c0d8), C7b's modules a
+second time, the ones C7b left (platform.inc's macros at their sites,
+the assembler core's c128 build, gap_buffer, strings, zp, the cfgs) and
+the severe-bugs cycle's additions.  Start: 6510 19 948, 6502 19 681,
+m65 29 207, c128 21 108 B (budgets 79 / 78 / 115 / 83 blocks).
+
+**The survey** (read-only, four agents, listings per build in the
+session's scratch; each candidate read in its body and its callers,
+several measured by assembling a prototype; the lead re-read Z1's
+cells and holes — zp.md: held "so every later address stays put", a
+new cell takes one — and T1's premises: `in_userland` read under the
+program's configuration only by `c_resume`'s `asl`, the ROM's `$FF33`
+= `pla / sta $FF00 / pla / tay / pla / tax / pla / rti`).  Estimates
+6510 / 6502 / m65 / c128 B.
+
+**Wave 1** (three rounds, file-disjoint):
+
+**Round A — repl, breakpoints, bp.inc, mem, the `.` path through
+asm_line / asm_src** (≈ −73 / −73 / −89 / −180):
+- A1 one space byte on c128: `rp_flat` = `$80 | bank`, `BANK_W` 0,
+  `rp_bank` / `cur_bank` gone (rec_ld/st, load/store_curaddr,
+  `rp_carry`, `io_addr`, `parse_flat_ptr1`, `addr_arg`, `hft_count`,
+  `transfer`'s space test by `eor`/`bmi`) (0/0/0/≈−30).
+- A2 `parse_flat_ptr1` through one hex-run accumulator `hex_acc`
+  (0/0/≈−9/≈−18); A3 `exec_line`'s two prefix readers as one (FLAT)
+  (0/0/−17/−17); A4 FLAT `+`/`-` through `rp_addr`, `RP_CARRY` and an
+  `rp_borrow` (0/0/≈−29/≈−13; **m65 behaviour**: `+` past `0fff.ffff`
+  wraps to `0.xxxx` by `rp_carry`'s 28-bit rule, today `1000.xxxx`).
+- A5 the c64's `cse` row of `i` as an `info_map` row (−31/−31/0/0);
+  A6 `try_addr_or_err` on every build, `@h_at` / `@h_j` / `cmd_disasm`
+  through it (−13/−13/−5/−10); A7 `cmd_write`'s end − start once
+  (−9 each); A8 the `clip_base − 1` free row as an `info_map` row
+  (−7/−7/0/−11); A9 m65 `dot_bank` / `a_bank` inline (0/0/−8/0); A10
+  `hft_count`'s flat-plus-length by the borrow (0/0/−4/−4); A11
+  `show_break_result` through `store_curaddr` (−3 each); A12 the c128
+  step gate by a four-mask table (0/0/0/−3; `bp_range_check_step`
+  clobbers Y, no caller reads it).
+- A13 **c128 `.` assembles into `rp_hexbuf` and writes through the
+  run check on its real length** — `asm_out` then points only at
+  CSE's buffers on c128 (its `far_sta_asm_out` entry, three `FAR_BANK
+  asm_out`, `cmd_dot`'s `cur_write_ok` gone; `_asm_emit` a plain store,
+  ≈ −55 cycles a byte for `a`) (0/0/0/≈−50, ≈−25 more if the wrap sink
+  becomes conditional).  **Fixes the filed `.` bug on c128**, which the
+  survey reproduced worse than filed: `@ $FF03` · `. LDA $4433` writes
+  `$FF05`, the interrupt page (m65 keeps its one-byte check: the bug
+  entry stays open for it).  **Behaviour**: a malformed instruction at
+  a guarded address is `;?syntax` before `;?range`; `.` at `$FFFE` is
+  `;?range` (the vectors' row).  The far-home audit takes a per-platform
+  row.
+- A14 zero-offset branches the empty conditionals left (repl.s's
+  `cur_after`, `rp_inc`, `rp_add_cnt`, `rp_dec`, m65 `addr_arg`;
+  asm_src's `_emit_byte`) (−10/−10/−5/−2); A15 the c128 `zp_exchange`
+  by index offset (0/0/0/−2, −288 cycles a transition; gate: the NMI
+  sweeps).
+
+**Round B — editor, gap_buffer, cse_io, screen, log, strings** (≈ −15
+/ −15 / −25 / −47, and −50 B of c128 BSS: the floor `1.8500` →
+`1.8600`):
+- B1 `scr_lo` / `scr_hi` as `.res SCREEN_HEIGHT_MAX` (25 on c128)
+  (−50 BSS c128); B2 `restore_colors` absorbs `vdc_text` (0/0/0/−7);
+  B3 `set_speed` as `io_geometry`'s tail (0/0/0/−7; **behaviour**: the
+  recover path sets `$D030` too, `screen_mode_set` sets it after its
+  HOME HOME); B4 `vdc_second` 8 B, read from colour 8 (0/0/0/−8; the
+  doc's row and the mapping test cover the reachable entries, and the
+  test holds that every collision is at 8 or above).
+- B5 `ed_render_status`'s file name through `pet_to_scr` (−8 each;
+  **behaviour, a display fix**: `[ £ ] ` and graphics in a name show as
+  typed); B6 gap_buffer: `ed_ensure_init` falls into `gb_init`,
+  `gb_init`'s stores by `<BUF_END` = 0, `ed_read_line`'s `inx`
+  (−7 each).
+- B7 c128 `io_puts` a plain `lda (_io_tmp),y` (its pointer is always
+  CSE's `$7E`) through a trait (0/0/0/−5, ≈−55 cycles a character);
+  B8 dead strings: `str_tag_low` (c128), `str_color` (m65) (0/0/−8/−4);
+  B9 `_copy_row` in 40 columns under `copy_1000`'s `$D506` bracket
+  (0 B, a cell 122 → 16 cycles: ≈ −87 ms a 40-column editor scroll;
+  gate: the transition sweeps cover the new window); B10
+  `_ed_status_right` by the next row's start (0/0/−2/−2).
+- B11 *(optional, the operator's)* the 80-column render streams (one
+  VDC address a row): c128 **+32 B** for ≈ −80 ms a full redraw; needs
+  a recorded fact first (no IRQ handler moves VDC registers 18/19).
+
+**Round C — main, debugger, loader, disk, kc_thunks, platform.inc's
+transition macros, zp.s's `in_userland`** (≈ −26 / −26 / −18 / −97):
+- C1 **the c128 resume through the KERNAL's `$FF33`**: `PLAT_TO_USER`
+  pushes A X Y and `reg_cfg`, writes `um_rcr` from CODE (nothing of
+  CSE's lies where a `$D506` moves it), `asl in_userland` (to BSS),
+  `jmp $FF33`; `c_resume` (20 B of COMMON) and `in_userland`'s COMMON
+  byte go, and with them `take_break`'s `;!map` path (0/0/0/−54).
+  **Behaviour**: the `;!map` limit is lifted — a program in RAM 1 with
+  common RAM's bottom off resumes (S1's documented limit gone again,
+  by construction); an NMI in the resume's last ~10 instructions breaks
+  with PC in `$FF33`'s pulls (resumes exactly; the panel shows the
+  half-pulled registers, the c64's one-instruction window grown).
+- C2 the loader: the job loop into `xfer_img`, `cp_y` loaded last
+  (0/0/0/−8); C3 *(the operator's)* the copier writes `$FF02` (LCRB)
+  for RAM 1 (0/0/0/−4, ≈ −0.19 s off the start; relies on PCRB = `$7F`
+  at `RUN`, recorded; memory_design.md says CSE never uses the
+  preconfiguration registers).
+- C4 `_main`'s steps 12–13 as `jsr hw_reinit_body` (idempotent: the
+  recover path) and `reset_screen` (−9 each); C5 *(a loosening)* the
+  c64's cold `set_charset` as `vic_reset` (−9/−9/0/0: the cold start
+  also writes the sprites, IMR and the CIA2 bank, BASIC's values
+  anyway).
+- C6 disk: `bit eof_flag / bvc`, `_seq_count` before the callback
+  (−6 each); C7 `kcall` without `php`/`plp` — the m65's contract: N/Z
+  from A, C V I as the entry left them (0/0/0/−2 COMMON, −7 cycles a
+  KERNAL call; every caller tests C, or Z after GETIN / READST); C8
+  `main_loop`'s `@no_fkey` / `@repl_mode` (−2/−2/−3/−2).
+
+**Wave 2** (on wave 1's base, every file):
+
+**Round Z — the zero page** (≈ −180 / −180 / −121 / −268):
+- Z1 hot BSS cells into the zero page's held holes: c64 and c128
+  `$21–22`, `$28–29`, `$39–3A`, `$3F–40`, `$43`, `$7A–7B` take
+  `clip_base`, `cb_s`, `cb_line`, `cb_t`, `ed_total_lines`,
+  `asm_pass`; the c128's `$8A–$8F` (inside the `$90` swap) the editor's
+  run `ed_cur_line` / `ed_mark1` / `ed_top_line`; m65's `$99–$9F` the
+  `cb_*` and `asm_pass` (−179/≈−179/−118/−261; −1 cycle an access on
+  the editor's walkers; importers `.importzp`; the c128 tail under a
+  trait).  No `,y`, indirect, `#<` / `#>` or `a:` use (read); the run's
+  loops and `ed_init`'s assert keep their offsets.
+- Z2 tail forms of the call-shaped macros (FAR_LDA / FAR_STA / SCR_STA
+  / LDP / PLAT_SETBNK: `jmp` at a tail site; `_setlfs` a `KJMP`)
+  (−1/−1/−3/−7).
+- Z3 the stale comments the four surveys listed (0 B): "m65" where the
+  c128 holds too (repl, cse_io, screen, editor, gap_buffer, platform.inc,
+  bp.inc, breakpoints), `workstart = $0800`, the KC_THUNK `last`
+  comment, the unconditional `.import kernal_bank_out / _in`.
+- Z4 tooling: `dev/macro_cost.py` reads `.org` blocks and `xx` lines
+  (T1 of C7b; the survey's prototype matches every module on all four
+  builds) (0 B).
+
+**Totals** ≈ −294 / −294 / −253 / −592 B: 6510 ≈ 19 654 (77 blocks),
+6502 ≈ 19 387 (76), m65 ≈ 28 954 (114), c128 ≈ 20 516 (81); the c128
+floor `1.8600` or above.  Cycles: −1 an access on the editor's walkers
+(Z1), `a` ≈ −55 a byte (A13), every printed string ≈ −55 a character
+(B7), a transition −288 (A15), a 40-column scroll ≈ −87 ms (B9).  No
+hot loop of the assembler or the expression parser is touched (the
+core's c128 bodies are the c64's byte for byte: survey D).
+
+**For the Go — behaviour and contract changes** (each pinned by a test
+first; the operator's list): A4 (m65 `+` wrap), A13 (`.` on c128: the
+bug fixed, two error orders), B3 (`$D030` on the recover path), B5 (a
+name's glyphs), C1 (the `;!map` limit lifted), C5 (the c64 cold start's
+`vic_reset`); contract-only: A12 (Y), B4 (the table's reachable rows),
+C7 (`kcall`'s flags); the operator's choices: B11 (+32 B for speed), C3
+(LCRB).
+
+**Declined** (recorded, not taken): T2 `brk_stub` at the ROM's `$00`
+at `$FF0C` (−2 COMMON; a behaviour on the ROM's revision, build_system.md
+§ ROM compatibility constraints); KCALL as a `jsr` + inline byte (−15,
++30 cycles a call: C16's reason); a shared `user_sta` / `user_lda`
+fetch (−2, +12 cycles a far access); a helper for `ed_scr = gap_lo`
+(−15, +12 cycles a byte on hot walkers); `ZP_SAVE_LEN` `$80` by
+compaction (Z1 spends the same bytes better); the agents' other
+rejected ideas (in their reports: each +0 B or a cycle cost on a hot
+path).  Not yet proposed: the c64/c128 step-slot loop through a
+10-slot `dbg_bp_find` (≈ −12; needs an audit that `b`'s callers never
+see a step slot).
+
+**Process.**  Worktree agents per round (`isolation: worktree`, cut
+from `main`: the brief's first step fast-forwards to the wave's base),
+each item its own commit with the four sizes, tests first for every
+behaviour change above; the lead lands with `scripts/land.sh`, budgets
+lowered at the close, the floor raised from a clean build; C7b's
+differential REPL sweep (600 screens) and the NMI / IRQ sweeps of the
+transitions at every landing; Tier X at the close.  Test time: the
+main suite is at 61.8 s of 60 already (C7c's item) — new tests go to
+tests/c128 where they can.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
