@@ -6421,6 +6421,125 @@ CDD Log, *v1.1 release*).
   harness always define it) and disagrees with every build's 0: delete it
   or make it an `.assert`.
 
+### Bugs — c128
+
+Filed from the C128 port's correctness review (2026-12-03, a739bfd..
+5b13be1, six reviewers, each finding read back in the source by the
+lead; on the operator's word).  None fixed yet; each its own CDD
+cycle, test first on C128Emu (or x128 where the emulator cannot show
+it).
+
+- [ ] **Severe — a resume with common RAM's bottom off runs from
+  RAM 1, whatever the program's bank.**  `c_resume` (debugger.s)
+  writes the program's `$D506` while `$FF00` is still CSE's `$7E`
+  (the order is forced: `$D506` is visible only with the I/O in), so
+  with bit 2 clear its next fetch at `$02xx` is RAM 1's.
+  `take_break` (main.s, c128) ends the session with `;!map` only when
+  the frame's `$FF00` has bit 6 (RAM 1) *and* the bottom is off; a
+  RAM-0 program with the bottom off is resumed.  Scenario: a program
+  under `$0E` stores `$00` (or `$40`, VIC bank 1) to `$D506`, then a
+  breakpoint, a step or RUN/STOP+RESTORE: the panel shows, `c` or the
+  next step runs garbage from 1.02xx, a BRK there lands in
+  `cse_recover` with the program's zero page live — a nonzero
+  `warm_guard` means a cold start and the source lost.  The documented
+  limit is too narrow (platform_layer.md § The limit,
+  userland_contract.md § On c128, main.s's take_break comment).
+  Desired: every configuration with the bottom off is `;!map` (the
+  gate tests `um_rcr & $04` alone), unless a resume order that keeps
+  page 2 in view exists.
+
+- [ ] **Severe — breakpoints patch and unpatch through the latest
+  break's `$FF00`.**  `SLOT_PTR` (breakpoints.s, c128) sets `rp_ptr`'s
+  configuration from `reg_cfg` at each patch and each unpatch
+  (breakpoints.md § On c128 calls it "the configuration the program
+  runs in"); the saved byte, the `$00` and the restore can land in
+  different banks or under a ROM.  m65 stores the physical address for
+  exactly this ("a remap since the patch cannot misplace the
+  restore").  Scenarios: (a) a break caught in a RAM-1 configuration
+  with the bottom on (the KERNAL's FETCH/STASH, code in common RAM
+  after `sta $FF00` of `$7F`): `unpatch_all` writes the saved bytes
+  into 1.AAAA — CSE's source; the `$00`s stay in bank 0; on `c`,
+  `b $9500` writes a BRK into CSE's own code (past the write guard);
+  (b) a break under `$00` (BASIC ROM in): `patch_all` saves the ROM's
+  byte, writes `$00` into the RAM beneath, and the next unpatch
+  writes the ROM byte into the program.  Desired: a breakpoint is
+  bank 0's byte — patched through `CFG_RAM0` (the gate admits
+  `workstart`–`$BFFF` and `brk_stub`, all bank 0 / common RAM).
+
+- [ ] **Severe — a program that switches display leaves CSE on the
+  old geometry.**  `io_geometry` runs only from `io_init` and
+  `screen_mode_set`; `hygiene_after_userland` re-runs neither it nor
+  `set_speed`, while every cell access picks the display from `$D7`
+  at run time (`cell_sta` / `cell_lda`: `bit MODE_80`).  80 → 40 (a
+  program's `jsr $FF5F`, then a break): `scr_lo/hi` still hold
+  `row × 80`, the VIC path writes bank 0's RAM at `row × 80 + col` —
+  rows 0–8 over the zero page, the stack and common RAM's routines, a
+  crash (the editor's redraw makes it certain).  40 → 80: the rows at
+  VDC `$0400 + row × 40`, `WIDTH` 40.  `$D030` stays CSE's 2 MHz with
+  the VIC showing.  userland_contract.md § On c128: "CSE shows itself
+  on the display the KERNAL has active".  Desired: at the return,
+  `$D7` against the geometry, `io_geometry` + `set_speed` when they
+  differ (or CSE's display put back — a decision).
+
+- [ ] **Severe — the write guard admits writes that stop CSE.**
+  `wr_ok_yx` (repl.s) refuses common RAM's routines and bank 1 from
+  `clip_base` up, nothing else.  (a) The MMU under an I/O
+  configuration: `m d506 00` turns common RAM off and `far_sta`'s own
+  `sta MMU_CR` then fetches from RAM 1; `m d507 …` (P0), `m d505 …`
+  (the Z80) as fatal.  (b) Bank 0's top page `0.FF05–0.FFFF`: an
+  interrupt under `$3F` (every 40-column cell, every bank-0 far
+  access — no `sei`) takes RAM 0's vectors there; `m 0.fffe 00 00`,
+  `m fffe …` under `$0E` (through to the RAM beneath) or
+  `f 0.ff05 0.ffff 00` are accepted.  memory_design.md hands
+  `0.FF05–0.FFFF` to "the user's in an all-RAM configuration" —
+  the two rules disagree; the guardrails rule (refuse only writes that
+  break CSE) says refuse, or record why not.  Desired: decided in the
+  cycle's Step 1 (memory_design.md § The write guard (c128)).
+
+- [ ] **Behavioural — `.` with a mnemonic checks only the
+  instruction's first byte.**  `cmd_dot` (repl.s, `PLATFORM_FAR`)
+  calls `cur_write_ok` on `rp_addr`; `asm_line` then writes 2–3 bytes
+  through `asm_out` unchecked.  memory_design.md § The write guard
+  (c128): "`m` and `.` check a run's first and last byte".  c128:
+  `0203:. jmp $1000` passes (`$0203` is below `__COMMON_RUN__`) and
+  overwrites `in_userland` and the next routine's first byte — the
+  next KERNAL call crashes; `1.84fe:. lda $1234` with `clip_base` =
+  `$8500` writes CSE's state.  m65 has had the same one-byte check
+  since before the port (an instruction at a page's end into a guarded
+  page).  Desired: the last byte checked too (`run_write_ok` with a
+  count of 3, or the length before the write) on both platforms.
+
+- [ ] **Behavioural — control codes reach CHROUT before ESC O.**
+  `hygiene_after_userland` runs `vic_reset` (c128: `$0E`, `$0B`
+  through CHROUT) and `restore_colors` (the colour code) before
+  `kernal_screen_reset`'s ESC O; the editor's quote flag lies above
+  the `$00–$8F` swap, so the program's is live.  A program that
+  prints a `"` and returns: three reverse glyphs after the quote, the
+  PLOT read-back puts CSE's cursor after them, the lower-case set, the
+  SHIFT+C= lock and the colour are not applied.  screen.s's own
+  comment says ESC O goes "first, so what follows is obeyed".  m65's
+  `$0E` and `theme_apply`'s colour code predate the port — check
+  whether its quote flag is swapped.  Desired: ESC O first.
+
+- [ ] **Behavioural — the c128 `vic_reset` keeps the program's VIC
+  bank.**  The c64 body forces `$DD00` to VIC bank 0; the c128 body
+  trusts the editor's IRQ, which restores `$D011/$D016/$D018` from its
+  shadows but neither `$DD00` nor GRAPHM (`$D8`).  A program's
+  `lda #$94 / sta $DD00 / brk` in 40 columns: the REPL draws into
+  0.0400 while the VIC shows another bank — CSE invisible.  (The VDC
+  half — registers 25 and 28 not written back — is the contract's
+  list, userland_contract.md § On c128; decide whether it stays.)
+  Desired: `$DD00`'s VIC bits as on c64.
+
+- [ ] **Cosmetic — a c128 `;!map` break by RUN/STOP+RESTORE lets the
+  held STOP through.**  `take_break`'s `@no_map` runs `dbg_init`
+  (`dbg_reason` 0) and `end_debug_body` (`stop_cooldown` 0); the
+  hygiene arms the cooldown only for `DBG_NMI`, so the held STOP
+  reaches main_loop and `enter_editor` hides the `;!map` row.  The
+  m65 twin has `inc stop_cooldown` for exactly this ("the hygiene's
+  arming needs DBG_NMI, never stored here").  Desired: the same
+  `inc` before the hygiene.
+
 ### Bugs — both platforms
 
 - [ ] **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
@@ -6537,6 +6656,19 @@ CDD Log, *v1.1 release*).
 
 ### Test gaps
 
+- [ ] **C128Emu's ConfigTear guard checks the wrong bytes** (the C128
+  port's code review, 2026-12-03).  The rebuild fires inside the
+  store, where py65's `pc` is the store's opcode + 1, so
+  `_config_changed` (tests/c128emu/harness.py) compares the store's
+  own operand and the next instruction's opcode only — the next
+  instruction's operand is never checked (memory_design.md's
+  principle 4).  Reproduced by the reviewer: RAM 0 and RAM 1 holding
+  `LDA #$7F / STA $FF00 / JMP x` with different targets at `$3000`
+  switch to 1.3400 with no ConfigTear.  test_c128_guard.py passes only
+  because its RAM 1 is all zero.  Fix: compare from the next
+  instruction's start (after the step), and a guard test whose banks
+  differ in an operand alone.
+
 - [ ] **The KERNAL-revision rule has no test** (C128 port, C1,
   2026-12-01; build_system.md § ROM compatibility constraints): the C64
   build is run on 901227-03 only.  A boot, the splash, a scroll and a
@@ -6610,6 +6742,39 @@ CDD Log, *v1.1 release*).
   acknowledges the latch.
 
 ### Latent
+
+- [ ] **Latent — `update_workend` stores past `sym_val` on c128** (the
+  C128 port's code review, 2026-12-03; 4226589, C1).  Its APART body
+  zeroes `sym_val+2` / `+3`, but the c128 is not WIDE: `sym_val` is
+  two bytes, and the stores clear `sym_wide` (`$23`) and `expr_ptr`'s
+  low byte (`$24`) at every workend republish (cold start, each pass,
+  `ed_init`, a buffer's growth, the clipboard).  `_ws_define` sets
+  `sym_wide` back; no caller keeps `expr_ptr` live across one today.
+  Fix: the two stores under `.ifdef PLATFORM_WIDE` (c128 −5 B).
+
+- [ ] **Hypotheses from the same review, not confirmed** (2026-12-03;
+  each to be reproduced before it is filed as a bug):
+  - c128 `Q` leaves `0.1C00` as it is (the c64 clears `BASIC_START - 1`);
+    with code assembled at `workstart`, BASIC 7's RUN may fail — if
+    BASIC 7 needs the byte 0 as BASIC 2 does.
+  - c128: a function-key expansion under way (`$D1` / `$D2`) survives a
+    break — only `NDX` is flushed and polled, so the next GETIN serves
+    the rest of the string.
+  - `T` between a CPU address and a bank address (c128: under `$0E` the
+    same RAM) always copies upwards: `T $2000 $20ff 0.2001` smears.
+  - c128 `dest_ok` refuses a run across 0.FFFF → 1.0000 that
+    `hft_count` accepts (`;?range`, nothing written).
+  - c128 `irq_rcr` is one byte: an NMI in the ~8 instructions from the
+    stub to `take_break` overwrites the program's `$D506` with `$04`.
+  - c128 `peek_user` reads the zero page from physical page 0, not
+    where the program's P0 put it (a step over `JMP ($0010)` with
+    `$D507` moved).
+  - The c128 suite's `type_line` / `idle` (tests/c128/conftest.py)
+    loop without a bound: a CSE that stops taking keys hangs the tier.
+  - C128Emu's boot cache key leaves out tests/emu_base.py and
+    m65emu/devices.py: a change there runs on a stale booted machine.
+  - dev/shoot.py draws the c128's 40 columns from `chargen_c128.bin`'s
+    lower half (the C64's glyphs; C128Emu shows `+ $1000`).
 
 - [x] **Latent — a refused undo of a last-lines cut** — **fixed
   2026-12-01** (M0's Q4, a84e333: a room check before the CR's insert,
