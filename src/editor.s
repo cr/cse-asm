@@ -971,7 +971,7 @@ tail:                           ; ed_scroll_down's too
         inc ed_scr
         bne @fwd
         inc ed_scr+1
-        jmp @fwd
+        bne @fwd                ; always (a buffer address)
 @done:
         txa
         rts
@@ -1006,7 +1006,7 @@ line_vwidth:
         inc ed_scr
         bne @loop
         inc ed_scr+1
-        jmp @loop
+        bne @loop               ; always (a buffer address)
 @overflow:
         ldx #$FF
 @done:
@@ -1063,9 +1063,9 @@ line_vwidth:
         inc ed_scr
         bne @scan
         inc ed_scr+1
-        jmp @scan
-@ok:    jsr _strip_leading_tab
+        bne @scan               ; always (a buffer address)
 @skip:  rts
+@ok:                            ; falls into _strip_leading_tab
 .endproc
 
 ; ── _strip_leading_tab — remove a first tab from current line ──
@@ -1099,7 +1099,7 @@ line_vwidth:
         inc ed_scr
         bne @shift
         inc ed_scr+1
-        jmp @shift
+        bne @shift              ; always (a buffer address)
 @shifted:
         ; Adjust visual column (lost TAB_WIDTH columns)
         lda ed_cur_col
@@ -2219,7 +2219,7 @@ _goto:  lda cb_sl
         inc ed_cur_line
         bne @right
         inc ed_cur_line+1
-        jmp @right
+        bne @right              ; always (fewer lines than bytes)
 @left:  lda gap_lo              ; there?
         cmp cb_s
         bne :+
@@ -2412,7 +2412,7 @@ SEG_XCODE
         inc gap_hi
         bne @strip_right
         inc gap_hi+1
-        jmp @strip_right
+        bne @strip_right        ; always (a buffer address)
 
         ; Step 3: if byte left of cursor is ':', strip leading $A0
 @step3:
