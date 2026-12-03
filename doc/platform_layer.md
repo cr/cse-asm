@@ -1171,16 +1171,16 @@ in 80 319 ms cell by cell and 39 ms by block).  Everything else is the KERNAL's,
 
 | Routine | c128 body |
 |---|---|
-| `io_geometry` | `HOME HOME`, `SCRORG`: X + 1 the width, Y + 1 the height, A the last column; `scr_lo` / `scr_hi` filled from `$0400` (the VIC's screen) or `$0000` (the VDC's) — at the cold start, after ESC X / 4 / 8, and at every return from the program (`kernal_screen_reset`) |
+| `io_geometry` | `HOME HOME`, `SCRORG`: X + 1 the width, Y + 1 the height, A the last column; `scr_lo` / `scr_hi` filled from `$0400` (the VIC's screen) or `$0000` (the VDC's); then `set_speed`, `$D030` bit 0 for the display (2 MHz with the VDC) — at the cold start, on the recover path (`io_init`), after ESC X / 4 / 8, and at every return from the program (`kernal_screen_reset`) |
 | `restore_colors` | the c64's — border, background, the colour RAM filled (I/O, which `$7E` shows) — with the text colour as a colour code through `BSOUT` (the m65's way) |
 | `reset_screen` | `restore_colors`, then `$93` through `BSOUT`: the screen and its colour |
 | `newline`'s scroll | `ESC V` (`io_esc`: ESC, then A, through `BSOUT`) |
 | `io_clear_eol` | `io_sync` (the KERNAL's cursor at CSE's), then `ESC Q` |
-| `kernal_screen_reset` | `ESC O`, then `io_geometry` (its `HOME HOME` first) and `set_speed` — the display the program left active, which it may have switched (`SWAPPER`, ESC X through `BSOUT`) —, `IO_KBD_FLUSH` |
+| `kernal_screen_reset` | `ESC O`, then `io_geometry` (its `HOME HOME` first, `set_speed` its tail) — the display the program left active, which it may have switched (`SWAPPER`, ESC X through `BSOUT`) —, `IO_KBD_FLUSH` |
 | `set_charset`, its lock | `$0E`, `$0B` through `BSOUT` (`PLATFORM_KERNAL_CHARSET`; `vic_reset`'s tail) |
 | `vic_reset` | `set_charset`; the VIC is the editor's, kept by its interrupt from its shadows, and its colours are `restore_colors`' (every caller runs it next).  In 80 columns also the VDC's layout: its screen and attribute addresses (registers 12 / 13 `$0000`, 20 / 21 `$0800`) and its cursor off (10 `$20`; it reads back `$A0`, bit 7 unused) — written back at every return from the program, as the m65 writes its VIC-IV set |
 | `restore_colors` (its VDC part) | the theme through CSE's VIC-to-VDC mapping (`vdc_colour`: each VIC colour's nearest RGBI colour, the two greens kept apart, grey the VDC's light grey; [screen.md § Theme System](modules/screen.md#theme-system)): the VDC's background, register 26's low nibble, in either display; in 80 columns also the text — the editor's attribute `$F1`'s low nibble, its high one kept (bit 7 the character set), and every attribute `$0800–$0FFF` filled with it (the VDC's block fill from `$07FF`, the screen page's unused last byte, eight blocks of 256), as the VIC's colour RAM is filled.  When the text's VDC colour would be the background's although the theme's VIC colours differ (light grey on grey: both light grey), the text takes its second choice (`vdc_second`), so a theme readable on the VIC stays readable on the VDC.  The ROM's own table (`$CE5C`) is not used: it maps the VIC's dark grey to the VDC's dark cyan |
-| `screen_mode_set` | ESC X (the other display), ESC 4, ESC 8 typed at the prompt (`PLATFORM_ESC_MODES`, the m65's arming): `SWAPPER` when the display changes, then `$D030` bit 0 (2 MHz with the VDC), `io_geometry`, `vic_reset`, `reset_screen` — the screen cleared, the prompt on the last row |
+| `screen_mode_set` | ESC X (the other display), ESC 4, ESC 8 typed at the prompt (`PLATFORM_ESC_MODES`, the m65's arming): `SWAPPER` when the display changes, then `io_geometry` (its `HOME HOME`, then `$D030` bit 0: 2 MHz with the VDC), `vic_reset`, `reset_screen` — the screen cleared, the prompt on the last row |
 
 `WIDTH`, `HEIGHT`, `LAST_COL` and `scr_lo` / `scr_hi` are the m65's
 run-time cells (`PLATFORM_GEOMETRY`); `scr_width` and `scr_last_col`

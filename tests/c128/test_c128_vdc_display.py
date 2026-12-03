@@ -22,6 +22,8 @@ finds the VDC active; ConfigTear on.  K1:
   layout back, the VDC's cursor off and the theme's background;
 - a program that switches the display (SWAPPER) and breaks leaves CSE
   on the new one, both ways (S3, the C128 review);
+- the recover path (`cse_recover`) sets `$D030` bit 0 for the active
+  display;
 - `Q` leaves 1 MHz for BASIC;
 - the colours: CLOUDY (fc1) in both displays, the VDC's through CSE's
   VIC-to-VDC mapping (screen.md § Theme System, *On c128*) — its
@@ -198,6 +200,19 @@ def test_a_programs_display_switch_is_kept(request, start, to80):
     assert bytes(emu.memory.phys[stubs:stubs + 19]) == common      #   output (userland
     type_line(emu, "? 7")                                          #   contract § 6), and
     assert any(t.split()[:3] == [";", "$07", "7"] for t in rows(emu))   # goes on there
+
+
+# ── the recover path ──────────────────────────────────────────────
+
+@pytest.mark.parametrize("start, mhz", [("at_prompt_80", 1), ("at_prompt", 0)], ids=["80", "40"])
+def test_the_recover_path_sets_the_speed(request, start, mhz):
+    """cse_recover's io_init reads the geometry and, as its tail, $D030
+    bit 0 for the active display (screen.md § set_speed: io_geometry's
+    tail), whatever a fault left there."""
+    emu = request.getfixturevalue(start)
+    emu.memory.io_write(D030, emu.memory.io_read(D030) ^ 1)
+    emu.run_until(emu.sym("main_loop"), start_at=emu.sym("cse_recover"), max_cycles=4_000_000)
+    assert mhz2(emu) == mhz
 
 
 # ── Q ─────────────────────────────────────────────────────────────

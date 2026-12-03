@@ -73,8 +73,12 @@ editor's window); `scr_width`, `scr_height`, `scr_last_col`,
 `SCRORG` (X / Y are the right column and bottom row) and `$D062` (the
 bank); `_io_col`'s upper bytes (the colour RAM's `$FF8` bank and
 megabyte, § Colour on m65).  `scr_width` and `scr_last_col` are
-base-page cells (zp.s), the rest BSS here.  **Clobbers:** A, X, Y, Z, `_io_tmp`.  Called by
-`io_init` and `screen_mode_set`.  On c64 there is no routine: the geometry is
+base-page cells (zp.s), the rest BSS here.  On c128 its tail is
+`set_speed` (exported): `$D030` bit 0 for the active display, 2 MHz
+with the VDC, 1 MHz with the VIC — every reading of the geometry sets
+the speed.  **Clobbers:** A, X, Y, Z, `_io_tmp`.  Called by
+`io_init` (the cold start, the recover path), `screen_mode_set` and,
+on c128, `kernal_screen_reset`.  On c64 there is no routine: the geometry is
 constants and the tables are RODATA.
 
 ### io_home (m65, c128)

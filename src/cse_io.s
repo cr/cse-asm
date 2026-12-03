@@ -30,6 +30,9 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
 .ifdef PLATFORM_GEOMETRY
         .export io_geometry, io_home
 .endif
+.ifdef PLATFORM_C128
+        .export set_speed       ; io_geometry's tail (main.s's cold start)
+.endif
 .ifndef PLATFORM_KEY_CELLS
         .export io_kbd_flush, io_cse_keys
 .endif
@@ -305,7 +308,8 @@ io_init:
 ; HOME HOME (out of a program's window), then SCRORG: A / Z the
 ; top-left address, X / Y the right column and bottom row (A1: not
 ; the book's width / height); the bank from the VIC-IV.  Fills the
-; geometry cells and the row tables.  Clobbers A, X, Y, _io_tmp.
+; geometry cells and the row tables; c128: then $D030 (set_speed).
+; Clobbers A, X, Y, _io_tmp.
 io_geometry:
         jsr io_home
         KCALL SCRORG
@@ -366,6 +370,18 @@ io_geometry:
 .ifdef PLATFORM_M65
         lda VIC4_SCREEN_BANK
         sta scr_bank
+.endif
+.ifdef PLATFORM_C128
+; ── set_speed — $D030 bit 0 for the active display: 2 MHz with the
+; VDC, 1 MHz with the VIC, whose screen 2 MHz garbles (C6); io_geometry's
+; tail, so every reading of the geometry sets it.  Clobbers A.
+set_speed:
+        lda MODE_80
+        asl                     ; C = $D7 bit 7: the VDC
+        lda CLK_D030
+        and #$FE
+        adc #0                  ; bit 0 := C
+        sta CLK_D030
 .endif
         rts
 

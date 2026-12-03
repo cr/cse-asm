@@ -31,8 +31,8 @@ set and the editor's modes are the KERNAL editor's, through `BSOUT`
 and its `ESC` functions (`reset_screen`: `restore_colors`, then `$93`;
 `newline`'s scroll: `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
 the m65's body, its `ESC O` through `io_esc`, its `HOME HOME` inside
-`io_geometry`, then `set_speed` — the display the program left
-active, which a program may switch); one colour, as on c64 —
+`io_geometry`, whose c128 tail is `set_speed` (cse_io.s) — the display
+the program left active, which a program may switch); one colour, as on c64 —
 `restore_colors` is the c64's (border, background, the colour RAM
 filled: I/O, which CSE's `$7E` shows) with the text colour sent first, as a
 colour code through `BSOUT` (`pet_colour`, the m65's table) instead of
@@ -51,8 +51,9 @@ fill from `$07FF` (the screen page's unused last byte: the fill's byte
 written there first), eight blocks of 256 for `$0800–$0FFF`.
 `screen_mode_set` (`PLATFORM_ESC_MODES`, m65 and c128): on c128 A is
 `'X'` (the other display), `'4'` or `'8'`; `SWAPPER` when the display
-changes, `$D030` bit 0 for it (2 MHz with the VDC), then the m65's
-tail — `io_geometry`, `vic_reset`, `reset_screen`.
+changes, then the m65's tail — `io_geometry` (its `HOME HOME`, then
+on c128 `$D030` bit 0 for the display: 2 MHz with the VDC),
+`vic_reset`, `reset_screen`.
 
 ### theme_init
 **In:** none
@@ -168,7 +169,7 @@ only when control returns from user code.
 table below), the keyboard buffer empty (`$C6` = 0).  m65: `ESC O`
 (quote and insert mode off) and `HOME HOME` (out of a program's
 window) through `BSOUT`, then `io_kbd_flush`.  c128: `ESC O`, then
-`io_geometry` (its `HOME HOME` first) and `set_speed` — the geometry
+`io_geometry` (its `HOME HOME` first, `set_speed` its tail) — the geometry
 and `$D030` bit 0 of the display the program left active, so a program
 that switched between 40 and 80 columns leaves CSE on the new display
 — then `IO_KBD_FLUSH`.  The typed keys are dropped on every platform.

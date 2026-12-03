@@ -19,7 +19,7 @@
 .endif
         .export cursor_row
 .ifdef PLATFORM_C128
-        .export screen_mode_set, set_speed
+        .export screen_mode_set
         .import io_geometry, vdc_put, vdc_blocks, vdc_fill
 .endif
 .ifdef PLATFORM_DMA
@@ -758,25 +758,13 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
         jmp cursor_row
 .endproc
 
-.ifdef PLATFORM_C128
-; ── set_speed — $D030 bit 0 for the active display: 2 MHz with the
-; VDC, 1 MHz with the VIC, whose screen 2 MHz garbles (C6).  Clobbers A.
-set_speed:
-        lda MODE_80
-        asl                     ; C = $D7 bit 7: the VDC
-        lda CLK_D030
-        and #$FE
-        adc #0                  ; bit 0 := C
-        sta CLK_D030
-        rts
-.endif
 .ifdef PLATFORM_ESC_MODES
 ; ═════════════════════════════════════════════════════════
 ; screen_mode_set — m65: ESC A through BSOUT (A = '4' 40 x 25, '5'
 ; 80 x 50, '8' 80 x 25: the KERNAL switches); c128: A = 'X', '4' or
-; '8', SWAPPER when the display changes, then set_speed.  Then the
-; geometry, the VIC set, and reset_screen for the colours, the clear
-; and the cursor home (screen.md).  Clobbers A, X, Y.
+; '8', SWAPPER when the display changes.  Then the geometry (c128: and
+; $D030), the VIC set, and reset_screen for the colours, the clear and
+; the cursor home (screen.md).  Clobbers A, X, Y.
 ; ═════════════════════════════════════════════════════════
 screen_mode_set:
   .ifdef PLATFORM_M65
@@ -797,9 +785,9 @@ screen_mode_set:
         eor MODE_80
         bpl @same               ; shown already: a redraw
 @swap:  KCALL SWAPPER
-@same:  jsr set_speed
+@same:
   .endif
-        jsr io_geometry
+        jsr io_geometry         ; (c128: then $D030, its tail)
         jsr vic_reset
         jmp reset_screen
 .endif
@@ -884,7 +872,7 @@ screen_mode_set:
         lda #$4F                ; ESC O
         jsr io_esc
         jsr io_geometry         ; HOME HOME, then the display the program
-        jsr set_speed           ;   left active (c128: it may have switched
+                                ;   left active (c128: it may have switched
                                 ;   it): its geometry and $D030 bit 0
   .else
         lda #$1B                ; ESC
