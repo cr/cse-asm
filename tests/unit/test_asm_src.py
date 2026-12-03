@@ -7,8 +7,9 @@ Contract source: [doc/modules/asm_src.md](../../doc/modules/asm_src.md),
 
 Tests the full pipeline: source text → _test_src_buf → _asm_assemble → memory.
 The test binary links asm_src.s with the complete assembler core (asm_line,
-expr, symtab, mn7, etc.); asm_src_test_stub.s provides mock ed_read_line,
-io_puts, cse_end, pushax, cse_popax.  The production-PRG tests (C64Emu)
+expr, symtab, mn7, etc.); asm_src_test_stub.s provides a mock ed_read_line,
+no-op newline / log_* stubs, clip_base and __BORDER_RUN__ (cse_io.s's io_*
+are linked).  The production-PRG tests (C64Emu)
 hold what only the real memory map and banking show.
 
 Source text is written as PETSCII: ASCII uppercase = C64 uppercase PETSCII.

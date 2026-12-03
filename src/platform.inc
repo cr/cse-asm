@@ -336,7 +336,7 @@ STACK_FLOOR     = $28               ; the program's stack ends here: 0.0100-0.01
 BASIC_START     = $2001             ; BASIC 65's program start (the PRG)
 PROG_LO         = $2000             ; the program region, bank 0
 PROG_HI         = $BFFF
-HIMEM           = PROG_HI + 1       ; cse_start / cse_end
+HIMEM           = PROG_HI + 1       ; first byte past the program region
 WORKSTART       = PROG_LO
 ROM_BASE_HI     = $C0               ; the interface ROM at $C000 (user map)
 BUF_FLOOR       = $4000             ; the source region 2.4000-2.BFFF: the
@@ -433,7 +433,7 @@ STACK_TOP       = $F6               ; the run premise's SP at SYS
 BASIC_START     = $1C01             ; BASIC 7's text start, bank 0
 PROG_LO         = $1C00             ; the program region, bank 0
 PROG_HI         = $FEFF
-HIMEM           = PROG_HI + 1       ; cse_start / cse_end
+HIMEM           = PROG_HI + 1       ; first byte past the program region
 WORKSTART       = PROG_LO
 ROM_BASE_HI     = $C0               ; the KERNAL and the editor (bank 15)
         .import __KBSS_RUN__

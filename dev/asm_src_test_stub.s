@@ -5,7 +5,8 @@
 ;   ed_read_line, ed_read_rewind — mock editor reading _test_src_buf
 ;   newline, log_* — no-ops; the io_* output is cse_io.s's own (linked:
 ;   the assembler's white space and .scr come from it)
-;   cse_end — returns HEAP_START ($4000)
+;   puts_imm, seg_line, define_ws_syms — no-ops; clip_base, and
+;   __BORDER_RUN__ = $4000 (the runtime's start)
 ;
 ; Source buffer layout: _test_src_buf (BSS, 2048 bytes)
 ;   Lines NUL-terminated; EOF marker is a $FF sentinel byte.
