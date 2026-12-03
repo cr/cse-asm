@@ -503,8 +503,8 @@ by earlier steps, with no hidden cross-subsystem reach-ins.
     (`__ZP_LAST__` = `ZP_FILL_END` = `$80`, asserted at link time), so
     there is nothing to fill and the user's `$80` is never written.
 11. **Workspace fill** — `$00` from `$0800` up to the page of
-    `cse_start`, by pages (this also wipes the BASIC stub and the
-    loader).
+    `__BORDER_RUN__` (the runtime start), by pages (this also wipes the
+    BASIC stub and the loader).
 12. **I/O + screen** — `io_init`, `theme_init`, `reset_screen`,
     `set_charset` (the lower/upper-case set, as in `hw_reinit_body`).
 13. **Global state** — `reset_globals` (as in `hw_reinit_body`).
@@ -524,7 +524,7 @@ by earlier steps, with no hidden cross-subsystem reach-ins.
 | 3 | absent: no BASIC ROM to unmap — the CSE map is in place since `stub_cold` |
 | 4 | `setup_interrupts`' m65 body (Interface above) |
 | 5 | `dbg_init` without the CPU-port seeds: there is no ZP exchange ([mem.md § ZP swap on m65](mem.md#zp-swap-on-m65)) |
-| 10 | `$FF` over the free part of CSE's base page, from `cse_zp_end` up to the stub (`ZP_FILL_END` = `<STUB_BASE`), compared before each store (a full page writes nothing); base page 0, the user's, is not touched |
+| 10 | `$FF` over the free part of CSE's base page, from `<__ZP_LAST__` (the first byte past `ZEROPAGE`) up to the stub (`ZP_FILL_END` = `<STUB_BASE`), compared before each store (a full page writes nothing); base page 0, the user's, is not touched |
 | 11 | `$00` over the program region (`PROG_LO`–`PROG_HI`) by one DMA fill job (this wipes the PRG image and the loader, as on the C64) |
 | 12 | `io_init` reads the geometry (`io_geometry`); `reset_screen` is screen.s's m65 body ([screen.md](screen.md)); `set_charset` (screen.s's, `vic_reset`'s tail) sends `$0E` through `BSOUT` |
 | 13 | `reset_globals` sets `cur_addr` to `workstart` (`$2000`): `$0800` is the screen |

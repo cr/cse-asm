@@ -619,18 +619,15 @@ def dasm_syms():
 # ── mem test binary ──────────────────────────────────────────────────────────
 #
 # Links: zp.s + mem.s.  No stub needed — mem.s has no external code
-# dependencies (just the linker-provided __ZP_LAST__ and __BORDER_RUN__
-# symbols plus the `kernal_out` ZP byte from zp.s).
+# dependencies (just the `kernal_out` ZP byte from zp.s).
 
 _MEM_SOURCES = [
     SRC / "zp.s",
     SRC / "mem.s",
 ]
 
-# mem.s imports __BORDER_RUN__ from the production link config; test.cfg
-# doesn't generate it, so a placeholder is defined for cse_start.
 _MEM = Bundle("mem_test", _MEM_SOURCES, PROD_DEFS["6510"], tag="mem",
-              ca65=["-t", "c64"], ld65=["-D", "__BORDER_RUN__=$4000"])
+              ca65=["-t", "c64"])
 
 
 class MemSymbols:
@@ -645,16 +642,12 @@ class MemSymbols:
         self.kernal_bank_out     = s["kernal_bank_out"]
         self.kernal_bank_in      = s["kernal_bank_in"]
         self.zp_exchange         = s["zp_exchange"]
-        self.cse_start           = s["cse_start"]
 
         # BSS
         self.userland_zp_buf = s["userland_zp_buf"]
 
         # ZP flag from zp.s
         self.kernal_out = s["kernal_out"]
-
-        # Linker-defined segment (for the assertion about cse_start)
-        self.code_run = s["__BORDER_RUN__"]
 
         # _zp_end_val is a local RODATA byte but we can read it via the
         # lbl file (debug build exports @local labels too).

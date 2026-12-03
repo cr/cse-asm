@@ -1,7 +1,7 @@
-; mem.s — Memory manager: banking, ZP save/restore, segment queries.
+; mem.s — Memory manager: banking, ZP save/restore.
 ; Owner: doc/modules/mem.md
 ;
-; Leaf (imports only zp.s's cells and linker symbols: kernal_out; m65
+; Leaf (imports only zp.s's cells: kernal_out; m65
 ; also um_map, um_d030, userland_zp_buf, in_userland, stub_brk_target) —
 ; consolidates low-level state-preservation primitives:
 ;
@@ -14,10 +14,6 @@
 ;     zp_exchange        live ZP ⇄ userland_zp_buf  (DDR=$FF, backwards)
 ;     userland_zp_buf    BSS (128 B): the zero page not live — the
 ;                        user's while CSE runs, CSE's while the user's
-;
-;   Queries (each on the builds that call it):
-;     cse_start          c64: the runtime start in A/X
-;     cse_zp_end         m65: the first free byte of CSE's base page in A
 
         .setcpu "6502"
         .include "platform.inc"
@@ -34,20 +30,12 @@
         .export kernal_bank_out, kernal_bank_in
         .export cold_enter, cold_leave
 .endif
-.ifndef PLATFORM_APART
-        .export cse_start                   ; the runtime in bank 0 (c64)
-.endif
-.ifdef PLATFORM_BASE_PAGE
-        .export cse_zp_end                  ; a page of CSE's own (m65)
-.endif
 .ifdef PLATFORM_ZP_SWAP                     ; m65: no ZP swap (§ Base page)
         .export zp_exchange
         .export userland_zp_buf
 .endif
 
 ; ── Imports ──────────────────────────────────────────────────
-        .import __ZP_LAST__     ; m65: the first free byte (cse_zp_end)
-        .import __BORDER_RUN__  ; c64: the runtime start (cse_start)
         .importzp kernal_out                    ; zp.s
 
 ; ── BSS ──────────────────────────────────────────────────────
@@ -147,25 +135,6 @@ cold_leave:
         jsr kernal_bank_in      ; (kernal_out = 0: it banks)
 @r:     pla
         plp
-        rts
-.endif
-
-.ifndef PLATFORM_APART
-; ═════════════════════════════════════════════════════════════
-; cse_start — return the runtime start address in A/X
-; ═════════════════════════════════════════════════════════════
-cse_start:
-        lda #<__BORDER_RUN__
-        ldx #>__BORDER_RUN__
-        rts
-.endif
-
-.ifdef PLATFORM_BASE_PAGE
-; ═════════════════════════════════════════════════════════════
-; cse_zp_end — return first free ZP byte in A (X untouched)
-; ═════════════════════════════════════════════════════════════
-cse_zp_end:
-        lda #<__ZP_LAST__       ; ld65: first byte past ZEROPAGE
         rts
 .endif
 

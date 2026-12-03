@@ -1,4 +1,4 @@
-# mem — Memory manager: banking, ZP save/restore, segment queries, the m65 resident stub
+# mem — Memory manager: banking, ZP save/restore, the m65 resident stub
 
 **Template:** [module](../templates/module.md)
 
@@ -84,28 +84,6 @@ Callers (debugger.s, the only ones):
   buffer, the kernel's live again.
 - `_rtu_body` (`run_user`'s, fresh start and resume alike;
   kernel → userland): the kernel's ZP into the buffer, the user's live.
-
-### cse_start (c64 only)
-**In:** none
-**Out:** A/X = `__BORDER_RUN__` (runtime start address, lo/hi; the
-`BORDER` segment leads the runtime)
-**Clobbers:** A, X
-
-Callers: `main.s` cold init (the end of the workspace fill),
-`repl.s` (`i` map).  The builds whose CSE lives outside the program's
-RAM (`PLATFORM_APART`: m65, c128) have no caller and no routine.
-
-### cse_zp_end (m65 only)
-**In:** none
-**Out:** A = first free ZP byte — `<__ZP_LAST__`, which ld65 defines as
-the first address past the ZEROPAGE segment
-**Clobbers:** A
-
-Caller: `main.s` cold init (fills the free part of CSE's base page
-with `$FF` from there up to the stub, `ZP_FILL_END` − 1, compared
-before each store).  Built where CSE has a base page of its own
-(`PLATFORM_BASE_PAGE`); the c64's and the c128's zero page has no
-free byte to fill.
 
 ### far_user, far_user_w (m65 only)
 **In:** X = a far pointer's base-page offset; the pointer's offset
@@ -271,7 +249,7 @@ view) take their range check and buffer index from these constants.
 
 **Depends on:** zp (`kernal_out`; on m65 also `in_userland`, the bank
 state `um_map`, `userland_zp_buf`, `um_d030` and the stub's targets);
-linker symbols `__ZP_LAST__`, `__BORDER_RUN__`; `platform.inc` (the
+`platform.inc` (the
 constants above; on m65 `CSE_BP`, the two maps' operands, `KCALL_B0`
 and `HIMEM`); on m65 `src/m45_ops.inc` (`MAP`, `EOM`, `LDZ`, `TAB`,
 `PLZ`, `PLY`, `PLX`, `JMP (abs,X)`).

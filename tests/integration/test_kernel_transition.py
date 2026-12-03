@@ -265,8 +265,7 @@ def test_cold_init_terminal_state(session):
 
     assert lookup("s_workstart") == 0x0800
     assert lookup("s_workend") == (s.w("buf_base") - 1) & 0xFFFF
-    s.call("cse_start")
-    end = (e.a | e.x << 8) & 0xFF00                     # __BORDER_RUN__'s page
+    end = e.sym("__BORDER_RUN__") & 0xFF00              # the runtime's page
     nonzero = [hex(a) for a in range(0x0800, end) if e.memory.ram[a]]
     assert nonzero == [], f"free workspace not cleared: {nonzero[:8]}"
 

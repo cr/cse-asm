@@ -149,7 +149,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
 
 ; ── Imports: memory info ───────────────────────────────────
 .ifndef PLATFORM_APART
-        .import cse_start               ; mem.s: the runtime's start
+        .import __BORDER_RUN__          ; the runtime's start (the link's)
 .endif
 .ifdef PLATFORM_BANK_STATE
         .import far_user, far_user_w, far_write_ok, far_bp_ok, lens_kind ; mem.s
@@ -5393,9 +5393,10 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta rp_ptr2
         lda #>str_tag_cse
         sta rp_ptr2+1
-        jsr cse_start
+        lda #<__BORDER_RUN__
         sta rp_addr
-        stx rp_addr+1
+        lda #>__BORDER_RUN__
+        sta rp_addr+1
         lda #<(HIMEM - 1)       ; the runtime's last byte
         sta rp_cnt
         lda #>(HIMEM - 1)

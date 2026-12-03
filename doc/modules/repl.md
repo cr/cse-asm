@@ -112,7 +112,7 @@ KCODE beside it.  The one
 KERNAL call on the body's path is PLOT, in `io_sync` under the row
 writers' `newline`, and `io_sync` banks the KERNAL in for it itself
 ([cse_io.md § io_sync](cse_io.md#io_sync)); the rest (the log.s row writers,
-`print_seq_stats`, `cse_start`, `io_clear_eol`) never
+`print_seq_stats`, `io_clear_eol`) never
 reach the KERNAL.  On m65 `cmd_info` is the
 body itself, in KCODE in CSE's window.
 
@@ -269,7 +269,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 (`ed_ensure_init`, `ed_total_lines`, `ed_read_rewind`,
 `ed_read_byte`, `clip_base`), disk
 (`list_directory`, `disk_load_prg`, `disk_save_prg`,
-`floppy_read_status`, `fl_buf`), mem (c64 `cse_start`,
+`floppy_read_status`, `fl_buf`), mem (c64
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
 `free_line`, `info_line*`, `puts_imm`; m65 `info_bank`), cse_io
@@ -1193,7 +1193,7 @@ same constant.
 The work row spans $0800 to `clip_base - 1`; the `src` row is the
 source text and the clipboard below it (`clip_base`..`BUF_END - 1`,
 with `ed_total_lines`); the
-first `cse` row runs from `cse_start` (the runtime start) to
+first `cse` row runs from `__BORDER_RUN__` (the runtime start) to
 `HIMEM - 1`.  The `work`, `src` and first `cse` rows are computed
 in `cmd_info_cold`; the others are the rows of the `info_map` table
 (8 bytes a row: tag, lo, hi, desc — 0 for a free row, whose size is

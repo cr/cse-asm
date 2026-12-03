@@ -103,7 +103,6 @@ irq_rcr:        .res 1          ; the stub's read of $D506 (take_break, the
 .segment "CODE"                 ;   NMI's returns)
 .endif
         .import define_ws_syms
-        .import cse_zp_end, cse_start
         .import sym_clear
         .import dbg_init, bp_init
         .import save_userland_state, restore_userland_state
@@ -345,8 +344,8 @@ FK_F2 = * - fk_keys + 1
         ; ── 10. Fill free ZP with $FF (m65: CSE's base page; c64:
         ;       none is free, zp.md) ──
 .ifdef PLATFORM_BASE_PAGE
-        jsr cse_zp_end
-        tax
+        .import __ZP_LAST__
+        ldx #<__ZP_LAST__       ; ld65: the first byte past ZEROPAGE
         lda #$FF
 @zp:    cpx #ZP_FILL_END        ; compared first: the page may be full
         bcs @zp_done
@@ -373,8 +372,8 @@ FK_F2 = * - fk_keys + 1
         lda #<prog_fill_job
         sta DMA_START_ENH
 .elseif .not .defined(PLATFORM_APART)
-        ; by pages, up to cse_start's
-        jsr cse_start           ; X = its page
+        ; by pages, up to the runtime's (the border's code first)
+        ldx #>__BORDER_RUN__    ; X = its page
         ldy #<WORKSTART         ; (0: page-aligned)
         sty rp_ptr
         lda #>WORKSTART

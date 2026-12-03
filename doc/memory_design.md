@@ -1175,8 +1175,9 @@ also installs the resident stub and makes the ROM banks writable
 
 mem.s is the permanent home of the memory services: KERNAL banking
 with the `kernal_out` batch flag, the CPU-port-aware ZP exchange
-used at every kernel↔userland transition, and the runtime-extent
-queries (`cse_start` on c64, `cse_zp_end` on m65).  On m65 it has no
+used at every kernel↔userland transition (the runtime's extent is
+the link's `__BORDER_RUN__` and `__ZP_LAST__`, read where used).  On
+m65 it has no
 ZP exchange (no swap) and hosts the resident stub instead, and
 the monitor's CPU lens (`far_user`, `far_write_ok`).
 Interface: [mem.md](modules/mem.md).

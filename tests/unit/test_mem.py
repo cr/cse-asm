@@ -8,7 +8,7 @@ Exercises only the documented API (not implementation details).
 
 Coverage of the documented contract
 -----------------------------------
-All 4 entry points + the BSS buffer + the 2 exported constants:
+All 3 entry points + the BSS buffer + the 2 exported constants:
 
     kernal_bank_out / kernal_bank_in
         bit-1-of-$01 toggle, other-bit preservation, the kernal_out
@@ -17,10 +17,6 @@ All 4 entry points + the BSS buffer + the 2 exported constants:
     zp_exchange
         128-byte ZP swap both ways, each side's DDR ($00) carried
         across (not the transient $FF), $80..$FF untouched.
-
-    cse_start
-        The runtime-start query (c64's); A/X cross-checked against the
-        linker-exported `__BORDER_RUN__`.
 
     userland_zp_buf                      (BSS, verified via the exchange)
     ZP_SAVE_LO=$00 / ZP_SAVE_LEN=128     (implicit — tests use the values)
@@ -36,9 +32,8 @@ on C64Emu, which models the port (TestHardwareOnlyContract, Tier I).
 Bundle
 ------
 `zp.s + mem.s` (see conftest._MEM_SOURCES).  No stub — mem.s is a
-zp-only leaf and needs only the linker-provided `__BORDER_RUN__`
-symbol (test.cfg doesn't auto-define it, so conftest passes
-`-D __BORDER_RUN__=$4000` to ld65).
+zp-only leaf.  (The runtime-start query, cse_start, and its test went
+with C7b's M1: main.s and repl.s read `__BORDER_RUN__` themselves.)
 """
 
 import pytest
@@ -166,21 +161,7 @@ class TestZpExchange:
 
 
 # ═════════════════════════════════════════════════════════════════
-# §3  The runtime-start query
-# ═════════════════════════════════════════════════════════════════
-
-class TestCseStart:
-    def test_returns_code_run_in_ax(self, mem_syms):
-        cpu = make_cpu(mem_syms)
-        jsr(cpu, mem_syms.cse_start)
-        lo, hi = cpu.a, cpu.x
-        got = lo | (hi << 8)
-        assert got == mem_syms.code_run, \
-            f"cse_start returned ${got:04X}, expected ${mem_syms.code_run:04X}"
-
-
-# ═════════════════════════════════════════════════════════════════
-# §4  Exported constants
+# §3  Exported constants
 # ═════════════════════════════════════════════════════════════════
 #
 # ZP_SAVE_LO and ZP_SAVE_LEN are exported compile-time constants.
@@ -206,7 +187,7 @@ class TestExportedConstants:
 
 
 # ═════════════════════════════════════════════════════════════════
-# §5  Banking edge cases (kernal_out flag variations)
+# §4  Banking edge cases (kernal_out flag variations)
 # ═════════════════════════════════════════════════════════════════
 #
 # The contract says "No-op when kernal_out flag is set".  "Set" in 6502
@@ -232,7 +213,7 @@ class TestKernalOutFlagValues:
 
 
 # ═════════════════════════════════════════════════════════════════
-# §6  The 6510 CPU port (on C64Emu: py65 has none)
+# §5  The 6510 CPU port (on C64Emu: py65 has none)
 # ═════════════════════════════════════════════════════════════════
 
 class TestHardwareOnlyContract:

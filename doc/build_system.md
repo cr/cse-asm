@@ -247,7 +247,8 @@ It is listed before `CODE` so it lands at `RUNTIME`'s start, below
 `$A000`, where BASIC ROM cannot hide it from a program that banks
 BASIC in; main.s asserts `__BORDER_RUN__ + __BORDER_SIZE__ <= $A000`
 at link time.  `__BORDER_RUN__` is the runtime start: `BUF_END`
-(platform.inc) and `cse_start` (mem.s) give it.
+(platform.inc) gives it, and main.s's workspace fill and repl.s's `i`
+row read it.
 
 The loader (`loader.s`, in the LOADER segment) runs at its load
 address ($080D).  It copies BORDER+CODE+RODATA from their LOADIMG
