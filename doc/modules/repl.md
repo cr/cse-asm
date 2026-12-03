@@ -194,7 +194,7 @@ row below that output ([userland_contract.md § 6](../userland_contract.md#6-ker
   `reset_globals`, a break panel and an `AAAA:` prefix clear
   `cur_flat`; an `H.AAAA:` prefix sets all three; `@` and `j` with an
   argument take the argument's space (flat when the expression's
-  width is FAR, `CUR_FROM_RP`); `a` and `g` take `main`'s (flat when
+  width is FAR, `store_curaddr`); `a` and `g` take `main`'s (flat when
   its value is above `$FFFF`, `sym_set_curaddr`); an
   advance (`m`, `.`, `d`, `+`, `-`) keeps the space and, in flat
   space, carries into `cur_bank` when the low word wraps.  The
@@ -1042,6 +1042,12 @@ its own session check and `warn_if_debug`, stashes the current
 address (`cur_stash`: the cancel's `cur_unstash` then changes
 nothing) and enters `debug_ask` with `"asm"`.
 
+**The current address after a command** — `store_curaddr`:
+`cur_addr` := `rp_addr` and, on m65 and c128, its space (`d` and `m`
+after their rows, `@`, `j`, a row's `B.AAAA:` prefix); `cur_after`:
+`rp_addr` += A first, a flat address carrying into its bank (`.` past
+its instruction, `m`'s edit past its bytes).
+
 **The shared message tails** — each a `jmp` (or a `jsr`) target that
 prints one whole row: `_syntax_err` (`;?syntax`), `_range_err`
 (`;?range`) and `_range_warn` (`;!range`; on m65 `dot_range`, the
@@ -1449,7 +1455,7 @@ RAM banks.
 The forms are the m65's and so is their code (`PLATFORM_FLAT`,
 [platform_layer.md § Traits](../platform_layer.md#traits)): the space
 cells (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`), `space_cpu`,
-`cur_from_rp`, `rp_carry`, `parse_flat_ptr1`, `hft_count`,
+`store_curaddr`, `rp_carry`, `parse_flat_ptr1`, `hft_count`,
 the prefix in `exec_line`, `load_curaddr`, `cur_stash`.  The bank word
 is one byte (`BANK_W` = 1: its high byte would only ever be 0), and
 the prefix a row and the prompt print is `io_addr`'s own: the bank's

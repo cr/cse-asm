@@ -461,14 +461,6 @@ io_addr_cmd:
   .endif
 .endmacro
 
-; CUR_FROM_RP: the command's space becomes the current address's (an
-; advance: the offset is stored by the site).  Clobbers A, X.
-.macro CUR_FROM_RP
-  .ifdef PLATFORM_FLAT
-        jsr cur_from_rp
-  .endif
-.endmacro
-
 .ifdef PLATFORM_C128
 .segment "KCODE"                        ; KERNAL-free, in the open on c128
 ; ── the c128's spaces (repl.md § Banks (c128)) ────────────────────────
@@ -552,8 +544,7 @@ wr_ok_ax:
 .ifdef PLATFORM_C128
 .segment "CODE"                         ; c128: KHIGH is full; CODE, packed
 .endif
-; The bodies of SPACE_CPU, RP_CARRY (A clobbered) and CUR_FROM_RP (A,
-; X); every one keeps C.
+; The bodies of SPACE_CPU and RP_CARRY (A clobbered); both keep C.
 space_cpu:
         lda #0
         sta cur_flat
@@ -577,13 +568,6 @@ rp_carry:
         sta rp_bank
 .endif
 @r:     rts
-cur_from_rp:
-        ldx #BANK_W
-@cp:    lda rp_flat,x
-        sta cur_flat,x
-        dex
-        bpl @cp
-        rts
 .endif
 
 .ifdef PLATFORM_WIDE
@@ -1549,6 +1533,33 @@ load_curaddr:
         sta rp_addr
         lda cur_addr+1
         sta rp_addr+1
+        rts
+
+; ───────────────────────────────────────────────────────────
+; cur_after — rp_addr += A (a flat address carries into its bank),
+; then store_curaddr.  store_curaddr — cur_addr := rp_addr (m65,
+; c128: the space too).  Clobbers A (m65, c128: and X); keeps Y.
+; ───────────────────────────────────────────────────────────
+cur_after:
+        clc
+        adc rp_addr
+        sta rp_addr
+        bcc store_curaddr
+        inc rp_addr+1
+        bne store_curaddr
+        RP_CARRY                ; wrapped: a flat address carries
+store_curaddr:
+        lda rp_addr
+        sta cur_addr
+        lda rp_addr+1
+        sta cur_addr+1
+.ifdef PLATFORM_FLAT
+        ldx #BANK_W             ; the command's space becomes the
+@sp:    lda rp_flat,x           ;   current address's
+        sta cur_flat,x
+        dex
+        bpl @sp
+.endif
         rts
 
 ; ───────────────────────────────────────────────────────────
@@ -3092,18 +3103,8 @@ brk_at_cur:
 
 @show:  ; emit_dot, advance cur_addr, newline
         ; if rp_cnt (nbytes) > 0, skip clear_eol
-        jsr emit_dot
-        clc
-        adc rp_addr
-        sta cur_addr
-        lda #0
-        adc rp_addr+1
-        sta cur_addr+1
-.ifdef PLATFORM_FLAT
-        bcc :+
-        RP_CARRY                ; a flat address carries into its bank
-:       CUR_FROM_RP
-.endif
+        jsr emit_dot            ; A = the length
+        jsr cur_after           ; the current address past it
         jsr newline
         lda rp_cnt
         jeq io_clear_eol        ; nbytes == 0 → clear; else skip
@@ -3225,11 +3226,7 @@ brk_at_cur:
         RP_CARRY                ; wrapped: a flat address carries into its bank
 
 @done:
-        CUR_FROM_RP
-        lda rp_addr
-        sta cur_addr
-        lda rp_addr+1
-        sta cur_addr+1
+        jsr store_curaddr
         jmp io_clear_eol
 @r:     rts
 .endproc
@@ -3300,20 +3297,8 @@ brk_at_cur:
         bne @ed_wr
         lda rp_cnt              ; the bytes written (emit_mem caps them
         jsr emit_mem            ;   at the row)
-        ; cur_addr = addr + nbytes
-        lda rp_cnt
-        clc
-        adc rp_addr
-        sta cur_addr
-        lda #0
-        adc rp_addr+1
-        sta cur_addr+1          ; (a wrap past $FFFF: the sum's low word)
-.ifdef PLATFORM_FLAT
-        bcc @ed_nl
-        RP_CARRY                ; a flat address carries into its bank
-@ed_nl:
-.endif
-        CUR_FROM_RP
+        lda rp_cnt              ; cur_addr = addr + nbytes (a wrap past
+        jsr cur_after           ;   $FFFF: the sum's low word)
         jmp newline
 
 @dump:  ; Reject trailing garbage after the optional ADDR (pop-trick).
@@ -3361,11 +3346,7 @@ brk_at_cur:
         RP_CARRY                ; wrapped: a flat address carries
 
 @d_done:
-        lda rp_addr
-        sta cur_addr
-        lda rp_addr+1
-        sta cur_addr+1
-        CUR_FROM_RP
+        jsr store_curaddr
         jmp io_clear_eol
 .endproc
 
@@ -5574,13 +5555,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         iny
         tya
         jsr adv_ptr1            ; past the prefix and its ':'
-        lda rp_addr
-        sta cur_addr
-        lda rp_addr+1
-        sta cur_addr+1
         lda #SPC_FLAT
         sta rp_flat
-        CUR_FROM_RP
+        jsr store_curaddr
         lda #0
         sta rp_flat             ; load_curaddr sets it again
         jmp @no_prefix
@@ -5691,11 +5668,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 .ifdef PLATFORM_FLAT
         jsr try_addr_or_err     ; an expression, flat or CPU (repl.md § Banks)
         bcc @nl                 ; empty/error → skip apply
-        lda rp_addr
-        sta cur_addr
-        lda rp_addr+1
-        sta cur_addr+1
-        CUR_FROM_RP
+        jsr store_curaddr
 .else
         jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
         bcc @nl                 ; empty/error → skip apply
@@ -5798,11 +5771,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 .ifdef PLATFORM_FLAT
         jsr try_addr_or_err     ; flat: a far start (m65, repl.md § Far
         bcc @j_none             ;   starts); c128: refused by cmd_jmp
-        lda rp_addr
-        sta cur_addr
-        lda rp_addr+1
-        sta cur_addr+1
-        CUR_FROM_RP
+        jsr store_curaddr
 .else
         jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
         bcc @j_none
