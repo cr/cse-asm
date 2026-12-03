@@ -2994,12 +2994,11 @@ show_break_result:
         ; the disas's address).
         jsr emit_reg
         lda brk_pc
-        sta cur_addr
         sta rp_addr
         lda brk_pc+1
-        sta cur_addr+1
         sta rp_addr+1
         SPACE_CPU
+        jsr store_curaddr
 
         ; DBG_RTS: skip the lookahead disas — the program's done
         ; (clean exit via brk_stub).  Newline + clreol so show_prompt
