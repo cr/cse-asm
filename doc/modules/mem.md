@@ -21,22 +21,23 @@ the far-memory seam's `FAR_USER` body
 state the c64 body; each **On m65** paragraph states the m65 body of
 the same entry.
 
-### kernal_bank_out
+### kernal_bank_out (c64 only)
 **In:** `kernal_out` (zp.s batch flag)
 **Out:** KERNAL ROM hidden ($01 bit 1 cleared) — unless `kernal_out`
 is nonzero, then nothing changes.  The I flag is not touched.
 **Clobbers:** A
 
-### kernal_bank_in
+### kernal_bank_in (c64 only)
 **In:** `kernal_out`
 **Out:** KERNAL ROM visible ($01 bit 1 set) — unless `kernal_out` is
 nonzero, then nothing changes.  The I flag is not touched.
 **Clobbers:** A
 
-**On m65:** both are `rts` and clobber nothing.  Nothing of CSE's is
-under the KERNAL: the data window is mapped in the CSE map at all
-times ([platform_layer.md § Banking](../platform_layer.md#banking)).
-Their callers are platform-neutral and stay as they are.
+Their callers reach them through platform.inc's `KERNAL_BANK out` /
+`KERNAL_BANK in`.  **On m65 and c128** neither routine exists and the
+macro is empty: nothing of CSE's is under the KERNAL (m65: the data
+window is mapped in the CSE map at all times;
+[platform_layer.md § Banking](../platform_layer.md#banking)).
 
 ### cold_enter
 c64 only; emitted by the `CCALL` macro (platform.inc) before the cold

@@ -166,7 +166,7 @@ and until then the c128 build lacks the trait.
 | [KERNAL calls](#kernal-calls) | `platform.inc` | `KCALL entry`, `KCALL_B0 entry`, `KJMP entry` |
 | [Base page](#base-page) | `platform.inc`; zp.s (L0), mem.s (L1) | where CSE's zero page is; `BP_PAGE`, `BP_ABS`; the user-ZP swap |
 | [Stack](#stack) | `platform.inc` | `STACK_TOP` |
-| [Banking](#banking) | mem.s (L1), `platform.inc` | `kernal_bank_out` / `kernal_bank_in`, `kernal_out`; `BANK_PUSH`, `BANK_POP`, `BANK_IN_A`, `BANK_FORCE_IN`, `BANK_FORCE_OUT`, `BANK_KERNEL`, `CCALL` |
+| [Banking](#banking) | mem.s (L1), `platform.inc` | `KERNAL_BANK` (`kernal_bank_out` / `kernal_bank_in`), `kernal_out`; `BANK_PUSH`, `BANK_POP`, `BANK_IN_A`, `BANK_FORCE_IN`, `BANK_FORCE_OUT`, `BANK_KERNEL`, `CCALL` |
 | [Far memory](#far-memory) | `platform.inc`; zp.s, mem.s | `FAR_PTR`, `FAR_BANK`, `FAR_BANK_SCREEN`, `FAR_USER`, `FAR_LDA`, `FAR_STA`, `FAR_CMP` |
 | [User transitions](#user-transitions) | `platform.inc`; mem.s hosts the m65 resident stub | `PLAT_TO_USER` |
 | [Vectors](#vectors) | main.s (L5) | `setup_interrupts` |
@@ -456,9 +456,10 @@ platforms, and never writes the pointer.
 
 ### Banking
 
-`kernal_bank_out` / `kernal_bank_in` — mem.s
+`KERNAL_BANK out` / `KERNAL_BANK in` — platform.inc, the calls of
+mem.s's `kernal_bank_out` / `kernal_bank_in`
 ([mem.md § Interface](modules/mem.md#interface)).  Contract: between
-a `kernal_bank_out` and the matching `kernal_bank_in` the data under
+a `KERNAL_BANK out` and the matching `KERNAL_BANK in` the data under
 the KERNAL is readable; writes reach it at all times; both are no-ops
 while the `kernal_out` batch flag is set; the I flag is never
 touched; **Clobbers:** A.  Beside them, macros for the sites whose
@@ -474,13 +475,13 @@ is `BANK_PUSH` · `BANK_IN_A` … `BANK_POP`):
 | `BANK_KERNEL` | the kernel's configuration: KERNAL in, BASIC out | `lda #$36` · `sta $01` (main.s `hw_reinit_body`, `refresh_body`) | empty |
 | `CCALL target` | call cold code (KCODE); A, X, Y and the routine's P kept; the cold code calls no KERNAL routine | `jsr cold_enter` · `jsr target` · `jsr cold_leave` (mem.s: the KERNAL out around the call) | `jsr target`: KCODE is in CSE's window |
 
-The two routines' bodies:
+`KERNAL_BANK` by platform:
 
-| Platform | `kernal_bank_out` / `kernal_bank_in` |
+| Platform | `KERNAL_BANK out` / `KERNAL_BANK in` |
 |---|---|
-| c64 | `$01` bit 1 cleared / set; an IRQ in between is carried by the [IRQ early entry](#irq-early-entry) |
-| m65 | `rts`: nothing of CSE's is under the KERNAL; the data window is mapped at all times.  `kernal_out` stays — its writers (asm_src.s, main.s's `refresh_body`) are platform-neutral — and means nothing |
-| c128 | `rts`: nothing of CSE's is under a ROM it has mapped ([memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode)) |
+| c64 | `jsr kernal_bank_out` / `jsr kernal_bank_in`: `$01` bit 1 cleared / set; an IRQ in between is carried by the [IRQ early entry](#irq-early-entry) |
+| m65 | empty, and mem.s has no such routines: nothing of CSE's is under the KERNAL; the data window is mapped at all times.  `kernal_out` stays — its writers (asm_src.s, main.s's `refresh_body`) are platform-neutral — and means nothing.  `expr_eval` is the evaluator itself, `dasm_insn_pre` the decoder |
+| c128 | empty, as on m65: nothing of CSE's is under a ROM it has mapped ([memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode)) |
 
 **c128.**  There is no bank-out regime: CSE's configuration (`$7E`,
 RAM 1 everywhere, I/O in) maps no KERNAL, so `kernal_out` means

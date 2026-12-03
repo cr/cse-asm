@@ -68,7 +68,8 @@ source pass and the line-asm REPL command:
 | `repl.s::dot_assemble` | single-line REPL `.` command — `asm_line`'s bank helpers do the actual KERNAL bank-out for the KDATA-table reads; `asm_out` is the target address |
 
 `asm_line` owns its KERNAL banking (a `kernal_bank_out` /
-`kernal_bank_in` bracket around the `_asm_line_core` call).  Callers do
+`kernal_bank_in` bracket around the `_asm_line_core` call, through
+`KERNAL_BANK`: empty on m65 and c128).  Callers do
 not — and must not — bank the KERNAL themselves.  The error-unwind
 path (`asm_error` / `asm_syntax_error` / `asm_expr_error` /
 `asm_cpu_error`, in [asm_err.md](asm_err.md)) also banks the KERNAL

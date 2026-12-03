@@ -123,13 +123,17 @@ SEG_XCODE
 ; and _dasm_ptr (the bytes' real PC, for branch targets) itself:
 ; the REPL's user-ZP staged view.  A label only, so the decoder's
 ; layout and cycle counts are unchanged.
+.ifdef PLATFORM_KERNAL_BANKED
 ::dasm_insn_pre:
-        jsr kernal_bank_out
+        KERNAL_BANK out
         jsr dasm_decode         ; A = length on return
         pha                     ; save length before bank_in clobbers A
-        jsr kernal_bank_in
+        KERNAL_BANK in
         pla
         rts
+.else
+::dasm_insn_pre:                ; nothing to bank: the decoder itself
+.endif
 .endproc
 
 ; ── dasm_decode — map lookup, runs with KERNAL banked out ────

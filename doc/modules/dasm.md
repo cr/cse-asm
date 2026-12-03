@@ -24,8 +24,9 @@ the CPU view — one member of the build's CPU set
 **Out:** A = instruction length (1–3 on C64 builds; 1–5 on the m65
 build, prefixes included).  `dasm_buf` filled with
 NUL-terminated PETSCII string.  On c64 the KERNAL banked in
-(`kernal_bank_in`; unchanged inside a `kernal_out` batch); on m65 the
-bank calls are no-ops.  On
+(`kernal_bank_in`; unchanged inside a `kernal_out` batch); on m65 and
+c128 there are no bank calls (`KERNAL_BANK` is empty there) and
+`dasm_insn_pre` is the decoder itself.  On
 `MEGA_SUPPORT` also `_dasm_in[0]` = the base opcode and `_dasm_pfx` =
 the prefixes peeled (0 = none; § Prefix peel), which the debugger's
 step reads.

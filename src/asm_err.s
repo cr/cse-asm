@@ -82,7 +82,7 @@ asm_syntax_error:
         sta asm_err_code
         ldx _asm_saved_sp
         txs                     ; restore SP (unwind nested jsrs)
-        jsr kernal_bank_in      ; pair the bank_out from asm_line entry
+        KERNAL_BANK in          ; pair the bank_out from asm_line entry
         lda #0
         tax                     ; return 0 (A=lo, X=hi=0)
         rts

@@ -201,7 +201,7 @@ fold_char_a:
         sta _st_idx+1
         sta st_start_hi
 .endif
-        jsr kernal_bank_out
+        KERNAL_BANK out
 @probe:
 .ifdef PLATFORM_SYM_512
         lda _st_idx+1           ; _st_ptr = sym_table + slot x 8

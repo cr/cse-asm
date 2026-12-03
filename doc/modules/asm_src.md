@@ -289,7 +289,8 @@ assembly ends, so a `.cpu` line changes the CPU only for the lines
 after it, identically on both passes, and never leaks into the REPL —
 not even from an assembly RUN/STOP+RESTORE abandons (`asm_abort`).
 
-**KERNAL banking** (c64; on m65 the bank helpers are no-ops):
+**KERNAL banking** (c64; on m65 and c128 `KERNAL_BANK` assembles to
+nothing):
 `asm_assemble` holds the KERNAL banked out across both passes.  Inside
 the batch, `asm_line`'s and symtab's `kernal_bank_out`/`kernal_bank_in`
 calls are no-ops, so each line costs only a flag check — not a full

@@ -153,7 +153,7 @@ asm_line:
 
         ; ── bank out KERNAL for KDATA reads (no-op inside an asm_assemble
         ; batch — kernal_out=1 short-circuits both bank helpers)
-        jsr kernal_bank_out
+        KERNAL_BANK out
 
         ; ── call assembler ──────────────────────────────────────────────
         jsr _asm_line_core
@@ -172,7 +172,7 @@ asm_line:
 @fits:
 
         ; ── bank back in.  bank_in clobbers A, so reload asm_len after.
-        jsr kernal_bank_in
+        KERNAL_BANK in
         lda asm_len             ; success: return byte count
         ldx #0                  ; hi byte = 0
         rts

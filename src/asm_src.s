@@ -1366,7 +1366,7 @@ asm_set_cpu:
         ; in and the assembly passes reading garbage from ROM.
         ; With the flag set after, the inner sym_define / sym_lookup /
         ; asm_line bank helpers all become no-ops for the duration.
-        jsr kernal_bank_out
+        KERNAL_BANK out
 .ifdef PLATFORM_KERNAL_BANKED
         lda #1
         sta kernal_out
@@ -1404,7 +1404,7 @@ asm_set_cpu:
         lda #0
         sta kernal_out
 .endif
-        jsr kernal_bank_in
+        KERNAL_BANK in
 
         lda _cpu_save           ; .cpu never leaks out of the assembly
         sta asm_cpu

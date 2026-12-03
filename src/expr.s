@@ -200,7 +200,8 @@ expr_add_y:
 ; no-ops).  Either way, callers of expr_eval never need to think
 ; about KERNAL banking.
 ;
-; Same wrapper structure as asm_line and dasm_insn.
+; Same wrapper structure as asm_line and dasm_insn.  Where the
+; KERNAL is not banked (m65, c128) expr_eval is the evaluator itself.
 ;
 ; m65: expr_eval32 is the same evaluation without the range check
 ; (expr.md § 32-bit values): a 32-bit consumer's entry.
@@ -210,14 +211,16 @@ expr_eval32:
         lda #$80
         sta _ex_far             ; this evaluation takes 32 bits
 .endif
+.ifdef PLATFORM_KERNAL_BANKED
 .proc expr_eval
-        jsr kernal_bank_out      ; (no-op inside an asm batch)
+        KERNAL_BANK out          ; (no-op inside an asm batch)
         jsr _expr_eval_inner
         pha                      ; save A across bank_in
-        jsr kernal_bank_in
+        KERNAL_BANK in
         pla
         rts
 .endproc
+.endif
 
 ; ── _expr_eval_inner / expr_eval_nb — the actual evaluator ──
 ; Runs with KERNAL banked out (or pre-banked by an outer batch).
@@ -227,6 +230,9 @@ expr_eval32:
 ; m65: a value outside -$FFFF..$FFFF is ERR_RANGE unless expr_eval32
 ; asked for 32 bits; a value inside keeps its low word for the 16-bit
 ; consumer (-1 is $FFFF, as on the c64).  The opt-in ends here.
+.ifndef PLATFORM_KERNAL_BANKED
+expr_eval:                       ; nothing to bank: the evaluator itself
+.endif
 expr_eval_nb:
 .proc _expr_eval_inner
         lda #0

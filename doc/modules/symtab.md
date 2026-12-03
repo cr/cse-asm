@@ -188,8 +188,8 @@ linker puts the heap in its area.
 
 This section is the C64's.  On the m65 nothing of CSE's is under the
 KERNAL: the table is in the data window, mapped at all times, the heap
-is reached through a far pointer, `BANK_PUSH` / `BANK_POP` assemble to
-nothing and `kernal_bank_out` is a plain `rts`.
+is reached through a far pointer, and `BANK_PUSH` / `BANK_POP` and
+`KERNAL_BANK out` assemble to nothing (the c128's too).
 
 The table and the name heap live in KBSS, in RAM underneath the
 KERNAL ROM ([memory_design.md § Banked
@@ -228,8 +228,8 @@ across the lookup; a guard that banked in on exit would hand such a
 caller the ROM in place of its tables.
 
 The kernal banking functions (`kernal_bank_out`, `kernal_bank_in`)
-and the `kernal_out` flag are in `mem.s` / zp.s; symtab.s imports
-`kernal_bank_out` only.
+and the `kernal_out` flag are in `mem.s` / zp.s; symtab.s calls
+`kernal_bank_out` only (`KERNAL_BANK out`).
 
 Both `kernal_bank_out` and `kernal_bank_in` honour the
 `kernal_out` flag — when set, they become no-ops.  The flag lets

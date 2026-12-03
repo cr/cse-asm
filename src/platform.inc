@@ -944,6 +944,16 @@ IU_TRANSIT      = $40
   .endif
 .endmacro
 
+; KERNAL_BANK out / in — kernal_bank_out / _in (mem.s): the KERNAL out
+; of the way of CSE's data under it and back, kernal_out's batch
+; honoured; clobbers A.  m65, c128: empty — nothing of CSE's is under
+; the KERNAL.
+.macro KERNAL_BANK dir
+  .ifdef PLATFORM_KERNAL_BANKED
+        jsr .ident(.concat("kernal_bank_", .string(dir)))
+  .endif
+.endmacro
+
 ; The kernel's configuration: KERNAL in, BASIC out.
 .macro BANK_KERNEL
   .ifdef PLATFORM_KERNAL_BANKED
