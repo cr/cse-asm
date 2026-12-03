@@ -1952,7 +1952,9 @@ try_addr_or_err:
 ;   (no exemption — `b $brk_stub` is pointless).
 ;
 ; bp_range_check_step is laid out IMMEDIATELY before bp_range_check
-; so its mismatch path falls through (no jmp).  Saves 3 B.
+; so its mismatch path falls through (no jmp).  Saves 3 B.  c128: the
+; step's target must also be bank 0's RAM under the program's $FF00
+; (a breakpoint is bank 0's byte, breakpoints.s SLOT_PTR).
 ;
 ; Without the gate, step BRK arming or user bp creation could
 ; write the patched $00 byte to ROM-shadowed RAM ($A000-$BFFF
@@ -1967,12 +1969,39 @@ try_addr_or_err:
 ; Clobbers: A.
 ; ───────────────────────────────────────────────────────────
 .proc bp_range_check_step
+.ifndef PLATFORM_C128
         cpx #>brk_stub
         bne bp_range_check      ; mismatch → fall to strict gate
         cmp #<brk_stub
         bne bp_range_check
+.else
+        cpx #>brk_stub
+        bne @cfg                ; mismatch → the program's $FF00, then
+        cmp #<brk_stub          ;   the strict gate
+        bne @cfg
+.endif
         clc                     ; brk_stub — accept
         rts
+.ifdef PLATFORM_C128
+        ; c128: the target must be bank 0's RAM under the program's
+        ; $FF00 (reg_cfg), where the BRK (bank 0's byte) fires — bit 6
+        ; clear; $4000-$7FFF bit 1 set; $8000-$BFFF bits 2-3 set
+        ; (memory_design.md § The write guard (c128))
+@cfg:   lda reg_cfg
+        eor #$0E                ; the RAM bits 1-3 as zeros
+        cpx #$40
+        bcc @b6                 ; $0000-$3FFF: bit 6 alone
+        cpx #$80
+        bcc @b1
+        and #$4C                ; $8000-: bits 2-3 and 6 ($C000-: the
+        bcs @t                  ;   strict gate refuses; C=1: always)
+@b1:    and #$42                ; $4000-$7FFF: bit 1 and 6
+        bcc @t                  ; (C=0 from the cpx: always)
+@b6:    and #$40
+@t:     beq bp_range_check
+        sec                     ; not bank 0's RAM there: refused
+        rts
+.endif
 .endproc
 
 .proc bp_range_check

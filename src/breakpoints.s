@@ -95,7 +95,9 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
 .endmacro
 ; SLOT_PTR: rp_ptr := slot X's address — c64 its two bytes; m65 its flat
 ; address, all four (a breakpoint is its physical byte: no translation,
-; so a remap since the patch cannot misplace the restore).
+; so a remap since the patch cannot misplace the restore); c128 its two
+; bytes under $3F, bank 0's RAM, for the same reason (the program's
+; $FF00 at a patch and at the unpatch may differ).
 .macro SLOT_PTR
         lda bp_table,x
         sta rp_ptr
@@ -108,7 +110,8 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
         sta rp_ptr+3
   .endif
   .ifdef PLATFORM_C128
-        FAR_USER rp_ptr         ; the program's configuration (A clobbered)
+        lda #CFG_RAM0           ; bank 0's RAM, whatever the program's $FF00
+        sta rp_ptr+2
   .endif
 .endmacro
 ; A := the slot's address bytes ORed (0: an empty slot).  m65: the bank

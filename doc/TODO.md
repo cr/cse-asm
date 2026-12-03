@@ -6627,8 +6627,18 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   gate tests `um_rcr & $04` alone), unless a resume order that keeps
   page 2 in view exists.
 
-- [ ] **Severe — breakpoints patch and unpatch through the latest
-  break's `$FF00`.**  `SLOT_PTR` (breakpoints.s, c128) sets `rp_ptr`'s
+- [x] **Severe — breakpoints patch and unpatch through the latest
+  break's `$FF00`** — **fixed 2026-12-03**: `SLOT_PTR` sets `$3F`
+  (bank 0's RAM) for every patch and unpatch; `bp_range_check_step`
+  refuses a step target the program's `$FF00` does not show as bank
+  0's RAM (bit 6, bit 1 for `$4000–$7FFF`, bits 2–3 above).  Tests:
+  test_c128_monitor.py `test_a_breakpoint_is_restored_into_bank_0_whatever_the_ff00`
+  (failed: `0.2100` left `$00`), `test_a_breakpoint_under_a_rom_saves_the_ram`
+  (failed: BASIC's `$38` written into `0.5000`),
+  `test_a_step_where_bank_0_is_not_shown_is_refused` (failed: no
+  `;!range`; checked again with the gate stubbed out).  c128 21 058 →
+  21 083 B (+25; the cost line's ≈ +19: the gate's three ranges 26 B);
+  c64 and m65 byte-identical.  The original entry: `SLOT_PTR` (breakpoints.s, c128) sets `rp_ptr`'s
   configuration from `reg_cfg` at each patch and each unpatch
   (breakpoints.md § On c128 calls it "the configuration the program
   runs in"); the saved byte, the `$00` and the restore can land in

@@ -17,7 +17,10 @@ between the two banks; `a` writes into bank 0; a program in bank 0
 breaks, steps and continues there; `i` shows both banks.  K2: the write
 guard (common RAM's routines, bank 1 from the source up), a breakpoint
 outside `workstart`–`$BFFF`, a bank address to `j` / `b` (the current
-address kept).
+address kept).  S2 (the C128 review): a breakpoint is bank 0's RAM byte
+whatever the program's `$FF00` at the patch and at the restore (a break
+under `$7F`, a breakpoint under BASIC's ROM), and a step whose target
+the program's `$FF00` does not show as bank 0's RAM is `;!range`.
 
 CSE's letters are typed as ASCII capitals (PETSCII $41-$5A, lower case
 on its screen).
@@ -169,3 +172,60 @@ def test_the_write_guard_and_the_limits(at_prompt):
     assert bytes(emu.memory.phys[stubs:stubs + 19]) == common
     type_line(emu, "M 1.0400 5A")                          # below the source: the user's
     assert emu.memory.phys[0x10400] == 0x5A
+
+
+def _break_in_ram_1(emu):
+    """A program in bank 0 switches to $7F (common RAM's bottom on: a
+    resumable break) and falls into a BRK placed at the same address of
+    RAM 1; `b $2100` (bank 0) was set before the `J`."""
+    emu.memory.load(0, 0x2000, bytes([0xA9, 0x7F, 0x8D, 0x00, 0xFF]))
+    emu.memory.load(1, 0x2005, bytes([0x00, 0x00, 0xEA, 0xEA]))
+    emu.memory.load(0, 0x2100, bytes([0xEA]))
+    emu.memory.load(1, 0x2100, bytes([0x5A]))
+    emu.memory.load(0, 0x2007, bytes([0xEA]))
+    type_line(emu, "B $2100")
+    emu.tear_check = False                                 # the program tears itself on purpose:
+    emu.add_trap(emu.sym("c_brk_stub"),                     #   CSE's switches are guarded again
+                 lambda e: setattr(e, "tear_check", True))  #   from its BRK stub on
+    type_line(emu, "J $2000")
+    assert emu.memory[emu.sym("reg_cfg")] == 0x7F
+    return emu
+
+
+def test_a_breakpoint_is_restored_into_bank_0_whatever_the_ff00(at_prompt):
+    """S2: a breakpoint is bank 0's RAM byte, patched and restored under
+    $3F — a break under $7F puts it back into bank 0, not bank 1."""
+    emu = _break_in_ram_1(at_prompt)
+    assert emu.memory.phys[0x2100] == 0xEA                 # bank 0's own byte back
+    assert emu.memory.phys[0x12100] == 0x5A                # bank 1 untouched
+
+
+def test_a_breakpoint_under_a_rom_saves_the_ram(at_prompt):
+    """S2: patched under $3F, a breakpoint saves bank 0's RAM byte, not
+    the ROM the program's $00 shows there, and puts that byte back."""
+    emu = at_prompt
+    prog = bytes([0xA9, 0x00, 0x8D, 0x00, 0xFF,            # lda #$00 / sta $FF00
+                  0x00, 0x00,                              # brk: reg_cfg = $00
+                  0xA9, 0x0E, 0x8D, 0x00, 0xFF,            # lda #$0E / sta $FF00
+                  0x20, 0x00, 0x50,                        # jsr $5000: the breakpoint
+                  0x4C, 0x0F, 0x20])
+    emu.memory.load(0, 0x2000, prog)
+    emu.memory.load(0, 0x5000, bytes([0x60]))              # rts, under BASIC's ROM
+    type_line(emu, "J $2000")
+    assert emu.memory[emu.sym("reg_cfg")] == 0x00
+    type_line(emu, "B $5000")
+    type_line(emu, "C")
+    assert any(r.endswith("at $5000") for r in screen(emu))
+    assert emu.memory.phys[0x5000] == 0x60
+
+
+def test_a_step_where_bank_0_is_not_shown_is_refused(at_prompt):
+    """S2: under the break's $7F the step's target is RAM 1's: its BRK
+    (bank 0's) would not fire, so the step is refused, nothing armed
+    (`o`: `t` at a program's BRK stays there by design)."""
+    emu = _break_in_ram_1(at_prompt)
+    type_line(emu, "O")                                    # past the program's BRK
+    assert any(r.startswith(";!range") for r in screen(emu))
+    assert emu.memory.phys[0x2007] == 0xEA
+    assert emu.memory.phys[0x12007] == 0xEA
+    assert emu.memory[emu.sym("in_userland")] == 0
