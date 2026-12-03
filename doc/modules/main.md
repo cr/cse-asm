@@ -77,12 +77,13 @@ differences of § Layer 1.
 sequence with the c128's steps: the cold-ZP snapshot of `$01–$8F`
 and the zeroing of `$02–$8F`, as on the c64 (BASIC 7's page 0, the
 swap's range), the ten function keys'
-lengths swapped with CSE's zeros (`0.1000–0.1009`, through the cell
-routines: a key gives its own code), the display the KERNAL has
+lengths swapped with CSE's zeros (`0.1000–0.1009`, common RAM's bottom
+widened to 8 K around the copy: a key gives its own code), the display the KERNAL has
 active kept (`$D7` bit 7, C6: the VDC at 2 MHz, `$D030` bit 0), `setup_interrupts`, `io_geometry`
-from `SCRORG`, the character set before `reset_screen` (`$0E` sets the
-editor's attribute `$F1` bit 7, which the VDC's clear copies into every
-cell: C7a), `reset_screen` through `BSOUT`, the splash,
+from `SCRORG`, the character set before `reset_screen` and not after
+it (`$0E` sets the editor's attribute `$F1` bit 7, which the VDC's
+clear copies into every cell: C7a; the editor's clear keeps the set),
+`reset_screen` through `BSOUT`, the splash,
 `main_loop_top`; no workspace fill (the program region is bank 0's,
 apart from CSE: `PLATFORM_APART`).  BASIC's interrupt part (`$0A04`
 bit 0) is already off: the loader, which sees bank 0, cleared it.
@@ -873,9 +874,9 @@ no ZP, no CPU port.  What a user may expect afterwards is
 through `BSOUT` (`$93`); the function keys' lengths swapped back
 (BASIC's, or the last program's); the cold-ZP snapshot restored to
 `$01–$8F`;
-then the common-RAM exit stub, `lda #$00` · `sta $FF00` · `lda #` the
-byte of `$0A04` the loader found · `sta $0A04` · `jmp ($0A00)` — bank
-15, BASIC's interrupt part as it was, BASIC 7's warm start, whose
+then the common-RAM exit stub, `stx $FF00` (X = 0, the restore's
+end) · `lda #` the byte of `$0A04` the loader found · `sta $0A04` ·
+`jmp ($0A00)` — bank 15, BASIC's interrupt part as it was, BASIC 7's warm start, whose
 `cli` ends the `sei` (`test_c128_repl.py`: `READY.`).
 
 ### Keyboard

@@ -193,7 +193,7 @@ _irq_saved_a:      .res 1      ; scratch for cse_brk_handler_early's
 .endif
 .ifdef PLATFORM_ZP_SWAP
 .segment "KBSS"                 ; under the KERNAL (memory_design.md § Banked layout)
-COLD_ZP:        .res ZP_SAVE_LEN - 1 ; the cold-init snapshot of $01-$7F (c128 $83), for
+COLD_ZP:        .res ZP_SAVE_LEN - 1 ; the cold-init snapshot of $01-$7F (c128 $8F), for
                                 ;   cse_exit_to_basic
 .endif
 
@@ -287,19 +287,21 @@ FK_F2 = * - fk_keys + 1
         ; m65: both absent — Q is a Hypervisor reset, and the CSE map
         ; has no BASIC ROM in it (doc/modules/main.md § Layer 1).
 .ifdef PLATFORM_ZP_SWAP
-        ldx #ZP_SAVE_LEN - 2
+        ldx #ZP_SAVE_LEN - 1
 @save_zp:
-        lda CPU_PORT,x
-        sta COLD_ZP,x
-        ZP_LOOP @save_zp
+        lda ZP_BASE,x           ; $7F (c128 $8F) down to $01
+        sta COLD_ZP - 1,x
+        dex
+        bne @save_zp
         ; CSE's ZP held BASIC's bytes (CHRGET at $73-$8A, the FP work
         ; area): every cell starts at 0, as BSS does (the m65 loader
         ; clears CSE's base page the same way).
-        lda #0
-        ldx #ZP_SAVE_LEN - 3
+        txa                     ; A = 0
+        ldx #ZP_SAVE_LEN - 2
 @zero_zp:
-        sta $02,x               ; $7F (c128 $83) down to $02
-        ZP_LOOP @zero_zp
+        sta ZP_BASE + 1,x       ; $7F (c128 $8F) down to $02
+        dex
+        bne @zero_zp
 .endif
 .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT            ; BASIC's ROM out: the $01 regime's
@@ -390,13 +392,15 @@ FK_F2 = * - fk_keys + 1
         ; ── 12. I/O + screen ──
         jsr io_init
         jsr theme_init
-.ifdef PLATFORM_C128
+.ifdef PLATFORM_KERNAL_TEXT
         jsr set_charset         ; first: $0E sets the editor's attribute $F1
                                 ;   bit 7 (the lower-case set), which the
                                 ;   VDC's clear copies into every cell (C7a)
 .endif
         jsr reset_screen
+.ifndef PLATFORM_KERNAL_TEXT    ; (the editor's clear keeps the set)
         jsr set_charset
+.endif
 
         ; ── 13. Global state ──
         jsr reset_globals
@@ -512,13 +516,14 @@ cse_exit_to_basic:
         jsr fkey_swap           ; BASIC's (or the last program's) keys back
         lda #D030_CSE           ; 1 MHz, as RUN left it: BASIC does not
         sta CLK_D030            ;   inherit CSE's 2 MHz
-        ldx #ZP_SAVE_LEN - 2
+        ldx #ZP_SAVE_LEN - 1
 @rzp128:
-        lda COLD_ZP,x           ; $83 down to $01
-        sta CPU_PORT,x
-        ZP_LOOP @rzp128
-        jmp c_exit              ; bank 15, $0A04 back, BASIC 7's warm
-                                ;   start (its cli)
+        lda COLD_ZP - 1,x       ; $8F down to $01
+        sta ZP_BASE,x
+        dex
+        bne @rzp128
+        jmp c_exit              ; X = 0: bank 15, $0A04 back, BASIC 7's
+                                ;   warm start (its cli)
 .endif
 
 ; ── run_line — line_buf through exec_line, then its run ─────
@@ -1000,8 +1005,8 @@ c_nmi_stub:
         lda #CFG_CSE
         sta MMU_CR
         jmp c_entry
-c_exit: lda #CFG_SYSTEM
-        sta MMU_CR
+c_exit: stx MMU_CR              ; X = 0: bank 15 (cse_exit_to_basic)
+        .assert CFG_SYSTEM = 0, error, "c_exit writes $FF00 from X = 0"
 c_exit_irq:
         lda #0                  ; $0A04 as the loader found it
         sta BASIC_IRQ
