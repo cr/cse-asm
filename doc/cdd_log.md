@@ -34,6 +34,58 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C7b — the backport round (2026-12-03)
+
+*A CDD Code Review of the modules the port forked (platform_layer.md §
+Gates, item 4).  Record:
+[TODO § C128 — the port › C7b — the record](TODO.md#c7b--the-record-2026-12-03).*
+
+### What worked
+
+- **A read-only survey before any code**: three agents, one per module
+  group, sized every candidate from listings and read every caller; the
+  lead re-read the claims the delta rested on.  The survey also found a
+  real bug (`fkey_swap` in 80 columns), fixed first, tests first.
+- **Worktree rounds landed one commit at a time** with all four builds
+  after each, then every landed commit clean-built in a scratch
+  worktree: 34 commits, every size as measured, every budget held.
+- **A differential sweep for the REPL rewrites**: 600 screens on
+  C128Emu and M65Emu, base against head, compared after every commit of
+  round A.
+- **Agents beat their estimates by taking the same class further**
+  (round A −343 against ≈ −330; the disk probe, a find of round C's, −34
+  on every build).
+
+### What didn't
+
+- **A C6 change broke a C3a borrower.**  The screen cells' entries
+  became display-dependent; one caller used them for bank 0, not the
+  screen.  The handoff audit had grepped the pointer sites, not the
+  borrowers.
+- **The survey's loader prototype had a bug** (its fills wrote the
+  count, not 0): an agent's prototype is a hypothesis too.
+- **The lead's own slips**: a stray `.DS_Store` committed by a
+  directory `git add` (now ignored); `make macro-cost` broken since the
+  c64 gained KBSS / IOBSS reservations, unnoticed until the round
+  needed it.
+
+### Suggested amendments
+
+- *(Tier B, C24)* A borrowed entry is a consumer: the handoff audit
+  lists callers that use an entry for something its name does not say.
+- *(Tier C, C25)* A port reviews each milestone's bodies before the
+  next when the platform's headroom is under a block.
+
+### Closing summary
+
+Thirty-six commits; c64 −135 / −135, m65 −278, c128 −693 (85 → 83
+blocks, the floor `1.8500`, common RAM 90 B); every budget lowered to
+the blocks won; the three suites green.  The port's bodies, written in
+three days against cost lines, gave back a third of their growth to one
+read.
+
+---
+
 ## C128 C6 — 80 columns (2026-12-02)
 
 *The port's ninth step: the VDC's display, the switch, the editor in

@@ -5894,6 +5894,92 @@ listed (the declines C14, C16 included); T1.
 
 **Go: the operator, 2026-12-03 — "Go"** (as written).
 
+#### C7b — the record (2026-12-03)
+
+**Landed** on `c128`: 322d6cb opened; d582bc8 the function-key bug;
+a84afb6 T1; round C d453600..25a132f (6 commits); round A
+465cc50..815fc33 (11); round B 16cb77d..731ee05 (16); ee0a198 the
+budgets; the record.  Three worktree agents (A and C at once from
+a84afb6, B from A + C's head), landed one commit at a time with all
+four release builds after each; every landed commit then clean-built
+in a scratch worktree within its budgets, at the landing's sizes.
+
+| | 6510 | 6502 | m65 | c128 |
+|---|---|---|---|---|
+| before C7b (322d6cb) | 20 083 | 19 816 | 29 485 | 21 744 |
+| the bug fix | 0 | 0 | 0 | +1 |
+| round C | −35 | −35 | −27 | −160 (LOADER −92) |
+| round A | −63 | −63 | −204 | −343 |
+| round B | −37 | −37 | −47 | −191 |
+| after (731ee05) | **19 948** | **19 681** | **29 207** | **21 051** |
+| blocks (budget) | 78 (79 → 78) | 77 (78 → 77) | 115 (116 → 115) | 83 (85 → 83) |
+
+The c128's floor `1.8400` → `1.8500`; common RAM 97 → 90 B
+(`$0204–$025D`); the C64 runtime floors stay `$8E00`.  Cost line:
+c128 ≈ −630 (measured −693), m65 ≈ −200 (−278), c64 ≈ −80 (−135).
+
+**The bug (B0), escape analysis.**  C6 made the screen cells' entries
+follow the display (the VDC's body in 80 columns).  `fkey_swap` had
+borrowed `SCR_LDA` / `SCR_STA _io_scr` in C3a to reach bank 0's
+`$1000` — not a screen cell — so from C6 on, in 80 columns, CSE kept
+BASIC's function-key definitions and `Q` wrote the VDC.  C6's handoff
+audit listed the entries' screen-pointer sites, not who borrowed an
+entry for something else; its tests ran the keys in 40 columns only.
+Found by C7b's survey (an agent reading `fkey_swap`'s body), reproduced
+on C128Emu, fixed first with tests in both displays.  Amendment C24.
+
+**Verified.**  The main suite 1 618 (60.8 s beside the verification's
+builds; 58.7 s in round B's worktree), tests/c128 225 in 42.3 s, Tier X
+50 in 38.2 s, the audits clean; round A's differential REPL sweep (600
+screens, c128 in 40 and 80 columns, m65 in 80 and 40) unchanged at
+every commit; the IRQ / NMI sweeps of the transitions, the cell entries
+and `copy_1000` green.
+
+**What the rounds changed against the delta** (each in its commit):
+L2 skipped (the loader test compares bank 1 with `install_prg()`, which
+cannot hold a ZP save made after `RUN`; it would have netted −4); M2
+−3 (not −4: `cld` stays per handler); M1's last two routines removed
+in round B, with `cmd_info`'s c64 row reading `__BORDER_RUN__`; C3 −19
+(the save's pointers' low bytes set explicitly: `REPL_SCREEN` is
+relocatable); C10 re-thought as log.s's `bank_dot` (layer 2 cannot
+import repl.s's `put_bank`, now m65-only); "the bank check, a `jne`"
+not found (only `bank_bit`); extras the agents found and took: disk.s's
+one `_probe` (−34 on every build), `cur_stash` / `cur_unstash` loops,
+`emit_hex_cols`'s tails, the editor's page steps by `bne`, the status
+digits by `ora`, `log_open_puts` through `io_puts_tmp`.  Declined, as
+the Go said: C14, C16; the agents' own cycle-costly ideas.
+
+**Contract changes** (in the docs since, the rounds' commits):
+`FAR_CUR` / `far_cur` clobber A and P, `space_cpu` A, `load_curaddr`
+X (m65, c128), `cur_stash` / `cur_unstash` X; `run_write_ok` reads
+`rp_cnt` itself; the c128's `wr_ok_ax` is `wr_ok_yx`; `restore_colors`
+on c128 clobbers Y and leaves X = 0 on c64; `vic_reset`'s c128 row has
+no colours; `rp_ptr` has no SCREEN home; the loader clobbers
+`$02–$07` and page 1 `$0100–$0123`; `c_entry` keeps X; `KERNAL_BANK`
+(platform.inc) replaces the `kernal_bank_out` / `_in` calls where the
+KERNAL is not banked; `cse_start`, `cse_end`, `cse_zp_end`,
+`scroll_up`, `cur_from_rp` gone; new: `store_curaddr`, `vdc_blocks`,
+`vdc_fill`, `io_home`, `io_puts_tmp`, `bank_dot`; the attribute fill
+writes the unused VDC byte `$07FF`.
+
+**Size escapes** (> 5 % of a module): c128 repl −5.2 %, loader −39.7 %,
+cse_io −9.4 %, screen −14.6 %, mem −34.1 %, asm_err −14.3 %; m65
+asm_err −13.6 %; c64 mem −13.8 %.  Classes: data in place of code (the
+loader's job table), dead state (mem's queries, `scr_size`, the bank
+calls where nothing is banked), contract shape (the cell tails' value
+in A, `vdc_at`'s X), second implementations (`store_curaddr`, `at_rp`,
+the probe), layout (fall-throughs).  Origin: the port's own code, C2–C6
+(2026-12-01..03), each milestone's cost line measured but no milestone
+read its bodies against their cost — the scheduled backport round
+(platform_layer.md § Gates, item 4) is the process doing its job; the
+lesson is the timing: 16 B of headroom before the round was the cost of
+waiting for C7.  Amendment C25.
+
+**Open.**  T1's c128 part: `macro_cost.py` still reads zp.s's `COMMON`
+`.res` and (no longer relevant after L1's rewrite: re-check) the
+loader's macros short.  The main suite sits at its 60 s budget
+(C7c's room report carries it to the operator).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -7314,8 +7400,24 @@ shape; *project-specific* items belong to CSE alone.
   status probe tested `UNLSN`'s flags; C128Emu's trap gave N clear, the
   ROM gives N set: every save `;?fail` on `x128` through C2–C4.
 
+- [ ] **C24 — a borrowed entry is a consumer** (the C128 port's C7b,
+  2026-12-03; [CDD Log](cdd_log.md)): README § The CDD Method, Step
+  2's handoff audit (C14) — when a change alters what a shared entry or
+  macro does, the audit lists every caller that uses it for something
+  other than its name says (a screen-cell entry used to reach a
+  non-screen byte), and its tests run in every mode the change adds.
+  Evidence: `fkey_swap` used the screen cells' entries for bank 0's
+  `$1000`; C6's display-dependent body broke it in 80 columns.
+
 ### Tier C — project-specific
 
+- [ ] **C25 — a port reviews each milestone's bodies before the
+  next** (the C128 port's C7b, 2026-12-03; [CDD Log](cdd_log.md)):
+  platform_layer.md § Gates, item 4 — besides the round at the port's
+  close, a single-module review of what a milestone added, before the
+  next milestone builds on it, when the platform's headroom is under a
+  block.  Evidence: C7b took 693 B (3.2 %) off the c128, a third of it
+  in modules > 5 %, after C6 had left 16 B.
 - [ ] **C23 — a platform's page-0 table is checked against its map**
   (the C128 port's C6, 2026-12-02; [CDD Log](cdd_log.md)): the
   numerical-drift audit (1D) reads each platform's zero-page addresses
