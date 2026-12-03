@@ -422,7 +422,7 @@ io_addr_cmd:
 
 ; ── The address spaces (m65; repl.md § Banks) ─────────────────────────
 ; SPACE_CPU: the current and the command address are CPU addresses —
-; at every site that sets them from a CPU source.  A kept.
+; at every site that sets them from a CPU source.  Clobbers A; C kept.
 .macro SPACE_CPU
   .ifdef PLATFORM_FLAT
         jsr space_cpu
@@ -431,7 +431,7 @@ io_addr_cmd:
 
 ; FAR_CUR name: the pointer's offset holds rp_addr's low word; set its
 ; bank and megabyte for the command's space (platform_layer.md § Far
-; memory).  c64: empty, as FAR_USER.
+; memory).  Clobbers A, P.  c64: empty, as FAR_USER.
 .macro FAR_CUR name
   .ifdef PLATFORM_FAR
         ldx #name
@@ -469,21 +469,18 @@ io_addr_cmd:
 ; ── the c128's spaces (repl.md § Banks (c128)) ────────────────────────
 ; far_cur / far_cur_w: FAR_CUR's bodies — the pointer at X gets the
 ; command's space as its configuration: a bank address its bank's RAM
-; ($3F / $7F), a CPU address the program's view (reg_cfg).  A Y P kept.
+; ($3F / $7F), a CPU address the program's view (reg_cfg).  Clobbers
+; A, P; keeps X, Y.
 ; bank_bit: A bit 6 set when the command's space is bank 1 — a bank
 ; address's bank, a CPU address's configuration.  Clobbers A.
 far_cur_w:
 far_cur:
-        php
-        pha
         lda reg_cfg
         bit rp_flat
         bpl :+
         jsr bank_bit            ; the bank's bit 6 over bank 0's RAM
         ora #CFG_RAM0
 :       sta 2,x
-        pla
-        plp
         rts
 bank_bit:
         lda reg_cfg             ; a CPU address: the program's bank
@@ -550,14 +547,12 @@ wr_ok_ax:
 .ifdef PLATFORM_C128
 .segment "CODE"                         ; c128: KHIGH is full; CODE, packed
 .endif
-; The bodies of SPACE_CPU (A kept), RP_CARRY (A) and CUR_FROM_RP (A, X
-; clobbered); every one keeps C.
+; The bodies of SPACE_CPU, RP_CARRY (A clobbered) and CUR_FROM_RP (A,
+; X); every one keeps C.
 space_cpu:
-        pha
         lda #0
         sta cur_flat
         sta rp_flat
-        pla
         rts
 rp_carry:
         bit rp_flat
@@ -590,7 +585,7 @@ cur_from_rp:
 ; ───────────────────────────────────────────────────────────
 ; far_cur — FAR_CUR's body.  In: X = the pointer's base-page offset.
 ; Flat space: bank and megabyte from rp_bank; CPU space: far_user.
-; Preserves A, Y, P.
+; Clobbers A, P; keeps X, Y.
 ; ───────────────────────────────────────────────────────────
 far_cur_w:
         bit rp_flat
@@ -601,14 +596,10 @@ far_cur:
         bmi far_flat
         jmp far_user
 far_flat:
-        php
-        pha
         lda rp_bank
         sta 2,x
         lda rp_bank+1
         sta 3,x
-        pla
-        plp
         rts
 
 ; ───────────────────────────────────────────────────────────

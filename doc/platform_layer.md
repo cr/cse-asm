@@ -592,7 +592,8 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
   [repl.md § Banks](modules/repl.md#banks-m65)) — the pointer's
   offset holds the low word of `rp_addr`; in flat space (`rp_flat`)
   it sets bank and megabyte from `rp_bank`, in CPU space it is
-  `FAR_USER`; `FAR_CUR_W` the same for a write.  c64: empty.  The
+  `FAR_USER`; `FAR_CUR_W` the same for a write; **Clobbers:** A, P
+  (X, Y kept).  c64: empty.  The
   REPL's CPU-space rows go further: every byte through the lens on its
   own (`lens_stage`, `lens_poke`, [repl.md § Banks](modules/repl.md#banks-m65)).  They are used at
   the REPL's command sites (`zp_stage_prep_addr`, `cmd_mem`'s edit,
