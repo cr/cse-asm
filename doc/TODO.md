@@ -6228,8 +6228,15 @@ asm_line / asm_src** (≈ −73 / −73 / −89 / −180):
 - A2 `parse_flat_ptr1` through one hex-run accumulator `hex_acc`
   (0/0/≈−9/≈−18); A3 `exec_line`'s two prefix readers as one (FLAT)
   (0/0/−17/−17); A4 FLAT `+`/`-` through `rp_addr`, `RP_CARRY` and an
-  `rp_borrow` (0/0/≈−29/≈−13; **m65 behaviour**: `+` past `0fff.ffff`
-  wraps to `0.xxxx` by `rp_carry`'s 28-bit rule, today `1000.xxxx`).
+  `rp_borrow` (0/0/≈−29/≈−13).  No visible change (the operator's
+  question, answered 2026-12-03, probed on M65Emu): `+` past
+  `0fff.ffff` leaves `cur_bank` = `$1000` — the 2026-11-21 fix wrapped
+  `rp_carry` and `-` at 28 bits and missed `+` — but the prompt prints
+  12 bits (`0.0000:`) and the next RETURN reads that prefix back, so
+  the cell is `$0000` before any command uses it.  Through `rp_carry`
+  the cell never leaves the 28-bit space, which `far_write_ok` assumes
+  (its byte 3 ≠ 0 is "above megabyte 0"; the 45GS02 ignores the top
+  four bits, as M65Emu's `_M28` does: `1002.4000` is `2.4000`).
 - A5 the c64's `cse` row of `i` as an `info_map` row (−31/−31/0/0);
   A6 `try_addr_or_err` on every build, `@h_at` / `@h_j` / `cmd_disasm`
   through it (−13/−13/−5/−10); A7 `cmd_write`'s end − start once
@@ -6258,7 +6265,7 @@ asm_line / asm_src** (≈ −73 / −73 / −89 / −180):
   sweeps).
 
 **Round B — editor, gap_buffer, cse_io, screen, log, strings** (≈ −15
-/ −15 / −25 / −47, and −50 B of c128 BSS: the floor `1.8500` →
+/ −15 / −25 / −15 with B11's +32, and −50 B of c128 BSS: the floor `1.8500` →
 `1.8600`):
 - B1 `scr_lo` / `scr_hi` as `.res SCREEN_HEIGHT_MAX` (25 on c128)
   (−50 BSS c128); B2 `restore_colors` absorbs `vdc_text` (0/0/0/−7);
@@ -6279,12 +6286,13 @@ asm_line / asm_src** (≈ −73 / −73 / −89 / −180):
   (0 B, a cell 122 → 16 cycles: ≈ −87 ms a 40-column editor scroll;
   gate: the transition sweeps cover the new window); B10
   `_ed_status_right` by the next row's start (0/0/−2/−2).
-- B11 *(optional, the operator's)* the 80-column render streams (one
-  VDC address a row): c128 **+32 B** for ≈ −80 ms a full redraw; needs
-  a recorded fact first (no IRQ handler moves VDC registers 18/19).
+- B11 *(taken by the operator, 2026-12-03: "rather slow on the
+  VDC")* the 80-column render streams (one VDC address a row): c128
+  **+32 B** for ≈ −80 ms a full redraw; needs a recorded fact first (no
+  IRQ handler moves VDC registers 18/19).
 
 **Round C — main, debugger, loader, disk, kc_thunks, platform.inc's
-transition macros, zp.s's `in_userland`** (≈ −26 / −26 / −18 / −97):
+transition macros, zp.s's `in_userland`** (≈ −26 / −26 / −18 / −93):
 - C1 **the c128 resume through the KERNAL's `$FF33`**: `PLAT_TO_USER`
   pushes A X Y and `reg_cfg`, writes `um_rcr` from CODE (nothing of
   CSE's lies where a `$D506` moves it), `asl in_userland` (to BSS),
@@ -6296,10 +6304,14 @@ transition macros, zp.s's `in_userland`** (≈ −26 / −26 / −18 / −97):
   with PC in `$FF33`'s pulls (resumes exactly; the panel shows the
   half-pulled registers, the c64's one-instruction window grown).
 - C2 the loader: the job loop into `xfer_img`, `cp_y` loaded last
-  (0/0/0/−8); C3 *(the operator's)* the copier writes `$FF02` (LCRB)
-  for RAM 1 (0/0/0/−4, ≈ −0.19 s off the start; relies on PCRB = `$7F`
-  at `RUN`, recorded; memory_design.md says CSE never uses the
-  preconfiguration registers).
+  (0/0/0/−8); C3 *(declined, 2026-12-03: the operator's "only if it
+  doesn't cost portability")* the copier writing `$FF02` (LCRB) for
+  RAM 1 (−4 B, ≈ −0.19 s once a start) — PCRB is the KERNAL's reset
+  value, not a guarantee: a program that ran before CSE and set PCRB
+  for its own bank switching (the registers' purpose) would make the
+  copier write the wrong bank, and writing PCRB first breaks
+  memory_design.md's "CSE never uses the preconfiguration registers"
+  (the program's state) for +1 B net.
 - C4 `_main`'s steps 12–13 as `jsr hw_reinit_body` (idempotent: the
   recover path) and `reset_screen` (−9 each); C5 *(a loosening)* the
   c64's cold `set_charset` as `vic_reset` (−9/−9/0/0: the cold start
@@ -6334,8 +6346,8 @@ transition macros, zp.s's `in_userland`** (≈ −26 / −26 / −18 / −97):
   (T1 of C7b; the survey's prototype matches every module on all four
   builds) (0 B).
 
-**Totals** ≈ −294 / −294 / −253 / −592 B: 6510 ≈ 19 654 (77 blocks),
-6502 ≈ 19 387 (76), m65 ≈ 28 954 (114), c128 ≈ 20 516 (81); the c128
+**Totals** ≈ −294 / −294 / −253 / −556 B: 6510 ≈ 19 654 (77 blocks),
+6502 ≈ 19 387 (76), m65 ≈ 28 954 (114), c128 ≈ 20 552 (81); the c128
 floor `1.8600` or above.  Cycles: −1 an access on the editor's walkers
 (Z1), `a` ≈ −55 a byte (A13), every printed string ≈ −55 a character
 (B7), a transition −288 (A15), a 40-column scroll ≈ −87 ms (B9).  No
@@ -6343,12 +6355,12 @@ hot loop of the assembler or the expression parser is touched (the
 core's c128 bodies are the c64's byte for byte: survey D).
 
 **For the Go — behaviour and contract changes** (each pinned by a test
-first; the operator's list): A4 (m65 `+` wrap), A13 (`.` on c128: the
+first; the operator's list): A13 (`.` on c128: the
 bug fixed, two error orders), B3 (`$D030` on the recover path), B5 (a
 name's glyphs), C1 (the `;!map` limit lifted), C5 (the c64 cold start's
 `vic_reset`); contract-only: A12 (Y), B4 (the table's reachable rows),
-C7 (`kcall`'s flags); the operator's choices: B11 (+32 B for speed), C3
-(LCRB).
+C7 (`kcall`'s flags), A4 (`+`'s bank cell, no visible change); the
+operator's choices: B11 taken, C3 declined.
 
 **Declined** (recorded, not taken): T2 `brk_stub` at the ROM's `$00`
 at `$FF0C` (−2 COMMON; a behaviour on the ROM's revision, build_system.md
