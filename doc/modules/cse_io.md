@@ -247,7 +247,9 @@ string is in CSE's view (a CPU address under the CSE map): `_io_tmp`'s
 bank is set to `BANK_CSE` each call, so the string must lie in bank
 3's `$2000–$BFFF` — CSE's code, RODATA, KDATA or BSS.  A string in
 CSE's base page (a `BP_ABS` address, `0.1Fxx`) or in user memory is
-not one: `io_puts` would read `3.1Fxx` or bank 3 instead.
+not one: `io_puts` would read `3.1Fxx` or bank 3 instead
+(`PLATFORM_FAR_STRINGS`).  On c64 and c128 the string is read with a
+plain `lda (_io_tmp),y`: CSE's view is the CPU's (the c128's `$7E`).
 `io_puts_tmp` is the same with the pointer in `_io_tmp` already (log.s's
 `log_open_puts`, which parks it there across `log_open`).
 

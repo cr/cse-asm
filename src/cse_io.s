@@ -562,9 +562,15 @@ io_puts:
         sta _io_tmp
         stx _io_tmp+1
 io_puts_tmp:
+.ifdef PLATFORM_FAR_STRINGS
         FAR_BANK _io_tmp, BANK_CSE      ; a string in CSE's view
+.endif
 @loop:  ldy #0
+.ifdef PLATFORM_FAR_STRINGS
         FAR_LDA _io_tmp
+.else
+        lda (_io_tmp),y         ; CSE's view is the CPU's (c128: $7E)
+.endif
         beq @done
         jsr io_putc
         inc _io_tmp

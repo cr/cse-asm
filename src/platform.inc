@@ -38,6 +38,7 @@ PLATFORM_GEOMETRY       = 1     ; the screen's geometry is run-time state
 PLATFORM_KERNAL_CHARSET = 1     ; the character set and its lock through BSOUT
 PLATFORM_FAR            = 1     ; far pointers wider than two bytes
 PLATFORM_SRC_FAR        = 1     ; the source in another bank than CSE's data
+PLATFORM_FAR_STRINGS    = 1     ; CSE's strings read through a far pointer (io_puts)
 PLATFORM_APART          = 1     ; CSE and the source outside the program's RAM
 PLATFORM_BANKS          = 1     ; the user names banks (b.aaaa, SETBNK)
 PLATFORM_BANK_STATE     = 1     ; the program's machine captured as bank state
