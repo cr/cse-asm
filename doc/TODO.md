@@ -6655,8 +6655,15 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   bank 0's byte — patched through `CFG_RAM0` (the gate admits
   `workstart`–`$BFFF` and `brk_stub`, all bank 0 / common RAM).
 
-- [ ] **Severe — a program that switches display leaves CSE on the
-  old geometry.**  `io_geometry` runs only from `io_init` and
+- [x] **Severe — a program that switches display leaves CSE on the
+  old geometry** — **fixed 2026-12-03**: the c128 `kernal_screen_reset`
+  runs `io_geometry` (its `HOME HOME` first) and `set_speed` in place of
+  `io_home`, so every return reads the display the program left active;
+  CSE goes on below the program's output there.  Test:
+  test_c128_vdc_display.py `test_a_programs_display_switch_is_kept`,
+  both ways (failed: 80 → 40 ran wild at `$C4B2`, 40 → 80 kept width
+  40).  c128 21 083 → 21 086 B (+3, the cost line's); c64 and m65
+  byte-identical.  The original entry: `io_geometry` runs only from `io_init` and
   `screen_mode_set`; `hygiene_after_userland` re-runs neither it nor
   `set_speed`, while every cell access picks the display from `$D7`
   at run time (`cell_sta` / `cell_lda`: `bit MODE_80`).  80 → 40 (a

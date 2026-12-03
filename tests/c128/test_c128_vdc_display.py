@@ -20,6 +20,8 @@ finds the VDC active; ConfigTear on.  K1:
   screen cleared, the prompt on row 24); ESC 5 is a typed 5;
 - a break after a program moved the VDC's screen gets the KERNAL's
   layout back, the VDC's cursor off and the theme's background;
+- a program that switches the display (SWAPPER) and breaks leaves CSE
+  on the new one, both ways (S3, the C128 review);
 - `Q` leaves 1 MHz for BASIC;
 - the colours: CLOUDY (fc1) in both displays, the VDC's through CSE's
   VIC-to-VDC mapping (screen.md § Theme System, *On c128*) — its
@@ -172,6 +174,30 @@ def test_a_break_gets_the_vdcs_layout_back(at_prompt_80):
     assert regs[26] & 0x0F == VDC[bg]                              # CSE's mapping
     assert rows(emu)[24].endswith(":")
     assert any("brk" in t for t in rows(emu))
+
+
+SWAP_THEN_BRK = bytes([0x20, 0x5F, 0xFF,                # jsr SWAPPER: the other display
+                       0x00, 0x00])                     # brk
+
+
+@pytest.mark.parametrize("start, to80", [("at_prompt_80", False), ("at_prompt", True)],
+                         ids=["80-to-40", "40-to-80"])
+def test_a_programs_display_switch_is_kept(request, start, to80):
+    """S3: a program that switches the display and breaks leaves CSE on
+    the new one — its geometry and $D030 bit 0 read again at the return,
+    no row of the old display's written into bank 0."""
+    emu = request.getfixturevalue(start)
+    stubs = emu.sym("c_brk_stub")                       # common RAM's code that never
+    common = bytes(emu.memory.phys[stubs:stubs + 19])   #   patches itself
+    emu.memory.phys[0x3000:0x3000 + len(SWAP_THEN_BRK)] = SWAP_THEN_BRK
+    type_line(emu, "J $3000")
+    assert emu.is_80() == to80
+    assert emu.memory.phys[emu.sym("scr_width")] == (80 if to80 else 40)
+    assert mhz2(emu) == (1 if to80 else 0)
+    assert any("brk" in t for t in rows(emu))                     # below the program's
+    assert bytes(emu.memory.phys[stubs:stubs + 19]) == common      #   output (userland
+    type_line(emu, "? 7")                                          #   contract § 6), and
+    assert any(t.split()[:3] == [";", "$07", "7"] for t in rows(emu))   # goes on there
 
 
 # ── Q ─────────────────────────────────────────────────────────────
