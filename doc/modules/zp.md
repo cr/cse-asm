@@ -102,7 +102,7 @@ above keep their order there, and the far pointers among them widen:
 
   | Pointer | Homes |
   |---|---|
-  | `rp_ptr` | `USER`, `SCREEN`, `CSE` |
+  | `rp_ptr` | `USER`, `CSE` |
   | `rp_ptr2` | `USER`, `CSE` |
   | `asm_pc` | `USER` |
   | `asm_out` | `USER`, `CSE` |
@@ -119,9 +119,8 @@ above keep their order there, and the far pointers among them widen:
   Only a pointer with the home `USER` ever has a megabyte (byte 3)
   other than 0.
 - **Their banks.**  A screen pointer takes `FAR_BANK_SCREEN`
-  (`scr_bank`) — also `rp_ptr` where it walks a screen row
-  (`read_line`) — and `_io_scr` in `main_loop`'s DEL / INS —
-  a source pointer `BANK_SRC`, the screen save's `BANK_CSE`; `_io_tmp`
+  (`scr_bank`) — `_io_scr` in `_io_scr_setup`, which `read_line`
+  and `main_loop`'s INS call —, a source pointer `BANK_SRC`, the screen save's `BANK_CSE`; `_io_tmp`
   is `BANK_CSE` in `io_puts` (a string in CSE's view).  The gap
   buffer's
   ([gap_buffer.md § Buffer layout](gap_buffer.md#buffer-layout)):
@@ -140,8 +139,7 @@ above keep their order there, and the far pointers among them widen:
     (`FAR_USER`) in `brk_skip_user`, `step_next_pc` and breakpoints.s's
     `bp_to_flat`; a slot's own flat address, all four bytes, for the
     breakpoint table's targets (`patch_all`, `unpatch_all`:
-    [breakpoints.md § unpatch_all](breakpoints.md#unpatch_all)); the
-    screen in `read_line` (`FAR_BANK_SCREEN`).
+    [breakpoints.md § unpatch_all](breakpoints.md#unpatch_all)).
   - `rp_ptr2` — a user address (`FAR_USER`) in `step_next_pc`; the
     command's address (`FAR_CUR`, [repl.md § Banks](repl.md#banks-m65))
     in `at_rp` (for `zp_stage_prep_addr`, `cmd_dot`, `cmd_mem` and

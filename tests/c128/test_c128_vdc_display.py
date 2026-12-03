@@ -72,7 +72,7 @@ def test_the_cold_start_keeps_80_columns(at_prompt_80):
 # ── the cells ─────────────────────────────────────────────────────
 
 STA = ["_io_scr", "ed_scr", "ed_tmp"]
-LDA = ["_io_scr", "ed_tmp", "rp_ptr", "read_ptr"]
+LDA = ["_io_scr", "ed_tmp", "read_ptr"]          # rp_ptr's went with C7b's C5 (read_line: _io_scr)
 
 
 @pytest.mark.parametrize("ptr", STA)

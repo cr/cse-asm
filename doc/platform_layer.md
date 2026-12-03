@@ -1131,7 +1131,7 @@ routines in common RAM (8 + 14 B, one shared tail,
 [§ Far memory](#far-memory)), and jumps there with `$3F` (RAM 0) in A,
 which they put in `$FF00` around the access, `$7E` back; A, X and Y
 kept, N/Z from A (66 cycles a VIC store with its `jsr`, 13 fewer than before C7b).  The pointers: `_io_scr`, `ed_scr`,
-`ed_tmp` (writes), `_io_scr`, `ed_tmp`, `rp_ptr`, `save_ptr` (reads) —
+`ed_tmp` (writes), `_io_scr`, `ed_tmp`, `save_ptr` (reads) —
 a new site with another pointer adds its entry.  The cells hold one colour, as on the C64: the colour
 RAM is filled by the clear.  **80 columns** (C6): the same entries;
 their shared tails (`cell_sta`, `cell_lda`) take the VDC's body when

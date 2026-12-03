@@ -73,8 +73,9 @@ stripped, screen codes converted by `scr_to_pet` (lowercase letters
 among them, → $A0–$BF; the REPL's own token skipping,
 `skip_sp_ptr1` and its space tests, takes `io_is_blank`'s white space,
 so `m 3000⇧3010` reads as `m 3000 3010`), trailing spaces trimmed,
-NUL-terminated.
-**Clobbers:** A, X, Y, `rp_ptr`.
+NUL-terminated.  The row through `_io_scr` (`_io_scr_setup`, then
+`SCR_LDA`).
+**Clobbers:** A, X, Y, `_io_scr` (m65: `_io_col`, Z).
 
 ### show_prompt
 **In:** `cur_addr`.

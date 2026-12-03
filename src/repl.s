@@ -49,7 +49,8 @@
         .import io_clear_eol
         .import io_getc, io_sync
         .import cursor_show, cursor_hide
-        .import scr_lo, scr_hi
+        .import _io_scr_setup           ; read_line's row (cse_io.s)
+        .importzp _io_scr
 
 ; ── Imports: screen.s ──────────────────────────────────────
         .import newline, restore_colors, reset_screen, vic_reset
@@ -2312,18 +2313,13 @@ c_k:    .res 1                          ;   the position shown
 ;   into PETSCII (the lowercase set: lowercase letters $41-$5A,
 ;   SHIFTed letters $C1-$DA, graphics and SHIFT+SPACE $A0-$BF).
 ; - All WIDTH columns are read (m65: 40 or 80, the mode's).
-; Clobbers: A, X, Y, rp_ptr.
+; Clobbers: A, X, Y, _io_scr (m65: _io_col, Z).
 ; ═══════════════════════════════════════════════════════════
 .proc read_line
-        ldx IO_CY
-        lda scr_lo,x
-        sta rp_ptr
-        lda scr_hi,x
-        sta rp_ptr+1
-        FAR_BANK_SCREEN rp_ptr
+        jsr _io_scr_setup       ; _io_scr = the cursor's row
 
         ldy #0
-@loop:  SCR_LDA rp_ptr
+@loop:  SCR_LDA _io_scr
         and #$7F                ; strip reverse-video bit
         jsr scr_to_pet          ; screen code → PETSCII
         sta line_buf,y

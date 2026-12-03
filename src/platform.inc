@@ -990,7 +990,7 @@ FAR_SIZE        = 3                 ; a USER pointer: lo, hi, its $FF00 (FAR_PTR
   .endif
 .endmacro
 
-        FAR_HOMES rp_ptr,     USER, SCREEN, CSE
+        FAR_HOMES rp_ptr,     USER, CSE
         FAR_HOMES rp_ptr2,    USER, CSE
         FAR_HOMES asm_pc,     USER
         FAR_HOMES asm_out,    USER, CSE
