@@ -322,14 +322,16 @@ after the switch must be seen in both configurations:
     kc_<entry>: pha · lda #<entry · bne kc_go     ; the image, 5 B an entry
     kc_go:      jmp kcall                         ; 3 B, once
     kcall:      sta kc_jsr+1 · lda #$0A · sta $FF00 · pla
-    kc_jsr:     jsr $FF00 · php · pha · lda #$7E · sta $FF00 · pla · plp · rts
+    kc_jsr:     jsr $FF00 · pha · lda #$7E · sta $FF00 · pla · rts
 
-— 22 B of common RAM, which patches its own operand (every entry is
+— 20 B of common RAM, which patches its own operand (every entry is
 `$FFxx`, the high byte stays): code that always lives in RAM is
 outside the rule against self-modifying code ([build_system.md § ROM
 compatibility constraints](build_system.md#rom-compatibility-constraints)).
-A, X, Y and C pass through both ways; P comes back as the entry left
-it.  About 60 cycles above a plain `jsr`.  An interrupt during the call
+A, X, Y and C pass through both ways; N/Z follow A (the `pla`), and
+C, V and I come back as the entry left them — the m65's contract.
+Every caller tests C, or Z from A after `GETIN` and `READST`.  About
+53 cycles above a plain `jsr`.  An interrupt during the call
 enters the ROM's own entry under `$0A` and returns there.  `KJMP
 entry` = `KCALL entry` · `rts`.  The page-0 pointer stays at physical
 page 0 (the swap stayed, § Base page), so the call parks nothing.

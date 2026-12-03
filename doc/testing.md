@@ -1226,7 +1226,8 @@ ROM's page; an IRQ and an NMI (RESTORE alone) at every instruction of
 a `KCALL` and of a cell write change nothing the call returns and
 leave `$FF00` at `$7E` (a step sweep, as the m65's transition tests);
 a BRK under `$7E` reaches `cse_brk_handler` under `$7E` with the
-KERNAL's frame; `KCALL` passes A, X, Y and C both ways and restores
+KERNAL's frame; `KCALL` passes A, X, Y and C both ways, N/Z from A
+(a jump-table slot patched to leave them unlike A's), and restores
 `$FF00`; a cell write keeps A, X, Y (`test_c128_kernel.py`); the cold
 start reaches the prompt in 40 columns; a typed `? 1+1`, a scroll at
 the last row; `Q` leaves for BASIC 7's `READY.` with `$0A04` as the

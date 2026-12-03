@@ -3,8 +3,8 @@
 ;
 ; c128: one 5-byte thunk per entry, `pha` · `lda #<entry` · `bne kc_go`,
 ; into the trampoline kcall, which runs in common RAM (memory_design.md
-; § Common RAM (c128)): A X Y C pass through, P comes back as the entry
-; left it.
+; § Common RAM (c128)): A X Y C pass through, N/Z follow A, C V I come
+; back as the entry left them (the m65's contract).
 ; One thunk kc_<entry> per KERNAL jump-table entry the m65 build calls
 ; (platform_layer.md § KERNAL calls): KCALL entry is `jsr kc_<entry>`,
 ; KJMP entry `jmp kc_<entry>`.  Each thunk runs the entry with B = 0,
@@ -81,20 +81,18 @@ kc_go:  jmp kcall               ; the trampoline in common RAM
 
 ; kcall — the KCALL trampoline (platform_layer.md § KERNAL calls): A =
 ; the entry's low byte, the caller's A on the stack (the thunk's); $0A
-; around the entry, $7E back; A X Y C both ways, P as the entry leaves
-; it.  Patches its own operand: code that always lives in RAM
-; (build_system.md § ROM compatibility constraints).
+; around the entry, $7E back; A X Y C both ways, N/Z from A (the pla),
+; C V I as the entry leaves them.  Patches its own operand: code that
+; always lives in RAM (build_system.md § ROM compatibility constraints).
 .segment "COMMON"
 kcall:  sta kc_jsr + 1          ; the entry's low byte ($FFxx)
         lda #CFG_KERNAL
         sta MMU_CR
         pla                     ; the caller's A
 kc_jsr: jsr $FF00
-        php
         pha
         lda #CFG_CSE
         sta MMU_CR
         pla
-        plp
         rts
 .endif

@@ -7,8 +7,8 @@ Contract source: [doc/testing.md § The c128 PRG on C128Emu](../../doc/testing.m
 
 Needs the C128 ROMs.  From the installed PRG at the REPL's key wait
 (`at_prompt`), ConfigTear on throughout.  K1: `KCALL` passes A, X, Y
-and C both ways and comes back under `$7E` (platform_layer.md § KERNAL
-calls); a cell routine keeps A, X and Y (§ Display).  K3: an IRQ and
+and C both ways, N/Z from A, and comes back under `$7E`
+(platform_layer.md § KERNAL calls); a cell routine keeps A, X and Y (§ Display).  K3: an IRQ and
 an NMI (RESTORE alone) at every instruction of a `KCALL` and of a cell
 write change nothing the call returns, and `$FF00` is `$7E` after it
 (§ Vectors, § Interrupt frame); a BRK under `$7E` reaches
@@ -44,6 +44,20 @@ def test_kcall_passes_the_registers_both_ways(at_prompt):
     emu.jsr(emu.sym("kc_CHROUT"), a=0x41)
     assert (emu.cpu.a, emu.carry, emu.memory.cr) == (0x41, False, CFG_CSE)
     assert emu.screen_row(5)[7] == 0x01              # 'a' where PLOT put the cursor
+
+
+def test_kcall_flags_follow_a(at_prompt):
+    """N/Z come back from A, C as the entry left it (platform_layer.md
+    § KERNAL calls, the m65's contract): READST's jump-table slot
+    patched to end on a load of Y that leaves N/Z unlike A's."""
+    rom = 0x20000 - 0xC000 + 0xFFB7                  # c128emu.memory: the KERNAL ROM
+    for body, a, z, n, c in ((b"\xA9\x00\xA0\x01\x38\x60", 0x00, True, False, True),
+                             (b"\xA9\x80\xA0\x00\x18\x60", 0x80, False, True, False)):
+        emu = copy.deepcopy(at_prompt)                # lda #a · ldy #1-a · sec/clc · rts
+        emu.memory.phys[rom:rom + len(body)] = body
+        emu.jsr(emu.sym("kc_READST"))
+        assert (emu.cpu.a, emu.zero, emu.negative, emu.carry, emu.memory.cr) == (
+            a, z, n, c, CFG_CSE), hex(a)
 
 
 def test_a_cell_write_keeps_a_x_y(at_prompt):
