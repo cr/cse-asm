@@ -537,10 +537,11 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         rti
   .endif
   .ifdef PLATFORM_C128              ; the program's page-0 pointer (high,
-        lda um_p0 + 1               ;   then low: c128_mem.json), then
-        sta MMU_P0H                 ;   common RAM's c_resume (main.s): its
-        lda um_p0                   ;   RAM configuration and $FF00, X and
-        sta MMU_P0L                 ;   A pulled, in_userland $40 -> $80, rti
+        ldx #1                      ;   then low: c128_mem.json), then
+:       lda um_p0,x                 ;   common RAM's c_resume (debugger.s):
+        sta MMU_P0L,x               ;   its RAM configuration and $FF00, X
+        dex                         ;   and A pulled, in_userland $40 -> $80,
+        bpl :-                      ;   rti
         lda reg_a
         pha
         lda reg_x

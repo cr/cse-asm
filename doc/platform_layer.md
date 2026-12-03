@@ -838,9 +838,9 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
   `clc`, `c_nmi_stub` `sec`, then one shared tail: `ldx $D506` (the
   program's RAM configuration) · `lda #$04` · `sta $D506` (CSE's:
   common RAM's bottom 1 K, `READY.`'s) · `lda #$7E` · `sta $FF00` ·
-  `jmp c_entry`, which branches on C to the BRK or the NMI handler —
-  19 B for both; X is the program's in the frame.  The
-  handler keeps X (`irq_rcr`); its userland path, before its first
+  `jmp c_entry`, which keeps X (`irq_rcr`) and branches on C to the
+  BRK or the NMI handler — 19 B for both; X is the program's in the
+  frame.  The handler's userland path, before its first
   zero-page access, takes `um_rcr` from it and `um_p0` from the
   pointer and sets the pointer to physical page 0 (high byte, then
   low: `c128_mem.json`); then the c64's `take_break` with

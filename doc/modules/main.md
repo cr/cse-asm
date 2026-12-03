@@ -200,13 +200,17 @@ through `IBRK`, `$0316`) under `$7E`: SP+1..SP+7 = CFG, Y, X, A, P,
 PCL, PCH — the KERNAL's frame, `FRAME_DEPTH` 4
 ([platform_layer.md § Interrupt frame](../platform_layer.md#interrupt-frame));
 X = the interrupted RAM configuration (the stub's read of `$D506`),
-`$D506` = CSE's `$04`.  The handler keeps X in `irq_rcr` first.
+`$D506` = CSE's `$04`; `c_entry` has kept X in `irq_rcr` and branched
+on C (clear: the BRK's).
 **Out:** a kernel fault → `cse_recover`, as on c64.  The userland path
 (C3a), before any zero-page access: `um_rcr` := `irq_rcr`, `um_p0` :=
-the page-0 pointer, the pointer := physical page 0; a program in a
-RAM-1 configuration (`reg_cfg` bit 6) with common RAM's bottom off
-(`um_rcr` bit 2 clear) cannot be resumed — the session ends with
-`;!map`, as the m65's unmappable break does; else the c64's sequence
+the page-0 pointer, the pointer := physical page 0 (one loop, the
+bank's byte before the page's); a program in a RAM-1 configuration
+(`reg_cfg` bit 6) with common RAM's bottom off (`um_rcr` bit 2 clear)
+cannot be resumed — the session ends with `;!map`, as the m65's
+unmappable break does (CSE's zero page, `$D030` and keys back through
+`save_userland_state`, whose stray frame reads `dbg_init` and
+`end_debug_body` overwrite); else the c64's sequence
 ([§ BRK dispatch](#brk-dispatch)), `save_userland_state` with its
 c128 tail ([debugger.md § save_userland_state](debugger.md#save_userland_state)).
 

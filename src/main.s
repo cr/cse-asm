@@ -95,9 +95,9 @@
 .endif
         .import scr_lo, scr_hi
 .ifdef PLATFORM_C128
-        .import um_rcr, um_p0, c128_swap, fkey_swap     ; debugger.s
+        .import um_rcr, um_p0, fkey_swap                ; debugger.s
         .import set_speed                               ; screen.s
-        .import zp_exchange, log_warn, str_map_warn
+        .import log_warn, str_map_warn
 .segment "BSS"
 irq_rcr:        .res 1          ; the stub's read of $D506 (take_break, the
 .segment "CODE"                 ;   NMI's returns)
@@ -1160,15 +1160,13 @@ bank_out_stub:
 ; ═════════════════════════════════════════════════════════════
 .ifdef PLATFORM_C128
 c_entry:
-        bcc cse_brk_handler
+        stx irq_rcr             ; the stub's read of $D506, for both
+        bcc cse_brk_handler     ; C: the stub's, 0 a BRK, 1 an NMI
         jmp cse_nmi_handler
 .endif
 cse_brk_handler:
         cld                     ; user code may have left D set; every
                                 ; adc/sbc below and in the kernel is binary
-.ifdef PLATFORM_C128
-        stx irq_rcr             ; the stub's read of $D506
-.endif
         bit in_userland
         bmi @userland_brk
         ; Kernel fault — BRK in kernel code (or in a transition, $40,
@@ -1391,13 +1389,13 @@ handler_finalize:
 take_break:
         lda irq_rcr
         sta um_rcr
-        lda MMU_P0H
-        sta um_p0 + 1
-        lda MMU_P0L
-        sta um_p0
+        ldx #1                  ; the pointer's bank (P0H), then its page
+@p0:    lda MMU_P0L,x           ;   (P0L): each into um_p0, then 0 — high
+        sta um_p0,x             ;   before low, the low byte commits
         lda #0
-        sta MMU_P0H             ; high, then low: the low byte commits
-        sta MMU_P0L
+        sta MMU_P0L,x
+        dex
+        bpl @p0
         tsx
         lda $0100 + 3,x         ; the frame's $FF00, above the return address
         and #$40                ; RAM 1
@@ -1407,10 +1405,13 @@ take_break:
         beq @no_map
 @go:    jmp save_userland_state
 @no_map:
-        jsr zp_exchange         ; CSE's zero page back
+        jsr save_userland_state ; CSE's zero page, $D030 and keys back; its
+                                ;   frame reads (one jsr deeper: stray bytes
+                                ;   into reg_*, reg_cfg, brk_pc, reg_sp,
+                                ;   dbg_bp_hit) die below — dbg_init seeds
+                                ;   them all, end_debug_body again
         ldx #STACK_TOP
         txs
-        jsr c128_swap           ; CSE's $D030 and keys in place
         jsr dbg_init            ; the bank state the premise's, not the
                                 ;   aborted capture's
         jsr end_debug_body      ; the session is over
@@ -1439,9 +1440,6 @@ take_break:
 ; ═════════════════════════════════════════════════════════════
 cse_nmi_handler:
         cld                     ; as cse_brk_handler: kernel runs binary
-.ifdef PLATFORM_C128
-        stx irq_rcr             ; the stub's read of $D506
-.endif
 .ifdef PLATFORM_C64
         ; Normalize stack to match $FF48-BRK shape (Y/X/A/P/PClo/PChi)
         ; so save_userland_state can be shared.  The CPU didn't push

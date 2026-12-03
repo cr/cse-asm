@@ -139,7 +139,10 @@ zeros in their place) — bank 0's RAM read and written directly with
 common RAM's bottom widened to 8 K around the copy (`$D506` `$06`,
 then CSE's `$04`; `c128_mem.json`).  Not through the screen cells'
 entries: since C6 they follow the display and reach the VDC in 80
-columns (C7b).
+columns (C7b).  `take_break`'s `;!map` path calls it one return
+address deeper, for the zero page, `$D030` and the keys alone: its
+frame reads are stray bytes, which `dbg_init` and `end_debug_body`
+overwrite, every one (main.md § cse_brk_handler).
 
 ### run_user
 On c64 `run_user`, `restore_userland_state` (`_rtu_body`),
