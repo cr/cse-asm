@@ -35,6 +35,9 @@
 .ifdef PLATFORM_KERNAL_TEXT
         .import io_esc
 .endif
+.ifdef PLATFORM_GEOMETRY
+        .import io_home                 ; kernal_screen_reset's HOME HOME
+.endif
         .import scr_lo, scr_hi
         .import _io_scr_setup
         .importzp _io_scr
@@ -891,10 +894,7 @@ screen_mode_set:
         lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
         KCALL CHROUT
   .endif
-        lda #$13                ; HOME
-        KCALL CHROUT
-        lda #$13                ; HOME
-        KCALL CHROUT
+        jsr io_home             ; HOME HOME
   .ifdef PLATFORM_KEY_CELLS
         lda #0                  ; and the typed keys dropped
         IO_KBD_FLUSH

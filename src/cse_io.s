@@ -28,7 +28,7 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export _io_row_x       ; the same for row X (hilite.s, help.s, screen.s)
 .endif
 .ifdef PLATFORM_GEOMETRY
-        .export io_geometry
+        .export io_geometry, io_home
 .endif
 .ifndef PLATFORM_KEY_CELLS
         .export io_kbd_flush, io_cse_keys
@@ -307,10 +307,7 @@ io_init:
 ; the book's width / height); the bank from the VIC-IV.  Fills the
 ; geometry cells and the row tables.  Clobbers A, X, Y, _io_tmp.
 io_geometry:
-        lda #$13                ; HOME
-        KCALL CHROUT
-        lda #$13                ; HOME again: the window is the screen
-        KCALL CHROUT
+        jsr io_home
         KCALL SCRORG
         stx scr_last_col
         inx
@@ -371,6 +368,15 @@ io_geometry:
         sta scr_bank
 .endif
         rts
+
+; ── io_home — HOME HOME through BSOUT: the cursor home, and out of a
+; program's window (the second HOME ends it); io_geometry's and
+; kernal_screen_reset's.  Clobbers what CHROUT clobbers.
+io_home:
+        lda #$13                ; HOME
+        KCALL CHROUT
+        lda #$13                ; HOME again: the window is the screen
+        KJMP CHROUT
 .endif
 
 ; ── _io_scr_setup — set _io_scr to screen line address for IO_CY ───

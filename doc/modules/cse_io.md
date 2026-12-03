@@ -77,6 +77,12 @@ base-page cells (zp.s), the rest BSS here.  **Clobbers:** A, X, Y, Z, `_io_tmp`.
 `io_init` and `screen_mode_set`.  On c64 there is no routine: the geometry is
 constants and the tables are RODATA.
 
+### io_home (m65, c128)
+**In:** none.  **Out:** `HOME HOME` sent through `BSOUT`: the KERNAL's
+cursor home, out of a program's window (the second `HOME` ends it).
+**Clobbers:** what `CHROUT` clobbers.  `io_geometry`'s head and screen.s's
+`kernal_screen_reset`'s (`PLATFORM_GEOMETRY`).
+
 ### Colour on m65
 
 Every cell CSE's terminal writes gets a colour too, so text never shows
