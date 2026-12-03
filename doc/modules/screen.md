@@ -73,7 +73,8 @@ back to the build default (m65: the boot stub's, when it ran).
 `hl_user`)
 **Out:** VIC border ($D020) and background ($D021) set; the KERNAL
 text colour `$0286` (the colour CHROUT writes) = `theme_fg`; all 1024
-bytes of colour RAM from $D800 filled with `theme_fg`.  m65: border
+bytes of colour RAM from $D800 filled with `theme_fg`; X = 0 (the
+fill's end: `reset_screen` starts its clear there).  m65: border
 and background the same; the text colour as the colour code for
 `theme_fg` through `BSOUT`; `io_colour` = `theme_fg`
 ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)); the

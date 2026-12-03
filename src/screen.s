@@ -706,8 +706,8 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
         KCALL CHROUT            ;   colour (restore_colors' code)
 .else
         lda #$20                ; fill screen with spaces
-        ldx #0
   .ifndef PLATFORM_DMA
+                                ; (X = 0: restore_colors' fill ends there)
 @clr:   sta SCREEN,x
         sta SCREEN+$100,x
         sta SCREEN+$200,x
@@ -715,6 +715,7 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
         inx
         bne @clr
   .else
+        ldx #0
         jsr fill_rows_from      ; the whole screen, one DMA fill
   .endif
 .endif
