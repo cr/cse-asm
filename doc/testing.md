@@ -1257,7 +1257,8 @@ image; the prompt and the rows in the bank space (`1.2000:`) re-execute
 there; `a` writes its code into bank 0; `b`, `j`, `t` and `o` run a
 program from bank 0 and step it there, `c` past a BRK at any address;
 `i` shows the two banks; the write guard refuses common RAM's routines
-and bank 1 from the source up, a breakpoint outside `workstart`–`$BFFF`
+and bank 1 from the source up (`.` at its instruction's every byte: `.
+lda $4433` at `$FF03` is `;?range`, a malformed one `;?syntax` first), a breakpoint outside `workstart`–`$BFFF`
 and a bank address to `j`, `b`, `t`, `o`; a bank address is a literal
 (`1.2000+4` is `;?expr`) and a row's advance carries between the banks
 (`1.fff8` then `m`: the prompt `0.0000:`, `-` `1.fff0:`).  The
