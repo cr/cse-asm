@@ -520,20 +520,6 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; and the second MAP's operands (offsets, masks) pushed for stub_user;
 ; E (cle) when reg_p's bit 5 is clear; the megabyte operands in A X Y
 ; Z; into the stub.
-; ZP_LOOP label — the end of a loop that counts X down over the save
-; range ($00 .. ZP_SAVE_LEN - 1, or part of it): dex, then on while X
-; has not wrapped — bpl below $80 (c64), cpx #$FF / bne for c128's
-; $8F (X starts negative).
-.macro ZP_LOOP label
-        dex
-  .if ::ZP_SAVE_LEN > $80
-        cpx #$FF
-        bne label
-  .else
-        bpl label
-  .endif
-.endmacro
-
 .macro PLAT_TO_USER
   .ifdef PLATFORM_C64
         ldx reg_x

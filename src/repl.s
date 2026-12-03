@@ -228,7 +228,7 @@ FILENAME_MAX  = 16
 ; ═══════════════════════════════════════════════════════════
 
 ; ── BSS ────────────────────────────────────────────────────
-; Initialized by main.s (reset_globals) or by first use.  BSS is
+; Initialized by main.s (hw_reinit_body) or by first use.  BSS is
 ; zeroed at boot.
 .segment "BSS"
 
