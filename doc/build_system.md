@@ -944,8 +944,8 @@ first values were its first link's (C2: 78 blocks, the floor
 `1.8900`); C3a 79 blocks, the floor `1.8800`; C3b 81 blocks, the
 floor `1.8700`; C3c to C6 83 → 85 blocks, the floor `1.8400`; since the
 C7b Code Review 83 blocks, the floor `1.8500` (the C64 builds 78 and
-77, m65 115 at the same close); since Code review 4 (2026-12-03) the
-floor `1.8600`.  The
+77, m65 115 at the same close); since Code review 4 (2026-12-03) 81
+blocks, the floor `1.8600` (the C64 builds 77 and 76, m65 113).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
@@ -966,15 +966,15 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor: `$8F00` on the 6510 (since Code review 4, 2026-12-03),
-  `$8E00` on the 6502 (since v1.2's M1, the symbol table's arrays).  It is a ratchet too: a
+  above a floor, `$8F00` on both C64 builds (since Code review 4,
+  2026-12-03).  It is a ratchet too: a
   won page raises the floor at the round's close, as *Shrink*;
   lowering it is a decision of its own, in a commit of its own, as a
   budget raise is — and never below `RUNTIME_FLOOR_MIN`, `$8000`: the
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (15 on the 6510, 14 on the 6502); a feature that lowers the
+  reserve (15, with the floor at `$8F00`); a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %

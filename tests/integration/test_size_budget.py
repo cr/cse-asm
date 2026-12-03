@@ -26,9 +26,9 @@ BLOCK = 256
 
 # build → (release PRG, budget in whole 256-byte blocks)
 BUDGET = {
-    "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 77),   # ≤ 19 968 B
-    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      78),   # ≤ 20 224 B (2026-12-01: v1.2's M0, the dup-sym block back)
-    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  115),   # ≤ 29 696 B (2026-11-29: Code review 2)
+    "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 76),   # ≤ 19 456 B (2026-12-03: Code review 4)
+    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      77),   # ≤ 19 712 B (2026-12-03: Code review 4)
+    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  113),   # ≤ 28 928 B (2026-12-03: Code review 4)
 }
 
 
@@ -57,7 +57,7 @@ def test_release_prg_within_budget(release_built, build):
 # workspace is $0800 up to it.  A ratchet: a won page raises the floor
 # at a round's close; lowering it is a commit of its own.
 RUNTIME_FLOOR = {
-    "c64-6502": (ROOT / "build/release/6502/cse.map", 0x8E00),
+    "c64-6502": (ROOT / "build/release/6502/cse.map", 0x8F00),
     "c64-6510": (ROOT / "build/release/6510/cse.map", 0x8F00),
 }
 

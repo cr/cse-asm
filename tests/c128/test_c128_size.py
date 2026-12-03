@@ -14,7 +14,7 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 83                     # blocks (C7b: the backport round)
+BUDGET = 81                     # blocks (Code review 4)
 FLOOR = 0x8600                  # the floor this budget leaves (Code review 4)
 LINE = 0x8000
 
