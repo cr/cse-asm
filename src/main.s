@@ -669,9 +669,8 @@ main_loop:
         bne @no_help            ;   it — the key still held must not
         jsr help_popup          ;   toggle the editor
         bcc @done
-        lda #1
-        sta stop_cooldown
-        rts
+        inc stop_cooldown       ; (0, or 1 from a STOP held: nonzero
+        rts                     ;   is all it is read for)
 @no_help:                       ; A = main_key
   .endif
 .endif
@@ -715,8 +714,7 @@ main_loop:
         cmp #ST_EDIT
         bne :+
         jsr leave_editor        ; from the editor: to the REPL first
-:       jsr show_prompt         ; a fresh prompt on the cursor's row
-        jmp io_clear_eol
+:       jmp @clr_row            ; a fresh prompt on the cursor's row
 @no_fkey:                       ; A = main_key
         ldx state
         cpx #ST_EDIT
@@ -853,7 +851,8 @@ main_loop:
 .endif
         cmp #CH_CLR             ; CLR: the row becomes an empty prompt (the
         bne @default            ;   C64's $1B, CTRL+[, is typed as any
-        jsr show_prompt         ;   control code; the redraw is the NMI's)
+@clr_row:                       ;   control code; the redraw is the NMI's)
+        jsr show_prompt
         jmp io_clear_eol
 @default:
         lda IO_CX
@@ -1277,10 +1276,10 @@ take_break:
         lda #VIC4_KEY1
         sta VIC_KEY
         lda #<(str_map_warn - str_stk_0)   ; ";!map": the row as its offset
-        bne :+                  ;   from str_stk_0 (never 0: always)
+        .byte $2C               ;   from str_stk_0 (bit abs: skips the lda)
 take_break_off:                 ; from the handlers: SPH not 1 (E as the
         lda #0                  ;   program left it) ";!stk 0"
-:       M45_SEE                 ; (the ;!map path's SEE again: idempotent)
+        M45_SEE                 ; (the ;!map path's SEE again: idempotent)
         ldy #1                  ; the stack back in page 1, at the top
         M45_TYS
         ldx #STACK_TOP
