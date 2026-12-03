@@ -252,7 +252,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
 | `_arg_count` | 1 | Numeric argument count from the last `l`/`s` parse (0–2) |
 | `line_buf` | 42 (m65 82) | Screen line capture buffer: the widest row, its NUL and a spare |
-| `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end) |
+| `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end); c128: zp.s's last page-0 cell, `$8F` ([zp.md § The c128 page 0](zp.md#the-c128-page-0)) |
 | `rp_dis_bp` | 1 | `cmd_step`: disabled breakpoint slot × `SLOT_SIZE` (4, m65 6; $FF = none) |
 | `rp_hexbuf` | 3 (m65 5; `INSN_MAX`) | `cmd_dot` hex byte parse: up to `INSN_MAX` pairs, the longest instruction.  Its first two bytes are also `rp_next_hi`, `cmd_write`'s PRG size (the high half of the scratch pair whose low half, `rp_next_lo`, is in zp.s): the two are never live at once |
 | `cold_preview_done` | 1 | Cold-preview marker |
@@ -265,7 +265,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 **Depends on:** asm_src (`asm_assemble`, `seg_print_save`,
 `cpu_names`, `cpu_lookup`, `asm_set_cpu`; m65 `asm_def_bank`), asm_line (`asm_line`,
 `reg_a`/`reg_x`/`reg_y`/`reg_sp`/`reg_p`; m65 `reg_z`, `reg_b`,
-`asm_rel16`), asm_err (`asm_err_code`, `asm_pass`), dasm
+`asm_rel16`), asm_err (`asm_err_code`), dasm
 (`dasm_insn_pre`, `_dasm_in`, `dasm_buf`), expr (`expr_eval`,
 `expr_error_str`; m65 `expr_eval32`, `expr_bank`, `last_err`), symtab
 (`sym_lookup`), hilite (m65 `hl_row`, `hl_comment`, `hl_string`), breakpoints (`dbg_bp_set`, `dbg_bp_del`,
@@ -276,8 +276,8 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 `peek_far`), main
 (`cse_refresh`, `cse_end_debug`, `end_debug_body`), editor (`ed_save_source`, `ed_load_source`,
 `ed_new`, `ed_save_lines`, `ed_save_bytes`), gap_buffer
-(`ed_ensure_init`, `ed_total_lines`, `ed_read_rewind`,
-`ed_read_byte`, `clip_base`), disk
+(`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`; m65
+`ed_total_lines`, `clip_base`), disk
 (`list_directory`, `disk_load_prg`, `disk_save_prg`,
 `floppy_read_status`, `fl_buf`), mem (c64
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
@@ -287,6 +287,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 also the SYSFLAGS helper `PLAT_HYGIENE` imports), screen, strings,
 zp (`state`, `dbg_reason`, `warm_cont`, `ed_dirty`, `asm_cpu`, `cur_device`,
 `cur_project_name`, `fk_chain`, `run_user_pending`, `stop_cooldown`, `_info_mode`, `expr_ptr`, `expr_val`,
+`asm_pass`; c64 and c128 `ed_total_lines`, `clip_base`; c128 `rp_opc`;
 `sym_name`, `sym_val`, `_dasm_ptr`, `asm_pc`, `asm_out`, `disk_ptr`,
 `_io_tmp`, the `rp_*` scratch; m65 `_dasm_mode`, `expr_wide`,
 `lens_ptr`, `um_map`, `um_d030`, `userland_zp_buf`); `.include`s

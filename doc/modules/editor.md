@@ -144,18 +144,25 @@ layout](gap_buffer.md#buffer-layout)).
 | Name | Size | Role |
 |------|------|------|
 | `ed_cur_line` | 2 | cursor line (0-based) |
-| `ed_top_line` | 2 | line number at screen row 0 (`ed_cur_line`, `ed_mark1`, `ed_top_line` — on m65 with `ed_cur_col` between: one run, `ed_init`'s loop zeroes it; on c64 `ed_init` zeroes the ZP `ed_cur_col` beside the loop) |
+| `ed_top_line` | 2 | line number at screen row 0 (`ed_cur_line`, `ed_mark1`, `ed_top_line` — on m65 with `ed_cur_col` between: one run, `ed_init`'s loop zeroes it; on c64 `ed_init` zeroes the ZP `ed_cur_col` beside the loop; on c128 the run is zp.s's page tail, `$89–$8E`, in the same order: `ed_init`'s loop and the `,x` reads of `ed_cur_line` / `ed_mark1` keep their offsets) |
 | `_load_overflow` | 1 | sticky flag: set if `gb_insert` failed during `ed_load_source` |
 | `repl_cur_x` | 1 | saved REPL cursor column |
 | `repl_cur_y` | 1 | saved REPL cursor row |
-| `ed_mark1` | 2 | the mark's line + 1; 0 = no mark (so the BSS-zero cold state has none); right after `ed_cur_line` |
+| `ed_mark1` | 2 | the mark's line + 1; 0 = no mark (so the cold state, BSS and c128's zero page zeroed, has none); right after `ed_cur_line` |
 | `rl_row` | 1 | `ed_render_line`'s row (`_sel_row`) |
 | `sel_lo`, `sel_hi` | 2 + 2 | the selected lines (`_select`) |
 | `sel_l0`, `sel_m0` | 2 + 2 | `ed_cur_line` and `ed_mark1` when the key began (`_sel_redraw`), in their order; a refused or ignored key's exit restores `ed_mark1` from `sel_m0`, and `_view_fix` writes `$FF` to `sel_m0+1` to force the redraw — so a refusal never reaches `_view_fix` (a refused copy returns without it: the cursor only went there and back) |
-| `cb_line` | 2 | `_to_line`'s target; paste: the line count before |
 | `cb_sl`, `cb_col` | 2 + 1 | the cursor's place (`_here` / `_goto`) |
-| `cb_s` | 2 | a start in the text (`_sel_bytes`, the swaps) |
 | `cb_eof` | 1 | the selection ends the text (no CR after it) |
+
+The clipboard's three hot cells are zp.s's (the C64's held holes
+`$3F`, `$39`, `$7A`; the m65's base page; [zp.md](zp.md)), one byte
+shorter at each of their ~100 access sites:
+
+| Name | Size | Role |
+|------|------|------|
+| `cb_line` | 2 | `_to_line`'s target; paste: the line count before |
+| `cb_s` | 2 | a start in the text (`_sel_bytes`, the swaps) |
 | `cb_t` | 2 | `_sel_row`: the row's line; `_select`: the mark's; the swaps: the lower line's start |
 
 Six proc-local scratch bytes (`div10`, `ed_render_status`,
@@ -164,7 +171,9 @@ too, declared inside their `.proc`; CODE is never written
 ([memory_design.md § Design Principles](../memory_design.md#design-principles)).
 The cursor moves keep their aimed-for column on the stack.
 
-**BSS (34 bytes; 56 on m65):** the table's 28 and the six; m65 adds
+**BSS (28 bytes; 50 on m65, 42 on c128):** the first table's 22 and the six; the c128
+less the line run (6: zp.s's) and with `ED_PROMPT` and `UNDO_REC`
+(20, below); m65 adds
 `ed_cur_col` (1, zp.s's `$57` on c64), `ED_PROMPT` (16), `UNDO_REC` (4) and `rl_end` (1, the column
 `ed_render_line`'s text ends at: `hl_row`'s lex limit), which the c64 keeps under the
 KERNAL (§ Find and go-to, § Clipboard and line moves).
@@ -237,15 +246,17 @@ page-aligned, so the `BUF_END` compares read the high byte only
 **Depends on:** gap_buffer (gb_init, ed_ensure_init, ed_read_rewind,
 ed_read_byte, gb_insert,
 gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
-gb_clip_copy, gb_delete, gb_clip_put, gb_rev, clip_base, cb_len,
-check_buf_end, ed_total_lines, update_workend), cse_io (io_sync,
+gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len,
+check_buf_end, update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
 io_blip, io_is_tab, pet_to_scr, scr_lo, scr_hi), mem (c64:
 cold_enter, cold_leave), disk (disk_save_seq, disk_load_seq,
 disk_seq_bytes, disk_seq_lines), screen (m65: screen_save,
 screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:
 hl_row),
 zp (cur_project_name, state, ed_dirty, ed_prompt,
-ed_quote, ed_undo, disk_ptr and the editor ZP above).
+ed_quote, ed_undo, disk_ptr, cb_s, cb_line, cb_t; c64 and c128
+clip_base, ed_total_lines; c128 ed_cur_line, ed_mark1, ed_top_line;
+and the editor ZP above).
 
 ## Design
 

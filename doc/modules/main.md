@@ -530,7 +530,7 @@ by earlier steps, with no hidden cross-subsystem reach-ins.
 | 3 | absent: no BASIC ROM to unmap — the CSE map is in place since `stub_cold` |
 | 4 | `setup_interrupts`' m65 body (Interface above) |
 | 5 | `dbg_init` without the CPU-port seeds: there is no ZP exchange ([mem.md § ZP swap on m65](mem.md#zp-swap-on-m65)) |
-| 10 | `$FF` over the free part of CSE's base page, from `<__ZP_LAST__` (the first byte past `ZEROPAGE`) up to the stub (`ZP_FILL_END` = `<STUB_BASE`), compared before each store (a full page writes nothing); base page 0, the user's, is not touched |
+| 10 | absent as on c64: CSE's base page is full up to the stub (`__ZP_LAST__` = `ZP_FILL_END` = `<STUB_BASE`, asserted at link time); base page 0, the user's, is not touched |
 | 11 | `$00` over the program region (`PROG_LO`–`PROG_HI`) by one DMA fill job (this wipes the PRG image and the loader, as on the C64) |
 | 12 | `hw_reinit_body`'s m65 body (§ hw_reinit_body): `cur_addr` = `workstart` (`$2000`: `$0800` is the screen), `io_init` reads the geometry (`io_geometry`), `set_charset` (screen.s's, `vic_reset`'s tail) sends `$0E` through `BSOUT`; `reset_screen` is screen.s's m65 body ([screen.md](screen.md)) |
 | 13 | the splash from row height − 13 (an empty row above the prompt, as on c64), `cmd_info`'s m65 free rows ([repl.md § Splash screen](repl.md#splash-screen)), the prompt on the last row |

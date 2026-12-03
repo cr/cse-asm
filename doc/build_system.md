@@ -596,8 +596,9 @@ heap ([memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-
 the cold-init ZP snapshot has no m65 counterpart, and the editor's
 prompt and undo record are `BSS`.  CSE's zero page is
 its own base page with a layout of its own: the C64's cells in their
-own order without the C64's held holes or the project name, each far
-pointer 4 bytes, and the m65-only cells
+own order without the C64's held holes (their cells are BSS or the
+page's tail) or the project name, each far pointer 4 bytes, and the
+m65-only cells
 ([zp.md § The m65 base page](modules/zp.md#the-m65-base-page)).
 
 **Outputs.**  `make release PLATFORM=m65` and `make debug

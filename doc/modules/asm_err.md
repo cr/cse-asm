@@ -57,8 +57,9 @@ off the 45GS02) and by `_asm_m65_mode` (a far operand `[e]` / `[e],z`
 off the 45GS02).  The distinct code lets the dispatcher emit `;?cpu`
 instead of the strictly-correct-but-misleading `;?syntax`.
 
-### asm_err_code, asm_pass
-Exported BSS bytes, see [§ Memory](#memory).
+### asm_err_code
+An exported BSS byte, see [§ Memory](#memory).  The pass flag
+`asm_pass` beside it is zp.s's ([§ asm_pass](#asm_pass)).
 
 ## Error categories
 
@@ -93,12 +94,11 @@ loaders chain into the shared store + unwind tail
 used by the error exits to unwind nested `jsr` frames in one step
 (m65: zp.s's BSS, absolute).
 
-**BSS (2 bytes):**
+**BSS (1 byte):**
 
 | Name | Size | Purpose |
 |---|---|---|
 | `asm_err_code` | 1 | Error category (0/1/2 per the table above), set by every error exit; read by callers (asm_src.s, repl.s) for tag dispatch |
-| `asm_pass` | 1 | 0 = pass 0 (sizing), 1 = pass 1 (emit).  Written by `asm_src.s` at the start of each pass (and forced to 1 by `_vocal_fwd_err` around its `emit_error`) and set to 1 by `repl.s`'s `dot_assemble` (the `.` command: one pass); read by `addr_mode.s` (`_au_read_val` and `_au_fwd_narrow` forward references, the shadow warning) and `asm_src.s` (`emit_error`, `_emit_byte`, the directives' pass-1 checks, the segment log) |
 
 **Depends on:** mem (`kernal_bank_in`), zp (`_asm_saved_sp`)
 
@@ -143,14 +143,21 @@ asm_syntax_error:
         ; … shared unwind tail …
 ```
 
-### asm_pass ownership
+### asm_pass
 
-`asm_pass` belongs in `asm_err.s` because it is consulted *inside* the
-error-prone operand parser (`addr_mode.s::_au_read_val` substitutes
-`asm_pc+2` for undefined symbols during pass 0 to allow forward
-references without a hard error).  Hosting it here keeps the
-assembler's error state in one low-layer file, so addr_mode does not
-import from asm_src (its caller's caller).
+`asm_pass` (0 = pass 0, sizing; 1 = pass 1, emit) is consulted
+*inside* the error-prone operand parser (`addr_mode.s::_au_read_val`
+substitutes `asm_pc+2` for undefined symbols during pass 0 to allow
+forward references without a hard error), so it lives below addr_mode
+rather than in asm_src (its caller's caller): in zp.s, the zero page
+(18 access sites; the C64's held hole `$43`, the m65's base page —
+[zp.md § Interface](zp.md#interface)).
+Written by `asm_src.s` at the start of each pass (and forced to 1 by
+`_vocal_fwd_err` around its `emit_error`) and set to 1 by `repl.s`'s
+`dot_assemble` (the `.` command: one pass); read by `addr_mode.s`
+(`_au_read_val` and `_au_fwd_narrow` forward references, the shadow
+warning) and `asm_src.s` (`emit_error`, `_emit_byte`, the directives'
+pass-1 checks, the segment log).
 
 ### expr_error_str interaction
 
@@ -174,8 +181,6 @@ live.
   `asm_assemble` batch (`kernal_out=1`) this is a no-op, which is
   the correct behaviour — the batch caller will re-bank at its own
   exit.
-- `asm_pass` reset at the start of each pass is asm_src.s's
-  responsibility.  asm_err.s only declares and exports it.
 - `asm_cpu_error` is the *only* error exit not used by the syntactic
   parsing chain; it is reached from `asm_line.s`'s CPU-mode gate,
   after a successful classify but before any mode parsing, and on m65

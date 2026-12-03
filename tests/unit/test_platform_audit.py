@@ -321,16 +321,14 @@ def _m65_exports(map_path):
     return out
 
 
-def test_m65_base_page_has_3_free_bytes(cse_m65_release_prg):
-    """zp.md § The m65 base page: at least 3 bytes free between the
-    last base-page cell and the stub (15 before the terminal's colour,
-    _io_col and io_colour, took five; 10 before the stub grew down by
-    four for its VIC-IV knock, 6 before three for its miss marker, 5
-    after the C64's $3F-$40 hole left the page, 3 since the stub keeps
-    its entry index in `stub_x` instead of on the stack)."""
+def test_m65_base_page_is_full(cse_m65_release_prg):
+    """zp.md § The m65 base page: the last base-page cell ends at the
+    stub (7 bytes were free until code review 4 put the C64's hole cells
+    cb_s, cb_line, cb_t and asm_pass there), so cold init has no fill
+    (main.s asserts it, as on c64): a byte freed is a new cell's."""
     _, map_path = cse_m65_release_prg
     last = _m65_exports(map_path)["__ZP_LAST__"][0]
-    assert _stub_page_offset() - last >= 3, f"__ZP_LAST__ = ${last:02X}"
+    assert last == _stub_page_offset(), f"__ZP_LAST__ = ${last:02X}"
 
 
 # ── the border's code below $A000 (build_system.md § Main build) ─────

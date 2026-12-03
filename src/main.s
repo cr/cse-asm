@@ -341,18 +341,11 @@ FK_F2 = * - fk_keys + 1
         lda #DEFAULT_CPU
         jsr asm_set_cpu         ; and the REPL's CPU asm_abort restores
 
-        ; ── 10. Fill free ZP with $FF (m65: CSE's base page; c64:
-        ;       none is free, zp.md) ──
+        ; ── 10. No free ZP to fill: CSE's zero page (m65: its base
+        ;       page, up to the stub) is full (zp.md) ──
 .ifdef PLATFORM_BASE_PAGE
         .import __ZP_LAST__
-        ldx #<__ZP_LAST__       ; ld65: the first byte past ZEROPAGE
-        lda #$FF
-@zp:    cpx #ZP_FILL_END        ; compared first: the page may be full
-        bcs @zp_done
-        sta ZP_BASE,x
-        inx
-        bcc @zp                 ; (always: C=0 from the cpx)
-@zp_done:
+        .assert __ZP_LAST__ = ZP_FILL_END, error, "m65: a free base-page byte, which cold init would fill"
 .endif
 .ifdef PLATFORM_C64
         .import __ZP_LAST__

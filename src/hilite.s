@@ -48,6 +48,72 @@ hl_lim: .res 1                  ; the column the lex stops at
 
         .segment "CODE"
 
+; The helpers first, hl_row last: where the link puts the module, no
+; branch of hl_row's lexing loop crosses a page (a cycle a token;
+; optimization.md § Part II, step 5).
+
+; ── hl_comment / hl_string — row X's cells from column A to Y-1 the
+; comment / string colour, no lexing (hilite.md: the monitor's bytes and
+; an `m` row's characters).  Clobbers A, _io_scr, _io_col.  X, Y kept.
+hl_string:
+        sta hl_beg
+        lda #CL_STRING
+        bne _hl_span            ; always
+hl_comment:
+        sta hl_beg
+        lda #CL_COMMENT
+_hl_span:
+        stx hl_x
+        pha
+        jsr _io_row_x           ; _io_scr, _io_col at row X (Y kept)
+        pla
+        ; fall through
+
+; ── _hl_paint — cells hl_beg .. Y-1 := hl_pal[A]; X := hl_x (the row).
+; Y kept.
+_hl_paint:
+        tax
+        lda hl_pal,x
+        sty hl_end
+        ldy hl_beg
+@p:     cpy hl_end
+        bcs @r
+        SCR_COL_STA _io_col
+        iny
+        bne @p                  ; always
+@r:     ldx hl_x
+        rts
+
+; ── _hl_get — C = 1 at the lex's end (Y = hl_lim), else A = the screen
+; code at Y, bit 7 masked.
+_hl_get:
+        cpy hl_lim
+        bcs @r
+        SCR_LDA _io_scr
+        and #$7F
+@r:     rts
+
+; ── _hl_alnum / _hl_letter / _hl_digit — C = 1 when A (bit 7 clear) is
+; a letter or a digit / a letter ($01-$1A, $41-$5A) / a digit
+; ($30-$39).  _hl_digit keeps A and leaves C = 0 for a non-digit; the
+; others clobber A, and _hl_letter needs C = 0 on entry (as a failed
+; _hl_digit leaves it).
+_hl_alnum:
+        jsr _hl_digit
+        bcs _hl_r
+_hl_letter:
+        and #$BF                ; $41-$5A to $01-$1A ($00-$3F)
+        sbc #$1A                ; (C = 0) - $1B: C = 0 below $1B ...
+        adc #$1A                ; ... then C = 1 from $01 on
+        rts
+_hl_digit:
+        cmp #$3A
+        bcs _hl_no
+        cmp #$30                ; $30-$39: C = 1
+_hl_r:  rts
+_hl_no: clc
+        rts
+
 ; ── hl_row — the colours of row X from column Y on, by the grammar
 ; (hilite.md), to column A (the text's end; WIDTH for the whole row);
 ; from A to the row's end the default colour.  Clobbers A, Y, Z, _io_scr,
@@ -153,65 +219,3 @@ hl_row:
         lda #CL_SYMBOL
 @paint: jsr _hl_paint
         jmp @tok
-
-; ── hl_comment / hl_string — row X's cells from column A to Y-1 the
-; comment / string colour, no lexing (hilite.md: the monitor's bytes and
-; an `m` row's characters).  Clobbers A, _io_scr, _io_col.  X, Y kept.
-hl_string:
-        sta hl_beg
-        lda #CL_STRING
-        bne _hl_span            ; always
-hl_comment:
-        sta hl_beg
-        lda #CL_COMMENT
-_hl_span:
-        stx hl_x
-        pha
-        jsr _io_row_x           ; _io_scr, _io_col at row X (Y kept)
-        pla
-        ; fall through
-
-; ── _hl_paint — cells hl_beg .. Y-1 := hl_pal[A]; X := hl_x (the row).
-; Y kept.
-_hl_paint:
-        tax
-        lda hl_pal,x
-        sty hl_end
-        ldy hl_beg
-@p:     cpy hl_end
-        bcs @r
-        SCR_COL_STA _io_col
-        iny
-        bne @p                  ; always
-@r:     ldx hl_x
-        rts
-
-; ── _hl_get — C = 1 at the lex's end (Y = hl_lim), else A = the screen
-; code at Y, bit 7 masked.
-_hl_get:
-        cpy hl_lim
-        bcs @r
-        SCR_LDA _io_scr
-        and #$7F
-@r:     rts
-
-; ── _hl_alnum / _hl_letter / _hl_digit — C = 1 when A (bit 7 clear) is
-; a letter or a digit / a letter ($01-$1A, $41-$5A) / a digit
-; ($30-$39).  _hl_digit keeps A and leaves C = 0 for a non-digit; the
-; others clobber A, and _hl_letter needs C = 0 on entry (as a failed
-; _hl_digit leaves it).
-_hl_alnum:
-        jsr _hl_digit
-        bcs _hl_r
-_hl_letter:
-        and #$BF                ; $41-$5A to $01-$1A ($00-$3F)
-        sbc #$1A                ; (C = 0) - $1B: C = 0 below $1B ...
-        adc #$1A                ; ... then C = 1 from $01 on
-        rts
-_hl_digit:
-        cmp #$3A
-        bcs _hl_no
-        cmp #$30                ; $30-$39: C = 1
-_hl_r:  rts
-_hl_no: clc
-        rts

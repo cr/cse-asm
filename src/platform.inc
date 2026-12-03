@@ -59,6 +59,7 @@ PLATFORM_80X50          = 1     ; the 80 x 50 screen
 .endif
 .ifdef PLATFORM_C128
 PLATFORM_ZP_SWAP        = 1     ; the user's zero page swapped, $00-$8F (C3: it stays)
+PLATFORM_ZP_ROOM        = 1     ; the zero page runs to $8F: the editor's line cells there
 PLATFORM_KEY_CELLS      = 1     ; the KERNAL's key count and STOP cell
 PLATFORM_ST_CELL        = 1     ; the KERNAL's ST a cell CSE clears and reads ($90, C5)
 PLATFORM_GEOMETRY       = 1     ; the screen's geometry is run-time state

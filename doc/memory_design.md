@@ -190,8 +190,8 @@ and banking hazards).
 
     $0000-$00FF  Zero page
       $00-$01    CPU I/O port
-      $02-$7F    CSE ZP variables (zp.md; none past the segment's end,
-                 9 held holes)
+      $02-$7F    CSE ZP variables (zp.md; none free: the old holes
+                 hold hot BSS cells)
       $80-$FF    KERNAL work area
     $0100-$01FF  6502 hardware stack (shared CSE + user code)
     $0200-$02A6  KERNAL editor state, input buffer

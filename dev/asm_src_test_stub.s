@@ -5,8 +5,8 @@
 ;   ed_read_line, ed_read_rewind — mock editor reading _test_src_buf
 ;   newline, log_* — no-ops; the io_* output is cse_io.s's own (linked:
 ;   the assembler's white space and .scr come from it)
-;   puts_imm, seg_line, define_ws_syms — no-ops; clip_base, and
-;   __BORDER_RUN__ = $4000 (the runtime's start)
+;   puts_imm, seg_line, define_ws_syms — no-ops; clip_base's value
+;   (zp.s's cell), and __BORDER_RUN__ = $4000 (the runtime's start)
 ;
 ; Source buffer layout: _test_src_buf (BSS, 2048 bytes)
 ;   Lines NUL-terminated; EOF marker is a $FF sentinel byte.
@@ -43,8 +43,8 @@
         .export __BORDER_RUN__    : absolute = $4000
 
         .import asm_assemble
-        .export clip_base               ; the workspace's bound (gap_buffer.s
-                                        ; not linked: the stub's own)
+        .importzp clip_base             ; zp.s: the workspace's bound (gap_buffer.s
+                                        ; not linked: the stub sets it)
 
 HEAP_START = $4000          ; symbol-table heap (above all code/BSS)
 CPU_PORT   = $01
@@ -61,8 +61,6 @@ _test_src_buf:  .res 2048   ; source: NUL-terminated lines, $FF = EOF
 _bank_witness:  .res 1      ; OR of $01 at every ed_read_line call
                             ; (placed last so test_src_buf offset is unchanged)
 _warn_witness:  .res 1      ; count of log_open(LOG_WARN) calls
-clip_base:      .res 2      ; the workspace's upper bound (production:
-                            ; the clipboard's base, gap_buffer.s)
 
 ; ── CODE ──────────────────────────────────────────────────────────────────────
 .segment "CODE"

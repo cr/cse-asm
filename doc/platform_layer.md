@@ -106,7 +106,8 @@ platform define, and a site tests the trait:
 | `PLATFORM_KERNAL_BANKED` | the KERNAL lies under CSE's code: the `$01` regime — `BANK_*`, `kernal_out`, `CCALL` as a bracket, the IRQ early entry, the RAM vector shadows, cold code under the ROM | ✓ | — | — |
 | `PLATFORM_ZP_SWAP` | the user's zero page swapped byte by byte: `zp_exchange`, its buffer, the cold-ZP snapshot | ✓ | — | ✓ |
 | `PLATFORM_BASE_PAGE` | CSE's cells on a page of its own (`B`), `BP_ABS` | — | ✓ | — *(the operator, 2026-12-02: the swap stays, [§ Base page](#base-page))* |
-| `PLATFORM_CELLS_IN_BSS` | cells the zero page has no room for live in BSS; the C64's layout and its held holes otherwise | — | ✓ | — |
+| `PLATFORM_CELLS_IN_BSS` | cells the zero page has no room for live in BSS; the C64's layout, its old holes holding the gap buffer's, the clipboard's and the assembler's hot cells, otherwise | — | ✓ | — |
+| `PLATFORM_ZP_ROOM` | the zero page runs past the C64's `$7F` to `$8F`: the editor's line run and `rp_opc` there ([zp.md § The c128 page 0](modules/zp.md#the-c128-page-0)) | — | — | ✓ |
 | `PLATFORM_KERNAL_CURSOR` | the terminal's state is the KERNAL's: cursor, blink, quote, line links | ✓ | — | — |
 | `PLATFORM_KEY_CELLS` | the key count, the STOP cell and the STOP key's matrix bit are read directly | ✓ | — | ✓ |
 | `PLATFORM_ST_CELL` | the KERNAL's I/O status `ST` is a cell CSE clears and reads (`$90`): the device probe of `floppy_read_status` and `$`'s listing; on m65 `READSS` ([disk.md § On c128](modules/disk.md#on-c128)) | ✓ | — | ✓ (C5) |
@@ -220,7 +221,7 @@ lacks is absent there, so a stray use fails to assemble.
 | CPU-port seeds | `$00 = $2F`, `$01 = $36` | the run premise's `$00 = $FF`, `$01 = $85`: the kernel's port while CSE runs, and a fresh start's ([§ User transitions](#user-transitions)) |
 | `$D030` seed (m65) | — | `$64`, the run premise's: the kernel's while CSE runs, and a fresh start's |
 | DMAgic | none | the job list's address and trigger registers `DMA_LIST_BANK` `$D702`, `DMA_LIST_HI` `$D701`, `DMA_START_ENH` `$D705` (the loader's install, `_main`'s step 11, screen.s's jobs); the F018B option and the job commands |
-| The free-ZP fill (`_main` step 10) | `ZP_BASE` `$00`, `ZP_FILL_END` `$80` | `ZP_BASE` `$00`, `ZP_FILL_END` = `STUB_BASE`'s low byte: the free part of CSE's base page |
+| The zero page's end (`_main` step 10: full, asserted) | `ZP_BASE` `$00`, `ZP_FILL_END` `$80` | `ZP_BASE` `$00`, `ZP_FILL_END` = `STUB_BASE`'s low byte: CSE's base page up to the stub (the loader clears it to there) |
 | The jump-table page (the loader's gate) | none | `KERNAL_JUMP_PAGE` `$FF00`: every entry CSE calls is in it |
 | The directory buffer (`list_directory`'s `LOAD "$"`) | none: the listing streams (OPEN / CHKIN / CHRIN, [disk.md § list_directory](modules/disk.md#list_directory)) | `DIR_BUF` `$D000` in `DIR_BANK` 2: `2.D000–2.FFFF` ([memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode)) |
 

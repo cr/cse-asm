@@ -41,9 +41,16 @@
 .ifndef PLATFORM_CELLS_IN_BSS
         .importzp cur_project_name, fk_chain
         .importzp run_user_pending, stop_cooldown
+        .importzp ed_total_lines, clip_base     ; gap_buffer's (clip_base: the
+                                                ;   workspace's bound, workend + 1)
 .else
         .import cur_project_name, fk_chain      ; zp.s's BSS (zp.md)
         .import run_user_pending, stop_cooldown
+        .import ed_total_lines, clip_base       ; gap_buffer.s's BSS
+.endif
+        .importzp asm_pass
+.ifdef PLATFORM_ZP_ROOM
+        .importzp rp_opc                        ; the page's tail (zp.md)
 .endif
 
 ; ── Imports: cse_io.s ──────────────────────────────────────
@@ -69,7 +76,7 @@
 ; _hex_val, _hex_val_to_char are local (below)
 
 ; ── Imports: assembler / disassembler ──────────────────────
-        .import asm_line, asm_err_code, asm_pass
+        .import asm_line, asm_err_code
         .import dasm_insn_pre, _dasm_in, dasm_buf
         .importzp _dasm_ptr
         .include "cpu_set.inc"  ; INSN_MAX (hex pairs / columns), MODE_*,
@@ -146,9 +153,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import ed_save_bytes, ed_save_lines
         .import ed_ensure_init, ed_new
         .importzp ed_dirty
-        .import ed_total_lines
         .import ed_read_rewind, ed_read_byte
-        .import clip_base               ; gap_buffer.s: the workspace's bound (workend + 1)
 
 ; ── Imports: memory info ───────────────────────────────────
 .ifndef PLATFORM_APART
@@ -299,7 +304,9 @@ _verbatim_type:    .res 1          ; 0 / 's' / 'p' from strip_and_classify
 _arg_count:        .res 1          ; 0, 1, or 2 — numeric args in last parse
 
 line_buf:       .res 2 + SCREEN_WIDTH_MAX
-rp_opc:         .res 1          ; saved opcode (cmd_dot / emit_hex_cols)
+.ifndef PLATFORM_ZP_ROOM
+rp_opc:         .res 1          ; saved opcode (cmd_dot / emit_hex_cols; c128 zp.s)
+.endif
 rp_dis_bp:      .res 1          ; cmd_step: disabled bp slot*SLOT_SIZE ($FF=none)
 rp_hexbuf:      .res INSN_MAX    ; cmd_dot hex byte parse
 rp_next_hi = rp_hexbuf          ; cmd_write's PRG size (rp_next_lo lives in

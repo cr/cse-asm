@@ -44,7 +44,7 @@
         .import asm_expr_error          ; expr-specific error (sets asm_err_code=1)
         .import expr_eval_nb            ; no-banking expr evaluator (expr.s)
         .import expr_fwd                ; a forward / undefined read (expr.s)
-        .import asm_pass                ; 0=pass 0 (sizing), 1=pass 1 (emit)
+        .importzp asm_pass              ; zp.s: 0=pass 0 (sizing), 1=pass 1 (emit)
         .import sym_lookup              ; for ACC-shadow detection
         .import log_warn                ; emit ";!a shadow" directly on detection
         .import s_a_shadow              ; warning string (strings.s)

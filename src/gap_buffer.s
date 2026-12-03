@@ -43,10 +43,9 @@
         .export gb_cursor_left, gb_cursor_right, gb_home
         .export gb_ensure_room, gb_at_base
         .export gb_clip_copy, gb_delete, gb_clip_put, gb_clip_drop, gb_rev
-        .export clip_base, cb_len
+        .export cb_len
         .export ed_read_rewind, ed_read_byte, ed_read_line
         .export check_buf_end
-        .export ed_total_lines
         .export define_ws_syms, update_workend
 
         ; ZP vars (declared in zp.s)
@@ -54,8 +53,10 @@
         .importzp read_ptr, ed_tmp, ed_scr, ed_dirty
 .ifndef PLATFORM_CELLS_IN_BSS
         .importzp ed_undo               ; zp.s: every edit ends the undo
+        .importzp ed_total_lines, clip_base ; zp.s: the held holes' (zp.md)
 .else
         .import ed_undo
+        .export ed_total_lines, clip_base   ; m65: this module's BSS
 .endif
 
         ; Strings (L0 RODATA)
@@ -87,10 +88,12 @@ save_ptr = read_ptr
 ; ── BSS ──────────────────────────────────────────────────────────────
 .segment "BSS"
 
-ed_total_lines: .res 2          ; total line count in buffer
+.ifdef PLATFORM_CELLS_IN_BSS
+ed_total_lines: .res 2          ; total line count in buffer (c64, c128: zp.s)
 clip_base:      .res 2          ; the clipboard's start: [clip_base, buf_base),
                                 ;   below the text (gap_buffer.md); the REPL
                                 ;   i command's lower bound (BUF_END the upper)
+.endif
 cb_cnt:         .res 2          ; _xfer / gb_clip_put: a byte count
 cb_crs:         .res 2          ; _xfer: the CRs it passed
 cb_len:         .res 2          ; gb_clip_put: the clipboard's length

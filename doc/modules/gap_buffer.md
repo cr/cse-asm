@@ -112,7 +112,8 @@ is the bottom of the buffer's region, **below the text**:
    └─────────────┴─────────────┴──────────────┴─────────────────┘
 ```
 
-- **`clip_base`** (BSS, 2 bytes; on m65 an offset in the source bank)
+- **`clip_base`** (2 bytes: zp.s's on c64 and c128, this module's BSS
+  on m65; there an offset in the source bank)
   — the clipboard's first byte; it ends at `buf_base`, so its length
   is `buf_base − clip_base` and `clip_base = buf_base` is the empty
   clipboard.  `gb_init` sets it with `buf_base`.
@@ -356,16 +357,19 @@ every full editor reset.  It is **not** called by `gb_init` (see
 
 ### Memory
 
-**BSS (11 bytes):** `ed_total_lines` (2); the clipboard's start
-`clip_base` (2); the copier's count `cb_cnt` (2) and CRs `cb_crs` (2);
-`gb_clip_put`'s length `cb_len` (2); `gb_clip_copy`'s added-CR flag
-`cb_cr` (1).  Exported: `ed_total_lines` (editor.s, repl.s),
-`clip_base` (editor.s, repl.s: with `BUF_END`, the `i` command's
-`src` row), `cb_len` (editor.s).
+**BSS (7 bytes; 11 on m65):** the copier's count `cb_cnt` (2) and CRs
+`cb_crs` (2); `gb_clip_put`'s length `cb_len` (2); `gb_clip_copy`'s
+added-CR flag `cb_cr` (1); on m65 also `ed_total_lines` (2) and the
+clipboard's start `clip_base` (2), which c64 and c128 keep in zp.s
+(the C64's held holes `$28` and `$21`: one byte shorter at each of
+their ~60 access sites).  Read elsewhere: `ed_total_lines` (editor.s,
+repl.s), `clip_base` (editor.s, asm_src.s, repl.s: with `BUF_END`,
+the `i` command's `src` row), `cb_len` (editor.s, exported).
 
 **ZP (from zp.s, allocation in [zp.md](zp.md)):** `gap_lo`, `gap_hi`,
 `buf_base`, `ed_top_ptr`, `read_ptr` (= save_ptr), `ed_tmp`, `ed_scr`,
-`ed_dirty`, `ed_undo` (c64 `$7F`; m65 zp.s's BSS).
+`ed_dirty`, `ed_undo` (c64 `$7F`; m65 zp.s's BSS); `ed_total_lines`
+and `clip_base` (c64, c128; m65 the BSS above).
 
 **Depends on:** `zp` (ZP vars), `strings` (`s_workstart`,
 `s_workend`), `symtab` (`sym_define` + sym_name/val/wide ZP),
@@ -407,7 +411,8 @@ and `__BUF_FLOOR__=$1500` via `ld65 -D` flags.
 ## Design
 
 **Why `ed_total_lines` / `clip_base` are here and not in
-`editor.s`.**  Both are gap-buffer state: `ed_total_lines` is
+`editor.s`** (their cells zp.s's on c64 and c128, this module's BSS
+on m65; the meaning is this module's either way).  Both are gap-buffer state: `ed_total_lines` is
 bumped on CR insert/delete (inside gb_insert/gb_backspace);
 `clip_base` moves with `gb_ensure_room`'s growth and the clipboard.  Their semantics index
 into the data structure this module owns, so they belong here — even

@@ -23,7 +23,7 @@ contains a `.segment "ZEROPAGE"` section.
 This document owns the ZP allocation table and the cross-module flag
 table below; other documents point here instead of restating them.
 
-### Exported symbols ($02–$7F: 117 bytes exported, 9 unallocated)
+### Exported symbols ($02–$7F: 126 bytes, none unallocated)
 
 "Section" is the zp.s block the bytes are listed under; "Used by" is
 every module that `.importzp`s at least one of the block's variables
@@ -34,48 +34,49 @@ every module that `.importzp`s at least one of the block's variables
 | $02–$07 | runtime scratch | `rp_ptr` (2), `rp_ptr2` (2), `rp_tmp` (1), `rp_tmp2` (1) | `rp_ptr`: repl, main, debugger, breakpoints, log, help (m65); `rp_ptr2`: repl, debugger, log, asm_src; `rp_tmp`: repl, log, debugger (m65, `peek_far`); `rp_tmp2`: repl |
 | $08 | asm_line error recovery | `_asm_saved_sp` (1) (m65: zp.s's BSS) | written by asm_line (`asm_line` entry), read by asm_err (`asm_error` longjmp) |
 | $09–$20 | assembler I/O | `asm_pc` (2), `asm_out` (2), `asm_cpu` (1), `asm_len` (1), main's `warm_guard` (1, $0F), `asm_prof` (1), `asm_pidx` (1), `asm_base` (1), main's `stop_cooldown` (1, $13), `asm_mode` (1), `asm_tmp` (1), `asm_tmp2` (1), `sym_name` (2), `sym_val` (2; m65 4), `sym_wide` (1), `expr_ptr` (2; `asm_ptr` is its alias), `expr_val` (2; m65 4), `expr_wide` (1) | asm_line, asm_src, addr_mode, opcode_lookup, expr, symtab, gap_buffer, dasm (`asm_cpu`), debugger (`asm_cpu`), main (`warm_guard`, `stop_cooldown`), repl (also `stop_cooldown`) |
-| $21–$22 | — | unallocated (2) — `_as_ptr` until `.res` / `.align` counted in `asm_tmp` / `asm_tmp2` | — |
+| $21–$22 | gap_buffer | `clip_base` (2) — the clipboard's start ([gap_buffer.md](gap_buffer.md)), in the hole `_as_ptr` left (`.res` / `.align` count in `asm_tmp` / `asm_tmp2`); m65 gap_buffer.s's BSS | gap_buffer, editor, asm_src, repl |
 | $23 | asm_src | `_as_wsize` (1) | asm_src |
 | $24–$26 | mnemonic classifier inputs | `mn_c1` (1), `mn_c2` (1), `mn_c3` (1) | written by asm_line, read by mn7 / mn6 |
 | $27 | mn7 / mn6 | `mn7_h_tmp` / `mn6_h_tmp` (1, aliased — only one classifier is linked) | mn7 or mn6 |
-| $28–$29 | — | unallocated (2) — `asm_ptr` until it became `expr_ptr`'s alias (`asm_ptr = expr_ptr`, still exported: the operand's expressions are read through the argument pointer in place) | — |
+| $28–$29 | gap_buffer | `ed_total_lines` (2) — the buffer's line count, in the hole `asm_ptr` left (it is `expr_ptr`'s alias, `asm_ptr = expr_ptr`, still exported: the operand's expressions are read through the argument pointer in place); m65 gap_buffer.s's BSS | gap_buffer, editor, repl |
 | $2A–$2B | addr_mode | `asm_opr` (2) | addr_mode, asm_line |
 | $2C | main | `main_key` (1) — the key `main_loop` dispatches (m65: zp.s's BSS) | main |
 | $2D–$30 | cse_io | `_io_tmp` (2), `_io_scr` (2) | `_io_tmp`: cse_io, disk, repl; `_io_scr`: cse_io, screen, log, disk, main, help and hilite (m65) |
 | $31–$32 | disk | `disk_ptr` (2) | disk, editor, repl |
 | $33–$35 | expr | `_ex_tmp` (2), `_ex_digits` (1) (m65: expr.s's BSS) | expr |
 | $36 | main | `run_user_pending` (1) — `MODE_*` (`run_state.inc`, [main.md § Owned files](main.md#owned-files); m65: zp.s's BSS) | main, repl |
-| $37–$3E | symtab | `_st_hash` (1), `_st_idx` (1), $39–$3A unallocated (2 — `_st_ptr` until the c64 table became arrays; m65 only), `_st_nptr` (2), `_st_heap` (2) | symtab |
-| $3F–$40 | — | unallocated (2) | — |
-| $41–$48 | dasm | `_dasm_ptr` (2), $43 unallocated (1), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1) | dasm; `_dasm_ptr` and `_dasm_mode` also repl |
+| $37–$3E | symtab | `_st_hash` (1), `_st_idx` (1), editor's `cb_s` (2, $39–$3A: where `_st_ptr` was until the c64 table became arrays; m65 `_st_ptr` there, `cb_s` the page's tail), `_st_nptr` (2), `_st_heap` (2) | symtab; `cb_s` editor |
+| $3F–$40 | editor | `cb_line` (2) — the clipboard's `_to_line` target / the line count before a paste (m65: the page's tail) | editor |
+| $41–$48 | dasm | `_dasm_ptr` (2), asm_err's `asm_pass` (1, $43: where `_dasm_opc` was; [asm_err.md § asm_pass](asm_err.md#asm_pass); m65 the page's tail), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1) | dasm; `_dasm_ptr` and `_dasm_mode` also repl; `asm_pass` addr_mode, asm_src, repl |
 | $49–$56 | editor / gap buffer | `gap_lo` (2), `gap_hi` (2), `buf_base` (2), `ed_top_ptr` (2), `read_ptr` (2), `ed_tmp` (2), `ed_scr` (2) | editor, gap_buffer |
 | $57 | editor | `ed_cur_col` (1) — the cursor's visual column, read and written on every editor key (26 sites, so ZP on c64); m65 editor.s's BSS | editor |
 | $58–$5D | **cross-module flags** | `state` (1), `warm_cont` (1), `kernal_out` (1), `ed_dirty` (1), `dbg_reason` (1), `cur_device` (1); `in_userland` is BSS on c64 and c128 | see [Cross-module flags](#cross-module-flags) |
 | $5E–$6E | **project name** | `cur_project_name` (17 = `FILENAME_MAX` + NUL) — filename stem | written by repl (`parse_ls_args` and `get_filename`, through `copy_stem_to_project`), cleared by editor (`ed_new`); read by editor (status bar), asm_src (`;asm "NAME"` log line, save suggestion), repl |
 | $6F–$77 | **shared output scratch** | `rp_addr` (2), `rp_cnt` (2), `rp_save` (1), `rp_save2` (1), `rp_next_lo` (2), `_info_mode` (1) | repl (command-handler scratch), log (range-line calling convention), asm_src (`rp_addr`, `rp_cnt`, `rp_save2`) |
 | $78–$79 | screen | `scr_src` (2) — `newline`'s scroll's source row pointer (c64 only: the m65 scroll copies by DMA) | screen |
-| $7A–$7B | — | unallocated (2) — disk.s's filename pointer until disk.s read the name through `disk_ptr` | — |
+| $7A–$7B | editor | `cb_t` (2) — the clipboard's row line / mark line / lower line's start ([editor.md § BSS variables](editor.md#bss-variables)), where disk.s's filename pointer was until disk.s read the name through `disk_ptr` (m65: the page's tail) | editor |
 | $7C | editor | `ed_prompt` (1) — the open prompt: 0 none, 1 find, 2 go-to ([editor.md § Find and go-to](editor.md#find-and-go-to)); m65 zp.s's BSS, below | editor, main |
 | $7D | main | `fk_chain` (1) — the F1 / F2 key chain's next key, 0 none ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)); m65 zp.s's BSS | main, log (`log_open` ends it), repl (`query_user` ends it) |
 | $7E | editor | `ed_quote` (1) — F3: quote mode on ([editor.md § Keystroke dispatch](editor.md#keystroke-dispatch)); m65 zp.s's BSS | editor, main |
 | $7F | editor | `ed_undo` (1) — the last block operation C=+Z can undo, 0 / 1 none ([editor.md § Clipboard and line moves](editor.md#clipboard-and-line-moves), Undo); m65 zp.s's BSS | editor, gap_buffer (`gb_insert`, `gb_backspace`, `gb_init` end it) |
 
-Unallocated holes: $21–$22, $28–$29, $39–$3A, $3F–$40, $43 and $7A–$7B — held so every later
-address stays put; a new ZP cell takes one (main.s's four 1-byte cells
-took the holes at $0F, $13, $2C and $36).  Compacting them is
-[TODO § Planned / Architecture](../TODO.md#architecture), *ZP
-compaction (c64)*; it changes nothing for user code.
+No hole is left.  The bytes the C64 held unallocated, so that every
+later address stays put, are taken by cells: main.s's four 1-byte
+cells at $0F, $13, $2C and $36, and the hot BSS cells of the gap
+buffer, the clipboard and the assembler at $21–$22 (`clip_base`),
+$28–$29 (`ed_total_lines`), $39–$3A (`cb_s`), $3F–$40 (`cb_line`),
+$43 (`asm_pass`) and $7A–$7B (`cb_t`) — each access one byte shorter
+than BSS's, ~190 bytes in all.
 
-On c64 no byte past the segment's end is free (the 11 held bytes
-above are its only spare cells): `ed_undo` takes the last, $7F
+On c64 no byte is free: `ed_undo` takes the last, $7F
 (`__ZP_LAST__` = $80, asserted by main.s, so cold init has no
 free-ZP fill on c64: [main.md § Layer 1](main.md#layer-1-_main-cold-init-one-time-setup), step 10).  Which zero page a user program may use is
 [userland_contract.md § 3](../userland_contract.md#3-memory-regions)'s
 call (on c64 CSE saves and restores the whole of $00–$7F around every
 user run).  `__ZP_LAST__` is generated by the linker (`define = yes` on
 the ZP memory area in `src/c64_cse.cfg.in` / `src/c64_trial.cfg`) and
-is the first byte past the segment; main.s's base-page fill (m65)
-starts at its low byte.
+is the first byte past the segment; main.s asserts it at `ZP_FILL_END`
+on m65 too (the base page is full up to the stub: no fill either).
 
 **On m65** zp.s describes CSE's own base page, `0.1F00–0.1F9F`
 (`B = CSE_BP`; [platform_layer.md § Base page](../platform_layer.md#base-page)),
@@ -174,9 +175,10 @@ Beside the C64's cells (but `scr_src` and `kernal_out`, c64 only:
 the m65 scrolls by DMA and has no KERNAL to bank) it holds the 16 far
 pointers of 4 bytes (32 bytes more than on c64), a 4-byte `expr_val` and `sym_val` (4 more:
 32-bit values, [expr.md § 32-bit values](expr.md#32-bit-values-m65)),
-symtab's `_st_ptr` (2, which the c64 holds unallocated) and a
+symtab's `_st_ptr` (2, where the c64 has `cb_s`) and a
 two-byte `_st_idx` (512 slots, [symtab.md](symtab.md)), and 31 bytes
-of its own; its last byte is `$98`, 7 bytes below the stub (`$A0`;
+of its own, and less the C64's `clip_base` and `ed_total_lines`
+(gap_buffer.s's BSS); its last byte is `$9F`, right below the stub (`$A0`;
 the bound is m65_cse.cfg's).  In order:
 
 - **The bank state and the stub's targets, from `$00`.**  With
@@ -208,10 +210,12 @@ the bound is m65_cse.cfg's).  In order:
   `main_loop`, [main.md § Keyboard](main.md#keyboard)).
 - **Then the C64's cells**, in the table's order, with these
   differences:
-  - **No holes.**  The cells the C64 holds unallocated (`$21`–`$22`,
-    `$28`–`$29`, `$3F`–`$40`, `$43`, `$7A`–`$7B` there) do not exist;
-    every later cell follows the one before it.  At `$39`–`$3A` the m65
-    has `_st_ptr`, its table's entry pointer.
+  - **No holes.**  The cells in the C64's old holes are elsewhere:
+    `clip_base` and `ed_total_lines` are gap_buffer.s's BSS, and
+    `cb_s`, `cb_line`, `cb_t` and `asm_pass` end the page (below);
+    every later cell follows the one before it.  Where the c64 has
+    `cb_s` (`$39`–`$3A`) the m65 has `_st_ptr`, its table's entry
+    pointer.
   - **Pointers first.**  What stays is what needs the page: the far
     pointers and the cells used with base-page addressing modes.
     Plain scratch and flags are BSS: expr's `_ex_tmp` (4 bytes, the
@@ -241,8 +245,12 @@ the bound is m65_cse.cfg's).  In order:
     `BP_ABS(cur_project_name)` — the same bytes on c64, where
     `BP_PAGE` is 0, and its absolute address in bank 3 on m65.  A far
     pointer to it carries `BANK_CSE`, as every other CSE datum's does.
-- **7 bytes are free** below the stub: the segment ends below `$A0`,
-  and the linker bounds it (`m65_cse.cfg`).
+- **The page's tail**, `$99–$9F`: the clipboard's `cb_s`, `cb_line`,
+  `cb_t` and the assembler's `asm_pass` (the C64's hole cells, but
+  the gap buffer's two).  No byte is free: the segment ends at the
+  stub, `$A0`, which the linker bounds (`m65_cse.cfg`); main.s asserts
+  the page full (`__ZP_LAST__` = `ZP_FILL_END`), so cold init fills
+  nothing, and `test_platform_audit.py` holds it.
 
 The C64 layout (the table above) does not change: the differences
 are under the traits that make them in zp.s — the m65's held-hole
@@ -268,19 +276,26 @@ five far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
 `asm_pc`, `_io_tmp`, `_dasm_ptr`: the configuration their
 access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-memory);
 `asm_out` is CSE's alone on c128, two bytes).
-So the cells after them sit up to five higher than the C64's and the
+So the cells after them sit up to five higher than the C64's (the
+C64's hole cells too: `clip_base` `$28`, `ed_total_lines` `$2F`,
+`cb_s` `$41`, `cb_line` `$47`, `asm_pass` `$4C`, `cb_t` `$82`) and the
 page runs past `$7F` into BASIC's floating-point area, idle while
 BASIC does not run (one `ZEROPAGE` segment, the config's `$02–$8F`,
-`$02–$88` used since code review 4; no `$FF` fill,
-whose `__ZP_LAST__` assert is the c64's).  The five cells the C64 does
-not have: four lead the page (zp.s's terminal block, as on m65's base
-page), one ends it:
+all of it used; no `$FF` fill, whose `__ZP_LAST__` assert is the
+c64's).  The cells the C64 does not have: four lead the page (zp.s's
+terminal block, as on m65's base page), the rest end it:
 
 | Address | Cell | Trait |
 |---|---|---|
 | `$02`, `$03` | `io_cx`, `io_cy` — CSE's own cursor | not `PLATFORM_KERNAL_CURSOR` |
 | `$04`, `$05` | `scr_width`, `scr_last_col` | `PLATFORM_GEOMETRY` |
 | `$88` | `esc_armed` — the REPL's last key was ESC (C6) | `PLATFORM_ESC_MODES`, not `PLATFORM_BASE_PAGE` |
+| `$89`–`$8E` | `ed_cur_line`, `ed_mark1`, `ed_top_line` — the editor's line run, in editor.s's order (`ed_init` zeroes it by X; `_sel_redraw` and the undo read the first two by X); BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
+| `$8F` | `rp_opc` — repl.s's saved opcode / column count; BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
+
+The tail lies inside the transitions' swap (`$00–$8F`): the user's
+bytes there are saved and restored around every run like the rest of
+the page, and the cold start zeroes it with the rest.
 
 The KERNAL's cells are `$90` and up.  `in_userland` is not in the
 page: as on c64 it is zp.s's BSS, which only CSE's configuration reads

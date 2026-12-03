@@ -109,7 +109,7 @@ kernel re-entry
 | screen.s | 2 | Scroll, newline, cursor, color theme, vic_reset | [screen.md](modules/screen.md) |
 | symtab.s | 2 | Hash-table symbol storage with name heap (banking via mem.s) | [symtab.md](modules/symtab.md) |
 | log.s | 2 | Standardised logging API (log_open / log_close / log_err / log_warn / log_info) | [log.md](modules/log.md) |
-| asm_err.s | 2 | Assembler error state + longjmp unwind (asm_error, asm_syntax_error, asm_expr_error, asm_cpu_error, asm_pass) | [asm_err.md](modules/asm_err.md) |
+| asm_err.s | 2 | Assembler error state + longjmp unwind (asm_error, asm_syntax_error, asm_expr_error, asm_cpu_error, asm_err_code) | [asm_err.md](modules/asm_err.md) |
 | mem.s | 1 | Memory manager: banking, ZP save/restore, segment queries, the m65 resident stub | [mem.md](modules/mem.md) |
 | cse_io.s | 1 | Raw screen I/O, keyboard, PETSCII→screencode | [cse_io.md](modules/cse_io.md) |
 | mn_classify.s | 1 | Build-time dispatcher: selects mn6 or mn7 | [mn_classify.md](modules/mn_classify.md) |

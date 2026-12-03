@@ -30,9 +30,8 @@
         .import ed_read_rewind, ed_read_byte    ; the save's reader
         .import gb_insert, gb_backspace
         .import gb_cursor_left, gb_cursor_right, gb_home, gb_at_base
-        .import gb_clip_copy, gb_delete, gb_clip_put, gb_rev, clip_base, cb_len
+        .import gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len
         .import check_buf_end
-        .import ed_total_lines
         .import update_workend
 
         .import io_sync, io_blip
@@ -57,9 +56,15 @@ ed_save_lines = disk_seq_lines
         .importzp ed_quote                            ; zp.s (F3)
         .importzp ed_undo                             ; zp.s (the undo)
         .importzp ed_cur_col                          ; zp.s ($57: 26 sites)
+        .importzp clip_base, ed_total_lines           ; zp.s: gap_buffer's
 .else
         .import cur_project_name, ed_prompt           ; zp.s's BSS (zp.md)
         .import ed_quote, ed_undo
+        .import clip_base, ed_total_lines             ; gap_buffer.s's BSS
+.endif
+        .importzp cb_s, cb_line, cb_t                 ; zp.s: the clipboard's
+.ifdef PLATFORM_ZP_ROOM
+        .importzp ed_cur_line, ed_mark1, ed_top_line  ; zp.s: the page's tail
 .endif
         .import scr_lo, scr_hi
         .importzp disk_ptr
@@ -128,13 +133,15 @@ save_ptr = read_ptr
 ; ── BSS ──────────────────────────────────────────────────────
 .segment "BSS"
 
-ed_cur_line:    .res 2          ; cursor line (0-based)
+.ifndef PLATFORM_ZP_ROOM
+ed_cur_line:    .res 2          ; cursor line (0-based; c128: zp.s)
 ed_mark1:       .res 2          ; the mark's line + 1 (0: no mark; BSS-zero) —
                                 ;   right after ed_cur_line: _sel_redraw's loop
 .ifdef PLATFORM_CELLS_IN_BSS
 ed_cur_col:     .res 1          ; cursor visual column (0-based; c64: zp.s)
 .endif
 ed_top_line:    .res 2          ; line number at screen row 0
+.endif
 ; ed_total_lines lives in gap_buffer.s (L3) — line count is
 ; gap-buffer state, updated on CR insert/delete.  ed_dirty lives in zp.s.
 _load_overflow: .res 1         ; sticky: set if any insert during load
@@ -354,7 +361,7 @@ _sel_snap:
         jsr gb_init
         ldx #ed_top_line + 1 - ed_cur_line
         lda #0                  ; ed_cur_line, ed_mark1, (m65 ed_cur_col,)
-@z:     sta ed_cur_line,x       ;   ed_top_line: one run in BSS
+@z:     sta ed_cur_line,x       ;   ed_top_line: one run (c128: zp.s's)
         dex
         bpl @z
 .ifndef PLATFORM_CELLS_IN_BSS
@@ -363,9 +370,9 @@ _sel_snap:
         jmp update_workend      ; publish workend; tail-call
 .endproc
 .ifndef PLATFORM_CELLS_IN_BSS
-        .assert ed_top_line + 2 - ed_cur_line = 6, error, "ed_init: the zeroed BSS run"
+        .assert ed_top_line + 2 - ed_cur_line = 6, error, "ed_init: the zeroed run"
 .else
-        .assert ed_top_line + 2 - ed_cur_line = 7, error, "ed_init: the zeroed BSS run"
+        .assert ed_top_line + 2 - ed_cur_line = 7, error, "ed_init: the zeroed run"
 .endif
 
 ; ── Rendering + status bar ───────────────────────────────────
@@ -1237,12 +1244,10 @@ noop:   clc                     ; refused
 ; moves) ─────────────────────────────────────────────────────────────
 
 .segment "BSS"
-cb_line:   .res 2               ; _to_line's target / the line count before a paste
+; cb_line, cb_s, cb_t: zp.s (the C64's held holes, the m65's base page)
 cb_sl:     .res 2               ; copy: the cursor's line to return to
 cb_col:    .res 1               ; a saved ed_cur_col / _view_fix: rows to walk back
-cb_s:      .res 2               ; a start in the text
 cb_eof:    .res 1               ; the selection ends the text (no CR after it)
-cb_t:      .res 2               ; _sel_row: the row's line; _select: the mark's
 .ifdef PLATFORM_KERNAL_BANKED
 .segment "KBSS"                 ; under the KERNAL: cold code alone reads them
 .endif

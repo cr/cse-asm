@@ -36,10 +36,9 @@
 ;   asm_err_code  (BSS)  — 0/1/2 per the table above.  Written by
 ;                          every entry point; read by asm_src.s and
 ;                          repl.s for tag dispatch.
-;   asm_pass      (BSS)  — 0 = pass 0 (sizing), 1 = pass 1 (emit).
-;                          Read by addr_mode (_au_read_val forward-ref
-;                          handling, shadow warning) and asm_src;
-;                          written by asm_src at each pass.
+;   asm_pass is zp.s's (the zero page: 18 sites) — 0 = pass 0
+;   (sizing), 1 = pass 1 (emit); written by asm_src at each pass, read
+;   by addr_mode (_au_read_val's forward references), asm_src and repl.
 ; ─────────────────────────────────────────────────────────────────────────────
 
         .setcpu "6502"
@@ -48,7 +47,7 @@
 
         .export asm_error, asm_syntax_error
         .export asm_expr_error, asm_cpu_error
-        .export asm_err_code, asm_pass
+        .export asm_err_code
 
 .ifdef PLATFORM_CELLS_IN_BSS
         .import _asm_saved_sp           ; m65: zp.s's BSS
@@ -61,7 +60,6 @@
 .segment "BSS"
 
 asm_err_code:   .res 1          ; 0=syntax, 1=expr, 2=cpu (see header)
-asm_pass:       .res 1          ; 0 = pass 0, 1 = pass 1
 
 ; ── CODE ─────────────────────────────────────────────────────
 SEG_XCODE

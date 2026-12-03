@@ -29,7 +29,8 @@
         .import         io_is_blank, pet_to_scr             ; cse_io.s
         .import         asm_line                            ; asm_line.s
         .import         _au_ws_end                          ; addr_mode.s
-        .import         asm_err_code, asm_pass              ; asm_err.s
+        .import         asm_err_code                        ; asm_err.s
+        .importzp       asm_pass                            ; zp.s
         .import         expr_error_str, expr_eval, expr_fwd ; expr.s
         .import         expr_skip_ws, expr_adv, expr_add_y  ; expr.s
         .import         is_ident                            ; expr.s
@@ -56,10 +57,11 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
         .import         ed_read_line, ed_read_rewind              ; gap_buffer.s
 .ifndef PLATFORM_CELLS_IN_BSS
         .importzp       cur_project_name           ; zp.s
+        .importzp       clip_base               ; zp.s — the workspace's bound = workend+1
 .else
         .import         cur_project_name           ; zp.s's BSS (zp.md)
-.endif
         .import         clip_base               ; gap_buffer.s — the workspace's bound = workend+1
+.endif
         .importzp       rp_ptr2                 ; zp.s — scratch pointer (repl/info_line)
         .importzp       asm_pc, asm_out, asm_len, asm_cpu, asm_tmp, asm_tmp2
         .importzp       expr_ptr, expr_val, expr_wide

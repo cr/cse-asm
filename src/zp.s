@@ -6,14 +6,17 @@
 ; need.  The linker places this segment at $02 on c64 (c64_cse.cfg.in,
 ; c64_trial.cfg) and at $00 of CSE's base page on m65 (m65_cse.cfg).
 ;
-; c64 total: 126 bytes ($02–$7F), none past the segment's end (9 held
-; holes, zp.md; see the tail below).
+; c64 total: 126 bytes ($02–$7F), none free: the C64's old holes hold
+; the hot BSS cells of the clipboard, the gap buffer and the assembler
+; (zp.md § Exported symbols).
 ; Allocation table and user-ZP rules: doc/modules/zp.md.
 ;
-; m65: CSE's own base page (0.1F00), shared with no one, so the C64's
-; held holes are not reserved there, and the cells zp.md § The m65 base
-; page lists live in zp.s's BSS: `.ifndef PLATFORM_CELLS_IN_BSS` around
-; each (the traits: doc/platform_layer.md § Traits).
+; m65: CSE's own base page (0.1F00), shared with no one, so it has no
+; holes (their cells end the page, or are gap_buffer.s's BSS), and the
+; cells zp.md § The m65 base page lists live in zp.s's BSS: `.ifndef
+; PLATFORM_CELLS_IN_BSS` around each (the traits: doc/platform_layer.md
+; § Traits).  c128: the C64's layout, then a tail to $8F (zp.md § The
+; c128 page 0).
 
         .setcpu "6502"
 ZP_S = 1                        ; platform.inc: the m65 cells are defined here
@@ -139,11 +142,18 @@ expr_val:       .res 2          ; 16-bit expression result
 expr_wide:      .res 1          ; 0=ZP-eligible, 1=force ABS
 .endif
 
-; ── asm_src.s: source assembler scratch ───────────────────────────────── $21
-        .exportzp _as_wsize
+; ── gap_buffer.s: the clipboard's start ($21; was _as_ptr's) ────────── $21
+; The held holes' cells (here, $28, $39, $3F, $43, $7A): hot BSS cells of
+; the clipboard, the gap buffer and the assembler, one byte shorter at
+; every access (zp.md).  m65: clip_base and ed_total_lines are
+; gap_buffer.s's BSS, the rest the base page's tail (below).
 .ifndef PLATFORM_CELLS_IN_BSS
-                .res 2          ; $21-$22 unallocated (was _as_ptr; held so later addresses stay put)
+        .exportzp clip_base, ed_total_lines, cb_s, cb_line, cb_t, asm_pass
+clip_base:      .res 2          ; the clipboard's start (gap_buffer.md)
 .endif
+
+; ── asm_src.s: source assembler scratch ───────────────────────────────── $23
+        .exportzp _as_wsize
 _as_wsize:      .res 1          ; word size or general byte scratch
 
 ; ── mn_classify: mnemonic classifier inputs ──────────────────────────── $24
@@ -163,7 +173,7 @@ mn6_h_tmp:      .res 1          ; mn6: c1*8 during hash computation
         .exportzp asm_ptr, asm_opr
 asm_ptr         = expr_ptr      ; pointer to argument string
 .ifndef PLATFORM_CELLS_IN_BSS
-                .res 2          ; $28-$29 unallocated (was asm_ptr; held so later addresses stay put)
+ed_total_lines: .res 2          ; $28 gap_buffer.s: the buffer's line count (was asm_ptr's)
 .endif
 asm_opr:        .res 2          ; output operand bytes (lo, hi)
 
@@ -202,20 +212,21 @@ _st_idx:        .res 1          ; current probe index
 .ifdef PLATFORM_SYM_512
         .exportzp _st_ptr
 _st_ptr:        .res 2          ; the slot's entry (c64: the arrays by X)
-.else
-                .res 2          ; $39-$3A unallocated (was _st_ptr; held so later addresses stay put)
+.endif
+.ifndef PLATFORM_CELLS_IN_BSS
+cb_s:           .res 2          ; $39 editor.s: a start in the text (was _st_ptr's)
 .endif
         FAR_PTR _st_nptr        ; the name heap: compare, copy (m65: IOBSS, bank 3)
 _st_heap:       .res 2          ; current heap write pointer
 .ifndef PLATFORM_CELLS_IN_BSS
-                .res 2          ; $3F-$40 unallocated (held so later addresses stay put)
-.endif
+cb_line:        .res 2          ; $3F editor.s: _to_line's target / the line
+.endif                          ;   count before a paste
 
 ; ── dasm.s: disassembler scratch ──────────────────────────────────────── $41
         .exportzp _dasm_ptr, _dasm_mne, _dasm_wptr, _dasm_midx, _dasm_mode
         FAR_PTR _dasm_ptr       ; instruction address
 .ifndef PLATFORM_CELLS_IN_BSS
-                .res 1          ; $43 unallocated (was _dasm_opc; held so later addresses stay put)
+asm_pass:       .res 1          ; $43 asm_err.s: 0 = pass 0, 1 = pass 1 (was _dasm_opc's)
 .endif
 _dasm_mne:      .res 2          ; packed mnemonic (2 bytes)
 _dasm_wptr:     .res 1          ; write index into dasm_buf
@@ -341,12 +352,11 @@ _info_mode:     .res 1          ; cmd_info / free_line mode flag
 .ifndef PLATFORM_DMA
         .exportzp scr_src
 scr_src:        .res 2          ; newline's scroll: the source row pointer
+.endif
 
-; ── unallocated ───────────────────────────────────────────────────────── $7A
-; c64: two bytes (disk.s's filename pointer until it read the name
-; through disk_ptr), held so every later address stays put; a new ZP
-; cell takes them.
-                .res 2
+; ── editor.s: the clipboard's line (was disk.s's filename pointer's) ── $7A
+.ifndef PLATFORM_CELLS_IN_BSS
+cb_t:           .res 2          ; _sel_row: the row's line; _select: the mark's
 .endif
 
 ; ── editor.s: the open prompt (editor.md § Find and go-to) ─────────── $7C
@@ -396,8 +406,21 @@ ed_undo:        .res 1
 .segment "ZEROPAGE"
 .endif
 
-; ── main.s: the ESC mode switch (c128; main.md § Layer 4) ──────────── $89
-; The page's last cell, so no c128 cell moves for it (C6); the m65's is
+; ── the base page's tail (m65; zp.md § The m65 base page) ─────────── $99
+; The cells the C64 keeps in its old holes (above), but clip_base and
+; ed_total_lines: the base page's last 7 bytes, up to the stub.
+.ifdef PLATFORM_CELLS_IN_BSS
+        .exportzp cb_s, cb_line, cb_t, asm_pass
+cb_s:           .res 2          ; editor.s: a start in the text
+cb_line:        .res 2          ; editor.s: _to_line's target / the line count
+                                ;   before a paste
+cb_t:           .res 2          ; editor.s: _sel_row: the row's line; _select:
+                                ;   the mark's
+asm_pass:       .res 1          ; asm_err.s: 0 = pass 0, 1 = pass 1
+.endif
+
+; ── main.s: the ESC mode switch (c128; main.md § Layer 4) ──────────── $88
+; After the C64's cells, so no c128 cell moves for it (C6); the m65's is
 ; its base page's, above.
 .ifdef PLATFORM_ESC_MODES
   .ifndef PLATFORM_BASE_PAGE
@@ -405,4 +428,16 @@ ed_undo:        .res 1
 esc_armed:      .res 1          ; the REPL's last key was ESC: an X, 4 or 8
                                 ;   next switches the display
   .endif
+.endif
+
+; ── the page's tail (c128; zp.md § The c128 page 0) ────────────────── $89
+; The rest of the page below the KERNAL's $90: the editor's line run
+; (ed_init zeroes it as one run, _sel_redraw and the undo read the first
+; two cells by X: the order stays) and repl.s's rp_opc.
+.ifdef PLATFORM_ZP_ROOM
+        .exportzp ed_cur_line, ed_mark1, ed_top_line, rp_opc
+ed_cur_line:    .res 2          ; editor.s: the cursor's line (0-based)
+ed_mark1:       .res 2          ; editor.s: the mark's line + 1 (0: no mark)
+ed_top_line:    .res 2          ; editor.s: the line at screen row 0
+rp_opc:         .res 1          ; repl.s: the saved opcode / a column count
 .endif

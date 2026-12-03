@@ -98,20 +98,19 @@ save line — is in
 the error and warning lines are specified in
 [§ Error and warning lines](#error-and-warning-lines) below.
 
-**Depends on:** asm_line (`asm_line`), addr_mode (`_au_ws_end`), asm_err (`asm_err_code`,
-`asm_pass`), expr (`expr_eval`, `expr_error_str`, `expr_fwd`, the
+**Depends on:** asm_line (`asm_line`), addr_mode (`_au_ws_end`), asm_err (`asm_err_code`), expr (`expr_eval`, `expr_error_str`, `expr_fwd`, the
 scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`fold_char_a`, `sym_define`, `sym_clear`,
 `sym_stamp`, `sym_fwd`), gap_buffer (`define_ws_syms`, `ed_read_line`,
-`ed_read_rewind`, `clip_base`), log (`log_open`, `log_close`, `seg_line`,
+`ed_read_rewind`; on m65 `clip_base`), log (`log_open`, `log_close`, `seg_line`,
 `puts_imm`; on m65 also `info_bank`), mem (`kernal_bank_out`,
 `kernal_bank_in`; on m65 `far_write_ok`, the emit gate), cse_io (`io_is_blank`, `pet_to_scr`, `io_puts`,
 `io_putc`, `io_putdec`, `io_puthex4`, `io_clear_eol`, `io_utoa`,
 `dec_buf`), screen
 (`newline`), strings (`str_tag_org`, `str_range`, `str_cpu_err`,
 `err_overflow`, the `s_*` messages), zp (`kernal_out`, `asm_*`,
-`expr_*` (`asm_ptr` its alias), `sym_*`, `_as_wsize`,
-`cur_project_name` (BSS on m65), `rp_addr`, `rp_cnt`, `rp_save2`,
+`expr_*` (`asm_ptr` its alias), `sym_*`, `_as_wsize`, `asm_pass`,
+`clip_base` (c64, c128), `cur_project_name` (BSS on m65), `rp_addr`, `rp_cnt`, `rp_save2`,
 `rp_ptr2`).
 
 The ACC label-shadow warning `;!a shadow` is emitted by
@@ -420,8 +419,9 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 Total 195 bytes; on m65 237 (`asm_def_bank` and the 40 more bytes of
 `_line_buf`).
 
-`asm_pass` is not asm_src's: it is BSS of asm_err.s
-([asm_err.md](asm_err.md)); asm_src writes it at each pass.
+`asm_pass` is not asm_src's: it is zp.s's
+([asm_err.md § asm_pass](asm_err.md#asm_pass)); asm_src writes it at
+each pass.
 `_min_pc` / `_max_pc` are not exported; `seg_print_save` is their
 only reader outside the segment logger.
 

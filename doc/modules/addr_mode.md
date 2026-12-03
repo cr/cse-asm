@@ -15,7 +15,7 @@
 **In:** `asm_ptr` (ZP, pointer to the operand text, PETSCII,
 NUL-terminated; `expr_ptr`'s alias, so the evaluator reads and
 advances it in place), Y = 0 (offset); `_au_no_acc` (BSS, set by the
-caller); `asm_pass` (asm_err.s) and `asm_pc` for the forward-reference
+caller); `asm_pass` (zp.s) and `asm_pc` for the forward-reference
 rule; KERNAL banked out (it calls `expr_eval_nb`).
 **Out:** X = mode index (0–15 on C64 builds; 0–19 on the m65 build —
 [opcode_lookup.md § Mode constants](opcode_lookup.md#mode-constants)),
@@ -94,10 +94,10 @@ shadow warning.
 | `_au_far` | 1 | `MEGA_SUPPORT` only.  Result: 1 = the operand was written in brackets (`[e]`, `[e],z`), 0 otherwise.  Written by every mode_parse call; read by asm_line (far prefix). |
 
 **Depends on:** cse_io (io_is_blank), expr (expr_eval_nb, expr_fwd),
-asm_err (asm_syntax_error, asm_expr_error, asm_pass), symtab (sym_lookup
+asm_err (asm_syntax_error, asm_expr_error), symtab (sym_lookup
 — for shadow detection), log (log_warn — emits `;!a shadow` directly
 when an explicit `A` operand parses as ACC against a defined symbol
-`A`), strings (s_a_shadow), zp
+`A`), strings (s_a_shadow), zp (`asm_pass` among others)
 
 ## Design
 
@@ -215,7 +215,7 @@ ACC-accepting key ([asm_line.md § ACC mode handling](asm_line.md#acc-mode-handl
 
 ### Forward-reference handling
 
-During pass 0, `_au_read_val` consults `asm_pass` (in `asm_err.s`).
+During pass 0, `_au_read_val` consults `asm_pass` (zp.s's, [asm_err.md § asm_pass](asm_err.md#asm_pass)).
 When `asm_pass == 0` and the expression uses an undefined symbol,
 the routine substitutes `asm_pc + 2` (wide) rather than signalling
 `asm_expr_error`.  expr_eval has already parsed the *whole*
