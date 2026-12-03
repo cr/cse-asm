@@ -1069,7 +1069,7 @@ over it.
 - Your program runs in bank 0 at a CPU address: `j`, `b`, `t` and
   `o` take CPU addresses only, and `s` and `l` save and load bank 0.
 - Everything is readable; CSE refuses to write only where a write
-  would stop it — common RAM's routines at `$0204`–`$025d` and bank 1
+  would stop it — common RAM's routines at `$0204`–`$0264` and bank 1
   from your source text up ([Your program's rules](#your-programs-rules)).
 
 A break keeps your program's `$ff00`, its zero-page pointer, its RAM
@@ -1117,7 +1117,7 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
 | Region | Address | Use |
 |--------|---------|-----|
 | Your zero page | `$02`–`$8f` | Your variables (CSE keeps its own apart, as on the C64) |
-| KERNAL and BASIC | `$0090`–`$1bff` | The KERNAL's and BASIC's pages; `$0204`–`$025d` (BASIC's input buffer) holds CSE's way in and out |
+| KERNAL and BASIC | `$0090`–`$1bff` | The KERNAL's and BASIC's pages; `$0204`–`$0264` (BASIC's input buffer) holds CSE's way in and out |
 | Workspace | `0.1c00`–`0.feff` | Your programs and data |
 | Bank 1 | `1.0400` up to your source text | Yours too |
 | Source text | below CSE, bank 1 | The editor's source and its clipboard |

@@ -1380,9 +1380,9 @@ handler_finalize:
 ; configuration (the stub's) and page-0 pointer into the bank state,
 ; the pointer at physical page 0; then save_userland_state (tail: the
 ; frame is one jsr deep).  A RAM-1 configuration with common RAM's
-; bottom off cannot be resumed (c_resume would vanish under its own
-; sta): the session ends with ";!map" (platform_layer.md § User
-; transitions, the limit).
+; bottom off cannot be resumed (c_resume's next fetch after its stx
+; $FF00 would be RAM 1's page 2; a RAM-0 one resumes): the session ends
+; with ";!map" (platform_layer.md § User transitions, the limit).
 take_break:
         lda irq_rcr
         sta um_rcr

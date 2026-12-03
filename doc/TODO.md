@@ -6601,8 +6601,15 @@ cycle, test first on C128Emu (or x128 where the emulator cannot show
 it) — the four Severe ones one cycle, [§ The review's severe bugs — the
 delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
-- [ ] **Severe — a resume with common RAM's bottom off runs from
-  RAM 1, whatever the program's bank.**  `c_resume` (debugger.s)
+- [x] **Severe — a resume with common RAM's bottom off runs from
+  RAM 1, whatever the program's bank** — **fixed 2026-12-03**:
+  `c_resume` puts `$0E` in `$FF00` before the program's `$D506` (its
+  page 2 RAM 0's either way); the `;!map` limit stays RAM 1 with the
+  bottom off.  Test: test_c128_transit.py
+  `test_a_break_without_common_ram_in_ram_0_resumes` (failed before: a
+  ConfigTear at `c_resume`'s `sta $D506`).  c128 21 051 → 21 058 B
+  (+7, the cost line's; `COMMON` 97 B, `$0204–$0264`); c64 and m65
+  byte-identical.  The original entry: `c_resume` (debugger.s)
   writes the program's `$D506` while `$FF00` is still CSE's `$7E`
   (the order is forced: `$D506` is visible only with the I/O in), so
   with bit 2 clear its next fetch at `$02xx` is RAM 1's.

@@ -18,7 +18,8 @@ across a break and its resume.  K3:
 an NMI with RUN/STOP held at every instruction of the resume and of the
 break's entry is ignored, or a break `c` resumes exactly.  K2: a break
 from a RAM-1 configuration with common RAM's bottom off ends the
-session with `;!map`.
+session with `;!map`; one from a RAM-0 configuration with the bottom
+off resumes (S1, the C128 review).
 """
 
 import copy
@@ -138,6 +139,22 @@ def test_a_break_without_common_ram_in_ram_1_ends_the_session(at_prompt):
     assert any("map" in r for r in rows)
     assert emu.memory[emu.sym("in_userland")] == 0
     assert machine(emu)[:4] == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE)
+
+
+def test_a_break_without_common_ram_in_ram_0_resumes(at_prompt):
+    """S1: the resume writes the program's $D506 under $0E, whose page 2
+    is RAM 0's whatever common RAM does — c_resume's next fetch stays."""
+    emu = at_prompt
+    prog = asm(lda(0x00), sta(0xD506), [0x00, 0x00])   # common RAM off, BRK
+    after = ORG + len(prog)
+    run(emu, prog + asm(0xE8, [0x4C, after & 0xFF, after >> 8]), b"J $2000\r")
+    idle(emu)
+    assert not any("map" in emu.screen_text(r) for r in range(25))
+    assert emu.memory[emu.sym("um_rcr")] == 0x00
+    emu.inject_keys(b"C\r")
+    assert to_prompt_or(emu, after)
+    assert (emu.memory.cr, emu.memory.rcr) == (0x0E, 0x00)
+    assert emu.memory[emu.sym("in_userland")] == 0x80
 
 
 @pytest.fixture(params=[40, 80], ids=["40", "80"])

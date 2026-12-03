@@ -596,8 +596,15 @@ brk_stub:
 ; c_resume — PLAT_TO_USER's end (platform_layer.md § User transitions):
 ; A the program's RAM configuration, X its $FF00, its X and A on the
 ; stack above the RTI frame; in_userland $40 -> $80 last, so an NMI
-; before it is ignored and one at the rti breaks resumably.
+; before it is ignored and one at the rti breaks resumably.  The RAM
+; configuration goes in under $0E, whose page 2 is RAM 0's — this
+; stub's own page — whatever it says about common RAM (under $7E a
+; bottom switched off would fetch the next byte from RAM 1).
 c_resume:
+        pha
+        lda #CFG_USER
+        sta MMU_CR
+        pla
         sta MMU_RCR
         stx MMU_CR
         pla
