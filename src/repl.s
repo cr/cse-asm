@@ -2004,7 +2004,7 @@ addr_arg:
 ;
 ; In:  A = addr lo, X = addr hi.
 ; Out: C=0 in range, C=1 out of range.
-; Clobbers: A.
+; Clobbers: A (c128 bp_range_check_step: and Y).
 ; ───────────────────────────────────────────────────────────
 .proc bp_range_check_step
         cpx #>brk_stub
@@ -2019,20 +2019,21 @@ addr_arg:
         ; $FF00 (reg_cfg), where the BRK (bank 0's byte) fires — bit 6
         ; clear; $4000-$7FFF bit 1 set; $8000-$BFFF bits 2-3 set
         ; (memory_design.md § The write guard (c128))
+        txa                     ; Y := the address's 16 K quarter
+        asl
+        rol
+        rol
+        and #3
+        tay
         lda reg_cfg
         eor #$0E                ; the RAM bits 1-3 as zeros
-        cpx #$40
-        bcc @b6                 ; $0000-$3FFF: bit 6 alone
-        cpx #$80
-        bcc @b1
-        and #$4C                ; $8000-: bits 2-3 and 6 ($C000-: the
-        bcs @t                  ;   strict gate refuses; C=1: always)
-@b1:    and #$42                ; $4000-$7FFF: bit 1 and 6
-        bcc @t                  ; (C=0 from the cpx: always)
-@b6:    and #$40
-@t:     beq bp_range_check
+        and @mask,y
+        beq bp_range_check
         sec                     ; not bank 0's RAM there: refused
         rts
+@mask:  .byte $40, $42, $4C, $4C ; $0000- bit 6 alone, $4000- bit 1 and 6,
+                                ; $8000- bits 2-3 and 6 ($C000-: the
+                                ; strict gate refuses)
 .endif
 .endproc
 
@@ -2078,7 +2079,7 @@ addr_arg:
 ; bp_range_check_step.  Shared by cmd_step (first step) and
 ; main.s's handler step chain (every further step of t/o N).
 ; Out: C=0 all slots armable, C=1 a slot is out of range.
-; Clobbers: A, X.
+; Clobbers: A, X (c128: and Y).
 ; ───────────────────────────────────────────────────────────
 .proc step_targets_check
         lda step_next_lo

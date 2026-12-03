@@ -153,7 +153,8 @@ clean exit (`; rts`) the `pc:` field shows `cur_addr` at exit time;
 **Out:** C=0 when every nonzero slot passes `bp_range_check_step`
 (the workspace gate, or `brk_stub`; [§ Command → userland
 dispatch](#command--userland-dispatch)); C=1 when one does not.
-**Clobbers:** A, X; on m65 also `lens_ptr` (`bp_cpu_ok`).
+**Clobbers:** A, X; on m65 also `lens_ptr` (`bp_cpu_ok`); on c128
+also Y (`bp_range_check_step`'s mask index).
 
 The step-arming gate, shared by `cmd_step` (the first step) and
 main.s's handler step chain (every further step of `t N` / `o N`);
@@ -1117,7 +1118,8 @@ the same for `t 100` as for `t 1`.
 (c128)](../memory_design.md#the-write-guard-c128)); a step's target
 (`bp_range_check_step`) must also be bank 0's RAM under the program's
 `$FF00` (`reg_cfg`: bit 6 clear, bit 1 set for `$4000–$7FFF`, bits
-2–3 set for `$8000–$BFFF`), where its BRK fires.
+2–3 set for `$8000–$BFFF`; one mask a 16 K quarter of the address, from a
+four-byte table), where its BRK fires.
 On m65 `bp_cpu_ok` takes the address through the program's bank state
 to its physical byte, and `bp_flat_ok` asks `far_bp_ok` (the write
 guard's breakpoint entry): refused in CSE's page, the DOS buffers, banks
