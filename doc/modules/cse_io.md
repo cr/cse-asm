@@ -51,8 +51,10 @@ cse_io.s owns the far routines on c128: `far_sta` and `far_lda` in its
 pointer — `scr_sta_<ptr>` / `scr_lda_<ptr>` for a screen pointer
 (`SCR_STA` / `SCR_LDA`), `far_sta_<ptr>` / `far_lda_<ptr>` for a far
 pointer (`FAR_STA` / `FAR_LDA` on a `USER` pointer) —, which writes
-the pointer and its configuration (`$3F`, or the pointer's own third
-byte) into the routine's operands (platform.inc;
+the pointer into the routine's operand and falls through to its
+group's tail (the group's other entries `bne` to it: a zero-page
+pointer is never `$00`); the tail passes the configuration (`$3F`, or
+the pointer's own third byte) in A (platform.inc;
 [platform_layer.md § Far memory](../platform_layer.md#far-memory),
 [§ Display](../platform_layer.md#display)).
 

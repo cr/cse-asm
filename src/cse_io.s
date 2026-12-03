@@ -94,10 +94,12 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
 ; Bank 0's RAM and the program's view are not CSE's $7E: far_sta /
 ; far_lda run in common RAM (memory_design.md § Common RAM (c128)) with
 ; the access's configuration in $FF00 around the one access, $7E back.
-; An entry per pointer writes the pointer and the configuration into
-; their operands: scr_<op>_<ptr> a screen cell ($3F), far_<op>_<ptr> a
-; USER pointer (its own third byte).  All keep A X Y (lda: A the byte,
-; N/Z from it).  SCR_STA / SCR_LDA, FAR_STA / FAR_LDA (platform.inc).
+; An entry per pointer writes the pointer into the routine's operand
+; and falls through to its group's tail (the others `bne` to it: a
+; zero-page pointer is never $00), which passes the configuration in
+; A: scr_<op>_<ptr> a screen cell ($3F), far_<op>_<ptr> a USER pointer
+; (its own third byte).  All keep A X Y (lda: A the byte, N/Z from
+; it).  SCR_STA / SCR_LDA, FAR_STA / FAR_LDA (platform.inc).
         .export scr_sta__io_scr, scr_sta_ed_scr, scr_sta_ed_tmp
         .export scr_lda__io_scr, scr_lda_ed_tmp, scr_lda_rp_ptr, scr_lda_save_ptr
         .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc, far_sta_asm_out
@@ -110,9 +112,9 @@ save_ptr = read_ptr             ; editor.s's name for it
 f_xs:   .res 1                  ; the entries' X while they index the pointer
 
 .segment "COMMON"
+; far_sta / far_lda — A the configuration (far_sta: the byte on the
+; stack), the pointer in the operand.
 far_sta:
-        pha
-fs_cfg: lda #CFG_RAM0           ; the configuration: its entry's
         sta MMU_CR
         pla
 fs_op:  sta ($00),y             ; the pointer: its entry's
@@ -122,48 +124,66 @@ f_back: pha
         pla                     ; N/Z from A
         rts
 far_lda:
-fl_cfg: lda #CFG_RAM0
         sta MMU_CR
 fl_op:  lda ($00),y
         jmp f_back
 
 .segment "CODE"
-; The entries' shared tails: A the pointer (a store's byte on the stack).
-; The display by $D7 bit 7: the VIC's cell in bank 0's RAM through the
-; common-RAM routine, or the VDC's at the pointer plus Y through its
-; ports, which CSE's $7E shows (C6).
+; STA_ENTRY / LDA_ENTRY kind, ptr, tail — an entry: A the pointer (a
+; store's byte on the stack), on to `tail`; blank: the group's last,
+; which falls into the tail.
+.macro STA_ENTRY kind, ptr, tail
+.ident(.concat(kind, .string(ptr))):
+        pha
+        LDA_ENTRY_ ptr, tail
+.endmacro
+.macro LDA_ENTRY kind, ptr, tail
+.ident(.concat(kind, .string(ptr))):
+        LDA_ENTRY_ ptr, tail
+.endmacro
+.macro LDA_ENTRY_ ptr, tail
+        lda #ptr
+  .ifnblank tail
+        bne tail                ; always: no pointer at $00
+  .endif
+.endmacro
+
+; The cells' tails.  The display by $D7 bit 7: the VIC's cell in bank
+; 0's RAM through the common-RAM routine, or the VDC's at the pointer
+; plus Y through its ports, which CSE's $7E shows (C6).
+        STA_ENTRY "scr_sta_", _io_scr, cell_sta
+        STA_ENTRY "scr_sta_", ed_scr, cell_sta
+        STA_ENTRY "scr_sta_", ed_tmp
 cell_sta:
         bit MODE_80
         bmi @vdc
         sta fs_op + 1
         lda #CFG_RAM0           ; a VIC cell: bank 0's RAM
-        sta fs_cfg + 1
-        pla
         jmp far_sta
 @vdc:   jsr vdc_at
         pla                     ; the byte
-        stx f_xs
-        ldx #31                 ; the data register: the RAM there
         jsr vdc_put
 vdc_tail:
         ldx f_xs
         ora #0                  ; N/Z from A, C kept
         rts
+        LDA_ENTRY "scr_lda_", _io_scr, cell_lda
+        LDA_ENTRY "scr_lda_", ed_tmp, cell_lda
+        LDA_ENTRY "scr_lda_", rp_ptr, cell_lda
+        LDA_ENTRY "scr_lda_", save_ptr
 cell_lda:
         bit MODE_80
         bmi @vdc
         sta fl_op + 1
         lda #CFG_RAM0
-        sta fl_cfg + 1
         jmp far_lda
 @vdc:   jsr vdc_at
-        stx f_xs
-        ldx #31
         jsr vdc_get
         jmp vdc_tail
 
 ; vdc_at — the VDC's update address (registers 18 / 19) := the pointer
-; whose zero-page address is A, plus Y.  X, Y kept; clobbers A.
+; whose zero-page address is A, plus Y; X := 31, the data register (the
+; RAM there), the caller's X in f_xs.  Y kept; clobbers A.
 vdc_at:
         stx f_xs
         tax
@@ -178,13 +198,14 @@ vdc_at:
         pla
         inx                     ; 19
         jsr vdc_put
-        ldx f_xs
+        ldx #31
         rts
 
 ; vdc_put — VDC register X := A; vdc_get — A := VDC register X.  The
 ; register selected, then reached after the status's ready bit, as the
 ; KERNAL does (x128 shows the VDC busy after a data access).  A, X, Y
-; kept but the read's A; N/V/Z the status's.
+; kept but the read's A; V the status's, N/Z the status's (vdc_put) or
+; the byte's (vdc_get).
 vdc_put:
         stx VDC_REG
 :       bit VDC_REG
@@ -234,50 +255,30 @@ vdc_move:
         jsr vdc_get
         and #$7F
         jmp vdc_put
+
+; The USER pointers' tails: the configuration the pointer's third byte.
+        STA_ENTRY "far_sta_", rp_ptr, user_sta
+        STA_ENTRY "far_sta_", rp_ptr2, user_sta
+        STA_ENTRY "far_sta_", asm_pc, user_sta
+        STA_ENTRY "far_sta_", asm_out
 user_sta:
         sta fs_op + 1
         stx f_xs
         tax
         lda 2,x                 ; the pointer's configuration
-        sta fs_cfg + 1
         ldx f_xs
-        pla
         jmp far_sta
+        LDA_ENTRY "far_lda_", rp_ptr, user_lda
+        LDA_ENTRY "far_lda_", rp_ptr2, user_lda
+        LDA_ENTRY "far_lda_", _dasm_ptr, user_lda
+        LDA_ENTRY "far_lda_", _io_tmp
 user_lda:
         sta fl_op + 1
         stx f_xs
         tax
         lda 2,x
-        sta fl_cfg + 1
         ldx f_xs
         jmp far_lda
-
-.macro STA_ENTRY kind, ptr, tail
-.ident(.concat(kind, .string(ptr))):
-        pha
-        lda #ptr
-        jmp tail
-.endmacro
-.macro LDA_ENTRY kind, ptr, tail
-.ident(.concat(kind, .string(ptr))):
-        lda #ptr
-        jmp tail
-.endmacro
-        STA_ENTRY "scr_sta_", _io_scr, cell_sta
-        STA_ENTRY "scr_sta_", ed_scr, cell_sta
-        STA_ENTRY "scr_sta_", ed_tmp, cell_sta
-        LDA_ENTRY "scr_lda_", _io_scr, cell_lda
-        LDA_ENTRY "scr_lda_", ed_tmp, cell_lda
-        LDA_ENTRY "scr_lda_", rp_ptr, cell_lda
-        LDA_ENTRY "scr_lda_", save_ptr, cell_lda
-        STA_ENTRY "far_sta_", rp_ptr, user_sta
-        STA_ENTRY "far_sta_", rp_ptr2, user_sta
-        STA_ENTRY "far_sta_", asm_pc, user_sta
-        STA_ENTRY "far_sta_", asm_out, user_sta
-        LDA_ENTRY "far_lda_", rp_ptr, user_lda
-        LDA_ENTRY "far_lda_", rp_ptr2, user_lda
-        LDA_ENTRY "far_lda_", _dasm_ptr, user_lda
-        LDA_ENTRY "far_lda_", _io_tmp, user_lda
 .endif
 
 

@@ -652,13 +652,14 @@ natively or through the cells' routines).  The configuration byte:
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
 **Access.**  `FAR_LDA name` / `FAR_STA name` on a `USER` pointer call
-an entry of cse_io.s, `far_lda_<name>` / `far_sta_<name>` (5 / 6 B:
-the pointer's address into A, then a shared tail), which writes the
-pointer's address and its configuration byte (read through the address
-as `2,x`) into the operands of `far_lda` / `far_sta` in common RAM and
-jumps there: `$FF00`
+an entry of cse_io.s, `far_lda_<name>` / `far_sta_<name>` (2 / 3 B
+and a `bne`, or none for the group's last, which falls through: the
+pointer's address into A, then a shared tail), which writes the
+pointer's address into the operand of `far_lda` / `far_sta` in common
+RAM and jumps there with its configuration byte (read through the
+address as `2,x`) in A — no operand patch for it: `$FF00`
 ← the configuration around the one access, `$7E` back; A, X and Y
-kept, N/Z from A (~50 cycles a byte).  These are C2's cell routines,
+kept, N/Z from A (~70 cycles a byte).  These are C2's cell routines,
 general now (ruling 5: CSE's own — `INDFET` returns to the caller's
 configuration but takes a bank number of GETCFG's table, not a `$FF00`
 value): a screen cell's entry writes `$3F` as its configuration.  The
@@ -1123,12 +1124,13 @@ display by that bit at run time.  **40
 columns** (C2): the VIC's screen at `0.0400` is bank 0's RAM, which
 CSE's `$7E` does not show, so `SCR_LDA ptr` / `SCR_STA ptr` expand to
 `jsr scr_lda_<ptr>` / `scr_sta_<ptr>` (`PLATFORM_CELL_DRIVER`): an
-entry per pointer in CSE's image (cse_io.s; 5 / 6 B and a shared tail
-since C3b) writes the pointer and `$3F` (RAM 0) into the operands of `far_lda` /
-`far_sta`, the far routines in common RAM (10 + 17 B, one shared tail,
-[§ Far memory](#far-memory)) that put the configuration in `$FF00`
-around the access and `$7E` back; A, X and Y kept, N/Z from A (~50
-cycles a cell).  The pointers: `_io_scr`, `ed_scr`,
+entry per pointer in CSE's image (cse_io.s; 2 / 3 B and a `bne` to
+the group's shared tail, into which the group's last falls, C7b)
+writes the pointer into the operand of `far_lda` / `far_sta`, the far
+routines in common RAM (8 + 14 B, one shared tail,
+[§ Far memory](#far-memory)), and jumps there with `$3F` (RAM 0) in A,
+which they put in `$FF00` around the access, `$7E` back; A, X and Y
+kept, N/Z from A (66 cycles a VIC store with its `jsr`, 13 fewer than before C7b).  The pointers: `_io_scr`, `ed_scr`,
 `ed_tmp` (writes), `_io_scr`, `ed_tmp`, `rp_ptr`, `save_ptr` (reads) —
 a new site with another pointer adds its entry.  The cells hold one colour, as on the C64: the colour
 RAM is filled by the clear.  **80 columns** (C6): the same entries;
