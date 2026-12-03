@@ -596,8 +596,8 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
   (X, Y kept).  c64: empty.  The
   REPL's CPU-space rows go further: every byte through the lens on its
   own (`lens_stage`, `lens_poke`, [repl.md § Banks](modules/repl.md#banks-m65)).  They are used at
-  the REPL's command sites (`zp_stage_prep_addr`, `cmd_mem`'s edit,
-  `cmd_dot`, `dot_assemble`);
+  the REPL's command sites (`at_rp`, for `zp_stage_prep_addr`,
+  `cmd_mem`'s edit, `cmd_dot` and `h` / `f` / `T`; `dot_assemble`);
   the debugger's sites (`brk_pc`, the step engine) take CPU addresses
   and keep `FAR_USER`.  **`far_write_ok`** (mem.s, m65; X = the
   pointer; `far_bp_ok` the same for a breakpoint's write) answers whether a set far

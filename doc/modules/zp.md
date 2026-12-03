@@ -144,7 +144,8 @@ above keep their order there, and the far pointers among them widen:
     screen in `read_line` (`FAR_BANK_SCREEN`).
   - `rp_ptr2` — a user address (`FAR_USER`) in `step_next_pc`; the
     command's address (`FAR_CUR`, [repl.md § Banks](repl.md#banks-m65))
-    in `zp_stage_prep_addr`, `at_rp`, `cmd_dot` and `cmd_mem`; bank 3
+    in `at_rp` (for `zp_stage_prep_addr`, `cmd_dot`, `cmd_mem` and
+    `h` / `f` / `T`); bank 3
     for `lens_stage`'s `zp_stage_buf` (read by the same far loads as a
     flat row).  The `l` / `s` filename
     (`line_buf`, or `cur_project_name` — zp.s's BSS on m65) is read

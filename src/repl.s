@@ -2381,6 +2381,18 @@ io_addr:
         lda #':'
         jmp io_putc
 
+; at_rp — rp_ptr2 := rp_addr in its space (FAR_CUR), Y = 0: for zp_peek /
+; zp_poke (`m`'s and `.`'s rows and writes, `h` `f` `T`'s bytes; resident:
+; cold code may call it).  Clobbers A, P (m65: and X).
+at_rp:
+        lda rp_addr
+        sta rp_ptr2
+        lda rp_addr+1
+        sta rp_ptr2+1
+        FAR_CUR rp_ptr2
+        ldy #0
+        rts
+
 ; ═══════════════════════════════════════════════════════════
 ; zp_stage_prep — user-ZP read redirect for m/. displays.
 ;
@@ -2406,7 +2418,7 @@ io_addr:
 ; omitted because ZP_SAVE_LO = 0 today; if that ever changes, add
 ; a `cmp #ZP_SAVE_LO / bcc @live` before the upper-bound check.
 ;
-; In:  rp_ptr2 = source base address.
+; In:  rp_ptr2 = source base address, Y = 0 (at_rp).
 ; Out: zp_stage_buf populated, rp_ptr2 := zp_stage_buf (c64; m65: a
 ;      flat row is read in place, a CPU row staged by lens_stage).
 ; Clobbers: A, X, Y.
@@ -2419,12 +2431,8 @@ zp_stage_prep_addr:                     ; convenience entry: load
 :
 .endif
 .endif
-        lda rp_addr                     ; rp_ptr2 from rp_addr then
-        sta rp_ptr2                     ; fall through into the
-        lda rp_addr+1                   ; main zp_stage_prep body.
-        sta rp_ptr2+1
-        FAR_CUR rp_ptr2                 ; rp_addr: the command's space
-        ; fall through
+        jsr at_rp                       ; rp_ptr2 from rp_addr, Y = 0;
+        ; fall through                  ; then the zp_stage_prep body
 .proc zp_stage_prep
 .ifdef INTROSPECT
         ; Introspection build: no redirect.  rp_ptr2 already points
@@ -2433,9 +2441,8 @@ zp_stage_prep_addr:                     ; convenience entry: load
 .elseif .not .defined(PLATFORM_ZP_SWAP)
         rts                             ; a flat row: the bytes themselves
 .else
-        ldy #0                          ; every byte as the REPL shows it
-@lp:    jsr zp_peek                     ; (keeps Y)
-        sta zp_stage_buf,y
+@lp:    jsr zp_peek                     ; every byte as the REPL shows it
+        sta zp_stage_buf,y              ;   (keeps Y; from Y = 0: at_rp)
         iny
         cpy #MEM_ROW_MAX
         bcc @lp
@@ -3078,14 +3085,7 @@ brk_at_cur:
         lda rp_save
         beq @try_mne            ; not changed → try mnemonic
 
-        ; Write changed bytes (user-ZP aware).  zp_stage_prep above
-        ; may have repointed rp_ptr2 at zp_stage_buf; reset to
-        ; rp_addr so zp_poke's redirect check sees the real address.
-        lda rp_addr
-        sta rp_ptr2
-        lda rp_addr+1
-        sta rp_ptr2+1
-        FAR_CUR rp_ptr2
+        ; Write changed bytes (user-ZP aware).
 .ifdef PLATFORM_FAR
         lda rp_cnt              ; the whole run: not into the ROM banks
         jsr run_write_ok        ; (repl.md § Banks)
@@ -3093,7 +3093,10 @@ brk_at_cur:
         jmp dot_range
 :
 .endif
-        ldy #0
+        ; zp_stage_prep above may have repointed rp_ptr2 at
+        ; zp_stage_buf; reset to rp_addr so zp_poke's redirect check
+        ; sees the real address.
+        jsr at_rp               ; Y = 0
 @write: cpy rp_cnt
         bcs @show
         lda rp_hexbuf,y
@@ -3276,12 +3279,6 @@ brk_at_cur:
         ; (pop-trick), before any byte is written.
         ldy #0
         jsr _require_eoi_or_err
-        ; rp_ptr2 := rp_addr; zp_poke writes rp_ptr2+Y
-        lda rp_addr
-        sta rp_ptr2
-        lda rp_addr+1
-        sta rp_ptr2+1
-        FAR_CUR rp_ptr2
 .ifdef PLATFORM_FAR
         lda rp_cnt              ; the whole run: not into the ROM banks
         jsr run_write_ok        ; (repl.md § Banks)
@@ -3289,7 +3286,7 @@ brk_at_cur:
         jmp dot_range
 :
 .endif
-        ldy #0
+        jsr at_rp               ; zp_poke writes rp_ptr2 + Y, from 0
 @ed_wr: lda zp_stage_buf,y
         jsr zp_poke             ; (keeps Y)
         iny
@@ -3650,17 +3647,6 @@ rec_st:
         sta hft_rec+4,x
   .endif
 .endif
-        rts
-
-; at_rp — rp_ptr2 := rp_addr in its space (FAR_CUR), Y = 0: for zp_peek /
-; zp_poke.  m65: clobbers X.
-at_rp:
-        lda rp_addr
-        sta rp_ptr2
-        lda rp_addr+1
-        sta rp_ptr2+1
-        FAR_CUR rp_ptr2
-        ldy #0
         rts
 
 ; rp_inc / rp_dec — rp_addr one up / down: a CPU address wraps at
