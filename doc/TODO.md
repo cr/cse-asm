@@ -6151,6 +6151,54 @@ alternative, if the operator prefers it):
   whole top page; `$D505–$D50A`, not page `$D5`), by the guardrails
   rule — refuse only what stops CSE.
 
+#### The review's severe bugs — the record (2026-12-03)
+
+**Landed** on `c128`: 4344be2 opened (the delta); cf4758f S1 (the
+resume under `$0E`), 8d83fd0 S2 (a breakpoint is bank 0's byte, the
+step gate), 04dde5f S3 (the return reads the display again), 1a40545
+S4 (the guard's rows), c0d881f (the one-way platform tests of S2 and
+S3: same bytes).  Each fix's test written first and seen failing for
+the reason the delta named.
+
+| | estimate | measured |
+|---|---|---|
+| S1 `c_resume` | +7 | +7 (`COMMON` 90 → 97 B, `$0204–$0264`) |
+| S2 `SLOT_PTR`, the step gate | ≈ +19 | +25 |
+| S3 `kernal_screen_reset` | +3 | +3 |
+| S4 `span_ok` and its rows | ≈ +65 | +22 (one table replaced both old row tests) |
+| **c128** | ≈ +95 | **+57: 21 051 → 21 108 B**, 83 blocks (140 B to spare), floor `1.8500` (clean build) |
+
+c64 (6510, 6502) and m65 byte-identical to 4344be2's builds at every
+commit.  Tests: tests/c128 232 in 45.4 s (+7); Tier X 50 in 38.5 s;
+the main suite 1 618 in 61.8 s — over its 60 s with no main-suite test
+changed by this cycle (59.6 s at C7a): the standing item, for C7c's
+room report.
+
+**Unplanned.**  (1) S4: `m`'s first-and-last check cannot hold a row
+of six bytes inside a 16-byte run (`M $D504` and seven bytes would
+write the whole MMU), so every write now takes the run's overlap with
+the rows (`span_ok`) — found writing the test, inside the bug and its
+cost line.  (2) Step 1's first draft moved RESTORE alone's exit into
+common RAM; `c128_mem.json` refuted the premise (page 1 is the page-1
+pointer's bank whatever `$FF00` selects), and the draft was reverted
+before the commit.  (3) S2 and S3 first landed with `.else` /
+`.ifndef` on `PLATFORM_C128`, which the trait audit forbids; the main
+suite caught it after the commits, the fix-up commit has the same
+bytes.  The c128 path's runs miss tests/unit's audits: run
+test_platform_audit.py beside tests/c128 before a commit of
+platform-gated code.
+
+**Facts recorded.**  x128 (a scratch run, `-console`): the MMU's
+registers are not mirrored — `$D50C–$D5FF` read `$FF`, a write to
+`$D516` or `$D5F6` leaves `$D506` as it was (memory_design.md § The
+write guard (c128)).
+
+**Open from the review.**  The Behavioural entries of § Bugs — c128
+(`.`'s mnemonic now needs only `span_ok` with its length; ESC O's
+order; `$DD00`) and the Cosmetic one (`;!map`'s cooldown); the Test
+gap (ConfigTear); the Latent store (`update_workend`); the hypotheses,
+the m65's display switch among them.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
