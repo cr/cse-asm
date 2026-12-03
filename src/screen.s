@@ -328,15 +328,13 @@ THEME_LEN = * - theme_defaults
         lda theme_bg
         sta VIC_BG
 .ifdef PLATFORM_C128
-        and #$0F                ; the VDC's background, in either display
-        tax                     ;   (the VDC has no border of its own)
-        lda vdc_colour,x
-        ldx #26
+        tax                     ; the VDC's background, in either display
+        lda vdc_colour,x        ;   (the VDC has no border of its own; a
+        ldx #26                 ;   colour is 0-15, the C command's digit)
         jsr vdc_put
 .endif
-        lda theme_fg
 .ifdef PLATFORM_KERNAL_TEXT
-        tax                     ; the KERNAL's text colour: a colour
+        ldx theme_fg            ; the KERNAL's text colour: a colour
         lda pet_colour,x        ;   code through BSOUT
         KCALL CHROUT
   .ifdef PLATFORM_C128
@@ -344,6 +342,7 @@ THEME_LEN = * - theme_defaults
   .endif
         lda theme_fg
 .else
+        lda theme_fg
         ; Also update the KERNAL's text-colour variable at
         ; $0286 (CHRCOLOR — page-2 RAM, part of the KERNAL
         ; work area, NOT zero page).  KERNAL CHROUT ($FFD2)
@@ -727,12 +726,12 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
 ; ── set_speed — $D030 bit 0 for the active display: 2 MHz with the
 ; VDC, 1 MHz with the VIC, whose screen 2 MHz garbles (C6).  Clobbers A.
 set_speed:
+        lda MODE_80
+        asl                     ; C = $D7 bit 7: the VDC
         lda CLK_D030
         and #$FE
-        bit MODE_80
-        bpl :+
-        ora #1
-:       sta CLK_D030
+        adc #0                  ; bit 0 := C
+        sta CLK_D030
 vdc_text_r:
         rts
 
