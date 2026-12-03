@@ -371,8 +371,8 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
    22–23 → 23–24 (the cursor on row 24) do not overwrite their own
    source.  The strip copy reads and writes screen RAM, so it needs
    no banking (c128: two `_copy_row`, row H − 1 first, then H − 2 —
-   through the cell entries in 40 columns, one VDC block copy each in
-   80).
+   inside `copy_1000`'s `$D506` bracket in 40 columns, one VDC block
+   copy each in 80).
 3. `ed_ensure_init`.
 4. Smart indent seed: if the buffer is **truly empty** — both
    `gap_lo == buf_base` (no content before the gap) AND
@@ -397,10 +397,13 @@ verbatim.
 
 **On c128** (since C4, 40 columns): the c64's editor.  Its rows are
 the cells' entries (`SCR_STA ed_tmp`, `ed_scr`; `PLATFORM_CELL_DRIVER`),
-its geometry the run-time cells, its row scrolls `_copy_row` through
-the entries (a cell ~50 cycles: a full repaint ≈ 90 000 cycles, ~90 ms
-at 1 MHz; a one-row scroll ≈ 31 000) — not the KERNAL's window and
-`ESC V` / `ESC W`, which would cost bytes for a few milliseconds.  The
+its geometry the run-time cells, its row scrolls `_copy_row` — a
+plain `lda (save_ptr),y` / `sta (ed_scr),y` loop inside `copy_1000`'s
+`$D506` bracket (common RAM's bottom 4 K: both rows bank 0's screen),
+16 cycles a cell, not the entries' 122: `ed_scroll_up` on a 40-line
+text ≈ 58 000 cycles at 1 MHz (144 000 through the entries) —, not the
+KERNAL's window and `ESC V` / `ESC W`, which would cost bytes for a
+few milliseconds.  The
 screen save is the c64's (`PLATFORM_SAVE_UNDER_IO`): `REPL_SCREEN` is
 1 000 bytes of `IOBSS` at `1.D000`, under bank 1's I/O, written and
 read by `copy_1000` with common RAM's bottom widened to 4 K (bank 0's

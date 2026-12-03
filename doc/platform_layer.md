@@ -1139,7 +1139,7 @@ routines in common RAM (8 + 14 B, one shared tail,
 [§ Far memory](#far-memory)), and jumps there with `$3F` (RAM 0) in A,
 which they put in `$FF00` around the access, `$7E` back; A, X and Y
 kept, N/Z from A (66 cycles a VIC store with its `jsr`, 13 fewer than before C7b).  The pointers: `_io_scr`, `ed_scr`,
-`ed_tmp` (writes), `_io_scr`, `ed_tmp`, `save_ptr` (reads) —
+`ed_tmp` (writes), `_io_scr`, `ed_tmp` (reads) —
 a new site with another pointer adds its entry.  The cells hold one colour, as on the C64: the colour
 RAM is filled by the clear.  **80 columns** (C6): the same entries;
 their shared tails (`cell_sta`, `cell_lda`) take the VDC's body when
@@ -1163,11 +1163,14 @@ runs at 2 MHz while the VDC shows (`$D030` bit 0, which the VIC's
 display does not survive) and at 1 MHz while the VIC does; a fresh
 start gives the program the run premise's `$FC`, and a break keeps the
 program's `$D030` apart from CSE's (`c128_swap`).  The source editor's
-row scrolls are the c64's `_copy_row` through these entries in 40
-columns and one VDC block copy a row in 80 (`vdc_move`; C6 measured
+row scrolls are the c64's `_copy_row` in 40 columns, inside
+`copy_1000`'s `$D506` bracket with no cell entry ([§ Screen save](#screen-save)),
+and one VDC block copy a row in 80 (`vdc_move`; C6 measured
 on C128Emu, a 40-line text: a full repaint 159 ms in 40 columns at
-1 MHz, 207 ms in 80 at 2 MHz; a key that scrolls one row 179 ms in 40,
-in 80 319 ms cell by cell and 39 ms by block).  Everything else is the KERNAL's, through
+1 MHz, 207 ms in 80 at 2 MHz; a key that scrolls one row 179 ms in 40
+through the cell entries — code review 4: `ed_scroll_up` 144 000 cycles
+through them, 58 000 in the bracket —, in 80 319 ms cell by cell and
+39 ms by block).  Everything else is the KERNAL's, through
 `KCALL` and `BSOUT` (`PLATFORM_KERNAL_TEXT`, `c128_editor.json`):
 
 | Routine | c128 body |
@@ -1229,8 +1232,12 @@ each (`c128_mem.json`, *common 4K bottom, RAM 1*).  An interrupt inside
 the bracket comes back to it: the IRQ through the mirror and
 `$FF33` restores the `$FF00` it interrupted, the NMI stub reads `$D506`
 into `irq_rcr` and RESTORE alone puts it back; RUN/STOP+RESTORE ends
-in `cse_refresh` with CSE's `$7E` and `$04`, which the stub set.  The colour RAM is not
-saved (one colour, as on c64).  *(planned)* On the ROM installation
+in `cse_refresh` with CSE's `$7E` and `$04`, which the stub set.  The
+source editor's 40-column row copy (`_copy_row`, the scrolls' and the
+context strip's) takes the bracket's first half — `$D506` `$04` → `$05`
+around a plain `lda (save_ptr),y` / `sta (ed_scr),y` loop, both rows
+bank 0's screen — 16 cycles a cell instead of two cell entries' 122.
+The colour RAM is not saved (one colour, as on c64).  *(planned)* On the ROM installation
 the save is in CSE's state.  **80 columns** (C6): the VDC's block
 copy, inside the VDC (`vdc_move`, from `copy_1000`'s head on its
 pointers: at the screen a save, else a restore) — the

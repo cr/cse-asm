@@ -76,7 +76,8 @@ def test_the_cold_start_keeps_80_columns(at_prompt_80):
 # ── the cells ─────────────────────────────────────────────────────
 
 STA = ["_io_scr", "ed_scr", "ed_tmp"]
-LDA = ["_io_scr", "ed_tmp", "read_ptr"]          # rp_ptr's went with C7b's C5 (read_line: _io_scr)
+LDA = ["_io_scr", "ed_tmp"]                      # rp_ptr's went with C7b's C5 (read_line: _io_scr),
+                                                 # save_ptr's with _copy_row's bracket (CR4 B9)
 
 
 @pytest.mark.parametrize("ptr", STA)
@@ -96,7 +97,7 @@ def test_a_cell_read_comes_from_the_vdc(at_prompt_80, ptr):
     p = emu.sym(ptr)
     emu.memory.phys[p:p + 2] = bytes([0x20, 0x01])                 # VDC $0120
     vdc(emu).ram[0x0123] = 0x99
-    name = "scr_lda_" + ("save_ptr" if ptr == "read_ptr" else ptr)
+    name = "scr_lda_" + ptr
     emu.jsr(emu.sym(name), a=0, x=0x55, y=3)
     assert (emu.a, emu.x, emu.y) == (0x99, 0x55, 3)
     assert emu.p & emu.cpu.NEGATIVE and not emu.p & emu.cpu.ZERO

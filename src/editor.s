@@ -843,8 +843,10 @@ _line_back:                     ; ed_scr back to its line's start
 .endproc
 
 ; ── _copy_row — screen row X copied to ed_scr's row, the whole width
-; (m65: its colours too).  Clobbers A, Y, save_ptr (m65: also _io_scr,
-; _io_col and the DMA job: row_copy).  X kept.
+; (m65: its colours too; c128 40 columns: inside copy_1000's $D506
+; bracket, an interrupt's exit puts it back as copy_1000's).  Clobbers
+; A, Y, save_ptr (m65: also _io_scr, _io_col and the DMA job:
+; row_copy).  X kept.
 .proc _copy_row
 .ifdef PLATFORM_DMA
         txa                     ; one DMA job for the row, one for its
@@ -871,13 +873,16 @@ _line_back:                     ; ed_scr back to its line's start
         pla
         tax
         rts
-@cells:
-  .endif
+@cells: inc MMU_RCR             ; 40 columns: copy_1000's bracket, common
+  .endif                        ;   RAM's bottom 4 K (bank 0's screen in view)
         ldy LAST_COL
-@byte:  SCR_LDA save_ptr
-        SCR_STA ed_scr
+@byte:  lda (save_ptr),y        ; (c128: no cell entry, 16 cycles a cell)
+        sta (ed_scr),y
         dey
         bpl @byte
+  .ifdef PLATFORM_C128
+        dec MMU_RCR             ; the 1 K bottom back
+  .endif
         rts
 .endif
 .endproc

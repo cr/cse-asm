@@ -16,7 +16,8 @@ save in `IOBSS` under bank 1's I/O inside `copy_1000`'s bracket
 (`$D506` 4 K bottom, `$FF00` `$7F`) — and the matrices'
 representatives (the m65's, at 39 columns).  K1: the layout, the save
 and its strip, the representatives, the key sequences; K3: an IRQ and
-an NMI inside the bracket.  In 80 columns (C6, `at_prompt_80`: the
+an NMI inside the bracket, copy_1000's and the 40 columns' row copy's
+(`_copy_row`, the same `$D506` bracket).  In 80 columns (C6, `at_prompt_80`: the
 VDC's cells through the same entries): the layout, the VDC's screen
 saved to its own $1000 by the block copy and restored, the line cap's
 four at 79, the selection, RETURN on the bottom row, the key sequences;
@@ -208,6 +209,35 @@ def test_an_interrupt_inside_the_bracket_comes_back_to_it(at_prompt, kind):
         run = copy.deepcopy(emu)
         getattr(run, f"schedule_{kind}")(i)
         assert _save(run) == want, f"{kind} at step {i}"
+        assert run._steps - emu._steps > steps, f"{kind} at step {i}: not taken"
+
+
+def _row(emu):
+    """_copy_row of row 1 to row 0 in 40 columns, as ed_scroll_up calls it."""
+    emu.write_word(emu.sym("ed_scr"), SCREEN)
+    emu.jsr(emu.sym("_copy_row"), x=1, max_cycles=40_000)
+    m = emu.memory
+    return bytes(m.phys[SCREEN:SCREEN + 40]), m.cr, m.rcr, emu.cpu.x
+
+
+@pytest.mark.parametrize("kind", ["irq", "nmi"])
+def test_an_interrupt_inside_the_row_copy_comes_back_to_it(at_prompt, kind):
+    """K3: _copy_row's 40 columns copy inside copy_1000's $D506 bracket
+    (common RAM's bottom 4 K, no cell entry): an IRQ, and an NMI with
+    RUN/STOP up, at every instruction of it — the row whole, X kept,
+    CSE's $FF00 and $D506 after."""
+    emu = at_prompt
+    emu.disable_jiffy_clock()
+    emu.memory.phys[SCREEN + 40:SCREEN + 80] = bytes(range(1, 41))
+    probe = copy.deepcopy(emu)
+    want = _row(probe)
+    assert want == (bytes(range(1, 41)), CFG_CSE, RCR_CSE, 1)
+    steps = probe._steps - emu._steps
+    assert steps >= 4 * 40
+    for i in range(steps):
+        run = copy.deepcopy(emu)
+        getattr(run, f"schedule_{kind}")(i)
+        assert _row(run) == want, f"{kind} at step {i}"
         assert run._steps - emu._steps > steps, f"{kind} at step {i}: not taken"
 
 
