@@ -23,7 +23,12 @@ candidate (platform_layer.md § Gates, *Macro cost*).
 It checks itself before it reports (derive-or-die): its reading of the
 listing must count an invocation's continuation lines to it
 (`self_check`), and the bytes it reads from each source's listing must
-equal that module's bytes in the release map — else it stops.
+equal that module's bytes in the release map — else it stops.  A line
+of an `.org` block is listed at its absolute address (no `r`), and a
+`.res` lists its bytes as `xx`: they count to the module's total, which
+is checked against every segment the map gives it (BSS and the zero
+page included: a `.res` is reserved space wherever it sits), but not to
+a macro's cost — a `.res` in a macro (`FAR_PTR`) emits no code.
 
 Run after the release builds exist (`make macro-cost` builds them).
 """
@@ -72,6 +77,11 @@ def build_flags(args):
 CALL_OPCODES = {"20", "4C"}    # JSR, JMP: an expansion that is a call already
 
 
+# A listing line: the address (`r` relocatable; a space in an `.org`
+# block, absolute), the include depth.
+LISTED = re.compile(r"[0-9A-F]{6}[r ] ")
+
+
 def listing_first_byte(line):
     """The first byte ca65 lists on a line, or None."""
     m = re.search(r"[0-9A-F]{2}|rr", line[11:24])
@@ -79,9 +89,14 @@ def listing_first_byte(line):
 
 
 def listing_bytes(line):
-    """The bytes ca65 lists on one listing line (ca65's fixed columns:
-    the address 0-6, the bytes 11-23, the source from 24)."""
+    """The code bytes ca65 lists on one listing line (ca65's fixed
+    columns: the address 0-6, the bytes 11-23, the source from 24)."""
     return len(re.findall(r"[0-9A-F]{2}|rr", line[11:24]))
+
+
+def listing_reserved(line):
+    """The bytes a `.res` reserves on one listing line (`xx`)."""
+    return line[11:24].split().count("xx")
 
 
 def listing_costs(lst_text, names):
@@ -91,7 +106,7 @@ def listing_costs(lst_text, names):
     cur = None
     in_def = False      # inside a .macro body: text, not an expansion
     for line in lst_text.splitlines():
-        if not re.match(r"[0-9A-F]{6}r", line):
+        if not LISTED.match(line):
             continue
         nbytes = listing_bytes(line)
         src = line[24:].split(";")[0].strip()
@@ -130,19 +145,24 @@ def self_check():
         "000005r 1  D0           ",
         "000006r 1  20 rr rr             TWO rr",
         "000009r 1  60                   rts",
+        "00000Ar 1                       .org $0100",
+        "000100  1  A9 03 8D 20          TWO 4",
+        "000104  1  D0           ",
+        "000105  1  xx xx        cell:   .res 2",
     ])
     got = listing_costs(lst, {"TWO"})
-    if got != [["TWO", 5, "A9"], ["TWO", 3, "20"]]:
+    lines = [line for line in lst.splitlines() if LISTED.match(line)]
+    if (got != [["TWO", 5, "A9"], ["TWO", 3, "20"], ["TWO", 5, "A9"]]
+            or sum(map(listing_reserved, lines)) != 2):
         raise SystemExit(f"macro_cost: the listing reader is broken: {got}")
 
 
 def _map_bytes(build):
-    """{source: bytes it puts in the image} from the build's release map."""
+    """{source: bytes of every segment it contributes} from the build's
+    release map (the reserved ones too: BSS, KBSS, IOBSS, the zero page)."""
     from size_report import read_modules
     modules = read_modules(ROOT / "build/release" / MAP_DIR[build] / "cse.map")
-    return {mod[:-2]: sum(n for seg, n in segs.items()
-                          if not seg.endswith("BSS") and seg != "ZEROPAGE")
-            for mod, segs in modules.items()}       # BSS, KBSS, IOBSS: no bytes
+    return {mod[:-2]: sum(segs.values()) for mod, segs in modules.items()}
 
 
 def measure(build, names):
@@ -159,8 +179,8 @@ def measure(build, names):
                             str(ROOT / "src" / (src + ".s"))],
                            cwd=ROOT, check=True, capture_output=True)
             text = open(lst).read()
-            listed = sum(listing_bytes(line) for line in text.splitlines()
-                         if re.match(r"[0-9A-F]{6}r", line))
+            listed = sum(listing_bytes(line) + listing_reserved(line)
+                         for line in text.splitlines() if LISTED.match(line))
             if listed != in_map.get(src, 0):
                 wrong.append(f"{src}: listing {listed} B, map {in_map.get(src, 0)} B")
             # A site of 0 bytes is a line in a false conditional (ca65
