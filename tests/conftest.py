@@ -646,8 +646,6 @@ class MemSymbols:
         self.kernal_bank_in      = s["kernal_bank_in"]
         self.zp_exchange         = s["zp_exchange"]
         self.cse_start           = s["cse_start"]
-        self.cse_end             = s["cse_end"]
-        self.cse_zp_end          = s["cse_zp_end"]
 
         # BSS
         self.userland_zp_buf = s["userland_zp_buf"]
@@ -655,9 +653,8 @@ class MemSymbols:
         # ZP flag from zp.s
         self.kernal_out = s["kernal_out"]
 
-        # Linker-defined segments (for assertions about cse_start/end)
+        # Linker-defined segment (for the assertion about cse_start)
         self.code_run = s["__BORDER_RUN__"]
-        self.zp_last  = s["__ZP_LAST__"]
 
         # _zp_end_val is a local RODATA byte but we can read it via the
         # lbl file (debug build exports @local labels too).

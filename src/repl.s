@@ -147,7 +147,9 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import clip_base               ; gap_buffer.s: the workspace's bound (workend + 1)
 
 ; ── Imports: memory info ───────────────────────────────────
-        .import cse_start, cse_end
+.ifndef PLATFORM_APART
+        .import cse_start               ; mem.s: the runtime's start
+.endif
 .ifdef PLATFORM_BANK_STATE
         .import far_user, far_user_w, far_write_ok, far_bp_ok, lens_kind ; mem.s
         .import swap_image, peek_far            ; debugger.s (the swapped cells)
@@ -5438,12 +5440,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr cse_start
         sta rp_addr
         stx rp_addr+1
-        jsr cse_end
-        sec
-        sbc #1
+        lda #<(HIMEM - 1)       ; the runtime's last byte
         sta rp_cnt
-        txa
-        sbc #0
+        lda #>(HIMEM - 1)
         sta rp_cnt+1
         lda #<str_cse_rt
         sta rp_ptr

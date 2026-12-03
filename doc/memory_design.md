@@ -759,9 +759,8 @@ reloads the ROM (`hyppo_reset`).  M65Emu stops a run that fetches an
 instruction from `3.0000–3.1FFF`
 ([testing.md § M65Emu](testing.md#m65emu--the-m65-integration-harness)).
 
-`HIMEM` (`cse_end`) is `PROG_HI + 1` = `$C000`: the first byte past
-the program region, which is what the user's map offers
-([mem.md § cse_end](modules/mem.md#cse_end)).
+`HIMEM` is `PROG_HI + 1` = `$C000`: the first byte past
+the program region, which is what the user's map offers.
 
 CSE's regions in banks 2–3 held C65 BASIC, BASIC 65's graphics
 material and the C64-mode ROMs (C64 BASIC, C64 KERNAL, character sets
@@ -1177,7 +1176,7 @@ also installs the resident stub and makes the ROM banks writable
 mem.s is the permanent home of the memory services: KERNAL banking
 with the `kernal_out` batch flag, the CPU-port-aware ZP exchange
 used at every kernel↔userland transition, and the runtime-extent
-queries (`cse_start`, `cse_end`, `cse_zp_end`).  On m65 it has no
+queries (`cse_start` on c64, `cse_zp_end` on m65).  On m65 it has no
 ZP exchange (no swap) and hosts the resident stub instead, and
 the monitor's CPU lens (`far_user`, `far_write_ok`).
 Interface: [mem.md](modules/mem.md).

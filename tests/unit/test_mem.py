@@ -8,7 +8,7 @@ Exercises only the documented API (not implementation details).
 
 Coverage of the documented contract
 -----------------------------------
-All 6 entry points + the BSS buffer + the 2 exported constants:
+All 4 entry points + the BSS buffer + the 2 exported constants:
 
     kernal_bank_out / kernal_bank_in
         bit-1-of-$01 toggle, other-bit preservation, the kernal_out
@@ -18,10 +18,9 @@ All 6 entry points + the BSS buffer + the 2 exported constants:
         128-byte ZP swap both ways, each side's DDR ($00) carried
         across (not the transient $FF), $80..$FF untouched.
 
-    cse_start / cse_end / cse_zp_end
-        Segment-query accessors; A/X cross-checked against the
-        linker-exported `__BORDER_RUN__` / `__ZP_LAST__` values and the
-        hardcoded $D000 HIMEM.
+    cse_start
+        The runtime-start query (c64's); A/X cross-checked against the
+        linker-exported `__BORDER_RUN__`.
 
     userland_zp_buf                      (BSS, verified via the exchange)
     ZP_SAVE_LO=$00 / ZP_SAVE_LEN=128     (implicit — tests use the values)
@@ -37,9 +36,9 @@ on C64Emu, which models the port (TestHardwareOnlyContract, Tier I).
 Bundle
 ------
 `zp.s + mem.s` (see conftest._MEM_SOURCES).  No stub — mem.s is a
-zp-only leaf and needs only the linker-provided `__BORDER_RUN__` and
-`__ZP_LAST__` symbols (test.cfg doesn't auto-define `__BORDER_RUN__`,
-so conftest passes `-D __BORDER_RUN__=$4000` to ld65).
+zp-only leaf and needs only the linker-provided `__BORDER_RUN__`
+symbol (test.cfg doesn't auto-define it, so conftest passes
+`-D __BORDER_RUN__=$4000` to ld65).
 """
 
 import pytest
@@ -167,7 +166,7 @@ class TestZpExchange:
 
 
 # ═════════════════════════════════════════════════════════════════
-# §3  Segment-query accessors
+# §3  The runtime-start query
 # ═════════════════════════════════════════════════════════════════
 
 class TestCseStart:
@@ -178,27 +177,6 @@ class TestCseStart:
         got = lo | (hi << 8)
         assert got == mem_syms.code_run, \
             f"cse_start returned ${got:04X}, expected ${mem_syms.code_run:04X}"
-
-
-class TestCseEnd:
-    def test_returns_d000_in_ax(self, mem_syms):
-        cpu = make_cpu(mem_syms)
-        jsr(cpu, mem_syms.cse_end)
-        got = cpu.a | (cpu.x << 8)
-        assert got == 0xD000, \
-            f"cse_end returned ${got:04X}, expected $D000"
-
-
-class TestCseZpEnd:
-    def test_returns_zp_last_low_byte(self, mem_syms):
-        """cse_zp_end returns A = low(__ZP_LAST__) (X is not set: mem.md
-        § cse_zp_end).  ld65's __ZP_LAST__ already is the first byte
-        after the segment."""
-        cpu = make_cpu(mem_syms)
-        jsr(cpu, mem_syms.cse_zp_end)
-        expected = mem_syms.zp_last & 0xFF
-        assert cpu.a == expected, \
-            f"cse_zp_end A=${cpu.a:02X}, expected ${expected:02X}"
 
 
 # ═════════════════════════════════════════════════════════════════

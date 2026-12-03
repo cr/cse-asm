@@ -15,10 +15,9 @@
 ;     userland_zp_buf    BSS (128 B): the zero page not live — the
 ;                        user's while CSE runs, CSE's while the user's
 ;
-;   Misc queries:
-;     cse_start          returns the runtime start in A/X (m65: HIMEM)
-;     cse_end            returns HIMEM in A/X
-;     cse_zp_end         returns first free ZP byte in A
+;   Queries (each on the builds that call it):
+;     cse_start          c64: the runtime start in A/X
+;     cse_zp_end         m65: the first free byte of CSE's base page in A
 
         .setcpu "6502"
         .include "platform.inc"
@@ -35,14 +34,19 @@
 .ifdef PLATFORM_KERNAL_BANKED
         .export cold_enter, cold_leave
 .endif
-        .export cse_start, cse_end, cse_zp_end
+.ifndef PLATFORM_APART
+        .export cse_start                   ; the runtime in bank 0 (c64)
+.endif
+.ifdef PLATFORM_BASE_PAGE
+        .export cse_zp_end                  ; a page of CSE's own (m65)
+.endif
 .ifdef PLATFORM_ZP_SWAP                     ; m65: no ZP swap (§ Base page)
         .export zp_exchange
         .export userland_zp_buf
 .endif
 
 ; ── Imports ──────────────────────────────────────────────────
-        .import __ZP_LAST__
+        .import __ZP_LAST__     ; m65: the first free byte (cse_zp_end)
         .import __BORDER_RUN__  ; c64: the runtime start (cse_start)
         .importzp kernal_out                    ; zp.s
 
@@ -150,34 +154,24 @@ cold_leave:
         rts
 .endif
 
+.ifndef PLATFORM_APART
 ; ═════════════════════════════════════════════════════════════
-; cse_start — return the runtime start address in A/X (m65: HIMEM)
+; cse_start — return the runtime start address in A/X
 ; ═════════════════════════════════════════════════════════════
 cse_start:
-.ifdef PLATFORM_APART
-        lda #<HIMEM             ; CSE is not in bank 0: the program
-        ldx #>HIMEM             ; region ends where it starts
-.else
         lda #<__BORDER_RUN__
         ldx #>__BORDER_RUN__
+        rts
 .endif
-        rts
 
-; ═════════════════════════════════════════════════════════════
-; cse_end — return first byte past runtime in A/X
-;   HIMEM: c64 $D000 (BSS ends just before I/O), m65 PROG_HI + 1.
-; ═════════════════════════════════════════════════════════════
-cse_end:
-        lda #<HIMEM
-        ldx #>HIMEM
-        rts
-
+.ifdef PLATFORM_BASE_PAGE
 ; ═════════════════════════════════════════════════════════════
 ; cse_zp_end — return first free ZP byte in A (X untouched)
 ; ═════════════════════════════════════════════════════════════
 cse_zp_end:
         lda #<__ZP_LAST__       ; ld65: first byte past ZEROPAGE
         rts
+.endif
 
 .ifdef PLATFORM_M65                     ; the MEGA65's MAP, port and $D030
 ; ═════════════════════════════════════════════════════════════

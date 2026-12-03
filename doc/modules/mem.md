@@ -84,38 +84,27 @@ Callers (debugger.s, the only ones):
 - `_rtu_body` (`run_user`'s, fresh start and resume alike;
   kernel → userland): the kernel's ZP into the buffer, the user's live.
 
-### cse_start
+### cse_start (c64 only)
 **In:** none
 **Out:** A/X = `__BORDER_RUN__` (runtime start address, lo/hi; the
 `BORDER` segment leads the runtime)
 **Clobbers:** A, X
 
-**On m65:** A/X = `PROG_HI + 1`: CSE does not run in bank 0, and the
-program region ends below the interface ROM
-([memory_design.md § Memory Map — m65](../memory_design.md#memory-map--m65-mega65-mode)).
+Callers: `main.s` cold init (the end of the workspace fill),
+`repl.s` (`i` map).  The builds whose CSE lives outside the program's
+RAM (`PLATFORM_APART`: m65, c128) have no caller and no routine.
 
-Callers: `main.s` cold init (c64: the end of the workspace fill),
-`repl.s` (`i` map).
-
-### cse_end
-**In:** none
-**Out:** A/X = $D000 (HIMEM, first byte past the runtime image)
-**Clobbers:** A, X
-
-Caller: `repl.s` (`i` map).
-
-**On m65:** A/X = `PROG_HI + 1`, as `cse_start`.
-
-### cse_zp_end
+### cse_zp_end (m65 only)
 **In:** none
 **Out:** A = first free ZP byte — `<__ZP_LAST__`, which ld65 defines as
 the first address past the ZEROPAGE segment
 **Clobbers:** A
 
-Caller: `main.s` cold init on m65 (fills the free part of CSE's base
-page with `$FF` from there up to the stub, `ZP_FILL_END` − 1,
-compared before each store).  On c64 CSE's ZP is full (`__ZP_LAST__`
-= `$80`), cold init has no free-ZP fill, and only the tests call it.
+Caller: `main.s` cold init (fills the free part of CSE's base page
+with `$FF` from there up to the stub, `ZP_FILL_END` − 1, compared
+before each store).  Built where CSE has a base page of its own
+(`PLATFORM_BASE_PAGE`); the c64's and the c128's zero page has no
+free byte to fill.
 
 ### far_user, far_user_w (m65 only)
 **In:** X = a far pointer's base-page offset; the pointer's offset
