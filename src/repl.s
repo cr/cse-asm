@@ -3479,16 +3479,14 @@ hft_count:
         bpl @cpu
         bit rp_flat
         bmi @sub                ; flat - flat
-        lda rp_addr             ; flat + a length
-        ora rp_addr+1
-        beq @bad
-        lda rp_addr
+        lda rp_addr             ; flat + a length: the length - 1
         sec
         sbc #1
         sta rp_cnt
         lda rp_addr+1
         sbc #0
         sta rp_cnt+1
+        bcc @bad                ; a borrow: the length 0
         clc
         rts
 @cpu:   bit rp_flat
