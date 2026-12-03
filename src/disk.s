@@ -199,14 +199,11 @@ _close2:
         lda #0
         sta fl_buf              ; empty status if no drive answers
 .ifdef PLATFORM_ST_CELL
-        sta ST
-.endif
+        jsr _probe
+.else
         lda cur_device
         KCALL LISTEN
         KCALL UNLSN
-.ifdef PLATFORM_ST_CELL
-        lda ST
-.else
         KCALL READST
 .endif
         bmi @done               ; device not present
@@ -247,6 +244,19 @@ _close2:
 @done:  rts
 .endproc
 
+.ifdef PLATFORM_ST_CELL
+; _probe — ST cleared, LISTEN / UNLSN to the current device, A := ST
+; (N: no device).  floppy_read_status's and list_directory's probe.
+_probe:
+        lda #0
+        sta ST
+        lda cur_device
+        KCALL LISTEN
+        KCALL UNLSN
+        lda ST
+        rts
+.endif
+
 ; ═════════════════════════════════════════════════════════
 ; list_directory — the directory listing of cur_device
 ;
@@ -278,12 +288,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         KCALL SETNAM
 
 .ifndef PLATFORM_DIR_BUFFER
-        lda #0                  ; probe: CHKIN on a missing device hangs
-        sta ST
-        lda cur_device
-        KCALL LISTEN
-        KCALL UNLSN
-        lda ST
+        jsr _probe              ; probe: CHKIN on a missing device hangs
         jmi @err                ; device not present: nothing printed
         lda #DIR_LFN            ; SETLFS DIR_LFN,device,0 — the listing
         ldy #0
@@ -296,7 +301,6 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         sta @eof
         jsr @rd                 ; the load address: skipped
         jsr @rd
-        jcs @done
 .else
         ; SETLFS 0,device,0  (SA=0 → load to given address)
         lda #0
@@ -331,33 +335,27 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 @entry:
         ; A line: the link (0: the end), the block count, the text
         jsr @rd
-        jcs @done
         sta @blocks             ; (the link's low byte, for the test)
         jsr @rd
-        jcs @done
         ora @blocks
         jeq @done               ; link = 0: no more lines
         jsr @rd
-        jcs @done
         sta @blocks
         jsr @rd
-        jcs @done
         sta @blocks+1
 
         ; Read line text into fl_buf (terminated by $00), at most 30
         lda #0
         sta @textlen
 @rdtxt: jsr @rd
-        jcs @done
         beq @got_line           ; $00 = line end
         ldy @textlen
         cpy #30
-        bcs @skip_char          ; truncate: skip but keep reading
+        bcs @rdtxt              ; truncate: skip but keep reading
         sta fl_buf,y
         iny
         sty @textlen
-@skip_char:
-        jmp @rdtxt
+        bne @rdtxt              ; (always: Y at most 30)
 @got_line:
         ldy @textlen
         lda #0
@@ -526,8 +524,10 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 @err:
         rts
 
-; Helper: A := the listing's next byte (Z from it), C=0; C=1 at its
-; end (or a read error).  Clobbers X, Y.
+; Helper: A := the listing's next byte (Z from it).  At its end (or a
+; read error) it does not return: its return address is dropped and
+; @done ends the listing — every call is from list_directory's own
+; level.  Clobbers X, Y.
 .ifndef PLATFORM_DIR_BUFFER
 @rd:    lda @eof                ; the last byte came with EOI (or an
         bne @rd_end             ; error): the end
@@ -538,13 +538,9 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         and #$BF                ; an error bit (not EOI): no byte
         bne @rd_err
         pla
-        clc
         rts
 @rd_err:
         pla
-@rd_end:
-        sec
-        rts
 .else
 @rd:    lda disk_ptr+1          ; the end of the loaded data?
         cmp @end_hi
@@ -560,12 +556,12 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         bne :+
         inc disk_ptr+1
 :       pla
-        clc
-        rts
-@rd_end:
-        sec
         rts
 .endif
+@rd_end:
+        pla                     ; the caller's return address
+        pla
+        jmp @done
 
 ; Helper: print char in A inverted: io_putc, then bit 7 set on the
 ; cell it wrote — io_putc leaves _io_scr on the row and Y = IO_CX.

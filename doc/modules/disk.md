@@ -85,8 +85,8 @@ file is left open.
 the user's memory**.
 
 On c64 the listing **streams**: the device is probed (LISTEN /
-UNLSN, as `floppy_read_status` does — CHKIN on a missing device hangs
-in the KERNAL), then SETLFS + OPEN `"$"` on LFN 3 with SA 0 (through `_open_lfn`),
+UNLSN, `floppy_read_status`'s probe, one routine, `_probe` — CHKIN on
+a missing device hangs in the KERNAL), then SETLFS + OPEN `"$"` on LFN 3 with SA 0 (through `_open_lfn`),
 CHKIN, and the
 BASIC-style lines are read byte by byte (CHRIN, READST after each)
 and printed as they arrive; a key between entries is read with the
