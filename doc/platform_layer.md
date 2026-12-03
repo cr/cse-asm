@@ -116,7 +116,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_SAVE_UNDER_IO` | the editor's REPL screen save is RAM under the I/O, copied by the CPU with the I/O switched out: `copy_1000`, `REPL_SCREEN` in `IOBSS` ([§ Screen save](#screen-save)) | ✓ | — | ✓ (C4, 40 columns) |
 | `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |
 | `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3: the `USER` pointers) |
-| `PLATFORM_FLAT` | flat addresses `B.AAAA`: the two address spaces of the REPL — the current and the command address with their space (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`), the prefix on rows and in the prompt (m65 `put_bank`, the c128's in `io_addr`; `parse_flat_ptr1`), the carry of `+` / `-` into the bank, the spaces in `h` / `f` / `T`'s records ([repl.md § Banks](modules/repl.md#banks-m65)) | — | ✓ (28 bits) | ✓ (C3c: the two banks; the literal read by shape, not an expression factor — ruling 2) |
+| `PLATFORM_FLAT` | flat addresses `B.AAAA`: the two address spaces of the REPL — the current and the command address with their space (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`; c128: the flag `$80` \| the bank, no bank word), the prefix on rows and in the prompt (m65 `put_bank`, the c128's in `io_addr`; `parse_flat_ptr1`), the carry of `+` / `-` into the bank, the spaces in `h` / `f` / `T`'s records ([repl.md § Banks](modules/repl.md#banks-m65)) | — | ✓ (28 bits) | ✓ (C3c: the two banks; the literal read by shape, not an expression factor — ruling 2) |
 | `PLATFORM_SRC_FAR` | the source text in another bank than CSE's data | — | ✓ | — |
 | `PLATFORM_FAR_STRINGS` | CSE's strings are read through a far pointer with CSE's bank (`io_puts`: `FAR_BANK`, `FAR_LDA`); without it a plain `(zp),y` in the CPU's view, which is CSE's (the c128's `$7E`) | — | ✓ | — |
 | `PLATFORM_APART` | CSE and the source live outside the program's RAM: a fixed `workend`, the program region's top not the runtime's start (`__BORDER_RUN__`, the c64's) | — | ✓ | ✓ |
@@ -651,7 +651,7 @@ natively or through the cells' routines).  The configuration byte:
 | Macro | c128 |
 |---|---|
 | `FAR_USER name` | the program's view: `reg_cfg` (its captured `$FF00`; the run premise's `$0E` before a run, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does |
-| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128)): a bank address `B.AAAA` (`rp_flat` set, `rp_bank` the bank) its RAM — `$3F` for bank 0, `$7F` for bank 1 —, a CPU address `FAR_USER` |
+| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128)): a bank address `B.AAAA` (`rp_flat` `$80` \| the bank) its RAM — `$3F` for bank 0, `$7F` for bank 1 —, a CPU address `FAR_USER` |
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
 **Access.**  `FAR_LDA name` / `FAR_STA name` on a `USER` pointer call
