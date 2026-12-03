@@ -388,23 +388,15 @@ FK_F2 = * - fk_keys + 1
         .assert <WORKSTART = 0, error, "the workspace fill goes by pages"
 .endif
 
-        ; ── 12. I/O + screen ──
-        jsr io_init
-        jsr theme_init
-.ifdef PLATFORM_KERNAL_TEXT
-        jsr set_charset         ; first: $0E sets the editor's attribute $F1
-                                ;   bit 7 (the lower-case set), which the
-                                ;   VDC's clear copies into every cell (C7a)
-.endif
+        ; ── 12. Global state, I/O, theme, charset: the recover path's
+        ;       body (idempotent: steps 4-5 run again), then the
+        ;       screen.  The charset before the clear: on c128 $0E sets
+        ;       the editor's attribute $F1 bit 7 (the lower-case set),
+        ;       which the VDC's clear copies into every cell (C7a) ──
+        jsr hw_reinit_body
         jsr reset_screen
-.ifndef PLATFORM_KERNAL_TEXT    ; (the editor's clear keeps the set)
-        jsr set_charset
-.endif
 
-        ; ── 13. Global state ──
-        jsr reset_globals
-
-        ; ── 14. Splash ──
+        ; ── 13. Splash ──
 .ifndef PLATFORM_GEOMETRY
         lda #SCREEN_HEIGHT - 10
 .else
@@ -425,7 +417,7 @@ FK_F2 = * - fk_keys + 1
         jsr log_info
         jsr prompt_row
 
-        ; ── 15. Enter the REPL (SP = STACK_TOP).  Splash is already
+        ; ── 14. Enter the REPL (SP = STACK_TOP).  Splash is already
         ;       drawn; the prompt is drawn by main_loop_top's first
         ;       `jsr show_prompt`.
         jmp main_loop_top
@@ -1010,35 +1002,6 @@ c_exit_irq:
 .segment "CODE"
 .endif
 
-; ── reset_globals ────────────────────────────────────────────
-reset_globals:
-        lda #ST_REPL
-        sta state
-        lda #$10
-        sta block_size
-        lda #0
-        sta block_size+1
-        sta cur_addr
-        sta run_user_pending
-.ifdef PLATFORM_FLAT
-        sta cur_flat            ; a CPU address (repl.md § Banks)
-.endif
-        lda #$08
-        sta cur_device
-.if >WORKSTART <> $08           ; c64's $0800: A is the device number already
-        lda #>WORKSTART
-.endif
-        sta cur_addr+1          ; cur_addr = workstart ($0800: the device
-        rts                     ;   number's value too; m65 $2000)
-
-.ifndef PLATFORM_KERNAL_CHARSET                     ; m65: screen.s's ($0E through BSOUT)
-set_charset:
-        lda VIC_MEMCTL
-        ora #$02
-        sta VIC_MEMCTL
-        rts
-.endif
-
 splash_row = cursor_row                 ; row A, column 0, io_sync
 
 .ifdef PLATFORM_KERNAL_BANKED                     ; doc/platform_layer.md § IRQ early entry
@@ -1540,16 +1503,42 @@ cse_nmi_handler:
 
 .segment "CODE"
 
-; hw_reinit_body — full HW + software re-init.  Idempotent.
+; hw_reinit_body — full HW + software re-init: the cold start's
+; (_main step 12) and cse_recover's.  Idempotent.
 hw_reinit_body:
         BANK_KERNEL
         jsr setup_interrupts
         jsr dbg_init
-        jsr reset_globals
+        lda #ST_REPL            ; the globals
+        sta state
+        lda #$10
+        sta block_size
+        lda #0
+        sta block_size+1
+        sta cur_addr
+        sta run_user_pending
+.ifdef PLATFORM_FLAT
+        sta cur_flat            ; a CPU address (repl.md § Banks)
+.endif
+        lda #$08
+        sta cur_device
+.if >WORKSTART <> $08           ; c64's $0800: A is the device number already
+        lda #>WORKSTART
+.endif
+        sta cur_addr+1          ; cur_addr = workstart ($0800: the device
+                                ;   number's value too; m65 $2000)
         jsr io_init
         jsr theme_init
         jsr restore_colors
-        jmp set_charset                 ; tail-call
+        jmp set_charset         ; tail-call
+
+.ifndef PLATFORM_KERNAL_CHARSET                     ; m65: screen.s's ($0E through BSOUT)
+set_charset:
+        lda VIC_MEMCTL
+        ora #$02
+        sta VIC_MEMCTL
+        rts
+.endif
 
 ; end_debug_body — discard any active debug context.  Preserves
 ; editor state and bp_table; unpatches live breakpoints so the

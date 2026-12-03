@@ -325,15 +325,15 @@ missing (the channels, the REPL's CPU, `esc_armed`, `$028A`).
 **In:** none
 **Out:** `$01 = $36`; vectors re-installed (`setup_interrupts`);
 `dbg_init` (step state, `reg_*`, `dbg_reason`; not the breakpoint
-table); `reset_globals` (`state = ST_REPL`, `cur_addr` = `workstart`
-(c64 `$0800`, m65 `$2000`; m65 also `cur_flat = 0`),
+table); the REPL's globals (`state = ST_REPL`, `cur_addr` = `workstart`
+(c64 `$0800`, m65 `$2000`; m65 and c128 also `cur_flat = 0`),
 `block_size = $10`, `cur_device = 8`, `run_user_pending = 0`);
 `io_init`, `theme_init`, `restore_colors`, `set_charset` (the
 lower/upper-case character set — c64 main.s's, `$D018` bit 1; m65
 screen.s's, `vic_reset`'s tail: `$0E` through `BSOUT`).
 **Clobbers:** A, X, Y (and what its callees clobber).
 
-Caller: `cse_recover`.
+Callers: `_main` (step 12) and `cse_recover`.
 
 **On m65:** the same sequence.  `BANK_KERNEL` is empty (the KERNAL is
 mapped in both maps, and the CPU port is the kernel's whenever kernel
@@ -436,7 +436,7 @@ m65 zp.s's BSS — `esc_armed` alone in CSE's base page.
 | `warm_guard` | `$0F` | `cse_recover` re-entry guard; 0 from cold init (`_main` step 2, as all of CSE's ZP). |
 | `stop_cooldown` | `$13` | RUN/STOP edge filter (§ Keyboard), also set by repl.s's `hygiene_after_userland`; 0 from cold init (`_main` step 2, as all of CSE's ZP). |
 | `main_key` | `$2C` | the key `main_loop` is dispatching. |
-| `run_user_pending` | `$36` | `MODE_NONE` (0) / `MODE_JUMP` (1) / `MODE_RESUME` (2), from `src/run_state.inc`: set by repl.s's `j`/`g`/`c`/`t`/`o`, dispatched by `main_loop` after `exec_line` returns; 0 from `reset_globals`. |
+| `run_user_pending` | `$36` | `MODE_NONE` (0) / `MODE_JUMP` (1) / `MODE_RESUME` (2), from `src/run_state.inc`: set by repl.s's `j`/`g`/`c`/`t`/`o`, dispatched by `main_loop` after `exec_line` returns; 0 from `hw_reinit_body`. |
 | `esc_armed` | — | (m65, base page; c128, page 0) the REPL's last key was ESC: a following 4, 5 or 8 (c128: X, 4 or 8) switches the screen mode. |
 
 `fk_chain` — the key chain's next key, its offset into `fk_keys`
@@ -505,13 +505,16 @@ by earlier steps, with no hidden cross-subsystem reach-ins.
 11. **Workspace fill** — `$00` from `$0800` up to the page of
     `__BORDER_RUN__` (the runtime start), by pages (this also wipes the
     BASIC stub and the loader).
-12. **I/O + screen** — `io_init`, `theme_init`, `reset_screen`,
-    `set_charset` (the lower/upper-case set, as in `hw_reinit_body`).
-13. **Global state** — `reset_globals` (as in `hw_reinit_body`).
-14. **Splash** — version line, `cmd_info` in splash mode (its rows:
+12. **Global state, I/O, screen** — `hw_reinit_body`, the recover
+    path's body (idempotent: it runs steps 4 and `dbg_init` again,
+    then the REPL's globals, `io_init`, `theme_init`, `restore_colors`,
+    `set_charset`), then `reset_screen`.  The character set comes
+    before the clear: on c128 the `$0E` sets bit 7 of the editor's
+    attribute `$F1`, which the VDC's clear copies into every cell.
+13. **Splash** — version line, `cmd_info` in splash mode (its rows:
     [repl.md § Splash screen](repl.md#splash-screen)), manual line,
     cursor to the prompt row (`prompt_row`, `refresh_body`'s tail).
-15. **`jmp main_loop_top`** — enter the REPL, SP = `STACK_TOP`.  The
+14. **`jmp main_loop_top`** — enter the REPL, SP = `STACK_TOP`.  The
     screen is not cleared again, so the splash stays; the prompt is
     drawn by `main_loop_top`'s `show_prompt`.
 
@@ -526,9 +529,8 @@ by earlier steps, with no hidden cross-subsystem reach-ins.
 | 5 | `dbg_init` without the CPU-port seeds: there is no ZP exchange ([mem.md § ZP swap on m65](mem.md#zp-swap-on-m65)) |
 | 10 | `$FF` over the free part of CSE's base page, from `<__ZP_LAST__` (the first byte past `ZEROPAGE`) up to the stub (`ZP_FILL_END` = `<STUB_BASE`), compared before each store (a full page writes nothing); base page 0, the user's, is not touched |
 | 11 | `$00` over the program region (`PROG_LO`–`PROG_HI`) by one DMA fill job (this wipes the PRG image and the loader, as on the C64) |
-| 12 | `io_init` reads the geometry (`io_geometry`); `reset_screen` is screen.s's m65 body ([screen.md](screen.md)); `set_charset` (screen.s's, `vic_reset`'s tail) sends `$0E` through `BSOUT` |
-| 13 | `reset_globals` sets `cur_addr` to `workstart` (`$2000`): `$0800` is the screen |
-| 14 | the splash from row height − 13 (an empty row above the prompt, as on c64), `cmd_info`'s m65 free rows ([repl.md § Splash screen](repl.md#splash-screen)), the prompt on the last row |
+| 12 | `hw_reinit_body`'s m65 body (§ hw_reinit_body): `cur_addr` = `workstart` (`$2000`: `$0800` is the screen), `io_init` reads the geometry (`io_geometry`), `set_charset` (screen.s's, `vic_reset`'s tail) sends `$0E` through `BSOUT`; `reset_screen` is screen.s's m65 body ([screen.md](screen.md)) |
+| 13 | the splash from row height − 13 (an empty row above the prompt, as on c64), `cmd_info`'s m65 free rows ([repl.md § Splash screen](repl.md#splash-screen)), the prompt on the last row |
 
 The order is load-bearing.  `_main` must reach `main_loop_top`
 without `cse_brk_handler` or `cse_recover` ever being entered —
@@ -587,7 +589,7 @@ prompt.  With no session `reg_sp` is `STACK_TOP`.  The next
 again: `run_user_pending` is clear, the session is kept and `r` shows
 its registers (§ main_loop_top).
 
-`cse_recover` also resets the REPL globals (`reset_globals`:
+`cse_recover` also resets the REPL globals (`hw_reinit_body`:
 `cur_addr`, `block_size`, `cur_device`) and the step state; the
 breakpoint table survives, with `end_debug_body` unpatching any
 breakpoint that was patched at the fault.  The invariants every

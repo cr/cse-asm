@@ -187,14 +187,14 @@ row below that output ([userland_contract.md § 6](../userland_contract.md#6-ker
 
 **State** (BSS, read by main.s):
 - `cur_addr` (word) — the current address shown in the prompt.
-  `reset_globals` (main.s) sets it to the workspace start — $0800,
+  `hw_reinit_body` (main.s) sets it to the workspace start — $0800,
   on m65 $2000 — at cold start and on `cse_recover`.
 - **m65:** the current address carries its
   space ([§ Banks](#banks-m65)): `cur_flat` (byte, BSS: 0 = a CPU
   address, `SPC_FLAT` = $80 = flat; read by bit 7) and `cur_bank`
   (`BANK_W` bytes, BSS: the flat address's bank and megabyte, bits
   16–27, a word; on c128 one byte, the bank).
-  `reset_globals`, a break panel and an `AAAA:` prefix clear
+  `hw_reinit_body`, a break panel and an `AAAA:` prefix clear
   `cur_flat`; an `H.AAAA:` prefix sets all three; `@` and `j` with an
   argument take the argument's space (flat when the expression's
   width is FAR, `store_curaddr`); `a` and `g` take `main`'s (flat when
@@ -206,7 +206,7 @@ row below that output ([userland_contract.md § 6](../userland_contract.md#6-ker
   first, so a command not loaded from the current address works on a
   CPU address).  The c64 has none of these cells.
 - `block_size` (word) — block size for `m`, `d`, `+`, `-` and a bare
-  PRG `s`; default $0010 (`reset_globals`).
+  PRG `s`; default $0010 (`hw_reinit_body`).
 - `last_cmd` (byte) — the repeatable command RETURN repeats
   ([§ Repeat](#repeat)); cleared by `end_debug_body`.
 - `line_buf` (42 B; m65 82) — the command line.  `cse_end_debug`'s replay

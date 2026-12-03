@@ -64,7 +64,7 @@ def _bp_count(e):
 
 
 def _minimal_init(emu):
-    """setup_interrupts + dbg_init + reset_globals' effect, without the
+    """setup_interrupts + dbg_init + hw_reinit_body's globals, without the
     cold init: for a routine that needs only the debug state."""
     emu.jsr(emu.sym("setup_interrupts"))
     emu.jsr(emu.sym("dbg_init"))
