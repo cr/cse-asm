@@ -5710,6 +5710,40 @@ surface:* none.
 
 **Go: the operator, 2026-12-03 — "Go"** (the split and C7a as written).
 
+#### C7a — the record (2026-12-03)
+
+**Landed** on `c128` (2d851eb opened; ac6677e the release, the
+pictures, the fix; the record).  The README describes the C128 beside
+the C64 and the MEGA65 throughout and shows it (`img/c128-editor.png`,
+`c128-splash.png`, `c128-running.png`); `make release PLATFORM=c128`
+writes the D71; `make bundle` ships nine files; the screenshot driver
+is `dev/shoot.py` (with `dev/hello_src.py`) and takes the C128's on
+`x128` in console mode, 40 and 80 columns, rendered from memory.
+
+**A bug found by the pictures**: in 80 columns the cold start cleared
+before `$0E`, so `$F1` lacked bit 7 when the VDC's clear copied it into
+every attribute — the start screen and everything CSE drew there showed
+the upper-case set; only rows a later scroll or erase filled were lower
+case.  C6's test checked `$F1` and the attributes' colour nibble, not
+their bit 7.  The c128's cold start now sets the character set first
+(+3 B); the tests check bit 7 in every attribute after the start and
+after ESC 8.
+
+**Measured.**  c64 and m65 byte-identical (`cmp` against a clean build
+of the commit before).  c128 21 741 → 21 744 B, 85 blocks (16 B left).
+Tests: tests/c128 221 in 48.3 s; the main suite 1 621 in 59.6 s warm
+(load ~4; 63.4 s on the run that rebuilt the releases) — **the budget
+has no room left**: the bundle test now makes the c128's release too
+(0.8 s setup); Tier X's c128 tests 7 in 19.3 s.
+
+**Against Steps 1–3.**  As written, but the driver's m65 and c64 paths
+are carried over unrun since 2026-11-29 (only the c128's ran), and the
+fix above, which C7a's TDD table did not foresee.
+
+**For C7b.**  16 B left in the c128's 85 blocks; the main suite at its
+60 s budget — both are the backport round's and the room report's
+inputs.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
