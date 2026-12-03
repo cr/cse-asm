@@ -87,7 +87,7 @@ seeded: they are KERNAL state that travels as it is
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
 
 ### save_userland_state
-**In:** reached by the handlers' `jsr take_break` (the same label on c64; on m65 `take_break` tail-calls this routine) with
+**In:** reached by the handlers' `jsr take_break` (the same label on c64; on c128 this module's `take_break` falls into it; on m65 main.s's `take_break` tail-calls this routine) with
 the $FF48-shape frame above the return address: SP+3..SP+8 = Y, X,
 A, P, PCL, PCH; live ZP is the user's.
 **Out:** `reg_y`, `reg_x`, `reg_a`, `reg_p` (the stacked P; on c64
@@ -131,9 +131,12 @@ Every offset derives from `FRAME_DEPTH`.
 
 **On c128** (C3a): the frame is the KERNAL's, SP+3..SP+9 = CFG, Y, X,
 A, P, PCL, PCH (`FRAME_DEPTH` 4); `reg_cfg` takes CFG — the program's
-`$FF00` —, `reg_sp` = SP + 9.  The handler has already taken the
-program's RAM configuration (`um_rcr`) and page-0 pointer (`um_p0`)
-and put the pointer at physical page 0 (main.md); after `zp_exchange`
+`$FF00` —, `reg_sp` = SP + 9.  `take_break`, this module's entry the
+handlers call (before any zero-page access), has already taken the
+program's RAM configuration (`um_rcr`, from `irq_rcr`: the BRK and NMI
+stubs' read of `$D506`, which `c_entry` keeps; this module's BSS) and
+page-0 pointer (`um_p0`) and put the pointer at physical page 0
+(high byte, then low), then fallen into this routine; after `zp_exchange`
 the c128's tail swaps `$D030` (`um_d030`; CSE's `$FC` in its place)
 and the function keys' ten lengths at `0.1000` (`um_fkeys`; CSE's
 zeros in their place) — bank 0's RAM read and written directly with
@@ -377,8 +380,8 @@ Callers: as `step_next_pc`.
 | `run_bank` | 1 (m65 only) | yes (repl.s) | a fresh start's bank: 0 for a CPU start, else the far start's (1, 4 or 5); read by `seed_bank_state` (§ run_user); in the step-state block, so `dbg_init` zeroes it |
 
 `dbg_reason` and `in_userland` are cross-module flags in `zp.s`
-([zp.md § Cross-module flags](zp.md#cross-module-flags); on c64
-`in_userland` is zp.s's BSS, written absolutely by `_rtu_body` after
+([zp.md § Cross-module flags](zp.md#cross-module-flags); on c64 and
+c128 `in_userland` is zp.s's BSS, written absolutely by `_rtu_body` after
 `zp_exchange` has made the zero page the user's; on m65 its base page);
 `dbg_reason`'s values are § `dbg_reason` enum.  `step_bp` (slots 8–9)
 is breakpoints.s's; `reg_*` are asm_line.s's; `userland_zp_buf` is

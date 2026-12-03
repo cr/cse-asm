@@ -150,12 +150,14 @@ STEP_STATE_SIZE = _step_state_end - brk_pc
 ; um_rcr its RAM configuration; um_d030 and um_fkeys swap with the live
 ; ones (c128_swap): the program's while CSE runs, CSE's while it runs
         .export reg_cfg, um_p0, um_rcr, c128_swap, fkey_swap
+        .export irq_rcr, take_break
 reg_cfg:        .res 1
 um_p0:          .res 2
 um_rcr:         .res 1
 um_d030:        .res 1
 um_fkeys:       .res KEYS_MAX
-.endif
+irq_rcr:        .res 1          ; main.s's stubs' read of $D506 (c_entry:
+.endif                          ;   take_break, the NMI's returns)
 .ifdef PLATFORM_BANK_STATE
 um_kmap:        .res 4          ; the program's KERNAL map record and
 um_sysflags:    .res 1          ;   its SYSFLAGS: its bank state
@@ -339,6 +341,23 @@ _SUS_RET  = 2                           ; jsr return address
 _SUS_P    = $0100 + 1 + _SUS_RET + FRAME_DEPTH  ; stacked P, indexed by SP
 
         SEG_BORDER              ; to the step-chain helpers: the user's $01 is live
+.ifdef PLATFORM_C128
+; take_break (c128) — main.s's handlers' userland path, before any
+; zero-page access: the program's RAM configuration (the stub's) and
+; page-0 pointer into the bank state, the pointer at physical page 0;
+; then falls into save_userland_state (the frame one jsr deep).  Every
+; configuration resumes (PLAT_TO_USER leaves through the KERNAL's $FF33).
+take_break:
+        lda irq_rcr
+        sta um_rcr
+        ldx #1                  ; the pointer's bank (P0H), then its page
+@p0:    lda MMU_P0L,x           ;   (P0L): each into um_p0, then 0 — high
+        sta um_p0,x             ;   before low, the low byte commits
+        lda #0
+        sta MMU_P0L,x
+        dex
+        bpl @p0
+.endif
 save_userland_state:
         ; 1. Extract CPU + KERNAL push frame.
         ; Called via jsr — 2 extra bytes (return addr) sit on top of

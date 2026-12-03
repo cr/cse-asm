@@ -99,11 +99,8 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
 .endif
         .import scr_lo, scr_hi
 .ifdef PLATFORM_C128
-        .import um_rcr, um_p0, fkey_swap                ; debugger.s
+        .import fkey_swap, irq_rcr, take_break          ; debugger.s
         .import set_speed                               ; screen.s
-.segment "BSS"
-irq_rcr:        .res 1          ; the stub's read of $D506 (take_break, the
-.segment "CODE"                 ;   NMI's returns)
 .endif
         .import define_ws_syms
         .import sym_clear
@@ -1339,25 +1336,6 @@ handler_finalize:
         ldx reg_sp              ;   hygiene done)
         txs
         jmp main_loop_top
-
-.ifdef PLATFORM_C128
-; take_break (c128) — before any zero-page access: the program's RAM
-; configuration (the stub's) and page-0 pointer into the bank state,
-; the pointer at physical page 0; then save_userland_state (tail: the
-; frame is one jsr deep).  Every configuration resumes (PLAT_TO_USER
-; leaves through the KERNAL's $FF33).
-take_break:
-        lda irq_rcr
-        sta um_rcr
-        ldx #1                  ; the pointer's bank (P0H), then its page
-@p0:    lda MMU_P0L,x           ;   (P0L): each into um_p0, then 0 — high
-        sta um_p0,x             ;   before low, the low byte commits
-        lda #0
-        sta MMU_P0L,x
-        dex
-        bpl @p0
-        jmp save_userland_state
-.endif
 
 ; ═════════════════════════════════════════════════════════════
 ; cse_nmi_handler — NMI dispatcher.  Reached from both:

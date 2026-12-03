@@ -204,13 +204,14 @@ X = the interrupted RAM configuration (the stub's read of `$D506`),
 `$D506` = CSE's `$04`; `c_entry` has kept X in `irq_rcr` and branched
 on C (clear: the BRK's).
 **Out:** a kernel fault → `cse_recover`, as on c64.  The userland path
-(C3a), before any zero-page access: `um_rcr` := `irq_rcr`, `um_p0` :=
-the page-0 pointer, the pointer := physical page 0 (one loop, the
-bank's byte before the page's); then the c64's sequence — every
-configuration resumes, a RAM-1 one with common RAM's bottom off too
-([platform_layer.md § User transitions](../platform_layer.md#user-transitions))
-— ([§ BRK dispatch](#brk-dispatch)), `save_userland_state` with its
-c128 tail ([debugger.md § save_userland_state](debugger.md#save_userland_state)).
+(C3a) is the c64's sequence ([§ BRK dispatch](#brk-dispatch)) with
+debugger.s's c128 `take_break`: before any zero-page access `um_rcr`
+:= `irq_rcr` (debugger.s's BSS), `um_p0` := the page-0 pointer, the
+pointer := physical page 0 (one loop, the bank's byte before the
+page's), then — falling into it — `save_userland_state` with its c128
+tail ([debugger.md § save_userland_state](debugger.md#save_userland_state)).
+Every configuration resumes, a RAM-1 one with common RAM's bottom off
+too ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
 
 ### cse_nmi_handler
 **In:** entered via $0318 (KERNAL in, after $FE43) or $FFFA (KERNAL
