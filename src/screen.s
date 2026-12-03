@@ -152,12 +152,12 @@ pet_colour:
 ; the low nibble (but grey: light grey, as CLOUDY's background reads) — register 26's background, the attributes' text —, the
 ; high nibble register 26's foreground, the KERNAL's $F (c128_editor.json:
 ; 26 = $F0).  vdc_second: the text's colour when its first would be the
-; background's.  test_c128_vdc_display.py holds both to the table.
+; background's, from colour 8: only 8 and 9, C and F share a VDC colour.
+; test_c128_vdc_display.py holds both to the table.
 vdc_colour:
         .byte $F0, $FF, $F8, $F7, $FA, $F4, $F2, $FD
         .byte $FC, $FC, $F9, $F1, $FE, $F5, $F3, $FE
-vdc_second:
-        .byte $F1, $FE, $FC, $FE, $F3, $F5, $F3, $FE
+vdc_second:                     ; colours 8-F
         .byte $F8, $F1, $FE, $FE, $F1, $FE, $FE, $FF
 ; vic_reset: the VDC's layout as the KERNAL's 80 columns have it
 ; (c128_editor.json: the layout registers), last to first
@@ -352,7 +352,7 @@ THEME_LEN = * - theme_defaults
         bne @own                ; the text's differs
         cpx theme_bg
         beq @own                ; the theme's own two equal: kept
-        lda vdc_second,x
+        lda vdc_second - 8,x    ; (a collision: X is 8 or above)
         bne @set                ; always ($Fx)
 @own:   lda vdc_colour,x
 @set:   eor ATTR_80

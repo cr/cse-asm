@@ -509,7 +509,7 @@ theme's text:
 | VIC | 0 black | 1 white | 2 red | 3 cyan | 4 purple | 5 green | 6 blue | 7 yellow | 8 orange | 9 brown | A lt red | B dk grey | C grey | D lt green | E lt blue | F lt grey |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | VDC | 0 black | F white | 8 dk red | 7 lt cyan | A dk purple | 4 dk green | 2 dk blue | D yellow | C brown | C brown | 9 lt red | 1 dk grey | E lt grey | 5 lt green | 3 lt blue | E lt grey |
-| second | 1 dk grey | E lt grey | C brown | E lt grey | 3 lt blue | 5 lt green | 3 lt blue | E lt grey | 8 dk red | 1 dk grey | E lt grey | E lt grey | 1 dk grey | E lt grey | E lt grey | F white |
+| second | — | — | — | — | — | — | — | — | 8 dk red | 1 dk grey | E lt grey | E lt grey | 1 dk grey | E lt grey | E lt grey | F white |
 
 Green takes the VDC's dark green, its second, so that it and light
 green stay apart; grey takes the VDC's light grey, though its nearest by
@@ -521,6 +521,9 @@ VIC colour in either display and nothing is refused.  When the text's
 VDC colour would equal the background's while their VIC colours differ,
 the text takes the second row's colour (`vdc_second`; the second
 nearest, but dark grey's is light grey, not brown: a grey stays grey).
+Only a text colour that shares its VDC colour with another VIC colour
+reaches that row — orange, brown, grey, light grey, all 8 or above —
+so `vdc_second` holds colours 8–F, eight bytes.
 CLOUDY (`fc1`) is a grey background and white text on the VIC, a light
 grey background and white text on the VDC.
 

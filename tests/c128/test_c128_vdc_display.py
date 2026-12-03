@@ -232,7 +232,7 @@ def test_q_leaves_1_mhz(at_prompt_80):
 
 #      0  1   2  3  4   5  6  7   8   9  A  B  C  D  E  F   (screen.md § Theme System)
 VDC = [0, 15, 8, 7, 10, 4, 2, 13, 12, 12, 9, 1, 14, 5, 3, 14]
-SECOND = [1, 14, 12, 14, 3, 5, 3, 14, 8, 1, 14, 14, 1, 14, 14, 15]
+SECOND = [None] * 8 + [8, 1, 14, 14, 1, 14, 14, 15]    # the reachable: 8-F
 ATTR, CLOUDY = 0xF1, (0xF, 0xC, 0x1)
 
 
@@ -254,10 +254,15 @@ def text_colours(emu):
 
 
 def test_the_tables_are_the_documented_mapping(at_prompt):
+    """vdc_colour holds all sixteen; vdc_second the colours a collision
+    reaches — a text colour whose VDC colour another VIC colour shares,
+    every one of them 8 or above — from colour 8 on (eight bytes)."""
     emu = at_prompt
-    for name, want in (("vdc_colour", VDC), ("vdc_second", SECOND)):
+    collide = {fg for fg in range(16) for bg in range(16) if fg != bg and VDC[fg] == VDC[bg]}
+    assert min(collide) >= 8 and all(SECOND[fg] is not None for fg in collide)
+    for name, want in (("vdc_colour", VDC), ("vdc_second", SECOND[8:])):
         a = 0x10000 + emu.sym(name)
-        assert [b & 0x0F for b in emu.memory.phys[a:a + 16]] == want, name
+        assert [b & 0x0F for b in emu.memory.phys[a:a + len(want)]] == want, name
 
 
 def test_cloudy_in_40_columns(at_prompt):
