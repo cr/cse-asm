@@ -189,8 +189,8 @@ def test_q_leaves_1_mhz(at_prompt_80):
 # ── the colours (the operator, 2026-12-03) ─────────────────────────
 
 #      0  1   2  3  4   5  6  7   8   9  A  B  C  D  E  F   (screen.md § Theme System)
-VDC = [0, 15, 8, 7, 10, 4, 2, 13, 12, 12, 9, 1, 1, 5, 3, 14]
-SECOND = [1, 14, 12, 14, 3, 5, 3, 14, 8, 1, 14, 14, 14, 14, 14, 15]
+VDC = [0, 15, 8, 7, 10, 4, 2, 13, 12, 12, 9, 1, 14, 5, 3, 14]
+SECOND = [1, 14, 12, 14, 3, 5, 3, 14, 8, 1, 14, 14, 1, 14, 14, 15]
 ATTR, CLOUDY = 0xF1, (0xF, 0xC, 0x1)
 
 
@@ -223,14 +223,14 @@ def test_cloudy_in_40_columns(at_prompt):
 def test_cloudy_in_80_columns(at_prompt_80):
     emu = at_prompt_80
     assert theme(emu) == CLOUDY
-    assert emu.vdc.regs[26] & 0x0F == VDC[0xC] == 1                # dark grey
+    assert emu.vdc.regs[26] & 0x0F == VDC[0xC] == 14               # light grey, as the VIC's grey reads
     assert text_colours(emu) == (15, {15})                         # white
     assert emu.memory.phys[ATTR] & 0x80                            # the lower-case set kept
 
 
 @pytest.mark.parametrize("cmd,bg,fg", [("\xc3 6", 0xC, 0x6),      # `C`: SHIFT+C; blue text
                                         ("\xc3 0E6", 0xE, 0x6),
-                                        ("\xc3 CB", 0xC, 0xB),    # both dark grey: the second
+                                        ("\xc3 CF", 0xC, 0xF),    # both light grey: the second
                                         ("\xc3 00", 0x0, 0x0)],   # the theme's own: kept
                          ids=["text", "all", "collision", "same"])
 def test_c_recolours_the_vdc(at_prompt_80, cmd, bg, fg):

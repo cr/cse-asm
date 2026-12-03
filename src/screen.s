@@ -146,16 +146,16 @@ pet_colour:
 .ifdef PLATFORM_C128
 ; restore_colors: CSE's VIC-to-VDC mapping (screen.md § Theme System, On
 ; c128; the operator, 2026-12-03): a VIC colour's nearest RGBI colour in
-; the low nibble — register 26's background, the attributes' text —, the
+; the low nibble (but grey: light grey, as CLOUDY's background reads) — register 26's background, the attributes' text —, the
 ; high nibble register 26's foreground, the KERNAL's $F (c128_editor.json:
 ; 26 = $F0).  vdc_second: the text's colour when its first would be the
 ; background's.  test_c128_vdc_display.py holds both to the table.
 vdc_colour:
         .byte $F0, $FF, $F8, $F7, $FA, $F4, $F2, $FD
-        .byte $FC, $FC, $F9, $F1, $F1, $F5, $F3, $FE
+        .byte $FC, $FC, $F9, $F1, $FE, $F5, $F3, $FE
 vdc_second:
         .byte $F1, $FE, $FC, $FE, $F3, $F5, $F3, $FE
-        .byte $F8, $F1, $FE, $FE, $FE, $FE, $FE, $FF
+        .byte $F8, $F1, $FE, $FE, $F1, $FE, $FE, $FF
 ; vic_reset: the VDC's layout as the KERNAL's 80 columns have it
 ; (c128_editor.json: the layout registers), last to first
 vdc_lay_r:  .byte 12, 13, 20, 21, 10

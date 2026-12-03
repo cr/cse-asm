@@ -5595,7 +5595,11 @@ the text into `$F1` and fills every attribute (`vdc_text`), so `C`
 recolours the VDC as it does the VIC's colour RAM; nothing is refused.
 The table is screen.md § Theme System's.  c64 and m65 byte-identical
 (`cmp` against a clean build of HEAD); c128 21 627 → 21 741 B, 85
-blocks (19 B left); tests/c128 221 in 47.8 s (+7 tests).
+blocks (19 B left); tests/c128 221 in 47.8 s (+7 tests).  **Then** (the
+operator, the same day: "fc1 looks like it is mapping to the darker vdc
+gray"): grey goes to the VDC's light grey, not its nearest by distance,
+so CLOUDY's background reads in 80 columns as in 40; grey and light grey
+now share a VDC colour (grey's second: dark grey), 0 B.
 
 ### Open rulings (the operator's)
 

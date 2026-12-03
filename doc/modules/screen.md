@@ -502,18 +502,20 @@ theme's text:
 
 | VIC | 0 black | 1 white | 2 red | 3 cyan | 4 purple | 5 green | 6 blue | 7 yellow | 8 orange | 9 brown | A lt red | B dk grey | C grey | D lt green | E lt blue | F lt grey |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| VDC | 0 black | F white | 8 dk red | 7 lt cyan | A dk purple | 4 dk green | 2 dk blue | D yellow | C brown | C brown | 9 lt red | 1 dk grey | 1 dk grey | 5 lt green | 3 lt blue | E lt grey |
-| second | 1 dk grey | E lt grey | C brown | E lt grey | 3 lt blue | 5 lt green | 3 lt blue | E lt grey | 8 dk red | 1 dk grey | E lt grey | E lt grey | E lt grey | E lt grey | E lt grey | F white |
+| VDC | 0 black | F white | 8 dk red | 7 lt cyan | A dk purple | 4 dk green | 2 dk blue | D yellow | C brown | C brown | 9 lt red | 1 dk grey | E lt grey | 5 lt green | 3 lt blue | E lt grey |
+| second | 1 dk grey | E lt grey | C brown | E lt grey | 3 lt blue | 5 lt green | 3 lt blue | E lt grey | 8 dk red | 1 dk grey | E lt grey | E lt grey | 1 dk grey | E lt grey | E lt grey | F white |
 
 Green takes the VDC's dark green, its second, so that it and light
-green stay apart.  The VIC colours that share a VDC colour — orange and
-brown, dark grey and grey — and the VDC's colours no VIC colour reaches
+green stay apart; grey takes the VDC's light grey, though its nearest by
+distance is dark grey: CLOUDY's grey background then reads on the VDC
+as it does on the VIC (the operator, 2026-12-03).  The VIC colours that
+share a VDC colour — orange and brown, grey and light grey — and the VDC's colours no VIC colour reaches
 (dark cyan, light purple) are the mapping's only losses: `C` takes every
 VIC colour in either display and nothing is refused.  When the text's
 VDC colour would equal the background's while their VIC colours differ,
 the text takes the second row's colour (`vdc_second`; the second
 nearest, but dark grey's is light grey, not brown: a grey stays grey).
-CLOUDY (`fc1`) is a grey background and white text on the VIC, a dark
+CLOUDY (`fc1`) is a grey background and white text on the VIC, a light
 grey background and white text on the VDC.
 
 **Runtime:** the REPL's `C` command updates the same three bytes
