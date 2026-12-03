@@ -1572,8 +1572,10 @@ cur_after:
         sta rp_addr
         bcc store_curaddr
         inc rp_addr+1
+.ifdef PLATFORM_FLAT
         bne store_curaddr
         RP_CARRY                ; wrapped: a flat address carries
+.endif
 store_curaddr:
         lda rp_addr
         sta cur_addr
@@ -1922,9 +1924,11 @@ addr_arg:
 :
 .endif
 .endif
+.ifdef PLATFORM_WIDE
+        jmp try_expr            ; addr_flat's rp_addr and space
+.else
         jsr try_expr
         bcc @r
-.ifndef PLATFORM_WIDE
         lda expr_val
         sta rp_addr
         lda expr_val+1
@@ -1933,8 +1937,8 @@ addr_arg:
         lda #0
         sta rp_flat             ; an expression: a CPU address
   .endif
-.endif
 @r:     rts
+.endif
 
 .ifdef PLATFORM_FLAT
 .ifndef PLATFORM_WIDE
@@ -3675,14 +3679,18 @@ rp_inc:
         inc rp_addr
         bne @r
         inc rp_addr+1
+.ifdef PLATFORM_FLAT
         bne @r
         RP_CARRY
+.endif
 @r:     rts
 rp_dec:
         lda rp_addr
         bne @lo
+.ifdef PLATFORM_FLAT
         lda rp_addr+1
         bne @hi
+.endif
 .ifdef PLATFORM_M65
         bit rp_flat
         bpl @hi
@@ -3827,9 +3835,12 @@ rp_add_cnt:
         lda rp_addr+1
         adc rp_cnt+1
         sta rp_addr+1
+.ifdef PLATFORM_FLAT
         bcc @r
         RP_CARRY
-@r:     rts
+@r:
+.endif
+        rts
 .segment "CODE"
 
 ; ═══════════════════════════════════════════════════════════

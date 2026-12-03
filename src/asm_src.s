@@ -135,16 +135,14 @@ _emit_byte:
         pla
         tax
         pla
-        bcc @ok
-        bcs @oor
+        bcc @ok                 ; (C=1: @oor, below)
 .endif
 .ifdef PLATFORM_C128
         ldy asm_pc+1            ; the program region, WORKSTART..$FEFF
         cpy #>WORKSTART         ;   (bank 0's RAM: asm_pc's configuration)
         bcc @oor
         iny
-        bne @ok                 ; not $FF
-        beq @oor
+        bne @ok                 ; not $FF (else @oor, below)
 .endif
 .ifdef PLATFORM_C64
         ldy asm_pc+1
