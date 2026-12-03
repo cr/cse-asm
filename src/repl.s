@@ -3663,10 +3663,9 @@ rp_dec:
         bne @lo
         lda rp_addr+1
         bne @hi
-.ifdef PLATFORM_FLAT
+.ifdef PLATFORM_M65
         bit rp_flat
         bpl @hi
-  .ifdef PLATFORM_M65
         lda rp_bank
         bne @bk
         lda rp_bank+1           ; the flat space wraps at 28 bits
@@ -3675,12 +3674,9 @@ rp_dec:
         and #$0F
         sta rp_bank+1
 @bk:    dec rp_bank
-  .endif
-  .ifdef PLATFORM_C128
-        lda rp_bank             ; the two banks: 0.0000 - 1 is 1.ffff
-        eor #1
-        sta rp_bank
-  .endif
+.endif
+.ifdef PLATFORM_C128
+        RP_CARRY                ; 0.0000 - 1 is 1.ffff: the carry's flip
 .endif
 @hi:    dec rp_addr+1
 @lo:    dec rp_addr
@@ -5697,21 +5693,17 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         adc expr_val+1
         sta cur_addr+1
-.ifdef PLATFORM_FLAT
+.ifdef PLATFORM_M65
         bcc @plus_done          ; a flat address carries into its bank
         bit cur_flat
         bpl @plus_done
-  .ifdef PLATFORM_M65
         inc cur_bank
         bne @plus_done
         inc cur_bank+1
-  .endif
-  .ifdef PLATFORM_C128
-        lda cur_bank            ; the two banks: 1.ffff + 1 is 0.0000
-        eor #1
-        sta cur_bank
-  .endif
 @plus_done:
+.endif
+.ifdef PLATFORM_C128
+        bcs @pm_flip            ; carried: the other bank (1.ffff + 1 is 0.0000)
 .endif
         jmp nl_clear
 @pm_none:
@@ -5727,6 +5719,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta cur_addr+1
 .ifdef PLATFORM_FLAT
         bcs @minus_done         ; a flat address borrows from its bank
+.ifdef PLATFORM_C128
+@pm_flip:                       ; the two banks: 0.0000 - 1 is 1.ffff
+.endif
         bit cur_flat
         bpl @minus_done
   .ifdef PLATFORM_M65
@@ -5740,7 +5735,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 :       dec cur_bank
   .endif
   .ifdef PLATFORM_C128
-        lda cur_bank            ; the two banks: 0.0000 - 1 is 1.ffff
+        lda cur_bank            ; and +'s carry: one flip
         eor #1
         sta cur_bank
   .endif
