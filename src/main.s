@@ -101,7 +101,6 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
 .ifdef PLATFORM_C128
         .import um_rcr, um_p0, fkey_swap                ; debugger.s
         .import set_speed                               ; screen.s
-        .import log_warn, str_map_warn
 .segment "BSS"
 irq_rcr:        .res 1          ; the stub's read of $D506 (take_break, the
 .segment "CODE"                 ;   NMI's returns)
@@ -1345,15 +1344,11 @@ handler_finalize:
 ; take_break (c128) — before any zero-page access: the program's RAM
 ; configuration (the stub's) and page-0 pointer into the bank state,
 ; the pointer at physical page 0; then save_userland_state (tail: the
-; frame is one jsr deep).  A RAM-1 configuration with common RAM's
-; bottom off cannot be resumed (c_resume's next fetch after its stx
-; $FF00 would be RAM 1's page 2; a RAM-0 one resumes): the session ends
-; with ";!map" (platform_layer.md § User transitions, the limit).
+; frame is one jsr deep).  Every configuration resumes (PLAT_TO_USER
+; leaves through the KERNAL's $FF33).
 take_break:
         lda irq_rcr
         sta um_rcr
-        and #$04                ; common RAM's bottom, kept in Y
-        tay
         ldx #1                  ; the pointer's bank (P0H), then its page
 @p0:    lda MMU_P0L,x           ;   (P0L): each into um_p0, then 0 — high
         sta um_p0,x             ;   before low, the low byte commits
@@ -1361,29 +1356,7 @@ take_break:
         sta MMU_P0L,x
         dex
         bpl @p0
-        tsx
-        lda $0100 + 3,x         ; the frame's $FF00, above the return address
-        asl a                   ; N: its bit 6, RAM 1
-        bpl @go
-        tya                     ; and common RAM's bottom off
-        beq @no_map
-@go:    jmp save_userland_state
-@no_map:
-        jsr save_userland_state ; CSE's zero page, $D030 and keys back; its
-                                ;   frame reads (one jsr deeper: stray bytes
-                                ;   into reg_*, reg_cfg, brk_pc, reg_sp,
-                                ;   dbg_bp_hit) die below — dbg_init seeds
-                                ;   them all, end_debug_body again
-        ldx #STACK_TOP
-        txs
-        jsr dbg_init            ; the bank state the premise's, not the
-                                ;   aborted capture's
-        jsr end_debug_body      ; the session is over
-        jsr hygiene_after_userland
-        lda #<str_map_warn
-        ldx #>str_map_warn
-        jsr log_warn
-        jmp main_loop_top
+        jmp save_userland_state
 .endif
 
 ; ═════════════════════════════════════════════════════════════

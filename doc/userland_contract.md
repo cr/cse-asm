@@ -509,13 +509,15 @@ As on the C64 its zero page `$00–$8F` is swapped with CSE's at every
 transition, and `$0314` stays live.
 
 Three things a program must leave alone: **BASIC's input buffer**
-`$0204–$0262` (CSE's common-RAM routines and `in_userland`), the
+`$0204–$024D` (CSE's common-RAM routines), the
 **vectors** `$0316` / `$0318` (CSE's break entries, as on the C64),
 and the **KERNAL's interrupt page** where its configuration takes the
 CPU's vectors from (`$FF05–$FF44` and `$FFFA–$FFFF` of RAM 0 or RAM 1
-in an all-RAM configuration: the KERNAL's own copy).  And one limit:
-a program that runs in a RAM-1 configuration with common RAM's bottom
-off cannot be resumed — its break ends the session with `;!map`.
+in an all-RAM configuration: the KERNAL's own copy).  Every
+configuration breaks and resumes, a RAM-1 one with common RAM's
+bottom off too; only a top-level `RTS` lands in common RAM
+(`brk_stub`), so a program that returns from RAM 1 with the bottom
+off returns into RAM 1's page 2.
 
 The monitor sees what the program's CPU sees: an address without a
 prefix is read and written under the program's `$FF00`, `0.AAAA` and

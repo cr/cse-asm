@@ -253,8 +253,8 @@ run_user_pending:       .res 1
 ; Shared 1-byte state bytes read across module boundaries — typically by
 ; a lower-layer module than the writer.  Hosting them here eliminates
 ; back-edges that would otherwise arise.  See doc/modules/zp.md for the
-; writer/reader table.  c64: in_userland is zp.s's BSS, below — the
-; handlers read it while the user's $00-$7F is live (zp.md § What the
+; writer/reader table.  c64, c128: in_userland is zp.s's BSS, below — the
+; handlers read it while the user's zero page is live (zp.md § What the
 ; handlers read) — and its byte, $57, is editor.s's ed_cur_col.
         .exportzp state, warm_cont
 .ifdef PLATFORM_KERNAL_BANKED
@@ -280,12 +280,7 @@ cur_device:     .res 1          ; floppy device number (default 8)
 
 .ifdef PLATFORM_ZP_SWAP
         .export in_userland
-  .ifdef PLATFORM_C64
 .segment "BSS"
-  .endif
-  .ifdef PLATFORM_C128                  ; common RAM: the resume's stub reads
-.segment "COMMON"                       ;   it in the program's configuration
-  .endif
 in_userland:    .res 1          ; $80 = user code running (bit 7: bit/bmi), 0 = kernel,
                                 ;   $40 = a transition (bit 6: bit/bvs; platform.inc)
 .segment "ZEROPAGE"

@@ -1243,10 +1243,12 @@ function key's length, then BRKs, is resumed by `c` with exactly that
 machine and its registers, while CSE ran with its own (`$7E`, physical
 page 0, `$04`, `$FC`, the keys' lengths zero); its top-level `RTS`
 ends at `brk_stub`; an NMI at every instruction of the resume (from
-`_rtu_body`'s `sei` to `c_resume`'s `rti`) and of the break's entry
+`_rtu_body`'s `sei` to `$FF33`'s `rti`) and of the break's entry
 (the stub to the pointer's switch) is either ignored or a break that
 `c` resumes exactly; a break from a RAM-1 configuration with common
-RAM's bottom off ends the session with `;!map`; `Q` gives BASIC its
+RAM's bottom off is resumed by `c` too, and an NMI or an IRQ at every
+instruction of its resume from `PLAT_TO_USER` on is ignored, a break
+`c` resumes exactly, or (the IRQ) taken in the program; `Q` gives BASIC its
 function keys back.  The monitor (C3b, `test_c128_monitor.py`): `m`,
 `.`, `d`, `h`, `f` and `T` at a CPU address read and write what the
 program's CPU sees (`m $c000` the KERNAL ROM, `m 0.c000` the RAM

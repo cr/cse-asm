@@ -50,7 +50,7 @@ every module that `.importzp`s at least one of the block's variables
 | $41–$48 | dasm | `_dasm_ptr` (2), $43 unallocated (1), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1) | dasm; `_dasm_ptr` and `_dasm_mode` also repl |
 | $49–$56 | editor / gap buffer | `gap_lo` (2), `gap_hi` (2), `buf_base` (2), `ed_top_ptr` (2), `read_ptr` (2), `ed_tmp` (2), `ed_scr` (2) | editor, gap_buffer |
 | $57 | editor | `ed_cur_col` (1) — the cursor's visual column, read and written on every editor key (26 sites, so ZP on c64); m65 editor.s's BSS | editor |
-| $58–$5D | **cross-module flags** | `state` (1), `warm_cont` (1), `kernal_out` (1), `ed_dirty` (1), `dbg_reason` (1), `cur_device` (1); `in_userland` is BSS on c64 | see [Cross-module flags](#cross-module-flags) |
+| $58–$5D | **cross-module flags** | `state` (1), `warm_cont` (1), `kernal_out` (1), `ed_dirty` (1), `dbg_reason` (1), `cur_device` (1); `in_userland` is BSS on c64 and c128 | see [Cross-module flags](#cross-module-flags) |
 | $5E–$6E | **project name** | `cur_project_name` (17 = `FILENAME_MAX` + NUL) — filename stem | written by repl (`parse_ls_args` and `get_filename`, through `copy_stem_to_project`), cleared by editor (`ed_new`); read by editor (status bar), asm_src (`;asm "NAME"` log line, save suggestion), repl |
 | $6F–$77 | **shared output scratch** | `rp_addr` (2), `rp_cnt` (2), `rp_save` (1), `rp_save2` (1), `rp_next_lo` (2), `_info_mode` (1) | repl (command-handler scratch), log (range-line calling convention), asm_src (`rp_addr`, `rp_cnt`, `rp_save2`) |
 | $78–$79 | screen | `scr_src` (2) — `newline`'s scroll's source row pointer (c64 only: the m65 scroll copies by DMA) | screen |
@@ -281,8 +281,7 @@ page), one ends it:
 | `$89` | `esc_armed` — the REPL's last key was ESC (C6) | `PLATFORM_ESC_MODES`, not `PLATFORM_BASE_PAGE` |
 
 The KERNAL's cells are `$90` and up.  `in_userland` is not in the
-page: on c128 it is a byte of common RAM (zp.s's `COMMON` segment), so
-the resume's stub reaches it in the program's configuration
+page: as on c64 it is zp.s's BSS, which only CSE's configuration reads
 ([§ Cross-module flags](#cross-module-flags)).
 
 ### Cross-module flags
@@ -293,9 +292,9 @@ writes them.  Hosting them in zp.s removes the back-edges that would
 otherwise arise.  Six are zero-page cells on both platforms;
 `in_userland` is zp.s's BSS on c64 (`PLATFORM_ZP_SWAP`, exported
 with `.export`, imported by main.s and debugger.s with `.import` and
-read and written absolutely), a byte of common RAM on c128 (the same
-absolute accesses; the resume's stub in common RAM reads it in the
-program's configuration) and a base-page cell on m65, where the
+read and written absolutely) on c128 too (the resume's `asl` runs in
+CSE's image under `$7E`, before the KERNAL's exit) and a base-page
+cell on m65, where the
 resident stub reads it from bank 0 under the user map
 (`bit a:BP_ABS(in_userland)`) and cannot reach bank 3.  The reason is
 the c64's ZP swap: the user's `$00–$7F` is live in the zero page from
@@ -304,7 +303,7 @@ read the flag first, while it is ([§ What the handlers read](#what-the-handlers
 
 | Flag | Values | Writers | Readers |
 |---|---|---|---|
-| `in_userland` (c64: BSS) | the mode: user code, the kernel, a transition ([userland_contract.md § 1](../userland_contract.md#1-mode-model)) | debugger.s `_rtu_body` (`$40` at its entry, before `patch_all` and, c64, the ZP swap; `$80` on entry to user code: c64 `PLAT_TO_USER`'s `asl`, m65 inside `PLAT_TO_USER`); main.s `cse_brk_handler`, `cse_nmi_handler` (`$40`), `handler_finalize` (`0`, at its end: after `unpatch_all` and the hygiene), `end_debug_body` (`0`) | main.s `cse_brk_handler` (`bit`/`bmi`: kernel fault vs user BRK), `cse_nmi_handler` (`bit`: `bmi` userland, `bvs` a transition); m65 mem.s's resident stub (`stub_brk`, `bit`/`bpl`: capture the bank state or not) |
+| `in_userland` (c64, c128: BSS) | the mode: user code, the kernel, a transition ([userland_contract.md § 1](../userland_contract.md#1-mode-model)) | debugger.s `_rtu_body` (`$40` at its entry, before `patch_all` and, c64, the ZP swap; `$80` on entry to user code: c64 `PLAT_TO_USER`'s `asl`, m65 inside `PLAT_TO_USER`); main.s `cse_brk_handler`, `cse_nmi_handler` (`$40`), `handler_finalize` (`0`, at its end: after `unpatch_all` and the hygiene), `end_debug_body` (`0`) | main.s `cse_brk_handler` (`bit`/`bmi`: kernel fault vs user BRK), `cse_nmi_handler` (`bit`: `bmi` userland, `bvs` a transition); m65 mem.s's resident stub (`stub_brk`, `bit`/`bpl`: capture the bank state or not) |
 | `state` | `ST_STOP` 0, `ST_REPL` 1, `ST_EDIT` 2 | main.s `hw_reinit_body`, `refresh_body` (`ST_REPL`); editor.s `enter_editor`, `leave_editor`; repl.s `exec_line` (`Q` → `ST_STOP`) | main.s `main_loop_top`, `main_loop` |
 | `warm_cont` | `1` replay `line_buf`, `0` fresh prompt | repl.s `cmd_jmp` (the end-debug gate of `j`/`g` and `a`, entry `debug_ask`) (`1`); main.s `main_loop_top` (`0`, consumed) | main.s `main_loop_top` |
 | `kernal_out` (c64) | `0` none; `1` a batch holds the KERNAL out; `2` `cold_enter`'s | asm_src.s `asm_assemble` (`1` around both passes, `0` after); mem.s `cold_enter` (`2`), `cold_leave` (`0`); main.s `refresh_body` (`0`) | mem.s `kernal_bank_out`, `kernal_bank_in` (no-op while set), `cold_enter`, `cold_leave` ([mem.md § Banking protocol](mem.md#banking-protocol)) |
@@ -330,8 +329,8 @@ and a CSE cell there reads whatever the program left
 any arithmetic.  A cell added to zp.s is CSE's only once the swap has
 run.
 
-**State** — **BSS (1 byte; 82 on m65):** c64: `in_userland` (§
-Cross-module flags).  m65: `cur_project_name` (17), `vec_buf` (56),
+**State** — **BSS (1 byte; 82 on m65):** c64 and c128: `in_userland`
+(§ Cross-module flags).  m65: `cur_project_name` (17), `vec_buf` (56),
 `_asm_saved_sp`, `ed_prompt`, `fk_chain`, `ed_quote`, `ed_undo`,
 `warm_guard`, `stop_cooldown`, `main_key` and `run_user_pending` (1
 each), the cells the m65 layout above keeps out of the base page.

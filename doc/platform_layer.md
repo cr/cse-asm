@@ -862,33 +862,36 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
 - **CSE → user.**  `_rtu_body` as on c64 — `sei`, `in_userland` :=
   `$40`, `patch_all` —, the c128's swap back (the function keys'
   lengths, `$D030`), `zp_exchange`, SP, the sentinel, PC and P; then
-  the program's page-0 pointer, then `PLAT_TO_USER`: `reg_a` and
-  `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`, `jmp
-  c_resume` — debugger.s's, 20 B of common RAM: `pha` · `lda #$0E` ·
-  `sta $FF00` · `pla` · `sta $D506` · `stx $FF00` · `pla` · `tax` ·
-  `pla` · `asl in_userland` · `rti`.  The program's RAM configuration is
-  written under `$0E`, not CSE's `$7E`: under `$0E` page 2 is RAM 0's,
-  the physical page common RAM shows, so the stub's next instruction
-  stays where it is whatever the program's `$D506` says about common
-  RAM (the stack is the page-1 pointer's, bank 0, throughout).  `in_userland` is a byte
-  of common RAM on c128 (zp.s's BSS on c64), so the stub reaches it in
-  the program's configuration.  An NMI before the `asl` is ignored;
-  one at the `rti` breaks with the whole user state — the program's
-  configuration and registers, `brk_pc` at the stub's `rti`, from which
-  `c` resumes — the C64's design.  `brk_stub` (`brk` + its signature)
-  is in common RAM too: a program's top-level `RTS` lands on it in the
-  program's configuration.
+  the program's page-0 pointer, then `PLAT_TO_USER`: the KERNAL's
+  frame completed above the RTI frame — `reg_a`, `reg_x`, `reg_y`,
+  `reg_cfg` pushed —, `$D506` := `um_rcr`, `asl in_userland`, `jmp
+  $FF33`, the interrupt page's exit (`pla` · `sta $FF00` · `pla` ·
+  `tay` · `pla` · `tax` · `pla` · `rti`), as the KERNAL leaves an
+  interrupt.  The program's RAM configuration is written from CSE's
+  image, which no `$D506` moves (bank 1 between `$4000` and `$C000`:
+  neither common area reaches it), and the exit's page is the one
+  every configuration shows — the ROM's, or the KERNAL's copy in RAM 0
+  and RAM 1, the page a program must leave alone to break at all — so
+  no fetch of the resume depends on the program's configuration (the
+  stack is the page-1 pointer's, bank 0, throughout).  `in_userland`
+  is zp.s's BSS, as on c64: only CSE's configuration reads it.  An NMI
+  before the `asl` is ignored; one after it, at the `jmp` or in
+  `$FF33`'s pulls, breaks with PC there and the registers half pulled
+  (the rest of the frame above `reg_sp`), and `c` resumes there exactly
+  — the C64's one-instruction window, grown to the exit's ten.
+  `brk_stub` (`brk` + its signature) is in common RAM: a program's
+  top-level `RTS` lands on it in the program's configuration.
 - **Fresh start** (`j`, `g`): `reg_cfg` = `$0E` (ruling 3: BASIC
   out, RAM 0 to `$BFFF`, the KERNAL and I/O), the page-0 pointer
   physical page 0, `um_rcr` = `$04`, `um_d030` = `$FC`
   (`c128_premise.json`), the CPU port's seeds as C2's; the function
   keys keep the lengths last captured (KERNAL state: the program's own
   definitions, or BASIC's).
-- **The limit.**  A program that runs in a RAM-1 configuration with
-  common RAM's bottom off cannot be resumed: once the stub writes its
-  `$FF00`, the stub's next instruction would come from RAM 1.  (A RAM-0
-  configuration with the bottom off resumes: the stub's page is RAM 0's
-  either way.)  Such a break ends the session with `;!map`
+- **No configuration limit.**  Every configuration resumes, a RAM-1
+  one with common RAM's bottom off among them: nothing of the resume
+  runs in common RAM.  Only a top-level `RTS` needs it — `brk_stub` is
+  common RAM's, so a program that returns from RAM 1 with the bottom
+  off returns into RAM 1's page 2
   ([userland_contract.md § On c128: memory regions](userland_contract.md#on-c128-memory-regions)).
 
 ### Vectors

@@ -140,10 +140,7 @@ zeros in their place) — bank 0's RAM read and written directly with
 common RAM's bottom widened to 8 K around the copy (`$D506` `$06`,
 then CSE's `$04`; `c128_mem.json`).  Not through the screen cells'
 entries: since C6 they follow the display and reach the VDC in 80
-columns (C7b).  `take_break`'s `;!map` path calls it one return
-address deeper, for the zero page, `$D030` and the keys alone: its
-frame reads are stray bytes, which `dbg_init` and `end_debug_body`
-overwrite, every one (main.md § cse_brk_handler).
+columns (C7b).
 
 ### run_user
 On c64 `run_user`, `restore_userland_state` (`_rtu_body`),
@@ -238,18 +235,17 @@ A fresh start (`MODE_JUMP`) first seeds the m65 bank state
 **On c128** (C3a): as c64 — `sei`, `in_userland := $40`,
 `patch_all` —, then the c128's swap back (the function keys' lengths,
 `$D030`), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
-pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`
-and `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`,
-`jmp c_resume`, this module's stub in common RAM: `pha` · `lda #$0E` ·
-`sta $FF00` · `pla` · `sta $D506` · `stx $FF00` · `pla` · `tax` · `pla`
-· `asl in_userland` · `rti` — the RAM configuration written under `$0E`,
-where the stub's page is RAM 0's whatever it says; an
-NMI before the `asl` is ignored, one at the `rti` breaks with the whole
-user state and `brk_pc` at the stub's `rti`
+pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`,
+`reg_x`, `reg_y` and `reg_cfg` pushed (the KERNAL's frame above the
+RTI frame), `$D506` := `um_rcr` from the image, which no `$D506`
+moves, `asl in_userland`, `jmp $FF33` — the interrupt page's exit,
+which every configuration shows: `$FF00`, Y, X, A pulled, `rti`.  An
+NMI before the `asl` is ignored; one after it breaks with `brk_pc` at
+the `jmp` or in the exit's pulls, the registers half pulled, and `c`
+resumes there exactly
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
-A fresh start seeds the bank state (§ dbg_init, On c128) first; a
-program in a RAM-1 configuration with common RAM's bottom off cannot be
-resumed — its break ends the session with `;!map` (main.md).
+A fresh start seeds the bank state (§ dbg_init, On c128) first; every
+configuration resumes, a RAM-1 one with common RAM's bottom off too.
 
 **Clobbers:** everything.
 
@@ -268,8 +264,9 @@ handlers' `save_userland_state` + `unpatch_all`.
 ### brk_stub
 **Address:** on c64 a `BORDER`-segment label of debugger.s, exported (imported by
 main.s and repl.s); on m65 mem.s's, which debugger.s imports; on c128
-debugger.s's in common RAM (its `COMMON` segment, beside `c_resume`),
-which every configuration of the program's shows.
+debugger.s's in common RAM (its `COMMON` segment), where a program's
+top-level `RTS` lands in its configuration (with common RAM's bottom
+on, or in a RAM-0 configuration).
 
 `BRK` followed by the signature byte `$42`.  On m65 it is part of
 the resident stub at `0.1FA0–0.1FFF`, which the user map shows

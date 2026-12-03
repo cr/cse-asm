@@ -509,6 +509,8 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; stack.  c64: the registers from the snapshot, in_userland's $40 (the
 ; transition) shifted to $80 with A kept — an NMI before the asl is
 ; ignored, one at the rti breaks with the user's whole state — RTI.
+; c128: the same through the KERNAL's exit $FF33 — an NMI after the asl
+; breaks with PC in its pulls, and `c` resumes there.
 ; m65: a MAP of the CSE map onto itself first — MAP holds IRQ and NMI
 ; off until stub_user's EOM, so nothing breaks in before the user's map
 ; is in place; a read of CIA2's $DD0D (a held NMI line let go); then
@@ -541,19 +543,23 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         rti
   .endif
   .ifdef PLATFORM_C128              ; the program's page-0 pointer (high,
-        ldx #1                      ;   then low: c128_mem.json), then
-:       lda um_p0,x                 ;   common RAM's c_resume (debugger.s):
-        sta MMU_P0L,x               ;   its RAM configuration and $FF00, X
-        dex                         ;   and A pulled, in_userland $40 -> $80,
-        bpl :-                      ;   rti
-        lda reg_a
+        ldx #1                      ;   then low: c128_mem.json); the
+:       lda um_p0,x                 ;   KERNAL's frame above the RTI frame
+        sta MMU_P0L,x               ;   (A X Y, its $FF00); its RAM
+        dex                         ;   configuration from CODE, which no
+        bpl :-                      ;   $D506 moves (bank 1, $4000-$BFFF:
+        lda reg_a                   ;   neither common area reaches it); then
+        pha                         ;   in_userland $40 -> $80 and the
+        lda reg_x                   ;   interrupt page's exit, $FF33, which
+        pha                         ;   every configuration shows: $FF00
+        lda reg_y                   ;   Y X A pulled, rti
         pha
-        lda reg_x
+        lda reg_cfg
         pha
-        ldy reg_y
-        ldx reg_cfg
         lda um_rcr
-        jmp c_resume
+        sta MMU_RCR
+        asl in_userland
+        jmp INT_EXIT
   .endif
   .ifdef PLATFORM_M65
         lda #MAP_CSE_A              ; the hold: the CSE map onto itself

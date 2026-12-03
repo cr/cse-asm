@@ -15,11 +15,13 @@ function keys' lengths in both displays (C7b: since C6 the swap went
 through the screen cells' entries, which in 80 columns reach the VDC):
 CSE's zeros after the start, BASIC's back after `Q`, a program's own
 across a break and its resume.  K3:
-an NMI with RUN/STOP held at every instruction of the resume and of the
-break's entry is ignored, or a break `c` resumes exactly.  K2: a break
-from a RAM-1 configuration with common RAM's bottom off ends the
-session with `;!map`; one from a RAM-0 configuration with the bottom
-off resumes (S1, the C128 review).
+an NMI with RUN/STOP held at every instruction of the resume (also of a
+RAM-1 program's with common RAM's bottom off, from `PLAT_TO_USER` on:
+the frame, `$D506`, `in_userland`, `$FF33`'s pulls) and of the break's
+entry is ignored, or a break `c` resumes exactly.  K2: a break from a
+RAM-1 configuration with common RAM's bottom off resumes, as one from a
+RAM-0 configuration does (S1's limit lifted by the resume through the
+KERNAL's `$FF33`, C1 of code review 4).
 """
 
 import copy
@@ -60,6 +62,15 @@ MACHINE = asm(0x78,                                    # sei: its page 0 moves
               [0x00, 0x00])                            # BRK + signature
 AFTER = ORG + len(MACHINE)
 MACHINE += asm(0xEA, [0x4C, AFTER & 0xFF, AFTER >> 8])   # nop; jmp AFTER
+
+
+# A program in RAM 1 with common RAM's bottom off: RAM1_ENTRY in bank 0
+# switches, RAM1_BODY in bank 1 where its next fetch lands; AFTER1 is
+# where `c` resumes.
+RAM1_ENTRY = asm(lda(0x00), sta(0xD506), lda(0x7F), sta(0xFF00))
+RAM1_BODY = asm([0xA2, 0x11], [0xA0, 0x22], lda(0x33), [0x00, 0x00])
+AFTER1 = ORG + len(RAM1_ENTRY) + len(RAM1_BODY)
+RAM1_BODY += asm(0xEA, [0x4C, AFTER1 & 0xFF, AFTER1 >> 8])
 
 
 def machine(emu):
@@ -127,23 +138,35 @@ def test_the_top_level_rts_ends_at_brk_stub(at_prompt):
     assert machine(emu) == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE, bytes(10))
 
 
-def test_a_break_without_common_ram_in_ram_1_ends_the_session(at_prompt):
-    emu = at_prompt
-    run(emu, asm(lda(0x00), sta(0xD506), lda(0x7F), sta(0xFF00)), b"J $2000\r")
-    emu.memory.load(1, ORG + 10, bytes(2))                 # where RAM 1 takes over: BRK
+def at_ram1_break(emu):
+    run(emu, RAM1_ENTRY, b"J $2000\r")
+    emu.memory.load(1, ORG + len(RAM1_ENTRY), RAM1_BODY)  # where RAM 1 takes over
     emu.tear_check = False                                 # the program tears itself on purpose:
     emu.add_trap(emu.sym("c_brk_stub"),                     #   CSE's switches are guarded again
                  lambda e: setattr(e, "tear_check", True))  #   from its BRK stub on
     idle(emu)
-    rows = [emu.screen_text(r) for r in range(25)]
-    assert any("map" in r for r in rows)
-    assert emu.memory[emu.sym("in_userland")] == 0
+    return emu
+
+
+WANT1 = (0x7F, (0, 0), 0x00, D030_CSE, BOOTED_KEYS, 0x33, 0x11, 0x22)
+
+
+def test_a_break_without_common_ram_in_ram_1_resumes(at_prompt):
+    """S1's limit lifted: the resume leaves through the KERNAL's $FF33,
+    whose page every configuration shows, so no fetch of CSE's depends
+    on the program's $D506."""
+    emu = at_ram1_break(at_prompt)
+    assert not any("map" in emu.screen_text(r) for r in range(25))
     assert machine(emu)[:4] == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE)
+    assert (emu.memory[emu.sym("reg_cfg")], emu.memory[emu.sym("um_rcr")]) == (0x7F, 0x00)
+    emu.inject_keys(b"C\r")
+    assert to_prompt_or(emu, AFTER1)
+    assert machine(emu) + (emu.cpu.a, emu.cpu.x, emu.cpu.y) == WANT1
+    assert emu.memory.read_bank(1, emu.sym("in_userland")) == 0x80   # CSE's BSS
 
 
 def test_a_break_without_common_ram_in_ram_0_resumes(at_prompt):
-    """S1: the resume writes the program's $D506 under $0E, whose page 2
-    is RAM 0's whatever common RAM does — c_resume's next fetch stays."""
+    """S1: a RAM-0 program with common RAM's bottom off resumes too."""
     emu = at_prompt
     prog = asm(lda(0x00), sta(0xD506), [0x00, 0x00])   # common RAM off, BRK
     after = ORG + len(prog)
@@ -154,7 +177,7 @@ def test_a_break_without_common_ram_in_ram_0_resumes(at_prompt):
     emu.inject_keys(b"C\r")
     assert to_prompt_or(emu, after)
     assert (emu.memory.cr, emu.memory.rcr) == (0x0E, 0x00)
-    assert emu.memory[emu.sym("in_userland")] == 0x80
+    assert emu.memory.read_bank(1, emu.sym("in_userland")) == 0x80   # CSE's BSS
 
 
 @pytest.fixture(params=[40, 80], ids=["40", "80"])
@@ -187,28 +210,31 @@ def test_q_gives_basic_its_function_keys_back(either):
     assert emu.memory.phys[KEYS:KEYS + 10] == BOOTED_KEYS
 
 
-def _sweep(start, until, want):
-    """An NMI with RUN/STOP held at each instruction from `start` (a
-    machine) to the first PC in `until`: ignored, or a break that `c`
-    resumes; at AFTER the program's machine and registers are `want`."""
+def _sweep(start, until, want, after=AFTER, kind="nmi"):
+    """An NMI with RUN/STOP held (or an IRQ) at each instruction from
+    `start` (a machine) to the first PC in `until`: ignored, or a break
+    that `c` resumes (an IRQ: held off by the resume's `sei`, then the
+    KERNAL's in the program); at `after` the program's machine and
+    registers are `want`."""
     probe = copy.deepcopy(start)
     probe.run_until(until, max_cycles=200_000)
     steps = probe._steps - start._steps
     assert steps >= 10
     for i in range(steps):
         emu = copy.deepcopy(start)
-        emu.press_stop()
-        emu.schedule_nmi(i)
+        if kind == "nmi":
+            emu.press_stop()
+        getattr(emu, f"schedule_{kind}")(i)
         emu.run_steps(i + 60)
         emu.release_stop()
         for _ in range(4):
-            if to_prompt_or(emu, AFTER):
+            if to_prompt_or(emu, after):
                 break
             emu.inject_keys(b"C\r")
         else:
-            raise AssertionError(f"NMI at step {i}: no resume")
+            raise AssertionError(f"{kind} at step {i}: no resume")
         got = machine(emu) + (emu.cpu.a, emu.cpu.x, emu.cpu.y)
-        assert got == want, f"NMI at step {i}"
+        assert got == want, f"{kind} at step {i}"
 
 
 WANT = (0x3F, (0x13, 0), RCR_CSE, D030_CSE | 1,
@@ -220,6 +246,28 @@ def test_an_nmi_at_every_instruction_of_the_resume(at_prompt):
     emu.inject_keys(b"C\r")
     emu.run_until(emu.sym("_rtu_body"), max_cycles=3_000_000)
     _sweep(emu, AFTER, WANT)
+
+
+def _plat_to_user(emu):
+    """PLAT_TO_USER's first instruction: after _rtu_body's `lda reg_p` · `pha`."""
+    p, reg_p = emu.sym("_rtu_body"), emu.sym("reg_p")
+    pat = bytes([0xAD, reg_p & 0xFF, reg_p >> 8, 0x48])
+    while bytes(emu.memory[p + k] for k in range(4)) != pat:
+        p += 1
+    return p + 4
+
+
+@pytest.mark.parametrize("kind", ["nmi", "irq"])
+def test_an_interrupt_at_every_instruction_of_a_ram_1_resume(at_prompt, kind):
+    """The resume's tail through $FF33 (C1): an NMI from the frame's
+    pushes to the program's `jmp` is ignored before `in_userland`'s `asl`,
+    and after it breaks with PC at the `jmp $FF33` or in $FF33's pulls
+    (the half-pulled registers) and `c` resumes exactly; an IRQ waits
+    for the program's P and runs the KERNAL's handler in its machine."""
+    emu = at_ram1_break(at_prompt)
+    emu.inject_keys(b"C\r")
+    emu.run_until(_plat_to_user(emu), max_cycles=3_000_000)
+    _sweep(emu, AFTER1, WANT1, AFTER1, kind)
 
 
 def test_an_nmi_at_every_instruction_of_the_breaks_entry(at_prompt):

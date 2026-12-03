@@ -980,8 +980,8 @@ numbers** — its entries are
    which no other configuration shows at the same address, so every
    switch of `$FF00` executes in common RAM — the KCALL trampoline,
    the cell routines, the BRK / NMI stubs, the exit, the loader's
-   copy — or in the mirrored interrupt page, whose bytes the ROM shares.
-   C128Emu's `ConfigTear` guard holds it.
+   copy — or in the mirrored interrupt page, whose bytes the ROM shares
+   (the resume leaves through its `$FF33`).  C128Emu's `ConfigTear` guard holds it.
 5. **The user's machine is state, not convention.**  What CSE
    changes of the program's machine — `$FF00`, the page-0 pointer,
    the RAM configuration register, `$D030`, the function keys'
@@ -1104,17 +1104,17 @@ common-RAM routines live there, installed by the loader:
 | `kcall` | 20 | kc_thunks.s | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
 | `far_sta`, `far_lda` | 14 + 8 | cse_io.s | a byte through a pointer + Y under the configuration in A (`$3F` for a VIC screen cell, a far pointer's own byte for user memory), the pointer its entry's; `far_lda` ends in `far_sta`'s tail ([platform_layer.md § Far memory](platform_layer.md#far-memory), [§ Display](platform_layer.md#display)) |
 | the BRK and NMI stubs | 19 | main.s | `($0316)` / `($0318)`: C clear or set, then one tail — the program's RAM configuration into X, CSE's (`$04`) and `$7E` in place, the handler in the image ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
-| the resume, `c_resume` | 20 | debugger.s | `$0E` in `$FF00` (page 2 RAM 0's whatever `$D506` says), the program's RAM configuration, its `$FF00`, X and A pulled, `in_userland` `$40` → `$80`, `rti` ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
 | `brk_stub` | 2 | debugger.s | `brk` + the signature: where a program's top-level `RTS` lands, in its configuration |
-| `in_userland` | 1 | zp.s | the handlers' mode byte, reached in the program's configuration |
 | the exit | 11 | main.s | `$00` (from X), `$0A04` as the loader found it, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
 
-95 of the buffer's 158 bytes (`$0204–$0262`), one `COMMON` segment
+74 of the buffer's 158 bytes (`$0204–$024D`), one `COMMON` segment
 the link places there and the loader copies.  A program that writes BASIC's input
 buffer while CSE's routines live there breaks them: the userland
 contract names the range as one a program leaves alone
 ([userland_contract.md § On c128](userland_contract.md#on-c128-memory-regions));
-the loader installs them once.
+the loader installs them once.  The resume needs none of them: it
+leaves through the KERNAL's `$FF33` ([platform_layer.md § User
+transitions](platform_layer.md#user-transitions)).
 
 ### The write guard (c128)
 
@@ -1123,7 +1123,7 @@ never refused and a write is refused only where it would stop CSE:
 
 | Refused for every write | Why |
 |---|---|
-| `$0204–$0262` in either bank, `0.` / `1.` or a CPU address — common RAM's routines | every KERNAL call, cell, far access, break and resume runs through them |
+| `$0204–$024D` in either bank, `0.` / `1.` or a CPU address — common RAM's routines | every KERNAL call, cell, far access and break runs through them |
 | bank 0's `$FF05–$FF44` and `$FFFA–$FFFF`, `0.` or a CPU address — the KERNAL's interrupt page and the vectors in RAM 0 | an interrupt under `$3F` (every 40-column cell, every bank-0 access) enters them |
 | `$D505–$D50A`, a CPU address while the program's configuration shows the I/O (`reg_cfg` bit 0 clear) — the MMU's mode, RAM configuration and page pointers | a write takes CSE's common RAM, zero page or stack away, or the CPU (`$D505`: the Z80, C64 mode); `$D500–$D504` and `$FF00–$FF04` are not refused — CSE writes `$FF00` back after every access and never uses the preconfiguration registers |
 | bank 1 from the source's bottom (`clip_base`) to `$FFFF` | the source text, the clipboard, CSE's state and image, the mirrored top page |

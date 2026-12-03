@@ -206,13 +206,10 @@ on C (clear: the BRK's).
 **Out:** a kernel fault → `cse_recover`, as on c64.  The userland path
 (C3a), before any zero-page access: `um_rcr` := `irq_rcr`, `um_p0` :=
 the page-0 pointer, the pointer := physical page 0 (one loop, the
-bank's byte before the page's); a program in a RAM-1 configuration
-(`reg_cfg` bit 6) with common RAM's bottom off (`um_rcr` bit 2 clear)
-cannot be resumed — the session ends with `;!map`, as the m65's
-unmappable break does (CSE's zero page, `$D030` and keys back through
-`save_userland_state`, whose stray frame reads `dbg_init` and
-`end_debug_body` overwrite); else the c64's sequence
-([§ BRK dispatch](#brk-dispatch)), `save_userland_state` with its
+bank's byte before the page's); then the c64's sequence — every
+configuration resumes, a RAM-1 one with common RAM's bottom off too
+([platform_layer.md § User transitions](../platform_layer.md#user-transitions))
+— ([§ BRK dispatch](#brk-dispatch)), `save_userland_state` with its
 c128 tail ([debugger.md § save_userland_state](debugger.md#save_userland_state)).
 
 ### cse_nmi_handler
