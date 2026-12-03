@@ -68,7 +68,7 @@ cursor (`V` the scroll, `Q` the erase, `O` quote and insert mode off).
 **In:** none.  **Out:** `HOME HOME` sent (the full screen is the
 editor's window); `scr_width`, `scr_height`, `scr_last_col`,
 `scr_last_row`, `scr_ed_rows` (height − 3), `scr_ed_last`
-(height − 4), `scr_size` (width × height), `scr_bank` and the tables
+(height − 4), `scr_size` (width × height: the DMA's, m65 only), `scr_bank` and the tables
 `scr_lo` / `scr_hi` (one entry per row, stride the width) set from
 `SCRORG` (X / Y are the right column and bottom row) and `$D062` (the
 bank); `_io_col`'s upper bytes (the colour RAM's `$FF8` bank and
@@ -137,7 +137,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 |------|------|---------|-----------|
 | `dec_buf` | 6 | `io_utoa` output: 5 PETSCII digits + NUL at [5] | **Exported** — `io_putdec` / `io_putdec_pd` print from it; asm_src.s reads it directly after `io_utoa` (the `.bas` SYS line). |
 | `scr_height`, `scr_last_row`, `scr_ed_rows`, `scr_ed_last`, `scr_bank` | 1 each | m65 only: the geometry ([§ io_geometry](#io_geometry-m65)) | **Exported** — screen.s, help.s, main.s and repl.s by name; every module through platform.inc's operand defines (`HEIGHT`, `LAST_ROW`, `ED_ROWS`, `ED_LAST`). |
-| `scr_size` | 2 | m65 only: width × height | **Exported** — as above. |
+| `scr_size` | 2 | m65 only (`PLATFORM_DMA`: `rows_from`'s): width × height | **Exported** — as above. |
 | `scr_lo`, `scr_hi` | 50 each | m65 only: the row tables, filled by `io_geometry` (RODATA on c64, below) | **Exported** — as on c64. |
 
 **BSS (6 bytes; 113 on m65):** the table above.
