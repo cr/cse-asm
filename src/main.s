@@ -1387,6 +1387,8 @@ handler_finalize:
 take_break:
         lda irq_rcr
         sta um_rcr
+        and #$04                ; common RAM's bottom, kept in Y
+        tay
         ldx #1                  ; the pointer's bank (P0H), then its page
 @p0:    lda MMU_P0L,x           ;   (P0L): each into um_p0, then 0 — high
         sta um_p0,x             ;   before low, the low byte commits
@@ -1396,10 +1398,9 @@ take_break:
         bpl @p0
         tsx
         lda $0100 + 3,x         ; the frame's $FF00, above the return address
-        and #$40                ; RAM 1
-        beq @go
-        lda um_rcr
-        and #$04                ; common RAM's bottom
+        asl a                   ; N: its bit 6, RAM 1
+        bpl @go
+        tya                     ; and common RAM's bottom off
         beq @no_map
 @go:    jmp save_userland_state
 @no_map:
