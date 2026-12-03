@@ -1073,7 +1073,7 @@ copy of the whole screen (the screen save) is not a cell access.
 constants; on m65 they are run-time state — `scr_width` and
 `scr_last_col` in CSE's base page (every character's clamp reads
 them), `scr_height`, `scr_last_row`, `scr_ed_rows`, `scr_ed_last`,
-`scr_bank`, `scr_size` and `scr_lo` / `scr_hi` (50 rows) in cse_io's
+`scr_bank`, `scr_size` and `scr_lo` / `scr_hi` (`SCREEN_HEIGHT_MAX` rows: 50) in cse_io's
 BSS — set by `io_geometry` at cold start and after every mode
 change.  An inline site names them through **operand defines**,
 which expand to an immediate on c64 (byte-identical) and to the cell

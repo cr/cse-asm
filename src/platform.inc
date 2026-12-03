@@ -357,6 +357,7 @@ REPL_COLOUR     = $F000
         .assert REPL_COLOUR + 80 * 50 <= $10000, error, "REPL_COLOUR overflows the bank"
 
 SCREEN_WIDTH_MAX = 80               ; the widest mode (line_buf)
+SCREEN_HEIGHT_MAX = 50              ; the tallest (scr_lo / scr_hi): 80 x 50
 MEM_ROW_MAX     = 16                ; an `m` row: 16 bytes in 80 columns (8 in 40),
                                     ; an edit up to 16 in either (repl.md, By width)
 LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 columns' last
@@ -446,6 +447,7 @@ BANK_CSE        = 1                 ;   and CSE's (a filename is in RAM 1)
 SCREEN          = $0400             ; the VIC's, bank 0
 COLOR_RAM       = $D800
 SCREEN_WIDTH_MAX = 80               ; the widest mode, the VDC's (line_buf)
+SCREEN_HEIGHT_MAX = 25              ; both displays' rows (scr_lo / scr_hi)
 MEM_ROW_MAX     = 16                ; an `m` row: 16 bytes in 80 columns (8 in 40)
 LINE_MAX        = 79                ; a source line: 80 columns' last column (the m65's)
 VDC_REG         = $D600             ; write: the register; read: the status (bit 7 ready)

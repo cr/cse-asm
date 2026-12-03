@@ -76,9 +76,9 @@ scr_hi:
         .byte >(SCREEN + i * 40)
         .endrepeat
 .else
-.segment "BSS"                          ; run-time tables, up to 50 rows,
-scr_lo: .res 50                         ; filled by io_geometry
-scr_hi: .res 50
+.segment "BSS"                          ; run-time tables, a row each
+scr_lo: .res SCREEN_HEIGHT_MAX          ;   of the tallest mode, filled
+scr_hi: .res SCREEN_HEIGHT_MAX          ;   by io_geometry
 .segment "RODATA"
 .endif
 
