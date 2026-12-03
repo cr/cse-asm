@@ -521,9 +521,10 @@ bank_flat:
         rts
 
 ; ── the c128 write guard (memory_design.md § The write guard (c128)) ──
-; cur_write_ok: may the command write the byte at rp_addr in its space?
-; run_write_ok: the run of rp_cnt bytes (1-16) from it?  span_ok: the
-; bytes from rp_addr to rp_tmp / rp_tmp2 (the last, rp_addr's space)?
+; run_write_ok: may the command write the run of rp_cnt bytes (1-16)
+; from rp_addr, in its space?  run_n_ok: the same for A + 1 bytes (`.`'s
+; instruction).  span_ok: the bytes from rp_addr to rp_tmp / rp_tmp2
+; (the last, rp_addr's space)?
 ; C=0 yes; C=1 refused — bank 1 from the source (clip_base) up, and any
 ; overlap with a row of the g_ tables: common RAM's routines in either
 ; bank, bank 0's interrupt page and vectors (bank 1's lie above
@@ -535,9 +536,7 @@ run_write_ok:
         ldx rp_cnt              ; n - 1
         dex
         txa
-        .byte $2C               ; bit abs: skips the lda #0
-cur_write_ok:
-        lda #0                  ; one byte: n - 1 = 0
+run_n_ok:
         clc
         adc rp_addr
         sta rp_tmp
@@ -3037,6 +3036,13 @@ brk_at_cur:
 ; accumulator form (an `a` label warned of), an expression error its
 ; own tag (repl.md § Error tag dispatch).  asm_pass = 1: one pass, an
 ; undefined symbol an error (pass 0 would size it with a stand-in).
+; m65 (and the c64 above the user's zero page): asm_line writes
+; straight into user memory.  c128 (and the c64 at $00-$7F): it
+; assembles into rp_hexbuf, then zp_poke writes each byte — the user's
+; image below ZP_SAVE_LEN, as `m`'s do (userland_contract.md § 3) —;
+; on c128 after the write guard took the instruction's every byte
+; (run_n_ok), so a malformed one is `;?syntax` first and a refused one
+; `;?range` (a pop-trick escape: cmd_dot's frame is dropped).
 ;   Returns nbytes in A (0: refused, asm_err_code set).
 ; ═══════════════════════════════════════════════════════════
 .proc dot_assemble
@@ -3044,37 +3050,48 @@ brk_at_cur:
         sta asm_pass
         lda rp_addr
         sta asm_pc
+.ifdef PLATFORM_M65
         sta asm_out
+.endif
+.ifdef PLATFORM_C64
+        sta asm_out
+.endif
         lda rp_addr+1
         sta asm_pc+1
+.ifdef PLATFORM_M65
         sta asm_out+1
         FAR_CUR_W asm_out       ; `.` writes straight into user memory
-.ifdef PLATFORM_ZP_SWAP
-        ; At $00-$7F the bytes go to the user's image, as `m`'s do
-        ; (userland_contract.md § 3): asm_line assembles into rp_hexbuf,
-        ; then zp_poke writes each byte (the image below $80, live from
-        ; $80).  No wrap past $FFFF can start there.
-        lda rp_addr+1
-        bne @direct
+        lda rp_ptr
+        ldx rp_ptr+1
+        jmp asm_line            ; tail call
+.endif
+.ifdef PLATFORM_C64
+        sta asm_out+1
+        bne @direct             ; above the user's zero page
         lda rp_addr
         cmp #ZP_SAVE_LO + ZP_SAVE_LEN
         bcs @direct
+.endif
+.ifdef PLATFORM_ZP_SWAP
         lda #<rp_hexbuf
         sta asm_out
         lda #>rp_hexbuf
         sta asm_out+1
-        FAR_BANK asm_out, BANK_CSE      ; c128: the buffer is CSE's
         lda rp_ptr
         ldx rp_ptr+1
         jsr asm_line            ; A = the length (0: refused)
-        sta rp_tmp2
         tax                     ; (asm_line's Z is its ldx #0's)
         beq @r
-        lda rp_addr
-        sta rp_ptr2
-        lda #0
-        sta rp_ptr2+1
-        tay
+  .ifdef PLATFORM_C128
+        pha
+        dex
+        txa                     ; n - 1
+        jsr run_n_ok            ; the instruction's every byte
+        pla
+        bcs @range
+  .endif
+        sta rp_tmp2
+        jsr at_rp               ; rp_ptr2 := rp_addr, its space; Y = 0
 @cp:    lda rp_hexbuf,y
         jsr zp_poke             ; (keeps Y)
         iny
@@ -3082,11 +3099,18 @@ brk_at_cur:
         bne @cp
         lda rp_tmp2
 @r:     rts
-@direct:
+  .ifdef PLATFORM_C128
+@range: pla                     ; cmd_dot's frame: back to its caller
+        pla
+        jmp _range_err
+  .endif
 .endif
+.ifdef PLATFORM_C64
+@direct:
         lda rp_ptr
         ldx rp_ptr+1
         jmp asm_line            ; tail call
+.endif
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
@@ -3193,10 +3217,10 @@ brk_at_cur:
         sta asm_rel16
 :
 .endif
-.ifdef PLATFORM_FAR
-        jsr cur_write_ok        ; not into the ROM banks (repl.md § Banks)
-        bcc :+
-        jmp dot_range
+.ifdef PLATFORM_M65
+        jsr cur_write_ok        ; not into the ROM banks (repl.md § Banks;
+        bcc :+                  ;   the first byte: c128's dot_assemble
+        jmp dot_range           ;   checks the instruction's every byte)
 :
 .endif
 .ifdef PLATFORM_WIDE

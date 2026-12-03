@@ -632,12 +632,14 @@ _MEGABYTE = re.compile(r"^(\w+)\s*\+\s*3\b")
 
 
 def far_home_rows(src=SRC):
-    """{pointer: its homes} from platform.inc's FAR_HOMES rows."""
+    """{pointer: its homes} from platform.inc's FAR_HOMES rows — a
+    pointer with a row per platform (one-way `.ifdef` bodies) has the
+    union of its rows."""
     rows = {}
     for _, _, word, rest in _statements((src / "platform.inc").read_text()):
         if word == "FAR_HOMES":
             name, *homes = (a.strip() for a in rest.split(","))
-            rows[name] = set(homes)
+            rows.setdefault(name, set()).update(homes)
     return rows
 
 

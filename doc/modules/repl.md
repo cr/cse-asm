@@ -571,7 +571,8 @@ after an assembly until the next `a` clears it.
 
 `dot_assemble` hands `asm_line` the instruction where it stands in
 `line_buf` — from the mnemonic to the end of the line or a `;` — with
-`asm_pc` = `asm_out` = `cur_addr` and `asm_pass` = 1 (one
+`asm_pc` = `cur_addr`, `asm_out` = `cur_addr` (c128: `rp_hexbuf`,
+below) and `asm_pass` = 1 (one
 pass: an undefined symbol is an error, never pass 0's stand-in).
 `asm_line` reads it as it reads a source line
 ([asm_line.md § Mnemonic word](asm_line.md#mnemonic-word), the
@@ -590,7 +591,17 @@ into `rp_hexbuf` and its bytes written through `zp_poke`, so they land
 in the user's image (and live from `$80` on), as
 [userland_contract.md § 3](../userland_contract.md#3-memory-regions)
 states.  On m65 `asm_out` goes through the CPU's lens (`FAR_CUR_W`),
-which reaches the user's own zero page.
+which reaches the user's own zero page; the write guard checks the
+instruction's first byte before it is assembled (`cur_write_ok`).
+On c128 every instruction is assembled into `rp_hexbuf` first: the
+write guard then takes its real length (`run_n_ok`,
+[memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)),
+and `zp_poke` writes its bytes (the user's image below `$90`, the
+command's space above) — so a malformed instruction at a guarded
+address is `;?syntax`, and one whose later bytes reach a guarded row
+(`$FF03` to the interrupt page, `$0203` into common RAM's routines,
+`$FFFE` past `$FFFF` into the vectors) is `;?range`, nothing written.
+`asm_out` points only at CSE's buffers there, a plain pointer.
 
 #### `.` command input-shape matrix
 

@@ -41,7 +41,10 @@ code will run at.  At a flat REPL address `.` sets `asm_out` to the
 flat address and `asm_pc` to its low word, so a branch's offset is
 computed for the code where a far start runs it
 ([repl.md § Banks](repl.md#banks-m65)).  asm_line itself does not
-change.
+change.  **c128:** `asm_out` points only at CSE's buffers — `.`
+assembles into `rp_hexbuf` and writes the bytes itself — so it is a
+plain pointer and `_asm_emit`'s store a plain `sta (asm_out),y`
+(no configuration byte, no common-RAM entry).
 
 `asm_line` saves the 6502 SP in `_asm_saved_sp` (the unwind point of
 [asm_err.md](asm_err.md)), banks the KERNAL out, calls
@@ -54,7 +57,9 @@ shows `;?expr ovfl`), and nothing is written at `$0000`/`$0001` (the
 CPU port).  `_asm_emit` parks any byte after the wrap in
 `_asm_sink` (3 bytes; 4 on `MEGA_SUPPORT`, where an instruction is up
 to 5 bytes); `asm_line` refuses when one landed there.  An
-instruction whose last byte is at `$FFFF` is accepted.  The source
+instruction whose last byte is at `$FFFF` is accepted.  On c128 no
+caller reaches it: its `.` assembles into `rp_hexbuf` (and a run past
+`$FFFF` meets the write guard's vectors row).  The source
 assembler never reaches this check — it assembles into a scratch
 buffer and places the bytes itself
 ([asm_src.md § `_emit_byte`](asm_src.md#_emit_byte)).
@@ -65,7 +70,7 @@ source pass and the line-asm REPL command:
 | Caller | Path |
 |--------|------|
 | `asm_src.s::process_line` | inside `asm_assemble`'s batched bank-out (`kernal_out=1`) — `asm_line`'s bank helpers are no-ops; `asm_out` points at the scratch `_insn_out` |
-| `repl.s::dot_assemble` | single-line REPL `.` command — `asm_line`'s bank helpers do the actual KERNAL bank-out for the KDATA-table reads; `asm_out` is the target address |
+| `repl.s::dot_assemble` | single-line REPL `.` command — `asm_line`'s bank helpers do the actual KERNAL bank-out for the KDATA-table reads; `asm_out` is the target address (c64 at `$00–$7F` and c128: `rp_hexbuf`) |
 
 `asm_line` owns its KERNAL banking (a `kernal_bank_out` /
 `kernal_bank_in` bracket around the `_asm_line_core` call, through

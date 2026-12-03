@@ -105,7 +105,7 @@ above keep their order there, and the far pointers among them widen:
   | `rp_ptr` | `USER`, `CSE` |
   | `rp_ptr2` | `USER`, `CSE` |
   | `asm_pc` | `USER` |
-  | `asm_out` | `USER`, `CSE` |
+  | `asm_out` | `USER`, `CSE`; on c128 `CSE` alone (`.` assembles into `rp_hexbuf`) |
   | `_dasm_ptr` | `USER` |
   | `_io_tmp` | `USER`, `CSE` |
   | `_io_scr` | `SCREEN` |
@@ -153,7 +153,8 @@ above keep their order there, and the far pointers among them widen:
     rows set none.
   - `asm_out` — the command's address for a write (`FAR_CUR_W`) in
     `dot_assemble`; bank 3 for the assembler's `_insn_out` and
-    `_asm_sink` (`_asm_emit`, `process_line`).
+    `_asm_sink` (`_asm_emit`, `process_line`).  (c128: CSE's buffers
+    only, `rp_hexbuf` for `.` — a plain pointer, its stores plain.)
   - `_dasm_ptr` — a user address (`FAR_USER`) in `dasm_insn` (the step
     engine's decode); the REPL's `d` stages the bytes itself and
     enters at `dasm_insn_pre`, which reads nothing through it.
@@ -263,13 +264,14 @@ everything below the KERNAL's `$90`; the operator, 2026-12-02, after
 the page-0 pointer's facts, [platform_layer.md § Base page](../platform_layer.md#base-page)),
 less `kernal_out`, the `$01` regime's cell
 (`PLATFORM_KERNAL_BANKED`), and with a third byte after each of the
-six far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
-`asm_pc`, `asm_out`, `_io_tmp`, `_dasm_ptr`: the configuration their
-access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
-So the cells after them sit up to six higher than the C64's and the
+five far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
+`asm_pc`, `_io_tmp`, `_dasm_ptr`: the configuration their
+access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-memory);
+`asm_out` is CSE's alone on c128, two bytes).
+So the cells after them sit up to five higher than the C64's and the
 page runs past `$7F` into BASIC's floating-point area, idle while
 BASIC does not run (one `ZEROPAGE` segment, the config's `$02–$8F`,
-`$02–$89` used since C6; no `$FF` fill,
+`$02–$88` used since code review 4; no `$FF` fill,
 whose `__ZP_LAST__` assert is the c64's).  The five cells the C64 does
 not have: four lead the page (zp.s's terminal block, as on m65's base
 page), one ends it:
@@ -278,7 +280,7 @@ page), one ends it:
 |---|---|---|
 | `$02`, `$03` | `io_cx`, `io_cy` — CSE's own cursor | not `PLATFORM_KERNAL_CURSOR` |
 | `$04`, `$05` | `scr_width`, `scr_last_col` | `PLATFORM_GEOMETRY` |
-| `$89` | `esc_armed` — the REPL's last key was ESC (C6) | `PLATFORM_ESC_MODES`, not `PLATFORM_BASE_PAGE` |
+| `$88` | `esc_armed` — the REPL's last key was ESC (C6) | `PLATFORM_ESC_MODES`, not `PLATFORM_BASE_PAGE` |
 
 The KERNAL's cells are `$90` and up.  `in_userland` is not in the
 page: as on c64 it is zp.s's BSS, which only CSE's configuration reads

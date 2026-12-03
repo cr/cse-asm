@@ -210,6 +210,32 @@ def test_the_guard_keeps_the_interrupt_page_and_the_mmu(at_prompt):
     assert not screen(emu)[23].startswith(";?range")
 
 
+def test_dot_guards_the_instructions_every_byte(at_prompt):
+    """The write guard takes `.`'s instruction at its real length (A13:
+    it is assembled into CSE's buffer first): one whose later bytes reach
+    the interrupt page ($FF03 to $FF05) or the vectors ($FFF9 to $FFFB,
+    $FFFE past $FFFF) is `;?range`, nothing written."""
+    emu = at_prompt
+    top = bytes(emu.memory.phys[0xFF05:0x10000])
+    mmu = (emu.memory.mcr, emu.memory.rcr, tuple(emu.memory.p0), tuple(emu.memory.p1))
+    for at, insn in (("$FF03", "LDA $4433"), ("$FFF9", "LDA $1234"), ("$FFFE", "NOP"),
+                     ("$FFFE", "LDA $1234")):
+        type_line(emu, f"@ {at}")
+        type_line(emu, f". {insn}")
+        assert screen(emu)[23].startswith(";?range"), (at, insn)
+    assert bytes(emu.memory.phys[0xFF05:0x10000]) == top
+    assert (emu.memory.mcr, emu.memory.rcr, tuple(emu.memory.p0), tuple(emu.memory.p1)) == mmu
+
+
+def test_dot_reports_a_malformed_instruction_before_the_guard(at_prompt):
+    """A13: the instruction is assembled before the guard sees its length,
+    so a malformed one at a guarded address is `;?syntax`."""
+    emu = at_prompt
+    type_line(emu, "@ $FFFC")
+    type_line(emu, ". ZZZ")
+    assert screen(emu)[23].startswith(";?syntax")
+
+
 def _break_in_ram_1(emu):
     """A program in bank 0 switches to $7F (common RAM's bottom on: a
     resumable break) and falls into a BRK placed at the same address of

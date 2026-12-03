@@ -1139,8 +1139,11 @@ its run's overlap with each row (repl.s `span_ok`, the rows a table):
 `m` and `.`'s bytes their run of up to 16 (one past `$FFFF` checked to
 `$FFFF`: what wraps lands below every row), `f` and `T` their whole run
 (one past `$FFFF` refused) — the MMU's and the vectors' rows are six
-bytes, which a 16-byte run can hold whole.  `.`'s mnemonic checks its
-first byte only (§ Bugs — c128, filed).  The MMU's registers are not
+bytes, which a 16-byte run can hold whole.  `.`'s mnemonic checks the
+instruction it assembled, at its real length (it is assembled into
+CSE's `rp_hexbuf` first): `@ $FF03` · `. lda $4433` is `;?range`, as
+is an instruction at `$FFFE` (into the vectors), and a malformed one
+at a guarded address is `;?syntax` first.  The MMU's registers are not
 mirrored: `$D50C–$D5FF` read `$FF` and take no write (x128,
 2026-12-03; C128Emu decodes `$D500–$D50B`).  A **breakpoint** (`b`,
 a step's BRK) must read back as code where the program runs: it is

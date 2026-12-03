@@ -108,11 +108,11 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
 ; it).  SCR_STA / SCR_LDA, FAR_STA / FAR_LDA (platform.inc).
         .export scr_sta__io_scr, scr_sta_ed_scr, scr_sta_ed_tmp
         .export scr_lda__io_scr, scr_lda_ed_tmp
-        .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc, far_sta_asm_out
+        .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc
         .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
         .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
         .export row_at, row_sta         ; SCR_ROW_AT / SCR_ROW_STA
-        .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, asm_out, _dasm_ptr
+        .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, _dasm_ptr
 
 .segment "BSS"
 f_xs:   .res 1                  ; the entries' X while they index the pointer
@@ -290,8 +290,7 @@ vdc_fill:
 ; The USER pointers' tails: the configuration the pointer's third byte.
         STA_ENTRY "far_sta_", rp_ptr, user_sta
         STA_ENTRY "far_sta_", rp_ptr2, user_sta
-        STA_ENTRY "far_sta_", asm_pc, user_sta
-        STA_ENTRY "far_sta_", asm_out
+        STA_ENTRY "far_sta_", asm_pc
 user_sta:
         sta fs_op + 1
         stx f_xs
