@@ -240,10 +240,12 @@ A fresh start (`MODE_JUMP`) first seeds the m65 bank state
 `$D030`), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
 pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`
 and `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`,
-`jmp c_resume`, this module's stub in common RAM: `sta $D506` · `stx $FF00`
-· `pla` · `tax` · `pla` · `asl in_userland` · `rti` — an NMI before the
-`asl` is ignored, one at the `rti` breaks with the whole user state and
-`brk_pc` at the stub's `rti`
+`jmp c_resume`, this module's stub in common RAM: `pha` · `lda #$0E` ·
+`sta $FF00` · `pla` · `sta $D506` · `stx $FF00` · `pla` · `tax` · `pla`
+· `asl in_userland` · `rti` — the RAM configuration written under `$0E`,
+where the stub's page is RAM 0's whatever it says; an
+NMI before the `asl` is ignored, one at the `rti` breaks with the whole
+user state and `brk_pc` at the stub's `rti`
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
 A fresh start seeds the bank state (§ dbg_init, On c128) first; a
 program in a RAM-1 configuration with common RAM's bottom off cannot be
@@ -518,8 +520,9 @@ REPL's call chain.
 4. `step_next_pc`.  Both results 0 (a BRK at `brk_pc` under `t`) →
    `post_run_cleanup` (panel again, no user code runs).
 5. **Workspace gate:** every nonzero target must satisfy
-   `$0800 ≤ addr < clip_base` on c64 (on m65 reach user memory, § `b`)
-   or be `brk_stub`; else the step is
+   `$0800 ≤ addr < clip_base` on c64 (on m65 reach user memory, § `b`;
+   on c128 `workstart ≤ addr ≤ $BFFF` and bank 0's RAM under the
+   program's `$FF00`) or be `brk_stub`; else the step is
    undone (`step_cleanup`: `step_state`, step slots, the disabled
    breakpoint enabled again) and `;!range` is printed — the session
    is exactly as before.  The same gate (`step_targets_check`, shared
@@ -827,7 +830,9 @@ resumed.
   on m65 it is the byte the address reaches through the program's
   bank state (`bp_range_check` → `bp_cpu_ok` → `bp_flat_ok`), which
   must lie in `0.2000–0.BFFF`, `1.2000–1.F6FF` or `4.0000–5.FFFF`
-  (§ `b`).
+  (§ `b`); on c128 bank 0's `workstart–$BFFF`, a step's target also
+  where the program's `$FF00` shows that RAM (a program stepped in a
+  RAM-1 configuration, or over a ROM, gets `;!range`).
 - `o` over a `JSR` or a branch whose fall-through is never reached
   (a routine that does not return, a loop that exits sideways) runs
   free; RUN/STOP+RESTORE breaks in.

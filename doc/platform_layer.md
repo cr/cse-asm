@@ -853,14 +853,21 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
   code; the strings stay where they are; bank 0's `$1000–$1009` in view
   through an 8 K common bottom around the copy, in either display).  A RESTORE alone, and an NMI
   in a transition, put `$D506` back from `irq_rcr` before they leave
-  through `$FF33`.
+  through `$FF33` — from CSE's image, which no `$D506` moves, onto a
+  stack the page-1 pointer keeps in bank 0 (`c128_mem.json`: page 1
+  is the pointer's bank whatever `$FF00` selects).
 - **CSE → user.**  `_rtu_body` as on c64 — `sei`, `in_userland` :=
   `$40`, `patch_all` —, the c128's swap back (the function keys'
   lengths, `$D030`), `zp_exchange`, SP, the sentinel, PC and P; then
   the program's page-0 pointer, then `PLAT_TO_USER`: `reg_a` and
   `reg_x` pushed, Y := `reg_y`, X := `reg_cfg`, A := `um_rcr`, `jmp
-  c_resume` — debugger.s's, 13 B of common RAM: `sta $D506` · `stx $FF00` · `pla` ·
-  `tax` · `pla` · `asl in_userland` · `rti`.  `in_userland` is a byte
+  c_resume` — debugger.s's, 20 B of common RAM: `pha` · `lda #$0E` ·
+  `sta $FF00` · `pla` · `sta $D506` · `stx $FF00` · `pla` · `tax` ·
+  `pla` · `asl in_userland` · `rti`.  The program's RAM configuration is
+  written under `$0E`, not CSE's `$7E`: under `$0E` page 2 is RAM 0's,
+  the physical page common RAM shows, so the stub's next instruction
+  stays where it is whatever the program's `$D506` says about common
+  RAM (the stack is the page-1 pointer's, bank 0, throughout).  `in_userland` is a byte
   of common RAM on c128 (zp.s's BSS on c64), so the stub reaches it in
   the program's configuration.  An NMI before the `asl` is ignored;
   one at the `rti` breaks with the whole user state — the program's
@@ -874,11 +881,11 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
   (`c128_premise.json`), the CPU port's seeds as C2's; the function
   keys keep the lengths last captured (KERNAL state: the program's own
   definitions, or BASIC's).
-- **The limit.**  The resume writes the program's RAM configuration
-  from common RAM while CSE's `$7E` is still in `$FF00`: a program
-  that runs in a RAM-1 configuration with common RAM's bottom off
-  cannot be resumed — the stub's next instruction would come from RAM
-  1.  Such a break ends the session with `;!map`
+- **The limit.**  A program that runs in a RAM-1 configuration with
+  common RAM's bottom off cannot be resumed: once the stub writes its
+  `$FF00`, the stub's next instruction would come from RAM 1.  (A RAM-0
+  configuration with the bottom off resumes: the stub's page is RAM 0's
+  either way.)  Such a break ends the session with `;!map`
   ([userland_contract.md § On c128: memory regions](userland_contract.md#on-c128-memory-regions)).
 
 ### Vectors
@@ -1164,12 +1171,12 @@ in 80 319 ms cell by cell and 39 ms by block).  Everything else is the KERNAL's,
 
 | Routine | c128 body |
 |---|---|
-| `io_geometry` | `HOME HOME`, `SCRORG`: X + 1 the width, Y + 1 the height, A the last column; `scr_lo` / `scr_hi` filled from `$0400` (the VIC's screen) or `$0000` (the VDC's) |
+| `io_geometry` | `HOME HOME`, `SCRORG`: X + 1 the width, Y + 1 the height, A the last column; `scr_lo` / `scr_hi` filled from `$0400` (the VIC's screen) or `$0000` (the VDC's) — at the cold start, after ESC X / 4 / 8, and at every return from the program (`kernal_screen_reset`) |
 | `restore_colors` | the c64's — border, background, the colour RAM filled (I/O, which `$7E` shows) — with the text colour as a colour code through `BSOUT` (the m65's way) |
 | `reset_screen` | `restore_colors`, then `$93` through `BSOUT`: the screen and its colour |
 | `newline`'s scroll | `ESC V` (`io_esc`: ESC, then A, through `BSOUT`) |
 | `io_clear_eol` | `io_sync` (the KERNAL's cursor at CSE's), then `ESC Q` |
-| `kernal_screen_reset` | `ESC O`, `HOME HOME`, `IO_KBD_FLUSH` (the m65's body) |
+| `kernal_screen_reset` | `ESC O`, then `io_geometry` (its `HOME HOME` first) and `set_speed` — the display the program left active, which it may have switched (`SWAPPER`, ESC X through `BSOUT`) —, `IO_KBD_FLUSH` |
 | `set_charset`, its lock | `$0E`, `$0B` through `BSOUT` (`PLATFORM_KERNAL_CHARSET`; `vic_reset`'s tail) |
 | `vic_reset` | `set_charset`; the VIC is the editor's, kept by its interrupt from its shadows, and its colours are `restore_colors`' (every caller runs it next).  In 80 columns also the VDC's layout: its screen and attribute addresses (registers 12 / 13 `$0000`, 20 / 21 `$0800`) and its cursor off (10 `$20`; it reads back `$A0`, bit 7 unused) — written back at every return from the program, as the m65 writes its VIC-IV set |
 | `restore_colors` (its VDC part) | the theme through CSE's VIC-to-VDC mapping (`vdc_colour`: each VIC colour's nearest RGBI colour, the two greens kept apart, grey the VDC's light grey; [screen.md § Theme System](modules/screen.md#theme-system)): the VDC's background, register 26's low nibble, in either display; in 80 columns also the text — the editor's attribute `$F1`'s low nibble, its high one kept (bit 7 the character set), and every attribute `$0800–$0FFF` filled with it (the VDC's block fill from `$07FF`, the screen page's unused last byte, eight blocks of 256), as the VIC's colour RAM is filled.  When the text's VDC colour would be the background's although the theme's VIC colours differ (light grey on grey: both light grey), the text takes its second choice (`vdc_second`), so a theme readable on the VIC stays readable on the VDC.  The ROM's own table (`$CE5C`) is not used: it maps the VIC's dark grey to the VDC's dark cyan |
@@ -1178,7 +1185,11 @@ in 80 319 ms cell by cell and 39 ms by block).  Everything else is the KERNAL's,
 `WIDTH`, `HEIGHT`, `LAST_COL` and `scr_lo` / `scr_hi` are the m65's
 run-time cells (`PLATFORM_GEOMETRY`); `scr_width` and `scr_last_col`
 are page 0's `$04`, `$05`.  The cold start keeps the KERNAL's active
-display (C2 to C5 forced 40 columns).  The buffers are sized for 80
+display (C2 to C5 forced 40 columns), and every return from the
+program keeps the display the program left active: the geometry and
+`$D030` bit 0 are read again there, so a program's switch (40 to 80
+or back) leaves CSE on the new display, not writing the old one's rows
+into memory.  The buffers are sized for 80
 columns, as the m65's: `SCREEN_WIDTH_MAX` 80, `MEM_ROW_MAX` 16,
 `LINE_MAX` 79 — in 40 columns the editor's typing cap is `LAST_COL`,
 39, and a longer line's tail is hidden, as on the m65 in 40 × 25.

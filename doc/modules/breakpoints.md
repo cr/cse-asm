@@ -177,12 +177,20 @@ is the byte restored whatever the map did in between.  A target is
 whatever `b` and the step gate admit: user memory in banks 0, 1, 4
 or 5, or `brk_stub` ([debugger.md § `b`](debugger.md#b)).
 
-**On c128** (both routines): a slot holds a CPU address, as on c64;
-each slot's turn sets `rp_ptr` from it with `FAR_USER` — the program's
-configuration (`reg_cfg`) at the moment of the patch or the unpatch,
-which is the configuration the program runs in — and the read and the
-write go through `far_lda_rp_ptr` / `far_sta_rp_ptr`, X (the slot
-offset) kept.  A target is what `b` and the step gate admit:
+**On c128** (both routines): a slot holds a CPU address, as on c64,
+and the byte it names is bank 0's RAM: each slot's turn sets `rp_ptr`
+from it under `$3F` (`CFG_RAM0`), not the program's `$FF00`, and the
+read and the write go through `far_lda_rp_ptr` / `far_sta_rp_ptr`, X
+(the slot offset) kept.  The program's `$FF00` changes between a patch
+and the next unpatch as it likes (a bank switch, a ROM call, a break in
+the KERNAL); under `$3F` the byte saved is the byte put back, and a
+patch never reaches bank 1 or reads a ROM.  A breakpoint fires where
+the program executes bank 0's RAM there; a step refuses a target it
+would not fire at ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
+The step's test reads the configuration of the break, so a step over
+the program's own `sta $FF00` arms its BRK for the configuration
+before the store: when the store hides bank 0's RAM there, the step
+runs free (RUN/STOP+RESTORE breaks in).  A target is what `b` and the step gate admit:
 `workstart`–`$BFFF`, or `brk_stub` in common RAM
 ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
 

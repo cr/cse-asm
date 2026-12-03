@@ -1180,7 +1180,7 @@ GETIN, the disk calls) normally, and a final `rts` returns to CSE.
 | Commodore 64 | Commodore 128 | MEGA65 |
 |---|---|---|
 | `$80`–`$ff`, the KERNAL's zero page (`$fb`–`$fe` are free) | `$90`–`$ff`, the KERNAL's zero page | `$02`–`$09` and `$90`–`$fa`, the KERNAL's base page |
-| `$0200`–`$02a6` and `$0300`–`$0333`, KERNAL state and vectors | `$0204`–`$025d`, CSE's way in and out; the vectors `$0316` / `$0318`; the KERNAL's interrupt page in RAM (`$ff05`–`$ff44`, `$fffa`–`$ffff`) whenever an all-RAM configuration shows it | `$0200`–`$15ff`, the KERNAL's pages |
+| `$0200`–`$02a6` and `$0300`–`$0333`, KERNAL state and vectors | `$0204`–`$0264`, CSE's way in and out; the vectors `$0316` / `$0318`; the KERNAL's interrupt page in RAM (`$ff05`–`$ff44`, `$fffa`–`$ffff`) whenever an all-RAM configuration shows it | `$0200`–`$15ff`, the KERNAL's pages |
 | the source text and CSE, from `workend`+1 to `$cfff`, and the RAM under the KERNAL | the source text and CSE at the top of bank 1 | CSE's page `$1f00`–`$1fff`, the DOS buffers `1.0000`–`1.1fff`, banks 2 and 3 |
 
 **What CSE refuses to write.**  Everything is readable: `m`, `d`,
@@ -1188,9 +1188,12 @@ GETIN, the disk calls) normally, and a final `rts` returns to CSE.
 `m`, `.`, `f`, `T` or the assembler, and a breakpoint, are refused
 with `;?range` only where they would break CSE itself — on the C64
 the source text and CSE above `workend`, and for `f`/`T` the RAM
-under the KERNAL; on the C128 common RAM's routines `$0204`–`$025d`
-and bank 1 from the source text up, and for a breakpoint anything
-outside `$1c00`–`$bfff`; on the MEGA65 CSE's page `$1f00`–`$1fff`, the DOS
+under the KERNAL; on the C128 common RAM's routines `$0204`–`$0264`,
+bank 1 from the source text up, the KERNAL's interrupt page and
+vectors in bank 0 (`0.ff05`–`0.ff44`, `0.fffa`–`0.ffff`) and the
+MMU's `$d505`–`$d50a`, and for a breakpoint anything outside
+`$1c00`–`$bfff` in bank 0 (and a step where your program's `$ff00`
+doesn't show that RAM); on the MEGA65 CSE's page `$1f00`–`$1fff`, the DOS
 buffers `1.0000`–`1.1fff` and banks 2 and 3, and for a breakpoint
 the I/O, where a `brk` byte never reads back.  Everything else, the
 KERNAL's own cells included, is yours to write when you know what you
@@ -1267,7 +1270,7 @@ runs nothing, `+ nosuch` moves nowhere.
 | `;!<action>? y/n` | Confirm `del src` (`k`), `quit` (`Q`), `init` (`R`), `load`, `asm`, `go`; `y` proceeds, any other key cancels |
 | `;!range` | A step was refused: its next instruction is outside your memory |
 | `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
-| `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; C128: your program ran in bank 1 with common RAM's bottom switched off, so CSE could not come back into it; the session ends |
+| `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; C128: your program ran in bank 1 with common RAM's bottom switched off, so CSE could not come back into it (in bank 0 it can); the session ends |
 | `;!long LNN` | Source line `NN` is wider than a source line may be: 39 columns on the C64, 79 on the C128 and the MEGA65 (after a load or save) |
 | `;!a shadow` | An instruction — in the source or after `.` — wrote `asl a` (or another accumulator form) while a label `a` is defined.  The accumulator wins. |
 

@@ -178,7 +178,9 @@ the cursor read back from the KERNAL (`PLOT` with C = 1 into `io_cy`
 / `io_cx`: CSE's own cells, which the program's `BSOUT` did not move —
 on c64 they are the KERNAL's, nothing to read), before
 `kernal_screen_reset`, whose `HOME HOME` homes the KERNAL's cursor;
-then `kernal_screen_reset`, then `io_sync`, which puts the cursor
+then `kernal_screen_reset` (c128: also the geometry and `$D030` bit 0
+read again — the display the program left active, [screen.md
+§ kernal_screen_reset](screen.md#kernal_screen_reset)), then `io_sync`, which puts the cursor
 back where the program's output left it — the REPL's next row is the
 row below that output ([userland_contract.md § 6](../userland_contract.md#6-kernal-as-terminal-affordance)).
 **Clobbers:** A, X, Y.
@@ -1104,7 +1106,10 @@ the same for `t 100` as for `t 1`.
 `WORKSTART` ≤ addr < `clip_base`, the workspace
 ([platform_layer.md § Constants](../platform_layer.md#constants)).  On c128 `WORKSTART` ≤ addr ≤
 `$BFFF`, a CPU address ([memory_design.md § The write guard
-(c128)](../memory_design.md#the-write-guard-c128)).
+(c128)](../memory_design.md#the-write-guard-c128)); a step's target
+(`bp_range_check_step`) must also be bank 0's RAM under the program's
+`$FF00` (`reg_cfg`: bit 6 clear, bit 1 set for `$4000–$7FFF`, bits
+2–3 set for `$8000–$BFFF`), where its BRK fires.
 On m65 `bp_cpu_ok` takes the address through the program's bank state
 to its physical byte, and `bp_flat_ok` asks `far_bp_ok` (the write
 guard's breakpoint entry): refused in CSE's page, the DOS buffers, banks
@@ -1501,7 +1506,7 @@ is the C64's:
   ([disk.md § On c128](disk.md#on-c128)).
 
 In every space the user's zero page `$00–$8F` is the swap's image
-(§ User-ZP view) and `$0204–$025D` is common RAM's.  A write the
+(§ User-ZP view) and `$0204–$0264` is common RAM's.  A write the
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
 nothing written; reads are never refused.  A write run of `f` or `T` is

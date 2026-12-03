@@ -5980,6 +5980,177 @@ waiting for C7.  Amendment C25.
 loader's macros short.  The main suite sits at its 60 s budget
 (C7c's room report carries it to the operator).
 
+#### The review's severe bugs — the delta (2026-12-03)
+
+One cycle for the four Severe entries of [§ Bugs — c128](#bugs--c128)
+(the C128 port's code review, filed 28665b6; the operator's "start the
+cycle").  S1 the resume with common RAM's bottom off, S2 breakpoints
+through the latest `$FF00`, S3 a program's display switch, S4 the write
+guard's MMU and top page.  Four fixes, four commits (each its tests
+first); one delta, one Go.
+
+**Step 1 — done.**
+- platform_layer.md § User transitions: `c_resume` writes the RAM
+  configuration under `$0E` (20 B: `pha` · `lda #$0E` · `sta $FF00` ·
+  `pla` · `sta $D506` · `stx $FF00` · …), why (page 2 RAM 0's whatever
+  `$D506` says); RESTORE alone's exit with the reason it is safe (page 1
+  is the pointer's bank, `c128_mem.json`); *The limit* reworded — RAM 1
+  with the bottom off only, a RAM-0 configuration resumes.  § Display:
+  `io_geometry`'s and `kernal_screen_reset`'s c128 rows (the geometry
+  and `$D030` bit 0 read again at every return), the cold-start
+  sentence.
+- memory_design.md § Common RAM: `c_resume` 20 B, 97 of 158 bytes,
+  `$0204–$0264`; the bank-0 map's `0.FF05–0.FFFF` (the KERNAL's copy of
+  its interrupt page and vectors, which an interrupt under `$3F`
+  enters — it said "the user's", against userland_contract.md's "leave
+  alone"); § The write guard (c128): two new rows (bank 0's
+  `$FF05–$FF44`, `$FFFA–$FFFF`; `$D505–$D50A` at a CPU address under an
+  I/O configuration, and why `$D500–$D504` / `$FF00–$FF04` are not
+  refused), the breakpoint as bank 0's RAM byte patched under `$3F`,
+  the step's `reg_cfg` rule.
+- breakpoints.md § patch_all / unpatch_all *On c128*; debugger.md (the
+  resume, the step gate, § Caveats' user-memory bullet); repl.md (the
+  step gate, `hygiene_after_userland`, the common-RAM range); main.md
+  (unchanged in substance: the NMI exit's text kept); screen.md
+  (`kernal_screen_reset` on c128); userland_contract.md § On c128 (the
+  guard's list, the breakpoint rule, the display a program leaves, the
+  range); README (the guard paragraph, the memory table's range, the
+  `;!map` row).
+
+*Cost line.*  c64 and m65: **0 B** (every change under
+`PLATFORM_C128`).  c128 ≈ **+95 B**: S1 +7 (all in `COMMON`: 90 →
+97 B, room to `$02A1`), S2 ≈ +19 (`SLOT_PTR` −1, the step gate's
+`reg_cfg` test ≈ +20), S3 +3 (`io_home` → `io_geometry` in the c128
+body, `jsr set_speed`), S4 ≈ +65 (`wr_ok_yx` ≈ +26, `dest_ok`'s overlap
+with the three new rows ≈ +40).  21 051 → ≈ 21 146 B, 83 blocks
+(≈ 100 B to spare); the floor stays `1.8500` (222 B free below
+`1.C000` today).  Cycles: the resume +12 (once per resume, under an
+interrupt-free `sei` window it already has), the step gate ≈ +15 a
+step, the return's `io_geometry` ≈ +1 500 a break (50 rows' tables and
+`SCRORG`; a `t 100` chain pays it per step, against the swap's
+≈ 2 700 already there), the guard ≈ +20 a written row.  Stack: the
+return path +2 (`io_geometry`'s `jsr io_home`, inside
+`kernal_screen_reset`, depth as `screen_mode_set`'s).  Test time:
+tests/c128 ≈ +4 s (42.3 of 60 now); the main suite and Tier X 0.
+
+**Step 2 — CDD analysis.**
+
+*Docs against code.*  S1: debugger.s `c_resume` (`sta $D506` first,
+under `$7E`) and main.s `take_break`'s comment ("c_resume would vanish
+under its own sta": true only for RAM 1 after the fix).  S2:
+breakpoints.s `SLOT_PTR` (`FAR_USER rp_ptr` → `$3F`), repl.s
+`bp_range_check_step` (no `reg_cfg` test).  S3: screen.s
+`kernal_screen_reset` (`jsr io_home` in the shared m65/c128 body; no
+`set_speed`).  S4: repl.s `wr_ok_yx` (two rows) and the c128
+`dest_ok` (two overlap tests).  Everything else Step 1 states holds in
+the code (read: `c_entry`, `@back128`, `PLAT_TO_USER`, `far_sta`,
+`io_geometry`, `set_speed`, `vic_reset`, `restore_colors` — the last
+two read `$D7` themselves, so they are right on either display before
+the geometry is).
+
+*A reviewer's claim refuted while writing Step 1.*  The first draft
+also moved RESTORE alone's exit (`@back128`) into common RAM, on the
+reasoning that a `$D506` with the bottom off puts the stack in RAM 1
+under `$7E`.  `c128_mem.json` refutes it: page 1 is the page-1
+pointer's bank whatever `$FF00` selects (the recorded P1 → `1.14` under
+`$00`); with the KERNAL's pointer, bank 0.  `@back128` runs in CSE's
+image and leaves through RAM 1's mirror of `$FF33` onto that stack —
+right as it is.  Only `c_resume`, whose own next fetch is page 2, needs
+the order.  (C128Emu models page 1 as the pointer's bank, page 0 as
+common RAM's when the bottom is on: the two recorded facts.)
+
+*Cross-module hand-offs.*
+- S1: `PLAT_TO_USER` (A `um_rcr`, X `reg_cfg`, Y `reg_y`) is the one
+  caller; `c_resume` keeps all three.  `test_an_nmi_at_every_instruction_of_the_resume`
+  sweeps the stub instruction by instruction and covers the new ones.
+- S2: `SLOT_PTR` serves `patch_all`, `unpatch_all` and nothing else
+  (grep); the hit test compares PCs and is untouched; `b`'s gate
+  (`bp_range_check`) keeps its address-only rule — a breakpoint set
+  while the program is in RAM 1 may fire later, in RAM 0.
+  `bp_range_check_step` is reached only from `step_targets_check`
+  (`cmd_step` and the handler's chain), so the new test refuses
+  steps only.  `brk_stub` stays exempt (common RAM, bank 0 under
+  `$3F`).  Known limit, written into breakpoints.md: a step over the
+  program's own `sta $FF00` arms its BRK for the configuration before
+  the store.
+- S3: `kernal_screen_reset` has one caller (`hygiene_after_userland`);
+  `io_geometry` is already called after `ESC X` from the prompt, so its
+  contract holds mid-session.  The PLOT read-back before it reads the
+  new display's cursor (the KERNAL's).  m65 has the same shape — a
+  program's `ESC 4` / `8` / `5` through `BSOUT` and a break —
+  pre-existing, not this cycle's: filed as a hypothesis (its
+  `vic_reset` writes a VIC-IV set that may put CSE's mode back; to be
+  read and reproduced on M65Emu first).
+- S4: `wr_ok_yx` serves `cur_write_ok` (`m` one byte, `.`),
+  `run_write_ok` (`m` rows) and `dest_ok` (`f`, `T`); breakpoints and
+  `l` go elsewhere (`l`: the filed severe bug, both platforms).  The
+  MMU row needs the program's configuration only for a CPU address
+  (`rp_flat` clear); a bank address reaches RAM under `$3F` / `$7F`,
+  no I/O.  No loss to the user: the program's `$D506` and page-0
+  pointer at a break live in `um_rcr` / `um_p0`, which the resume
+  installs — a write to the live registers at the prompt would only
+  have hit CSE's own.  The `.` one-byte check (the Behavioural entry)
+  stays its own cycle.
+
+*Old facts for Step 5's grep.*  "13 B" / `c_resume`'s instruction
+list; "90 of"; `$0204–$025D` / `025d` in source comments (zp.s,
+main.s, the cfgs); "the configuration the program runs in";
+`kernal_screen_reset`'s "m65's body"; take_break's comment.
+
+**Step 3 — TDD analysis.**  All on C128Emu (tests/c128, the debug
+PRG unless noted), written first, failing for the reason stated:
+1. S1, test_c128_transit.py `test_a_break_without_common_ram_in_ram_0_resumes`:
+   a program under `$0E` stores `$00` to `$D506`, BRK; `c` reaches the
+   instruction after it with the program's `$D506` (fails today: the
+   stub's next fetch is RAM 1's page 2 — C128Emu's tear guard or a
+   wild PC).  The existing NMI sweep over the resume stays green.
+2. S2, test_c128_monitor.py:
+   `test_a_breakpoint_is_restored_into_bank_0_whatever_the_ff00` — a
+   break under `$7F` (the program's `sta $FF00` falls into a BRK placed
+   at the same address of RAM 1): `0.2100`'s breakpoint, patched at the
+   `J`, is restored into bank 0, and `1.2100` is untouched (fails: the
+   byte lands in bank 1, `$00` stays in bank 0);
+   `test_a_breakpoint_under_a_rom_saves_the_ram` — a break under `$00`,
+   `b $5000`, `c`, the program switches back to `$0E` and hits it:
+   `0.5000` keeps its own byte (fails: BASIC's ROM byte written into
+   it); `test_a_step_where_bank_0_is_not_shown_is_refused` — at the
+   `$7F` break `t` answers `;!range`, nothing patched (fails: the step
+   arms a BRK in bank 1).
+3. S3, test_c128_vdc_display.py `test_a_programs_display_switch_is_kept`,
+   both ways: from 80 columns a program's `jsr $FF5F` then BRK — the
+   break's rows on the VIC's screen at `0.0400`, `scr_width` 40,
+   `$D030` bit 0 clear, page 0 and common RAM unchanged; from 40 the
+   VDC's (fails: the old tables write `row × 80` into bank 0).
+4. S4, test_c128_monitor.py `test_the_write_guard_and_the_limits`
+   grows rows: `M $D506 00`, `M $D507 00`, `M $D505 00`, `M 0.FFFE 00`,
+   `M $FFFA 00` (under `$0E`: RAM 0 beneath the ROM), `F 0.FF00 0.FFFF
+   00`, `F $D500 $D50F 00` refused; `M 0.FF50 5A` and `M $D501 3F`
+   (a preconfiguration register) taken (fails: all accepted).
+5. **A fact to record first** (x128, `-console`, a scratch run): are
+   the MMU's registers mirrored through `$D50C–$D5FF`?  C128Emu decodes
+   `$D500–$D50B` only; if x128 mirrors them (writes to `$D516` reach
+   `$D506`), the row is page `$D5`'s low nibble 5–A and C128Emu learns
+   the mirror from the recording.  Read the 8722's decoding in VICE's
+   source if it is in reach; else the run.
+No new tier, no harness change beyond item 5's possible mirror.  The
+ConfigTear guard's weakness (Test gaps) does not touch these tests:
+each failure shows as a wrong byte or a wrong PC, not only as a tear.
+
+**For the Go — the decisions inside the delta** (each with the
+alternative, if the operator prefers it):
+- **S2: a breakpoint is bank 0's byte** (as the `b` gate always said),
+  and a step refuses targets the program's `$FF00` does not show as
+  bank 0's RAM — stepping code in RAM 1 is refused.  The alternative:
+  a slot records its bank (the m65's physical address; 4-byte slots,
+  every slot walk and the `b` list widened, ≈ +60 B and BSS), keeping
+  RAM-1 steps below `clip_base`.
+- **S3: CSE follows the display the program left** (the contract's
+  sentence as it stands).  The alternative: put CSE's display back at
+  the return (`SWAPPER`), which hides the program's screen.
+- **S4: the precise rows** (the interrupt page and vectors, not the
+  whole top page; `$D505–$D50A`, not page `$D5`), by the guardrails
+  rule — refuse only what stops CSE.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -6427,7 +6598,8 @@ Filed from the C128 port's correctness review (2026-12-03, a739bfd..
 5b13be1, six reviewers, each finding read back in the source by the
 lead; on the operator's word).  None fixed yet; each its own CDD
 cycle, test first on C128Emu (or x128 where the emulator cannot show
-it).
+it) — the four Severe ones one cycle, [§ The review's severe bugs — the
+delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
 - [ ] **Severe — a resume with common RAM's bottom off runs from
   RAM 1, whatever the program's bank.**  `c_resume` (debugger.s)
@@ -6775,6 +6947,10 @@ it).
     m65emu/devices.py: a change there runs on a stale booted machine.
   - dev/shoot.py draws the c128's 40 columns from `chargen_c128.bin`'s
     lower half (the C64's glyphs; C128Emu shows `+ $1000`).
+  - m65: a program that switches the mode (`ESC 4` / `5` / `8` through
+    `BSOUT`) and breaks leaves CSE on the old geometry, as c128's S3
+    did — unless `vic_reset`'s VIC-IV set puts CSE's mode back; read
+    it, then reproduce on M65Emu (the C128 review's S3, 2026-12-03).
 
 - [x] **Latent — a refused undo of a last-lines cut** — **fixed
   2026-12-01** (M0's Q4, a84e333: a room check before the CR's insert,

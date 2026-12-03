@@ -30,7 +30,9 @@ screen at `0.0400`); the clear, the scroll, the erase, the character
 set and the editor's modes are the KERNAL editor's, through `BSOUT`
 and its `ESC` functions (`reset_screen`: `restore_colors`, then `$93`;
 `newline`'s scroll: `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
-the m65's body, its `ESC O` through `io_esc`); one colour, as on c64 —
+the m65's body, its `ESC O` through `io_esc`, its `HOME HOME` inside
+`io_geometry`, then `set_speed` — the display the program left
+active, which a program may switch); one colour, as on c64 —
 `restore_colors` is the c64's (border, background, the colour RAM
 filled: I/O, which CSE's `$7E` shows) with the text colour sent as a
 colour code through `BSOUT` (`pet_colour`, the m65's table) instead of
@@ -165,9 +167,12 @@ only when control returns from user code.
 **Out:** c64: KERNAL screen-edit ZP reset to its post-init state (the
 table below), the keyboard buffer empty (`$C6` = 0).  m65: `ESC O`
 (quote and insert mode off) and `HOME HOME` (out of a program's
-window) through `BSOUT`, then `io_kbd_flush`.  The typed keys are
-dropped on both platforms.
-**Clobbers:** A, X (m65: A, X, Y, and what `CHROUT` clobbers)
+window) through `BSOUT`, then `io_kbd_flush`.  c128: `ESC O`, then
+`io_geometry` (its `HOME HOME` first) and `set_speed` — the geometry
+and `$D030` bit 0 of the display the program left active, so a program
+that switched between 40 and 80 columns leaves CSE on the new display
+— then `IO_KBD_FLUSH`.  The typed keys are dropped on every platform.
+**Clobbers:** A, X (m65, c128: A, X, Y, and what `CHROUT` clobbers)
 
 The rest of this entry is the c64 body; the m65 body's rationale (no
 line-link table to repair) is

@@ -509,7 +509,7 @@ As on the C64 its zero page `$00–$8F` is swapped with CSE's at every
 transition, and `$0314` stays live.
 
 Three things a program must leave alone: **BASIC's input buffer**
-`$0204–$025D` (CSE's common-RAM routines and `in_userland`), the
+`$0204–$0264` (CSE's common-RAM routines and `in_userland`), the
 **vectors** `$0316` / `$0318` (CSE's break entries, as on the C64),
 and the **KERNAL's interrupt page** where its configuration takes the
 CPU's vectors from (`$FF05–$FF44` and `$FFFA–$FFFF` of RAM 0 or RAM 1
@@ -521,11 +521,16 @@ The monitor sees what the program's CPU sees: an address without a
 prefix is read and written under the program's `$FF00`, `0.AAAA` and
 `1.AAAA` reach a bank's RAM ([repl.md § Banks (c128)](modules/repl.md#banks-c128));
 the assembler writes bank 0's RAM from `workstart` to `$FEFF`;
-breakpoints go from `workstart` to `$BFFF`.  CSE refuses only the
-writes that would stop it: common RAM's routines and bank 1 from the
-source text up ([memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)).
+breakpoints go from `workstart` to `$BFFF`, a breakpoint the byte in
+bank 0's RAM (a step is refused where the program's `$FF00` does not
+show that RAM).  CSE refuses only the writes that would stop it: common
+RAM's routines, bank 1 from the source text up, the KERNAL's interrupt
+page and vectors in RAM 0, and the MMU's `$D505–$D50A` at a CPU address
+([memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)).
 CSE shows itself on the display the KERNAL has active, the VIC's 40
-columns or the VDC's 80, and switches by ESC X / 4 / 8 at its prompt.
+columns or the VDC's 80, and switches by ESC X / 4 / 8 at its prompt;
+a program that switches the display leaves CSE on the new one at its
+break.
 With the VDC it runs at 2 MHz; a fresh start gives the program 1 MHz
 (`$D030` = `$FC`, as `RUN` leaves it) and a break keeps the program's
 `$D030` apart from CSE's.  CSE's 80 columns are the KERNAL's layout —

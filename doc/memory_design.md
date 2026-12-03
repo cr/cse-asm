@@ -1062,7 +1062,9 @@ addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
       0.0400–0.1BFF  the KERNAL's and BASIC's low memory, as the run premise leaves it;
                      the 40-column screen at 0.0400
       0.1C00–0.FEFF  the user's program (workstart = $1C00, BASIC 7's text start)
-      0.FF05–0.FFFF  RAM beneath the KERNAL, the user's in an all-RAM configuration
+      0.FF05–0.FFFF  RAM beneath the KERNAL: the KERNAL's copy of its interrupt page
+                     (0.FF05–0.FF44) and the vectors (0.FFFA–0.FFFF), which an interrupt
+                     under $3F enters (a VIC cell, a bank-0 access); the rest the user's
 
     Bank 1, the RAM installation — the user's, the source, then CSE hanging from the top
       1.0400–        the user's (BASIC's variables)
@@ -1102,12 +1104,12 @@ common-RAM routines live there, installed by the loader:
 | `kcall` | 22 | kc_thunks.s | the KCALL trampoline: `$0A` around a KERNAL entry, `$7E` back ([platform_layer.md § KERNAL calls](platform_layer.md#kernal-calls)) |
 | `far_sta`, `far_lda` | 14 + 8 | cse_io.s | a byte through a pointer + Y under the configuration in A (`$3F` for a VIC screen cell, a far pointer's own byte for user memory), the pointer its entry's; `far_lda` ends in `far_sta`'s tail ([platform_layer.md § Far memory](platform_layer.md#far-memory), [§ Display](platform_layer.md#display)) |
 | the BRK and NMI stubs | 19 | main.s | `($0316)` / `($0318)`: C clear or set, then one tail — the program's RAM configuration into X, CSE's (`$04`) and `$7E` in place, the handler in the image ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
-| the resume, `c_resume` | 13 | debugger.s | the program's RAM configuration and `$FF00`, X and A pulled, `in_userland` `$40` → `$80`, `rti` |
+| the resume, `c_resume` | 20 | debugger.s | `$0E` in `$FF00` (page 2 RAM 0's whatever `$D506` says), the program's RAM configuration, its `$FF00`, X and A pulled, `in_userland` `$40` → `$80`, `rti` ([platform_layer.md § User transitions](platform_layer.md#user-transitions)) |
 | `brk_stub` | 2 | debugger.s | `brk` + the signature: where a program's top-level `RTS` lands, in its configuration |
 | `in_userland` | 1 | zp.s | the handlers' mode byte, reached in the program's configuration |
 | the exit | 11 | main.s | `$00` (from X), `$0A04` as the loader found it, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
 
-90 of the buffer's 158 bytes (`$0204–$025D`), one `COMMON` segment
+97 of the buffer's 158 bytes (`$0204–$0264`), one `COMMON` segment
 the link places there and the loader copies.  A program that writes BASIC's input
 buffer while CSE's routines live there breaks them: the userland
 contract names the range as one a program leaves alone
@@ -1121,7 +1123,9 @@ never refused and a write is refused only where it would stop CSE:
 
 | Refused for every write | Why |
 |---|---|
-| `$0204–$025D` in either bank, `0.` / `1.` or a CPU address — common RAM's routines | every KERNAL call, cell, far access, break and resume runs through them |
+| `$0204–$0264` in either bank, `0.` / `1.` or a CPU address — common RAM's routines | every KERNAL call, cell, far access, break and resume runs through them |
+| bank 0's `$FF05–$FF44` and `$FFFA–$FFFF`, `0.` or a CPU address — the KERNAL's interrupt page and the vectors in RAM 0 | an interrupt under `$3F` (every 40-column cell, every bank-0 access) enters them |
+| `$D505–$D50A`, a CPU address while the program's configuration shows the I/O (`reg_cfg` bit 0 clear) — the MMU's mode, RAM configuration and page pointers | a write takes CSE's common RAM, zero page or stack away, or the CPU (`$D505`: the Z80, C64 mode); `$D500–$D504` and `$FF00–$FF04` are not refused — CSE writes `$FF00` back after every access and never uses the preconfiguration registers |
 | bank 1 from the source's bottom (`clip_base`) to `$FFFF` | the source text, the clipboard, CSE's state and image, the mirrored top page |
 
 Which bank a write reaches: a bank address's own; a CPU address the
@@ -1133,7 +1137,13 @@ a step's BRK) must read back as code where the program runs: it is
 taken from `workstart` to `$BFFF`, the program region bank 0 shows as
 RAM under the run premise's `$0E` (the C64 rule's sibling:
 `WORKSTART` to `clip_base`); `brk_stub` (common RAM) is a step's one
-exemption.  The answer is `;?range` (`;?N: range` from the assembler,
+exemption.  A breakpoint is bank 0's RAM byte: patched and restored
+under `$3F`, whatever `$FF00` the program has at either moment, so the
+byte saved is the byte put back and nothing reaches bank 1 or a ROM.
+A step's target must also be bank 0's RAM under the program's own
+`$FF00` (`reg_cfg`: bit 6 clear, and for `$4000–$7FFF` bit 1 set, for
+`$8000–$BFFF` bits 2–3 set) — elsewhere its BRK would not fire; a
+program stepped in a RAM-1 configuration or over a ROM gets `;!range`.  The answer is `;?range` (`;?N: range` from the assembler,
 `;!range` for a step), nothing written.  The assembler writes bank 0's
 RAM only, from `workstart` to `$FEFF`.
 
