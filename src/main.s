@@ -650,13 +650,13 @@ main_loop:
         sta main_key
         jsr cursor_hide
 @key:
+        lda main_key            ; (cursor_hide took A)
 .ifdef PLATFORM_ESC_MODES
         lsr esc_armed           ; ESC 4 / 5 / 8 (c128 X / 4 / 8): the
         bcc @no_esc             ; mode switch; any key ends the sequence
                                 ; (1 -> 0).  ESC is armed in the REPL
                                 ; only, so the editor never switches
                                 ; (D-P2-9)
-        lda main_key
   .ifdef PLATFORM_C128
         cmp #$58                ; 'X': the other display (the editor's ESC X)
         beq @mode
@@ -671,10 +671,10 @@ main_loop:
         bne @no_esc
 @mode:  jsr screen_mode_set
         jmp cse_refresh         ; (SP reset: this frame is dropped)
-@no_esc:
-        lda main_key            ; HELP: the help popup, in either state
+@no_esc:                        ; A = main_key
   .ifdef PLATFORM_HELP
-        cmp #KEY_HELP           ;   (help.md); C = 1 when RUN/STOP closed
+        cmp #KEY_HELP           ; HELP: the help popup, in either state
+                                ;   (help.md); C = 1 when RUN/STOP closed
         bne @no_help            ;   it — the key still held must not
         jsr help_popup          ;   toggle the editor
         bcc @done
@@ -683,8 +683,6 @@ main_loop:
         rts
 @no_help:                       ; A = main_key
   .endif
-.else
-        lda main_key            ; (cursor_hide took A)
 .endif
         cmp #CH_STOP
         bne @not_stop

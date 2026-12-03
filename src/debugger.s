@@ -235,18 +235,22 @@ dbg_init:
 ; 1 K, 1 MHz.  The keys' lengths are not seeded: KERNAL state that
 ; travels as it is.  Every fresh start (run_user) seeds it again.
 seed_c128:
-        lda #CFG_USER
-        sta reg_cfg
-        lda #RCR_CSE
-        sta um_rcr
-        lda #D030_CSE
-        sta um_d030
-        lda #0
-        sta um_p0
-        sta um_p0 + 1
+        ldx #C128_PREMISE_LEN - 1
+@s:     lda c128_premise,x
+        sta reg_cfg,x
+        dex
+        bpl @s
   .endif
         rts
 .endif                          ; m65: fall through
+.ifdef PLATFORM_C128
+        .assert um_p0 = reg_cfg + 1 && um_rcr = um_p0 + 2 && um_d030 = um_rcr + 1, error, "seed_c128: the bank state is one block"
+.segment "RODATA"
+c128_premise:                   ; reg_cfg, um_p0 (page, bank), um_rcr, um_d030
+        .byte CFG_USER, 0, 0, RCR_CSE, D030_CSE
+C128_PREMISE_LEN = * - c128_premise
+.segment "CODE"
+.endif
 
 .ifdef PLATFORM_BANK_STATE
 ; ── seed_bank_state (m65) ───────────────────────────────────────────

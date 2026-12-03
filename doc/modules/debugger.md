@@ -78,7 +78,8 @@ start installs are the run premise's: `A X Y Z B` = 0, P = `$20`,
 [userland_contract.md § 3 On m65](../userland_contract.md#on-m65-memory-regions)).
 
 **On c128** (C3a): the c64's seed of the port bytes (the run
-premise's `$2F` / `$73`), then the bank state's — `reg_cfg` = `$0E`
+premise's `$2F` / `$73`), then the bank state's from one five-byte
+table (`c128_premise`, the cells contiguous) — `reg_cfg` = `$0E`
 (ruling 3), `um_p0` the physical page 0, `um_rcr` = `$04`, `um_d030`
 = `$FC` (`c128_premise.json`) —, which every fresh start seeds again
 (§ run_user).  The function keys' lengths (`um_fkeys`) are not
