@@ -98,18 +98,23 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
 ; ── CODE ─────────────────────────────────────────────────────────────
 SEG_XCODE
 
+; ── ed_ensure_init — lazy init guard ─────────────────────────
+; Called by the sequential reader and editor.s's
+; enter_editor to ensure the buffer is initialised on first use.
+; Gap-state only (falls into gb_init) — the L4 rendering state is
+; BSS-zero at cold boot and doesn't need touching on lazy init.
+ed_ensure_init:
+        lda ed_total_lines
+        ora ed_total_lines+1
+        bne gb_done             ; initialised (a text has a line)
+                                ; (falls into gb_init)
+
 ; ── gb_init — reset gap-buffer state ──────────────────────────
 ; Pure leaf — no symbol-table contact.  Callers:
 ;   * ed_ensure_init (cold init via main.s, lazy init elsewhere)
 ;   * editor.s::ed_init (full reset on ed_new / disk load —
 ;     publishes workend via update_workend afterwards).
-.proc gb_init
-        lda #<BUF_END
-        sta gap_lo
-        sta gap_hi
-        sta buf_base
-        sta clip_base
-        sta ed_top_ptr
+gb_init:
         lda #>BUF_END
         sta gap_lo+1
         sta gap_hi+1
@@ -124,29 +129,19 @@ SEG_XCODE
         sta buf_base+2
         sta ed_top_ptr+2
 .endif
-        lda #0
+        lda #0                  ; = <BUF_END (page-aligned, above)
+        sta gap_lo
+        sta gap_hi
+        sta buf_base
+        sta clip_base
+        sta ed_top_ptr
         sta ed_dirty
         sta ed_undo             ; nothing to undo
         sta ed_total_lines+1
         lda #1
         sta ed_total_lines
+gb_done:
         rts                     ; leaf — caller publishes workend
-.endproc
-
-; ── ed_ensure_init — lazy init guard ─────────────────────────
-; Called by the sequential reader and editor.s's
-; enter_editor to ensure the buffer is initialised on first use.
-; Gap-state only (calls gb_init) — the L4 rendering state is
-; BSS-zero at cold boot and doesn't need touching on lazy init.
-; ed_new (in editor.s) handles the full reset via ed_init instead
-; when the user explicitly asks for a fresh buffer.
-.proc ed_ensure_init
-        lda ed_total_lines
-        ora ed_total_lines+1
-        bne @done
-        jsr gb_init
-@done:  rts
-.endproc
 
 ; ── define_ws_syms — register both workspace symbols ─────────
 ; workstart = $0800 (fixed), workend = clip_base - 1 (dynamic; m65:
@@ -689,7 +684,7 @@ SEG_XCODE
         sta ed_tmp+1            ; dropped = 0
 @loop:
         jsr ed_read_byte
-        cpx #$FF
+        inx                     ; X = $FF: EOF (else X = 0)
         beq @eof_check          ; got EOF from read_byte
         ; Got a byte in A
         cmp #$0D

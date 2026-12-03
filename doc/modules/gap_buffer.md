@@ -170,7 +170,7 @@ state (`ed_cur_line`, `ed_cur_col`, `ed_top_line`) after this returns.
 ### ed_ensure_init
 **In:** none
 **Out:** if `ed_total_lines` is zero (BSS-zero: never initialised),
-runs `gb_init`; otherwise no-op.
+runs `gb_init` (falls into it); otherwise no-op.
 **Clobbers:** A.
 
 Lazy init guard.  Called by `ed_read_rewind` (with it editor.s's
