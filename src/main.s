@@ -83,6 +83,10 @@
 .ifdef PLATFORM_KERNAL_CHARSET
         .import set_charset             ; screen.s: vic_reset's tail
 .endif
+.ifndef PLATFORM_KERNAL_CHARSET
+        .import vic_reset               ; screen.s: the charset with the
+set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
+.endif
         .import disk_abort              ; disk.s (disk.md § disk_abort)
         .import asm_set_cpu, asm_abort  ; asm_src.s (asm_src.md)
         .import cursor_show, cursor_hide
@@ -1530,15 +1534,8 @@ hw_reinit_body:
         jsr io_init
         jsr theme_init
         jsr restore_colors
-        jmp set_charset         ; tail-call
-
-.ifndef PLATFORM_KERNAL_CHARSET                     ; m65: screen.s's ($0E through BSOUT)
-set_charset:
-        lda VIC_MEMCTL
-        ora #$02
-        sta VIC_MEMCTL
-        rts
-.endif
+        jmp set_charset         ; tail-call (c64: vic_reset, the whole
+                                ;   text mode)
 
 ; end_debug_body — discard any active debug context.  Preserves
 ; editor state and bp_table; unpatches live breakpoints so the

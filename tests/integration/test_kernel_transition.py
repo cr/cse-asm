@@ -211,9 +211,16 @@ def _brk_session(s):
 CHRGET = bytes.fromhex("E67AD002E67BAD0002C93AB00AC920F0EF38E93038E9D060")
 
 
+# The VIC and CIA2 as a program run before CSE may leave them: display
+# off, bitmap, sprites on, its IRQs enabled, VIC bank 1 (ATN, CLK out)
+VIC_LEFT = {0xD011: 0x00, 0xD016: 0x00, 0xD018: 0x00, 0xD015: 0xFF,
+            0xD01A: 0xFF, 0xDD00: 0x1A}
+
+
 def _boot(cse_prg, planted):
     """Cold init from `_main`, watching the fault path; `planted`: what
-    BASIC leaves in zero page after RUN ($A5 and CHRGET at $73-$8A)."""
+    BASIC leaves in zero page after RUN ($A5 and CHRGET at $73-$8A),
+    and the VIC as VIC_LEFT."""
     e = C64Emu()
     e.load_prg(*cse_prg)
     if planted:
@@ -221,6 +228,8 @@ def _boot(cse_prg, planted):
             e.memory[a] = 0xA5
         for i, b in enumerate(CHRGET):
             e.memory[0x73 + i] = b
+        for r, v in VIC_LEFT.items():
+            e.memory[r] = v
     hits = e.run_until_with_watch(
         e.sym("main_loop_top"), [e.sym("cse_brk_handler"), e.sym("cse_recover")],
         start_at=e.sym("_main"), max_cycles=2_000_000)
@@ -233,7 +242,10 @@ def test_cold_init(cse_prg_per_cpu):
     cse_brk_handler or cse_recover (the silent fault-and-recover), in
     the REPL, no session.  From BASIC's zero page (step 2): CSE's ZP is
     the same as from zeroed RAM, `$80` (the user's, CHRGET's) is kept,
-    and COLD_ZP holds BASIC's bytes for cse_exit_to_basic."""
+    and COLD_ZP holds BASIC's bytes for cse_exit_to_basic.  Step 12's
+    `vic_reset` (main.md § Layer 1): the VIC in CSE's text mode,
+    sprites and its IRQs off, VIC bank 0, whatever a program before
+    CSE left."""
     clean, hits = _boot(cse_prg_per_cpu, planted=False)
     assert hits == [], f"cold init entered the fault path: {hits}"
     assert (clean.memory[clean.sym("state")], clean.memory[clean.sym("in_userland")],
@@ -250,6 +262,10 @@ def test_cold_init(cse_prg_per_cpu):
     cold_zp = dirty.sym("COLD_ZP")      # main.s's KBSS (memory_design.md § Banked layout)
     assert dirty.memory.ram[cold_zp + 0x7C - 1] == 0xC9
     assert dirty.memory.ram[cold_zp + 0x57 - 1] == 0xA5
+    m = dirty.memory
+    assert [m[r] for r in (0xD011, 0xD016, 0xD018, 0xD015, 0xD01A)] == [
+        0x1B, 0xC8, 0x16, 0x00, 0x00]
+    assert m[0xDD00] & 0x3F == 0x1B
 
 
 def test_cold_init_terminal_state(session):

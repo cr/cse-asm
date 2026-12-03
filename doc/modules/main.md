@@ -15,7 +15,8 @@ for `main.s`; it is exercised at Tier I on the production PRG in
 [`tests/integration/test_kernel_transition.py`](../../tests/integration/test_kernel_transition.py):
 cold init (`test_cold_init` on both C64 builds: no
 `cse_brk_handler` / `cse_recover` on the way, BASIC's bytes planted in
-the ZP, `$80` kept; `test_cold_init_terminal_state`), the BRK/NMI
+the ZP, `$80` kept, the VIC in CSE's text mode over a program's
+sprites, IRQs and VIC bank; `test_cold_init_terminal_state`), the BRK/NMI
 dispatch and its classification (`test_brk_in_kernel_routes_to_recover`,
 `TestRestoreInUserlandIrqOff`, `TestDecimalFlag`,
 `test_step_landing_on_rts_shows_brk`; on m65 `test_m65_repl.py`'s
@@ -329,8 +330,12 @@ table); the REPL's globals (`state = ST_REPL`, `cur_addr` = `workstart`
 (c64 `$0800`, m65 `$2000`; m65 and c128 also `cur_flat = 0`),
 `block_size = $10`, `cur_device = 8`, `run_user_pending = 0`);
 `io_init`, `theme_init`, `restore_colors`, `set_charset` (the
-lower/upper-case character set — c64 main.s's, `$D018` bit 1; m65
-screen.s's, `vic_reset`'s tail: `$0E` through `BSOUT`).
+lower/upper-case character set — on c64 the whole of `vic_reset`, so
+the cold start, like every return from the program, leaves the VIC in
+CSE's text mode, sprites and its interrupts off, VIC bank 0
+([screen.md § vic_reset](screen.md#vic_reset)), whatever a program run
+before CSE left; m65 and c128 screen.s's `set_charset`, `vic_reset`'s
+tail: `$0E` through `BSOUT`, on c128 then `$0B`, the switch locked).
 **Clobbers:** A, X, Y (and what its callees clobber).
 
 Callers: `_main` (step 12) and `cse_recover`.
