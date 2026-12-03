@@ -202,7 +202,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `ed_mark_edited` | — | — | the status bar's dirty marker drawn (`ed_dirty` set before it runs) |
 | `render_current_row` | — | — | the cursor's row rendered (`ed_render_rows`), then `ed_mark_edited`: the printable and tab inserts' tail; clobbers A, X, Y |
 | `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65: from the right edge, `_ed_status_right`) |
-| `_ed_status_right` (m65) | — | `ed_scr` = the status row + (width − 40) | the c64 bar's cols 19–39 anchored to the right edge; clobbers A, X |
+| `_ed_status_right` (m65, c128) | — | `ed_scr` = the status row + (width − 40): the next row's start − 40 | the c64 bar's cols 19–39 anchored to the right edge; clobbers A, X |
 | `ed_status_free` (c64) | `ed_scr` = the status row | — | `workend` = `clip_base − 1` in cols 29–32, through `st_hex4`; clobbers A, X, Y, `ed_tmp` |
 | `st_hex4` (c64) | `ed_tmp`, `ed_scr`, Y = a column | Y + 4 | `ed_tmp` as four reversed hex digits at (`ed_scr`),Y; clobbers A, X |
 | `div10` | `ed_tmp` = a 16-bit dividend | `ed_tmp` = quotient, A = remainder | clobbers X |

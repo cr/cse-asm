@@ -240,18 +240,18 @@ _ed_scr_src:                    ; A = the offset's high byte
 
 ; _ed_status_right — ed_scr = the status row + (width − 40), so the
 ; c64 bar's columns 19–39 (free: and LLLL,CC) are anchored to the
-; right edge (editor.md, On m65).  Clobbers A, X.
+; right edge (editor.md, On m65): the next row's start − 40.  Clobbers
+; A, X.
 _ed_status_right:
         ldx ED_STATUS_ROW
+        inx                     ; the next row (a context row)
         jsr _ed_scr_row
-        lda scr_width
+        lda ed_scr
         sec
         sbc #40
-        clc
-        adc ed_scr
         sta ed_scr
-        bcc :+
-        inc ed_scr+1
+        bcs :+
+        dec ed_scr+1
 :       rts
 .endif
 
