@@ -14,8 +14,8 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 85                     # blocks (C6: 80 columns, the VDC's)
-FLOOR = 0x8400                  # the floor this budget leaves (C6: the buffers at 80 columns)
+BUDGET = 83                     # blocks (C7b: the backport round)
+FLOOR = 0x8500                  # the floor this budget leaves (C7b)
 LINE = 0x8000
 
 

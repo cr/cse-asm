@@ -1501,7 +1501,7 @@ is the C64's:
   ([disk.md § On c128](disk.md#on-c128)).
 
 In every space the user's zero page `$00–$8F` is the swap's image
-(§ User-ZP view) and `$0204–$0264` is common RAM's.  A write the
+(§ User-ZP view) and `$0204–$025D` is common RAM's.  A write the
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
 nothing written; reads are never refused.  A write run of `f` or `T` is
