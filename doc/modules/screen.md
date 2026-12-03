@@ -34,16 +34,19 @@ the m65's body, its `ESC O` through `io_esc`); one colour, as on c64 —
 `restore_colors` is the c64's (border, background, the colour RAM
 filled: I/O, which CSE's `$7E` shows) with the text colour sent as a
 colour code through `BSOUT` (`pet_colour`, the m65's table) instead of
-`CHRCOLOR`.  `vic_reset` sets the border and the background, then
-falls into `set_charset` (`$0E`, `$0B` through `BSOUT`): the rest of
-the VIC is the editor's, kept from its shadows by its interrupt.
+`CHRCOLOR`.  `vic_reset` falls into `set_charset` (`$0E`, `$0B`
+through `BSOUT`): the VIC is the editor's, kept from its shadows by
+its interrupt, and its colours are `restore_colors`', which every
+caller runs next.
 **In 80 columns** (C6) the same entries reach the VDC: the cells
 through cse_io's VDC body, the geometry from `SCRORG` with the screen
 at the VDC's `$0000`, the clear, the scroll and the erase the KERNAL
 editor's on the VDC; `vic_reset` also writes back the VDC's screen
 and attribute addresses and its cursor off (`vdc_lay_r` / `vdc_lay_v`),
 and `restore_colors` its colours from the theme through CSE's VIC-to-VDC
-mapping (§ Theme System, *On c128*).
+mapping (§ Theme System, *On c128*): the attributes by the VDC's block
+fill from `$07FF` (the screen page's unused last byte: the fill's byte
+written there first), eight blocks of 256 for `$0800–$0FFF`.
 `screen_mode_set` (`PLATFORM_ESC_MODES`, m65 and c128): on c128 A is
 `'X'` (the other display), `'4'` or `'8'`; `SWAPPER` when the display
 changes, `$D030` bit 0 for it (2 MHz with the VDC), then the m65's
@@ -78,8 +81,9 @@ highlighting palette `hl_pal` from the theme (§ The highlighting
 palette); the mode's
 `scr_size` bytes of colour RAM filled with `theme_fg` by one DMA job
 (`colour_fill`, below).
-**Clobbers:** A, X (m65: A, X, Y, `sj_tmp`, `_io_scr`, `_io_col`, the
-DMA job, and what `CHROUT` clobbers)
+**Clobbers:** A, X (c128: A, X, Y, and what `CHROUT` clobbers; m65:
+A, X, Y, `sj_tmp`, `_io_scr`, `_io_col`, the DMA job, and what `CHROUT`
+clobbers)
 
 Writing `$0286` keeps user code that prints with `jsr $FFD2` in the
 theme colour instead of whatever colour BASIC left behind.
@@ -253,8 +257,8 @@ screen's content is kept and `$D01A` gets the table's recorded `$E1`
 (the KERNAL's raster IRQ enabled, as it leaves it), not 0.  The
 program's `$D070` is not lost: `bank_state_swap` took it before
 ([debugger.md § save_userland_state](debugger.md#save_userland_state)).
-**Clobbers:** A (m65: A, X, Y, `sj_tmp`, and what `CHROUT` clobbers —
-it tail-calls `CHROUT`)
+**Clobbers:** A (c128: A, X, Y, and what `CHROUT` clobbers; m65: A,
+X, Y, `sj_tmp`, and what `CHROUT` clobbers — it tail-calls `CHROUT`)
 
 Called on every userland → kernel transition (via
 `hygiene_after_userland` in repl.s), so user code that flipped VIC

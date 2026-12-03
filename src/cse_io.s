@@ -107,7 +107,7 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export scr_lda__io_scr, scr_lda_ed_tmp, scr_lda_save_ptr
         .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc, far_sta_asm_out
         .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
-        .export vdc_put, vdc_get, vdc_move
+        .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
         .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, asm_out, _dasm_ptr
 save_ptr = read_ptr             ; editor.s's name for it
 
@@ -227,7 +227,10 @@ vdc_get:
 ; editor's screen save, eight blocks of 256 from the screen at $0000 to
 ; VDC_SAVE_HI's $1000 and back; _copy_row's row, one block of the
 ; width).  Register 24's other bits as they were (bit 7: copy, not
-; fill).  Clobbers A, X, Y.
+; fill).  vdc_blocks — Y blocks of A bytes from the update address as
+; register 24 has them (a fill: the data register's byte, screen.s's
+; vdc_text), then vdc_fill — register 24 bit 7 cleared: a fill.
+; Clobbers A, X, Y.
 vdc_move:
         pha                     ; the block's count
         lda ed_scr + 1          ; the destination: the update address
@@ -246,13 +249,13 @@ vdc_move:
         jsr vdc_get
         ora #$80
         jsr vdc_put
-@blk:   pla
-        pha
-        ldx #30
-        jsr vdc_put
-        dey
-        bne @blk
         pla
+vdc_blocks:
+        ldx #30                 ; the count: A (vdc_put keeps it)
+:       jsr vdc_put
+        dey
+        bne :-
+vdc_fill:
         ldx #24
         jsr vdc_get
         and #$7F

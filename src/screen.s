@@ -20,7 +20,7 @@
         .export cursor_row
 .ifdef PLATFORM_C128
         .export screen_mode_set, set_speed
-        .import io_geometry, vdc_put, vdc_get
+        .import io_geometry, vdc_put, vdc_blocks, vdc_fill
 .endif
 .ifdef PLATFORM_DMA
         .export screen_mode_set, screen_save, screen_restore
@@ -673,10 +673,8 @@ charset:                        ; (set_charset: main.s's m65 one)
         KJMP CHROUT             ;   own switch (the pointer selects it already)
 .endif
 .ifdef PLATFORM_C128
-        lda theme_border        ; the rest of the VIC is the editor's,
-        sta VIC_BRD             ;   kept from its shadows by its interrupt
-        lda theme_bg
-        sta VIC_BG
+        ; the VIC is the editor's, kept from its shadows by its
+        ; interrupt; its colours are restore_colors', which follows
         bit MODE_80             ; 80 columns: the VDC's layout back (a
         bpl charset             ;   program may have moved it), its
         ldy #VDC_LAY - 1        ;   cursor off: CSE's is the only one
@@ -723,16 +721,29 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
 .endproc
 
 .ifdef PLATFORM_C128
+; ── set_speed — $D030 bit 0 for the active display: 2 MHz with the
+; VDC, 1 MHz with the VIC, whose screen 2 MHz garbles (C6).  Clobbers A.
+set_speed:
+        lda CLK_D030
+        and #$FE
+        bit MODE_80
+        bpl :+
+        ora #1
+:       sta CLK_D030
+vdc_text_r:
+        rts
+
 ; ── vdc_text — 80 columns: the text's VDC colour (the theme's through
 ; vdc_colour; vdc_second when that is the background's VDC colour while
 ; the theme's two VIC colours differ) into the editor's attribute's low
 ; nibble, its high one kept (bit 7: the set), and every attribute,
-; $0800-$0FFF, filled with it by the VDC's block fill — as the VIC's
+; $0800-$0FFF, filled with it by the VDC's block fill — from $07FF, the
+; screen page's unused last byte, eight blocks of 256 — as the VIC's
 ; colour RAM is filled (screen.md § Theme System).  40 columns: nothing.
-; Clobbers A, X; Y kept.
+; Clobbers A, X, Y.
 vdc_text:
         bit MODE_80
-        bpl @rts
+        bpl vdc_text_r
         ldx theme_bg
         lda vdc_colour,x        ; the background's VDC colour
         ldx theme_fg
@@ -747,46 +758,19 @@ vdc_text:
         and #$0F
         eor ATTR_80             ; the text's low nibble, the high kept
         sta ATTR_80
-        pha
-        tya
-        pha
-        ldx #24
-        jsr vdc_get
-        and #$7F                ; a fill, not a copy
-        jsr vdc_put
-        lda #$08                ; the attributes from $0800
+        jsr vdc_fill            ; register 24: a fill, not a copy
+        lda #$07                ; the update address $07FF
         ldx #18
         jsr vdc_put
-        lda #0
+        lda #$FF
         inx
         jsr vdc_put
-        tsx
-        lda $0102,x             ; the attribute
-        ldx #31                 ; $0800 itself, and the fill's byte
+        lda ATTR_80             ; $07FF itself, and the fill's byte
+        ldx #31
         jsr vdc_put
-        lda #$FF                ; $0801-$08FF
-        ldx #30
-        jsr vdc_put
-        ldy #7                  ; $0900-$0FFF
-@fill:  lda #0
-        jsr vdc_put
-        dey
-        bne @fill
-        pla
-        tay
-        pla
-@rts:   rts
-
-; ── set_speed — $D030 bit 0 for the active display: 2 MHz with the
-; VDC, 1 MHz with the VIC, whose screen 2 MHz garbles (C6).  Clobbers A.
-set_speed:
-        lda CLK_D030
-        and #$FE
-        bit MODE_80
-        bpl :+
-        ora #1
-:       sta CLK_D030
-        rts
+        lda #0                  ; $0800-$0FFF: eight blocks of 256
+        ldy #8
+        jmp vdc_blocks
 .endif
 .ifdef PLATFORM_ESC_MODES
 ; ═════════════════════════════════════════════════════════
