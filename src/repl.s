@@ -2140,15 +2140,16 @@ try_addr_or_err:
         lda #<str_color
         ldx #>str_color
         jsr log_open_puts
-        lda theme_border
+        ldx #<-3                ; border, background, foreground (in a row)
+@lp:    txa
+        pha
+        lda theme_border + 3 - $100,x
         jsr _hex_val_to_char
-        jsr io_putc
-        lda theme_bg
-        jsr _hex_val_to_char
-        jsr io_putc
-        lda theme_fg
-        jsr _hex_val_to_char
-        jsr io_putc
+        jsr io_putc             ; (clobbers X, Y)
+        pla
+        tax
+        inx
+        bne @lp
         jmp log_close
 .endproc
 .else
@@ -2705,21 +2706,6 @@ zp_stage_prep_addr:                     ; convenience entry: load
 .endif
         sta rp_save2
         jsr emit_hex_cols
-.ifdef PLATFORM_FLAT
-        bit rp_flat             ; a flat row in 40 columns: no ASCII
-        bpl :+                  ; column — the prefix took its room
-        lda scr_width           ; (repl.md § Banks)
-        cmp #80
-        bcs :+
-  .ifdef PLATFORM_HILITE
-        pla                     ; the bytes the comment colour
-        ldy IO_CX
-        ldx IO_CY
-        jsr hl_comment
-  .endif
-        jmp io_clear_eol
-:
-.endif
 
         ; Separator between hex bytes and ASCII column.  Use `;`
         ; so that re-executing the line (cursor-up + RETURN on a
@@ -2731,10 +2717,29 @@ zp_stage_prep_addr:                     ; convenience entry: load
 .ifdef PLATFORM_GEOMETRY
         lda scr_width           ; 80 columns: room for a space before
         cmp #80                 ; the `;` (repl.md § Block-edit workflow)
-        bcc :+
+  .ifdef PLATFORM_FLAT
+        bcs @wide
+        bit rp_flat             ; a flat row in 40 columns: no ASCII
+        bpl @semi               ; column — the prefix took its room
+    .ifdef PLATFORM_HILITE      ; (repl.md § Banks)
+        pla                     ; the bytes the comment colour
+        ldy IO_CX
+        ldx IO_CY
+        jsr hl_comment
+    .endif
+        jmp io_clear_eol
+@wide:
+  .else
+        bcc @semi
+  .endif
         lda #' '
         jsr io_putc
-:
+@semi:
+.endif
+.ifdef PLATFORM_FLAT
+  .ifndef PLATFORM_GEOMETRY
+        .error "a flat row's 40-column test needs the geometry"
+  .endif
 .endif
         lda #';'
         jsr io_putc
