@@ -34,6 +34,63 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 Code review 4 — the whole port (2026-12-03)
+
+*The `cdd-code-review` skill over every module the port touched, after
+C7b and the severe-bugs cycle.  Record:
+[TODO § C128 — the port › Code review 4 — the record](TODO.md#code-review-4--the-whole-port-the-record-2026-12-03).*
+
+### What worked
+
+- **The skill, once it was the right one.**  A first "review" by the
+  generic correctness reviewer found bugs and no bytes; the operator
+  pointed to the CSE skill, whose survey found 627 B on the c128 in
+  code C7b had already read once.
+- **The operator's answers reshaped the delta before any code moved**:
+  B11 taken for speed (+29 B, −112 ms a redraw), C3 declined on a
+  portability rule, A4 re-specified ("let the CPU do its job") — and
+  the lead's probe of A4 corrected the delta itself (the visible
+  behaviour it claimed to change never existed).
+- **Four worktree agents, 41 commits, no lost round**: file ownership
+  per round with named exceptions granted by message (A13's
+  `FAR_HOMES` row), two doc conflicts combined at landing, every landed
+  commit clean-built after.
+- **Each behaviour change had its gate**: a differential sweep of 808
+  REPL screens, a 5 643-case step-gate comparison, IRQ / NMI sweeps of
+  every new transition path, and a recorded premise for B11.
+
+### What didn't
+
+- **The lead reached for the wrong review first** — the bundled
+  correctness review, when the project has its own size-and-efficiency
+  skill.
+- **Worktree commit messages carry their worktree's sizes**: after
+  landing, round A's and C's `sizes:` lines are off by the rounds
+  landed before them.  The verification had to establish the constant
+  offsets before it could call them consistent.
+- **An agent's "redundant" was a speed cost** (the c128 cold start's
+  early `set_speed`): bytes-first readings miss what a call buys in
+  time.
+- **Layout churn across rounds**: each wave moved the hot loops'
+  pages; two agents had to add layout fixes, and three crossings
+  outside the listed loops remain.
+
+### Suggested amendments
+
+- *(Tier B, C26)* A held resource is priced at every code review: the
+  survey lists holds (reserved holes, dropped items kept for a layout)
+  beside the code.
+
+### Closing summary
+
+Forty-one commits and five of the lead's; c64 −331 / −331, m65 −373,
+c128 −627 (83 → 81 blocks, the floor `1.8600`, common RAM 74 B); both
+C64 floors `$8F00`; the 80-column redraw 2.4× faster; the filed c128
+`.` bug fixed by construction.  Half the bytes came from six zero-page
+bytes that a rule had held empty for two weeks.
+
+---
+
 ## C128 C7b — the backport round (2026-12-03)
 
 *A CDD Code Review of the modules the port forked (platform_layer.md §

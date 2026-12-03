@@ -6395,6 +6395,138 @@ transitions at every landing; Tier X at the close.  Test time: the
 main suite is at 61.8 s of 60 already (C7c's item) — new tests go to
 tests/c128 where they can.
 
+#### Code review 4 — the whole port: the record (2026-12-03)
+
+**Landed** on `c128` (the delta f3fbfcc, its answers 17ccc21 and
+8553851): round B 947f61ae..9cd2619e (11 commits); round C
+92a3b38c..cbac9598 (10) and 915ee6ce, C1's dead `str_map_warn`;
+round A 28b56e82..03d9fcb1 (15) and 2e1d37c6, the unused `ZP_LOOP`;
+cbbcc0b1 the floors; round Z c03b7cd1..705f7e18 (5); e540ac65 the
+budgets; the record.  Three worktree agents for wave 1 (A, B, C at
+once from 8553851), one for wave 2 (Z from cbbcc0b1), landed one
+commit at a time with all four release builds after each; two doc
+conflicts (repl.md, A1 over C4's rename; cse_io.s's export block, A13
+over B9) combined.  Every landed commit then clean-built in a scratch
+worktree, all four builds, within its budgets; round A's and C's
+`sizes:` lines carry their worktrees' sizes (a constant offset by the
+rounds landed before them: −15 / −15 / −25 / −21 under C, −48 / −48 /
+−59 / −116 under A).
+
+| | 6510 | 6502 | m65 | c128 |
+|---|---|---|---|---|
+| before (8553851) | 19 948 | 19 681 | 29 207 | 21 108 |
+| round B | −15 | −15 | −25 | −21 (B11 +29) |
+| round C | −33 | −33 | −34 | −95 (C1 −51) |
+| round A | −89 | −89 | −166 | −184 |
+| round Z | −194 | −194 | −148 | −327 (Z1 −314) |
+| after (e540ac65) | **19 617** | **19 350** | **28 834** | **20 481** |
+| blocks (budget) | 77 (78 → 77) | 76 (77 → 76) | 113 (115 → 113) | 81 (83 → 81) |
+
+Floors: both C64 builds `$8E00` → `$8F00` (the 6510 by wave 1, the
+6502 by Z1; the C64's reserve 15 pages), the c128 `1.8500` → `1.8600`;
+common RAM 90 → 74 B (`$0204–$024D`, C1); the m65 base page full, the
+C64 zero page without holes.  Cost line: ≈ −294 / −294 / −253 / −556
+estimated, −331 / −331 / −373 / −627 measured — over in A2/A3 (m65
+−83 against −26: `parse_flat_ptr1`'s save and restore gone whole)
+and Z1 (the c128's tail 7 bytes, `rp_opc` its seventh).  The c128 is
+1 B over 80 blocks.
+
+**Speed.**  The 80-column redraw 379 494 → 155 080 cycles (≈ 190 →
+78 ms at 2 MHz; B11's premise recorded: no IRQ or NMI handler writes
+`$D600` / `$D601` during a redraw, a test in tests/c128); the
+40-column redraw +6 cycles a cell (≈ +6 ms); the 40-column editor
+scroll 144 328 → 57 997 cycles (B9, −86 ms); `kcall` −7 cycles (C7);
+c128 `io_puts` ≈ −55 cycles a character (B7); every editor walker −1
+cycle an access (Z1).  Hot loops: every listed one level or better
+(m65 `hl_row` 7 → 0 crossings, `_au_read_val` 0, the 6510's
+`newline` 3 → 0); new crossings outside the list: the 6510's
+`expr_add_y` (once a name), the c128's `mul` (`bne @ml`, 16 cycles a
+multiply), the m65's `_ex_add` and `parse_expr`'s operator branches.
+
+**Verified.**  The main suite 1 620 in 59.7 s (62.0 s beside the
+verification's builds), tests/c128 241 in 43.3 s, Tier X 50 in
+38.2 s; the audits clean (1B report-only, as at the base); round A's
+differential REPL sweep (808 screens: c128 in 40 and 80 columns, m65 in
+80 and 40) unchanged at every commit but A13's listed changes, a c64
+sweep of 38 commands unchanged; A12's step gate against the base on
+every high byte under 11 `$FF00` values (5 643 cases, none differ);
+the IRQ / NMI sweeps of the transitions, `_copy_row` (new, B9) and the
+RAM-1 resume (new, C1) green.
+
+**Behaviour changes** (each pinned by a test first): A13 — c128 `.`
+assembles into `rp_hexbuf` and is checked at its length: `@ $FF03` ·
+`. LDA $4433` and `0203:. lda $1234` are `;?range` (both wrote CSE's
+or the KERNAL's bytes), a malformed instruction at a guarded address
+`;?syntax` first, `.` at `$FFFE` `;?range`; B3 — the recover path sets
+`$D030`; B5 — a name's `[ £ ]` and graphics show as typed in the
+status bar; C1 — a RAM-1 program with common RAM's bottom off resumes
+(the `;!map` limit gone; an NMI in the last instructions of the resume
+breaks inside `$FF33`'s pulls or at CSE's `jmp $FF33` and resumes
+exactly); C5 — the c64's cold start and recover path run the whole
+`vic_reset`.  A4, the operator's ruling ("let the CPU do its job"):
+the m65 bank word carries and borrows as 16 bits, no wrap of CSE's
+own; the write guard judges bits 0–27 (a run carried past `0fff.ffff`
+into CSE's page is `;?range`, a new test); nothing visible changes.
+
+**Contract changes** (in the docs since): `bp_range_check_step` /
+`step_targets_check` clobber Y (c128); `vdc_second` holds colours 8–F;
+`kcall` returns N/Z from A, C V I as the entry left them; c128
+`rp_flat` / `cur_flat` = `$80 | bank` (`rp_bank`, `cur_bank`,
+`fl_acc`, `fl_y` gone); `asm_out` CSE's alone on c128 (a 2-byte
+pointer, a per-platform `FAR_HOMES` row, `far_sta_asm_out` gone; the
+far-home audit takes a pointer's union); `parse_flat_ptr1` leaves a
+failed first run's value in `rp_addr`; `in_userland` in BSS on c128;
+`set_speed` is `io_geometry`'s tail; `reset_globals` inlined into
+`hw_reinit_body`; new traits `PLATFORM_FAR_STRINGS` (m65) and
+`PLATFORM_ZP_ROOM` (c128); `asm_pass`, `clip_base`, `ed_total_lines`
+(c64, c128), `cb_*` in zp.s; the tail forms of `FAR_LDA` / `FAR_STA` /
+`SCR_STA` / `PLAT_SETBNK` / `IO_KBD_FLUSH` (a last argument `rts`);
+`dev/macro_cost.py` reads `.org` blocks and `xx` lines (`make
+macro-cost` on all four builds); `test_m65_base_page_has_3_free_bytes`
+is `test_m65_base_page_is_full`.
+
+**Bugs found and fixed:** the filed c128 `.` bug (A13; worse than
+filed — `$FF05`, the interrupt page; m65 open); `update_workend`'s
+stores past `sym_val` (the filed Latent entry); the c128 `;!map`
+cosmetic entry moot with C1.
+
+**What the rounds changed against the delta:** C2 −5 (not −8: the
+`jmp job` into the page-1 image); C4 also inlined `reset_globals`
+(−4 more); A13's wrap sink stays unconditional (it needs a trait "asm_out
+is CSE's alone" — ≈ −25 left); A15 one loop shape on every build (the
+c64 bytes move, not the size); Z1 on the C64 cannot take the editor's
+line run (no hole of 4 bytes), and the c128's `rp_flat` stays in BSS
+(read by index in its block); Z2's `IO_KBD_FLUSH` site in screen.s is a
+plain `sta` under `PLATFORM_KEY_CELLS`.  Extras the agents found:
+B9's dead `scr_lda_save_ptr`; C's `take_break` fall-through and
+`prompt_col` / `main_loop` CLR tails; A's one `jmp asm_error`; Z's
+`hl_row` after its helpers (the layout fix) and the m65 step-10 fill
+(dead with the base page full: a link-time `__ZP_LAST__ =
+ZP_FILL_END` instead).  Not taken by the lead: round B's "the c128
+cold start's `set_speed` is redundant" (−3) — it is not: it sets
+2 MHz before the workspace fill, ≈ 0.15 s of an 80-column start;
+repl.s's two unused string imports (0 B; ca65 drops them).
+
+**Size escapes** (> 5 % of a module's loaded bytes): c128 only —
+screen −11.3 % (B2–B4: the C6 VDC code, `vdc_text`, `set_speed`,
+`vdc_second`), main −7.9 % (C1's resume and `;!map` path, C4, C8),
+editor −5.8 % and gap_buffer −5.2 % (Z1's cells).  Classes: dead state
+(`;!map`'s path, `update_workend`'s stores), second implementations
+(the resume beside the KERNAL's `$FF33`, `vdc_text` beside
+`restore_colors`), and one the ladder does not name — **held
+resources**: the C64's six zero-page bytes, held since 2026-11-20 "so
+every later address stays put", and the ZP compaction item dropped from
+M0 left Z1's −193 / −314 B unclaimed for two weeks.  Origin of the
+1 029 removed lines: 2026-12 (the port) 379, 13.4 % of that month's
+surviving lines; 2026-11 493, 3.1 %; 2026-04 152, 2.5 % — the newest
+code the loosest again, after C7b had read it once.  Amendment C26.
+
+**Open.**  The c128 1 B over 80 blocks; the m65 `.` one-byte check
+(§ Bugs — c128, its m65 half); the remaining c128 Behavioural entries
+(ESC O order, `vic_reset` and `$DD00`) and hypotheses; A13's
+conditional wrap sink (a trait); the m65 plain `io_puts` read (a
+contract loosening, B7's report); C7c's room report.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -6949,7 +7081,9 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   break CSE) says refuse, or record why not.  Desired: decided in the
   cycle's Step 1 (memory_design.md § The write guard (c128)).
 
-- [ ] **Behavioural — `.` with a mnemonic checks only the
+- [ ] *(c128 fixed 2026-12-03: Code review 4's A13 assembles into
+  `rp_hexbuf` and checks the run at its real length, ffa3c382; m65
+  open)* **Behavioural — `.` with a mnemonic checks only the
   instruction's first byte.**  `cmd_dot` (repl.s, `PLATFORM_FAR`)
   calls `cur_write_ok` on `rp_addr`; `asm_line` then writes 2–3 bytes
   through `asm_out` unchecked.  memory_design.md § The write guard
@@ -6984,7 +7118,9 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   list, userland_contract.md § On c128; decide whether it stays.)
   Desired: `$DD00`'s VIC bits as on c64.
 
-- [ ] **Cosmetic — a c128 `;!map` break by RUN/STOP+RESTORE lets the
+- [x] ~~(moot 2026-12-03: Code review 4's C1 resumes through the
+  KERNAL's `$FF33`; the c128 has no `;!map` path any more, a88e1b6e)~~
+  **Cosmetic — a c128 `;!map` break by RUN/STOP+RESTORE lets the
   held STOP through.**  `take_break`'s `@no_map` runs `dbg_init`
   (`dbg_reason` 0) and `end_debug_body` (`stop_cooldown` 0); the
   hygiene arms the cooldown only for `DBG_NMI`, so the held STOP
@@ -7196,7 +7332,9 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
 ### Latent
 
-- [ ] **Latent — `update_workend` stores past `sym_val` on c128** (the
+- [x] (fixed 2026-12-03: Code review 4, the stores under
+  `PLATFORM_WIDE`, 705f7e18, c128 −6 B) **Latent — `update_workend`
+  stores past `sym_val` on c128** (the
   C128 port's code review, 2026-12-03; 4226589, C1).  Its APART body
   zeroes `sym_val+2` / `+3`, but the c128 is not WIDE: `sym_val` is
   two bytes, and the stores clear `sym_wide` (`$23`) and `expr_ptr`'s
@@ -8031,6 +8169,16 @@ shape; *project-specific* items belong to CSE alone.
   Evidence: `fkey_swap` used the screen cells' entries for bank 0's
   `$1000`; C6's display-dependent body broke it in 80 columns.
 
+- [ ] **C26 — a held resource is priced at every code review**
+  (Code review 4, 2026-12-03; [CDD Log](cdd_log.md)): README § CDD
+  Code Review's survey — besides the code, the survey lists what is
+  *held* (reserved holes, "kept so later addresses stay put", dropped
+  items whose reason was a held layout) and prices each against its
+  best tenant; a hold stays only with a price on record.  Evidence:
+  six C64 zero-page bytes held since 2026-11-20 and the ZP compaction
+  item dropped from M0 left −193 B (C64) and −314 B (c128, its twin
+  holes) to Code review 4's Z1.
+
 ### Tier C — project-specific
 
 - [ ] **C25 — a port reviews each milestone's bodies before the
@@ -8367,7 +8515,9 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Architecture
 
-- [ ] **ZP compaction (c64).**  *(From slice 1's A3b, 2026-11-20.)*
+- [x] ~~(moot 2026-12-03: Code review 4's Z1 put six hot BSS cells
+  into the held holes, d479cd57; no hole is left to compact)~~
+  **ZP compaction (c64).**  *(From slice 1's A3b, 2026-11-20.)*
   CSE's C64 zero page is allocated up to `$7F` since v1.1 Phase F
   (`$02–$7F`, `ed_undo` the last byte) except seven bytes in holes
   left by retired cells — `$21–$22`, `$3F–$40`, `$43` and `$7A–$7B`
