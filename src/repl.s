@@ -1325,25 +1325,11 @@ addr_flat:
         rts
 
 ; ───────────────────────────────────────────────────────────
-; dot_bank — expr_bank := the current address's bank when it is flat,
-; else 0: `.` takes its own bank's values as low words (the same-bank
-; rule, assembler_syntax.md § Directives).  Clobbers A, X.
+; cur_bank_ax — A/X := the current address's bank when it is flat,
+; else 0: `.`'s expr_bank (its own bank's values are low words, the
+; same-bank rule, assembler_syntax.md § Directives) and `a`'s
+; asm_def_bank (the default origin is the current address, flat too).
 ; ───────────────────────────────────────────────────────────
-dot_bank:
-        jsr cur_bank_ax
-        sta expr_bank
-        stx expr_bank+1
-        rts
-
-; a_bank — asm_def_bank := the current address's bank (0: a CPU
-; address): `a`'s default origin is the current address, flat too.
-a_bank:
-        jsr cur_bank_ax
-        sta asm_def_bank
-        stx asm_def_bank+1
-        rts
-
-; cur_bank_ax — A/X := the current address's bank when it is flat, else 0.
 cur_bank_ax:
         lda #0
         tax
@@ -3214,8 +3200,10 @@ brk_at_cur:
 :
 .endif
 .ifdef PLATFORM_WIDE
-        jsr dot_bank            ; the same-bank rule at a flat address:
-        jsr dot_assemble        ; its operand evaluations and asm_line's
+        jsr cur_bank_ax         ; the same-bank rule at a flat address:
+        sta expr_bank           ;   its operand evaluations and
+        stx expr_bank+1         ;   asm_line's
+        jsr dot_assemble
         ldy #0
         sty expr_bank           ; the bank does not outlive `.`
         sty expr_bank+1
@@ -5783,7 +5771,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ldx #>str_asm_ing
         jsr log_info            ; "; asm..."
 .ifdef PLATFORM_WIDE
-        jsr a_bank              ; the default origin's bank
+        jsr cur_bank_ax         ; the default origin's bank
+        sta asm_def_bank
+        stx asm_def_bank+1
 .endif
         lda cur_addr
         ldx cur_addr+1

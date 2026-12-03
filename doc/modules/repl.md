@@ -1271,12 +1271,12 @@ digits, two spaces, the unsigned decimal: `? 4.2000` is
 takes banks
 ([assembler_syntax.md §
 Directives](../assembler_syntax.md#directives)): `a` at a flat current
-address assembles the code before the first `.org` there (`a_bank`
-sets `asm_def_bank`); after `a` the current address is `main`'s value,
+address assembles the code before the first `.org` there (`cur_bank_ax`
+into `asm_def_bank`); after `a` the current address is `main`'s value,
 flat when `main` is (the prompt `4.2000:`), and `g` far-starts it as
 `j` would; `.` at a flat current address takes a value in that
 address's bank as its low word (`4.2000:. jmp 4.2010` is `4c 10 20`,
-`dot_bank` sets `expr_bank` around `dot_assemble`), any other above
+`cur_bank_ax` into `expr_bank` around `dot_assemble`), any other above
 `$FFFF` is `;?expr range`, nothing written (the same-bank rule).  The
 address arguments of `@`, `j`, `b`, `m`, `d`, `h`, `f` and `T` are 32-bit
 expressions ([expr.md § 32-bit values](expr.md#32-bit-values-m65)), so
