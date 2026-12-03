@@ -268,8 +268,17 @@ map_next:       .res 3          ;   and those the next page continues
 .endif
 .ifdef PLATFORM_FLAT
 SPC_FLAT = $80
-fl_acc:         .res 2          ; parse_flat_ptr1: the digits before the dot
-fl_y:           .res 1          ;   and the offset's first digit
+.ifdef PLATFORM_WIDE
+HEX_ACC_W = 4                   ; the bank word (12 bits) above the offset
+.else
+HEX_ACC_W = 3                   ; c128: the bank (bit 16) above the offset
+.endif
+hex_acc:        .res HEX_ACC_W  ; hex_run's accumulator (parse_flat_ptr1,
+                                ;   m65 hex_field; m65 put_flat_axy's scratch)
+.endif
+.ifdef PLATFORM_WIDE
+fl_acc = hex_acc                ; put_flat_axy, list_slot_flat: an offset
+fl_y:           .res 1          ; slot_offset's scratch
 .endif
 .ifdef PLATFORM_WIDE
 ta_flat:        .res 1          ; bit 7: the next try_expr reads an address
@@ -784,87 +793,94 @@ lens_at_y:
 .ifdef PLATFORM_FLAT
 ; ───────────────────────────────────────────────────────────
 ; parse_flat_ptr1 — a flat literal at rp_ptr: one to four hex digits
-; (a value up to $FFF: the bank word), a dot, four hex digits.  Not
-; advanced.  Out: C=0, Y = its length, rp_addr = the offset, rp_bank =
-; the bank word; C=1: no flat literal there (rp_addr, rp_bank kept).
-; (An argument's flat literal is the expression evaluator's, F5c:
-; try_addr_or_err.)  Clobbers: A, X, Y, rp_tmp.
+; (a value up to $FFF: the bank word; c128: 0 or 1, the bank), a dot,
+; four hex digits.  Not advanced.  Out: C=0, Y = its length, rp_addr =
+; the offset, rp_flat = SPC_FLAT (c128: | the bank), m65 rp_bank = the
+; bank word; C=1: no flat literal there — rp_flat, rp_bank kept, and
+; rp_addr too unless one to four hex digits begin it: then their value
+; (exec_line's AAAA: prefix; an argument they begin is not empty).
+; (An argument's flat literal is the expression evaluator's on m65,
+; F5c: try_addr_or_err.)  Clobbers: A, X, Y.
 ; ───────────────────────────────────────────────────────────
 parse_flat_ptr1:
         ldy #0
-        sty fl_acc
-        sty fl_acc+1
-@dig:   jsr is_hex_at_ptr1      ; A = the nibble; C=1 none
-        bcs @dot
-        ldx #4
-@sh:    asl fl_acc
-        rol fl_acc+1
+        jsr hex_run0            ; the bank's digits
         dex
-        bne @sh
-        ora fl_acc
-        sta fl_acc
-        iny
-        cpy #5
-        bcc @dig
-        bcs flat_no             ; five digits
-@dot:   cpy #0
-        beq flat_no
-.ifdef PLATFORM_M65
-        lda fl_acc+1
-        cmp #$10
+        cpx #4
+        bcs flat_no             ; none, or five and more
+        lda hex_acc             ; their value: a CPU address's, for
+        sta rp_addr             ;   the AAAA: prefix
+        lda hex_acc+1
+        sta rp_addr+1
+.ifdef PLATFORM_WIDE
+        cmp #$10                ; (A = the high byte)
         bcs flat_no             ; above $FFF
-.endif
-.ifdef PLATFORM_C128
-        lda fl_acc+1            ; the two banks: 0 or 1
+.else
+        lda hex_acc             ; c128: the bank, 0 or 1
+        lsr
+        ora hex_acc+1
         bne flat_no
-        lda fl_acc
-        cmp #2
-        bcs flat_no
 .endif
         lda (rp_ptr),y
         cmp #'.'
         bne flat_no
         iny
-        sty fl_y
-        ldx #4
-@h4:    jsr is_hex_at_ptr1
-        bcs flat_no
-        iny
-        dex
-        bne @h4
-        jsr is_hex_at_ptr1      ; a fifth digit: not this shape
-        bcc flat_no
-        lda rp_ptr              ; parse the offset where it begins
-        pha
-        lda rp_ptr+1
-        pha
-        lda fl_y
-        jsr adv_ptr1
-        jsr parse_hex4_ptr1     ; A = lo, X = hi
+        jsr hex_run             ; the offset, shifted in under the bank
+        cpx #4
+        bne flat_no
+        lda hex_acc
         sta rp_addr
-        stx rp_addr+1
-        pla
-        sta rp_ptr+1
-        pla
-        sta rp_ptr
+        lda hex_acc+1
+        sta rp_addr+1
 .ifdef PLATFORM_WIDE
-        lda fl_acc
+        lda hex_acc+2
         sta rp_bank
-        lda fl_acc+1
+        lda hex_acc+3
         sta rp_bank+1
+        lda #SPC_FLAT
 .else
-        lda fl_acc              ; c128: the flag holds the bank
+        lda hex_acc+2           ; c128: the flag holds the bank
         ora #SPC_FLAT
-        sta rp_flat
 .endif
-        lda fl_y
+        sta rp_flat
         clc
-        adc #4
-        tay                     ; C=0 from the add
         rts
 flat_no:
         sec
         rts
+
+; hex_run0 / hex_run — the hex digits at rp_ptr + Y shifted into
+; hex_acc, four bits a digit (hex_run0 clears it first; hex_run goes
+; on, so a second run lands under the first); Y past them.  Out: X =
+; the run's length.  Clobbers A.
+hex_run0:
+        ldx #HEX_ACC_W - 1
+        lda #0
+@clr:   sta hex_acc,x
+        dex
+        bpl @clr
+hex_run:
+        ldx #0
+@dig:   jsr is_hex_at_ptr1      ; A = the nibble; C=1 none
+        bcs @r
+        asl
+        asl
+        asl
+        asl
+        ora #$08                ; a marker: four shifts leave $80
+@sh:    asl
+        rol hex_acc
+        rol hex_acc+1
+        rol hex_acc+2
+.ifdef PLATFORM_WIDE
+        rol hex_acc+3
+.endif
+        cmp #$80
+        bne @sh
+        iny
+        inx
+        bne @dig                ; always
+@r:     rts
 .endif
 
 .ifdef PLATFORM_WIDE
@@ -977,30 +993,23 @@ list_slot_flat:
         rts
 
 ; ───────────────────────────────────────────────────────────
-; parse_hexn — X hex digits at rp_ptr + Y into fl_acc (16-bit).
-; Out: C=0, Y past them; C=1 a digit is not hex.  Clobbers A, X.
+; hex_field — exactly X hex digits at rp_ptr + Y and an end of word
+; (`r`'s and `M`'s fields): C=0, hex_acc their value, rp_ptr past
+; them; C=1 not that shape.  Clobbers A, X, Y, rp_tmp.
 ; ───────────────────────────────────────────────────────────
-parse_hexn:
-        lda #0
-        sta fl_acc
-        sta fl_acc+1
-@d:     jsr is_hex_at_ptr1
-        bcs @r
-        pha
-        lda #4
-@sh:    asl fl_acc
-        rol fl_acc+1
-        sec
-        sbc #1
-        bne @sh
-        pla
-        ora fl_acc
-        sta fl_acc
-        iny
-        dex
-        bne @d
+hex_field:
+        stx rp_tmp
+        jsr hex_run0
+        cpx rp_tmp
+        bne @no
+        jsr is_eow_at_ptr1_y
+        bne @no
+        tya
+        jsr adv_ptr1
         clc
-@r:     rts
+        rts
+@no:    sec
+        rts
 
 .endif
 .ifdef PLATFORM_M65                     ; the MEGA65's MAP and $D030: `M`, `r`'s ml / mh
@@ -1041,18 +1050,14 @@ map_reg_field:
         bne @err
         iny
         ldx #4
-        jsr parse_hexn
+        jsr hex_field
         bcs @err
-        jsr is_eow_at_ptr1_y
-        bne @err
-        tya
-        jsr adv_ptr1
         lda rp_save2
         beq @ok
         ldx rp_save
-        lda fl_acc+1
+        lda hex_acc+1
         sta um_map,x
-        lda fl_acc
+        lda hex_acc
         sta um_map+1,x
 @ok:    clc
         rts
@@ -1223,15 +1228,11 @@ map_fields:
         bpl @d
         iny
         ldx #2
-        jsr parse_hexn
+        jsr hex_field
         bcs @err
-        jsr is_eow_at_ptr1_y
-        bne @err
-        tya
-        jsr adv_ptr1
         lda rp_save2
         beq @next
-        lda fl_acc
+        lda hex_acc
         sta um_d030
         jmp @next
 @mb:    iny
@@ -1244,17 +1245,13 @@ map_fields:
         bne @err
         iny
         ldx #4
-        jsr parse_hexn
+        jsr hex_field
         bcs @err
-        jsr is_eow_at_ptr1_y
-        bne @err
-        tya
-        jsr adv_ptr1
         lda rp_save2
         beq @next
-        lda fl_acc+1
+        lda hex_acc+1
         sta um_map+4
-        lda fl_acc
+        lda hex_acc
         sta um_map+5
         jmp @next
 @ok:    clc
@@ -5568,25 +5565,22 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; argument makes it flat (repl.md § Banks).
         lda #0
         sta rp_flat
-        ; ── An H.AAAA: prefix → a flat current address ──
-        jsr parse_flat_ptr1
-        bcs @cpu_prefix
-        lda (rp_ptr),y          ; Y = the literal's length
+        ; ── An H.AAAA: or AAAA: prefix → the current address ──
+        jsr parse_flat_ptr1     ; C=0: flat, Y = its length
+        bcc @pfx
+        jsr is_hex4_at_ptr1     ; else four hex digits (rp_addr: their
+        bcs @no_prefix          ;   value), a CPU address
+        ldy #4
+@pfx:   lda (rp_ptr),y
         cmp #':'
-        bne @cpu_prefix
+        bne @no_prefix
         iny
         tya
         jsr adv_ptr1            ; past the prefix and its ':'
-.ifdef PLATFORM_WIDE
-        lda #SPC_FLAT           ; (c128: parse_flat_ptr1 set it, the bank)
-        sta rp_flat
-.endif
-        jsr store_curaddr
+        jsr store_curaddr       ; (rp_flat: the prefix's space)
         lda #0
         sta rp_flat             ; load_curaddr sets it again
-        jmp @no_prefix
-@cpu_prefix:
-.endif
+.else
         ; ── Parse optional AAAA: prefix → sets cur_addr ──
         jsr is_hex4_at_ptr1
         bcs @no_prefix
@@ -5598,11 +5592,8 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr parse_hex4_ptr1
         sta cur_addr
         stx cur_addr+1
-.ifdef PLATFORM_FLAT
-        lda #0
-        sta cur_flat            ; a CPU address
-.endif
         jsr inc_ptr1            ; past the ':'
+.endif
 @no_prefix:
         jsr skip_peek_ptr1      ; the command char
         sta rp_opc

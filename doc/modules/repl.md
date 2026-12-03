@@ -28,8 +28,13 @@ that follows a run of user code and the cleanup that runs after it.
 Hex parsing helpers (`_hex_val`, `is_hex_at_ptr1` — C=0 a digit —,
 `hex2_at_ptr1` / `pair_at_ptr1` for a byte pair, `parse_hex2_ptr1` /
 `parse_hex4_ptr1`, `is_hex4_at_ptr1` for the `AAAA:` prefix's shape,
-`hex_val_at_ptr1`, `is_eow_at_ptr1_y`, `_hex_val_to_char`) are local to
-repl.s.
+`hex_val_at_ptr1`, `is_eow_at_ptr1_y`, `_hex_val_to_char`; m65, c128
+`hex_run0` / `hex_run`, a run of hex digits shifted into `hex_acc`) are
+local to repl.s.  On m65 and c128 one reader takes the prefix in both
+forms: `parse_flat_ptr1` reads `H.AAAA` by its shape (two runs of hex
+digits through `hex_acc`, the second under the first) and leaves the
+first run's value in `rp_addr` when it is not one, so `AAAA:` needs
+only `is_hex4_at_ptr1`'s shape test.
 
 The REPL is the body of CSE's ISR-style kernel.  `main_loop`
 ([main.md](main.md)) calls `read_line` / `exec_line` /
@@ -222,7 +227,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (91 bytes; 176 on m65):** on m65 the rows below marked m65
+**BSS (91 bytes; 178 on m65):** on m65 the rows below marked m65
 (29 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -234,7 +239,8 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | `tmp_flat`, `tmp_bank` | 1 + 2 | m65: `M`'s rows — a flat address to print |
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
-| `fl_acc`, `fl_y` | 2 + 1 | m65: `parse_flat_ptr1` — the digits before the dot, the offset's first digit |
+| `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
+| `fl_y` | 1 | m65: `slot_offset`'s scratch |
 | `ta_flat`, `ta_mode` | 1 + 1 | m65: bit 7 = the next `try_expr` reads an address (`try_addr_or_err`); this call's copy |
 | `last_cmd` | 1 | Repeatable command byte |
 | `cur_save` | 2 | `j` / `g`: `cur_addr` before the start, restored on a cancel or refusal (`cur_stash`) |
