@@ -1994,25 +1994,19 @@ try_addr_or_err:
 ; Clobbers: A.
 ; ───────────────────────────────────────────────────────────
 .proc bp_range_check_step
-.ifndef PLATFORM_C128
         cpx #>brk_stub
-        bne bp_range_check      ; mismatch → fall to strict gate
-        cmp #<brk_stub
-        bne bp_range_check
-.else
-        cpx #>brk_stub
-        bne @cfg                ; mismatch → the program's $FF00, then
-        cmp #<brk_stub          ;   the strict gate
-        bne @cfg
-.endif
+        bne @next               ; mismatch → fall to strict gate (c128:
+        cmp #<brk_stub          ;   the program's $FF00 first)
+        bne @next
         clc                     ; brk_stub — accept
         rts
+@next:
 .ifdef PLATFORM_C128
         ; c128: the target must be bank 0's RAM under the program's
         ; $FF00 (reg_cfg), where the BRK (bank 0's byte) fires — bit 6
         ; clear; $4000-$7FFF bit 1 set; $8000-$BFFF bits 2-3 set
         ; (memory_design.md § The write guard (c128))
-@cfg:   lda reg_cfg
+        lda reg_cfg
         eor #$0E                ; the RAM bits 1-3 as zeros
         cpx #$40
         bcc @b6                 ; $0000-$3FFF: bit 6 alone

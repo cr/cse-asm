@@ -111,7 +111,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_KEY_CELLS` | the key count, the STOP cell and the STOP key's matrix bit are read directly | ✓ | — | ✓ |
 | `PLATFORM_ST_CELL` | the KERNAL's I/O status `ST` is a cell CSE clears and reads (`$90`): the device probe of `floppy_read_status` and `$`'s listing; on m65 `READSS` ([disk.md § On c128](modules/disk.md#on-c128)) | ✓ | — | ✓ (C5) |
 | `PLATFORM_GEOMETRY` | the screen's geometry is run-time state: `scr_width` …, the row tables | — | ✓ | ✓ |
-| `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor — the REPL's; the source editor's row scrolls are `_copy_row`'s on every platform ([editor.md § Mode switching](modules/editor.md#mode-switching)) | — | *(ruling 7)* | ✓ |
+| `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor — the REPL's; the source editor's row scrolls are `_copy_row`'s on every platform ([editor.md § Mode switching](modules/editor.md#mode-switching)); the return from a program reads the active display's geometry and speed again (`kernal_screen_reset`: the KERNAL's editor owns which display shows) | — | *(ruling 7)* | ✓ |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
 | `PLATFORM_SAVE_UNDER_IO` | the editor's REPL screen save is RAM under the I/O, copied by the CPU with the I/O switched out: `copy_1000`, `REPL_SCREEN` in `IOBSS` ([§ Screen save](#screen-save)) | ✓ | — | ✓ (C4, 40 columns) |
 | `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |

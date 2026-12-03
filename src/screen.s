@@ -888,17 +888,14 @@ screen_mode_set:
   .ifdef PLATFORM_KERNAL_TEXT
         lda #$4F                ; ESC O
         jsr io_esc
+        jsr io_geometry         ; HOME HOME, then the display the program
+        jsr set_speed           ;   left active (c128: it may have switched
+                                ;   it): its geometry and $D030 bit 0
   .else
         lda #$1B                ; ESC
         KCALL CHROUT
         lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
         KCALL CHROUT
-  .endif
-  .ifdef PLATFORM_C128
-        jsr io_geometry         ; HOME HOME, then the display the program
-        jsr set_speed           ;   left active (it may have switched it):
-                                ;   its geometry and $D030 bit 0
-  .else
         jsr io_home             ; HOME HOME
   .endif
   .ifdef PLATFORM_KEY_CELLS
