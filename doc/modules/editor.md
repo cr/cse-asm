@@ -280,7 +280,8 @@ prompt field end at col 17 — and the same column on m65.  Drawn by
 
 - Col 0: dirty flag (`*` if modified, space if clean)
 - Cols 1–16: project name (`cur_project_name`, a trailing `,x` type
-  suffix stripped)
+  suffix stripped), each byte through `pet_to_scr` as the rows'
+  (below): `[ £ ] ↑ ←`, a shifted letter and a graphic as typed
 - Cols 19–23: `free:` label
 - Cols 24–27: lower free address — always `0800` (`workstart`)
 - Col 28: `-`

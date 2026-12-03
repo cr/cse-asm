@@ -763,14 +763,7 @@ _line_back:                     ; ed_scr back to its line's start
         cpy #18
         bcs @no_name
         lda cur_project_name,x
-        ; PETSCII→screencode for filename
-        cmp #$41
-        bcc @fn_noconv
-        cmp #$5B
-        bcs @fn_noconv
-        sec
-        sbc #$40
-@fn_noconv:
+        jsr pet_to_scr          ; as typed, as the rows (keeps X, Y)
         ora #$80                ; reversed
         SCR_STA ed_scr
         inx

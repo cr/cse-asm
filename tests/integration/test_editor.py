@@ -987,3 +987,16 @@ class TestRenderCharacters:
         want = [0x00, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x70, 0x61, 0x7F,
                 0x01, 0x1A, 0x41, 0x5A, 0x31, 0x2E]
         assert [emu.memory[0x0400 + i] for i in range(len(want))] == want
+
+    def test_the_status_bars_name_shows_as_typed(self, cse_prg):
+        """editor.md § Status bar: the file name through pet_to_scr too,
+        reversed — `[ £ ] ↑ ←`, a shifted letter and a graphic as the
+        REPL shows them; a `,s` suffix stripped."""
+        emu = make_emu(cse_prg)
+        name = [0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x41, 0xC1, 0xB0, 0x31, 0x2C, 0x53]
+        for i, c in enumerate(name + [0]):
+            emu.memory[emu.sym("cur_project_name") + i] = c
+        emu.jsr(emu.sym("ed_render_status"))
+        want = [0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x01, 0x41, 0x70, 0x31, 0x20, 0x20]
+        row = 0x0400 + 22 * 40
+        assert [emu.memory[row + 1 + i] for i in range(len(want))] == [c | 0x80 for c in want]
