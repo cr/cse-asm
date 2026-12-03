@@ -287,24 +287,28 @@ caller.  m65: neither exists, and `CCALL` is a `jsr`.
 
 ### CPU-port aware ZP exchange
 
-`zp_exchange` swaps ZP $00..$7F with `userland_zp_buf` at the
-kernel↔userland transitions, in one pass.  $00 (CPU port DDR) and $01
-(data) need special handling because bits configured as input by $00
-read external state, not the value the CPU wrote.
+`zp_exchange` swaps ZP $00..$7F (c128 $00..$8F) with `userland_zp_buf`
+at the kernel↔userland transitions, in one pass.  $00 (CPU port DDR)
+and $01 (data) need special handling because bits configured as input
+by $00 read external state, not the value the CPU wrote.
 
 ```
 lda $00 / pha        ; the live DDR, kept
 lda #$FF / sta $00   ; DDR := all-output (unmask $01)
-ldx #$7F
-@loop: lda $00,x / ldy buf,x / sty $00,x / sta buf,x / dex / bpl @loop
+ldx #ZP_SAVE_LEN     ; $80 (c128 $90): X - 1 is the cell
+@loop: lda $FF,x / ldy buf-1,x / sty $FF,x / sta buf-1,x / dex / bne @loop
 pla / sta buf        ; buf[$00] := the kept DDR
 ```
-The loop runs backwards.  At x=$01 the live $01 is read with every bit
-CPU-driven (DDR=$FF), so `buf[$01]` gets the fully latched byte, and
-the buffer's $01 is written while DDR is still $FF — full latch.  At
-x=$00, LAST, the buffer's DDR goes live, re-applying its mask after
-the data bits are set; that iteration stores the transient $FF into
-`buf[$00]`, which the closing store replaces with the kept DDR.
+X indexes one below the cell — a zero-page index wraps within page 0,
+so `$FF,x` with X = 1 is $00 — and `dex / bne` ends the loop on every
+build (the c128's $90 cells, past `bpl`'s reach, need no compare).
+The loop runs backwards.  At the cell $01 the live $01 is read with
+every bit CPU-driven (DDR=$FF), so `buf[$01]` gets the fully latched
+byte, and the buffer's $01 is written while DDR is still $FF — full
+latch.  At the cell $00, LAST, the buffer's DDR goes live, re-applying
+its mask after the data bits are set; that iteration stores the
+transient $FF into `buf[$00]`, which the closing store replaces with
+the kept DDR.
 
 **Bootstrap seed:** `debugger.s::dbg_init` pre-seeds the buffer with
 the platform's CPU-port seeds — `$00=$2F` / `$01=$36` on c64

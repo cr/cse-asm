@@ -381,17 +381,17 @@ far_write_ok:
 ;
 ;     lda $00 / pha        ; the live DDR, kept
 ;     lda #$FF / sta $00   ; DDR := all-output (unmask $01's input bits)
-;     ldx #$7F
-;   @loop: lda $00,x / ldy buf,x / sty $00,x / sta buf,x / dex / bpl @loop
+;     ldx #ZP_SAVE_LEN     ; X - 1 is the cell
+;   @loop: lda $FF,x / ldy buf-1,x / sty $FF,x / sta buf-1,x / dex / bne @loop
 ;     pla / sta buf        ; buf[$00] := the kept DDR
 ;
-;   Backwards ($7F → $00), so at x=$01 the live $01 is read with every
-;   bit CPU-driven (DDR=$FF: buf[$01] gets the fully latched byte) and
-;   the buffer's $01 is written while DDR is still $FF (every bit
-;   latches); at x=$00, last, the buffer's DDR goes live, re-applying
-;   its mask after the data bits are set.  That iteration stores the
-;   transient $FF into buf[$00], which the post-loop store overwrites
-;   with the kept DDR.
+;   Backwards ($7F → $00), so at the cell $01 the live $01 is read with
+;   every bit CPU-driven (DDR=$FF: buf[$01] gets the fully latched
+;   byte) and the buffer's $01 is written while DDR is still $FF (every
+;   bit latches); at the cell $00, last, the buffer's DDR goes live,
+;   re-applying its mask after the data bits are set.  That iteration
+;   stores the transient $FF into buf[$00], which the post-loop store
+;   overwrites with the kept DDR.
 ;
 ; Bootstrap: dbg_init seeds userland_zp_buf with [$00]=$2F and
 ; [$01]=$36 so the very first transition doesn't install zeros into
@@ -403,18 +403,22 @@ far_write_ok:
 
 ; ── zp_exchange ────────────────────────────────────────────────
 ; Live ZP ($00..$7F; c128 $00..$8F) ⇄ userland_zp_buf, CPU-port aware (above).
-; Clobbers A, X, Y; one byte of stack.
+; X counts ZP_SAVE_LEN down to 1 and indexes one below the cell (a
+; zero-page index wraps within page 0: <(ZP_SAVE_LO - 1),x with X = 1
+; is $00), so `dex / bne` ends the loop on every build — the c128's
+; $90 cells need no compare.  Clobbers A, X, Y; one byte of stack.
 .proc zp_exchange
         lda ZP_SAVE_LO           ; the live DDR, kept
         pha
         lda #$FF
         sta ZP_SAVE_LO           ; $00 := $FF (unmask $01)
-        ldx #ZP_SAVE_LEN - 1
-@l:     lda ZP_SAVE_LO,x         ; x=$01 reads the fully latched $01;
-        ldy userland_zp_buf,x    ;   x=$00 the transient $FF (replaced
-        sty ZP_SAVE_LO,x         ;   below); x=$01 latches, x=$00 last
-        sta userland_zp_buf,x    ;   re-applies the buffer's DDR
-        ZP_LOOP @l
+        ldx #ZP_SAVE_LEN
+@l:     lda <(ZP_SAVE_LO - 1),x  ; x=$02 reads the fully latched $01;
+        ldy userland_zp_buf - 1,x ;  x=$01 the transient $FF at $00
+        sty <(ZP_SAVE_LO - 1),x  ;   (replaced below); $01 latches, $00
+        sta userland_zp_buf - 1,x ;  last re-applies the buffer's DDR
+        dex
+        bne @l
         pla
         sta userland_zp_buf      ; buf[$00] := the kept DDR
         rts
