@@ -888,23 +888,19 @@ prompt_col:
         beq @no_pr              ; '@'
         cmp #$2E                ; '.'
         beq @pr
-        cmp #$3A
-        beq @colon
         cmp #$07                ; 'a'-'f' ($01-$06)
         bcc @pr
         cmp #$30                ; '0'-'9'
         bcc @no_pr
         cmp #$3A
         bcc @pr
-@no_pr: ldy #0
-@colon: cpy #4
-        bcs :+
-        ldy #0                  ; ':' before column 4: no prompt
-:       tya
-        tax                     ; X = the colon's column (or 0)
-        beq :+
-        inx
-:
+        bne @no_pr              ; above ':': none
+        cpy #4
+        bcs :+                  ; ':' in columns 4-8: a prompt
+@no_pr: ldy #$FF                ; none: X = 0
+:       iny
+        tya
+        tax                     ; X = the colon's column + 1 (or 0)
 .endif
         rts
 
