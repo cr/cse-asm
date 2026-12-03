@@ -270,6 +270,10 @@ last_cmd:       .res 1          ; last command byte
 cur_save:       .res 2          ; `j` / `g`: cur_addr before the start
 .ifdef PLATFORM_FLAT
 cur_save_spc:   .res 1 + BANK_W ;   and its space (cur_flat, cur_bank)
+CUR_LEN = 3 + BANK_W            ; cur_addr and its space, in a row
+        .assert cur_flat = cur_addr + 2 && cur_save_spc = cur_save + 2, error, "cur_stash: the address and its space in a row"
+.else
+CUR_LEN = 2
 .endif
 block_size:     .res 2          ; block size for I/O (init by main.s)
 disk_name_buf:     .res FILENAME_MAX + 2   ; composed disk name (stem + optional ".")
@@ -3937,34 +3941,23 @@ run:
         rts
 .endproc
 
-; ── cur_stash / cur_unstash — the current address (and on m65 its
-; space) saved by `j` / `g` before they set it, restored when cmd_jmp
-; cancels or refuses the start.  Clobbers A (and X on m65).
+; ── cur_stash / cur_unstash — the current address (and on m65, c128 its
+; space: the cells follow it, as cur_save_spc follows cur_save) saved
+; by `j` / `g` before they set it, restored when cmd_jmp cancels or
+; refuses the start.  Clobbers A, X.
 cur_stash:
-        lda cur_addr
-        sta cur_save
-        lda cur_addr+1
-        sta cur_save+1
-.ifdef PLATFORM_FLAT
-        ldx #BANK_W
-@s:     lda cur_flat,x
-        sta cur_save_spc,x
+        ldx #CUR_LEN - 1
+@s:     lda cur_addr,x
+        sta cur_save,x
         dex
         bpl @s
-.endif
         rts
 cur_unstash:
-        lda cur_save
-        sta cur_addr
-        lda cur_save+1
-        sta cur_addr+1
-.ifdef PLATFORM_FLAT
-        ldx #BANK_W
-@u:     lda cur_save_spc,x
-        sta cur_flat,x
+        ldx #CUR_LEN - 1
+@u:     lda cur_save,x
+        sta cur_addr,x
         dex
         bpl @u
-.endif
         rts
 
 ; ── pre_userland_run — shared pre-flight for j/g/t/o ────────────────
