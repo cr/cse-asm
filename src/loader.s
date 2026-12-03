@@ -335,10 +335,11 @@ install_jobs:
         .import __KBSS_RUN__, __KBSS_SIZE__, __BSS_RUN__, __BSS_SIZE__
         .import c_exit_irq      ; main.s: the exit stub's $0A04
 
-; The job: six bytes, the copier's state, loaded to $02-$07.
-ptr1    = $02                   ; the source
-ptr2    = $04                   ; the destination
-cp_y    = $06                   ; Y's start
+; The job: six bytes, the copier's state, loaded to $02-$07 (Y's start
+; first: the job loop loads it last and keeps it in A).
+cp_y    = $02                   ; Y's start
+ptr1    = $03                   ; the source
+ptr2    = $05                   ; the destination
 cp_n    = $07                   ; the pages
 XFER    = $0100                 ; the copier's home while the loader runs
 
@@ -346,8 +347,9 @@ XFER    = $0100                 ; the copier's home while the loader runs
 ; and Y started at b, so whole turns of Y end on the last byte.
 .macro JOB src, dst, n
         .assert (n) > 0, error, "the copier takes 1 byte or more"
+        .byte <(-(n))
         .word src - ((-(n)) & $FF), dst - ((-(n)) & $FF)
-        .byte <(-(n)), >((n) + $FF)
+        .byte >((n) + $FF)
 .endmacro
 ; FILL v, dst, n: a job whose source pointer's low byte is v — the
 ; byte the copier's first read, `lda ptr1`, takes.
@@ -368,21 +370,7 @@ loader_entry:
         dex
         bpl @xf
         ldx #JOBS_LEN - 1       ; the jobs, from the table's end
-@job:   ldy #5
-@b:     lda jobs,x
-        sta a:ptr1,y
-        dex
-        dey
-        bpl @b
-        ldy cp_y
-        jsr cp                  ; (X kept)
-        txa
-        bpl @job
-        lda BASIC_IRQ           ; BASIC's interrupt part off while CSE
-        sta c_exit_irq + 1      ;   runs; the exit stub puts it back
-        and #$FE
-        sta BASIC_IRQ
-        jmp enter
+        jmp job
 
 ; The jobs, run bottom to top: the fills while the copier's read is
 ; `lda ptr1`, the last of them its opcode ($B1: lda (ptr1),y), then the
@@ -400,11 +388,19 @@ jobs:   JOB __COMMON_LOAD__, __COMMON_RUN__, __COMMON_SIZE__
 JOBS_LEN = * - jobs
         .assert JOBS_LEN <= $80, error, "the job loop counts X down with bpl"
 
-; The copier and the entry, run at XFER.  cp: cp_n pages, Y from cp_y;
-; reads under $0E, writes under $7F (RAM 1; common RAM below $0400).
-; Clobbers A, Y; X kept.
+; The job loop, the copier and the entry, run at XFER.  job: the next
+; job (X its last byte) into cp_y..cp_n, then cp: cp_n pages, Y from
+; cp_y; reads under $0E, writes under $7F (RAM 1; common RAM below
+; $0400), X kept.
 xfer_img:
         .org XFER
+job:    ldy #5
+@b:     lda jobs,x
+        sta a:cp_y,y
+        dex
+        dey
+        bpl @b
+        tay                     ; A = cp_y, the last loaded
 cp:
 cp_rd:  lda ptr1                ; the fills' read; then lda (ptr1),y
         pha
@@ -420,8 +416,13 @@ cp_rd:  lda ptr1                ; the fills' read; then lda (ptr1),y
         inc ptr2+1
         dec cp_n
         bne cp
-        rts
-enter:  lda #CFG_CSE            ; CSE's configuration, then its cold start
+        txa
+        bpl job
+        lda BASIC_IRQ           ; BASIC's interrupt part off while CSE
+        sta c_exit_irq + 1      ;   runs; the exit stub puts it back
+        and #$FE
+        sta BASIC_IRQ
+        lda #CFG_CSE            ; CSE's configuration, then its cold start
         sta MMU_CR
         jmp _main
 XFER_LEN = * - XFER

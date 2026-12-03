@@ -50,33 +50,35 @@ has just entered here, `$1C0D`, in bank 15 (`$FF00` = `$00`,
 [memory_design.md § Memory Map — c128](../memory_design.md#memory-map--c128-c128-mode):
 each segment the link places in bank 1 — CODE + RODATA, KDATA +
 KCODE, XCODE — copied there from its load position in bank 0 by the
-**copier**, a 28-byte routine the loader first puts in page 1 (`$0100`,
-the stack's page, which every configuration shows): it reads under
+**copier**, a 27-byte routine the loader first puts in page 1 (`$0100`,
+the stack's page, which every configuration shows) between the job
+loop and the entry: it reads under
 the loader's configuration (`$0E`, the run premise's: BASIC's ROM out,
 RAM 0 to `$BFFF` — the image, which the link bounds below `$C000`
 (`LOADIMG` in `c128_cse.cfg.in`) — and the KERNAL's ROM above), writes
 under `$7F` (RAM 1; common RAM below `$0400`) and puts the read
 configuration back, a byte at a time, from a biased pointer pair
 (exact byte counts, link-time constants).  One job table drives it,
-six bytes a job — the source, the destination, Y's start and the
+six bytes a job — Y's start, the source, the destination and the
 page count, loaded to `$02–$07` — run from the table's end by one
-loop: KBSS and BSS cleared first, while the copier's read is
-`lda $02` (a fill job's source pointer has the fill byte, 0, as its
-low byte); a one-byte fill of `$B1` over that read's opcode
-(`lda ($02),y`); then the copies — the ROM's page above the MMU
+loop, which falls into the copier and the copier back into it, Y's
+start loaded last and kept in A: KBSS and BSS cleared first, while the
+copier's read is `lda $03` (a fill job's source pointer has the fill
+byte, 0, as its low byte); a one-byte fill of `$B1` over that read's
+opcode (`lda ($03),y`); then the copies — the ROM's page above the MMU
 (`$FF05–$FFFF`: the interrupt page, the jump table, the vectors) to
 the same addresses of RAM 1, CODE + RODATA, KDATA + KCODE, XCODE and
 CSE's common-RAM routines (`COMMON`) into BASIC's input buffer
 ([memory_design.md § Common RAM (c128)](../memory_design.md#common-ram-c128));
 then `$0A04` read, kept in the exit stub's operand (`c_exit_irq`,
 main.s) and its bit 0 cleared — BASIC's interrupt part off while CSE
-runs; SP at `STACK_TOP`, interrupts off; control in `_main` under
-`$7E`, entered from page 1 (`lda #$7E` · `sta $FF00` · `jmp _main`,
-beside the copier).
+runs (in page 1 too: the loop ends there); SP at `STACK_TOP`,
+interrupts off; control in `_main` under `$7E`, entered from page 1
+(`lda #$7E` · `sta $FF00` · `jmp _main`, after the copier).
 **Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; zero page
-`$02–$07` (the job: the copier's pointers, Y's start and the page
-count; `$06` / `$07` are where `SYS` leaves A and X); `$0100–$0123`
-(the copier and the entry); BASIC's input buffer; `$0A04` bit 0.
+`$02–$07` (the job: Y's start, the copier's pointers and the page
+count; `$06` / `$07` are where `SYS` leaves A and X); `$0100–$013D`
+(the job loop, the copier and the entry); BASIC's input buffer; `$0A04` bit 0.
 
 **State:** none — the loader runs once and is overwritten.
 **Depends on:** main (`_main`) — the loader's final `jmp` target after
