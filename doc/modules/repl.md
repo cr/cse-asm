@@ -388,11 +388,12 @@ pattern](#gating-pattern)); a rarely used body goes behind `@h_cold`
   (`get_filename`, `parse_ls_args`, `cmd_load`/`cmd_write`).
 - `addr_arg` — `try_expr` in its address mode into `rp_addr` (m65:
   also `rp_flat` / `rp_bank`, `addr_flat`'s rule); the same C/Z
-  results, no end-of-line check.  `m`, `d` and the transfers'
+  results, no end-of-line check.  `m` and the transfers'
   `hft_addr` call it; resident, because cold code calls it.
-- `try_addr_or_err` (m65) — `try_expr_or_err` for an address argument
-  (`@`, `b`, `j`, `g`, a cold `t`/`o`'s start); the c64 handlers call
-  `try_expr_or_err`.
+- `try_addr_or_err` — `addr_arg` with `try_expr_or_err`'s end-of-line
+  check (its tail, `try_eoi`), for an address argument (`@`, `b`, `j`,
+  `d`; m65 also `g`, a cold `t`/`o`'s start); on m65 `try_expr_or_err`
+  itself in the address mode.
 - `_syntax_err` — the shared `;?syntax` tail (`jmp` or `jsr`).
 
 ### Repeat
@@ -1291,8 +1292,8 @@ $2000`, `m 4.2000`, `m main`; `m 2000` is decimal 2000, as `j 2000` —
 the operator's rule, 2026-11-29: a number reads the same in every
 argument); a label of two hex letters is written in parentheses (`m
 (ab)`).  One reader serves every address argument — `addr_arg` for
-`m`, `d` and the transfers, `try_addr_or_err` (the same with the
-end-of-line check) for `@`, `b`, `j`, `g` and a cold `t`/`o`'s start
+`m` and the transfers, `try_addr_or_err` (the same with the
+end-of-line check) for `@`, `b`, `j`, `d`, `g` and a cold `t`/`o`'s start
 (a step's count is `try_expr_or_err`): `try_expr` in its
 address mode evaluates with `expr_eval32`, and `addr_flat` applies the
 rule into `rp_addr`, `rp_flat` and `rp_bank`.  A row's prefix (`4.2000:`) is read by its
@@ -1499,9 +1500,9 @@ is the C64's:
   shape) — `;?expr`.  Every other argument is a 16-bit expression and a
   CPU address (`m $2000`, `m 2000` is decimal 2000, `m buf+$10`); a
   command without an argument keeps the current address's space.
-  `addr_arg` reads the literal before the evaluator (`m`, `d`, the
-  transfers); `try_addr_or_err` — on c128 `addr_arg` with the
-  end-of-line check — serves `@`, `j` and `b` as on m65.
+  `addr_arg` reads the literal before the evaluator (`m`, the
+  transfers); `try_addr_or_err` — `addr_arg` with the end-of-line
+  check, as on the c64 — serves `@`, `j`, `b` and `d` as on m65.
 - A bank address is never a start nor a breakpoint — a program runs in
   its configuration: `j 1.2000`, `b 1.2000`, a bare `j` or a cold `t` /
   `o` at a bank-address current address are `;?range` (the current

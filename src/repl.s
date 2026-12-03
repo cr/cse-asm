@@ -1852,18 +1852,23 @@ expr_err_line:
 ; try_expr_or_err must be exactly one jsr deep from the desired
 ; escape point (top-of-handler-chain).
 ; ═══════════════════════════════════════════════════════════
-.ifdef PLATFORM_WIDE
-; try_addr_or_err — try_expr_or_err for an address argument (repl.md §
-; Banks): the expression in 32 bits; on success rp_addr is its low
-; word and rp_flat / rp_bank its space (addr_flat).  A jmp, so the
-; pop-trick's depth holds.
+; try_addr_or_err — addr_arg with the end-of-line check: an address
+; argument (repl.md § Banks) into rp_addr (m65, c128: and its space),
+; try_expr_or_err's contract; `@`, `j`, `b`, `d`.  m65: try_expr_or_err
+; in its address mode — the expression in 32 bits, addr_flat's rule.
+; A jmp into the tail, so the pop-trick's depth holds.
 try_addr_or_err:
+.ifdef PLATFORM_WIDE
         lda #$80
         sta ta_flat
         ; fall through
+.else
+        jsr addr_arg
+        jmp try_eoi
 .endif
 .proc try_expr_or_err
         jsr try_expr
+::try_eoi:
         bcc @r                  ; empty/error — return as-is
         ldy #0
         jmp _require_eoi_or_err ; tail-call (preserves stack contract)
@@ -1970,18 +1975,6 @@ addr_arg:
 @r:     rts
 .endif
 
-.ifdef PLATFORM_FLAT
-.ifndef PLATFORM_WIDE
-; try_addr_or_err — addr_arg with the end-of-line check (the m65's is
-; try_expr_or_err's address mode, above); `@`, `j`, `b`.
-try_addr_or_err:
-        jsr addr_arg
-        bcc :+
-        ldy #0
-        jmp _require_eoi_or_err
-:       rts
-.endif
-.endif
 
 ; ───────────────────────────────────────────────────────────
 ; bp_range_check / bp_range_check_step — address-write gates.
@@ -3262,11 +3255,10 @@ brk_at_cur:
         ; form `1000:d` set it via exec_line before this proc runs;
         ; then nothing else on the line (pop-trick).
         jsr load_curaddr
-        jsr addr_arg
-        bcs :+                  ; the argument's address in rp_addr
+        jsr try_addr_or_err     ; the argument's address in rp_addr
+        bcs :+                  ;   (and nothing after it, pop-trick)
         bne @r                  ; an expression error, printed
-:       ldy #0
-        jsr _require_eoi_or_err
+:
 
         ; block_size bytes from addr: count them down (an instruction
         ; may end past the count); stop after one that wraps past $FFFF
@@ -5634,18 +5626,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @h_at:  ; @ — set address.  Parse+EOI-check → apply.
         ; Apply only after the EOI check so garbage input leaves
         ; cur_addr untouched.
-.ifdef PLATFORM_FLAT
-        jsr try_addr_or_err     ; an expression, flat or CPU (repl.md § Banks)
-        bcc @nl                 ; empty/error → skip apply
+        jsr try_addr_or_err     ; an address, m65 / c128 flat or CPU
+        bcc @nl                 ;   (repl.md § Banks); empty/error → skip apply
         jsr store_curaddr
-.else
-        jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
-        bcc @nl                 ; empty/error → skip apply
-        lda expr_val
-        sta cur_addr
-        lda expr_val+1
-        sta cur_addr+1
-.endif
 @nl:    jmp nl_clear
 
 .ifndef PLATFORM_KERNAL_BANKED
@@ -5732,18 +5715,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; by try_expr) runs nothing.  cur_stash: a start cmd_jmp
         ; cancels or refuses leaves the current address as it was.
         jsr cur_stash
-.ifdef PLATFORM_FLAT
         jsr try_addr_or_err     ; flat: a far start (m65, repl.md § Far
         bcc @j_none             ;   starts); c128: refused by cmd_jmp
         jsr store_curaddr
-.else
-        jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
-        bcc @j_none
-        lda expr_val
-        sta cur_addr
-        lda expr_val+1
-        sta cur_addr+1
-.endif
 @j_run:
         jmp cmd_jmp
 @j_none:
