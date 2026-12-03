@@ -5580,6 +5580,23 @@ compression and the user's documents (C7); Tier M by hand (a
 zero-length function key's code, C2; the 40/80 key at power-on and ESC
 on a real keyboard — the monitor cannot press keys).
 
+### C6 — the colours (2026-12-03)
+
+**The operator, 2026-12-03:** the c128 starts in the C64's default
+theme, CLOUDY (`fc1`: "maps cleanly to vdc"; CONCRETE is the m65's, for
+its highlighting), in both displays alike, with a VIC-to-VDC mapping of
+CSE's own, and `C` handles the colours the VDC lacks.  Done the same
+day: `vdc_colour` is each VIC colour's nearest RGBI colour (VICE's
+colodore and RGBI palettes; green on dark green so the two greens stay
+apart) — not the ROM's table, which maps dark grey to dark cyan —, and
+`vdc_second` the text's colour when its first would be the
+background's (grey on dark grey); in 80 columns `restore_colors` puts
+the text into `$F1` and fills every attribute (`vdc_text`), so `C`
+recolours the VDC as it does the VIC's colour RAM; nothing is refused.
+The table is screen.md § Theme System's.  c64 and m65 byte-identical
+(`cmp` against a clean build of HEAD); c128 21 627 → 21 741 B, 85
+blocks (19 B left); tests/c128 221 in 47.8 s (+7 tests).
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

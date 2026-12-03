@@ -20,7 +20,7 @@
         .export cursor_row
 .ifdef PLATFORM_C128
         .export screen_mode_set, set_speed
-        .import io_geometry, vdc_put
+        .import io_geometry, vdc_put, vdc_get
 .endif
 .ifdef PLATFORM_DMA
         .export screen_mode_set, screen_save, screen_restore
@@ -144,13 +144,18 @@ pet_colour:
         .byte $81, $95, $96, $97, $98, $99, $9A, $9B
 .endif
 .ifdef PLATFORM_C128
-; restore_colors: a VIC colour -> the VDC's register 26, its background
-; in the low nibble (the ROM's own table at $CE5C, read 2026-12-02 —
-; test_c128_vdc_display.py holds this copy to it), the foreground nibble
-; the KERNAL's $F (c128_editor.json: 26 = $F0)
+; restore_colors: CSE's VIC-to-VDC mapping (screen.md § Theme System, On
+; c128; the operator, 2026-12-03): a VIC colour's nearest RGBI colour in
+; the low nibble — register 26's background, the attributes' text —, the
+; high nibble register 26's foreground, the KERNAL's $F (c128_editor.json:
+; 26 = $F0).  vdc_second: the text's colour when its first would be the
+; background's.  test_c128_vdc_display.py holds both to the table.
 vdc_colour:
-        .byte $F0, $FF, $F8, $F7, $FB, $F4, $F2, $FD
-        .byte $FA, $FC, $F9, $F6, $F1, $F5, $F3, $FE
+        .byte $F0, $FF, $F8, $F7, $FA, $F4, $F2, $FD
+        .byte $FC, $FC, $F9, $F1, $F1, $F5, $F3, $FE
+vdc_second:
+        .byte $F1, $FE, $FC, $FE, $F3, $F5, $F3, $FE
+        .byte $F8, $F1, $FE, $FE, $FE, $FE, $FE, $FF
 ; vic_reset: the VDC's layout as the KERNAL's 80 columns have it
 ; (c128_editor.json: the layout registers), last to first
 vdc_lay_r:  .byte 12, 13, 20, 21, 10
@@ -331,6 +336,9 @@ THEME_LEN = * - theme_defaults
         tax                     ; the KERNAL's text colour: a colour
         lda pet_colour,x        ;   code through BSOUT
         KCALL CHROUT
+  .ifdef PLATFORM_C128
+        jsr vdc_text            ; 80 columns: CSE's own, every attribute
+  .endif
         lda theme_fg
 .else
         ; Also update the KERNAL's text-colour variable at
@@ -715,6 +723,60 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
 .endproc
 
 .ifdef PLATFORM_C128
+; ── vdc_text — 80 columns: the text's VDC colour (the theme's through
+; vdc_colour; vdc_second when that is the background's VDC colour while
+; the theme's two VIC colours differ) into the editor's attribute's low
+; nibble, its high one kept (bit 7: the set), and every attribute,
+; $0800-$0FFF, filled with it by the VDC's block fill — as the VIC's
+; colour RAM is filled (screen.md § Theme System).  40 columns: nothing.
+; Clobbers A, X; Y kept.
+vdc_text:
+        bit MODE_80
+        bpl @rts
+        ldx theme_bg
+        lda vdc_colour,x        ; the background's VDC colour
+        ldx theme_fg
+        cmp vdc_colour,x
+        bne @own                ; the text's differs
+        cpx theme_bg
+        beq @own                ; the theme's own two equal: kept
+        lda vdc_second,x
+        bne @set                ; always ($Fx)
+@own:   lda vdc_colour,x
+@set:   eor ATTR_80
+        and #$0F
+        eor ATTR_80             ; the text's low nibble, the high kept
+        sta ATTR_80
+        pha
+        tya
+        pha
+        ldx #24
+        jsr vdc_get
+        and #$7F                ; a fill, not a copy
+        jsr vdc_put
+        lda #$08                ; the attributes from $0800
+        ldx #18
+        jsr vdc_put
+        lda #0
+        inx
+        jsr vdc_put
+        tsx
+        lda $0102,x             ; the attribute
+        ldx #31                 ; $0800 itself, and the fill's byte
+        jsr vdc_put
+        lda #$FF                ; $0801-$08FF
+        ldx #30
+        jsr vdc_put
+        ldy #7                  ; $0900-$0FFF
+@fill:  lda #0
+        jsr vdc_put
+        dey
+        bne @fill
+        pla
+        tay
+        pla
+@rts:   rts
+
 ; ── set_speed — $D030 bit 0 for the active display: 2 MHz with the
 ; VDC, 1 MHz with the VIC, whose screen 2 MHz garbles (C6).  Clobbers A.
 set_speed:

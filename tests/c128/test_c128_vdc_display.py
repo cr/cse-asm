@@ -20,7 +20,12 @@ finds the VDC active; ConfigTear on.  K1:
   screen cleared, the prompt on row 24); ESC 5 is a typed 5;
 - a break after a program moved the VDC's screen gets the KERNAL's
   layout back, the VDC's cursor off and the theme's background;
-- `Q` leaves 1 MHz for BASIC.
+- `Q` leaves 1 MHz for BASIC;
+- the colours: CLOUDY (fc1) in both displays, the VDC's through CSE's
+  VIC-to-VDC mapping (screen.md § Theme System, *On c128*) — its
+  background, the attribute $F1 and every attribute the text's colour;
+  `C` recolours the attributes at once, and text that would land on the
+  background's VDC colour takes its second choice.
 """
 
 import pytest
@@ -163,7 +168,7 @@ def test_a_break_gets_the_vdcs_layout_back(at_prompt_80):
     assert (regs[12], regs[13], regs[20], regs[21]) == (0x00, 0x00, 0x08, 0x00)
     assert regs[10] & 0x60 == 0x20                                 # the cursor off
     bg = emu.memory.phys[0x10000 + emu.sym("theme_bg")] & 0x0F
-    assert regs[26] & 0x0F == emu._kernal_byte(0xCE5C + bg)       # the ROM's table
+    assert regs[26] & 0x0F == VDC[bg]                              # CSE's mapping
     assert rows(emu)[24].endswith(":")
     assert any("brk" in t for t in rows(emu))
 
@@ -179,3 +184,58 @@ def test_q_leaves_1_mhz(at_prompt_80):
             break
     assert "ready." in rows(emu)
     assert mhz2(emu) == 0
+
+
+# ── the colours (the operator, 2026-12-03) ─────────────────────────
+
+#      0  1   2  3  4   5  6  7   8   9  A  B  C  D  E  F   (screen.md § Theme System)
+VDC = [0, 15, 8, 7, 10, 4, 2, 13, 12, 12, 9, 1, 1, 5, 3, 14]
+SECOND = [1, 14, 12, 14, 3, 5, 3, 14, 8, 1, 14, 14, 14, 14, 14, 15]
+ATTR, CLOUDY = 0xF1, (0xF, 0xC, 0x1)
+
+
+def theme(emu):
+    a = 0x10000 + emu.sym("theme_border")
+    return tuple(emu.memory.phys[a:a + 3])
+
+
+def text_colours(emu):
+    """The low nibbles of $F1 and of the VDC's 2 000 attributes."""
+    return emu.memory.phys[ATTR] & 0x0F, {b & 0x0F for b in emu.vdc.ram[0x0800:0x0800 + 2000]}
+
+
+def test_the_tables_are_the_documented_mapping(at_prompt):
+    emu = at_prompt
+    for name, want in (("vdc_colour", VDC), ("vdc_second", SECOND)):
+        a = 0x10000 + emu.sym(name)
+        assert [b & 0x0F for b in emu.memory.phys[a:a + 16]] == want, name
+
+
+def test_cloudy_in_40_columns(at_prompt):
+    emu = at_prompt
+    assert theme(emu) == CLOUDY
+    io = emu.memory.io_read
+    assert (io(0x020) & 0x0F, io(0x021) & 0x0F) == (0xF, 0xC)
+    assert {emu.memory.io_read(0x800 + k) & 0x0F for k in range(1000)} == {0x1}
+    assert emu.vdc.regs[26] & 0x0F == VDC[0xC]
+
+
+def test_cloudy_in_80_columns(at_prompt_80):
+    emu = at_prompt_80
+    assert theme(emu) == CLOUDY
+    assert emu.vdc.regs[26] & 0x0F == VDC[0xC] == 1                # dark grey
+    assert text_colours(emu) == (15, {15})                         # white
+    assert emu.memory.phys[ATTR] & 0x80                            # the lower-case set kept
+
+
+@pytest.mark.parametrize("cmd,bg,fg", [("\xc3 6", 0xC, 0x6),      # `C`: SHIFT+C; blue text
+                                        ("\xc3 0E6", 0xE, 0x6),
+                                        ("\xc3 CB", 0xC, 0xB),    # both dark grey: the second
+                                        ("\xc3 00", 0x0, 0x0)],   # the theme's own: kept
+                         ids=["text", "all", "collision", "same"])
+def test_c_recolours_the_vdc(at_prompt_80, cmd, bg, fg):
+    emu = at_prompt_80
+    type_line(emu, cmd)
+    want = SECOND[fg] if VDC[fg] == VDC[bg] and fg != bg else VDC[fg]
+    assert emu.vdc.regs[26] & 0x0F == VDC[bg]
+    assert text_colours(emu) == (want, {want})

@@ -450,6 +450,8 @@ LINE_MAX        = 79                ; a source line: 80 columns' last column (th
 VDC_REG         = $D600             ; write: the register; read: the status (bit 7 ready)
 VDC_DATA        = $D601             ; the selected register
 VDC_SAVE_HI     = $10               ; the editor's screen save, the VDC's $1000-$17FF
+ATTR_80         = $F1               ; the editor's current attribute: the colour in
+                                    ;   the low nibble, bit 7 the set (c128_editor.json)
 
 .endif ; PLATFORM_C128
 

@@ -170,14 +170,13 @@ else
 endif
 
 # ── Theme selection ──────────────────────────────────────────────────────
-# make THEME=fc1  →  border=F bg=C fg=1 (CLOUDY, the C64 builds' default;
-# m65's is CONCRETE, fbf, where the highlighting reads best).  Predefined
-# names: `make themes` (screen.md § Theme System owns the table), or a
-# 3-digit hex code: make THEME=cb5
+# make THEME=fc1  →  border=F bg=C fg=1 (CLOUDY, the C64 and c128 builds'
+# default — on the c128's VDC dark grey and white; m65's is CONCRETE, fbf,
+# where the highlighting reads best).  Predefined names: `make themes`
+# (screen.md § Theme System owns the table), or a 3-digit hex code:
+# make THEME=cb5
 ifeq ($(PLATFORM),m65)
   THEME ?= CONCRETE
-else ifeq ($(PLATFORM),c128)
-  THEME ?= C128
 else
   THEME ?= CLOUDY
 endif

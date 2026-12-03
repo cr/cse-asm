@@ -1519,6 +1519,12 @@ test_m65_theme.py (m65).
     C 0e6        border = black, background = light blue, text = blue
     C            show the current colours
 
+**c128.**  The c64's command; the colours are VIC colours in both
+displays.  In 80 columns the VDC shows them through CSE's VIC-to-VDC
+mapping and the text's attributes are refilled at once, as the colour
+RAM is in 40 ([screen.md § Theme System](screen.md#theme-system), *On
+c128*); the border is the VIC's alone.
+
 **m65** (Phase H14).  Takes up to twelve hex bytes of one or two
 digits, separated by blanks, by position: border, background,
 foreground, label, mnemonic, number, string, comment, symbol, error,

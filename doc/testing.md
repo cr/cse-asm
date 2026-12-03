@@ -1297,7 +1297,12 @@ last row, ESC X / 4 / 8 switch the display both ways (the geometry,
 `$D030`, the screen cleared; ESC 8 in 80 columns redraws, ESC 5 is a
 typed `5`), a break after a program moved the VDC's screen address and
 turned its cursor on gets the KERNAL's layout back, the cursor off and
-the theme's background (the ROM's table), `Q` leaves 1 MHz (17 tests);
+the theme's background, `Q` leaves 1 MHz; the colours — CSE's
+VIC-to-VDC tables as screen.md's, CLOUDY in 40 columns (the VIC's
+registers, the colour RAM) and in 80 (register 26, `$F1` and every
+attribute), `C` recolouring the VDC at once, a text that would land on
+the background's VDC colour on its second choice, the theme's own equal
+pair kept (24 tests);
 the editor's tests run a second time in 80 columns (`C128Ed` reads the
 display `screen_row` shows, its cap `LAST_COL`'s): the layout, the VDC
 screen saved to `$1000` and restored cell for cell with register 24
