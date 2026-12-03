@@ -1123,7 +1123,7 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
 | Workspace | `0.1c00`–`0.feff` | Your programs and data |
 | Bank 1 | `1.0400` up to your source text | Yours too |
 | Source text | below CSE, bank 1 | The editor's source and its clipboard |
-| CSE | the top of bank 1, from about `1.8500` | CSE's code and data (`i` shows where it starts) |
+| CSE | the top of bank 1, from about `1.8600` | CSE's code and data (`i` shows where it starts) |
 
 CSE lives at the top of bank 1 and runs with bank 1 mapped, so bank 0
 from `$1c00` up is all yours; in 80 columns the editor saves the REPL's

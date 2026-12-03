@@ -15,7 +15,7 @@ import re
 
 BLOCK = 256
 BUDGET = 83                     # blocks (C7b: the backport round)
-FLOOR = 0x8500                  # the floor this budget leaves (C7b)
+FLOOR = 0x8600                  # the floor this budget leaves (Code review 4)
 LINE = 0x8000
 
 
