@@ -610,16 +610,12 @@ _line_back:                     ; ed_scr back to its line's start
         lda #0
         sta ed_tmp+1
         jsr div10               ; A = ones, ed_tmp = tens
-        clc
-        adc #$30
-        ora #$80
+        ora #$30 | $80          ; the digit, reversed (0-9: ora is adc)
         ldy #39
         SCR_STA ed_scr          ; ones digit
 
-        lda ed_tmp              ; tens
-        clc
-        adc #$30
-        ora #$80
+        lda ed_tmp              ; tens (0-8: ed_cur_col <= 79)
+        ora #$30 | $80
         dey                     ; Y=38
         SCR_STA ed_scr
 
