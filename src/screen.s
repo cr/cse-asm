@@ -792,11 +792,10 @@ screen_mode_set:
         ; c128: A = 'X' the other display, '4' the VIC's, '8' the VDC's
         cmp #$58                ; 'X'
         beq @swap
-        ldx #0
-        cmp #'8'
-        bne :+
-        ldx #$80                ; the display wanted, as $D7 bit 7
-:       txa
+        asl                     ; '4' $34 -> $40, '8' $38 -> $80: the
+        asl                     ;   display wanted, as $D7 bit 7
+        asl
+        asl
         eor MODE_80
         bpl @same               ; shown already: a redraw
 @swap:  KCALL SWAPPER
