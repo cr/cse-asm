@@ -57,7 +57,7 @@ PLATFORM_ESC_MODES      = 1     ; the ESC modes
 PLATFORM_80X50          = 1     ; the 80 x 50 screen
 .endif
 .ifdef PLATFORM_C128
-PLATFORM_ZP_SWAP        = 1     ; until C3: the user's zero page swapped
+PLATFORM_ZP_SWAP        = 1     ; the user's zero page swapped, $00-$8F (C3: it stays)
 PLATFORM_KEY_CELLS      = 1     ; the KERNAL's key count and STOP cell
 PLATFORM_ST_CELL        = 1     ; the KERNAL's ST a cell CSE clears and reads ($90, C5)
 PLATFORM_GEOMETRY       = 1     ; the screen's geometry is run-time state
@@ -369,7 +369,8 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 ; The C128 in C128 mode, the RAM installation (doc/memory_design.md
 ; § Memory Map — c128): CSE's image in RAM 1 under $7E, the KERNAL's
 ; interrupt page mirrored at RAM 1's top, every $FF00 switch in common
-; RAM (BASIC's input buffer, c128_common.s).
+; RAM (BASIC's input buffer: the COMMON segment of the routines' owners,
+; memory_design.md § Common RAM (c128)).
 
 ; ── KERNAL jump-table entries only the c128 build calls ──────────────
 SETBNK          = $FF68             ; A: the data's bank, X: the filename's
@@ -517,7 +518,7 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; ZP_LOOP label — the end of a loop that counts X down over the save
 ; range ($00 .. ZP_SAVE_LEN - 1, or part of it): dex, then on while X
 ; has not wrapped — bpl below $80 (c64), cpx #$FF / bne for c128's
-; $84 (X starts negative).
+; $8F (X starts negative).
 .macro ZP_LOOP label
         dex
   .if ::ZP_SAVE_LEN > $80
@@ -661,7 +662,7 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
     .endif
   .endif
   .ifdef PLATFORM_C128                  ; the entry's low byte to the trampoline
-        pha                             ;   (c128_common.s): A on the stack
+        pha                             ;   (kc_thunks.s's kcall, common RAM): A on the stack
         lda #<entry
     .ifblank last
         bne kc_go                       ; always: no entry's low byte is $00
@@ -773,7 +774,7 @@ CIA1_PRB        = $DC01
   .endif
 .endmacro
 
-; c128: the pointer's entry to the common-RAM cell routine (c128_common.s:
+; c128: the pointer's entry to the common-RAM cell routine (cse_io.s:
 ; it writes the pointer into the routine's operand; A, X, Y kept).
 .macro _SCR_IMPORT op, name
   .ifndef .ident(.concat("scr_", .string(op), "_", .string(name)))

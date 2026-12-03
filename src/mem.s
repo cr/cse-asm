@@ -402,7 +402,7 @@ far_write_ok:
         SEG_BORDER
 
 ; ── zp_exchange ────────────────────────────────────────────────
-; Live ZP ($00..$7F; c128 $00..$83) ⇄ userland_zp_buf, CPU-port aware (above).
+; Live ZP ($00..$7F; c128 $00..$8F) ⇄ userland_zp_buf, CPU-port aware (above).
 ; Clobbers A, X, Y; one byte of stack.
 .proc zp_exchange
         lda ZP_SAVE_LO           ; the live DDR, kept
