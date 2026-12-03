@@ -140,8 +140,9 @@ def _map_bytes(build):
     """{source: bytes it puts in the image} from the build's release map."""
     from size_report import read_modules
     modules = read_modules(ROOT / "build/release" / MAP_DIR[build] / "cse.map")
-    return {mod[:-2]: sum(n for seg, n in segs.items() if seg not in ("BSS", "ZEROPAGE"))
-            for mod, segs in modules.items()}
+    return {mod[:-2]: sum(n for seg, n in segs.items()
+                          if not seg.endswith("BSS") and seg != "ZEROPAGE")
+            for mod, segs in modules.items()}       # BSS, KBSS, IOBSS: no bytes
 
 
 def measure(build, names):
