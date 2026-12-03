@@ -469,13 +469,14 @@ io_addr_cmd:
 ; ($3F / $7F), a CPU address the program's view (reg_cfg).  Clobbers
 ; A, P; keeps X, Y.
 ; bank_bit: A bit 6 set when the command's space is bank 1 — a bank
-; address's bank, a CPU address's configuration.  Clobbers A.
+; address's bank (bank_flat), a CPU address's configuration; Z from A.
+; Clobbers A.
 far_cur_w:
 far_cur:
         lda reg_cfg
         bit rp_flat
         bpl :+
-        jsr bank_bit            ; the bank's bit 6 over bank 0's RAM
+        jsr bank_flat           ; the bank's bit 6 over bank 0's RAM
         ora #CFG_RAM0
 :       sta 2,x
         rts
@@ -483,42 +484,37 @@ bank_bit:
         lda reg_cfg             ; a CPU address: the program's bank
         bit rp_flat
         bpl :+
-        lda rp_bank             ; a bank address: its bank, to bit 6
-        asl
-        asl
-        asl
-        asl
-        asl
-        asl
+bank_flat:
+        lda rp_bank             ; a bank address: its bank, 0 or 1, to
+        lsr                     ;   bit 6 (C, then bit 7, then bit 6)
+        ror
+        ror
 :       and #$40
         rts
 
 ; ── the c128 write guard (memory_design.md § The write guard (c128)) ──
 ; cur_write_ok: may the command write at rp_addr in its space?  C=0
 ; yes; C=1 refused — common RAM's routines in either bank, bank 1 from
-; the source (clip_base) up.  run_write_ok: the same for a run of A
-; bytes (1-16), its first and its last byte.  wr_ok_ax: A/X the
+; the source (clip_base) up.  run_write_ok: the same for a run of
+; rp_cnt bytes (1-16), its first and its last byte.  wr_ok_yx: Y/X the
 ; address.  Clobbers A, X, Y.
 run_write_ok:
-        pha
         jsr cur_write_ok        ; the first byte
-        pla
         bcs @r
-        sbc #0                  ; (C=0) n - 1
+        lda rp_cnt              ; (C=0) n - 1
+        sbc #0
         clc
         adc rp_addr
-        pha
+        tay
         lda rp_addr+1
         adc #0
         tax
-        pla
-        jmp wr_ok_ax
+        jmp wr_ok_yx
 @r:     rts
 cur_write_ok:
-        lda rp_addr
+        ldy rp_addr
         ldx rp_addr+1
-wr_ok_ax:
-        tay                     ; the low byte
+wr_ok_yx:
         jsr bank_bit
         beq @common             ; bank 0
         cpy clip_base
@@ -605,18 +601,15 @@ cur_write_ok:
         jsr far_cur_w
         jmp far_write_ok
 
-; run_write_ok — cur_write_ok for a run of A bytes (1-16) from
+; run_write_ok — cur_write_ok for a run of rp_cnt bytes (1-16) from
 ; rp_addr: its first and its last byte (a flat run carrying into the
 ; next bank, a CPU run wrapping at $FFFF) — a run crosses at most one
 ; bank or 4 K page edge.  C=1: refuse the whole run.  Clobbers A, X.
 run_write_ok:
-        pha
         jsr cur_write_ok        ; the first byte
-        pla
         bcs @r
-        tax
-        dex                     ; n - 1
-        txa
+        lda rp_cnt              ; (C=0) n - 1
+        sbc #0
         clc
         adc rp_addr
         sta lens_ptr
@@ -1982,14 +1975,12 @@ try_addr_or_err:
 .endif
 .ifdef PLATFORM_C128
         ; c128: WORKSTART <= addr <= $BFFF, the program region bank 0
-        ; shows as RAM under the run premise's $0E
-        cpx #>WORKSTART
-        bcc @out
-        cpx #$C0
-        bcs @out
-        clc
-        rts
-@out:   sec
+        ; shows as RAM under the run premise's $0E: the high byte less
+        ; WORKSTART's below $C0 less it (below WORKSTART wraps above)
+        txa
+        sec
+        sbc #>WORKSTART
+        cmp #$C0 - >WORKSTART
         rts
 .endif
 .ifdef PLATFORM_C64
@@ -3087,8 +3078,8 @@ brk_at_cur:
 
         ; Write changed bytes (user-ZP aware).
 .ifdef PLATFORM_FAR
-        lda rp_cnt              ; the whole run: not into the ROM banks
-        jsr run_write_ok        ; (repl.md § Banks)
+        jsr run_write_ok        ; the whole run: not into the ROM banks
+                                ;   (repl.md § Banks)
         bcc :+
         jmp dot_range
 :
@@ -3280,8 +3271,8 @@ brk_at_cur:
         ldy #0
         jsr _require_eoi_or_err
 .ifdef PLATFORM_FAR
-        lda rp_cnt              ; the whole run: not into the ROM banks
-        jsr run_write_ok        ; (repl.md § Banks)
+        jsr run_write_ok        ; the whole run: not into the ROM banks
+                                ;   (repl.md § Banks)
         bcc :+
         jmp dot_range
 :
@@ -3586,32 +3577,26 @@ dest_ok:
         clc
         adc rp_cnt
         sta rp_tmp              ; the last byte
+        tay
         lda rp_addr+1
         adc rp_cnt+1
         sta rp_tmp2
-        bcs @no128              ; past $FFFF
-        jsr bank_bit            ; the start's space: bank 1?
-        beq @common
-        lda rp_tmp              ; bank 1: the last byte below clip_base
-        cmp clip_base
-        lda rp_tmp2
-        sbc clip_base+1
-        bcs @no128
-@common:
+        bcs @r128               ; past $FFFF (C=1: refused)
+        tax
+        jsr wr_ok_yx            ; the last byte: in bank 1 below clip_base
+        bcs @r128
         lda #<(__COMMON_RUN__ + __COMMON_SIZE__ - 1)
         cmp rp_addr             ; the routines' end below the start: clear
         lda #>(__COMMON_RUN__ + __COMMON_SIZE__ - 1)
         sbc rp_addr+1
         bcc @ok128
-        lda rp_tmp              ; or the last byte below their start
-        cmp #<__COMMON_RUN__
+        lda rp_tmp              ; or the last byte below their start (C=0);
+        cmp #<__COMMON_RUN__    ;   at or above it, C=1: refused
         lda rp_tmp2
         sbc #>__COMMON_RUN__
-        bcc @ok128
-@no128: sec
         rts
 @ok128: clc
-        rts
+@r128:  rts
 .endif
 
 ; rec_ld / rec_st — rp_addr (m65: and its space) from / to the record
