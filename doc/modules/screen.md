@@ -34,7 +34,7 @@ the m65's body, its `ESC O` through `io_esc`, its `HOME HOME` inside
 `io_geometry`, then `set_speed` — the display the program left
 active, which a program may switch); one colour, as on c64 —
 `restore_colors` is the c64's (border, background, the colour RAM
-filled: I/O, which CSE's `$7E` shows) with the text colour sent as a
+filled: I/O, which CSE's `$7E` shows) with the text colour sent first, as a
 colour code through `BSOUT` (`pet_colour`, the m65's table) instead of
 `CHRCOLOR`.  `vic_reset` falls into `set_charset` (`$0E`, `$0B`
 through `BSOUT`): the VIC is the editor's, kept from its shadows by

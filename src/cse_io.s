@@ -229,7 +229,7 @@ vdc_get:
 ; width).  Register 24's other bits as they were (bit 7: copy, not
 ; fill).  vdc_blocks — Y blocks of A bytes from the update address as
 ; register 24 has them (a fill: the data register's byte, screen.s's
-; vdc_text), then vdc_fill — register 24 bit 7 cleared: a fill.
+; restore_colors'), then vdc_fill — register 24 bit 7 cleared: a fill.
 ; Clobbers A, X, Y.
 vdc_move:
         pha                     ; the block's count

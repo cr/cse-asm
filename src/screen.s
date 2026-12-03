@@ -323,6 +323,11 @@ THEME_LEN = * - theme_defaults
 ; ═════════════════════════════════════════════════════════
 .proc restore_colors
 .ifndef PLATFORM_COLOUR_CELLS
+.ifdef PLATFORM_KERNAL_TEXT
+        ldx theme_fg            ; the KERNAL's text colour: a colour
+        lda pet_colour,x        ;   code through BSOUT (first: in 80
+        KCALL CHROUT            ;   columns CSE's own replaces it, below)
+.endif
         lda theme_border
         sta VIC_BRD
         lda theme_bg
@@ -331,15 +336,45 @@ THEME_LEN = * - theme_defaults
         tax                     ; the VDC's background, in either display
         lda vdc_colour,x        ;   (the VDC has no border of its own; a
         ldx #26                 ;   colour is 0-15, the C command's digit)
+        jsr vdc_put             ; (A kept: the background's VDC colour)
+        ; 80 columns: the text's VDC colour (the theme's through
+        ; vdc_colour; vdc_second when that is the background's VDC
+        ; colour while the theme's two VIC colours differ) into the
+        ; editor's attribute's low nibble, its high one kept (bit 7: the
+        ; set), and every attribute, $0800-$0FFF, filled with it by the
+        ; VDC's block fill — from $07FF, the screen page's unused last
+        ; byte, eight blocks of 256 — as the VIC's colour RAM is filled
+        ; (screen.md § Theme System).  40 columns: nothing.
+        bit MODE_80
+        bpl @vic
+        ldx theme_fg
+        cmp vdc_colour,x
+        bne @own                ; the text's differs
+        cpx theme_bg
+        beq @own                ; the theme's own two equal: kept
+        lda vdc_second,x
+        bne @set                ; always ($Fx)
+@own:   lda vdc_colour,x
+@set:   eor ATTR_80
+        and #$0F
+        eor ATTR_80             ; the text's low nibble, the high kept
+        sta ATTR_80
+        jsr vdc_fill            ; register 24: a fill, not a copy
+        lda #$07                ; the update address $07FF
+        ldx #18
         jsr vdc_put
+        lda #$FF
+        inx
+        jsr vdc_put
+        lda ATTR_80             ; $07FF itself, and the fill's byte
+        ldx #31
+        jsr vdc_put
+        lda #0                  ; $0800-$0FFF: eight blocks of 256
+        ldy #8
+        jsr vdc_blocks
+@vic:
 .endif
 .ifdef PLATFORM_KERNAL_TEXT
-        ldx theme_fg            ; the KERNAL's text colour: a colour
-        lda pet_colour,x        ;   code through BSOUT
-        KCALL CHROUT
-  .ifdef PLATFORM_C128
-        jsr vdc_text            ; 80 columns: CSE's own, every attribute
-  .endif
         lda theme_fg
 .else
         lda theme_fg
@@ -733,47 +768,7 @@ set_speed:
         and #$FE
         adc #0                  ; bit 0 := C
         sta CLK_D030
-vdc_text_r:
         rts
-
-; ── vdc_text — 80 columns: the text's VDC colour (the theme's through
-; vdc_colour; vdc_second when that is the background's VDC colour while
-; the theme's two VIC colours differ) into the editor's attribute's low
-; nibble, its high one kept (bit 7: the set), and every attribute,
-; $0800-$0FFF, filled with it by the VDC's block fill — from $07FF, the
-; screen page's unused last byte, eight blocks of 256 — as the VIC's
-; colour RAM is filled (screen.md § Theme System).  40 columns: nothing.
-; Clobbers A, X, Y.
-vdc_text:
-        bit MODE_80
-        bpl vdc_text_r
-        ldx theme_bg
-        lda vdc_colour,x        ; the background's VDC colour
-        ldx theme_fg
-        cmp vdc_colour,x
-        bne @own                ; the text's differs
-        cpx theme_bg
-        beq @own                ; the theme's own two equal: kept
-        lda vdc_second,x
-        bne @set                ; always ($Fx)
-@own:   lda vdc_colour,x
-@set:   eor ATTR_80
-        and #$0F
-        eor ATTR_80             ; the text's low nibble, the high kept
-        sta ATTR_80
-        jsr vdc_fill            ; register 24: a fill, not a copy
-        lda #$07                ; the update address $07FF
-        ldx #18
-        jsr vdc_put
-        lda #$FF
-        inx
-        jsr vdc_put
-        lda ATTR_80             ; $07FF itself, and the fill's byte
-        ldx #31
-        jsr vdc_put
-        lda #0                  ; $0800-$0FFF: eight blocks of 256
-        ldy #8
-        jmp vdc_blocks
 .endif
 .ifdef PLATFORM_ESC_MODES
 ; ═════════════════════════════════════════════════════════
