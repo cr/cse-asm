@@ -111,6 +111,7 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc, far_sta_asm_out
         .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
         .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
+        .export row_at, row_sta         ; SCR_ROW_AT / SCR_ROW_STA
         .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, asm_out, _dasm_ptr
 
 .segment "BSS"
@@ -152,6 +153,30 @@ fl_op:  lda ($00),y
         bne tail                ; always: no pointer at $00
   .endif
 .endmacro
+
+; row_at / row_sta — a row streamed from ed_tmp + Y (SCR_ROW_AT /
+; SCR_ROW_STA, platform.inc: editor.s's ed_render_line).  80 columns:
+; row_at sets the VDC's update address once (registers 18 / 19) and
+; selects the data register; row_sta writes A through it after the
+; ready bit — the address advances a cell (A, X, Y kept).  No interrupt
+; handler that runs meanwhile writes $D600 / $D601 (the KERNAL's IRQ,
+; CSE's NMI: test_c128_source_editor.py records it over a redraw).  40
+; columns: row_at nothing, row_sta the cell entry.  row_at clobbers A,
+; X.
+row_at:
+        bit MODE_80
+        bpl row_r
+        lda #ed_tmp
+        jsr vdc_at              ; registers 18 / 19 := ed_tmp + Y; X = 31
+        stx VDC_REG             ; the data register, for the stream
+row_r:  rts
+row_sta:
+        bit MODE_80
+        bpl scr_sta_ed_tmp      ; 40 columns: the cell
+:       bit VDC_REG
+        bpl :-
+        sta VDC_DATA            ; the cell; the address advances
+        rts
 
 ; The cells' tails.  The display by $D7 bit 7: the VIC's cell in bank
 ; 0's RAM through the common-RAM routine, or the VDC's at the pointer

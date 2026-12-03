@@ -777,6 +777,39 @@ CIA1_PRB        = $DC01
   .endif
 .endmacro
 
+; A row's cells written left to right from Y = 0, Y + 1 from one to
+; the next, no other screen access between them (editor.s's
+; ed_render_line): SCR_ROW_AT before the first, SCR_ROW_STA a cell.
+; c128: row_at / row_sta (cse_io.s) — in 80 columns the VDC's update
+; address set once a row and each cell a bare data-register write (its
+; address advances); row_at clobbers A, X.  Else SCR_ROW_AT is empty,
+; SCR_ROW_STA is SCR_STA.  ed_tmp's only.
+.macro SCR_ROW_AT name
+  .ifdef PLATFORM_CELL_DRIVER
+    .if .not .xmatch({name}, ed_tmp)
+        .error "SCR_ROW_AT: the row stream is ed_tmp's (cse_io.s)"
+    .endif
+    .ifndef row_at
+        .import row_at
+    .endif
+        jsr row_at
+  .endif
+.endmacro
+
+.macro SCR_ROW_STA name
+  .ifdef PLATFORM_CELL_DRIVER
+    .if .not .xmatch({name}, ed_tmp)
+        .error "SCR_ROW_STA: the row stream is ed_tmp's (cse_io.s)"
+    .endif
+    .ifndef row_sta
+        .import row_sta
+    .endif
+        jsr row_sta
+  .else
+        SCR_STA name
+  .endif
+.endmacro
+
 ; c128: the pointer's entry to the common-RAM cell routine (cse_io.s:
 ; it writes the pointer into the routine's operand; A, X, Y kept).
 .macro _SCR_IMPORT op, name

@@ -423,7 +423,12 @@ than a VIC one (two address registers and the data, each after the
 ready bit), so the row copy cell by cell took 1.8 times the 40
 columns' scroll (C6 on C128Emu, a 40-line text: a key that scrolls one
 row 319 ms against 179; the rule was half again): by block it is 39 ms.
-A full repaint is 207 ms in 80 columns at 2 MHz, 159 in 40 at 1 MHz.
+A full repaint was 207 ms in 80 columns at 2 MHz, 159 in 40 at 1 MHz
+(C6); since code review 4 `ed_render_line` streams its row through the
+VDC's auto-incrementing address (`SCR_ROW_AT` / `SCR_ROW_STA`,
+[platform_layer.md § Display](../platform_layer.md#display)): a
+32-line text's `ed_render` 155 080 cycles in 80 columns (379 494
+cell by cell), 138 440 in 40.
 `LINE_MAX` is 79 on c128 in both displays (the m65's), so a line
 longer than 39 is loaded and kept in 40 columns, its tail hidden
 behind the `>` as on the m65 in 40 × 25.

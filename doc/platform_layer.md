@@ -1061,10 +1061,16 @@ expand to (Z clobbered) — today's bytes on both.  Every
 access to a cell names them: cse_io.s (`io_putc`, `_hex_digit`,
 `io_clear_eol`), screen.s (`cursor_show`), editor.s
 (`ed_render_line`, `_sel_row`, `ed_status_pos`, `st_hex4`,
-`ed_render_status`, `ed_mark_edited`, `_pr_draw`, the c64 row copy),
+`ed_render_status`, `ed_mark_edited`, `_pr_draw`),
 log.s (`log_line`), disk.s (`list_directory`'s inverse glyph), repl.s
 (`read_line`), main.s (DEL, INS, the last row's blank, the prompt's
-column), help.s (`put_row`) and hilite.s (`_hl_get`).  A pointer that
+column), help.s (`put_row`) and hilite.s (`_hl_get`).  Two shapes
+of it: `ed_render_line` writes a row's cells left to right from column
+0 through `SCR_ROW_AT ed_tmp` (before the first) and `SCR_ROW_STA
+ed_tmp` (a cell) — `SCR_STA` but on c128, where the VDC streams them
+(below); `_copy_row`'s row copy (40 columns) is a plain `(zp),y` loop
+on c64 and c128, the c128's inside `copy_1000`'s `$D506` bracket
+([§ Screen save](#screen-save)).  A pointer that
 holds a screen address only at some of its accesses keeps `FAR_*`
 where it holds the source, the line buffer or user memory
 (`ed_scr` in gap_buffer.s and the editor's line walkers), and a block
@@ -1151,7 +1157,27 @@ data access, and the KERNAL waits for it too) — in CSE's image, not
 common RAM: the VDC's ports are I/O, which `$7E` shows.  A, X and Y
 kept, N/Z from A, as the VIC's.  The VDC's screen is its RAM at
 `$0000`, its attributes at `$0800` (registers 12 / 13 and 20 / 21 at a
-`RUN`-started `SYS`, recorded); CSE writes cells, never attributes: the
+`RUN`-started `SYS`, recorded).  **The row stream** (code review 4):
+the source editor's render writes a row through the VDC's
+auto-incrementing update address — `row_at` (cse_io.s, `SCR_ROW_AT`)
+sets registers 18 / 19 once and selects register 31, `row_sta`
+(`SCR_ROW_STA`) writes each cell after the ready bit — about a fifth
+of the cell entry's cycles (C128Emu, a 32-line text: `ed_render`
+379 494 cycles → 155 080, 190 ms → 78 ms at 2 MHz; in 40 columns
+`row_sta` is the cell entry, 6 cycles a cell more: 132 770 → 138 440).
+Its premise is a recorded fact: no interrupt handler that runs inside
+a render writes `$D600` or `$D601` — the KERNAL's IRQ (`$FA65`: the
+editor's `$C194`, whose one VDC access, the 40 columns' cursor blink
+`$C6E7`, returns while `$D7` bit 7 is set; the key scan; BASIC's part
+off by `$0A04` bit 0) and CSE's NMI (RESTORE alone: the STOP key read,
+then `$FF33`; RUN/STOP+RESTORE abandons the render for `cse_refresh`).
+The ROM's IRQ path was read for every `$D600` / `$D601` access it
+reaches, and `test_no_interrupt_moves_the_vdcs_address_during_a_redraw`
+(tests/c128) logs every such write taken inside an IRQ or an NMI over
+a full redraw with an IRQ every 499 steps and an NMI every 2 477: none,
+and the screen the uninterrupted render's.  A program's own IRQ handler
+does not run while CSE renders (`$0314` is the KERNAL's under CSE).
+CSE writes cells, never attributes: the
 clear (`$93` through `BSOUT`) fills every attribute with the editor's
 current one (`$F1`), whose bit 7 — the alternate character set — `$0E`
 sets (recorded), so CSE's cells show the lower-case set, in the one

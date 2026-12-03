@@ -432,7 +432,8 @@ _sel_snap:
         sta ed_tmp+1
         FAR_BANK_SCREEN ed_tmp
         ldy #0                  ; col = 0
-
+        SCR_ROW_AT ed_tmp       ; the cells stream from here (c128 80
+                                ;   columns: one VDC address a row)
 @char_loop:
         cpy WIDTH
         bcc :+
@@ -462,7 +463,7 @@ _sel_snap:
         jsr io_is_tab           ; $A0 or $09
         beq @tab
         jsr pet_to_scr          ; PETSCII → screen code, as io_putc (keeps Y)
-        SCR_STA ed_tmp          ; scr[col] = sc
+        SCR_ROW_STA ed_tmp      ; scr[col] = sc
         iny                     ; ++col
         bne @char_loop          ; (always)
 
@@ -470,7 +471,7 @@ _sel_snap:
         cpy WIDTH
         bcs @char_loop
         lda #$20
-        SCR_STA ed_tmp
+        SCR_ROW_STA ed_tmp
         iny
         tya
         and #TAB_MASK
@@ -485,7 +486,7 @@ _sel_snap:
         cpy WIDTH
         bcs @pad_done
         lda #$20
-        SCR_STA ed_tmp
+        SCR_ROW_STA ed_tmp
         iny
         bne @pad                ; Y never wraps to 0 within 80 iterations
 @pad_done:

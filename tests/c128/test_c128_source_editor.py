@@ -17,7 +17,8 @@ save in `IOBSS` under bank 1's I/O inside `copy_1000`'s bracket
 representatives (the m65's, at 39 columns).  K1: the layout, the save
 and its strip, the representatives, the key sequences; K3: an IRQ and
 an NMI inside the bracket, copy_1000's and the 40 columns' row copy's
-(`_copy_row`, the same `$D506` bracket).  In 80 columns (C6, `at_prompt_80`: the
+(`_copy_row`, the same `$D506` bracket); the 80 columns' row stream's
+premise — no interrupt writes `$D600` / `$D601` inside a redraw.  In 80 columns (C6, `at_prompt_80`: the
 VDC's cells through the same entries): the layout, the VDC's screen
 saved to its own $1000 by the block copy and restored, the line cap's
 four at 79, the selection, RETURN on the bottom row, the key sequences;
@@ -355,6 +356,78 @@ def test_return_on_the_bottom_row_in_80_columns(at_prompt_80):
 
 def test_key_sequences_in_80_columns(at_prompt_80):
     editor_seq.run(C128Ed(at_prompt_80), 4, 40, 30, 22)
+
+
+# ── the 80 columns' row stream (code review 4, B11) ─────────────────
+
+STREAM_TEXT = b"".join([b"\xa0LDA #$12\r", b"L\xa0STA $D020 ; C\r",
+                        b"X" * 79 + b"\r", b"\xa0" + b"Y" * 90 + b"\r"] * 8)
+
+
+def _redraw(ed, irq_every=None, nmi_every=None):
+    """ed_render in the editor, an IRQ (the jiffy clock) every
+    `irq_every` steps and an NMI (RESTORE alone) every `nmi_every`;
+    return the VDC's screen page, the writes to $D600 / $D601 taken
+    inside an interrupt (pc, register, value) and the interrupts taken."""
+    emu = ed.emu
+    cpu, vdc = emu.cpu, emu.vdc
+    inside, logged, taken = [], [], []
+
+    def entered(enter):
+        def run():
+            sp = cpu.sp
+            if not enter():
+                return False
+            inside.append(sp)                        # the SP before its frame
+            taken.append(cpu.pc)
+            return True
+        return run
+
+    def rti(mpu, _rti=cpu.instruct[0x40]):
+        _rti(mpu)
+        while inside and mpu.sp >= inside[-1]:        # the interrupt's own RTI
+            inside.pop()
+
+    def write(off, v, _write=vdc.write):
+        if inside:
+            logged.append((cpu.pc, "D600" if off & 1 == 0 else "D601", v))
+        _write(off, v)
+
+    emu._enter_irq, emu._enter_nmi = entered(emu._enter_irq), entered(emu._enter_nmi)
+    cpu.instruct = list(cpu.instruct)                 # this machine's own table
+    cpu.instruct[0x40] = rti
+    vdc.write = write
+    emu.disable_jiffy_clock()
+    if irq_every:
+        emu.enable_jiffy_clock(irq_every)
+    if nmi_every:
+        for k in range(nmi_every, 600_000, nmi_every):
+            emu.schedule_nmi(k)
+    emu.jsr(emu.sym("ed_render"), max_cycles=2_000_000)
+    return bytes(vdc.ram[:2000]), logged, taken
+
+
+def test_no_interrupt_moves_the_vdcs_address_during_a_redraw(at_prompt_80):
+    """The premise of the 80 columns' row stream (platform_layer.md
+    § Display, c128): a row's update address (VDC registers 18 / 19) is
+    set once and every cell after it is a bare register-31 write, so no
+    interrupt handler that runs inside a redraw may write $D600 or
+    $D601.  The KERNAL's IRQ ($FF17, ($0314) = $FA65: the editor's part
+    $C194 — its 40 columns' cursor blink, $C6E7, returns while $D7 bit 7
+    is set, the only VDC access the ROM's IRQ path reaches —, the key
+    scan, BASIC's part off, $0A04 bit 0) and CSE's NMI (RESTORE alone:
+    the STOP key read, then the interrupt page's exit).  Recorded here:
+    a full redraw with an IRQ every 499 steps and an NMI every 2 477 —
+    no such write inside either, and the screen the uninterrupted
+    redraw's."""
+    ed = C128Ed(at_prompt_80)
+    ed.load(STREAM_TEXT)
+    want, logged, taken = _redraw(copy.deepcopy(ed))
+    assert taken == [] and logged == []
+    got, logged, taken = _redraw(ed, irq_every=499, nmi_every=2477)
+    assert len(taken) > 100
+    assert logged == []
+    assert got == want
 
 
 # ── LINE_MAX 79 in 40 columns (C6) ─────────────────────────────────
