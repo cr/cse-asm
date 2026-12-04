@@ -1403,8 +1403,9 @@ cheaper covers it:
 The suite (`pytest`: tests/unit and tests/integration) runs in under
 60 s on one core, Tier X (`pytest tests/emulator`) in under 60 s, and
 the c128 path (`pytest tests/c128`: C128Emu's own tests, the c128
-build's Tier U and Tier I) in under 60 s, the session's one boot
-included.  At the port's C7 the operator decides whether the budgets
+build's Tier U and Tier I) in under 75 s (60 s until C8b, 2026-12-04:
+its transit sweeps are the emulated CPU's own time), the session's
+one boot included.  At the port's C7 the operator decides whether the budgets
 stay per path.
 A change that pushes either over thins tests by § What earns a test in
 the same change; the TDD Analysis states a new test's cost when it is

@@ -28,7 +28,7 @@ BLOCK = 256
 BUDGET = {
     "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 76),   # ≤ 19 456 B (2026-12-03: Code review 4)
     "c64-6510":   (ROOT / "build/release/6510/cse.prg",      77),   # ≤ 19 712 B (2026-12-03: Code review 4)
-    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  113),   # ≤ 28 928 B (2026-12-03: Code review 4)
+    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  114),   # ≤ 29 184 B (2026-12-04: C8b, the two states)
 }
 
 
