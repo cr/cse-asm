@@ -1430,7 +1430,9 @@ cheaper covers it:
 ### The suite's budget
 
 The suite (`pytest`: tests/unit and tests/integration) runs in under
-60 s on one core, Tier X (`pytest tests/emulator`) in under 60 s, and
+70 s on one core (60 s until C7c's rulings, 2026-12-04: raised for
+active development, to be revisited — what to keep, what to drop —
+when the v1.2 features stand), Tier X (`pytest tests/emulator`) in under 60 s, and
 the c128 path (`pytest tests/c128`: C128Emu's own tests, the c128
 build's Tier U and Tier I) in under 75 s (60 s until C8b, 2026-12-04:
 its transit sweeps are the emulated CPU's own time), the session's

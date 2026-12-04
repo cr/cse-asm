@@ -3043,7 +3043,13 @@ Where the operator's weight is (2026-11-29).  The goal is source and
 data larger than the gap buffer, split across files, and libraries
 without an object format.
 
-- [ ] **A1. `.inc "file"` — include a source file.**  The file's
+- [ ] **A1. `.inc "file"` — include a source file.**  *The operator's
+  decisions, 2026-12-04 ([C7c's rulings](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)):
+  line numbers are the included file's own, and the assembler logs a
+  row at every switch of file focus (no file tag on each row); an
+  included file is edited by manual `l` / `s` round trips; a repeated
+  or circular inclusion is detected cheaply and is an error (the
+  proposal is in C7c's rulings).*  The file's
   lines are assembled in the current context — same symbol table,
   same program counter, same `.cpu` — as if typed at that point, read
   from disk line by line on both passes (CBM DOS has no seek: a
@@ -7989,7 +7995,7 @@ by, replaced at the item's Step 1):
 | Item | What | Cost | C64 | m65 | c128 |
 |---|---|---|---|---|---|
 | **M2** | | | | | |
-| A1 | `.inc "file"` | "hundreds of bytes" (§ v1.2's framing); *(mine)* 300–500 B, cold | KCODE: most of the 649 B; the 6502 build easier (930) | yes | KHIGH's 323 B are short: needs the packed area's review or the line |
+| A1 | `.inc "file"` | "hundreds of bytes" (§ v1.2's framing); *(mine)* 300–500 B: W6's KERNAL-calling layer resident, the directive logic KERNAL-free | the layer resident (3.9 K before the line), the logic in KCODE (649 B; the 6502 build 930) | yes | the layer in the packed area (62 B: the I/O-block review), the logic in KHIGH / XHIGH |
 | D2 | unit prefix `9:name` | "~20–30 B" | yes (rides A1) | yes | yes |
 | L1 | `e N` | *(mine)* 20–40 B | yes | yes | yes |
 | A7 | `.brk [n]` | "small" | yes | yes | yes |
@@ -8117,6 +8123,84 @@ the crt bank can be temporarily unmapped to crt ROM."*).
 suite's budget (5), the guard (6); then C7d (the port's close: the
 CDD Log, the size baseline, the hardware walk's list, the merge
 `c128` → `dev` → `main`).
+
+**The operator's rulings (2026-12-04).**
+
+1. **The floor stays at `1.8000`.**
+2. **M2 on all three platforms** — *"A powerful feature set that we
+   can spend towards the c64 budget.  Optimize aggressively.  Re-use
+   and adapt existing infrastructure, don't duplicate."*  The table's
+   A1 row is corrected: on the C64 too `KCODE` is KERNAL-free, so W6's
+   layer is resident and only the directive logic is cold.
+3. **The c128's help popup is postponed** until it is clearer where a
+   512-symbol extension on the c128 might fit — the two compete for
+   the same far room (RAM 1 past the screen save, the I/O block).
+   Highlighting and the named themes: not now.
+4. The C64's symbol levers stay filed until A1's Step 1.
+5. **The main suite's budget is 70 s** during active development
+   (testing.md § The suite's budget); what to keep and what to drop is
+   revisited later.  *Standing rule: a budget raise during active
+   development is fine when a cleanup follows, directly or as a filed
+   follow-up.*
+6. C7d adds the c128's no-self-write guard.
+
+**M2's decisions** (A1's Step-1 questions, ruled ahead):
+
+1. **Line numbers are the included file's own.**  The assembler logs
+   a row whenever the file focus switches — into an included file and
+   back — so no message row carries a file tag.
+2. **An included file is edited by manual `l` / `s` round trips.**
+   Included files are mostly polished library routines or constant
+   collections; their most common error is a redefinition, and it is
+   almost always fixed in the main source.
+3. The C64's levers are measured at A1's Step 1 (ruling 4).
+4. The suite's budget is raised (ruling 5).
+
+**Repeated and circular inclusion** (the operator: *"Let's try to
+detect them very cheaply and err out on them.  Investigate established
+ways to deal with those."*) — *my investigation and proposal, for
+A1's Step 1:*
+
+The established ways:
+
+| Way | Where | Repeat | Cycle | Cost, and the catch |
+|---|---|---|---|---|
+| Include guards — the file wraps itself in `ifndef X / X = 1 / … / endif` | C, ca65 (`.ifndef`), NASM, ACME | skipped silently | stopped at the second visit | the author's discipline; needs conditional assembly (A6, M4) |
+| A once-marker — the tool remembers each file it opened | `#pragma once` (GCC, Clang, MSVC), Objective-C `#import`, KickAssembler `#importonce` | skipped silently | stopped | a remembered set; identity by path, so one file under two names escapes |
+| A depth limit | every C preprocessor, ACME's `--maxdepth` | — | caught late, after N levels of noise | one counter; the only cycle guard when a file has no guard |
+| An include stack — a new open compared against the files already open | assemblers' "recursive include" errors | — | caught at the first repeat, exactly | the stack of open names |
+| A module cache | Python's `sys.modules`, ES modules | loaded once | allowed, with a half-loaded module | a runtime's design, not an assembler's |
+
+CSE's situation makes two of these nearly free:
+
+- **Cycles cannot form.**  A1 nests one level: an `.inc` inside an
+  included file is refused because a file stream is already open —
+  the include stack at depth 1, held by W6's layer itself (the KERNAL
+  logical file is in use), no state of its own.  An error, `;?N: nest`
+  (the included file's line).  If nesting is ever deepened, the
+  repeat check below catches every cycle too: a file that includes an
+  ancestor is that ancestor's second inclusion.
+- **A repeat is a `dup sym` already.**  The symbol table enforces one
+  definition per pass and forgets the previous pass by its stamp
+  (symtab.md § Pass stamp).  Each `.inc` defines its file's name as
+  a symbol under a spelling no label can have — a leading quote and
+  the resolved unit, `"8:lib` — so a second `.inc "lib"` (or
+  `.inc "8:lib"` with unit 8 current) in the same pass finds it, and
+  pass 2 finds pass 1's entry under the old stamp, as a label's.  The
+  error row is the second `.inc`'s line, `;?N: dup inc` (one message
+  more) or the existing `dup sym`.  The project's own name is seeded
+  the same way at each pass's start, which gives A1's refusal of
+  `.inc` of the file being edited for one call.  *(mine)* ~15–30 B
+  and one symbol slot per included file (C64: 256 slots).
+- **Its limits, the once-marker's:** identity is the name as written
+  after the unit — the same file under another name (`lib*`, a copy)
+  is not seen, nor are two names that differ only in case (the table
+  folds case; CBM DOS does not, so those two are refused as one); a
+  symbol listing, if one comes, skips the quoted entries.
+
+An error, not a silent skip: the main source lists each file once,
+which is what a reader of it wants, and an accidental repeat is
+reported where it is made.
 
 ### Open rulings (the operator's)
 
