@@ -4040,6 +4040,67 @@ touch every transfer); a clean build of each commit in a scratch
 worktree (the skill's `verify.sh`); the record in this section and a
 size baseline at the close.
 
+*The operator's Go: "Go, all items" (2026-12-04), after asking whether
+A1's `.inc` would still load through the KERNAL — it does; the delta's
+A1 row was spelled out (e98df42c).*
+
+### Code review 7 — M2's code: the record (2026-12-04)
+
+Nine commits, c011e406..044a749e, one per item, in this checkout:
+
+| Item | Commit | 6510 | 6502 | m65 | c128 | Where it counts |
+|---|---|---|---|---|---|---|
+| A1 `.inc`'s KERNAL-free half cold | c011e406 | +5 | +5 | +5 | +5 | the C64's resident room +106 B; c128 `XHIGH` → `KHIGH` |
+| A2 the name pointer through `expr_adv` | a567ac9c | −3 | −3 | −3 | −3 | |
+| A3 the C64's read bracket as `_inc_getc` | 9b02bb2f | −11 | −11 | −3 | −3 | `do_pass` reads one way; the `@read` subroutine gone everywhere |
+| A4 `_note_err`'s header | 2c4fbf86 | 0 | 0 | 0 | 0 | a stale comment |
+| B1 `fs_open`'s counters in one run | 45a926f9 | −5 | −5 | −5 | −5 | the c128's packed area |
+| B2 one read loop (`_rd_loop`) | db31e02f | +3 | +3 | +3 | −8 | the c128's packed area −10; one body where the c128 had two |
+| B3 `disk_abort`'s header | c2d5ec3e | 0 | 0 | 0 | 0 | a stale comment |
+| C1 `_view_mid`'s subtraction in place | 010a6102 | −4 | −4 | −4 | −4 | cold |
+| D1 `e`'s init into `ed_go_line` | 044a749e | 0 | 0 | 0 | 0 | the C64's resident room +3 B |
+| **Sum** | | **−15** | **−15** | **−7** | **−18** | |
+
+**Sizes:** 6510 20 336 → 20 321, 6502 20 069 → 20 054, m65 29 804 →
+29 797, c128 23 017 → 22 999.  No block won: budgets 80 / 79 / 117 / 90
+kept.  **The room**, the round's point: the C64's resident space below
+`$D000` 14 → 136 B (6510) and 0 → 122 B (6502) — M3's first resident
+bytes no longer cost a page; the floor stays `$8D00`.  The 6510's cold
+room 507 → 400 B.  The c128's packed area 23 → 37 B, `KHIGH` 191 → 84 B,
+`XHIGH` 576 → 687 B.
+
+**Against the delta:** resident ~−120 estimated, −122 measured (6510);
+the PRG ~−15…−20, −15; the c128's packed area ~−15, −14.  Two items
+off their line, both measured before the code: B2 costs the C64 and
+m65 +3 B (one shared loop where they had a single user — taken for the
+c128's −10 in the packed area and the one body), and C1's byte-row
+rewrite came out larger than the 16-bit code (~95 B against ~80): the
+in-place subtraction (−4) taken instead, the rewrite refused.
+
+**Contract changes, tests first:** B2's callback answers C
+(test_disk.py `test_a_callback_answering_c_stops_the_load`, red first;
+the test callbacks on c64 and m65 answer C = 0); A3's bracket per byte
+(no test sees banking granularity; the Tier U bank witness still sees
+only the editor source's reads).  D1's case pinned
+(`test_e_n_before_the_editor_was_ever_initialised`).  Nothing
+user-visible changed.
+
+**Verification:** the main suite 1 706 in ~61 s, tests/c128 295 in
+~62 s, Tier X 54 in ~50 s; every commit of the round clean-built in a
+scratch worktree against its budgets (the skill's `verify.sh`, all four
+builds: nine OK).  The size baseline recorded at the close
+(`make size-baseline`).
+
+**Not taken** (from the delta, each read in the code): `cur_project_name`
+16 B, `fs_open`'s suffix rules, `$`'s name through `fs_name`, one printer
+for the rows — as the delta says.
+
+**Holds** (C26): the C64's zero page `$31–$32` and the c128's `$37–$38`,
+free since A1 (`disk_ptr` the m65's alone) and kept as holes so no cell
+moves — no tenant in M2's code; they join the filed ZP compaction with
+the earlier holes, priced there.  `cur_project_name`'s 17th byte (stems
+are 15 since dd4126ac) likewise.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -11097,7 +11158,27 @@ shape; *project-specific* items belong to CSE alone.
   Evidence: `insert_text` left PC at `jsr()`'s sentinel; typing after
   it ran page 0's bytes as code and wrote CSE's `CODE` (§ Test gaps).
 
+- [ ] **C30 — a code review's rewrite estimate is measured first**
+  (Code review 7, 2026-12-04; [CDD Log](cdd_log.md)): README § CDD Code
+  Review's survey — an estimate for a rewrite enters the delta's table
+  only after a sketch of it is assembled and counted; a guess is marked
+  as one.  Evidence: C1's byte-row view (−10…−15 in the delta) measured
+  ~+15 against the code it would replace.
+
+- [ ] **C31 — the doc audit after `git add`** (M2's L1, 2026-12-04;
+  [CDD Log](cdd_log.md)): the ownership audit reads tracked files, so
+  a commit that adds a file runs `dev/audit_doc.py` after the `git add`.
+  Evidence: test_repl_edit.py passed the audit untracked and failed it
+  once committed (24aadce4).
+
 ### Tier C — project-specific
+
+- [ ] **C29 — the glue is items of the cost line** (M2's L1,
+  2026-12-04; [CDD Log](cdd_log.md)): README § The CDD Method's cost
+  line — a feature's estimate lists its glue as items: the dispatch or
+  directive entry, the help line, the frame or prompt handling, the
+  error bookkeeping.  Evidence: L1 estimated ~65 B, measured +193, all
+  of the miss glue.
 
 - [ ] **C28 — a port's cost line is calibrated** (the C128 port's
   close, 2026-12-04; [CDD Log](cdd_log.md)): a milestone's Step 1

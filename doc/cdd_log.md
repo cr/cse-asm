@@ -34,6 +34,73 @@ is per-session, the project's working state recap.
 
 ---
 
+## v1.2 M2 — files, core, and Code review 7 (2026-12-04)
+
+*M2's three cycles — A1 (`.inc`, with W6's stream layer and D2's unit
+prefix), L1 (`e [line]`), A7 (`.brk`) — a bug filed and fixed on the
+way (the 16-character stem), and the review of M2's code that closed
+it.  Record: [TODO § M2 — A1: the record](TODO.md#m2--a1-the-record-2026-12-04),
+§ L1, § A7, [§ Code review 7](TODO.md#code-review-7--m2s-code-the-record-2026-12-04).*
+
+### What worked
+
+- **The design and its rulings before Step 1.**  Each item went
+  design → the operator's rulings → docs → Go.  The rulings changed
+  each design where it mattered (L1's clamped centring, A7's "directive
+  only"), and the one question about the design itself ("A1's `.inc`
+  won't need the KERNAL?") was answered by a sentence, not a rework.
+- **A probe on the real DOS, not the virtual drive.**  The 17-character
+  PRG name was a hypothesis the virtual 1541 could not test; x128's
+  true-drive 1571 recorded the fact in one run (refused, not
+  destructive), which the operator then ruled on.
+- **Writing the docs refined the design.**  A1's Step 1 found nine
+  points the ruled design left open (the vector, the lazy row, the
+  check order, the 20-byte key); each was named for the Go instead of
+  surfacing in code.
+- **The floor page held three times.**  A1 cost a page until the
+  handler's cold half moved, L1 and A7 each did until a piece moved or
+  a few bytes were found; Code review 7 then gave the C64 its edge back
+  (14 → 136 B, 0 → 122 B below `$D000`).
+
+### What didn't
+
+- **The cost line, again, on glue.**  L1 estimated ~65 B and measured
+  +193: the frame handling, the dispatch entry, the help line and the
+  error note, none of them the feature's arithmetic.  A1 landed inside
+  its calibrated band; A7 too, after trims.
+- **A test harness state the product never holds.**  `insert_text`
+  leaves the gap at the end with `ed_cur_line` 0; L1's view test failed
+  for the harness, not the code.  Caught by one test, fixed in the
+  test, but each new harness helper's state is a contract (C27).
+- **An estimate that was never measured.**  Code review 7's C1 (a
+  byte-row view, −10…−15) was larger than the code it would replace;
+  it was refused at the measurement, but it went into the delta as a
+  number.
+- **The ownership audit counts tracked files only**: L1's new test
+  file passed it uncommitted and failed it after the commit.
+
+### Suggested amendments
+
+- *(Tier C, C29)* A feature's cost line counts the glue as items: the
+  dispatch entry, the help line, the frame or prompt handling, the
+  error bookkeeping — L1's miss was all glue.
+- *(Tier B, C30)* A Code Review delta's estimate for a rewrite is
+  measured (a sketch assembled) before it enters the table; a guess is
+  marked as one.
+- *(Tier B, C31)* Run the doc audit once more after `git add` of a new
+  file — the ownership audit reads tracked files.
+
+### Closing summary
+
+M2 on all three platforms: 19 638 / 19 371 / 29 046 / 22 411 B at its
+start (9f4c623f) to 20 321 / 20 054 / 29 797 / 22 999 B after Code
+review 7 (+683 / +683 / +751 / +588); budgets 80 / 79 / 117 / 90; the
+C64 floor `$8F00` → `$8D00`, the c128's held at `1.8000`.  Main suite
+1 706 in ~61 s of 70.  Next: M3 (A3, A5, A4, A2(b)) on the stream
+layer.
+
+---
+
 ## C128 — the port, closed (C0–C8, 2026-12-01 … 2026-12-04)
 
 *The closing entry over the port's per-milestone entries below (C0 to
