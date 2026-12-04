@@ -34,6 +34,44 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C8c — breakpoints and steps outside RAM 0 (2026-12-04)
+
+*A breakpoint as a RAM byte on the c128, mirroring the m65's flat
+breakpoints.  Record:
+[TODO § C128 — the port › C8c — the record](TODO.md#c8c--the-record-2026-12-04).*
+
+### What worked
+
+- **The operator's question before the Go.**  "Why range err on the
+  bottom 1k?" turned a refusal that came from the patch path into the
+  raw window, which also made the requirement (no MMU state moves a
+  restore) hold without any configuration at all.
+- **The size gate as a correctness check.**  +10 / +20 B on builds
+  that must not change exposed a macro that lost the byte in A.
+- **Tests first** caught the step slot written at the wrong offset
+  before any commit.
+
+### What didn't
+
+- **A register contract written, not read.**  `ram_at_view`'s comment
+  said "keeps Y" over an `ldy`; the caller trusted the comment.
+- **A guard found in Step 4**, not Step 2: RAM 0's zero page and
+  stack — the transitions rewrite them — were not in the delta.
+
+### Suggested amendments
+
+- *(Tier B)* A new routine's Clobbers line is checked against its body
+  before its first caller is written.
+- *(Tier B)* A delta that patches memory names, per region, what else
+  writes that region between the patch and the restore.
+
+### Closing summary
+
+Two commits (the budget, the change); c128 +245 B, 88 blocks, the
+floor at the `1.8000` line; c64 and m65 byte-identical; C8 complete.
+
+---
+
 ## C128 Code review 6 — C8b's code (2026-12-04)
 
 *The `cdd-code-review` skill on C8b's changed files, on the

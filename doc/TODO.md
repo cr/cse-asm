@@ -6612,8 +6612,9 @@ sixteen banks, `$10`–`$13` RAM 0–3 raw.
   `;!mmu` in `a`'s report ([§ C8b — the delta](#c8b--s-l-and-the-assembler-through-the-mmu-the-delta-2026-12-04-awaiting-the-operators-go)).
   *Done 2026-12-04 with its amendment, the two states and `j` / `g` on
   all three machines ([§ C8b — the record](#c8b--the-record-2026-12-04)).*
-- **C8c — breakpoints and steps outside RAM 0.**  *(the delta:
-  [§ C8c — the delta](#c8c--breakpoints-and-steps-outside-ram-0-the-delta-2026-12-04-awaiting-the-operators-go))*.
+- **C8c — breakpoints and steps outside RAM 0.**  *Done 2026-12-04
+  ([§ C8c — the record](#c8c--the-record-2026-12-04)); with it C8 is
+  complete.*
 
 **Step 1 (C8a) — done.**  repl.md: § Banks (c128) rewritten (the
 three forms, the twenty banks, the literal's two shapes, the flag
@@ -7867,6 +7868,49 @@ slots); the list's form in any c128 test that prints `; bp N: $AAAA`.
 
 **For the operator's Go:** items 1–7, the cost line (88 blocks, the
 floor ~`1.8000` measured), the tests.
+
+### C8c — the record (2026-12-04)
+
+**Landed:** 5792f81b (the budget: c128 87 → 88 blocks, the floor
+`1.8100` → `1.8000`) and ea6fb4be (C8c: code, tests, docs).
+
+**c128 22 166 → 22 411 B (+245)** against the cost line's 150–220
+(25 B over its top: under the 64 B line, no Scope Creep review); 88
+blocks; the floor **`1.8000` — the line** memory_design.md § Memory
+Map — c128 holds: the c128's next growth comes out of a review or
+needs the operator's ruling on the line.  c64 19 638 / 19 371 and m65
+29 046 B: identical to d6a8b0e8's clean builds (scratch worktree).
+BSS c128 +11 (the slots' 10, `bp_tmp`).  `tests/c128` 290 (60.0 s of
+75), the main suite 1 622 (63.4 s: at its line as before, no
+main-suite test changed), Tier X 54 (49.8 s).
+
+*Against the cost line:* `ram_at_view` / `ram_cfg` took 75 B against
+45 (the `$FF00–$FF04` test, the I/O row and the common-RAM path beside
+the mask); the rest as estimated.
+
+*What changed against the delta:*
+
+- **The raw window, by the operator's question** — the first delta
+  patched under a configuration and refused RAM 1–3's bottom 1 K and
+  `$FF00–$FF04`; revised before the Go (d6a8b0e8): a slot keeps its
+  RAM, the patch goes through `raw_acc`.
+- **Found in Step 4: RAM 0's pages 0 and 1 refused** — the swapped
+  zero page and the stack, which every transition rewrites: a patch
+  there could not survive to be hit.  The one guard the write guard
+  did not already hold; documented in debugger.md § `b` and
+  memory_design.md.
+- **Two bugs of mine, caught before the commit:** the `SLOT_STA` macro
+  ran `SLOT_PTR` on c64 and m65 and lost the byte in A (the size gate
+  showed +10 / +20 B on builds that must not change); `ram_at_view`
+  loads Y with the configuration against its own comment, and
+  `arm_step_bp` stored the step slot at `step_bp+$3F` (the tests: steps
+  ran free).
+- **Restated tests:** S2's step refusal under `$7F` became the step
+  armed in RAM 1 (`o` stops at `$2008`); S2's breakpoint under BASIC's
+  ROM is `b 10.5000` (at that break the view shows the ROM);
+  `test_the_write_guard_and_the_limits` lost `B $C000` and `B 1.2000`.
+
+*Not received, filed:* none.
 
 ### Open rulings (the operator's)
 
