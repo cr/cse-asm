@@ -5586,8 +5586,7 @@ parse_ls_args:
         beq @classify            ; no first arg
 
 .ifdef PLATFORM_DISK_ACC
-        jsr ls_arg               ; either form (repl.md § Banks (c128))
-        sta cnt_flat
+        jsr addr_arg             ; either form (repl.md § Banks (c128))
 .else
         jsr try_expr
 .endif
@@ -5595,23 +5594,46 @@ parse_ls_args:
         inc _arg_count
         ; first arg lands in rp_cnt (as tentative end).  If a second
         ; arg follows, we'll promote it to start and use arg2 as end.
+.ifdef PLATFORM_DISK_ACC
+        lda rp_addr              ; c128: from rp_addr, its space into
+        sta rp_cnt               ;   cnt_flat; rp_addr / rp_flat the
+        lda rp_addr+1            ;   current address again
+        sta rp_cnt+1
+        lda rp_flat
+        sta cnt_flat
+        jsr load_curaddr
+.else
         lda expr_val
         sta rp_cnt
         lda expr_val+1
         sta rp_cnt+1
+.endif
 
         jsr @peek_args
         beq @classify
         ; second-arg candidate present; parse it before we disturb
         ; rp_addr
 .ifdef PLATFORM_DISK_ACC
-        jsr ls_arg
-        tax                     ; its space
+        jsr addr_arg
 .else
         jsr try_expr
 .endif
         bcc @fail
         inc _arg_count
+.ifdef PLATFORM_DISK_ACC
+        ldx rp_cnt              ; c128: arg 1 (rp_cnt, cnt_flat) and arg 2
+        lda rp_addr             ;   (rp_addr, rp_flat) exchanged — START,
+        sta rp_cnt              ;   END
+        stx rp_addr
+        ldx rp_cnt+1
+        lda rp_addr+1
+        sta rp_cnt+1
+        stx rp_addr+1
+        ldx cnt_flat
+        lda rp_flat
+        sta cnt_flat
+        stx rp_flat
+.else
         ; promote: rp_cnt (arg1) → rp_addr (start); expr_val (arg2) → rp_cnt (end)
         lda rp_cnt
         sta rp_addr
@@ -5621,10 +5643,6 @@ parse_ls_args:
         sta rp_cnt
         lda expr_val+1
         sta rp_cnt+1
-.ifdef PLATFORM_DISK_ACC
-        lda cnt_flat            ; the spaces along
-        sta rp_flat
-        stx cnt_flat
 .endif
         jsr @peek_args          ; a third word: trailing garbage
         beq @classify
@@ -5960,31 +5978,6 @@ prg_ok_done:
 ; § On c128, asm_src.md): each byte through the monitor's accessors in
 ; its space, a write under the write guard.
 ; ═══════════════════════════════════════════════════════════
-
-; ls_arg — an argument of `s` / `l` in either form (addr_arg): its
-; value in expr_val, its space in A; rp_addr, rp_flat kept.  C as
-; addr_arg's.  Clobbers X, Y.
-ls_arg:
-        lda rp_addr+1
-        pha
-        lda rp_addr
-        pha
-        lda rp_flat
-        pha
-        jsr addr_arg            ; rp_addr, rp_flat: the argument
-        lda rp_addr
-        sta expr_val
-        lda rp_addr+1
-        sta expr_val+1
-        ldx rp_flat
-        pla
-        sta rp_flat
-        pla
-        sta rp_addr
-        pla
-        sta rp_addr+1
-        txa                     ; (C as addr_arg left it)
-        rts
 
 ; load_prg_acc — `l` of a PRG: the gate at a 16-bit address off the
 ; rest state, then disk_load_prg with ld_byte; the row of what landed,

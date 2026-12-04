@@ -248,7 +248,7 @@ them (27 bytes, C8a and C8b); on m65 the rows below marked m65
 | `raw_page`, `raw_idx`, `raw_y` | 3 | c128: one byte's access — its page and offset (`acc_space`), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) |
 | `raw_p1` | 2 | c128: the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; cse_io.s's `rawc` takes the pointer patched in) |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
-| `cnt_flat` | 1 | c128: `s` / `l`'s `rp_cnt`'s space (`parse_ls_args` through `ls_arg`, C8b) |
+| `cnt_flat` | 1 | c128: `s` / `l`'s `rp_cnt`'s space (`parse_ls_args`: its arguments through `addr_arg`, C8b) |
 | `ld_hdr`, `ld_stop`, `ld_page` | 3 | c128: a PRG `l` (`ld_byte`, `ld_guard`) — the header's bytes to come (0 the data, `$FF` past `$FFFF`), why it stopped (1 the guard, 2 the user's no), the page the guard cleared |
 | `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
 | `fl_y` | 1 | m65: `slot_offset`'s scratch |
