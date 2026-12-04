@@ -2380,9 +2380,12 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   [platform_layer.md § Display](platform_layer.md#display)); a fresh
   `j` / `g` gives the program the run premise's `$FC` (1 MHz) in either
   display, and a break keeps the program's `$D030` apart from CSE's.
-  Step 1 asks which is meant — the program started at 2 MHz with the
-  VDC, `C` (or `r`) showing and setting the speed, or a speed seen on
-  hardware that the docs do not match.  Cost *(mine)*: ~40–100 B,
+  *The operator's answer (2026-12-04): "Programs start as they would
+  by BASIC's SYS if the 80 columns mode is active."* — the start state
+  of `j` / `g` in 80 columns is a `SYS` typed in BASIC with the VDC
+  showing; that state (`$D030` among it) is recorded on `x128` first
+  (the run premise was recorded at a 40-column `SYS`), then the run
+  premise takes a display-dependent `$D030`.  Cost *(mine)*: ~40–100 B,
   `cmd_color`'s c128 body; on the c128 the packed area has 35 B, so it
   lands in `XHIGH` (639 B) or after the I/O-block review.
 
