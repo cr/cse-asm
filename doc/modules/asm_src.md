@@ -8,8 +8,9 @@
 |------|------|
 | [`src/asm_src.s`](../../src/asm_src.s) | implementation |
 | [`tests/unit/test_asm_src.py`](../../tests/unit/test_asm_src.py) | test contract |
-| [`tests/integration/test_m65_asm_src.py`](../../tests/integration/test_m65_asm_src.py) | test contract — on the m65 PRG: a far backward and a forward branch pass-stable in a source; the banks (flat `.org`, the gate, flat labels, the same-bank rule, `.dd`, the segment and save lines); `.inc` from IEC unit 10 |
+| [`tests/integration/test_m65_asm_src.py`](../../tests/integration/test_m65_asm_src.py) | test contract — on the m65 PRG: a far backward and a forward branch pass-stable in a source; the banks (flat `.org`, the gate, flat labels, the same-bank rule, `.dd`, the segment and save lines); `.inc` from IEC unit 10; a flat `.out` file with a placed `.bin`, and its bank rule |
 | [`tests/integration/test_asm_inc.py`](../../tests/integration/test_asm_inc.py) | test contract — `.inc` on the C64 PRG with virtual 1541s: the lines in place across the files, the rows, each file's numbering, the refusals (`nest`, `dup inc`, `fail`, the name's), the unit prefix in `.inc`, `l`, `s` and the save line, a warm start inside an included file |
+| [`tests/integration/test_asm_out.py`](../../tests/integration/test_asm_out.py) | test contract — `.out` and `.bin` on the C64 PRG with virtual 1541s: a file's bytes, type and row, the save line's scope, several files, `dup out`, no file once the job has an error, `nest`, the gaps' zeros forward and backward; `.bin` placed and in line, each type, the pass that reads, in a file, a missing file, the operands |
 
 Its test bundle's stub, [`dev/asm_src_test_stub.s`](../../dev/asm_src_test_stub.s),
 is owned by [build_system.md](../build_system.md).
@@ -41,7 +42,8 @@ caller's again (`.cpu` never leaks).  The KERNAL is banked in
   origin (A/X) if any byte is emitted before the first `.org`/`.bas`,
   else the first `.org`/`.bas` address.
 - `asm_size` (2B) — total bytes laid out across all segments (pass 1;
-  counted whether or not `_emit_byte` wrote them).
+  counted whether or not `_emit_byte` wrote them; the zeros of an
+  `.out` file's gaps are among them).
 - `asm_errors` (2B) — error count: every `emit_error` on pass 1, plus
   the vocal forward-reference errors of pass 0
   ([§ `_vocal_fwd_err`](#_vocal_fwd_err)).
@@ -117,8 +119,8 @@ scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`fold_char_a`, `sym_define`, `sym_clear`,
 `sym_stamp`, `sym_fwd`), gap_buffer (`define_ws_syms`, `ed_read_line`,
 `ed_read_rewind`, `ed_src`, `ed_src_text`; on m65 `clip_base`), disk
-(`fs_name`, `fs_open`, `fs_getc`, `fs_close`, `fs_key`, `fl_buf`), log (`log_open`, `log_open_puts`, `log_close`, `log_info`, `seg_line`,
-`puts_imm`; on m65 also `info_bank`), mem (c64 `kernal_bank_out`,
+(`fs_name`, `fs_open`, `fs_getc`, `fs_close`, `fs_key`, `fl_buf`, `disk_save_prg`), log (`log_open`, `log_open_puts`, `log_close`, `log_info`, `seg_line`, `out_line`,
+`puts_imm`; on m65 and c128 also `info_bank`), mem (c64 `kernal_bank_out`,
 `kernal_bank_in`; on m65 `far_write_ok`, the emit gate), cse_io (`io_is_blank`, `pet_to_scr`, `io_puts`,
 `io_putc`, `io_putdec`, `io_puthex4`, `io_clear_eol`, `io_utoa`,
 `dec_buf`), screen
@@ -126,7 +128,7 @@ scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `err_overflow`, the `s_*` messages), zp (`kernal_out`, `asm_*`,
 `expr_*` (`asm_ptr` its alias), `sym_*`, `_as_wsize`, `asm_pass`,
 `clip_base` (c64, c128), `cur_project_name` (BSS on m65), `rp_addr`, `rp_cnt`, `rp_save2`,
-`rp_ptr2`).
+`rp_ptr2`, `_io_tmp` (`.out`'s save: the start).
 
 The ACC label-shadow warning `;!a shadow` is emitted by
 `addr_mode.s::mode_parse`, not by asm_src
@@ -343,9 +345,10 @@ nothing):
 `asm_assemble` holds the KERNAL banked out across both passes.  Inside
 the batch, `asm_line`'s and symtab's `kernal_bank_out`/`kernal_bank_in`
 calls are no-ops, so each line costs only a flag check — not a full
-`$01` write.  The one exception is an included file: its stream calls
-the KERNAL, so `_inc_open`'s `fs_open`, the end's `fs_close` and every
-byte's read run with `$01` set directly (`KIN` / `KOUT`: `_kin` and
+`$01` write.  The one exception is a file: its stream calls
+the KERNAL, so an `.inc`'s or a `.bin`'s `fs_open` (`_k_open`), its
+`fs_close` (`_k_close`), every byte's read and an `.out` file's save
+and row (`_out_close`) run with `$01` set directly (`KIN` / `KOUT`: `_kin` and
 `_kout`, A, X, Y and C kept, one routine pair for every site) — the
 read through `_inc_getc`, the byte source `_inc_open` puts in `ed_src`
 on the c64 (`fs_getc` itself on m65 and c128) — as the prints below
@@ -469,14 +472,13 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_line_num` | 2 | current source line, 1-based — of the included file while one is read |
 | `_main_line` | 2 | the including line's number while an included file is read ([§ `.inc`](#inc)) |
 | `_in_inc` | 1 | the line source: 0 the editor source, 1 an included file (no line read yet), 2 an included file whose `; file` row is out |
-| `_out_key` | 19 | `.out`: the open file's `fs_key` image (`"`, the unit, the name), kept while `.inc` and `.bin` use `fs_key`; `_out_key+1` = 0: no file open ([§ `.out` and `.bin`](#out-and-bin)) |
-| `_out_lo`, `_out_hi` | 2 + 2 | `.out`: the file's lowest byte and the end of its highest (exclusive), from its segments |
-| `_out_bank` | 2 (m65), 1 (c128) | `.out`: the file's bank (`asm_pc`'s bank bytes / `asm_spc`), the one its `.org`s must keep |
+| `_out_key` | 19 | `.out`: the open file's `fs_key` image (`"`, the unit, the name), kept while `.inc` and `.bin` use `fs_key`; its first byte 0: no file open ([§ `.out` and `.bin`](#out-and-bin)).  On the c64 in `KBSS`, under the KERNAL: read inside a pass alone |
+| `_out_lo`, `_out_hi` | 2 + 2 | `.out`: the file's lowest byte and the end of its highest (exclusive; 0: no byte yet), from its segments; directly after `_min_pc` / `_max_pc` (asserted) |
 | `_line_buf` | 40 | the line `ed_read_line` returns ([`LINE_MAX`](../platform_layer.md#display) + 1; 80 on m65) |
 | `_scope_name` | 24 | last global label (≤ 23 chars + NUL) |
 | `_full_label` | 48 | `scope.local` (≤ 23 + `.` + ≤ 23 + NUL); also `_insn_out`, `asm_line`'s output scratch |
 | `_insn_buf` | 58 | instruction text: mnemonic word ≤ 8 + space + operand with locals expanded, NUL — `@put` refuses the 58th byte with `too long` |
-| `_eb_idx` | 1 | `.bas` string length |
+| `_eb_idx` | 1 | `.bas` string length; `.bin` reuses it as `_bin_m`, its type and placing ([§ `.out` and `.bin`](#out-and-bin); never live at once) |
 | `_eb_end` | 1 | `.bas`: the string's closing quote, 0 when the line ends inside it, $FF without a string; an instruction's operand copy reuses it as `_as_q`, its quote state (never live at once) |
 | `_ib_idx` | 1 | write index into `_insn_buf` |
 | `_seg_pc` | 2 | current segment start |
@@ -488,8 +490,9 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_org_set` | 1 | nonzero after the first `.org`/`.bas` of pass 0 |
 | `_dir_errs` | 1 | `asm_errors` (low byte) before a directive: the line-end check runs only when the directive reported nothing |
 
-Total 223 bytes; on m65 267 (`_out_bank`, `asm_def_bank` and the 40 more bytes of
-`_line_buf`).
+Total 223 bytes (on the c64 19 of them, `_out_key`, in `KBSS`); on m65
+265 (`asm_def_bank` and the 40 more bytes of `_line_buf`), on c128 266
+(`asm_cb`, `asm_spc` and the 40).
 
 `asm_pass` is not asm_src's: it is zp.s's
 ([asm_err.md § asm_pass](asm_err.md#asm_pass)); asm_src writes it at
@@ -505,10 +508,11 @@ table, program counter, `.cpu` and label scope, as if typed there —
 read from disk line by line on both passes; the text never enters the
 gap buffer.  `.inc` is two halves: `d_inc`, KERNAL-free and cold
 (`KCODE`: a directive runs inside a pass, where the c64's KERNAL is out),
-does checks 1–4 with `_file_key` and `_seed_key`, then leaves by `jmp` for
+does checks 1–4 — 1–3 in `_fname`, the front `.out` and `.bin` share, 4
+with `_file_key` (and `_seed_key`) —, then leaves by `jmp` for
 `_inc_open` (`SEG_XCODE` with the module: resident on the c64, `XHIGH`
-on the c128), which opens the file through the KERNAL — `KIN`,
-`fs_open`, `KOUT` — and switches (5–6); the cold half never resumes after
+on the c128), which opens the file through the KERNAL — `_k_open`:
+`KIN`, `fs_open`, `KOUT` — and switches (5–6); the cold half never resumes after
 the KERNAL is switched in.  Both run on both passes, each check in this
 order, each refusal skipping the file:
 
@@ -545,14 +549,14 @@ an included file yields sets `_line_num` := 0 (it then counts as 1)
 and `_in_inc` := 2, and on pass 1 prints `; file NAME` (`_row`:
 `log_open_puts` of `str_tag_file`, `file ` — the `; org` row's tag
 column — then `fs_key`'s name, `log_close`).  At the stream's end
-(`ed_read_line`'s EOF) `do_pass` calls `fs_close` (bracketed), sets
+(`ed_read_line`'s EOF) `do_pass` calls `fs_close` (bracketed: `_k_close`), sets
 `_line_num` := `_main_line`, `ed_src` := `ed_read_byte` (gap_buffer.s's
 `ed_src_text`); on pass 1, when `_in_inc` was 2, prints
 `; file STEM` — `cur_project_name`, or `out` while it is empty, the
 save line's name; `_in_inc` := 0.  When `fs_close` returned A ≠ 0 —
 a read error, or a status other than `0x`: a missing file shows here
 as `62,file not found` — the `.inc` line has `fail` and the status
-row.  Then the editor source goes on from the line after the `.inc`.
+row (`_fail_row`).  Then the editor source goes on from the line after the `.inc`.
 
 A missing file thus prints no `; file` row: no line came from it.  A
 file with no byte at all is `fail` too — the stream's first read ends
@@ -576,56 +580,97 @@ program.
 
 [assembler_syntax.md § `.out`](../assembler_syntax.md#out--write-a-file),
 [§ `.bin`](../assembler_syntax.md#bin--load-a-binary-file).  Both take
-their name as `.inc` does — `_qscan`, the NUL in place, `fs_name` — a
-front the three handlers share; both are `nest` in an included file
-(one stream, LFN 2: `.inc` holds it), cold like `d_inc`, with a resident
-KERNAL half entered by `jmp`.
+their name as `.inc` does, through `_fname`, the front the three
+handlers share: `_qscan`, the NUL in place, `nest` in an included file
+(one stream, LFN 2: `.inc` holds it), `fs_name` (`too long`) — a
+refusal abandons the directive (the return dropped, as
+`_eval_strict`'s).  Their code is the pass's (`SEG_PASS`: cold on the
+c64, as `d_inc`; `XCODE` on the c128); what calls the KERNAL from it
+goes through resident brackets — `_k_open` and `_k_close` (the
+stream), `_inc_getc`, `_fail_row` — and `_out_close`, resident whole.
 
 **`.out`.**  A file is state, not a stream: its bytes go to memory
 through `_emit_byte` like any others, and its range is saved from
 there when it closes.
-- `d_out`: closes the open file (`_out_close`); bare, that is all.
-  With a name: the key defined (`_file_key`: `sym full`; a repeat
-  `dup out`, `s_dup_out` — the table `.inc`'s keys share, so a file the
-  job included is refused too); `_out_key` := `fs_key`, `_out_lo` :=
-  `$FFFF`, `_out_hi` := 0, `_out_bank` := the open segment's bank.  The open segment is closed and reopened at
-  the same address (`_seg_log_close` / `_seg_log_open`), so the bytes
-  before the `.out` are not the file's.
+- `d_out`: closes the open file (`_out_close`) and opens a segment at
+  the same address (`_seg_log_open`), so the bytes before the `.out`
+  are not the file's; bare, that is all.  With a name: `_fname`; the
+  key defined (`_file_key`: `sym full`; a repeat `dup out`,
+  `s_dup_out` — the table `.inc`'s keys share, so a file the job
+  included is refused too); `_out_key` := `fs_key`, `_out_lo` :=
+  `$FFFF`, `_out_hi` := 0.  A name's refusal comes after the close:
+  the file before it was complete, and is written.
 - **The range**: `_seg_log_close`, where a segment's start and end are
-  known, widens `_out_lo` / `_out_hi` while a file is open, and keeps a
-  file's segments out of `_min_pc` / `_max_pc` (the save line's).
-- **The gap rule**, in `_set_org` while a file is open, pass 1: the
-  new origin above `_out_hi` — `$00` through `_emit_byte` from `_out_hi`
-  up to it (the gate as for any byte; the fill is not a segment: no
-  row, not in `asm_size`); a segment that closes below `_out_lo` fills
-  up to it the same way.  Another bank than `_out_bank`: `range`, the
-  origin not taken.
-- `_out_close` (the next `.out`, a bare one, the pass's end; pass 1):
-  the segment closed first; nothing to do when no file is open or it
-  has no byte; when `asm_errors` ≠ 0 — an error anywhere in the job
-  so far, the sizing pass's included — no file.  Else `fs_key` := `_out_key`, the size
-  `_out_hi − _out_lo`, `_io_tmp` := `_out_lo`, and disk.s's
-  `disk_save_prg` (a PRG) or `disk_save_raw` (the name ends `,s` /
-  `,u`) with the KERNAL banked in (`KIN` / `KOUT`) — `s`'s own save, on
-  the c128 through the REPL's byte routine (`callback`, set by `a`).  A
-  failed save is `fail` and the drive's status row; a written file its
-  row, `; out  AAAA-BBBB NNNNNb name` (log.s's `out_line`).
-- Each pass starts with no file open; `asm_assemble` calls
-  `_out_close` after `do_pass` on the emitting pass.
+  known, asks `_out_seg` which range a segment with bytes widens — the
+  save line's (`_min_pc` / `_max_pc`, X = 0) or, while a file is open,
+  the file's (`_out_lo` / `_out_hi`, X = 4: the two pairs are adjacent,
+  asserted, and one indexed path updates either).  So a file's
+  segments stay out of the save line, and a flat or bank segment,
+  which the save line skips, is in its file.
+- **The gap rule**, pass 1, for a file that has bytes (`_out_any`).
+  Forward — `_out_org`, which `_set_org` calls for every origin: an
+  origin above `_out_hi` has `$00` from `_out_hi` up to it.  Backward —
+  `_out_seg`: a segment that closes below `_out_lo` has `$00` from its
+  end up to `_out_lo`, `asm_pc` kept.  Both through `_gap`, which
+  turns the distance into `_fill`'s count (`.res`'s loop) of
+  `_emit_byte` calls: the gate as for any byte (a refused one is the
+  line's `range`), no segment and no row; the bytes count in
+  `asm_size`.
+- **The bank rule** (m65, c128), for a file that has bytes: its
+  segments' bank is the open one's, so an origin in another is refused
+  — m65: `_out_org` compares the origin's bank bytes with `asm_pc`'s
+  and answers C = 1; c128: `_org_spc` compares the new space with
+  `asm_spc` —, `_oor` set (the line's `range`), the origin not taken,
+  a segment opened where the program counter stood.  Before a file's
+  first byte any origin is taken: its first bytes say which bank the
+  file is in.
+- `_out_close` (the next `.out`, a bare one, each pass's end —
+  `asm_assemble` calls it where it closed the last segment): the
+  segment closed first (`_seg_log_close`; `_oor_chk` for a gap byte
+  refused there); then nothing to save when no file is open or it has
+  no byte, on the sizing pass, or when `asm_errors` ≠ 0 — an error
+  anywhere in the job so far, the sizing pass's included.  Else
+  `fs_key` := `_out_key`, `_io_tmp` := `_out_lo` (m65: its bank bytes
+  `asm_pc`'s, the far pointer whole; c128: `rp_ptr2` := `_out_lo`,
+  which the REPL's byte routine reads in `asm_spc`'s space — disk.s's
+  `callback`, set by `a`), the size `_out_hi − _out_lo`, and disk.s's
+  `disk_save_prg` with the KERNAL banked in (`KIN` / `KOUT`) — `s`'s
+  own save, which writes the load address for a PRG alone (a name that
+  ends `,s` / `,u`: disk.s's `fs_type`).  A failed save is `fail` and
+  the drive's status row (`_fail_row`); a written file its row,
+  `; out  AAAA-BBBB NNNNNb name` (log.s's `out_line`).  Then `_out_key`
+  := 0: no file open.
+- Each pass starts with no file open (`asm_assemble`: `_out_key` := 0).
 
-**`.bin`.**  `d_bin`: the name; then the optional argument — `*`
-alone, or an address through `.org`'s own reader (`d_org`'s path: the
-m65's flat values, the c128's bank literals).  *In line* (`*`, or a
-file without a load address and no argument): the bytes through
-`_emit_byte` at the program counter, on both passes (pass 0 needs their
-count).  *Placed* (a PRG at its header's address, or the argument): the
-program counter saved, `_set_org` at the address — the header's in the
-open segment's bank —, the bytes, `_set_org` back; pass 0 reads
-nothing.  The KERNAL half (resident): `fs_open` (`r`, the name's type;
-`p` for a bare name), a PRG's two header bytes (`fs_getc` twice: the
-address, or dropped under an argument), the loop `fs_getc` →
-`_emit_byte` (on the c64 `_inc_getc`: banked per byte), `fs_close`; a
-failure is `.inc`'s (`_fail_err`, the status row).
+A file whose last byte lies at `$FFFF` is not seen whole: `_out_hi`
+is the exclusive end, 0 after the wrap — the save line's `_max_pc` has
+the same blind spot.
+
+**`.bin`.**  `d_bin`: `_fname`; the type from the name's end — a PRG,
+its first two bytes the load address, unless the name ends `,x` with
+`x` not `p` (`,s`, `,u`, `,r`); then the optional argument — `*`
+alone, or an address.  `_bin_m` holds both: bit 7 no load address in
+the file; the rest 0 *in line* (`*`, or a file without a load address
+and no argument), 1 *placed* at the argument, 2 placed at the file's
+own address.
+- *In line*: `_bin_load` on both passes (pass 0 needs the count) — the
+  bytes through `_emit_byte` at the program counter.
+- *Placed*, pass 1 alone (pass 0 returns before anything is read or
+  evaluated): the program counter pushed (m65: its four bytes; c128:
+  `asm_spc` too).  At the argument, `d_org` itself reads the address
+  and sets the origin (the m65's flat values, the c128's bank
+  literals, an open file's rules) — when it reported or refused
+  (`asm_errors` against `_dir_errs`, `_oor`), nothing is read.  Then
+  `_bin_load`, and `_bin_back`: the program counter popped and set
+  again through `_set_org` (c128: `_org_spc`), a segment there as
+  before.
+- `_bin_load`: `_k_open` (`r`; type `p` unless the name says
+  otherwise); a PRG's two header bytes (`INC_GETC` twice — on the c64
+  `_inc_getc`, banked per byte) — at the file's own address they are
+  the origin, in the open segment's bank (`_set_org`), else dropped;
+  the loop `INC_GETC` → `_emit_byte`; `_k_close`.  A file not opened,
+  not read whole or missing is `fail` and the status row (`_fail_row`:
+  an empty row when no drive answered, as the REPL's `l`).
 
 ## Error and warning lines
 
@@ -640,7 +685,7 @@ documents point here.
 | `; org  AAAA-BBBB NNNNNb` | `_seg_log_close` → `seg_line` (log.s) | pass 1, each non-empty segment |
 | `; file NAME` | `do_pass` | pass 1, the first line read from an included file — `NAME` its name after any unit prefix |
 | `; file STEM` | `do_pass` | pass 1, an included file's end, when it yielded a line — `STEM` the project's (`cur_project_name`, `out` if none) |
-| `; NN,text,TT,SS` | `do_pass` (`log_info` of `fl_buf`) | pass 1, after an included file's `;?N: fail`: the drive's status (none when no drive answered) |
+| `; NN,text,TT,SS` | `_fail_row` (`log_info` of `fl_buf`) | pass 1, after the `;?N: fail` of an included file's end, of a `.bin` or of an `.out` file's save: the drive's status (an `.inc` no drive answered: none; a `.bin` or a save: an empty row, as the REPL's) |
 | `; out  AAAA-BBBB NNNNNb name` | `_out_close` → `out_line` (log.s) | pass 1, each file `.out` wrote, at its close |
 | `; N err` | repl.s `exec_line` (`a`) | after the assembly, `N` = `asm_assemble`'s nonzero error count |
 | `; ok` + save line | repl.s `exec_line` (`a`), `seg_print_save` | after an assembly with no errors |

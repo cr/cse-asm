@@ -245,3 +245,25 @@ def test_inc_reads_a_file_from_another_unit(s):
     r = rows(s)
     assert r[r.index("; file lib") + 1] == "; file out", r
     assert s.v("cur_device") == 8
+
+
+def test_out_saves_a_flat_file_and_its_orgs_keep_the_bank(s):
+    """asm_src.md § `.out` and `.bin` on the m65: a file whose `.org` is
+    flat is saved from its bank (disk_save_prg's far pointer whole, the
+    row with the bank), a `.bin` placed at a flat address in it its
+    bytes after the gap's zeros, the program counter back in its bank;
+    another bank's `.org` in a file with bytes is `range` and not
+    taken — and that file, the job's error in it, is not written."""
+    d = s.e.attach_drive(8)
+    d.put("SPR", b"\xaa\xbb", type="SEQ")
+    s.e.memory[s.cell("cur_device")] = 8
+    fpoke(s, 5, 0x3000, [0x00])
+    src = ('.out "a"\r\t.org 4.2000\r\tlda #$5a\r.bin "spr,s", 4.2010\r'
+           '.out "b"\r\t.org 4.3000\r\tnop\r\t.org 5.3000\r\trts\r')
+    assert assemble(s, src) == 1
+    r = rows(s)
+    assert d.get("A") == b"\x00\x20\xa9\x5a" + bytes(14) + b"\xaa\xbb"
+    assert "; out  4.2000-2011    18b a" in r, r
+    assert ";?8: range" in r and d.find("B") is None, r
+    assert fpeek(s, 4, 0x3000, 2) == [0xEA, 0x60] and fpeek(s, 5, 0x3000) == [0x00]
+

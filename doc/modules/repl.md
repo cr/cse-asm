@@ -800,7 +800,7 @@ RUN/STOP+RESTORE ends it as any command.
 |-----|------------|-----------|-----------------------|----------------------------------------------|
 | `.` | asm/disasm | yes       | `1000:. lda #$00`    | Single instruction; full expressions in operands.  See the input-shape matrix. |
 | `d` | disassemble| yes       | `1000:d`, `d main`, `d $2000` | Disassemble `block_size` bytes at the expression (`addr_arg`, the address argument the transfers `h`, `f` and `T` read too: on m65 flat when it is, [§ Banks](#banks-m65)), or at `cur_addr` when bare; an expression error lists nothing.  Rejects trailing garbage. |
-| `a` | assemble   | yes       | `a`                   | Assemble the source buffer; the default origin is `cur_addr` ([asm_src.md](asm_src.md)).  Prints `; asm...`, the segment rows (and `.out`'s file rows), then `; ok` and the executable save row — for what was assembled outside any `.out` file — or `; N err`.  On the c128 `a` also sets disk.s's `callback` to `sv_byte`, the byte routine an `.out` file's save reads memory through, as `s`'s.  On success `dbg_reason` = DBG_NONE and `cur_addr` = `main` if defined. |
+| `a` | assemble   | yes       | `a`                   | Assemble the source buffer; the default origin is `cur_addr` ([asm_src.md](asm_src.md)).  Prints `; asm...`, the segment rows (and `.out`'s file rows), then `; ok` and the executable save row — for what was assembled outside any `.out` file — or `; N err`.  On the c128 `a` also sets disk.s's `callback` to `out_byte` — `sv_byte`, the byte routine `s` reads memory through, entered with the space the assembler's open segment has (`asm_spc`): an `.out` file's save reads through it.  On success `dbg_reason` = DBG_NONE and `cur_addr` = `main` if defined. |
 
 ### Commands — Execution
 

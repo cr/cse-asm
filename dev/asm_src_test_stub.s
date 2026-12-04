@@ -48,6 +48,9 @@
         .export ed_src, ed_src_text
         .export fs_name, fs_open, fs_getc, fs_close, fs_key, fl_buf
         .export log_open_puts, log_info
+        ; .out's (asm_src.md § .out and .bin): the save and its row —
+        ; .out and .bin are tested on the PRG (test_asm_out.py)
+        .export disk_save_prg, out_line
 
         .import asm_assemble
         .importzp clip_base             ; zp.s: the workspace's bound (gap_buffer.s
@@ -182,6 +185,7 @@ seg_line:
 define_ws_syms:
 log_open_puts:
 log_info:
+out_line:
         rts
 
 ; .inc's disk side: every name fits (fs_name), no device answers
@@ -199,6 +203,7 @@ fs_getc:
         tax
         rts
 fs_close:
+disk_save_prg:                  ; (every save succeeds)
         lda #0
         tax
 ed_src_text:

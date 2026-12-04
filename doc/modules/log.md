@@ -91,14 +91,18 @@ table), and:
 - `prg_line`: no tag input — it sets `rp_ptr2` = `str_tag_prg`
   (`prg`) and `rp_save2` = 0;
 - `free_line`: `rp_ptr2` = tag string, `_info_mode` (0 = highlight
-  the range, 1 = not; copied inverted into `rp_save2`).
-**Out:** `"; TAG  AAAA-BBBB NNNNNb"` (`free_line`: `… NNNNNb free`)
+  the range, 1 = not; copied inverted into `rp_save2`);
+- `out_line`: A/X = the string after the size (a written file's
+  name); no tag input — it sets `rp_ptr2` = `str_tag_out` (`out`) and
+  `rp_save2` = 0.
+**Out:** `"; TAG  AAAA-BBBB NNNNNb"` (`free_line`: `… NNNNNb free`;
+`out_line`: `… NNNNNb name`)
 line at a fresh row, padded with spaces to the width (`WIDTH`), then
 newline.
 `NNNNN` is the inclusive size, right-aligned in five columns; on m65
 a whole bank (`0000`–`FFFF`, a size that wraps 16 bits) is `65536`.
 **Clobbers:** A, X, Y, `_io_tmp`, `_io_scr`, newline's clobbers;
-`prg_line` also `rp_ptr2`,
+`prg_line` and `out_line` also `rp_ptr2`,
 `rp_save2` and `rp_cnt` (decremented); `free_line` also `rp_save2`
 and `rp_tmp` (`puts`; on m65 a whole-bank size prints through `puts`
 too, on every entry).  `rp_addr` is not modified.
@@ -108,7 +112,7 @@ too, on every entry).  `rp_addr` is not modified.
 | `seg_line` | inclusive end (asm_src passes `asm_pc - 1`) | `"b"` | asm_src.s `_seg_log_close` |
 | `prg_line` | exclusive end (decremented internally) | `"b"` | repl.s `prg_ok_done` (PRG load/save) |
 | `free_line` | inclusive end | `"b free"` | repl.s `cmd_info` |
-| `out_line` | inclusive end | `"b "` and the string at `rp_ptr` (a file's name: the variable part last) | asm_src.s `_out_close` (`.out`) |
+| `out_line` | exclusive end (decremented internally, as `prg_line`: the shared `_tag_excl`) | `"b "` and the string A/X (a file's name: the variable part last); the tag `out` and no highlight are its own | asm_src.s `_out_close` (`.out`) |
 
 ### info_line / info_line_head / info_line_tail
 `info_line` and `free_line` are cold code (`KCODE`,
@@ -161,7 +165,7 @@ repl.s's `io_addr`'s (exported; `PLATFORM_FLAT` without
 `io_puthex4`, `io_clear_eol`, `_io_scr_setup`, `_io_scr`), screen
 (`newline`; m65 `hl_pal`, `theme_fg`), zp (`rp_tmp`, m65 `io_colour`, `rp_ptr`, `rp_ptr2`, `rp_addr`, `rp_cnt`,
 `rp_save2`, `_info_mode`, `fk_chain`),
-strings (`str_free_suf`, `str_tag_prg`)
+strings (`str_free_suf`, `str_tag_prg`, `str_tag_out`)
 
 ## Design
 

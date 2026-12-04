@@ -329,6 +329,40 @@ def test_inc_assembles_a_files_lines_in_place(emu, drive):
     assert emu.memory.phys[LDTND] == 0
 
 
+# ── M3: `.out` and `.bin` (asm_src.md § `.out` and `.bin`) ─────────
+
+def test_out_saves_a_banks_file_and_bin_reads_one(emu, drive):
+    """A file in RAM 1 saved through the REPL's byte routine (disk.s's
+    callback, repl.s out_byte: the segment's space), its row with the
+    bank; a `.bin` placed at a bank address in it: its bytes after the
+    gap's zeros, the program counter back in its space; no file left
+    open."""
+    drive.put("SPR", b"\xaa\xbb", "SEQ")
+    drive.put("PROJ", b'.OUT "HI"\r\xa0.ORG 11.2000\r\xa0LDA #$5A\r'
+              b'.BIN "SPR,S", 11.2010\r\xa0NOP\r.OUT\r\xa0.ORG $3000\r\xa0RTS\r', "SEQ")
+    run(emu, 'l "proj"')
+    out = run(emu, "a")
+    assert "; ok" in out, out
+    hi = b"\xa9\x5a\xea" + bytes(13) + b"\xaa\xbb"
+    assert drive.get("HI") == b"\x00\x20" + hi
+    assert "; out  11.2000-2011    18b hi" in out, out
+    assert bank(emu, 1, 0x2000, 18) == hi
+    assert bank(emu, 0, 0x3000, 1) == b"\x60"
+    assert emu.memory.phys[LDTND] == 0
+
+
+def test_a_files_orgs_keep_its_bank(emu, drive):
+    """Another bank's `.org` in a file with bytes is `range`, the origin
+    not taken; the job has an error: no file."""
+    drive.put("PROJ", b'.OUT "HI"\r\xa0.ORG 11.2000\r\xa0NOP\r\xa0.ORG $3000\r'
+              b'\xa0RTS\r', "SEQ")
+    run(emu, 'l "proj"')
+    out = run(emu, "a")
+    assert ";?4: range" in out, out
+    assert bank(emu, 1, 0x2000, 2) == b"\xea\x60"
+    assert drive.find("HI") is None
+
+
 # ── M2's L1: `e N` (repl.md § `e`) ────────────────────────────────
 
 def test_e_enters_the_editor_at_a_line_centred(emu, drive):

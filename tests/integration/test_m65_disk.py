@@ -107,8 +107,11 @@ def ax(s):
 
 
 def save_prg(s, size=4):
+    """disk.md § disk_save_prg: _io_tmp is the far pointer whole, the
+    caller's (`s`: FAR_USER; .out: the file's bank) — here flat 0.4000."""
     io_tmp = s.cell("_io_tmp")
-    s.e.memory[io_tmp], s.e.memory[io_tmp + 1] = 0x00, 0x40
+    for i, b in enumerate((0x00, 0x40, 0x00, 0x00)):
+        s.e.memory[io_tmp + i] = b
     s.call("disk_save_prg", a=size & 0xFF, x=size >> 8)
 
 
@@ -166,7 +169,7 @@ def test_load_prg_and_the_status(drv_each):
     assert s.peek(0x6000, 3) == [1, 2, 3]
 
 
-def test_save_prg_takes_the_users_bytes_from_bank_0(drv):
+def test_save_prg_takes_the_bytes_at_its_far_pointer(drv):
     s, d = drv
     s.poke(0x4000, [0xA9, 0x01, 0xEA, 0x60])
     save_prg(s)

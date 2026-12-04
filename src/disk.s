@@ -51,6 +51,8 @@ eof_flag:        .res 1     ; the last READST of a read (fs_getc)
 fl_buf:          .res 32
 fs_key:          .res 19    ; '"', the unit, the name (<= 16), NUL (disk.md § fs_key)
 open_buf:        .res 28    ; fs_open's open string
+fs_type:         .res 1     ; fs_open: the file's type ('s' / 'p' / 'u': the
+                            ;   name's own suffix, else the caller's)
 
 ; ═════════════════════════════════════════════════════════
 ; fs_name — the name at rp_ptr2 (NUL-terminated, CSE's view) into
@@ -115,7 +117,8 @@ fs_name:
 ;   In:  A = mode ('r'/'w'), X = type ('s' or 'p').
 ;   Write mode prepends "@:" (save-with-replace).  Appends
 ;   ",<type>,<mode>" — only ",<mode>" if the name already ends with
-;   ",s" / ",p", nothing if it ends with ",r" / ",w".
+;   ",s" / ",p" / ",u" (the type then the name's: fs_type), nothing if
+;   it ends with ",r" / ",w".
 ;   Out: C = 0: open, CHKIN 2 ('r') or CHKOUT 2 ('w'); the counters
 ;        cleared (disk_seq_bytes 0, disk_seq_lines 1: N CRs are N + 1
 ;        lines), eof_flag 0.
@@ -126,7 +129,7 @@ fs_name:
 ; ═════════════════════════════════════════════════════════
 .proc fs_open
         sta @mode
-        stx @type
+        stx fs_type
         ldx #0
         cmp #'w'
         bne @copy
@@ -159,15 +162,19 @@ fs_name:
         cmp #'w'
         beq @done
         cmp #'s'
-        beq @add_mode
+        beq @typed
         cmp #'p'
-        beq @add_mode
+        beq @typed
+        cmp #'u'
+        bne @add_full
+@typed: sta fs_type             ; the name's own type
+        beq @add_mode           ; (always: the compare matched)
 
 @add_full:                      ; ,<type> — then ,<mode> below
         lda #','
         sta open_buf,x
         inx
-        lda @type
+        lda fs_type
         sta open_buf,x
         inx
 @add_mode:
@@ -207,7 +214,6 @@ fs_name:
 
         .segment "BSS"      ; CODE stays read-only
 @mode:  .res 1
-@type:  .res 1
         .segment "CODE"
 .endproc
 
@@ -914,11 +920,14 @@ _seq_count:
 ; ═════════════════════════════════════════════════════════
 ; disk_save_prg
 ;   A/X = size; fs_key = the name and the unit
-;   _io_tmp  = start address (ZP, set by caller)
+;   _io_tmp  = start address (ZP, set by caller: on m65 the far pointer
+;   whole — repl.s's `s` FAR_USER, asm_src.s's .out the file's bank)
 ;   Returns A=0 on success, A=1 on error
 ;
 ;   The stream with ",p,w" (fs_open: "@:" save-with-replace), the
-;   2-byte load address header (little-endian), then the payload.
+;   2-byte load address header (little-endian) — a PRG's alone: a name
+;   that ends ",s" / ",u" is its bytes and no header (fs_type) —, then
+;   the payload.
 ; ═════════════════════════════════════════════════════════
 .proc disk_save_prg
         sta @size_lo
@@ -927,16 +936,16 @@ _seq_count:
         ldx #'p'
         jsr fs_open
         bcs @r                  ; A = 1, X = 0: fl_buf = status
+        lda fs_type             ; the load address: a PRG's alone
+        cmp #'p'
+        bne @test
         lda _io_tmp
         jsr fs_put
         lda _io_tmp+1
         jsr fs_put
 
-        ; Write payload: size bytes from _io_tmp (a user address; c128:
-        ; from the byte routine in callback, repl.s sv_byte, C8b)
-.ifndef PLATFORM_DISK_ACC
-        FAR_USER _io_tmp
-.endif
+        ; Write payload: size bytes from _io_tmp (c128: from the byte
+        ; routine in callback, repl.s sv_byte, C8b)
         jmp @test
 .ifndef PLATFORM_DISK_ACC
 @lp:    ldy #0

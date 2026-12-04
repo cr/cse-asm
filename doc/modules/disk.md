@@ -93,15 +93,17 @@ project key parse the prefix through this one routine.
 name and the unit.
 **Out:** C = 0: LFN 2 open on `fs_key`'s unit and the channel
 redirected to it — `CHKIN 2` for `r`, `CHKOUT 2` for `w`; the counters
-cleared (`disk_seq_bytes` 0, `disk_seq_lines` 1), `eof_flag` 0.
+cleared (`disk_seq_bytes` 0, `disk_seq_lines` 1), `eof_flag` 0;
+`fs_type` = the file's type — the name's own (`,s` / `,p` / `,u`), else
+the caller's X.
 C = 1: the OPEN failed (no device): LFN 2 closed again, the drive's
 status in `fl_buf` (empty with no drive), A = 1, X = 0.
 **Clobbers:** A, X, Y, `open_buf`.
 
 The open string is built in `open_buf` from `fs_key`'s name: `@:`
 first for `w` (save-with-replace), then the name, then `,<type>,<mode>`
-— only `,<mode>` if the name already ends with `,s` / `,p` / `,u`,
-nothing if it ends with `,r` / `,w`.  `SETNAM` (`open_buf`), `SETLFS 2`, the
+— only `,<mode>` if the name already ends with `,s` / `,p` / `,u`
+(its own type: `fs_type`), nothing if it ends with `,r` / `,w`.  `SETNAM` (`open_buf`), `SETLFS 2`, the
 unit, `2`, on the m65 and the c128 `PLAT_SETBNK` (the data the
 user's, the name CSE's), `OPEN`.  No status read between the OPEN
 and the `CHKIN` (§ Design, Error channel): a missing file shows at
@@ -145,8 +147,9 @@ shows: every transfer ends here, success or not.
 The assembler holds the KERNAL banked out for both passes
 ([asm_src.md § KERNAL banking](asm_src.md#design)).  The stream's
 entries call the KERNAL and run resident (`CODE`), so the assembler
-brackets them — `fs_open` in `_inc_open`, `fs_close` in `do_pass`,
-each byte's `fs_getc` in the byte source `_inc_getc` — with `$01` set
+brackets them — `fs_open` in `_k_open`, `fs_close` in `_k_close`,
+each byte's `fs_getc` in the byte source `_inc_getc`, `disk_save_prg`
+in `_out_close` — with `$01` set
 directly (asm_src's `KIN` / `KOUT`), as `_log_msg` brackets a print.  The gap buffer's
 line loop (`XCODE`, resident) stores into the assembler's line
 buffer, below `$D000`, so it runs either way.  On the m65 and the
@@ -243,12 +246,18 @@ name `SETNAM`'d from `fs_key`, to a known address:
 
 ### disk_save_prg
 **In:** A/X = size in bytes; `fs_key` = the name and the unit;
-`_io_tmp` = start address
+`_io_tmp` = start address — on m65 the far pointer whole, the
+caller's: repl.s's `s` makes a user address of it (`FAR_USER`), the
+assembler's `.out` sets its file's bank
 **Out:** A = 0, X = 0, Z = 1 on success; A = 1, X = 0, Z = 0 if the
 OPEN failed or the drive refused the file (its status code is not
 `0x`: write protect, disk full).  `fl_buf` = the drive's status.
 Writes the 2-byte load-address header (the start address,
-little-endian), then `size` bytes from the start address.
+little-endian) — for a PRG alone (`fs_type` = `p`): a name that ends
+`,s` / `,u` is its bytes and nothing before them, the assembler's
+`.out "name,s"` ([asm_src.md § `.out` and
+`.bin`](asm_src.md#out-and-bin)) —, then `size` bytes from the start
+address.
 **Clobbers:** A, X, Y, `_io_tmp` (left past the last byte written), on m65 also Z,
 `open_buf`, `fl_buf`, `disk_seq_bytes` / `disk_seq_lines` (cleared
 at the OPEN)
@@ -256,13 +265,6 @@ at the OPEN)
 A loop over the stream: `fs_open` (`w`, `p`: `@:` and `,p,w`), the
 header and the payload through `fs_put`, `fs_close`.  No KERNAL SAVE
 call.
-
-### disk_save_raw
-`disk_save_prg` without the header: the name's own type (`,s` / `,u`),
-`size` bytes from the start address and nothing before them — the
-assembler's `.out "name,s"` ([asm_src.md § `.out` and
-`.bin`](asm_src.md#out-and-bin)).  One body, entered past the two
-header bytes.  In, Out and Clobbers as `disk_save_prg`.
 
 ### disk_load_seq
 **In:** A/X = insert callback; `fs_key` = the name and the unit
@@ -358,7 +360,9 @@ jump table ([platform_layer.md § Constants](../platform_layer.md#constants),
   does not use: the screen keeps the VIC-IV's internal character set
   (CHARPTR `$001800`).
 - **The pointer banks.**  `disk_save_prg` reads the program through
-  `_io_tmp` as a user address (`FAR_USER _io_tmp`);
+  `_io_tmp`, the far pointer its caller set whole — repl.s's `s` as a
+  user address (`FAR_USER _io_tmp`), the assembler's `.out` with its
+  file's bank;
   `list_directory`'s reverse-video cell (`@putc_inv`) is written
   through cse_io's `_io_scr`, which `io_putc` has just set to the row
   with the screen's bank.
@@ -442,8 +446,8 @@ C128's distribution media (the operator, 2026-12-02)
 far pointer: `list_directory`'s walk of the loaded directory, its
 bank `DIR_BANK`; the c64 and the c128 have no such cell), `_io_tmp`
 (2; 4 on m65, 3 on c128 — a far
-pointer whose bank or configuration `disk_save_prg` sets through
-`FAR_USER`: cse_io's
+pointer whose bank `disk_save_prg`'s caller sets (`s`: `FAR_USER`):
+cse_io's
 scratch: the load / save address), `_io_scr` (cse_io's row pointer:
 `list_directory`'s reverse-video cell), `cur_device` (1, read: the
 unit of a name without a prefix).  No
@@ -461,7 +465,8 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
 | `fs_key` | 19 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
 | `open_buf` | 28 | The open string `fs_open` builds |
-| proc-local `@` scratch | 13 (m65 14) | `fs_open` 2 (the mode and the type), `list_directory` 9 (m65 10: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
+| `fs_type` | 1 | `fs_open`: the file's type (`s` / `p` / `u`) — the name's own suffix, else the caller's; `disk_save_prg` writes the load address for `p` alone |
+| proc-local `@` scratch | 12 (m65 13) | `fs_open` 1 (the mode), `list_directory` 9 (m65 10: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
 (io_putc, io_putdec, io_getc, io_kbhit, _io_scr), strings

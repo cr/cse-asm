@@ -231,8 +231,14 @@ class C64Emu(EmuBase):
         self._kcode = (run, run + size) if run and size else None
         self._high_check = self._kcode_guard if self._kcode else None
         if self._kcode:
+            # the KERNAL's jump table ($FF81-$FFF3, an entry every 3
+            # bytes) is called from below $E000 with the KERNAL in by
+            # design: a KCODE label that shares an entry's address
+            # cannot be told from it, so it is not checked
+            jump_table = range(0xFF81, 0xFFF6, 3)
             self._kcode_labels = {a for a in self._syms.values()
-                                  if run <= a < run + size}
+                                  if run <= a < run + size
+                                  and a not in jump_table}
         self._high_step = self._int_step = -2
         self._resume_pc = None
 
@@ -258,7 +264,9 @@ class C64Emu(EmuBase):
         KERNAL routine).  With it in, the ROM's own code runs in
         KCODE's range too (UDTIM; on the 6510 the NMI entry), so a call
         without CCALL is a jump from below $E000, not an interrupt
-        entry, to one of KCODE's labels.  A trap on a jump-table entry
+        entry, to one of KCODE's labels — but one that shares the
+        address of a KERNAL jump-table entry ($FF81-$FFF3), which is
+        called just so (_load_symbols).  A trap on a jump-table entry
         (a virtual drive's) runs the routine without a step and returns
         into the ROM at the same step: the ROM's flow too."""
         lo, hi = self._kcode

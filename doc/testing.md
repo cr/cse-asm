@@ -2435,7 +2435,11 @@ On construction:
   of KCODE's labels reached from below `$E000` (the step before ran
   below `$E000`, or the harness started the run there) and not by an
   interrupt entry; a trap on a jump-table entry (a virtual drive's)
-  that returns into the ROM is the ROM's flow.  With the KERNAL out,
+  that returns into the ROM is the ROM's flow.  A KCODE label that
+  shares the address of a KERNAL jump-table entry (`$FF81`–`$FFF3`,
+  every third byte) is not checked: the entry is called from below
+  `$E000` with the KERNAL in by design, and the two cannot be told
+  apart (the cold code reaches up there since M3's `.out` / `.bin`).  With the KERNAL out,
   a PC under it outside KCODE is cold code that reached a KERNAL
   routine.  Either stops the run with `RuntimeError`, so every test
   that runs cold code checks the rule.  `test_a_cold_call_without_ccall_stops`

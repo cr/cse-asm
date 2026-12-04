@@ -544,8 +544,9 @@ job.
   assembler fills `$00` from the end of the file's bytes so far up to
   the new origin (an `.org` below them: from the new segment's end up to
   them, when it closes) — in memory, and so in the file.  All of a
-  file's `.org`s lie in one bank (m65, c128): another bank's is
-  `;?N: range`.
+  file's `.org`s lie in one bank (m65, c128) — the bank of its first
+  bytes: once it has bytes, another bank's `.org` is `;?N: range` and
+  not taken.
 - **Errors**: once the job has an error, no file is written — the
   files closed before the first error are on the disk, the one with
   the error and those after it are not (and none at all when the sizing
@@ -592,7 +593,8 @@ mode); a unit prefix as everywhere.
 - **In a file** (`.out`): the bytes are the file's like any others,
   the gap rule included.
 - **Errors**: the name's as `.inc`'s (`exp "`, `bad val`, `too long`);
-  a file that cannot be read `;?N: fail` and the drive's status row;
+  a file that cannot be read `;?N: fail` and the drive's status row
+  (an empty one when no drive answered);
   a byte outside your memory `;?N: range`; in an included file
   `;?N: nest`.
 

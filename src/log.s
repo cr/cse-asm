@@ -34,7 +34,7 @@
         .export log_line, log_open, log_open_puts, log_close
         .export log_err, log_warn, log_info
         .export puts_imm
-        .export seg_line, prg_line, free_line
+        .export seg_line, prg_line, free_line, out_line
         .export info_line, info_line_head, info_line_tail
 .ifdef PLATFORM_BANKS
         .export info_bank
@@ -61,7 +61,7 @@ CL_LOG_ERR  = 7                         ; hl_pal's log classes
 CL_LOG_WARN = 8
 CL_LOG_INFO = 9
 .endif
-        .import str_free_suf, str_tag_prg
+        .import str_free_suf, str_tag_prg, str_tag_out
 
 .include "log.inc"
 .include "macros.inc"           ; `puts` macro (calls puts_imm below)
@@ -196,6 +196,8 @@ puts_imm:
 ;   prg_line        "; prg  AAAA-BBBB NNNNNb"       (exclusive end
 ;                     convention; decrements rp_cnt then falls into
 ;                     seg_line)
+;   out_line        "; out  AAAA-BBBB NNNNNb name"  (exclusive end;
+;                     A/X = the name)
 ;   seg_line        "; TAG  AAAA-BBBB NNNNNb"       (inclusive end;
 ;                     caller pre-loads rp_ptr2=tag, rp_save2=highlight)
 ;
@@ -283,18 +285,42 @@ free_line:
         jmp info_line_tail
 .segment "CODE"
 
-prg_line:
-        lda #<str_tag_prg
+; out_line — "; out  AAAA-BBBB NNNNNb " and the string A/X, the
+; variable part last (asm_src.s's .out: a written file's name).  In:
+; as prg_line (the exclusive end), A/X = the string.
+out_line:
+        pha
+        txa
+        pha
+        lda #<str_tag_out
+        ldx #>str_tag_out
+        jsr _tag_excl
+        jsr _range_core         ; head + "NNNNNb"
+        lda #' '
+        jsr io_putc
+        pla
+        tax
+        pla
+        jsr io_puts
+        jmp log_close
+
+; _tag_excl — prg_line's and out_line's start: the tag A/X, no
+; highlight, the exclusive end in rp_cnt made the inclusive one.
+_tag_excl:
         sta rp_ptr2
-        lda #>str_tag_prg
-        sta rp_ptr2+1           ; (read by io_puts only: no bank)
+        stx rp_ptr2+1           ; (read by io_puts only: no bank)
         lda #0
         sta rp_save2
-        ; convert exclusive end → inclusive
         lda rp_cnt
         bne :+
         dec rp_cnt+1
 :       dec rp_cnt
+        rts
+
+prg_line:
+        lda #<str_tag_prg
+        ldx #>str_tag_prg
+        jsr _tag_excl
         ; fall through to seg_line
 
 seg_line:

@@ -264,18 +264,19 @@ The ordering rule for batch callers is in
 
 ### Banked layout ($E000–$FFFF)
 
-    $E000-$EF92  KBSS   (KHIGH, the one area to $FFF9:) the cold-init ZP snapshot (127 B, $01-$7F),
+    $E000-$EFA5  KBSS   (KHIGH, the one area to $FFF9:) the cold-init ZP snapshot (127 B, $01-$7F),
                         the symbol table (six arrays of 256 B: 1536 B),
                         the name heap (2304 B), the editor's prompt
                         (16 B: its text, length, key, find position)
-                        and undo record (4 B: a line and a word) — in
+                        and undo record (4 B: a line and a word), the
+                        assembler's open `.out` file key (19 B) — in
                         the linker's order
-    $EF93-$FFF9  KDATA  lookup tables, then KCODE cold code (4199 B)
+    $EFA6-$FFF9  KDATA  lookup tables, then KCODE cold code (4146 B)
     $FFFA-$FFFB  NMI vector shadow → cse_nmi_handler
     $FFFC-$FFFD  RAM under the reset vector → KERNAL_COLD (never fetched)
     $FFFE-$FFFF  IRQ/BRK vector shadow → cse_brk_handler_early
 
-    KBSS 3987 B · KDATA + KCODE 4199 B · vectors 6 B (one run)
+    KBSS 4006 B · KDATA + KCODE 4146 B · vectors 6 B (one run; the 6510 build)
 
 The REPL screen save (1000 B) is not here but under the I/O,
 `$D000–$D3E7` (the `IOBSS` segment;
@@ -289,6 +290,7 @@ The REPL screen save (1000 B) is not here but under the I/O,
 | Cold-init ZP snapshot | `COLD_ZP` (main.s, KBSS) | `_main` at cold init; read by `cse_exit_to_basic` |
 | Editor prompt | `ED_PROMPT` (editor.s, KBSS) | C=+F / C=+G set its length before anything reads it; cold code alone reads it |
 | Undo record | `UNDO_REC` (editor.s, KBSS) | a cut, paste or move writes it before `ed_undo` lets C=+Z read it; cold code alone reads it |
+| `.out`'s file key | `_out_key` (asm_src.s, KBSS) | `asm_assemble` clears its first byte before each pass; read and written inside a pass alone (the KERNAL out) |
 | KDATA | the `KDATA` segment | the loader copies it from the PRG |
 | KCODE | the `KCODE` segment | the loader copies it from the PRG |
 | Vector shadows | main.s | `setup_interrupts` |
@@ -301,8 +303,8 @@ then KCODE follow them.  So the cold code has whatever room KBSS and
 KDATA leave, and any of the three growing into the vectors fails the
 link (test_makefile_guards.py checks the order and the area's end).
 The 6510's KDATA is 681 B and the 6502's 400 B (`make size` lists
-them, and KBSS), so KCODE has 3 518 / 3 799 B; it holds 3 064 B,
-454 / 735 B free.  Nothing in KBSS has a fixed address: code and
+them, and KBSS), so KCODE has 3 499 / 3 780 B; it holds 3 465 B,
+34 / 315 B free (since M3's `.out` and `.bin`, 2026-12-04).  Nothing in KBSS has a fixed address: code and
 tests take the addresses from the linker (the map).
 
 **Cold code (KCODE).**  Code that runs seldom and calls no KERNAL
@@ -470,7 +472,7 @@ time, the file is a flat image:
     $080D        Loader code (discardable bootstrap)
       ...        BORDER + CODE + RODATA payload
       ...        KDATA payload (copied under the KERNAL, after KBSS:
-                   $EF93+ today; KBSS is not in the file)
+                   $EFA6+ today; KBSS is not in the file)
       ...        KCODE payload (copied right after KDATA)
     end of file
 

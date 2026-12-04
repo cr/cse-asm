@@ -462,3 +462,29 @@ class TestStream:
         e.jsr(e.sym("fs_close"))
         assert e.a == 0 and _fl_buf(e).startswith(b"00,")
         assert d8.status.startswith("73,")          # unit 8 never asked
+
+
+class TestTypes:
+    """disk.md § fs_open, § disk_save_prg: `,u` is a type as `,s` and
+    `,p` are; the load-address header is a PRG's alone."""
+
+    def test_u_is_a_type_suffix(self, drv):
+        e, d = drv
+        _set_name(e, b"FOO,U")
+        e.jsr(e.sym("fs_open"), a=ord("W"), x=ord("P"))
+        e.jsr(e.sym("fs_put"), a=0x41)
+        e.jsr(e.sym("fs_close"))
+        assert d.find("FOO").type == "USR" and d.get("FOO") == b"A"
+
+    @pytest.mark.parametrize("name,type_,data", [
+        (b"FOO", "PRG", b"\x00\x40\x01\x02"),
+        (b"FOO,S", "SEQ", b"\x01\x02"),
+        (b"FOO,U", "USR", b"\x01\x02")])
+    def test_the_header_is_a_prgs_alone(self, drv, name, type_, data):
+        e, d = drv
+        _set_name(e, name)
+        e.memory[0x4000:0x4002] = [1, 2]
+        e.write_word(e.sym("_io_tmp"), 0x4000)
+        e.jsr(e.sym("disk_save_prg"), a=2, x=0)
+        assert (e.a, e.x) == (0, 0)
+        assert d.find("FOO").type == type_ and d.get("FOO") == data

@@ -2340,7 +2340,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M1** ✓ | Symbols — **closed 2026-12-01** ([the record](#m1--the-record-closed-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
-| **M3** | Files, data | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
+| **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
@@ -4363,6 +4363,103 @@ first and red.
 findings 2 (the c128's tables into `XCODE` first, the cold-code macro)
 and 3 (the C64 floor likely one page down); the cost line; Step 3.
 
+*The operator's Go (2026-12-04): "Let's go with your suggestions and
+then see how it feels in everyday use"; on the c128's room: "Tables
+now, heap next."  Done the same day: the record below.*
+
+### M3 — `.out` and `.bin`: the record (2026-12-04)
+
+**Landed** on all four builds: the tables move first (f38e1efc:
+`SEG_XDATA`, `SEG_PASS`), the budgets and the C64 floor in a commit of
+their own (ca620e8e), then the feature.  asm_src.s: `d_out`, `d_bin`
+and the name front `_fname` they share with `d_inc`; the file's range
+in `_seg_log_close` (`_out_seg`: one indexed path for the save line's
+and the file's pair); the gap and bank rules (`_out_org` from
+`_set_org`, `_gap` into `.res`'s `_fill`, the c128's `_org_spc`);
+`_out_close`; `_bin_load` / `_bin_back`; the brackets `_k_open`,
+`_k_close`, `_fail_row`, `_oor_chk`.  disk.s: `,u` and `fs_type`, the
+load address a PRG's alone.  log.s: `out_line`.  repl.s: the c128's
+`out_byte`, the m65's `FAR_USER` in `s`.  help.txt's two lines.
+
+**Sizes** (release, against f38e1efc): 6510 20 321 → 20 882 (+561),
+6502 20 054 → 20 615 (+561), m65 29 870 → 30 461 (+591), c128 22 999 →
+23 602 (+603).  The cost line: ~380–450 estimated, ~600–720 stated —
+inside the stated range, above the estimate by C28's ratio once more.
+Budgets 82 / 81 / 119 / 93 blocks (m65: 3 B under its 119th).  **The
+C64 floor is `$8C00`** (Step 2's finding 3): the 6510 has 174 B below
+`$D000` and 34 B of cold room left, the 6502 160 / 315.  The c128's
+floor holds at `1.8000`: packed area 41 B, `KHIGH` 71 B, `XHIGH` 68 B
+— *nothing more fits there before the heap moves* (below).
+
+**What the code settled differently from the delta** (the docs follow
+the code: asm_src.md § `.out` and `.bin`, disk.md, log.md):
+- **No `disk_save_raw`**: `fs_open` records the file's type
+  (`fs_type`: the name's own `,s` / `,p` / `,u`, else the caller's),
+  and `disk_save_prg` writes the load address for `p` alone.
+- **No `_out_bank`**: a file with bytes is in the open segment's bank
+  (every origin after its first bytes was held to it), so the bank
+  rule compares against `asm_pc`'s bank / `asm_spc`, and the save takes
+  the bank from there.  Before a file's first byte any origin is taken.
+- **`disk_save_prg`'s start is the far pointer whole, the caller's**
+  (m65): `FAR_USER _io_tmp` moved into repl.s's `s`; `.out` sets its
+  file's bank.  test_m65_disk.py's helper sets the four bytes.
+- **Most of it is cold on the c64** (`SEG_PASS`): a pass holds the
+  KERNAL out, so the parses, the range, the gaps and `.bin`'s loop run
+  under the KERNAL and call resident brackets for the stream; only
+  `_out_close` (the save, the row) is resident.  `_out_key` is in
+  `KBSS` there.  The cold room filled first (94 B over on the 6510 with
+  everything cold), which is what moved `_out_close` down and the
+  floor a page.
+- **`out_line`** takes the name in A/X and the exclusive end, as
+  `prg_line` (their shared start, `_tag_excl`); its tag is
+  `s_save_default`'s `out`.
+- **The gap zeros count in `asm_size`** (they are `_emit_byte`'s).
+- **`.bin` with no drive** prints `fail` and an empty status row, as
+  the REPL's `l` does (`.inc` prints none: unchanged).
+- **A refused name closes the file before it all the same**
+  (`.out "a"` … `.out bad`): `a` was complete and is written; the
+  error is the next file's.  The same for `.out` in an included file
+  (`nest`).
+
+**Known limits** (stated in asm_src.md): a file whose last byte is at
+`$FFFF` is not seen whole (`_out_hi` is exclusive, 0 after the wrap —
+the save line's `_max_pc` has the same blind spot); one stream, so
+`.out` / `.bin` in an included file are `nest` (the second stream is
+filed above).
+
+**The harness**: C64Emu's KCODE guard no longer checks a KCODE label
+that shares the address of a KERNAL jump-table entry (`$FF81`–`$FFF3`):
+the cold code now reaches up there — log.s's `info_line` linked at
+`$FFC0`, `OPEN`'s entry — and a call of the entry from below `$E000`
+with the KERNAL in is the design (testing.md § C64Emu).
+
+**Tests**: T1–T4 `tests/integration/test_asm_out.py` (31: a failed
+save's `fail` among them), T5
+test_disk.py `TestTypes` (4), T6 test_m65_asm_src.py (a flat file with
+a placed `.bin`, the bank rule), T7 tests/c128/test_c128_disk.py (a
+bank's file through `out_byte` with a placed `.bin`; the bank rule),
+T8 the stub's `disk_save_prg` / `out_line`.  Main suite 1 742 in ~65 s
+(of 70), tests/c128 297 in 64.2 s (of 75), Tier X 54 in 51 s; the
+debug builds link.
+
+**Follow-ups:**
+- [ ] **The c128's symbol-name heap under the I/O** — the operator's
+  "heap next" (2026-12-04), the next cycle: `sym_heap` (2 304 B of the
+  packed area's `KBSS`) into `1.D3E8–1.DFFF` beside the screen save
+  (3 096 B free there), symtab's two heap sites bracketed as
+  `copy_1000` brackets its copy (`$FF00` bit 0).  It frees 2 304 B of
+  the packed area and leaves 792 B under the I/O; it meets the
+  512-symbol question (C7c ruling 3) there.  Until it lands the c128
+  takes no more code.
+- [ ] **The 6510's cold room: 34 B.**  The next cold byte there costs
+  a resident one; a Code Review round over the cold code (repl.s's
+  cold half, editor.s) is the way back — it joins the next gate.
+- [ ] **Everyday use** (the operator's): how `.out` / `.bin` feel —
+  the rows, memory holding the last file, the gap zeros, `nest` for a
+  library's own `.bin`.
+- [ ] The hardware walk: an `.out` job and a `.bin` on a real drive
+  (1541 / 1571 / the MEGA65's), with the release.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -4410,8 +4507,9 @@ without an object format.
   would be used anyway; (a) is the cleaner single-source build.  Do
   (b) first unless (a) falls out of A8's rebuild.
 
-- [ ] **A3. `.incbin "file" [, skip [, count]]` — include a binary
-  file.**  The file's bytes (a PRG's two load-address bytes skipped
+- [x] **A3. `.incbin "file" [, skip [, count]]` — include a binary
+  file.**  **Done 2026-12-04 as `.bin "name" [, addr | *]`** ([§ M3 —
+  `.out` and `.bin`: the record](#m3--out-and-bin-the-record-2026-12-04)).  *As filed:* The file's bytes (a PRG's two load-address bytes skipped
   by default — a flag or the DOS type decides) emitted at the program
   counter, through the same write guard as `.db`.  Pass 1 needs the
   byte count: read the file through once per pass (two reads, as A1).
@@ -4428,7 +4526,9 @@ without an object format.
   Which command: a flag on `l` (`l "sprites" .db`), or its own letter
   — the operator's call; no new directive.
 
-- [ ] **A5. `.org "file,p/s/u/r"` — a segment to disk.**  A segment
+- [x] **A5. `.org "file,p/s/u/r"` — a segment to disk.**  **Done
+  2026-12-04 as `.out ["name"]`, assembled to memory and saved from
+  there** ([§ M3 — `.out` and `.bin`: the record](#m3--out-and-bin-the-record-2026-12-04)).  *As filed:* A segment
   whose `.org` names a file writes its bytes to that file as they are
   emitted on pass 2, in the DOS type given (`p` a PRG with the
   segment's origin as load address, `s` / `u` raw, `r` as the

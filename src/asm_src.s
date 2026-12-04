@@ -59,6 +59,9 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
         .import         log_open_puts, log_info                   ; log.s: .inc's rows
         .import         fs_name, fs_open, fs_getc, fs_close       ; disk.s: .inc's
         .import         fs_key, fl_buf                            ;   stream (L4 edge)
+        .import         disk_save_prg                             ; disk.s: .out's save
+        .import         out_line                                  ; log.s: .out's row
+        .importzp       _io_tmp                                   ; zp.s: the save's start
         .importzp       rp_addr, rp_cnt, rp_save2                 ; zp.s
         .import         str_tag_org
         .import         define_ws_syms                             ; gap_buffer.s
@@ -84,6 +87,7 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
         .import s_save_s, s_save_q_sp, s_save_default, s_trunc
         .import s_too_long, str_range, err_overflow
         .import s_nest, s_dup_inc, str_tag_file, str_fail         ; .inc
+        .import s_dup_out                                         ; .out
 
 ; ── BSS (all reset by asm_assemble before each run) ─────────────────────
 .segment "BSS"
@@ -113,6 +117,9 @@ _eb_end:        .res 1          ; .bas: from the string's start past its close
 _ib_idx:        .res 1          ; write index into _insn_buf
 _as_q           = _eb_end       ; the operand copy's quote state (.bas's
                                 ;   _eb_end is a directive's, never live here)
+_bin_m          = _eb_idx       ; .bin: bit 7 no load address in the file; the
+                                ;   rest 0 in line, 1 placed at the argument,
+                                ;   2 at the file's own (.bas's, as above)
 
 .ifdef PLATFORM_ASM_CB
 asm_cb:         .res 2          ; the REPL's routine (cmd_asm sets it): C=0 a
@@ -124,11 +131,20 @@ asm_spc:        .res 1          ; the open segment's space: $00 the view (bank 0
 _seg_pc:        .res 2          ; start address of current segment
 _min_pc:        .res 2          ; global lowest origin
 _max_pc:        .res 2          ; global highest byte (exclusive)
+_out_lo:        .res 2          ; .out: the open file's lowest byte and the
+_out_hi:        .res 2          ;   end of its highest (exclusive; 0: no byte)
+        .assert _out_lo = _min_pc + 4 && _out_hi = _max_pc + 4, error, "_seg_log_close: the file's range is the save range's, X = 4"
 _seg_open:      .res 1          ; non-zero if a segment is open
 _pc_wrap:       .res 1          ; non-zero once asm_pc wrapped past $FFFF
 _oor:           .res 1          ; non-zero: this line dropped a byte (range)
 _org_set:       .res 1          ; non-zero after first .org on pass 0
 _dir_errs:      .res 1          ; asm_errors (low) before a directive
+.ifdef PLATFORM_KERNAL_BANKED
+.segment "KBSS"                 ; under the KERNAL: read inside a pass alone
+.endif
+_out_key:       .res 19         ; .out: the open file's fs_key image, kept
+                                ;   while .inc and .bin use fs_key; byte 0
+                                ;   (the '"') 0: no file open
 
 ; ═══════════════════════════════════════════════════════════════════════════
 ; ── KIN / KOUT (c64): the KERNAL banked in / out through $01 directly —
@@ -512,21 +528,22 @@ _dir_names:
         .byte 0, "align", 0, 1, "bas", 0, 2, "cpu", 0, 3, "const", 0
         .byte 4, "db", 0, 5, "dw", 0, 6, "org", 0, 7, "res", 0
         .byte 8, "str", 0, 9, "scr", 0, 10, "inc", 0, 11, "brk", 0
+        .byte 12, "out", 0, 13, "bin", 0
 .ifdef PLATFORM_WIDE
-        .byte 12, "dd", 0       ; 32-bit words (assembler_syntax.md)
+        .byte 14, "dd", 0       ; 32-bit words (assembler_syntax.md)
 .endif
         .byte $FF
 _dir_lo:
         .lobytes emit_align-1, d_bas-1, set_cpu-1, d_const-1, d_db-1
         .lobytes d_dw-1, d_org-1, emit_reserve-1, d_str-1, d_scr-1, d_inc-1
-        .lobytes d_brk-1
+        .lobytes d_brk-1, d_out-1, d_bin-1
 .ifdef PLATFORM_WIDE
         .lobytes d_dd-1
 .endif
 _dir_hi:
         .hibytes emit_align-1, d_bas-1, set_cpu-1, d_const-1, d_db-1
         .hibytes d_dw-1, d_org-1, emit_reserve-1, d_str-1, d_scr-1, d_inc-1
-        .hibytes d_brk-1
+        .hibytes d_brk-1, d_out-1, d_bin-1
 .ifdef PLATFORM_WIDE
         .hibytes d_dd-1
 .endif
@@ -759,7 +776,24 @@ _log_rts:
 ; refusal skips the file; expr_ptr is left past the closing quote.
         .segment "KCODE"
 d_inc:
-        jsr _qscan
+        jsr _fname              ; fs_key: '"', the unit, the name
+        jsr _file_key
+        bcs @full
+        lda sym_fwd             ; 0: this pass defined it already
+        beq @dup
+        jmp _inc_open           ; the KERNAL's half
+@full:  jmp _sym_full_err
+@dup:   lda #<s_dup_inc         ; dup inc: a file included twice
+        ldx #>s_dup_inc
+        jmp emit_error
+
+; _fname — a file directive's name (.inc, .out, .bin; by jsr from the
+; handler itself): the quoted operand NUL-terminated in place, through
+; fs_name into fs_key; expr_ptr past the closing quote.  Out: X = the
+; name's length.  A refusal — `exp "`, `bad val` (""), `nest` (in an
+; included file: one stream, .inc's), `too long` — abandons the
+; directive: the return goes to its caller.
+_fname: jsr _qscan
         bne @quot               ; no opening quote
         tax
         beq @quot               ; no closing quote
@@ -775,23 +809,23 @@ d_inc:
         jsr expr_add_y          ; past the closing quote: the line's end
         lda _in_inc             ;   check follows
         bne @nest
-        jsr fs_name             ; fs_key: '"', the unit, the name
+        jsr fs_name
         bcs @long
-        jsr _file_key
-        bcs @full
-        lda sym_fwd             ; 0: this pass defined it already
-        beq @dup
-        jmp _inc_open           ; the KERNAL's half
-@quot:  jmp _exp_quot_err
-@empty: jmp _bad_val_err
-@long:  jmp _too_long_err
-@full:  jmp _sym_full_err
-@nest:  lda #<s_nest            ; nest: an .inc in an included file
+        rts
+@quot:  pla
+        pla
+        jmp _exp_quot_err
+@empty: pla
+        pla
+        jmp _bad_val_err
+@long:  pla
+        pla
+        jmp _too_long_err
+@nest:  pla
+        pla
+        lda #<s_nest
         ldx #>s_nest
-        bne @err
-@dup:   lda #<s_dup_inc         ; dup inc: a file included twice
-        ldx #>s_dup_inc
-@err:   jmp emit_error
+        jmp emit_error
 
 ; _file_key — sym_define of the quoted file key in fs_key (symtab.md
 ; § Quoted file keys): C=1 the table full, sym_fwd = 0 a repeat.  Cold
@@ -825,11 +859,8 @@ _seed_key:
 ; first line: do_pass, so this line's end check is still its own), the
 ; line source the file's (ed_src), _in_inc 1: no line read yet.
 _inc_open:
-        KIN
-        lda #'r'
         ldx #'s'
-        jsr fs_open
-        KOUT                   ; (C kept)
+        jsr _k_open
         bcs _fail_err           ; no device on the unit
         lda _line_num
         sta _main_line
@@ -854,10 +885,44 @@ INC_GETC = _inc_getc
 .else
 INC_GETC = fs_getc
 .endif
-_fail_err:                      ; fail: an included file not read (also
-        lda #<str_fail          ;   do_pass's, at the file's end)
+_fail_err:                      ; fail: a file not read or not written
+        lda #<str_fail
         ldx #>str_fail
         jmp emit_error
+
+; _fail_row — `;?N: fail` and, on pass 1, the drive's status row (fl_buf:
+; fs_close's, a failed save's).
+_fail_row:
+        jsr _fail_err
+        lda asm_pass
+        beq @r
+        KIN
+        lda #<fl_buf
+        ldx #>fl_buf
+        jsr log_info
+        KOUT
+@r:     rts
+
+; _k_open / _k_close — the stream opened for reading (X = its type;
+; fs_open) and closed (fs_close), each with the c64's KERNAL banked in
+; around it: the pass's cold code calls them too (§ KERNAL banking).
+; A, X out as the routine's; C and Z as it leaves them.
+.ifdef PLATFORM_KERNAL_BANKED
+_k_open:
+        KIN
+        lda #'r'
+        jsr fs_open
+        jmp _kout
+_k_close:
+        KIN
+        jsr fs_close
+        jmp _kout
+.else
+_k_open:
+        lda #'r'
+        jmp fs_open
+_k_close = fs_close
+.endif
 
 ; _qscan — a quoted string at expr_ptr (.bas, .inc): Z = 0 when the
 ; operand is no string; else Z = 1, Y on its closing quote or on the
@@ -937,6 +1002,343 @@ _note_err:
 @r:     rts
         SEG_XCODE
 
+; ── .out ["name"] (asm_src.md § .out and .bin) ─────────────────────────────
+; A file is state, not a stream: its bytes go to memory through
+; _emit_byte like any others, its range (_out_lo / _out_hi, from its
+; segments: _seg_log_close) is saved from there when it closes
+; (_out_close).  The rest is the pass's code (SEG_PASS: cold on the c64,
+; as d_inc).
+
+; _out_any — Z = 1: no file is open, or the open one has no byte yet.
+; Clobbers A.
+_out_any:
+        lda _out_key
+        beq @r
+        lda _out_hi
+        ora _out_hi+1
+@r:     rts
+
+; _out_close — the open file's end (the next .out, the pass's end): its
+; last segment closed (the range, the backward gap); on pass 1, when the
+; job has no error and the file a byte, fs_key := its key and the range
+; saved (disk_save_prg: a PRG, or the bytes alone for a name with ,s /
+; ,u) — `fail` and the drive's status when that fails, else the row
+; `; out  AAAA-BBBB NNNNNb name`.  Then no file is open.
+_out_close:
+        jsr _seg_log_close
+        jsr _oor_chk            ; a gap byte refused: `range`
+        jsr _out_any
+        beq @shut
+        lda asm_pass
+        beq @shut               ; the sizing pass writes nothing
+        lda asm_errors
+        ora asm_errors+1
+        bne @shut               ; the job has an error: no file
+        ldx #18
+:       lda _out_key,x
+        sta fs_key,x
+        dex
+        bpl :-
+        lda _out_lo
+        sta _io_tmp             ; the save's start, the row's
+        sta rp_addr
+        lda _out_lo+1
+        sta _io_tmp+1
+        sta rp_addr+1
+.ifdef PLATFORM_WIDE
+        lda asm_pc+2            ; the file's bank: its last segment's (all
+        sta _io_tmp+2           ;   of them one bank's, _out_org)
+        sta info_bank
+        lda asm_pc+3
+        sta _io_tmp+3
+.endif
+.ifdef PLATFORM_ASM_CB
+        lda _out_lo             ; the REPL's byte routine (disk.s's
+        sta rp_ptr2             ;   callback, set by `a`) reads from here,
+        lda _out_lo+1           ;   in asm_spc's space: the file's
+        sta rp_ptr2+1
+        lda asm_spc
+        sta info_bank
+.endif
+        lda _out_hi             ; the row's end (exclusive), and the size
+        sta rp_cnt
+        sec
+        sbc _out_lo
+        tay
+        lda _out_hi+1
+        sta rp_cnt+1
+        sbc _out_lo+1
+        tax
+        tya                     ; A/X = the size
+        KIN
+        jsr disk_save_prg
+        KOUT                    ; (Z is A's: 0 written)
+        bne @fail
+        KIN
+        lda #<(fs_key+2)        ; its row, the name last
+        ldx #>(fs_key+2)
+        jsr out_line
+        KOUT
+        jmp @shut
+@fail:  jsr _fail_row
+@shut:  lda #0
+        sta _out_key
+.ifdef PLATFORM_FLAT
+        sta info_bank           ; (0 outside a range row)
+.endif
+        rts
+
+; _oor_chk — a byte of this line was dropped (_oor): `;?N: range`, once.
+_oor_chk:
+        lda _oor
+        beq @r
+        lda #0
+        sta _oor
+        lda #<str_range
+        ldx #>str_range
+        jmp emit_error
+@r:     rts
+
+        SEG_PASS
+d_out:  jsr _out_close          ; the open file: its segment closed, saved
+        jsr _seg_log_open       ; what follows: a segment of its own
+        ldy #0
+        lda (expr_ptr),y
+        jsr _word_end
+        beq @r                  ; bare: memory only from here
+        jsr _fname              ; fs_key: the name
+        jsr _file_key           ; its key, .inc's too: a file the job
+        bcs @full               ;   read or wrote is refused
+        lda sym_fwd             ; 0: this pass defined it already
+        beq @dup
+        ldx #18
+:       lda fs_key,x
+        sta _out_key,x
+        dex
+        bpl :-
+        stx _out_lo             ; $FFFF: above any byte
+        stx _out_lo+1
+        inx
+        stx _out_hi             ; 0: no byte yet
+        stx _out_hi+1
+@r:     rts
+@full:  jmp _sym_full_err
+@dup:   lda #<s_dup_out         ; dup out: a file named twice
+        ldx #>s_dup_out
+        jmp emit_error
+
+; _out_seg — _seg_log_close's range for a segment with bytes: X = 0
+; and Z = 1 when no file is open (the save line's, _min_pc / _max_pc);
+; else X = 4, Z = 0 (the file's, _out_lo / _out_hi), after the backward
+; gap — a segment that ends below the file's bytes: $00 from its end up
+; to them (pass 1), asm_pc kept.
+_out_seg:
+        ldx #0
+        lda _out_key
+        beq @r
+        jsr _out_any
+        beq @x                  ; the file's first bytes
+        lda asm_pc+1
+        pha
+        lda asm_pc
+        pha
+        lda _out_lo
+        sta asm_tmp
+        lda _out_lo+1
+        sta asm_tmp2
+        jsr _gap
+        pla
+        sta asm_pc
+        pla
+        sta asm_pc+1
+@x:     ldx #_out_lo - _min_pc
+@r:     rts
+
+; _out_org — _set_org's rules for an origin (expr_val) while a file
+; with bytes is open: the forward gap — $00 from the end of the file's
+; bytes up to an origin above them (pass 1) —, and on m65 the bank: the
+; file's (its segments': asm_pc's, here still the old one), else C = 1
+; and `range` (_oor), the origin not taken.  C = 0: taken.  The c128's
+; bank rule is _org_spc's.
+_out_org:
+        jsr _out_any
+        beq @ok
+.ifdef PLATFORM_WIDE
+        lda expr_val+2
+        cmp asm_pc+2
+        bne @bank
+        lda expr_val+3
+        cmp asm_pc+3
+        bne @bank
+.endif
+        lda _out_hi
+        sta asm_pc
+        lda _out_hi+1
+        sta asm_pc+1
+        lda expr_val
+        sta asm_tmp
+        lda expr_val+1
+        sta asm_tmp2
+        jsr _gap
+@ok:    clc
+        rts
+.ifdef PLATFORM_WIDE
+@bank:  inc _oor
+        sec
+        rts
+.endif
+
+; _gap — on pass 1, $00 through _emit_byte (the gate as for any byte)
+; from asm_pc up to asm_tmp / asm_tmp2 when that lies above it; no
+; segment, no row.  Clobbers A, Y, asm_tmp, asm_tmp2, _as_wsize.
+_gap:   ldy asm_pass
+        beq @r
+        lda asm_pc              ; asm_pc - 1 - the target: below 0 it is
+        clc                     ;   the complement of the count, _fill's
+        sbc asm_tmp
+        sta asm_tmp
+        lda asm_pc+1
+        sbc asm_tmp2
+        sta asm_tmp2
+        bcs @r                  ; not above
+        lda #0
+        sta _as_wsize
+        jmp _fill
+@r:     rts
+
+; ── .bin "name" [, addr | *] (asm_src.md § .out and .bin) ──────────────────
+; _bin_m: the name's type — a PRG (its two first bytes the load address,
+; not data) unless it ends `,x` with x not p — and where: in line (`*`,
+; or a file without a load address and no argument: the bytes at the
+; program counter, on both passes), or placed (the argument, .org's own
+; reader; a PRG without one at its own address): pass 1 alone, a
+; segment of its own, the program counter (pushed here, popped by
+; _bin_back) as it was.
+d_bin:  jsr _fname              ; X = the name's length
+        ldy #0
+        lda fs_key,x            ; its last but one (a one-character
+        cmp #','                ;   name: the unit, never a comma)
+        bne :+
+        lda fs_key+1,x
+        cmp #'p'
+        beq :+
+        ldy #$80                ; ,s ,u ,r: no load address
+:       sty _bin_m
+        jsr expr_skip_ws
+        cmp #','
+        bne @noarg
+        jsr expr_adv
+        jsr expr_skip_ws
+        cmp #'*'
+        bne @at
+        ldy #1                  ; `*` alone: in line
+        lda (expr_ptr),y
+        jsr _word_end
+        bne @at
+        jsr expr_adv
+        jmp _bin_load
+@noarg: lda _bin_m
+        bmi @go                 ; no load address: in line
+        inc _bin_m              ; a PRG at its own: 2
+@at:    inc _bin_m              ; at the argument: 1
+        lda asm_pass
+        beq @r                  ; the sizing pass: nothing of a placed file
+.ifdef PLATFORM_ASM_CB
+        lda asm_spc
+        pha
+.endif
+.ifdef PLATFORM_WIDE
+        ldx #0
+:       lda asm_pc,x
+        pha
+        inx
+        cpx #4
+        bne :-
+.else
+        lda asm_pc
+        pha
+        lda asm_pc+1
+        pha
+.endif
+        lda _bin_m
+        lsr
+        bcc @go                 ; 2: the file's own address (_bin_load)
+        jsr d_org               ; the argument, as .org's
+        lda asm_errors
+        eor _dir_errs
+        ora _oor
+        bne _bin_back           ; refused: nothing read
+@go:    jmp _bin_load
+@r:     rts
+
+; _bin_back — a placed file's end: the program counter popped, a
+; segment there again.
+_bin_back:
+.ifdef PLATFORM_WIDE
+        ldx #3
+:       pla
+        sta expr_val,x
+        dex
+        bpl :-
+        jmp _set_org
+.else
+        pla
+        sta expr_val+1
+        pla
+        sta expr_val
+  .ifdef PLATFORM_ASM_CB
+        pla
+        jmp _org_spc
+  .else
+        jmp _set_org
+  .endif
+.endif
+
+; _bin_load — .bin's file: opened, a PRG's load address read — at its
+; own (_bin_m 2) the origin, in the open segment's bank; else dropped —,
+; each byte through _emit_byte, closed; a file not opened, not read
+; whole or missing is `fail` and the status row (as the REPL's `l`: an
+; empty one when no drive answered); a placed file's program counter
+; back (_bin_back).
+_bin_load:
+        ldx #'p'
+        jsr _k_open
+        bcs @fail
+        bit _bin_m
+        bmi @body               ; no load address in the file
+        jsr INC_GETC
+        pha
+        jsr INC_GETC            ; (X = $FF: the file's end already)
+        tay
+        pla
+        inx
+        beq @end
+        ldx _bin_m
+        cpx #2
+        bne @body
+        sta expr_val
+        sty expr_val+1
+.ifdef PLATFORM_WIDE
+        lda asm_pc+2
+        sta expr_val+2
+        lda asm_pc+3
+        sta expr_val+3
+.endif
+        jsr _set_org
+@body:  jsr INC_GETC
+        inx
+        beq @end                ; the file's end
+        jsr _emit_byte
+        jmp @body
+@end:   jsr _k_close            ; A = 0: read whole, the status 0x
+        beq @back
+@fail:  jsr _fail_row
+@back:  lda _bin_m
+        and #$7F
+        bne _bin_back
+        rts
+        SEG_XCODE
+
 ; _proj_ax — A/X := the project's name: cur_project_name, or "out"
 ; while it is empty (the save line's and the returning row's).
 _proj_ax:
@@ -1004,7 +1406,14 @@ d_org:
 _org_spc:
         pha
         jsr _seg_log_close
+        jsr _out_any            ; a file with bytes: its bank holds —
+        beq @take               ;   another is `range`, not taken
         pla
+        cmp asm_spc
+        beq _set_org
+        inc _oor
+        jmp _seg_log_open
+@take:  pla
         sta asm_spc
         jmp _set_org
 _org_bad:
@@ -1022,6 +1431,8 @@ _org_bad:
 _set_org:
         jsr _seg_log_close      ; the previous segment (old asm_pc;
                                 ;   expr_val kept)
+        jsr _out_org            ; an open file's rules: its gap filled,
+        bcs _seg_log_open       ;   another bank's origin not taken
 .ifdef PLATFORM_WIDE
         ldx #3
 :       lda expr_val,x
@@ -1079,6 +1490,8 @@ _seg_log_close:
         cmp _seg_pc+1
         beq @clear              ; empty: suppressed
 @nonempty:
+        jsr _out_seg            ; X = 4: an open file's range (its gap
+        bne @range              ;   filled); 0: the save line's
 .ifdef PLATFORM_WIDE
         lda asm_pc+2            ; a flat segment: not in the save range
         ora asm_pc+3            ; (`s` saves CPU memory)
@@ -1088,25 +1501,25 @@ _seg_log_close:
         lda asm_spc             ; a bank's segment: not in the save range
         bne @print
 .endif
-        lda _max_pc             ; _max_pc := asm_pc (the exclusive
+@range: lda _max_pc,x           ; _max_pc := asm_pc (the exclusive
         cmp asm_pc              ;   end) when above it
-        lda _max_pc+1
+        lda _max_pc+1,x
         sbc asm_pc+1
         bcs @no_max
         lda asm_pc
-        sta _max_pc
+        sta _max_pc,x
         lda asm_pc+1
-        sta _max_pc+1
+        sta _max_pc+1,x
 @no_max:
         lda _seg_pc             ; _min_pc := _seg_pc when below it
-        cmp _min_pc
+        cmp _min_pc,x
         lda _seg_pc+1
-        sbc _min_pc+1
+        sbc _min_pc+1,x
         bcs @print
         lda _seg_pc
-        sta _min_pc
+        sta _min_pc,x
         lda _seg_pc+1
-        sta _min_pc+1
+        sta _min_pc+1,x
 @print: lda asm_pass
         beq @clear              ; print on pass 1 only
         KIN
@@ -1638,20 +2051,13 @@ asm_set_cpu:
         lda #>_line_buf
         sta expr_ptr+1
         jsr process_line
-        lda _oor                ; a byte of this line was dropped?
-        beq @loop
-        dec _oor                ; (1 → 0)
-        lda #<str_range
-        ldx #>str_range
-        jsr emit_error
+        jsr _oor_chk            ; a byte of this line was dropped: `range`
         jmp @loop
 
 @eof:   lda _in_inc
         beq @done               ; the editor source's end: the pass's
-        KIN                     ; an included file's end
-        jsr fs_close            ; A = 0: read whole, the status 0x
-        pha
-        KOUT
+        jsr _k_close            ; an included file's end — A = 0: read
+        pha                     ;   whole, the status 0x
         lda _main_line          ; the editor source again, its numbering
         sta _line_num
         lda _main_line+1
@@ -1665,15 +2071,8 @@ asm_set_cpu:
         jsr _row_proj
 :       pla
         beq @next
-        jsr _fail_err           ; `;?N: fail` on the .inc line, and the
-        lda asm_pass            ;   drive's status row (pass 1)
-        beq @next
-        KIN
-        lda #<fl_buf
-        ldx #>fl_buf
-        jsr log_info
-        KOUT
-@next:  jmp @loop
+        jsr _fail_row           ; `;?N: fail` on the .inc line, and the
+@next:  jmp @loop               ;   drive's status row (pass 1)
 @done:  rts
 .endproc
 
@@ -1728,10 +2127,12 @@ asm_set_cpu:
         sta asm_size
         sta asm_size+1
         sta _scope_name
+        sta _out_key            ; no file open (.out)
         jsr define_ws_syms      ; workstart / workend
         jsr _seed_key           ; the project's own file key (.inc)
         jsr do_pass
-        jsr _seg_log_close      ; close the pass's final segment
+        jsr _out_close          ; the pass's final segment closed, an
+                                ;   open file saved (the pass's cold code)
         ldx asm_pass
         bne @end
         inc asm_pass

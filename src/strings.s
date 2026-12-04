@@ -82,7 +82,7 @@
         .export s_err_sep, s_bad_val, s_exp_name, s_sym_full, s_dup_sym
         .export s_exp_quot, s_bad_insn, s_a_shadow, s_fwd_ref
         .export s_save_s, s_save_q_sp, s_save_default, s_trunc
-        .export s_too_long, s_nest, s_dup_inc, str_tag_file
+        .export s_too_long, s_nest, s_dup_inc, s_dup_out, str_tag_file
 
         ; ── disk strings ──
         .export str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf
@@ -271,11 +271,14 @@ s_a_shadow:     .byte "a shadow", 0
 s_fwd_ref:      .byte "fwd ref", 0
 s_save_s:       .byte "s ", $22, 0
 s_save_q_sp:    .byte $22, " $", 0
+str_tag_out     = s_save_default        ; `; out`: .out's row (log.s out_line)
+        .export str_tag_out
 s_save_default: .byte "out", 0
 s_trunc:        .byte ": truncated", 0
 s_too_long:     .byte "too long", 0
 s_nest:         .byte "nest", 0          ; .inc in an included file
 s_dup_inc:      .byte "dup inc", 0       ; a file included twice
+s_dup_out:      .byte "dup out", 0       ; .out: a file named twice
 str_tag_file:   .byte "file ", 0         ; `; file NAME` (the org row's column)
 
 ; ── expr error strings + dispatch tables ────────────────────

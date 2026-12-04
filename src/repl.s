@@ -5945,6 +5945,9 @@ prg_ok_done:
         sta _io_tmp             ; start addr lo
         lda rp_addr+1
         sta _io_tmp+1           ; start addr hi
+.ifndef PLATFORM_DISK_ACC
+        FAR_USER _io_tmp        ; a user address
+.endif
         lda rp_next_hi
         ldx rp_next_hi+1
         jsr disk_save_prg       ; A=error
@@ -6130,6 +6133,13 @@ prg_row:
 
 ; sv_byte — disk_save_prg's byte routine: A = the byte at rp_ptr2 in
 ; rp_flat's space, as `m` reads it; rp_ptr2 + 1.  Clobbers X, Y.
+; out_byte — the same for the assembler's .out (asm_src.s _out_close,
+; disk.s's callback set by `a`): the space the open segment's, asm_spc.
+  .ifdef PLATFORM_ASM_CB
+out_byte:
+        lda asm_spc
+        sta rp_flat
+  .endif
 sv_byte:
         ldy #0
         jsr zp_peek
@@ -6787,6 +6797,10 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta asm_cb              ;   accessor and the write guard (asm_src.md)
         lda #>asm_poke
         sta asm_cb+1
+        lda #<out_byte          ; .out's save: disk_save_prg's bytes from
+        sta callback            ;   the file's bank
+        lda #>out_byte
+        sta callback+1
 .endif
 .ifdef PLATFORM_BANK_STATE
         jsr seed_rest           ; the rest state first, silently

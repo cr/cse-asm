@@ -87,8 +87,10 @@ are `"cse v" + VERSION_STRING + " by cr"`.  See
 
 `s_err_sep`, `s_bad_val`, `s_exp_name`, `s_sym_full`,
 `s_exp_quot`, `s_bad_insn`, `s_fwd_ref`, `s_save_s`,
-`s_save_q_sp`, `s_save_default`, `s_trunc`, `s_too_long` (also the
-REPL's `;?too long`), `.inc`'s `s_nest` and `s_dup_inc`, plus
+`s_save_q_sp`, `s_save_default` (`"out"`: also `str_tag_out`, the
+`; out` row's tag, log.s's `out_line`), `s_trunc`, `s_too_long` (also the
+REPL's `;?too long`), `.inc`'s `s_nest` and `s_dup_inc`, `.out`'s
+`s_dup_out`, plus
 `str_tag_org`, `str_tag_file` (`"file "`, the `; file` row's tag, its
 name at the `; org` row's column), `str_cpu_err`, `str_range`,
 `str_fail` and `err_overflow`.
