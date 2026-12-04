@@ -1524,16 +1524,8 @@ cmd_map:
         jsr io_putc
         ldx #2
 @fld:   stx rp_save
-        lda #' '
-        jsr io_putc
-        ldx rp_save
-        lda map_fn_off,x
-        clc
-        adc #<map_fn
-        ldx #>map_fn
-        bcc :+
-        inx
-:       jsr io_puts
+        lda map_fn_off,x        ; " cr:", its space with it
+        jsr map_puts
         ldx rp_save
         ldy map_f_cell,x
         lda reg_cfg,y
@@ -1555,7 +1547,7 @@ map_fields:
         lda map_fn_off,x
         tax
         ldy #0
-@ch:    lda map_fn,x
+@ch:    lda map_fn + 1,x        ; (past the row's space)
         beq @val                ; the name and its colon matched
         cmp (rp_ptr),y
         bne @other
@@ -1602,13 +1594,9 @@ map_bank:
         ora #$10
         tax
 @put:   stx rp_save
-        ldy #LOG_INFO
-        lda #<str_map
-        ldx #>str_map
-        jsr log_open_puts
-        lda #<str_bank
-        ldx #>str_bank
-        jsr io_puts
+        jsr map_open
+        lda #map_s_bank - map_fn
+        jsr map_puts
         lda rp_save
         jsr io_puthex2
         jmp log_close
@@ -1676,10 +1664,7 @@ map_class:
 ; map_row — "; map  AAAA-BBBB H.AAAA kind" for the run map_from to
 ; raw_page - 1, its key in map_run.
 map_row:
-        ldy #LOG_INFO
-        lda #<str_map
-        ldx #>str_map
-        jsr log_open_puts
+        jsr map_open
         jsr @from
         lda #'-'
         jsr io_putc
@@ -1702,27 +1687,39 @@ map_row:
         beq @cl
         tax
         lda map_kn_off - 1,x
-        clc
-        adc #<map_kn
-        ldx #>map_kn
-        bcc :+
-        inx
-:       jsr io_puts
+        jsr map_puts
 @cl:    jmp log_close
 @from:  lda #0
         ldx map_from
         jmp io_puthex4
 
+; map_open — a `; map  ` row opened.  Clobbers A, X, Y.
+map_open:
+        ldy #LOG_INFO
+        lda #<str_map
+        ldx #>str_map
+        jmp log_open_puts
+
+; map_puts — the string at map_fn + A (`M`'s names: a field's with its
+; space, a kind's, "bank $").  Clobbers A, X, Y.
+map_puts:
+        clc
+        adc #<map_fn
+        ldx #>map_fn
+        bcc :+
+        inx
+:       jmp io_puts
+
 .segment "KDATA"
 str_map:        .byte "map  ", 0
-str_bank:       .byte "bank $", 0
-map_fn:                                 ; the fields' names, `M`'s row order last first
-map_fn_d030:    .byte "d030:", 0
-map_fn_rc:      .byte "rc:", 0
-map_fn_cr:      .byte "cr:", 0
+map_fn:                                 ; `M`'s names, one block (map_puts): the fields',
+map_fn_d030:    .byte " d030:", 0       ;   the row's order last first, each with the
+map_fn_rc:      .byte " rc:", 0         ;   row's space (map_fields reads past it),
+map_fn_cr:      .byte " cr:", 0         ;   then the kinds'
 map_fn_off:     .byte map_fn_d030 - map_fn, map_fn_rc - map_fn, map_fn_cr - map_fn
 map_f_cell:     .byte 4, 3, 0           ; um_d030, um_rcr, reg_cfg: the bank state's
                                         ;   block (debugger.s asserts its layout)
+map_s_bank:     .byte "bank $", 0
 map_kn:                                 ; the kinds' names, 1-7
 map_kn_1:       .byte " common", 0
 map_kn_2:       .byte " basic", 0
@@ -1731,9 +1728,9 @@ map_kn_4:       .byte " chars", 0
 map_kn_5:       .byte " int", 0
 map_kn_6:       .byte " ext", 0
 map_kn_7:       .byte " io", 0
-map_kn_off:     .byte map_kn_1 - map_kn, map_kn_2 - map_kn, map_kn_3 - map_kn
-                .byte map_kn_4 - map_kn, map_kn_5 - map_kn, map_kn_6 - map_kn
-                .byte map_kn_7 - map_kn
+map_kn_off:     .byte map_kn_1 - map_fn, map_kn_2 - map_fn, map_kn_3 - map_fn
+                .byte map_kn_4 - map_fn, map_kn_5 - map_fn, map_kn_6 - map_fn
+                .byte map_kn_7 - map_fn
 .segment "CODE"
 .endif
 .ifdef PLATFORM_WIDE
