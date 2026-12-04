@@ -105,10 +105,10 @@ above keep their order there, and the far pointers among them widen:
   |---|---|
   | `rp_ptr` | `USER`, `CSE` |
   | `rp_ptr2` | `USER`, `CSE` |
-  | `asm_pc` | `USER` |
+  | `asm_pc` | `USER`; on c128 `CSE` (written through `asm_cb` since C8b: never dereferenced) |
   | `asm_out` | `USER`, `CSE`; on c128 `CSE` alone (`.` assembles into `rp_hexbuf`) |
   | `_dasm_ptr` | `USER` |
-  | `_io_tmp` | `USER`, `CSE` |
+  | `_io_tmp` | `USER`, `CSE`; on c128 `CSE` alone (`s` reads through `sv_byte` since C8b) |
   | `_io_scr` | `SCREEN` |
   | `disk_ptr` | `CSE` |
   | `_st_nptr` | `CSE` |
@@ -272,26 +272,29 @@ everything below the KERNAL's `$90`; the operator, 2026-12-02, after
 the page-0 pointer's facts, [platform_layer.md § Base page](../platform_layer.md#base-page)),
 less `kernal_out`, the `$01` regime's cell
 (`PLATFORM_KERNAL_BANKED`), and with a third byte after each of the
-five far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
-`asm_pc`, `_io_tmp`, `_dasm_ptr`: the configuration their
+three far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
+`_dasm_ptr`: the configuration their
 access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-memory);
-`asm_out` is CSE's alone on c128, two bytes).
-So the cells after them sit up to five higher than the C64's (the
-C64's hole cells too: `clip_base` `$28`, `ed_total_lines` `$2F`,
-`cb_s` `$41`, `cb_line` `$47`, `asm_pass` `$4C`, `cb_t` `$82`) and the
+`asm_out` is CSE's alone on c128, two bytes, and since C8b `asm_pc`
+and `_io_tmp` too: the assembler writes through `asm_cb`, `s` reads
+through `sv_byte`).
+So the cells after them sit up to three higher than the C64's (the
+C64's hole cells too: `clip_base` `$27`, `ed_total_lines` `$2E`,
+`cb_s` `$3F`, `cb_line` `$45`, `asm_pass` `$4A`, `cb_t` `$80`) and the
 page runs past `$7F` into BASIC's floating-point area, idle while
-BASIC does not run (one `ZEROPAGE` segment, the config's `$02–$8F`,
-all of it used; no `$FF` fill, whose `__ZP_LAST__` assert is the
-c64's).  The cells the C64 does not have: four lead the page (zp.s's
+BASIC does not run (one `ZEROPAGE` segment in the config's `$02–$8F`,
+used to `$8D`: `$8E–$8F` free since Code review 6; no `$FF` fill,
+whose `__ZP_LAST__` assert is the c64's).  The cells the C64 does not have: four lead the page (zp.s's
 terminal block, as on m65's base page), the rest end it:
 
 | Address | Cell | Trait |
 |---|---|---|
 | `$02`, `$03` | `io_cx`, `io_cy` — CSE's own cursor | not `PLATFORM_KERNAL_CURSOR` |
 | `$04`, `$05` | `scr_width`, `scr_last_col` | `PLATFORM_GEOMETRY` |
-| `$88` | `esc_armed` — the REPL's last key was ESC (C6) | `PLATFORM_ESC_MODES`, not `PLATFORM_BASE_PAGE` |
-| `$89`–`$8E` | `ed_cur_line`, `ed_mark1`, `ed_top_line` — the editor's line run, in editor.s's order (`ed_init` zeroes it by X; `_sel_redraw` and the undo read the first two by X); BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
-| `$8F` | `rp_opc` — repl.s's saved opcode / column count; BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
+| `$86` | `esc_armed` — the REPL's last key was ESC (C6) | `PLATFORM_ESC_MODES`, not `PLATFORM_BASE_PAGE` |
+| `$87`–`$8C` | `ed_cur_line`, `ed_mark1`, `ed_top_line` — the editor's line run, in editor.s's order (`ed_init` zeroes it by X; `_sel_redraw` and the undo read the first two by X); BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
+| `$8D` | `rp_opc` — repl.s's saved opcode / column count; BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
+| `$8E`–`$8F` | free | — |
 
 The tail lies inside the transitions' swap (`$00–$8F`): the user's
 bytes there are saved and restored around every run like the rest of

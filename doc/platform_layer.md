@@ -655,11 +655,11 @@ far access: page 1 is bank 0, visible in both maps.  What user memory is per pla
 where the source text lives,
 [memory_design.md § Source Code Storage](memory_design.md#source-code-storage).
 
-**c128** (C3b).  The far pointers are the five whose homes include
-`USER` — `rp_ptr`, `rp_ptr2`, `asm_pc`, `_dasm_ptr`, `_io_tmp`; since
-C8b `asm_pc` and `_io_tmp` hold their third byte unused (the assembler
-and `s` go through the REPL's accessors), so cse_io.s builds entries
-for `rp_ptr`, `rp_ptr2` and `_dasm_ptr` only
+**c128** (C3b).  The far pointers are the three whose homes include
+`USER` — `rp_ptr`, `rp_ptr2`, `_dasm_ptr`; since C8b `asm_pc` and
+`_io_tmp` are `CSE`'s, two bytes (the assembler and `s` go through
+the REPL's accessors; their rows are per platform since Code review
+6), so cse_io.s builds entries for those three only
 (`asm_out`'s row is `CSE` alone on c128: `.` assembles into
 `rp_hexbuf`; a pointer may have a row per platform, one-way `.ifdef`
 bodies, and the far-home check takes their union): `FAR_PTR` reserves them 3 bytes (lo, hi, the `$FF00` value

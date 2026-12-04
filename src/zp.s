@@ -430,7 +430,7 @@ esc_armed:      .res 1          ; the REPL's last key was ESC: an X, 4 or 8
   .endif
 .endif
 
-; ── the page's tail (c128; zp.md § The c128 page 0) ────────────────── $89
+; ── the page's tail (c128; zp.md § The c128 page 0) ────────────────── $87
 ; The rest of the page below the KERNAL's $90: the editor's line run
 ; (ed_init zeroes it as one run, _sel_redraw and the undo read the first
 ; two cells by X: the order stays) and repl.s's rp_opc.

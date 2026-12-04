@@ -1056,7 +1056,15 @@ FAR_SIZE        = 3                 ; a USER pointer: lo, hi, its $FF00 (FAR_PTR
 
         FAR_HOMES rp_ptr,     USER, CSE
         FAR_HOMES rp_ptr2,    USER, CSE
+  .ifdef PLATFORM_C64
         FAR_HOMES asm_pc,     USER
+  .endif
+  .ifdef PLATFORM_M65
+        FAR_HOMES asm_pc,     USER
+  .endif
+  .ifdef PLATFORM_C128
+        FAR_HOMES asm_pc,     CSE                       ; written through asm_cb (C8b): no
+  .endif                                                ;   pointer access, two bytes
   .ifdef PLATFORM_C64
         FAR_HOMES asm_out,    USER, CSE                 ; `.` writes into user memory
   .endif
@@ -1067,7 +1075,15 @@ FAR_SIZE        = 3                 ; a USER pointer: lo, hi, its $FF00 (FAR_PTR
         FAR_HOMES asm_out,    CSE                       ; `.` assembles into rp_hexbuf
   .endif
         FAR_HOMES _dasm_ptr,  USER
+  .ifdef PLATFORM_C64
         FAR_HOMES _io_tmp,    USER, CSE
+  .endif
+  .ifdef PLATFORM_M65
+        FAR_HOMES _io_tmp,    USER, CSE
+  .endif
+  .ifdef PLATFORM_C128
+        FAR_HOMES _io_tmp,    CSE                       ; `s` reads through sv_byte (C8b)
+  .endif
         FAR_HOMES _io_scr,    SCREEN
         FAR_HOMES disk_ptr,   CSE
         FAR_HOMES gap_lo,     SRC
