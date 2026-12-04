@@ -3979,6 +3979,67 @@ Main suite 1 704 in ~64 s.
 
 **M2 is complete:** A1 (with W6 and D2), L1 and A7 landed.
 
+### Code review 7 — M2's code: the delta (2026-12-04, awaiting the operator's Go)
+
+*The operator: "Activate the cse code review skill for all the files
+touched by the M2 work."  Scope as Code reviews 4–6 read theirs: M2's
+code — the diff 9f4c623f..a5e228e5 in asm_src.s, disk.s, gap_buffer.s,
+repl.s, editor.s, main.s, strings.s, zp.s, platform.inc and help.txt —
+with the code it shares paths with.  A survey, read-only (README §
+CDD Code Review; optimization.md Part I's ladder).*
+
+**Where the room is** (release maps at a5e228e5): the C64 builds at the
+edge of their `$8D00` floor page (the 6510 14 B free below `$D000`, the
+6502 0 — M3's first resident byte costs a page); the c128's packed area
+23 B, `KHIGH` 191 B, `XHIGH` 576 B; the 6510's cold room 534 B; the
+m65's window ~4.3 K.
+
+**The round** — one, small: in this checkout, one commit per item with
+its four sizes, no worktree agents (the skill's single-module scale).
+Estimates per build, 6510 / 6502 / m65 / c128:
+
+| Item | What | Ladder class | Est. bytes |
+|---|---|---|---|
+| A1 | `.inc`'s KERNAL-free body cold: `d_inc`'s operand, `nest`, the name, the key and the refusals in `KCODE` (dispatched inside a pass, the c64's KERNAL out, as `d_brk` is), the open and the switch a resident tail (`_inc_open`, by `jmp`; `_fail_err` with it); `_file_key` and `_seed_key` cold (`asm_assemble`'s pass loop holds the KERNAL out) | layout (resident → cold) | c64 resident **−95…−105** (PRG +3); m65 +3; c128 packed 0 (`XHIGH` −100, `KHIGH` +103: 191 → ~88 B) |
+| A2 | `d_inc`'s name pointer: `expr_adv` past the opening quote, then `rp_ptr2 := expr_ptr` and `expr_add_y` with no `iny`, for the 16-bit `+1` | contract shape | −3 / −3 / −3 / −3 (cold on the c64 after A1) |
+| A3 | the C64's per-line read bracket (`do_pass`: `_in_inc` test, `KIN`, the read, `KOUT`, `jmp`) as a byte-source thunk `_inc_getc` (`KIN`, `fs_getc`, `KOUT`) that `d_inc` puts in `ed_src`; `do_pass` reads every line one way | second implementation | c64 resident **−6**; m65 / c128 0 (`ed_src` := `fs_getc`); +~40 cycles a byte of an included file, beside a serial byte's ~1 ms |
+| A4 | stale: `_note_err`'s header still says `_log_msg`'s `CCALL` (a plain `jsr` since A7) | stale comment | 0 |
+| B1 | `fs_open`'s six stores (`disk_seq_bytes`, `disk_seq_lines`, `eof_flag`) as one clearing loop and an `inc`: `eof_flag` moved beside the counters in BSS, the adjacency asserted (two symbols of one segment: by construction) | data in place of code | −5 / −5 / −5 / **−5** (packed area) |
+| B2 | one read loop: `disk_load_seq`'s and the c128's `disk_load_prg`'s (`fs_getc` → the callback until the end, or until the callback answers C = 1; `fs_close`); editor.s's `load_insert` answers C = 0 to go on | second implementation | 0 / 0 / 0 / **−10** (packed area; the c64 and m65 have one loop) |
+| B3 | stale: `disk_abort`'s and `fs_close`'s headers name the files by their pre-W6 roles | stale comment | 0 |
+| C1 | `_view_mid` as a row count — X from the half view, the cursor's line and the lines to the end, byte-wide where the 16-bit top-line arithmetic now is — `ed_top_line` from it once | better algorithm | −10…−15 all (cold on the C64: PRG only) |
+| D1 | `e`'s `ed_ensure_init` into `ed_go_line` (the bare path's `enter_editor` initialises by itself) | contract shape | c64 resident −3 (cold +3); 0 elsewhere |
+
+**Sums:** the 6510 / 6502 resident **~−120 B** (the floor page's edge
+gets its room back, no page won), PRG ~−15…−20; m65 ~−15; the c128's
+packed area **~−15 B** (23 → ~38), PRG ~−20.  No block won, so no
+budget lowered; no floor raised.
+
+**Contract changes, tests first:** B2 — `disk_load_seq`'s callback
+answers C (0 go on, 1 stop), disk.md and editor.md say so;
+test_disk.py's load callback returns C = 0 and a stopping callback ends
+the load.  A3 — the C64's bracket per byte, not per line (asm_src.md §
+KERNAL banking, disk.md § On the C64 inside a pass); the asm_src
+bundle's bank witness still sees only the editor source's reads.
+Nothing user-visible changes: every message, row and byte as before.
+
+**Not taken** (each read in the code):
+- `cur_project_name` 17 → 16 B (stems are 15 since dd4126ac): one zero
+  page byte on the C64, a hole at `$6E` unless the later cells move —
+  the ZP compaction stays filed.
+- `fs_open`'s suffix rules (`,s` / `,p` / `,r` / `,w`, ~45 B): pre-M2
+  behaviour, every case reachable from a typed name.
+- `list_directory`'s `"$"` through `fs_name` (a NUL-ended `$` exists:
+  `s_save_q_sp + 2`): −2 B for a clobbered `rp_ptr2` in a routine the
+  REPL calls mid-command.
+- The `; file` rows and the status row as one printer: the tag and the
+  text differ in every case; ~−4 B for an extra parameter.
+
+**Verification:** the full suite, the c128 path, Tier X (B1 and B2
+touch every transfer); a clean build of each commit in a scratch
+worktree (the skill's `verify.sh`); the record in this section and a
+size baseline at the close.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
