@@ -131,7 +131,7 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import exec_line, read_line, show_prompt, cmd_info
         .import post_run_cleanup, hygiene_after_userland
 .ifdef PLATFORM_C128
-        .import cfg_init, raw_open, raw_p1      ; repl.s: the bank table, the raw window
+        .import cfg_init, raw_p1                ; repl.s: the bank table, the raw window
 .endif
         .import step_targets_check
         .import log_info                      ; log.s
@@ -1404,14 +1404,13 @@ cse_nmi_handler:
         ; The NMI frame on stack is discarded by cse_refresh's
         ; `ldx reg_sp / txs`; debug context (if any) is preserved.
 .ifdef PLATFORM_C128
-        lda raw_open            ; inside a raw access (repl.s raw_acc): the
-        beq :+                  ;   page-1 pointer back before the first push
-        lda raw_p1 + 1          ;   (the stub put common RAM back, $7E is in)
-        sta MMU_P1H
+        lda raw_p1 + 1          ; non-zero inside a raw access (repl.s raw_acc):
+        beq :+                  ;   the page-1 pointer back before the first push
+        sta MMU_P1H             ;   (the stub put common RAM back, $7E is in)
         lda raw_p1
         sta MMU_P1L
         lda #0
-        sta raw_open
+        sta raw_p1 + 1
 :
 .endif
 .ifdef CPU_45GS02

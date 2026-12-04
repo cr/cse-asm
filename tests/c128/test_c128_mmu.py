@@ -179,7 +179,7 @@ def raw_scan(emu):
     emu.memory.load(1, 0x2000, bytes(range(0x40, 0x50)))
     emu.memory.load(1, 0x20C0, bytes(0x40))
     emu.inject_keys(b"M 11.2000\r")
-    emu.run_until(emu.sym("rawc_op"), max_cycles=4_000_000)
+    emu.run_until(emu.sym("rawc_ph"), max_cycles=4_000_000)    # past the access
     assert emu.memory.io_read(0x509) == 0x20 and emu.memory.rcr & 0x0C == 0   # the window open
 
 
@@ -211,6 +211,6 @@ def test_run_stop_restore_inside_a_raw_access_ends_it(at_prompt):
     emu.release_stop()
     idle(emu, 40_000_000)
     assert pointer(emu) == before
-    assert emu.memory.phys[0x10000 + emu.sym("raw_open")] == 0
+    assert emu.memory.phys[0x10000 + emu.sym("raw_p1") + 1] == 0   # the window's mark
     type_line(emu, "M 11.2000")
     assert any(r.startswith("11.2000:m 40 41 42 43") for r in screen(emu))

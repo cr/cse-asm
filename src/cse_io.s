@@ -114,7 +114,7 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
         .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
         .export row_at, row_sta         ; SCR_ROW_AT / SCR_ROW_STA
-        .export rawc, rawc_v, rawc_op, rawc_ph, rawc_pl ; repl.s raw_acc
+        .export rawc, rawc_v, rawc_ph, rawc_pl  ; repl.s raw_acc
         .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, _dasm_ptr
 
 .segment "BSS"
@@ -140,31 +140,31 @@ fl_op:  lda ($00),y
 ; rawc — the raw window from common RAM (platform_layer.md § Far
 ; memory; repl.s raw_acc, whose rawi is its twin in the image): A = the
 ; page-1 pointer's bank (RAM 1 or 3: never $3E's own), X = the page, Y =
-; the offset; a store's byte and the opcode patched in by raw_acc.
-; Under $3E this block is RAM 0's own page 2, so it stays in view with
-; common RAM off; the pointer goes back (raw_acc patched its value in)
-; before $7E does — under $7E a pointer at RAM 1's page 2 would swap
-; this very page away, common RAM or not (c128_mem.json).  No stack
-; and no zero page between the pointer's two writes.
+; the offset, V a store; the byte and the pointer's own value patched
+; in by raw_acc.  Under $3E this block is RAM 0's own page 2, so it
+; stays in view with common RAM off (`lsr` of CSE's $04, `asl` back);
+; the pointer goes back before $7E does — under $7E a pointer at
+; RAM 1's page 2 would swap this very page away, common RAM or not
+; (c128_mem.json).  No stack and no zero page between the pointer's
+; two writes.
 rawc:   php
         sei
         sta MMU_P1H             ; latched until the low byte
         lda #CFG_RAW
         sta MMU_CR
-        lda #0
-        sta MMU_RCR             ; common RAM off
-rawc_v: lda #$00                ; a store's byte
+rawc_v: lda #$00                ; a store's byte (rawi reads it here too)
+        lsr MMU_RCR             ; common RAM off
         stx MMU_P1L             ; the window open: page 1 is the page
-rawc_op:
-        lda $0100,y             ; (or sta)
+        bvc :+
+        sta $0100,y             ; a store, and its byte read back (RAM)
+:       lda $0100,y
 rawc_ph:
         ldx #$00                ; the pointer as it was
         stx MMU_P1H
 rawc_pl:
         ldx #$01
         stx MMU_P1L
-        ldx #RCR_CSE
-        stx MMU_RCR
+        asl MMU_RCR
         ldx #CFG_CSE
         stx MMU_CR
         plp

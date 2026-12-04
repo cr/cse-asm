@@ -207,8 +207,8 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import reg_cfg, um_rcr                         ; debugger.s: the program's $FF00, $D506
         .import seed_c128, c128_premise                 ; debugger.s: `R`, ;!mmu
         .import str_mmu_warn                            ; strings.s
-        .import rawc, rawc_v, rawc_op, rawc_ph, rawc_pl ; cse_io.s: the raw window's body in common RAM
-        .export cfg_init, raw_open, raw_p1              ; main.s: the cold start, the NMI's repair
+        .import rawc, rawc_v, rawc_ph, rawc_pl          ; cse_io.s: the raw window's body in common RAM
+        .export cfg_init, raw_p1                        ; main.s: the cold start, the NMI's repair
 .endif
         .import cpu_names, cpu_lookup   ; asm_src.s: the build's CPU set
         .import asm_set_cpu
@@ -290,11 +290,9 @@ cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (cfg_init: G
 raw_page:       .res 1          ; the byte an access reaches: its page,
 raw_idx:        .res 1          ;   its offset in it (acc_space),
 raw_bank:       .res 1          ;   a raw access's RAM bank,
-raw_st:         .res 1          ;   bit 7: a store,
-raw_v:          .res 1          ;   its byte,
 raw_y:          .res 1          ;   the caller's Y;
-raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high)
-raw_open:       .res 1          ;   and non-zero while it is open (main.s: the NMI)
+raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high:
+                                ;   the high byte non-zero while it is open — main.s's NMI)
 g_m:            .res 1          ; span_ok: the rows that apply, bit 7 first
 map_from:       .res 1          ; `M`: the run's first page
 map_run:        .res 1          ;   and its key: the kind, the RAM bank << 4
@@ -604,26 +602,23 @@ in_common:
 common_pg:
         .byte $04, $10, $20, $40        ; 1, 4, 8, 16 K in pages
 
-; raw_acc — one raw byte (platform_layer.md § Far memory): X bit 7 a
-; store (its byte in raw_v and patched into rawc), A = the opcode
-; rawc runs (lda / sta $0100,y); raw_page, raw_idx, raw_bank as
-; acc_space left them.  The window runs in a configuration of another
-; bank than the target's: RAM 0 and 2 from the image (rawi, under $7E),
-; RAM 1 and 3 from common RAM (rawc, under $3E).  Out: A = the byte,
-; N/Z from it; Y kept; X clobbered.
+; raw_acc — one raw byte (platform_layer.md § Far memory): V set a
+; store (its byte patched into rawc, where both bodies take it), V
+; clear a load; raw_page, raw_idx, raw_bank as acc_space left them.
+; The window runs in a configuration of another bank than the
+; target's: RAM 0 and 2 from the image (rawi, under $7E), RAM 1 and 3
+; from common RAM (rawc, under $3E).  Out: A = the byte, N/Z from it; Y
+; kept; X clobbered.
 raw_acc:
-        sta rawc_op
-        stx raw_st
         sty raw_y
         lda MMU_P1L             ; the pointer as it stands: the program's
         sta raw_p1
         sta rawc_pl + 1
-        lda MMU_P1H
+        lda MMU_P1H             ; (it reads $F0 up: non-zero, the open
+        sta rawc_ph + 1         ;   window's mark in raw_p1 + 1)
         sta raw_p1 + 1
-        sta rawc_ph + 1
         ldx raw_page
         ldy raw_idx
-        inc raw_open
         lda raw_bank
         lsr                     ; C: the bank's bit 0 picks the home
         bcs @odd
@@ -633,27 +628,28 @@ raw_acc:
 @odd:   rol
         jsr rawc
 @done:  ldy raw_y
-        dec raw_open
+        ldx #0
+        stx raw_p1 + 1          ; the window closed
         tax                     ; N/Z from the byte
-        rts
+raw_rts:
+        rts                     ; ($60: zp_poke's `bit` sets V on it)
 
 ; rawi — the raw window from the image: A = the page-1 pointer's bank
-; (RAM 0 or 2: never $7E's own), X = the page, Y = the offset.  Common
-; RAM off, the pointer at the page, the byte, both back; no stack and
-; no zero page inside.  The image's rule holds: no patched operand.
+; (RAM 0 or 2: never $7E's own), X = the page, Y = the offset, V a
+; store.  Common RAM off — `lsr` of CSE's $04, `asl` back —, the pointer
+; at the page, the byte, both back; no stack and no zero page inside.
+; The image's rule holds: no patched operand of its own.
+        .assert RCR_CSE = $04, error, "rawi / rawc: lsr $D506 turns common RAM off, asl back on"
 rawi:   php
         sei
         sta MMU_P1H             ; latched until the low byte
-        lda #0
-        sta MMU_RCR             ; common RAM off
-        lda raw_v
+        lda rawc_v + 1          ; a store's byte (common RAM still in view)
+        lsr MMU_RCR             ; common RAM off
         stx MMU_P1L             ; the window open: page 1 is the page
-        bit raw_st
-        bpl :+
+        bvc :+
         sta $0100,y             ; a store, and its byte read back (RAM)
 :       lda $0100,y
-        ldx #RCR_CSE
-        stx MMU_RCR
+        asl MMU_RCR
         ldx raw_p1 + 1
         stx MMU_P1H
         ldx raw_p1
@@ -3049,8 +3045,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         jsr acc_space           ; c128: the byte's space (A: its page,
         bcs :+                  ;   X: its low byte)
         FAR_LDA rp_ptr2, rts    ; in the configuration acc_space set
-:       lda #$B9                ; lda $0100,y
-        ldx #0
+:       clv                     ; a raw load
         jmp raw_acc
   .endif
 .endif
@@ -3127,10 +3122,8 @@ zp_stage_prep_addr:                     ; convenience entry: load
   .endif
         FAR_STA rp_ptr2, rts
   .ifdef PLATFORM_C128
-@raw:   sta raw_v                       ; a raw byte
-        sta rawc_v + 1
-        lda #$99                        ; sta $0100,y
-        ldx #$80
+@raw:   sta rawc_v + 1                  ; a raw store: its byte,
+        bit raw_rts                     ;   V set
         jmp raw_acc
   .endif
 .endif

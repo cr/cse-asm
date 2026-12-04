@@ -684,9 +684,10 @@ X-keeping entry is required — the breakpoint loops, `_emit_byte` and
 
 **The raw access (C8a).**  A raw bank's byte goes through repl.s's
 `raw_acc` into one of two bodies, `rawi` and `rawc`, which reach it
-through the MMU's page-1 pointer: `php` · `sei` · `$D506`'s common RAM off · the page-1 pointer
-to the raw bank and the pointer's page (high byte, then low) ·
-`lda $0100,y` or `sta` · the pointer and `$D506` back · `plp` — no
+through the MMU's page-1 pointer: `php` · `sei` · `$D506`'s common RAM off (`lsr` of CSE's
+`$04`) · the page-1 pointer to the raw bank and the pointer's page
+(high byte, then low) · `lda $0100,y`, after a `sta` when V says a
+store · the pointer and `$D506` back (`asl`) · `plp` — no
 stack and no zero-page access inside, A, X and Y as the far routines
 keep them (~45 cycles a byte).  Page 1 is then the page itself: no
 configuration, no common RAM, no ROM, no I/O, not the MMU's
@@ -715,7 +716,7 @@ does for a RESTORE alone: `c_nmi_stub` puts common RAM back, which
 moves page 1 off the frame, but the kernel-mode path reads the STOP
 key and writes `$D506` back from `irq_rcr` without a push, and leaves
 through `$FF33` onto the frame again.  RUN/STOP+RESTORE does not
-return: finding the window open (`raw_open`), `cse_nmi_handler` puts
+return: finding the window open (`raw_p1 + 1` non-zero), `cse_nmi_handler` puts
 the pointer back from `raw_p1` before its first push and takes the
 warm start.
 

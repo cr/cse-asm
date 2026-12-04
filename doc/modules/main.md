@@ -243,7 +243,7 @@ an NMI in a transition (`in_userland` = `$40`): `$D506` put back from
 `$FF00` back — no push between the stub and that exit, so it returns
 into a raw access too ([platform_layer.md § Far memory](../platform_layer.md#far-memory));
 with RUN/STOP held, kernel mode → `cse_refresh`, the page-1 pointer
-put back from `raw_p1` first when a raw access was open (`raw_open`); the
+put back from `raw_p1` first when a raw access was open (its high byte non-zero); the
 userland path as the BRK's (C3a; `dbg_reason = DBG_NMI`).  X on entry
 as the BRK's.  **Clobbers:** nothing on the returning path; else
 everything.

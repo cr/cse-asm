@@ -232,7 +232,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 ### Memory
 
 **BSS (91 bytes; 178 on m65):** on c128 the rows marked c128 beside
-them (28 bytes, C8a); on m65 the rows below marked m65
+them (25 bytes, C8a); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -245,8 +245,8 @@ them (28 bytes, C8a); on m65 the rows below marked m65
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
 | `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, `cfg_init`'s read through `GETCFG` at the cold start (exported to main.s) |
-| `raw_page`, `raw_idx`, `raw_bank`, `raw_st`, `raw_v`, `raw_y` | 6 | c128: one byte's access — its page and offset (`acc_space`), a raw access's RAM bank, bit 7 a store, its byte, the caller's Y |
-| `raw_p1`, `raw_open` | 2 + 1 | c128: the page-1 pointer around the raw window, and non-zero while it is open (exported: main.s's NMI repair, cse_io.s's `rawc` takes the pointer patched in) |
+| `raw_page`, `raw_idx`, `raw_bank`, `raw_y` | 4 | c128: one byte's access — its page and offset (`acc_space`), a raw access's RAM bank, the caller's Y (a store's byte is `rawc`'s patched operand, load or store the V flag) |
+| `raw_p1` | 2 | c128: the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; cse_io.s's `rawc` takes the pointer patched in) |
 | `g_m` | 1 | c128: `span_ok`'s rows that apply, bit 7 first |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
 | `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
@@ -1528,7 +1528,7 @@ raw bank goes through `raw_acc` and its two bodies, `rawi` and `rawc`
 A RESTORE alone inside a raw access returns into it, as everywhere,
 and leaves seven bytes of the page accessed overwritten by the
 interrupt's frame; RUN/STOP+RESTORE ends the command, the page-1
-pointer put back first (`raw_open`, [main.md § cse_nmi_handler](main.md#cse_nmi_handler)).
+pointer put back first (`raw_p1 + 1` non-zero, [main.md § cse_nmi_handler](main.md#cse_nmi_handler)).
 
 **Writing a bank address** — the m65's rule.  At a line's start the
 prefix is recognised by its shape: hex digits, a dot, four hex digits,
