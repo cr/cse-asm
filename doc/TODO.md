@@ -7944,7 +7944,7 @@ maps and link configs; bytes free now):
 | | the base page, the stub | — | 0, 1 B | — |
 | | the PRG | 29 046 B | 138 B to block 115 | 114 |
 | c128 | the packed area (`RUNTIME`, from the floor `1.8000` to `1.BFFF`) | `KBSS`, `CODE`, `RODATA`, `BSS` | **62 B** — the floor *is* the line `1.8000` | the line: a growth here moves the floor below it (the operator's ruling) |
-| | `KHIGH` (`1.C000–1.CFFF`) | `KDATA`, `KCODE` (cold code: KERNAL calls through `KCALL`) | **323 B** | `$D000` |
+| | `KHIGH` (`1.C000–1.CFFF`) | `KDATA`, `KCODE` (cold code, KERNAL-free: W1's audit) | **323 B** | `$D000` |
 | | `XHIGH` (`1.E000–1.FEFF`) | `XCODE` (the KERNAL-free hot code) | **1 018 B** | the mirrored page `$FF00` |
 | | under the I/O (`1.D000–1.DFFF`) | `IOBSS` (the REPL screen save, 1 000 B) | **3 096 B** (data only: CSE runs with the I/O in) | — |
 | | common RAM (`$0204–$02A1`, BASIC's input buffer) | `COMMON` (120 B) | 38 B | the buffer's end; every byte is one the program must leave |
@@ -7971,10 +7971,13 @@ maps and link configs; bytes free now):
 - **The m65** has 4.7 K in its window and 1.9 K of far reserve: every
   v1.2 item fits without a size round.
 - **The c128** is at its line: the packed area's floor is `1.8000`.
-  What it has is 323 B of cold room (`KHIGH`, KERNAL calls through
-  `KCALL`), 1 018 B of KERNAL-free room (`XHIGH`), 3 096 B of data
-  room under the I/O, 117 B to the next block.  A feature lands there,
-  or comes out of a review of the packed area, or moves the line.
+  What it has is 323 B of cold room (`KHIGH`) and 1 018 B of hot room
+  (`XHIGH`) — both KERNAL-free, by W1's audit
+  (`dev/audit_platform_literals.py`: no `KCALL` / `KJMP` in `KCODE` or
+  `XCODE`), so code that calls the KERNAL lives only in the packed
+  area —, 3 096 B under the I/O, 117 B to the next block.  A feature
+  lands there, or comes out of a review of the packed area, or moves
+  the line.
 - **The main suite** is over its 60 s by up to 3 s with no test of its
   own added since C7a: every new main-suite test now costs time it
   does not have.
@@ -8043,10 +8046,77 @@ name for 13.8, the heap matching the slots; ~60–80 B resident.
    split of its slowest files into a path of their own; I recommend
    70 s, as the c128's 75 s was taken.
 
-**For the operator's rulings:** the line (1), M2 per platform (2),
-the c128's features (3), the levers (4), the suite's budget (5); then
-C7d (the port's close: the CDD Log, the size baseline, the hardware
-walk's list, the merge `c128` → `dev` → `main`).
+**Revised the same day: the cartridge and the I/O block** (the
+operator: *"The c128 target must keep its promise to be runnable from
+the CRT bank.  The size eval still holds?"* and *"Check whether IO in
+the crt bank can be temporarily unmapped to crt ROM."*).
+
+- **Correction:** the report first called `KHIGH` cold code with
+  KERNAL calls; it is KERNAL-free (W1's audit), as `XHIGH` is — in the
+  ROM installation `$C000–$FFFF` switches to the KERNAL around every
+  call (`$6A` ↔ `$0A`), so only the low half may call it.  A feature's
+  KERNAL-calling part (A1's file reading, D2) lands in the packed area
+  — at the line —; its KERNAL-free part may go above `$C000`.  The
+  table's `KHIGH` row is corrected.
+- **The ROM installation** (memory_design.md § The image (c128),
+  planned) against today's link: the low half `$8000–$BFFF` holds
+  `CODE` + `RODATA` (11 451 B) and the header — **~4.9 K free**, since
+  `KBSS` and `BSS` move to RAM; `$C000–$CFFF` 323 B and `$E000–$FEFF`
+  1 018 B as in RAM (the same geometry by design); `$D000–$DFFF` 4 K
+  (the screen save is RAM's there); CSE's state hanging from `1.7FFF`,
+  ~5.9 K.  The shipping RAM image packs that state into the same 16 K
+  as the low half's code, so **its line is the tighter bound: kept, it
+  keeps the cartridge's low half fitting.**  The size evaluation holds
+  with the correction above.
+- **No self-writes** — the ROM installation's other condition: a probe
+  session on C128Emu (`?`, `m` in a raw bank, `b 11.2002` hit and `c`,
+  `M 15`, `s` / `l` in RAM 1, `a` with a bank `.org`) wrote no byte of
+  `CODE`, `RODATA`, `KDATA`, `KCODE` or `XCODE` (2026-12-04, not kept
+  as a test).  The C64 has that guard as a test
+  (`test_no_self_modifying_code`); the c128 path has none — **a test
+  gap, for C7d.**
+- **The I/O block is usable.**  `$FF00`'s bit 0 swaps `$D000–$DFFF`
+  between the I/O and what bits 4–5 select for `$C000–$FFFF`: in the
+  RAM installation `$7E` ↔ `$7F` shows RAM 1 (`1.D3E8–1.DFFF`, 3 096 B
+  past the screen save — C128Emu's `M 1` shows it, held to x128's
+  recordings); in the cartridge's bank 9 `$6A` ↔ `$6B` shows the
+  function ROM's own `$D000–$DFFF` (4 K) — *a fact to record on x128
+  with a function-ROM image before the ROM installation relies on it*.
+  Only that block changes, so a switch around a call works from any
+  other part of the image; interrupts are safe (the KERNAL's entry and
+  CSE's stubs set `$FF00` first).  The block can hold **data** (the
+  help text, tables) and **code that touches neither the KERNAL nor
+  the I/O** — the assembler's, the disassembler's, the evaluator's
+  and the symbol table's pure routines — at ~6–10 B a call site for
+  the switch, or one trampoline.
+- **What that buys the c128:** I/O-free, KERNAL-free code moved from
+  the packed area into the block raises the floor by what it moves —
+  up to ~3 K above `1.8000` — and that is room the KERNAL-calling
+  features (the file family) need.  A review item, the line kept.
+
+**Recommendations, revised** *(mine)*:
+
+1. **The line stays at `1.8000`**; the c128's room for v1.2 comes from
+   **a review that moves I/O-free, KERNAL-free code into the I/O
+   block** (`1.D3E8–1.DFFF` now, bank 9's `$D000–$DFFF` in the ROM
+   installation), freeing the packed area for the file family's
+   KERNAL-calling code.  The function-ROM fact is recorded first.
+2. M2 on all three — on the C64 A1's KERNAL-calling part is resident
+   (from the 3.9 K before the line), its KERNAL-free part cold.
+3. Ruling 6: the help popup on the c128 — its text in the I/O block,
+   its code (KERNAL-free already, `KCODE` on m65; it draws through the
+   screen-cell entries, so it needs the I/O: `XHIGH`, ~450–550 B of
+   its 1 018); highlighting and the named themes not now.
+4. The levers stay filed until A1's Step 1.
+5. The main suite: 70 s.
+6. **C7d adds the c128's no-self-write guard** (the C64's test, on the
+   c128 path, ~1 s).
+
+**For the operator's rulings:** the line and the I/O-block review
+(1), M2 per platform (2), the c128's features (3), the levers (4), the
+suite's budget (5), the guard (6); then C7d (the port's close: the
+CDD Log, the size baseline, the hardware walk's list, the merge
+`c128` → `dev` → `main`).
 
 ### Open rulings (the operator's)
 
