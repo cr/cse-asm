@@ -80,7 +80,8 @@ start installs are the run premise's: `A X Y Z B` = 0, P = `$20`,
 **On c128** (C3a): the c64's seed of the port bytes (the run
 premise's `$2F` / `$73`), then the bank state's from one five-byte
 table (`c128_premise`, the cells contiguous) — `reg_cfg` = `$0E`
-(ruling 3), `um_p0` the physical page 0, `um_rcr` = `$04`, `um_d030`
+(ruling 3), `um_p0` the physical page 0 (its bank byte `$F0`, as
+`$D508` reads bank 0 and a break captures it), `um_rcr` = `$04`, `um_d030`
 = `$FC` (`c128_premise.json`): the **load state**, which `R` and
 `cse_recover` seed again (`seed_c128`, exported with `c128_premise`
 for repl.s) and no fresh start does (§ run_user; C8a).  The function keys' lengths (`um_fkeys`) are not

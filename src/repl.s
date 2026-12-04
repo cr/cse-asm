@@ -6632,12 +6632,8 @@ kernel_stack_budget = 64
         lda step_state          ; a step stays quiet
         bne @mmu_ok
         ldx #3                  ; $FF00, the page-0 pointer, $D506 against
-@mmu:   lda reg_cfg,x           ;   the load state's (repl.md § The MMU in `M`)
-        eor c128_premise,x
-        cpx #2
-        bne :+
-        and #$0F                ; the pointer's bank: its register reads $F0 above it
-:       cmp #0
+@mmu:   lda reg_cfg,x           ;   the load state's (repl.md § The MMU in `M`;
+        cmp c128_premise,x      ;   the premise holds the bank as $D508 reads)
         bne @mmu_w
         dex
         bpl @mmu

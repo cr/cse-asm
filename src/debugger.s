@@ -252,7 +252,10 @@ seed_c128:
         .assert um_p0 = reg_cfg + 1 && um_rcr = um_p0 + 2 && um_d030 = um_rcr + 1, error, "seed_c128: the bank state is one block"
 .segment "RODATA"
 c128_premise:                   ; reg_cfg, um_p0 (page, bank), um_rcr, um_d030
-        .byte CFG_USER, 0, 0, RCR_CSE, D030_CSE
+        .byte CFG_USER, 0, $F0, RCR_CSE, D030_CSE       ; (the pointer's bank as its
+                                                        ;   register reads: $F0 above it —
+                                                        ;   what a break captures, so that
+                                                        ;   repl.s's ;!mmu compares plainly)
 C128_PREMISE_LEN = * - c128_premise
 .segment "CODE"
 .endif
