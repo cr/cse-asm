@@ -5636,7 +5636,7 @@ Go and record:
   blocks makes it pressing.
 - **C7c — the room report** (item 3): per platform the bytes free in
   every area and each open feature's cost line, for the operator's
-  rulings feature by feature; v1.2 resumes at M2 with them.
+  rulings feature by feature; v1.2 resumes at M2 with them.  *Written 2026-12-04 ([§ C7c — the room report](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)).*
 - **C7d — the close** (item 4): the CDD Log's port entry, the size
   baseline with the c128 in it, the hardware walk's C128 list, the
   merge of `c128` into `dev` (the operator's word).
@@ -7911,6 +7911,142 @@ the mask); the rest as estimated.
   `test_the_write_guard_and_the_limits` lost `B $C000` and `B 1.2000`.
 
 *Not received, filed:* none.
+
+### C7c — the room report (2026-12-04, for the operator's rulings)
+
+*C7's item 3, the detour's purpose: per platform the bytes free in
+every area, and against them each open feature's cost line, for the
+operator's rulings feature by feature and platform by platform; v1.2
+resumes at M2 with them.  Measured from the release builds at
+5fe118b9 (C8 complete); the features from § v1.2 — roadmap, § m65
+only, § Ideas and the m65's Phase H records.  The roadmap's own rule
+holds: an item gets its real cost line when its cycle opens — the
+figures below are the docs' where they exist, mine (marked) where
+they do not.*
+
+**The room, per platform and area** (release builds at 5fe118b9, the
+maps and link configs; bytes free now):
+
+| Platform | Area | What lives there | Free | Bound |
+|---|---|---|---|---|
+| c64-6510 | resident (`RUNTIME`, from the floor `$8F00` to `$D000`) | `BORDER`, `CODE`, `RODATA`, `BSS` | 67 B to the next floor page; **3 907 B** to the line `$8000` | the line (memory_design.md § Design Principles, 1); each page below `$8F00` is the workspace's |
+| | cold (`KHIGH`, `$E000–$FFF9` under the KERNAL) | `KBSS` (symbols, 3 987 B), `KDATA`, `KCODE` | **649 B** | the vectors |
+| | under the I/O (`IOHOLE`, `$D000–$D3E7`) | `IOBSS` (the REPL screen save) | 0 | the user's from `$D3E8` (README's promise) |
+| | zero page `$02–$7F` | — | 0 | — |
+| | the PRG | 19 638 B | 74 B to block 78 | the budget, a ratchet (77) |
+| c64-6502 | resident | as the 6510 | 53 B to the next page; **3 893 B** to the line | as above |
+| | cold | as the 6510 (a smaller `KDATA`: no dasm tables) | **930 B** | the vectors |
+| | the PRG | 19 371 B | 85 B to block 77 | 76 |
+| m65 | CSE's window (`CSEWIN`, `3.2000–3.9EFF`) | `CODE`, `RODATA`, `KDATA`, `KCODE`, `BSS` | **4 696 B** | `KBSS` at `3.9F00` |
+| | `KHOMES` (`3.9F00–3.BFFF`) | `KBSS` (512 symbol slots, the screen save) | 256 B | the interface ROM at `$C000` |
+| | the reserve (`3.C000–3.CFFF`, far only) | `FDATA` (the help text, 2 162 B) | **1 934 B** (data, through far pointers) | — |
+| | under the monitor ROM (`3.0100–3.1FFF`, far only) | `IOBSS` (the name heap) | 0 | — |
+| | the base page, the stub | — | 0, 1 B | — |
+| | the PRG | 29 046 B | 138 B to block 115 | 114 |
+| c128 | the packed area (`RUNTIME`, from the floor `1.8000` to `1.BFFF`) | `KBSS`, `CODE`, `RODATA`, `BSS` | **62 B** — the floor *is* the line `1.8000` | the line: a growth here moves the floor below it (the operator's ruling) |
+| | `KHIGH` (`1.C000–1.CFFF`) | `KDATA`, `KCODE` (cold code: KERNAL calls through `KCALL`) | **323 B** | `$D000` |
+| | `XHIGH` (`1.E000–1.FEFF`) | `XCODE` (the KERNAL-free hot code) | **1 018 B** | the mirrored page `$FF00` |
+| | under the I/O (`1.D000–1.DFFF`) | `IOBSS` (the REPL screen save, 1 000 B) | **3 096 B** (data only: CSE runs with the I/O in) | — |
+| | common RAM (`$0204–$02A1`, BASIC's input buffer) | `COMMON` (120 B) | 38 B | the buffer's end; every byte is one the program must leave |
+| | page 0 `$02–$8F` | — | 2 B (`$8E–$8F`, Code review 6) | the KERNAL's `$90` |
+| | the PRG | 22 411 B | 117 B to block 89 | 88 |
+
+**The test time, a room of its own** (the suite's budgets, testing.md
+§ The suite's budget; the last full runs, 2026-12-04):
+
+| Path | Tests | Time | Budget | Room |
+|---|---|---|---|---|
+| the main suite (`tests/unit`, `tests/integration`) | 1 622 | 59.5–63.4 s (load-dependent) | 60 s | **none**: over by up to 3 s since C7a, with no main-suite test added by the port's later cycles |
+| `tests/c128` | 290 | 60.0 s | 75 s | 15 s |
+| Tier X (`tests/emulator`) | 54 | 49.8 s | 60 s | 10 s |
+
+
+**What the room says.**
+
+- **The C64** has its room where its bound is: 3.9 K of resident code
+  before the `$8000` line (each page of it the workspace's), 649 B
+  (6510) / 930 B (6502) of cold room under the KERNAL — and no symbol
+  room beyond 256 names.  Disk code (the file family) is cold code:
+  the 649 B, then the line.
+- **The m65** has 4.7 K in its window and 1.9 K of far reserve: every
+  v1.2 item fits without a size round.
+- **The c128** is at its line: the packed area's floor is `1.8000`.
+  What it has is 323 B of cold room (`KHIGH`, KERNAL calls through
+  `KCALL`), 1 018 B of KERNAL-free room (`XHIGH`), 3 096 B of data
+  room under the I/O, 117 B to the next block.  A feature lands there,
+  or comes out of a review of the packed area, or moves the line.
+- **The main suite** is over its 60 s by up to 3 s with no test of its
+  own added since C7a: every new main-suite test now costs time it
+  does not have.
+
+**The open features against it** (cost as written, with the line in
+this file; *(mine)* where the docs have none — a rough figure to rule
+by, replaced at the item's Step 1):
+
+| Item | What | Cost | C64 | m65 | c128 |
+|---|---|---|---|---|---|
+| **M2** | | | | | |
+| A1 | `.inc "file"` | "hundreds of bytes" (§ v1.2's framing); *(mine)* 300–500 B, cold | KCODE: most of the 649 B; the 6502 build easier (930) | yes | KHIGH's 323 B are short: needs the packed area's review or the line |
+| D2 | unit prefix `9:name` | "~20–30 B" | yes (rides A1) | yes | yes |
+| L1 | `e N` | *(mine)* 20–40 B | yes | yes | yes |
+| A7 | `.brk [n]` | "small" | yes | yes | yes |
+| W6 | one file-stream layer in disk.s | "~40–80 B of restructuring" | rides A1 | rides A1 | rides A1 |
+| **M3** | | | | | |
+| A3 | `.incbin` | *(mine)* 100–200 B | after A1, if the cold room lasts | yes | as A1 |
+| A5 | `.org "file,…"` | *(mine)* 150–300 B | as A3 | yes | as A1 |
+| A4 | binary → source import | *(mine)* 200–300 B | as A3 | yes | as A1 |
+| A2(b) | `.const` libraries | "no table semantics": A1 + A5 composed | with A1 / A5 | yes | with A1 / A5 |
+| **M4** | | | | | |
+| A6 | `.if` / `.else` / `.endif` | *(mine)* 100–200 B | weigh at its cycle | yes | weigh |
+| L2 | paging | *(mine)* 50–100 B | yes (it clears the way for C64 help) | yes | yes |
+| L3 | DOS commands under `$` | *(mine)* 50–150 B | yes (it is D1 there) | yes | yes |
+| L4 | debugger notes, run time, fast trace (C64) | no estimate | the fast trace is the C64's own | the notes | the notes |
+| L5 | CLR keeps the row's prompt | "a few bytes" | yes | yes | yes |
+| **M5** (m65 only) | | | | | |
+| F-keys | F4–F8 bindings | no estimate | — | yes | — |
+| undo journal | redo, a journal in the source bank | "~500 B plus the journal's RAM" | — | yes | — |
+| machine state | speed, I/O personality, audio DMA, palette bank | "~16–35 B each", palette "~70 B" | — | yes | — |
+| `M` | MAP encoder / decoder | "~150–250 B" | — | yes | — |
+| W8 | the machine state as rows | no estimate | — | rides the machine state | — |
+| **Stretch, later** | D3 (disk editor), A2(a), A9 (`.org` run address), macros | no estimates | after a C64 size round | yes | weigh |
+
+**The m65's own features for the c128** (C2's ruling 6: decided here,
+not before).  Measured on m65; the c128 port is *(mine)*:
+
+| Feature | m65 | On the c128 |
+|---|---|---|
+| The help popup | 431 B of code (KCODE), 2 162 B of text (FDATA), 85 B BSS, its colours through hilite's painters | the text fits the data room under the I/O (3 096 B), read through the far routines; the code (~430 B) does not fit KHIGH (323 B): XHIGH only if made KERNAL-free, else the packed area — *(mine)* ~450–550 B of code, both displays |
+| Syntax highlighting | 275 B lexer, 5 B BSS, the colour plumbing (+200 B at H1) | the c128 has one colour today (no `COLOUR_CELLS`): per-cell colour first, the VIC's colour RAM and the VDC's attributes both — *(mine)* ~600–800 B and a slower redraw in 80 columns |
+| Themes, the m65 form | +327 B (`cmd_color` and its names ~230, the overrides, the defaults, the hand-off) | the c128 has the C64's three-colour themes on both displays; the named form *(mine)* ~250–300 B |
+
+**The C64's two symbol levers** (§ Ideas › Features, M1's delta),
+for A1's C64 landing: (1) *a table without names* — a 32-bit hash for
+the name, 512 slots in 3 584 B, no heap; twice the slots, and
+exactness traded (a false `dup sym` about once in 33 000 full tables,
+a mistyped name resolving to another symbol about once in 8 000 000);
+no code estimate. (2) *names without their scope's prefix* — 8.0 B a
+name for 13.8, the heap matching the slots; ~60–80 B resident.
+
+**Recommendations** *(mine, for the rulings)*:
+
+1. **The c128's line stays at `1.8000`.**  A c128 feature lands in
+   `KHIGH` / `XHIGH` / the data room, or after a review of the packed
+   area finds its bytes; the source text keeps its ~31 K.
+2. **M2 on all three**, the C64 first measured against its cold room:
+   A1's cycle decides whether the C64 takes D2 / L1 / A7 beside it.
+3. **Ruling 6:** on the c128 the help popup *(text under the I/O,
+   code in a review's room)*; highlighting and the named themes not
+   now — they cost the per-cell colour the c128 does not have.
+4. **The C64's levers** stay filed until A1's Step 1 measures what a
+   real program of the workspace's size defines.
+5. **The main suite:** the c128 path's answer — a 70 s budget — or a
+   split of its slowest files into a path of their own; I recommend
+   70 s, as the c128's 75 s was taken.
+
+**For the operator's rulings:** the line (1), M2 per platform (2),
+the c128's features (3), the levers (4), the suite's budget (5); then
+C7d (the port's close: the CDD Log, the size baseline, the hardware
+walk's list, the merge `c128` → `dev` → `main`).
 
 ### Open rulings (the operator's)
 
