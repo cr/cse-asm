@@ -549,7 +549,7 @@ acc_space:
         bcc @set                ; always
 @cpu:   jsr in_common
         lda reg_cfg
-        bcs @ram0
+        bcc @ram0
         tax                     ; outside the program's common RAM:
         lda um_rcr              ;   is CSE's own bottom 1 K in the way?
         and #$04
@@ -575,7 +575,7 @@ acc_space:
         clc
         rts
 
-; in_common — C=1 when the page raw_page lies in the program's common
+; in_common — C=0 when the page raw_page lies in the program's common
 ; RAM (um_rcr: bit 2 the bottom, bit 3 the top, bits 0-1 its size).
 ; Clobbers A, X; keeps Y.
 in_common:
@@ -587,17 +587,15 @@ in_common:
         beq @top
         lda raw_page
         cmp common_pg,x
-        bcc @in                 ; below the bottom's end
+        bcc @r                  ; below the bottom's end
 @top:   lda um_rcr
         and #$08
         beq @out
         lda raw_page
-        clc
-        adc common_pg,x         ; C: at or above the top's start
-        rts
-@in:    sec
-        rts
-@out:   clc
+        eor #$FF                ; as far from the top as the bottom's test
+        cmp common_pg,x         ;   is from the bottom
+@r:     rts
+@out:   sec
         rts
 common_pg:
         .byte $04, $10, $20, $40        ; 1, 4, 8, 16 K in pages
@@ -1639,7 +1637,7 @@ map_bank:
 map_class:
         jsr in_common
         lda #1                  ; common RAM: RAM 0
-        bcs @ram
+        bcc @ram
         lda reg_cfg
         and #$C0
         lsr
