@@ -186,3 +186,15 @@ def test_an_error_enters_nothing(emu, line, row):
     assert state(emu) != ST_EDIT
     rows = [emu.screen_text(r).rstrip() for r in range(ROW, 25)]
     assert row in rows, rows
+
+
+def test_e_n_before_the_editor_was_ever_initialised(cse_prg):
+    """editor.md § ed_go_line: it initialises the editor itself — `e 5`
+    as the session's first command enters an empty text at line 1."""
+    prg, map_path = cse_prg
+    e = C64Emu()
+    e.load_prg(prg, map_path)
+    e.init_cse()                               # no ed_ensure_init
+    e.set_cursor(ROW, 0)
+    run(e, "e 5")
+    assert state(e) == ST_EDIT and at(e) == (0, 0)

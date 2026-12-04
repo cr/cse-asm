@@ -1474,6 +1474,7 @@ _view_walk:
 ed_go_line:
         sta cb_line
         stx cb_line+1
+        jsr ed_ensure_init      ; (`e N` before any visit or load)
         jsr _line_n
 ; _view_mid — the top line := the cursor's - ED_ROWS / 2, at least 0
 ; (no empty row above line 1) and at most ed_total_lines - ED_ROWS when

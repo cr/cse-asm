@@ -7066,7 +7066,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
 ; run_line's).  KERNAL-free (c128 XHIGH).
         SEG_XCODE
 cmd_edit:
-        jsr ed_ensure_init
         jsr try_expr_or_err     ; C=1: N in expr_val; trailing text never
         bcs @line               ;   returns
         beq @bare

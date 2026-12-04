@@ -42,8 +42,8 @@ Editor cursor and scroll position are the ones left at the last
 growth on the empty-buffer seed.
 
 ### ed_go_line
-**In:** A/X = a line number N (1-based; the editor initialised,
-`ed_ensure_init`).
+**In:** A/X = a line number N (1-based); the editor is initialised
+first (`ed_ensure_init`), so `e N` works before any visit or load.
 **Out:** the cursor at col 0 of line N — 0 is line 1, past the end the
 last line (the go-to's rule and code, `_line_n`: N − 1, `_to_line`) —
 and the view centred on it as far as the text allows (`_view_mid`):
