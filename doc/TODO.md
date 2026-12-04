@@ -8204,6 +8204,126 @@ An error, not a silent skip: the main source lists each file once,
 which is what a reader of it wants, and an accidental repeat is
 reported where it is made.
 
+### C7d — the close: the delta (2026-12-04, awaiting the operator's Go)
+
+C7's item 4 (§ C7 — the delta): the port's close.  C7a–C7c and C8
+(a–c, with Code reviews 5 and 6) are landed; C7c's rulings name one
+more piece, the c128's no-self-write guard (ruling 6).
+
+**Step 1 — the docs to their state.**
+- **The guard** (memory_design.md § Design Principles, § The image
+  (c128)): *no session writes a byte of the c128's image* — `CODE`,
+  `RODATA`, `KDATA`, `KCODE`, `XCODE` — held by a test on the c128
+  path as the C64's is held by `test_no_self_modifying_code`; the ROM
+  installation's precondition.  `COMMON`'s patched operands
+  (`rawc_v` / `ph` / `pl`, `fs_op` / `fl_op`) are not the image: they
+  live in common RAM by design.
+- **The hardware walk's C128 list** — a section of its own below
+  (§ C128 — the hardware walk), gathered from C0–C8's *Deferred* and
+  *Open* lines: what C128Emu and `x128` cannot show.
+- **The follow-ups C7c's rulings leave**, filed under § v1.2: the
+  c128's room (the I/O-block review: I/O-free, KERNAL-free code into
+  `1.D3E8–1.DFFF`, the function-ROM fact first); the c128's 512-symbol
+  question (where the table and heap would go; the help popup waits
+  on it, ruling 3); the main suite's budget back toward 60 s once the
+  v1.2 features stand (ruling 5's cleanup, by the standing rule).
+- **The CDD Log's port entry** (Step 7): the port from C0 to C8 as
+  one closing entry over the per-milestone ones — the sizes from the
+  first c128 PRG to today, what worked, what did not, the amendments
+  (C14–C26 and C8's), the open items handed to v1.2.
+
+*Cost line.*  **0 B** in every PRG (a test, docs, the baseline).
+Test time: tests/c128 ≈ +1 s (60.0 of 75); the main suite and Tier X
+0.
+
+**Step 2 — CDD analysis.**
+
+*Docs against code.*  The probe of C7c (2026-12-04) showed the image
+unwritten across `?`, `m` in a raw bank, `b 11.2002` hit and `c`,
+`M 15`, `s` / `l` in RAM 1, `a` with a bank `.org`; the patched
+operands are in `COMMON` only (`grep` of the c128 map against the
+`sta`-to-code sites: none in the image's segments).  The size
+baseline (dev/size_baseline.json) is Code review 6's (542ac22a):
+C8c changed the c128 (22 166 → 22 411 B), so it is re-recorded.
+
+*Items for the Go:*
+1. **The guard test** — `test_no_image_writes` in
+   tests/c128/test_c128_monitor.py: the image's segments' run ranges
+   from the c128 map (in RAM 1, through `phys`), one session of C7c's
+   probe plus the editor's round trip, every byte compared.
+2. **The size baseline** re-recorded from a clean build in a scratch
+   worktree at C7d's commit (`make size-baseline`: the four builds).
+3. **The hardware walk's list** as below, and the follow-ups filed.
+4. **The CDD Log's port entry.**
+5. **The merge** (the operator's word): `dev` fast-forwards to `c128`
+   (`dev` is its ancestor: 183 commits).  **`main` stays at v1.1.1**
+   until v1.2 is released — main has been the released state since
+   v1.1 (§ v1.1 release; v1.1.1 the same) — *unless the operator
+   wants it now*.  Nothing pushed.
+6. **Housekeeping** (the operator's word): Code review 4's four agent
+   worktrees and branches (`cr4-round-a/b/c/z`, `worktree-agent-*`) —
+   their commits landed by cherry-pick, so the branches hold nothing
+   `c128` lacks in content — removed; two stale `verify` scratch
+   worktrees pruned.  The older `claude/*` branches are not the
+   port's: left.
+7. **The open c128 bugs do not block the merge into `dev`**: the two
+   Behavioural c128 entries (control codes before ESC O; `vic_reset`
+   and the VIC bank), the m65 half of `.`'s one-byte check and the
+   `l` guard bug (both platforms) stay in § Pre-release, before v1.2's
+   tag.
+
+*Cross-module hand-offs (C14).*  None: no symbol moves.  The test
+reads the c128 map's segment lines as test_c128_size.py does.
+
+**Step 3 — TDD analysis.**
+
+| Test | Where | K | Holds |
+|---|---|---|---|
+| `test_no_image_writes` | tests/c128/test_c128_monitor.py | K1 | no byte of `CODE`, `RODATA`, `KDATA`, `KCODE`, `XCODE` (RAM 1, the map's run ranges) changes across `?`, `m 11.3000`, `.`, `a` with `.org 1.4000`, the editor's round trip, `s` / `l` to a drive in RAM 1, `b 11.2002` hit and `c`, `M 15` |
+
+It cannot be red before (the property holds); it is made non-vacuous
+by construction — the segment set asserted from the map, and in
+development a deliberate write into `CODE` between the snapshots
+shown to fail it (not kept).  *Budget:* ≈ 1 s on the c128 path.
+*Test-only surface:* none.
+
+**For the operator's Go:** items 1–7 — the merge (5) and the
+housekeeping (6) each need the operator's word as written.
+
+### C128 — the hardware walk
+
+What the emulators cannot show, for a real C128 (and `x128` by hand,
+Tier M, where marked).  Gathered from C0–C8's *Deferred* and *Open*
+lines; each is a check of a documented behaviour, not a known bug.
+
+- [ ] **The keys the monitor cannot press** (C0, C6; Tier M on
+  `x128` first): TAB, HELP, ESC and its sequences (ESC X / 4 / 8),
+  the keypad, CAPS LOCK (ASCII/DIN), the 40/80 key at power-on.
+- [ ] **A function key emptied by `PFKEY`, pressed** (C2): what it
+  gives (Tier M on `x128` first).
+- [ ] **The raw window on a real MMU** (C8a fact 3; C8c): `x128` does
+  not swap page `$FF`; on hardware a raw access to `11.FFxx` and an
+  NMI inside the window (RUN/STOP+RESTORE during `m 11.ff00`), and a
+  breakpoint at `11.2002` patched and restored.
+- [ ] **RAM 2 and 3 on a stock machine** (C8a fact 4): 128 K decodes
+  one bank bit, so `2.xxxx` / `3.xxxx` reach RAM 0 / 1 — CSE's write
+  guard by the RAM reached, and `i`'s rows, against that; on a 256 K
+  expansion if one is at hand.
+- [ ] **The disk on real drives** (C5): a 1571 (the D71, fast serial:
+  the 21 K load in seconds), a 1541 (~55 s), the status reads after
+  `s`, `l` and `$`.
+- [ ] **80 columns on the VDC** (C6, B11): CLOUDY on an RGBI monitor
+  (grey and light grey), the row streaming's redraw, the VDC's busy
+  wait (CSE never skips the KERNAL's).
+- [ ] **A program's display switch and the speed** (S3): a program
+  that switches to 80 columns or 2 MHz and returns — CSE's return
+  re-reads the geometry and sets the speed.
+- [ ] **The MMU's registers past `$D50B`** read `$FF` on `x128`
+  (not mirrored): the same on hardware?
+- [ ] *For the ROM installation, later:* bank 9's `$6A` → `$6B` shows
+  the function ROM's own `$D000–$DFFF` (C7c) — on `x128` with a
+  function-ROM image first, then a cartridge.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

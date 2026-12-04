@@ -32,7 +32,11 @@ they state where the native C128 build and the cartridges are heading.
    ([build_system.md § Size gate](build_system.md#size-gate)).
 
 2. **ROM-ready architecture.** Code and RODATA are separable from
-   mutable state.  No self-modifying code.  Constants in RODATA,
+   mutable state.  No self-modifying code: no session writes a byte
+   of the image's code or constants (held by
+   `test_no_self_modifying_code` on the C64 and `test_no_image_writes`
+   on the c128; the c128's patched operands live in common RAM, not
+   the image).  Constants in RODATA,
    runtime state in BSS.  The same source is meant to build as both
    PRG (RAM) and CRT (ROM at $8000).
 
@@ -1071,6 +1075,11 @@ the assembler through the MMU and the two states (+711 B) at
 **`1.8100`**, 22 209 B; Code review 6 (−43 B), 22 166 B; C8c's
 breakpoints and steps outside RAM 0 (+245 B) at **`1.8000`**, 22 411
 B — the line.
+
+No session writes the image — `CODE`, `RODATA`, `KDATA`, `KCODE`,
+`XCODE` (`test_no_image_writes`, tests/c128): the ROM installation's
+precondition.  The operands a routine patches (`rawc_v` / `ph` / `pl`,
+`fs_op` / `fl_op`) are `COMMON`'s, in common RAM in both installations.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
