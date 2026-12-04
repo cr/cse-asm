@@ -766,16 +766,13 @@ d_inc:
         beq @empty              ; ""
         lda #0
         sta (expr_ptr),y        ; the name's NUL, in place
-        lda expr_ptr            ; rp_ptr2 := the name, past the quote
-        clc
-        adc #1
+        jsr expr_adv            ; past the opening quote (A, X, Y kept):
+        lda expr_ptr            ;   rp_ptr2 := the name
         sta rp_ptr2
         lda expr_ptr+1
-        adc #0
         sta rp_ptr2+1
-        iny                     ; past the closing quote: the line's
-        jsr expr_add_y          ;   end check follows
-        lda _in_inc
+        jsr expr_add_y          ; past the closing quote: the line's end
+        lda _in_inc             ;   check follows
         bne @nest
         jsr fs_name             ; fs_key: '"', the unit, the name
         bcs @long
