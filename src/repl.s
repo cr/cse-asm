@@ -174,7 +174,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import seed_port                       ; debugger.s: `g`'s start state
 .endif
 .ifdef PLATFORM_VIEW
-        .import run_kind, found_take, found_off, run_over, view_keep, um_found
+        .import run_kind, found_take, found_off, run_over, view_take, um_found
         .import str_mmu_warn                    ; strings.s
 .endif
 
@@ -4555,8 +4555,7 @@ debug_ask:
 ; is the base; start_jb — `j`'s at a bank address, that bank's state set
 ; first (c128 `M N`'s, m65 the far start's).  Clobbers A, X, Y.
 start_g:
-        jsr found_take
-        jsr view_keep
+        jsr view_take
   .ifdef PLATFORM_C128
         jsr seed_port           ; the port's image, the rest state
         lda #CFG_START

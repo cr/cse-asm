@@ -52,7 +52,7 @@
 .endif
 .ifdef PLATFORM_VIEW
         .export run_kind, found_take, found_off, run_over       ; repl.s, main.s
-        .export view_keep
+        .export view_take
         .export um_found                ; repl.s: `g`'s compare (c128)
 .endif
 .ifndef PLATFORM_BANK_STATE
@@ -383,11 +383,17 @@ found_take:
         bpl @t
         rts
 
-; view_keep — um_view := um_found: the view a `g` start found, for the
-; program's end.  Clobbers A, X.
-view_keep:
+; view_take — um_view := the program's memory state: the view a `g`
+; start found, for the program's end.  Clobbers A, X.
+view_take:
         ldx #VIEW_LEN - 1
-@k:     lda um_found,x
+@k:
+  .ifdef PLATFORM_C128
+        lda reg_cfg,x
+  .endif
+  .ifdef PLATFORM_BANK_STATE
+        jsr st_byte
+  .endif
         sta um_view,x
         dex
         bpl @k

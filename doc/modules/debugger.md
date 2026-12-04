@@ -401,7 +401,7 @@ bank state cells are § dbg_init's).
 | `run_bank` | 1 (m65 only) | yes (repl.s) | a seeded start's bank: 0 for a CPU start, else the far start's (1, 4 or 5); read by `seed_bank_state` and `far_map` (§ run_user); in the step-state block, so `dbg_init` zeroes it |
 | `run_kind` | 1 (c128, m65) | yes (repl.s) | the running program's start (§ `j` / `g`): `$80` `g`'s, `$40` `j`'s, 0 none; set by repl.s's `start_g` / `start_j`, cleared by `run_over`; in the step-state block, so `dbg_init` zeroes it |
 | `um_found` | `VIEW_LEN` (c128 5, m65 14) | yes (repl.s) | the memory state a start began in, `;!mmu`'s compare (`found_take`, `found_off`): c128 `reg_cfg`…`um_d030`, m65 `um_map`…`um_d030` then `um_kmap`…`um_sysflags` |
-| `um_view` | `VIEW_LEN` | no | the view a `g` start found (`view_keep`), given back when the program is over (`run_over`) |
+| `um_view` | `VIEW_LEN` | no | the view a `g` start found (`view_take`), given back when the program is over (`run_over`) |
 
 `dbg_reason` and `in_userland` are cross-module flags in `zp.s`
 ([zp.md § Cross-module flags](zp.md#cross-module-flags); on c64 and
@@ -795,7 +795,7 @@ program's `RTS` when it handed the memory state back changed — after
 `g` against the start state, after `j` against what the start began
 with — for either the state's copy the start took last (`um_found`,
 `found_take`: `g`'s after its seed, `j`'s after a bank's set);
-`g`'s view waits in `um_view` (`view_keep`) for `run_over`.  On c128 a
+`g`'s view waits in `um_view` (`view_take`) for `run_over`.  On c128 a
 changed `$FF00` alone does not count after `g`: `SYS`'s own return
 repairs it (`post_run_cleanup` copies the start's `$FF00` over the
 program's before the compare; `run_over` puts the view back over
