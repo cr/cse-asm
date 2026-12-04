@@ -267,11 +267,16 @@ the stream ended in a read error or the drive's status is not `0x`
 **Clobbers:** A, X, Y, `open_buf`, `eof_flag`, `callback`, `fl_buf`,
 and what the callback clobbers
 
-A loop over the stream: `fs_open` (`r`, `s`), `fs_getc` until it
-ends, each byte handed to the callback in A after it is counted (no
-callback reads the counters); the callback may clobber A, X, Y and
-the KERNAL status byte `$90` — `fs_getc` has read `READST` before it
-returns.  A missing file's one byte of error status is not handed on.
+A loop over the stream: `fs_open` (`r`, `s`), then `_rd_loop` —
+`fs_getc` until it ends, each byte handed to the callback in A after it
+is counted (no callback reads the counters), `fs_close`.  The callback
+answers C: 0 to go on, 1 to stop the load there (the file closed, the
+bytes so far counted; editor.s's `load_insert` always goes on).  It may
+clobber A, X, Y and the KERNAL status byte `$90` — `fs_getc` has read
+`READST` before it returns.  A missing file's one byte of error status
+is not handed on.  The c128's `disk_load_prg` is the same loop
+(`_rd_loop`) with `ld_byte`, whose C = 1 stops a load at the write
+guard.
 
 ### disk_save_seq
 **In:** A/X = read callback; `fs_key` = the name and the unit

@@ -823,12 +823,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         ldx #'p'
         jsr fs_open
         bcs @r                  ; A = 1, X = 0
-@read:  jsr fs_getc
-        inx
-        beq @end                ; the end, or a read error
-        jsr _callback           ; C=1: the routine stops the load
-        bcc @read
-@end:   jmp fs_close
+        jmp _rd_loop            ; ld_byte's C=1 stops the load
 @r:     rts
 .endproc
 .endif
@@ -851,6 +846,18 @@ _seq_open:
 _callback:
         jmp (callback)
 
+; _rd_loop — an open read stream to its end: each byte to the callback
+; in A, until fs_getc ends (the file's end, a read error) or the
+; callback answers C = 1; then fs_close (its A, X, Z).  disk_load_seq's
+; and the c128's disk_load_prg's.
+_rd_loop:
+        jsr fs_getc
+        inx
+        beq @end
+        jsr _callback           ; C = 0: go on
+        bcc _rd_loop
+@end:   jmp fs_close
+
 _seq_count:
         inc disk_seq_bytes
         bne :+
@@ -864,7 +871,8 @@ _seq_count:
 
 ; ═════════════════════════════════════════════════════════
 ; disk_load_seq(insert_fn) — fs_key = the name
-;   A/X = insert_fn: each byte of the file in A
+;   A/X = insert_fn: each byte of the file in A; it answers C = 0 to
+;   go on, C = 1 to stop the load there
 ;   Returns A = 0 on success, A = 1 on an open or read error, a status
 ;   other than 0x, or an empty file; X = 0
 ; ═════════════════════════════════════════════════════════
@@ -872,12 +880,7 @@ _seq_count:
         ldy #'r'
         jsr _seq_open
         bcs @r                  ; A = 1, X = 0
-@read:  jsr fs_getc
-        inx
-        beq @end
-        jsr _callback
-        jmp @read
-@end:   jsr fs_close            ; A = 1: an error
+        jsr _rd_loop            ; A = 1: an error
         bne @r
         lda disk_seq_bytes      ; an empty file is an error
         ora disk_seq_bytes+1

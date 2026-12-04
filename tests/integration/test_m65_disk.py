@@ -51,7 +51,7 @@ _SAVE_FN_CODE = [0xAC, SRC_IDX & 0xFF, SRC_IDX >> 8,     # LDY SRC_IDX
 _LOAD_FN_CODE = [0xAC, DST_IDX & 0xFF, DST_IDX >> 8,     # LDY DST_IDX
                  0x99, DST_BUF & 0xFF, DST_BUF >> 8,     # STA DST_BUF,Y
                  0xEE, DST_IDX & 0xFF, DST_IDX >> 8,     # INC DST_IDX
-                 0x60]
+                 0x18, 0x60]                             # CLC (go on) · RTS
 
 
 def _session(prg, snapshot):

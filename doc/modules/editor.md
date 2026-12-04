@@ -255,7 +255,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `next_col` | A = byte, X = vcol | A = X = the column after it; Z=1 when that wrapped past 255 | X + 1, or for a tab (`$A0` or `$09`) the next stop, (X or `TAB_WIDTH − 1`) + 1; clobbers nothing else |
 | `advance_to_vcol` | A = target col | — | cursor right toward the target, stopping at CR/EOF or before a char that would overshoot |
 | `_strip_label_tab` / `_strip_leading_tab` | — | — | smart-colon (§ Tab character) |
-| `load_insert` | A = byte | — | `ed_load_source` callback: `gb_insert`, sets `_load_overflow` on failure, then drops the rest |
+| `load_insert` | A = byte | C = 0 (go on) | `ed_load_source` callback: `gb_insert`, sets `_load_overflow` on failure, then drops the rest; C = 0 always: the file is read to its end ([disk.md § disk_load_seq](disk.md#disk_load_seq)) |
 | `copy_1000` (c64, c128) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with the I/O switched out (the REPL screen save is the RAM under the I/O): c64 `$01` = `$34`, the caller's `$01` put back; c128 common RAM's bottom widened to 4 K and `$FF00` = `$7F` (`inc $D506`, `inc $FF00`), so bank 0's screen and bank 1's RAM under the I/O are both in view, then `$7E` and `$04` back; c128 in 80 columns the VDC's block copy instead (its screen page to `$1000` when `save_ptr` is at the screen, else back), the pointers rewritten |
 
 `BUF_END` / `BUF_FLOOR` from platform.inc: the linker's

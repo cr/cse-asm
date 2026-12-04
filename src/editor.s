@@ -2886,7 +2886,8 @@ SEG_XCODE
 ; ── load_insert — insert callback for ed_load_source ─────────
 ; Called by disk_load_seq once per byte read from the SEQ file.
 ; No width enforcement — bytes are stored as-is.
-; Input: A = byte from SEQ file
+; Input: A = byte from SEQ file.  Out: C = 0, the load goes on (a full
+; buffer drops the rest: the file is read to its end).
 ; Clobbers: A, X
 .proc load_insert
         ldx _load_overflow
@@ -2895,7 +2896,8 @@ SEG_XCODE
         bcs @noop               ; C=1 → success
         lda #1
         sta _load_overflow
-@noop:  rts
+@noop:  clc                     ; go on (disk.md § disk_load_seq)
+        rts
 .endproc
 
 ; ── ed_load_source — load SEQ file into buffer ────────────────

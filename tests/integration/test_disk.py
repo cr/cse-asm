@@ -103,6 +103,11 @@ _SAVE_FN_CODE = [0xAC, 0xF0, 0x2E,        # LDY SRC_IDX
 _LOAD_FN_CODE = [0xAC, 0xF0, 0x2D,        # LDY DST_IDX
                  0x99, 0x00, 0x34,        # STA DST_BUF,Y
                  0xEE, 0xF0, 0x2D,        # INC DST_IDX
+                 0x18, 0x60]              # CLC (go on) · RTS
+STOP_FN = 0x2C00      # insert_fn that stops after two bytes (C = 1)
+_STOP_FN_CODE = [0xEE, 0xF0, 0x2D,        # INC DST_IDX
+                 0xAD, 0xF0, 0x2D,        # LDA DST_IDX
+                 0xC9, 0x02,              # CMP #2: C = 1 from the second on
                  0x60]
 
 
@@ -209,6 +214,17 @@ class TestSeq:
         assert e.memory[DST_IDX] == len(text)
         assert e.read_word(e.sym("disk_seq_bytes")) == len(text)
         assert e.read_word(e.sym("disk_seq_lines")) == 2
+        assert e.memory[LDTND] == 0
+
+    def test_a_callback_answering_c_stops_the_load(self, drv):
+        """disk.md § disk_load_seq: the callback answers C — 0 go on, 1
+        stop; a stopped load ends there, its file closed."""
+        e, d = drv
+        d.put("FOO", b"ABCDE", type="SEQ")
+        e.memory[STOP_FN:STOP_FN + len(_STOP_FN_CODE)] = _STOP_FN_CODE
+        e.jsr(e.sym("disk_load_seq"), a=STOP_FN & 0xFF, x=STOP_FN >> 8)
+        assert e.memory[DST_IDX] == 2
+        assert e.read_word(e.sym("disk_seq_bytes")) == 2
         assert e.memory[LDTND] == 0
 
     def test_load_of_a_missing_file_is_an_error(self, drv):
