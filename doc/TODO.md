@@ -6973,6 +6973,68 @@ against a clean build of the base in a scratch worktree, both builds'
 results shown; the budget and the floor taken down in their own commit
 if the block is won (85 → 84, the floor from the clean map).
 
+### Code review 5 — C8a's code: the record (2026-12-04)
+
+**Landed** (fbde4e35..9ad7ceb9, the lead's own commits, one file's
+worth of work: no worktree agents):
+
+| Commit | Item | c128 |
+|---|---|---|
+| fbde4e35 | 1 — `M`'s bank through `cfg_tbl` both ways | −18 |
+| 68f95ab4 | 2 — `M`'s fields in one pass | −7 |
+| eaf22b80 | 3, 4, 7 — the raw path: V for a store, `lsr` / `asl $D506`, one mark | −23, BSS −3 |
+| 77799da1 | 6 — `in_common` answers C=0 inside | −1 |
+| 59a919d1 | 9, and the RAM bank in X from `acc_space` to `raw_acc` | −8, BSS −1 |
+| 5e234e9e | 8, 11 — the bank table filled inline, `bank_dot` through `io_puthex2` | −7 |
+| 5a0d95db | 12 — the digit rule, the row mask in Y, the carry by `inc` / `dec` | −5, BSS −1 |
+| 42c95a8d | *(found on the way)* the load state holds the pointer's bank as `$D508` reads it: `;!mmu` compares plainly | −8 |
+| 4f9edf6e | *(found on the way)* `M`'s names one block, `map_puts`, `map_open` | −14 |
+| 6af3daec | A — the load state's fast path in `acc_space` | **+10** |
+| 8019b188 | the budget 85 → 84 blocks, the floor `1.8300` → `1.8400` | — |
+| 9ad7ceb9 | Tier X: the raw banks and `M` on x128 itself | — |
+
+**c128 21 579 → 21 498 B (−81)**, 84 blocks with 6 B to spare, the
+floor `1.8400`; BSS −5; common RAM 119 → 120 B (`$0204–$027B`).  c64
+19 617 / 19 350 and m65 28 834 B: identical to 61dc1818's, clean
+builds of base and head in scratch worktrees, all eight builds' results
+shown.  `tests/c128` 277 passed (57 s), the main suite 1 620, Tier X
+51 (44 s).  No behaviour changed; no test restated but the two that
+named a removed cell.
+
+*The estimates against it.*  −84 stated, −81 measured, by another
+road: item 5 (`map_class` by a table) came to 102 B against the 99 it
+has when written out, and item 10 (the index in X) pays back in its one
+clobbering path what the others save — both dropped; item 6 gave 1 B
+of 6 and item 2 seven of 9 (zero-page operands counted as absolute).
+Two items the survey had not seen made the difference.  The fast path
+cost 10 B, not 7.
+
+*A monitor byte* in the load state: ~46 cycles above C3b's far byte
+now, against C8a's ~106.
+
+*Looked at and left* (each read against the code):
+
+- **One home for the raw window.**  `rawc` could serve RAM 0 as CSE
+  runs (common RAM on forces the pointer to RAM 0, `$7E` is another
+  bank) and `rawi` could go: −43 B.  But RAM 2 then needs the `$3E`
+  path, where a 128 K machine's alias makes it the configuration's own
+  bank — the swap takes common RAM's page from under the code at
+  `12.02xx`.  Two homes by the bank's bit 0 stay.
+- **A space printer** (`lda #' '` · `jsr io_putc`, 12 sites in
+  repl.s): ~−19 B a build, on all four — c64 and m65 bytes and the
+  `m` rows' cycles; a whole-code review's item.
+- The kinds' names without their leading space (one printed space
+  costs what seven save); B and C of the delta (refused by the Go).
+
+*The escape analysis.*  91 B gross of the 1 098 B written the same
+day — 8 % of the new code, 1.6 % of repl.o, under the rule's 5 % of a
+module.  By class: data in place of code 32 (the table that already
+held the raw banks' values, the names' block), contract shape 38
+(flags and registers in place of cells), idiom the rest.  What should
+have asked: Step 4 wrote each piece to pass its test and never read
+the whole once it stood; a single-module review the same day is that
+reading, and cheap.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

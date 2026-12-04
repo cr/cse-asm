@@ -34,6 +34,48 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 Code review 5 — C8a's code (2026-12-04)
+
+*The `cdd-code-review` skill at single-module scale, the day C8a
+landed.  Record:
+[TODO § C128 — the port › Code review 5 — the record](TODO.md#code-review-5--c8as-code-the-record-2026-12-04).*
+
+### What worked
+
+- **Reading the new code whole, the same day.**  The largest item was
+  a table the feature had built for another purpose: `cfg_tbl`'s first
+  four entries are the raw banks' values, and two hand-written arms
+  went.
+- **Measuring every item.**  Three estimates were wrong by more than
+  half; the block was won by two items found while measuring.
+- **Clean builds of base and head, results shown** — the amendment
+  C8a's escape asked for, used here.
+- **Tier X caught up**: the raw window now runs on x128 itself, not
+  only on the model fitted to x128's recordings.
+
+### What didn't
+
+- **A replacement by search bounds.**  One edit cut from a label to
+  "the next `.endif` before another label" and took four hundred lines
+  with it; the build failed at once and the file was restored.  Exact
+  text, not a span between anchors.
+- **Estimates from mnemonics.**  Zero-page operands counted as
+  absolute, an exit counted twice.
+
+### Suggested amendments
+
+- *(Tier B)* A feature's Step 6 is followed by a single-module code
+  review before its record closes: the cost line's miss is then a
+  number the review answers, not a note.
+
+### Closing summary
+
+Twelve commits: c128 −81 B (85 → 84 blocks, the floor `1.8400`), BSS
+−5, a monitor byte ~60 cycles cheaper in the load state for 10 of
+those bytes; c64 and m65 identical; one Tier X test.
+
+---
+
 ## C128 C8a — banks and the MMU (2026-12-04)
 
 *The m65's address model on the c128: the KERNAL's sixteen banks and
