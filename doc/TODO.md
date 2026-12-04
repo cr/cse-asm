@@ -3686,6 +3686,84 @@ the level, the PRG's header `$2000`, the bank the loader's (a
 5. **Errors**: no file written after a pass-1 error — *recommended*.
 6. **Where it lands**: v1.2's M3 as A5 and A3 in this shape, or v1.3.
 
+### M2 — L1, `e N`: the design (2026-12-04, for the operator's rulings)
+
+M2's second item ([§ The loop around it](#the-loop-around-it), L1;
+§ Planned › REPL's `e` entry: *"open editor at decimal line number
+(`e 42`).  Centers the target line on screen as much as possible."*).
+`e` is the REPL's reserved letter for the editor (repl.md § Free /
+reserved keys).
+
+**What the code has** (a survey, 2026-12-04):
+- RUN/STOP at the prompt enters the editor (main.s `main_loop` →
+  `enter_editor`): the REPL screen saved, the cursor where the last
+  visit left it, `ed_render`, `state` := `ST_EDIT`.  No command enters
+  it.
+- C=+G's go-to (editor.s `ed_prompt_key`, KCODE): the typed number,
+  0 as line 1, past the end the last line; `_to_line` (the cursor to
+  col 0 of a line, KCODE), `_view_fix` (the view moved as little as it
+  can), `ed_render`.
+- A REPL command returns to `run_line`, which prints the next prompt
+  (`show_prompt`) — over the editor's screen if the command entered it.
+- The assembler counts errors; it keeps no line of them.  Since A1 an
+  error's `N` is its file's line: after a `; file lib` row, `lib`'s.
+
+**The design** *(mine)*:
+
+1. **`e [N]`** — `e` alone enters the editor as RUN/STOP does; `e N`
+   first puts the cursor at col 0 of line N: an expression, as every
+   numeric argument (typed numbers decimal: `e 42`, `e $2a`), 0 as
+   line 1, past the end the last line — the go-to's rule, its code.
+   An expression error is `;?expr …` and nothing is entered; trailing
+   text `;?syntax` (§ Single-expression command contract).
+2. **The prompt.**  Before it enters, `e` ends its row and writes the
+   next prompt, so the REPL screen the editor saves shows `e 42` with
+   a fresh prompt below it; then it returns past `run_line` (the
+   pop-trick, one frame), so no prompt is drawn over the editor.
+3. **The view** — centred: the target line on the middle row when the
+   text above and below allows (the line 1 at the top below that, the
+   text's end as `C=+D` leaves it), the Planned entry's wish — or the
+   go-to's least move.  Entering redraws the whole screen either way.
+4. **The first error.**  The assembler keeps the line of the first
+   error of its emitting pass (`asm_err_line`, 0 when none) — for an
+   error inside an included file, the line of its `.inc` (the editor
+   holds the project, not the library: `e` there shows the `.inc`
+   that pulled the error in).  After a failed `a`, a bare `e` goes to
+   that line; after a clean one, or once the editor has been entered
+   since, a bare `e` is RUN/STOP's.
+5. **Where the code goes**: the handler `SEG_XCODE` with repl's
+   resident code (c64 / m65 `CODE`; c128 `XHIGH`, KERNAL-free: it calls
+   `show_prompt` and `enter_editor`, which may); the line's move and the
+   centred view in editor.s's `KCODE` beside `_to_line` / `_view_fix`
+   (`ed_go_line`, the go-to's tail shared, through `CCALL` on the c64);
+   `asm_err_line` 2 B of asm_src's BSS.
+
+**For the operator's rulings:**
+
+1. **The view**: (a) centred — *recommended* (the Planned entry; an
+   `e` comes from a REPL row, so the line's context above and below is
+   what the user wants); (b) the go-to's least move.
+2. **The first error**: (a) a bare `e` after a failed `a` goes to the
+   first error's line, an included file's error to its `.inc` line —
+   *recommended*; (b) `e N` only for now, the landing later; (c)
+   RUN/STOP itself lands there after a failed `a`.
+3. **The help** (m65's popup, README's REPL table): `e [line]  editor
+   at a line` — one line each, *recommended* (the c64 and c128 have no
+   popup).
+
+*Cost line* *(mine; C28's ratio from A1: 1.6 its upper estimate)*:
+the handler ~25 B (the parse, the row and prompt, the pop, the call),
+`ed_go_line` and the centred view ~+15 (the go-to's tail moves into
+it), `asm_err_line` and its two writers (the first error, an included
+file's `.inc` line) ~15, bare `e`'s choice ~10, the help line 37 B
+(m65 `FDATA`) — **~65 B estimated, ~100 B stated** a build (the m65
++37).  Where: c64 resident (109 B to the 6510's next block, 120 the
+6502's), cold for the view; m65 the window; c128 `XHIGH` and `KHIGH`
+— the packed area takes `asm_err_line`'s 2 B of BSS (35 B there).
+Cycles: none on a hot path (the error's write once a pass).  Test time:
+main suite ~+1.5 s (a dozen REPL / editor tests, no drive but one
+`.inc` case), c128 ~+1 s, Tier X 0.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
