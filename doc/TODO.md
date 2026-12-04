@@ -4160,6 +4160,62 @@ streams with the drives probed first, 3(a)–(c).  Then the cycle's
 probe (three files on each drive, on the true-drive models and CBDOS)
 and its Step 1; the cost line at Step 1, with the glue counted (C29).
 
+**The operator's ruling on A3 (2026-12-04): `.bin`** — *".bin loads
+binaries.  If it's a ,p, use its header as load addr unless there is a
+second argument which overrides its load addr (* uses current pc).  If
+the file type is ,s ,u or ,r no load addr or * means current pc."*  So:
+- `.bin "name,p" [, addr]` — a PRG: its bytes at its header's address,
+  or at `addr`, `*` the program counter; the header's two bytes are not
+  data.
+- `.bin "name,s"` / `,u` / `,r` `[, addr]` — no header: every byte is
+  data, at the program counter, or at `addr`.
+- `skip` / `count` are gone; the name is `.bin` (A3's `.incbin` retired).
+  Open, to settle at Step 1: a bare name's type (`l`'s rule would make it
+  the PRG `name.`); whether a `.bin` at an address other than `*` leaves
+  the program counter where it was (the bytes a segment of their own,
+  recommended) or moves it past them; `,r` is the DOS's *read mode* in an
+  open string (REL files are `,l`), so `"name,r"` reads any type with no
+  type check — which serves "raw" as asked, to state as such.
+
+**The operator's question on `.out` (2026-12-04):** *"can we shortcut
+putting the entire file through two passes by assembling to RAM first
+and then saving from there?"* — **yes, and it is the better shape**
+*(mine)*.  The two passes stay (the symbols need them); what changes is
+where the emitting pass puts an `.out`'s bytes: into RAM, a staging
+image, and the file is written from there **after a clean assembly**,
+as `s` writes a range today (`disk_save_prg`, the stream's PRG save).
+What it removes from the `.out` design and this plan:
+- **No output stream during a pass**: `.inc` and `.bin` are the only
+  open files (two in the worst case: the 1541's limit no longer bites;
+  the three-files probe is moot), no `CHKIN` / `CHKOUT` switch per line.
+- **No file after an error, by construction**: nothing is written until
+  the job ends clean — open-list item 1 (scratch on error, a temporary
+  name, a third pass) is gone, and a good file on disk survives a broken
+  build.
+- **Segments in any order** within one file: the image is addressed, so
+  the design's ruling 3 (`;?N: range` for a backward `.org`) can go; gaps
+  are the image's bytes (`$00`), saved with the file.
+- **One write a file**, a contiguous `CHROUT` run — faster than lines'
+  bytes interleaved with source reads on the bus.
+
+What it costs, to settle at Step 1:
+- **The image's room**: an `.out`'s bytes need RAM at once.  Where its
+  addresses lie in the workspace and nothing else is assembled there,
+  the image *is* memory (today's `a`, then the save line); for code
+  bound elsewhere — `$c000`, `$e000`, CSE's own pages, another bank (the
+  `.out` design's point 5) — a staging area holds it at an offset: the
+  free workspace above the program on the C64 (up to ~30 K less the
+  source), a free bank on the m65 (4 or 5) and the c128 (RAM 0's free
+  room or bank 1's), the gate becoming "within the staging area" instead
+  of "within your memory".
+- **Several `.out`s in one job**: each staged in turn and written as it
+  closes (a later error then leaves the earlier files written), or all
+  staged together and written at the end (room permitting) —
+  *recommended: written at the end*, which keeps "no file after an
+  error" whole.
+- **The rows**: `; out  name c000-c3ff 1024b` printed when the file is
+  written, after `; ok`; the save line for what stayed in memory.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
