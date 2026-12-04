@@ -232,7 +232,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 ### Memory
 
 **BSS (91 bytes; 178 on m65):** on c128 the rows marked c128 beside
-them (24 bytes, C8a); on m65 the rows below marked m65
+them (23 bytes, C8a); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -247,7 +247,6 @@ them (24 bytes, C8a); on m65 the rows below marked m65
 | `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, read through `GETCFG` by main.s's cold start (exported) |
 | `raw_page`, `raw_idx`, `raw_y` | 3 | c128: one byte's access — its page and offset (`acc_space`), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) |
 | `raw_p1` | 2 | c128: the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; cse_io.s's `rawc` takes the pointer patched in) |
-| `g_m` | 1 | c128: `span_ok`'s rows that apply, bit 7 first |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
 | `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
 | `fl_y` | 1 | m65: `slot_offset`'s scratch |

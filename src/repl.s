@@ -292,7 +292,6 @@ raw_idx:        .res 1          ;   its offset in it (acc_space),
 raw_y:          .res 1          ;   the caller's Y;
 raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high:
                                 ;   the high byte non-zero while it is open — main.s's NMI)
-g_m:            .res 1          ; span_ok: the rows that apply, bit 7 first
 map_from:       .res 1          ; `M`: the run's first page
 map_run:        .res 1          ;   and its key: the kind, the RAM bank << 4
 .endif
@@ -703,9 +702,11 @@ span_ok:
         sbc clip_base+1
         rts                     ; C=1: refused (span_ok's answer, or @cfg's)
 @raw0:  lda #$70
-@go:    sta g_m                 ; the rows that apply: bit 7 the MMU's, then
+@go:    tay                     ; the rows that apply: bit 7 the MMU's, then
         ldx #G_ROWS - 1         ;   the vectors, the interrupt page, common RAM
-@nrow:  asl g_m
+@nrow:  tya
+        asl
+        tay
         bcc @next
 @row:   lda g_hi_lo,x           ; the start at or below the row's end
         cmp rp_addr
@@ -769,25 +770,22 @@ rp_borrow:
 .endif
 .ifdef PLATFORM_C128
 rp_carry:
-        php                     ; (C kept: the callers branch on it)
-        lda rp_flat
+        lda rp_flat             ; (C kept: the callers branch on it)
         bpl rp_r
-        cmp #SPC_FLAT | $13     ; the last bank: on to the first
-        bcc :+
-        lda #SPC_FLAT - 2       ; (C set: + 2)
-:       adc #1
+        inc rp_flat
+        eor #SPC_FLAT | $13     ; from the last bank: on to the first
+        bne rp_r
+        lda #SPC_FLAT
         bne rp_w                ; always
 rp_borrow:
-        php
         lda rp_flat
         bpl rp_r
-        cmp #SPC_FLAT + 1       ; the first bank: back to the last
-        bcs :+
-        lda #SPC_FLAT | $15     ; (C clear: - 2)
-:       sbc #1
+        dec rp_flat
+        eor #SPC_FLAT           ; from the first bank: back to the last
+        bne rp_r
+        lda #SPC_FLAT | $13
 rp_w:   sta rp_flat
-rp_r:   plp
-        rts
+rp_r:   rts
 .endif
 .endif
 
@@ -2396,9 +2394,7 @@ addr_arg:
         ; the evaluator (repl.md § Banks (c128))
         jsr skip_sp_ptr1
         ldy #0                  ; an argument's literal begins with a digit
-        lda (rp_ptr),y          ;   0-9, as the m65's: `a.beef` stays a label
-        sec
-        sbc #'0'
+        jsr hex_val_at_ptr1     ;   0-9, as the m65's: `a.beef` stays a label
         cmp #10
         bcs :+
         jsr parse_flat_ptr1     ; rp_addr, rp_flat; Y = its length
