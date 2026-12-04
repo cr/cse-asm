@@ -108,6 +108,10 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
 .ifdef PLATFORM_VIEW
         .import run_over                ; debugger.s: end_debug_body's
 .endif
+.ifdef PLATFORM_BP_RAW
+        .import dbg_step_find           ; breakpoints.s: the step slots' bytes
+        .import ram_at_view             ; debugger.s: the RAM a PC is fetched from
+.endif
         .import save_userland_state, restore_userland_state
         .import run_user
         .import brk_stub
@@ -134,7 +138,8 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import exec_line, read_line, show_prompt, cmd_info
         .import post_run_cleanup, hygiene_after_userland
 .ifdef PLATFORM_C128
-        .import cfg_tbl, raw_p1                 ; repl.s: the bank table, the raw window
+        .import cfg_tbl                         ; repl.s: the bank table
+        .import raw_p1                          ; cse_io.s: the raw window
 .endif
         .import step_targets_check
         .import log_info                      ; log.s
@@ -1193,7 +1198,15 @@ cse_brk_handler:
 @not_clean:
         ; User-visible bp hit?  (A = its slot, $FF on a miss.)
         tya
+.ifdef PLATFORM_BP_RAW
+        jsr ram_at_view         ; c128: the RAM the break's state fetched
+        lda #$FF                ;   the BRK from (none under a ROM: a miss)
+        bcs :+
+        jsr dbg_bp_find         ;   (rp_ptr in)
+:
+.else
         jsr dbg_bp_find
+.endif
         sta dbg_bp_hit
         bcc @fin
 
@@ -1205,9 +1218,13 @@ cse_brk_handler:
         ora step_remaining+1
         beq handler_finalize    ; stepping done, finalise
 
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda brk_pc              ; the break's physical byte against the
         ldx brk_pc+1            ;   step slots' (breakpoints.md)
+  .ifdef PLATFORM_BP_RAW
+        jsr ram_at_view         ; c128: its RAM first (rp_ptr)
+        bcs @fin
+  .endif
         jsr dbg_step_find
         bcs @fin                ; not a step slot's
 .else
@@ -1411,7 +1428,7 @@ cse_nmi_handler:
         ; The NMI frame on stack is discarded by cse_refresh's
         ; `ldx reg_sp / txs`; debug context (if any) is preserved.
 .ifdef PLATFORM_C128
-        lda raw_p1 + 1          ; non-zero inside a raw access (repl.s raw_acc):
+        lda raw_p1 + 1          ; non-zero inside a raw access (cse_io.s raw_acc):
         beq :+                  ;   the page-1 pointer back before the first push
         sta MMU_P1H             ;   (the stub put common RAM back, $7E is in)
         lda raw_p1

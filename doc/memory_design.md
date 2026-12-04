@@ -1068,7 +1068,9 @@ all of it `XCODE`) leaves the floor there, 21 259 B; C5's status probe
 20 481 B; C8a's banks and MMU (+1 098 B) at **`1.8300`**, 21 579 B;
 Code review 5 (−81 B) at **`1.8400`**, 21 498 B; C8b's `s`, `l` and
 the assembler through the MMU and the two states (+711 B) at
-**`1.8100`**, 22 209 B.
+**`1.8100`**, 22 209 B; Code review 6 (−43 B), 22 166 B; C8c's
+breakpoints and steps outside RAM 0 (+245 B) at **`1.8000`**, 22 411
+B — the line.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
@@ -1181,8 +1183,9 @@ mirrored: `$D50C–$D5FF` read `$FF` and take no write (x128,
 2026-12-03; C128Emu decodes `$D500–$D50B`).  A **breakpoint** (`b`,
 a step's BRK) is a RAM byte — RAM 0–3 and an address (C8c,
 [debugger.md § `b`](modules/debugger.md#b)) — and takes what a write
-takes there, by the RAM it is: RAM 0 from `$0002` up beneath every
-ROM (a breakpoint under BASIC's or the KERNAL's ROM is hit once the
+takes there, by the RAM it is: RAM 0 from `$0200` up beneath every
+ROM (its pages 0 and 1, the swapped zero page and the stack, are
+rewritten at every transition) (a breakpoint under BASIC's or the KERNAL's ROM is hit once the
 program switches it out), RAM 1 below the source, RAM 2 and 3, each
 RAM's own bottom 1 K and the RAM beneath `$FF00–$FF04`; not the rows
 below.  `brk_stub` (common RAM) is a step's one exemption.  The slot

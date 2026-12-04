@@ -187,7 +187,8 @@ address and its RAM; each slot's turn reads or writes that byte
 through the raw window (cse_io.s's `raw_acc`: common RAM off, the
 page-1 pointer at the page, a configuration of another bank than the
 RAM's — no configuration of the program's, no lens), X (the slot
-offset) kept.  No state of the program's is consulted: its `$FF00`,
+offset) kept (`slot_acc`, the `SLOT_LDA` / `SLOT_STA` macros under the
+trait `PLATFORM_BP_RAW`).  No state of the program's is consulted: its `$FF00`,
 `$D506` and page pointers change between a patch and the next unpatch
 as they like (a bank switch, a ROM call, a break in the KERNAL), and
 the byte saved is the byte put back — no MMU state can move a restore
@@ -244,8 +245,9 @@ Caller: `debugger.s::arm_step_bp`.
 
 ### Memory
 
-**BSS (41 bytes; 51 on c128, 62 on m65):** `bp_table` (40), `dbg_bp_hit` (1) on
-c64; on c128 `bp_table` (50), `dbg_bp_hit` (1); on m65 `bp_table` (60), `dbg_bp_hit` (1), `bp_tmp` (1, `dbg_bp_del`'s
+**BSS (41 bytes; 52 on c128, 62 on m65):** `bp_table` (40), `dbg_bp_hit` (1) on
+c64; on c128 `bp_table` (50), `dbg_bp_hit` (1), `bp_tmp` (1: `dbg_bp_del`'s
+slot, `slot_acc`'s X); on m65 `bp_table` (60), `dbg_bp_hit` (1), `bp_tmp` (1, `dbg_bp_del`'s
 slot × 2).  Exported: `bp_table` (read by `repl.s`'s `b` listing),
 `step_bp` (the alias; written by `debugger.s::arm_step_bp`, compared
 by the c64 BRK handler in `main.s`) and `dbg_bp_hit`.

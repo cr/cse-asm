@@ -50,7 +50,13 @@
         .export patch_all, unpatch_all
         .export dbg_step_clear
 .ifdef PLATFORM_WIDE
-        .export dbg_bp_set_flat, dbg_step_find, step_bp_arm
+        .export dbg_bp_set_flat, step_bp_arm
+.endif
+.ifdef PLATFORM_FLAT
+        .export dbg_step_find
+.endif
+.ifdef PLATFORM_BP_RAW
+        .import raw_acc, raw_rts, rawc_v, raw_page, raw_idx     ; cse_io.s: the raw window
 .endif
 
         .importzp rp_ptr
@@ -63,7 +69,7 @@ PATCHED     = $80                       ; flags bit 7: $00 is in memory
 ; ── BSS ────────────────────────────────────────────────────────────────
 .segment "BSS"
 
-; Unified breakpoint table — 10 slots × SLOT_SIZE (40 / 60 bytes).
+; Unified breakpoint table — 10 slots × SLOT_SIZE (40 / 50 / 60 bytes).
 ; patch_all / unpatch_all iterate all 10 in one loop.
 ; dbg_bp_set / dbg_bp_del / dbg_bp_clear / dbg_bp_find address slots 0–7.
 bp_table:      .res (BP_SLOTS + STEP_SLOTS) * SLOT_SIZE
@@ -73,8 +79,8 @@ bp_table:      .res (BP_SLOTS + STEP_SLOTS) * SLOT_SIZE
 step_bp       = bp_table + BP_SLOTS * SLOT_SIZE
 
 dbg_bp_hit:    .res 1          ; slot# of breakpoint hit ($FF = none)
-.ifdef PLATFORM_WIDE
-bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
+.ifdef PLATFORM_FLAT
+bp_tmp:        .res 1          ; dbg_bp_del: slot × 2 (c128 the slot; slot_acc: X)
 .endif
 
 ; ── the slot walks (SLOT_SIZE bytes a slot) ─────────────────────────
@@ -115,19 +121,34 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
   .endif
 .endmacro
 ; A := the slot's address bytes ORed (0: an empty slot).  m65: the bank
-; too (0.0000 is no target).
+; too (0.0000 is no target); c128 the RAM (10.0000, the CPU port's RAM,
+; is none either).
 .macro SLOT_OR_X
         lda bp_table,x
         ora bp_table+1,x
-  .ifdef PLATFORM_WIDE
+  .ifdef PLATFORM_FLAT
         ora bp_table+2,x
   .endif
 .endmacro
 
+; SLOT_LDA / SLOT_STA (c128) — slot X's byte into A / from A, X kept,
+; through the raw window (slot_acc, C8c): its RAM's own byte, no
+; configuration — no MMU state moves it.  c64 and m65 through rp_ptr
+; (SLOT_PTR, FAR_LDA / FAR_STA in the loops).
+.macro SLOT_LDA
+        clv
+        jsr slot_acc
+.endmacro
+.macro SLOT_STA
+        sta rawc_v + 1          ; a raw store's byte
+        bit raw_rts             ; V set: a store
+        jsr slot_acc
+.endmacro
+
 ; SLOT_EQ_X: Z = 1 when slot X's address is rp_ptr's (m65: all four
-; bytes, through slot_eq).  Clobbers A.
+; bytes, c128 three, through slot_eq).  Clobbers A.
 .macro SLOT_EQ_X
-  .ifdef PLATFORM_WIDE
+  .ifdef PLATFORM_FLAT
         jsr slot_eq
   .else
         lda bp_table,x
@@ -149,9 +170,13 @@ bp_tmp:        .res 1          ; dbg_bp_del: slot × 2
 ; Out: C=0 success, A = slot number (0–7); C=1 table full (A=$FF).
 ; Clobbers: A, X, Y, rp_ptr.
 ;
+; c128: In rp_ptr = the RAM byte (address, RAM): its callers translate
+; (debugger.s ram_at_view), so dbg_bp_set is dbg_bp_set_flat.
 dbg_bp_set:
 .ifdef PLATFORM_WIDE
         jsr bp_to_flat          ; rp_ptr := the CPU address, translated
+.endif
+.ifdef PLATFORM_FLAT
 ; dbg_bp_set_flat — the same with the flat address already in rp_ptr.
 dbg_bp_set_flat:
         jsr dbg_bp_find_flat
@@ -177,9 +202,11 @@ dbg_bp_set_flat:
         sta bp_table,x
         lda rp_ptr+1
         sta bp_table+1,x
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda rp_ptr+2
         sta bp_table+2,x
+.endif
+.ifdef PLATFORM_WIDE
         lda rp_ptr+3
         sta bp_table+3,x
 .endif
@@ -209,7 +236,14 @@ dbg_bp_del:
         sta bp_tmp
         asl
         adc bp_tmp              ; slot × 6 (C=0: slot < 8)
-.else
+.endif
+.ifdef PLATFORM_C128
+        sta bp_tmp
+        asl
+        asl
+        adc bp_tmp              ; slot × 5 (C=0: slot < 8)
+.endif
+.ifdef PLATFORM_C64
         asl
         asl                     ; slot × 4
 .endif
@@ -254,9 +288,12 @@ bp_init:
 ;      rp_ptr = the address.  $0000 matches the first empty slot.
 ; Clobbers: A, X, Y, rp_ptr.
 ;
+; c128: In rp_ptr = the RAM byte, as dbg_bp_set.
 dbg_bp_find:
 .ifdef PLATFORM_WIDE
         jsr bp_to_flat          ; rp_ptr := the CPU address, translated
+.endif
+.ifdef PLATFORM_FLAT
 ; dbg_bp_find_flat — the same with the flat address already in rp_ptr.
 dbg_bp_find_flat:
 .else
@@ -295,11 +332,18 @@ patch_all:
         bmi @next               ; already patched — keep its saved byte
         ora #PATCHED
         sta bp_table+BP_FLAGS,x
+.ifdef PLATFORM_BP_RAW
+        SLOT_LDA                ; the slot's byte (c128: its RAM's own)
+        sta bp_table+BP_SAVED,x
+        lda #$00
+        SLOT_STA
+.else
         SLOT_PTR                ; rp_ptr := the slot's address
         FAR_LDA rp_ptr
         sta bp_table+BP_SAVED,x
         lda #$00
         FAR_STA rp_ptr
+.endif
 @next:  NEXT_SLOT_X
         cpx #(BP_SLOTS + STEP_SLOTS) * SLOT_SIZE
         bne @loop
@@ -318,9 +362,14 @@ unpatch_all:
         ldy #0
 @loop:  lda bp_table+BP_FLAGS,x
         bpl @next               ; not patched
+.ifdef PLATFORM_BP_RAW
+        lda bp_table+BP_SAVED,x
+        SLOT_STA                ; the slot's byte back (c128: its RAM's own)
+.else
         SLOT_PTR                ; rp_ptr := the slot's address
         lda bp_table+BP_SAVED,x
         FAR_STA rp_ptr
+.endif
         lda bp_table+BP_FLAGS,x
         and #<~PATCHED
         sta bp_table+BP_FLAGS,x
@@ -328,6 +377,23 @@ unpatch_all:
         bpl @loop
         rts
 
+
+.ifdef PLATFORM_BP_RAW
+; ── slot_acc — slot X's byte through the raw window (cse_io.s raw_acc:
+; its RAM's own byte, common RAM off, no configuration; C8c): V clear a
+; load (A the byte), V set a store (its byte in rawc_v).  X kept.
+slot_acc:
+        stx bp_tmp
+        lda bp_table,x
+        sta raw_idx
+        lda bp_table+1,x
+        sta raw_page
+        lda bp_table+2,x        ; its RAM
+        tax
+        jsr raw_acc
+        ldx bp_tmp
+        rts
+.endif
 
 .ifdef PLATFORM_WIDE
 ; ── bp_to_flat — rp_ptr := the CPU address A/X through the program's
@@ -337,11 +403,16 @@ bp_to_flat:
         stx rp_ptr+1
         FAR_USER rp_ptr
         rts
+.endif
 
+.ifdef PLATFORM_FLAT
 ; ── dbg_step_find — is the CPU address A/X (a break's PC) one of the
-; step slots' physical bytes?  C=0 yes.  Clobbers A, X, Y, rp_ptr.
+; step slots' physical bytes?  C=0 yes.  c128: rp_ptr the RAM byte
+; already (main.s ram_at_view).  Clobbers A, X, Y, rp_ptr.
 dbg_step_find:
+  .ifdef PLATFORM_WIDE
         jsr bp_to_flat
+  .endif
         ldx #BP_SLOTS * SLOT_SIZE
         ldy #STEP_SLOTS
 @lp:    SLOT_EQ_X
@@ -354,8 +425,8 @@ dbg_step_find:
         sec
         rts
 
-; ── slot_eq — Z = 1 when slot X's flat address (4 bytes) is rp_ptr's.
-; Clobbers A.
+; ── slot_eq — Z = 1 when slot X's flat address (m65 4 bytes, c128 3)
+; is rp_ptr's.  Clobbers A.
 slot_eq:
         lda bp_table,x
         cmp rp_ptr
@@ -365,10 +436,15 @@ slot_eq:
         bne @r
         lda bp_table+2,x
         cmp rp_ptr+2
+  .ifdef PLATFORM_WIDE
         bne @r
         lda bp_table+3,x
         cmp rp_ptr+3
+  .endif
 @r:     rts
+.endif
+
+.ifdef PLATFORM_WIDE
 
 ; ── step_bp_arm — arm step slot Y (0 or SLOT_SIZE) at the CPU address
 ; A/X: its physical byte under the program's bank state, enabled.

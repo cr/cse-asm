@@ -17,10 +17,11 @@ between the two banks; `a` writes into bank 0; a program in bank 0
 breaks, steps and continues there; `i` shows both banks.  K2: the write
 guard (common RAM's routines, bank 1 from the source up), a breakpoint
 outside `workstart`–`$BFFF`, a bank address to `b` (the current
-address kept).  S2 (the C128 review): a breakpoint is bank 0's RAM byte
+address kept).  S2 (the C128 review): a breakpoint is its RAM byte
 whatever the program's `$FF00` at the patch and at the restore (a break
-under `$7F`, a breakpoint under BASIC's ROM), and a step whose target
-the program's `$FF00` does not show as bank 0's RAM is `;!range`.  S4:
+under `$7F`, a breakpoint under BASIC's ROM); C8c: a breakpoint in RAM 1
+by either address form, its restore through every MMU state, steps in a
+RAM-1 configuration armed there, the guard deciding where one goes.  S4:
 the guard keeps bank 0's interrupt page and vectors and the MMU's
 `$D505–$D50A` (a CPU address under an I/O configuration).
 
@@ -173,7 +174,7 @@ def test_the_write_guard_and_the_limits(at_prompt):
     stubs = emu.sym("c_brk_stub")                          # common RAM's code that never
     common = bytes(emu.memory.phys[stubs:stubs + 19])      #   patches itself
     for line in ("M $0204 00", "M 1.0210 00", f"M 1.{floor:04X} 00",
-                 "F $0200 $0230 00", "B $C000", "B 1.2000"):
+                 "F $0200 $0230 00"):
         type_line(emu, line)
         assert screen(emu)[23].startswith(";?range"), line
     assert bytes(emu.memory.phys[stubs:stubs + 19]) == common
@@ -281,22 +282,23 @@ def test_a_breakpoint_under_a_rom_saves_the_ram(at_prompt):
     emu.memory.load(0, 0x5000, bytes([0x60]))              # rts, under BASIC's ROM
     type_line(emu, "J $2000")
     assert emu.memory[emu.sym("reg_cfg")] == 0x00
-    type_line(emu, "B $5000")
+    type_line(emu, "B 10.5000")                            # RAM 0's: $00 shows BASIC there
     type_line(emu, "C")
     assert any(r.endswith("at $5000") for r in screen(emu))
     assert emu.memory.phys[0x5000] == 0x60
 
 
-def test_a_step_where_bank_0_is_not_shown_is_refused(at_prompt):
-    """S2: under the break's $7F the step's target is RAM 1's: its BRK
-    (bank 0's) would not fire, so the step is refused, nothing armed
-    (`o`: `t` at a program's BRK stays there by design)."""
+def test_a_step_in_a_ram_1_configuration_arms_there(at_prompt):
+    """C8c (was S2's refusal): under the break's $7F the step's target is
+    RAM 1's, and its BRK is armed there — `o` past the program's BRK
+    stops at $2008; RAM 0's byte untouched, RAM 1's back."""
     emu = _break_in_ram_1(at_prompt)
-    type_line(emu, "O")                                    # past the program's BRK
-    assert any(r.startswith(";!range") for r in screen(emu))
-    assert emu.memory.phys[0x2007] == 0xEA
-    assert emu.memory.phys[0x12007] == 0xEA
-    assert emu.memory[emu.sym("in_userland")] == 0
+    ram0 = emu.memory.phys[0x2008]
+    type_line(emu, "O")                                    # past the BRK, over $2007's nop
+    assert not any(r.startswith(";!range") for r in screen(emu))
+    assert emu.read_word(emu.sym("brk_pc")) == 0x2008      # RAM 1's BRK fired
+    assert emu.memory.phys[0x2008] == ram0
+    assert emu.memory.phys[0x12008] == 0xEA
 
 
 # ── C8a: the KERNAL's banks and the raw banks ─────────────────────────
@@ -422,3 +424,105 @@ def test_the_guard_judges_the_ram_a_write_reaches(at_prompt):
     assert phys[0x10000 + clip] == 0x5D
     type_line(emu, "M 12.FFFA 5E")                         # RAM 2: here RAM 0's vector
     assert phys[0xFFFA] == 0x5E
+
+
+# ── C8c: breakpoints and steps outside RAM 0 (debugger.md § `b`) ───
+
+def rows_of(emu, line):
+    type_line(emu, "X")
+    type_line(emu, line)
+    return [r for r in screen(emu) if r][1:-1]
+
+
+def test_a_breakpoint_in_ram_1_and_its_hit_test(at_prompt):
+    """`b 10.2002` and `b 11.2002`: a program in RAM 1 breaks on RAM 1's
+    slot (2), not RAM 0's; after `c` RAM 1's byte is the program's again,
+    RAM 0's untouched."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    emu.memory.load(1, 0x2000, bytes([0xA9, 0x01, 0xEA, 0x60]))   # lda #1; nop; rts
+    phys[0x2002] = 0x77
+    assert rows_of(emu, "B 10.2002") == ["; bp 1: 10.2002"]
+    assert rows_of(emu, "B 11.2002") == ["; bp 2: 11.2002"]
+    type_line(emu, "J 1.2000")
+    assert any(r.startswith("; brk 2") and r.endswith("at $2002") for r in screen(emu))
+    assert phys[0x12002] == 0xEA and phys[0x2002] == 0x77
+    type_line(emu, "C")
+    assert emu.memory[emu.sym("dbg_reason")] == 1               # DBG_RTS
+    assert phys[0x12002] == 0xEA and phys[0x2002] == 0x77
+
+
+SWITCHER = bytes([0xA9, 0x7E, 0x8D, 0x00, 0xFF,              # lda #$7e; sta $ff00: RAM 1
+                  0xAD, 0x10, 0x20, 0x8D, 0x00, 0x31,        # lda $2010; sta $3100
+                  0xA9, 0x06, 0x8D, 0x06, 0xD5,              # lda #$06; sta $d506: 8 K common
+                  0xA9, 0x0E, 0x8D, 0x00, 0xFF,              # lda #$0e; sta $ff00: RAM 0
+                  0xAD, 0x10, 0x20, 0x8D, 0x01, 0x31,        # lda $2010; sta $3101
+                  0x00, 0x00, 0x60])                         # brk; rts
+
+
+def test_no_mmu_state_moves_a_restore(at_prompt):
+    """The operator's requirement: breakpoints in RAM 0 and RAM 1 are in
+    place while a program walks through `$7E`, an 8 K common bottom and
+    `$0E`, and each byte is back where it was set at the break and at
+    the program's end."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    emu.memory.load(0, 0x3000, SWITCHER)
+    emu.memory.load(1, 0x3000, SWITCHER)                     # the fetch goes on in RAM 1
+    phys[0x2010], phys[0x12010] = 0xA5, 0x5A
+    phys[0x3100] = phys[0x13100] = phys[0x3101] = phys[0x13101] = 0xEE
+    type_line(emu, "B 10.2010")
+    type_line(emu, "B 11.2010")
+    emu.tear_check = False                                   # the program switches on purpose
+    type_line(emu, "J $3000")
+    assert phys[0x13100] == 0x00 and phys[0x3101] == 0x00    # both patched during the run
+    assert phys[0x2010] == 0xA5 and phys[0x12010] == 0x5A    # both back at the break
+    type_line(emu, "C")
+    assert phys[0x2010] == 0xA5 and phys[0x12010] == 0x5A
+
+
+def test_b_through_the_view(at_prompt):
+    emu = at_prompt
+    emu.memory.load(1, 0x3000, bytes([0x00, 0x00, 0x60]))    # brk; rts in RAM 1
+    assert rows_of(emu, "B $2000") == ["; bp 1: 10.2000"]    # at rest: RAM 0
+    type_line(emu, "J 1.3000")                               # a RAM-1 program stopped
+    assert rows_of(emu, "B $2000") == ["; bp 2: 11.2000"]
+
+
+def test_the_guard_decides_where_a_breakpoint_goes(at_prompt):
+    emu = at_prompt
+    emu.memory.load(0, 0x1300, bytes([0xEA, 0xEA, 0x60]))
+    assert rows_of(emu, "B $1301") == ["; bp 1: 10.1301"]    # below workstart
+    type_line(emu, "J $1300")
+    assert any(r.startswith("; brk 1") and r.endswith("at $1301") for r in screen(emu))
+    type_line(emu, "C")
+    floor = emu.sym("__KBSS_RUN__")
+    for line in ("B 0F.E000", "B 10.FFFA", f"B 11.{floor:04X}", "B 10.0050"):
+        assert rows_of(emu, line) == [";?range"], line
+    assert rows_of(emu, "B 10.FF02") == ["; bp 1: 10.ff02"]  # taken (`c` deleted slot 1); never hit
+
+
+def test_a_breakpoint_on_ram_1s_bottom_1k(at_prompt):
+    """RAM 1's own page 2, hit by a program running there with common
+    RAM off; RAM 0's page 2 (common RAM's routines) untouched."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    emu.memory.load(1, 0x0200, bytes([0xEA, 0xEA, 0x00, 0x00]))   # nop; nop; brk
+    common = bytes(phys[0x0200:0x0204])
+    assert rows_of(emu, "B 11.0201") == ["; bp 1: 11.0201"]
+    emu.tear_check = False
+    type_line(emu, "J 11.0200")                              # RAM 1 alone, common RAM off
+    assert any(r.startswith("; brk 1") and r.endswith("at $0201") for r in screen(emu))
+    assert phys[0x10201] == 0xEA and bytes(phys[0x0200:0x0204]) == common
+
+
+def test_steps_in_a_ram_1_program(at_prompt):
+    emu = at_prompt
+    emu.memory.load(1, 0x2000, bytes([0xA9, 0x01, 0xE8, 0xE8, 0x60]))   # lda #1; inx; inx; rts
+    type_line(emu, "@ 1.2000")
+    type_line(emu, "T")                                      # the preview: bank 1
+    type_line(emu, "T")
+    assert emu.read_word(emu.sym("brk_pc")) == 0x2002
+    assert not any(r.startswith(";!range") for r in screen(emu))
+    type_line(emu, "T")
+    assert emu.read_word(emu.sym("brk_pc")) == 0x2003

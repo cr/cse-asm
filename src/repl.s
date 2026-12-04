@@ -218,10 +218,11 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import __KBSS_RUN__, __COMMON_RUN__, __COMMON_SIZE__   ; i, the guard
         .import reg_cfg, um_rcr                         ; debugger.s: the program's $FF00, $D506
         .import seed_c128, c128_premise                 ; debugger.s: `R`, `a`, the gate
+        .import in_common, ram_at_view, ram_cfg         ; debugger.s: the RAM an address shows (C8c)
         .import str_save                                ; strings.s
         .import asm_cb, asm_spc                         ; asm_src.s: the byte routine
-        .import rawc, rawc_v, rawc_ph, rawc_pl          ; cse_io.s: the raw window's body in common RAM
-        .export cfg_tbl, raw_p1                         ; main.s: the cold start's fill, the NMI's repair
+        .import rawc_v, raw_acc, raw_rts, raw_page, raw_idx     ; cse_io.s: the raw window (C8c)
+        .export cfg_tbl                                 ; main.s: the cold start's fill
 .endif
         .import cpu_names, cpu_lookup   ; asm_src.s: the build's CPU set
         .import asm_set_cpu
@@ -300,20 +301,17 @@ hex_acc:        .res HEX_ACC_W  ; hex_run's accumulator (parse_flat_ptr1,
 .endif
 .ifdef PLATFORM_C128
 cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (main.s's cold start: GETCFG)
-raw_page:       .res 1          ; the byte an access reaches: its page,
-raw_idx:        .res 1          ;   its offset in it (acc_space),
-raw_y:          .res 1          ;   the caller's Y;
 cnt_flat:       .res 1          ; `s` / `l`: rp_cnt's space (parse_ls_args, C8b)
 ld_hdr:         .res 1          ; `l`: the header's bytes to come; 0 data; $FF past $FFFF
 ld_stop:        .res 1          ;   why it stopped: 1 the guard, 2 the user's no
 ld_page:        .res 1          ;   the page the guard cleared
-raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high:
-                                ;   the high byte non-zero while it is open — main.s's NMI)
 map_from:       .res 1          ; `M`: the run's first page
 map_run:        .res 1          ;   and its key: the kind, the RAM bank << 4
 .endif
 .ifdef PLATFORM_WIDE
 fl_acc = hex_acc                ; put_flat_axy, list_slot_flat: an offset
+.endif
+.ifdef PLATFORM_FLAT
 fl_y:           .res 1          ; slot_offset's scratch
 .endif
 .ifdef PLATFORM_WIDE
@@ -580,86 +578,7 @@ acc_space:
         clc
         rts
 
-; in_common — C=0 when the page raw_page lies in the program's common
-; RAM (um_rcr: bit 2 the bottom, bit 3 the top, bits 0-1 its size).
-; Clobbers A, X; keeps Y.
-in_common:
-        lda um_rcr
-        and #3
-        tax
-        lda um_rcr
-        and #$04
-        beq @top
-        lda raw_page
-        cmp common_pg,x
-        bcc @r                  ; below the bottom's end
-@top:   lda um_rcr
-        and #$08
-        beq @out
-        lda raw_page
-        eor #$FF                ; as far from the top as the bottom's test
-        cmp common_pg,x         ;   is from the bottom
-@r:     rts
-@out:   sec
-        rts
-common_pg:
-        .byte $04, $10, $20, $40        ; 1, 4, 8, 16 K in pages
 
-; raw_acc — one raw byte (platform_layer.md § Far memory): V set a
-; store (its byte patched into rawc, where both bodies take it), V
-; clear a load; X = the RAM bank, raw_page and raw_idx as acc_space
-; left them.
-; The window runs in a configuration of another bank than the
-; target's: RAM 0 and 2 from the image (rawi, under $7E), RAM 1 and 3
-; from common RAM (rawc, under $3E).  Out: A = the byte, N/Z from it; Y
-; kept; X clobbered.
-raw_acc:
-        sty raw_y
-        lda MMU_P1L             ; the pointer as it stands: the program's
-        sta raw_p1
-        sta rawc_pl + 1
-        lda MMU_P1H             ; (it reads $F0 up: non-zero, the open
-        sta rawc_ph + 1         ;   window's mark in raw_p1 + 1)
-        sta raw_p1 + 1
-        ldy raw_idx
-        txa
-        ldx raw_page
-        lsr                     ; C: the bank's bit 0 picks the home
-        bcs @odd
-        asl
-        jsr rawi
-        bcc @done               ; always (rawi's plp: the asl's C)
-@odd:   rol
-        jsr rawc
-@done:  ldy raw_y
-        ldx #0
-        stx raw_p1 + 1          ; the window closed
-        tax                     ; N/Z from the byte
-raw_rts:
-        rts                     ; ($60: zp_poke's `bit` sets V on it)
-
-; rawi — the raw window from the image: A = the page-1 pointer's bank
-; (RAM 0 or 2: never $7E's own), X = the page, Y = the offset, V a
-; store.  Common RAM off — `lsr` of CSE's $04, `asl` back —, the pointer
-; at the page, the byte, both back; no stack and no zero page inside.
-; The image's rule holds: no patched operand of its own.
-        .assert RCR_CSE = $04, error, "rawi / rawc: lsr $D506 turns common RAM off, asl back on"
-rawi:   php
-        sei
-        sta MMU_P1H             ; latched until the low byte
-        lda rawc_v + 1          ; a store's byte (common RAM still in view)
-        lsr MMU_RCR             ; common RAM off
-        stx MMU_P1L             ; the window open: page 1 is the page
-        bvc :+
-        sta $0100,y             ; a store, and its byte read back (RAM)
-:       lda $0100,y
-        asl MMU_RCR
-        ldx raw_p1 + 1
-        stx MMU_P1H
-        ldx raw_p1
-        stx MMU_P1L
-        plp
-        rts
 
 ; ── the c128 write guard (memory_design.md § The write guard (c128)) ──
 ; run_write_ok: may the command write the run of rp_cnt bytes (1-16)
@@ -1193,6 +1112,85 @@ list_slot_flat:
         clc
         rts
 
+.endif
+.ifdef PLATFORM_BP_RAW
+; ───────────────────────────────────────────────────────────
+; Breakpoints on c128 (C8c; debugger.md § b, breakpoints.md): a slot is
+; a RAM byte — the address and its RAM, 0-3.
+; slot_offset — A := slot A × SLOT_SIZE (5).  Clobbers nothing else.
+slot_offset:
+        sta fl_y
+        asl
+        asl
+        adc fl_y                ; C=0: slot < 8
+        rts
+
+; bp_addr — `b`'s argument (rp_addr, rp_flat) into rp_ptr: the address
+; and its RAM — a CPU address the RAM the view shows there (ram_at_view),
+; a KERNAL bank's the RAM it shows (its bottom 1 K common RAM, RAM 0's;
+; else ram_cfg under cfg_tbl's value), a raw bank's its own; then
+; bp_ok.  C=0 taken, C=1 refused (ROM, the I/O, the guard).
+; Clobbers A, X, Y, rp_addr, rp_tmp, rp_tmp2, rp_flat.
+bp_addr:
+        lda rp_addr
+        sta rp_ptr
+        ldx rp_addr+1
+        stx rp_ptr+1
+        lda rp_flat
+        bmi @bank
+        lda rp_ptr
+        jsr ram_at_view
+        bcc bp_ok
+        rts
+@bank:  and #$1F
+        cmp #$10
+        bcc @kern
+        and #3                  ; a raw bank: its RAM
+        bpl @ram                ; (always)
+@kern:  cpx #4                  ; a KERNAL bank's bottom 1 K: common RAM
+        lda #0
+        bcc @ram
+        lda rp_flat
+        and #$0F
+        tax
+        ldy cfg_tbl,x
+        jsr ram_cfg
+        bcc bp_ok
+        rts
+@ram:   sta rp_ptr+2
+; bp_ok — may a breakpoint patch the RAM byte rp_ptr?  The write guard
+; by the RAM it is (span_ok in the raw space, memory_design.md § The
+; write guard (c128)), and not RAM 0's pages 0 and 1 — the swapped zero
+; page and the stack, which the transitions rewrite.  C=0 yes, C=1 no.
+; Clobbers A, X, Y, rp_addr, rp_tmp, rp_tmp2, rp_flat.
+bp_ok:
+        lda rp_ptr+2
+        bne @g
+        lda rp_ptr+1
+        cmp #2
+        bcc @no                 ; RAM 0's page 0 or 1
+@g:     lda rp_ptr
+        sta rp_addr
+        sta rp_tmp
+        lda rp_ptr+1
+        sta rp_addr+1
+        sta rp_tmp2
+        lda rp_ptr+2
+        ora #SPC_FLAT | $10     ; its raw bank's space
+        sta rp_flat
+        jmp span_ok
+@no:    sec
+        rts
+
+; put_bp_raw — rp_ptr's RAM byte in the raw form, `1H.AAAA`.
+; Clobbers A, X, Y.
+put_bp_raw:
+        lda rp_ptr+2
+        ora #$10
+        jsr bank_dot
+        lda rp_ptr
+        ldx rp_ptr+1
+        jmp io_puthex4
 .endif
 .ifdef PLATFORM_MAP_CMD
 ; ───────────────────────────────────────────────────────────
@@ -2518,25 +2516,13 @@ addr_arg:
         rts
 @next:
 .ifdef PLATFORM_C128
-        ; c128: the target must be bank 0's RAM under the program's
-        ; $FF00 (reg_cfg), where the BRK (bank 0's byte) fires — bit 6
-        ; clear; $4000-$7FFF bit 1 set; $8000-$BFFF bits 2-3 set
-        ; (memory_design.md § The write guard (c128))
-        txa                     ; Y := the address's 16 K quarter
-        asl
-        rol
-        rol
-        and #3
-        tay
-        lda reg_cfg
-        eor #$0E                ; the RAM bits 1-3 as zeros
-        and @mask,y
-        beq bp_range_check
-        sec                     ; not bank 0's RAM there: refused
-        rts
-@mask:  .byte $40, $42, $4C, $4C ; $0000- bit 6 alone, $4000- bit 1 and 6,
-                                ; $8000- bits 2-3 and 6 ($C000-: the
-                                ; strict gate refuses)
+        ; c128: the RAM the program's state fetches it from, by the
+        ; write guard (C8c; memory_design.md § The write guard (c128));
+        ; ROM or the I/O there: refused
+        jsr ram_at_view
+        bcs @r
+        jmp bp_ok
+@r:     rts
 .endif
 .endproc
 
@@ -2545,16 +2531,6 @@ addr_arg:
         ; m65: the byte the address reaches through the program's bank
         ; state, by the write guard (debugger.md § b).
         jmp bp_cpu_ok
-.endif
-.ifdef PLATFORM_C128
-        ; c128: WORKSTART <= addr <= $BFFF, the program region bank 0
-        ; shows as RAM under the run premise's $0E: the high byte less
-        ; WORKSTART's below $C0 less it (below WORKSTART wraps above)
-        txa
-        sec
-        sbc #>WORKSTART
-        cmp #$C0 - >WORKSTART
-        rts
 .endif
 .ifdef PLATFORM_C64
         ; Lower bound: addr >= WORKSTART (page-aligned).
@@ -4752,7 +4728,7 @@ cmd_step_into:
         lda dbg_bp_hit
         cmp #$FF
         beq @no_disable
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         jsr slot_offset         ; slot × SLOT_SIZE
 .else
         asl
@@ -4923,14 +4899,15 @@ set_run_mode:
         jsr dbg_bp_set_flat
         jmp @echo
 .else
-  .ifdef PLATFORM_FLAT
-        jsr try_addr_or_err     ; c128: a bank address is not a
-        bcs :+                  ;   breakpoint (repl.md § Banks (c128))
+  .ifdef PLATFORM_BP_RAW
+        jsr try_addr_or_err     ; c128: either form, a RAM byte
+        bcs :+                  ;   (debugger.md § b)
         bne @ret
         jmp _syntax_err
-:       bit rp_flat
-        bpl @set                ; a CPU address: expr_val's value
-        jmp _range_err
+:       jsr bp_addr             ; rp_ptr: the address and its RAM
+        jcs _range_err
+        jsr dbg_bp_set          ; (rp_ptr in)
+        jmp @echo
   .else
         jsr try_expr_or_err
         bcs @set
@@ -4951,12 +4928,17 @@ set_run_mode:
         lda expr_val
         ldx expr_val+1
         jsr dbg_bp_set          ; returns slot in A ($FF=full)
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
 @echo:  cmp #$FF                ; rp_ptr: the slot's flat address
         jeq @full
         jsr bp_open_slot
         puts str_colon_sp
+  .ifdef PLATFORM_WIDE
         jsr put_rp_flat
+  .endif
+  .ifdef PLATFORM_BP_RAW
+        jsr put_bp_raw          ; c128: the raw form
+  .endif
         jmp log_close
 .else
         cmp #$FF
@@ -4987,6 +4969,20 @@ set_run_mode:
         tax
         jsr list_slot_flat      ; C=1 empty
         bcs @empty_slot
+        jmp @slot_done
+.elseif .defined(PLATFORM_BP_RAW)
+        jsr slot_offset         ; c128: the RAM byte, the raw form
+        tax
+        lda bp_table,x
+        sta rp_ptr
+        ora bp_table+1,x
+        ora bp_table+2,x
+        beq @empty_slot
+        lda bp_table+1,x
+        sta rp_ptr+1
+        lda bp_table+2,x
+        sta rp_ptr+2
+        jsr put_bp_raw
         jmp @slot_done
 .else
         asl

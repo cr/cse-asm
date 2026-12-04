@@ -114,11 +114,18 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr
         .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
         .export row_at, row_sta         ; SCR_ROW_AT / SCR_ROW_STA
-        .export rawc, rawc_v, rawc_ph, rawc_pl  ; repl.s raw_acc
+        .export rawc_v                  ; repl.s zp_poke: a raw store's byte
+        .export raw_acc, raw_rts, raw_page, raw_idx     ; the raw window: repl.s,
+        .export raw_p1                  ;   breakpoints.s; main.s's NMI repair
         .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, _dasm_ptr
 
 .segment "BSS"
 f_xs:   .res 1                  ; the entries' X while they index the pointer
+raw_page:       .res 1          ; the raw window (C8c, from repl.s): the byte's
+raw_idx:        .res 1          ;   page, its offset in it (acc_space, the
+raw_y:          .res 1          ;   breakpoints' patch), the caller's Y;
+raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high:
+                                ;   the high byte non-zero while it is open — main.s's NMI)
 
 .segment "COMMON"
 ; far_sta / far_lda — A the configuration (far_sta: the byte on the
@@ -138,7 +145,7 @@ fl_op:  lda ($00),y
         jmp f_back
 
 ; rawc — the raw window from common RAM (platform_layer.md § Far
-; memory; repl.s raw_acc, whose rawi is its twin in the image): A = the
+; memory; raw_acc, whose rawi is its twin in the image): A = the
 ; page-1 pointer's bank (RAM 1 or 3: never $3E's own), X = the page, Y =
 ; the offset, V a store; the byte and the pointer's own value patched
 ; in by raw_acc.  Under $3E this block is RAM 0's own page 2, so it
@@ -171,6 +178,63 @@ rawc_pl:
         rts
 
 .segment "CODE"
+; raw_acc — one raw byte (platform_layer.md § Far memory; here since
+; C8c, below the breakpoints' patch): V set a
+; store (its byte patched into rawc, where both bodies take it), V
+; clear a load; X = the RAM bank, raw_page and raw_idx as acc_space
+; left them.
+; The window runs in a configuration of another bank than the
+; target's: RAM 0 and 2 from the image (rawi, under $7E), RAM 1 and 3
+; from common RAM (rawc, under $3E).  Out: A = the byte, N/Z from it; Y
+; kept; X clobbered.
+raw_acc:
+        sty raw_y
+        lda MMU_P1L             ; the pointer as it stands: the program's
+        sta raw_p1
+        sta rawc_pl + 1
+        lda MMU_P1H             ; (it reads $F0 up: non-zero, the open
+        sta rawc_ph + 1         ;   window's mark in raw_p1 + 1)
+        sta raw_p1 + 1
+        ldy raw_idx
+        txa
+        ldx raw_page
+        lsr                     ; C: the bank's bit 0 picks the home
+        bcs @odd
+        asl
+        jsr rawi
+        bcc @done               ; always (rawi's plp: the asl's C)
+@odd:   rol
+        jsr rawc
+@done:  ldy raw_y
+        ldx #0
+        stx raw_p1 + 1          ; the window closed
+        tax                     ; N/Z from the byte
+raw_rts:
+        rts                     ; ($60: zp_poke's `bit` sets V on it)
+
+; rawi — the raw window from the image: A = the page-1 pointer's bank
+; (RAM 0 or 2: never $7E's own), X = the page, Y = the offset, V a
+; store.  Common RAM off — `lsr` of CSE's $04, `asl` back —, the pointer
+; at the page, the byte, both back; no stack and no zero page inside.
+; The image's rule holds: no patched operand of its own.
+        .assert RCR_CSE = $04, error, "rawi / rawc: lsr $D506 turns common RAM off, asl back on"
+rawi:   php
+        sei
+        sta MMU_P1H             ; latched until the low byte
+        lda rawc_v + 1          ; a store's byte (common RAM still in view)
+        lsr MMU_RCR             ; common RAM off
+        stx MMU_P1L             ; the window open: page 1 is the page
+        bvc :+
+        sta $0100,y             ; a store, and its byte read back (RAM)
+:       lda $0100,y
+        asl MMU_RCR
+        ldx raw_p1 + 1
+        stx MMU_P1H
+        ldx raw_p1
+        stx MMU_P1L
+        plp
+        rts
+
 ; STA_ENTRY / LDA_ENTRY kind, ptr, tail — an entry: A the pointer (a
 ; store's byte on the stack), on to `tail`; blank: the group's last,
 ; which falls into the tail.

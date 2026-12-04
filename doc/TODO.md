@@ -7863,6 +7863,8 @@ and `…_under_a_rom_saves_the_ram` keep their assertions (bank 0's
 slots); the list's form in any c128 test that prints `; bp N: $AAAA`.
 *Test time:* ~+4 s on the c128 path (60 s of 75), Tier X +~3 s.
 
+**Go: the operator, 2026-12-04 (on the revised delta).**
+
 **For the operator's Go:** items 1–7, the cost line (88 blocks, the
 floor ~`1.8000` measured), the tests.
 

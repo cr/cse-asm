@@ -415,7 +415,8 @@ mem.s's (c64; on m65 zp.s's base-page cells `$06–$07`).
 `reg_p`; `reg_z`, `reg_b` on m65), mem (c64: `zp_exchange`,
 `userland_zp_buf`; m65: `stub_user`, `brk_stub`, `far_user`),
 breakpoints (`patch_all`, `step_bp`, `dbg_step_clear`, `dbg_bp_hit`;
-`step_bp_arm` on m65), oplen_tbl (the 6502 build) or dasm (the 6510 and m65 builds:
+`step_bp_arm` on m65), cse_io (c128: `raw_page`, `in_common`'s and
+`ram_at_view`'s page), oplen_tbl (the 6502 build) or dasm (the 6510 and m65 builds:
 `dasm_insn`, `_dasm_in`; `_dasm_pfx` on m65), zp (`rp_ptr`, `rp_ptr2`, `lens_ptr` and `rp_tmp` on m65,
 `in_userland`, `dbg_reason`; `asm_cpu` but on the 6502 build; on m65
 `userland_zp_buf`, `um_map`, `um_d030`, `vec_buf`); `.include`s `bp.inc`, and
@@ -747,7 +748,10 @@ RAM 1 below the source text, RAM 2 and 3, RAM 1–3's own bottom 1 K
 (hit when the program runs there with common RAM off), the RAM
 beneath `$FF00–$FF04` (taken, never hit: the CPU sees the MMU there in
 every configuration); not common RAM's routines, the interrupt page
-and vectors, the source, the clipboard and CSE: `;?range`.
+and vectors, the source, the clipboard and CSE, and not RAM 0's pages
+0 and 1 — the swapped zero page and the stack, which every transition
+rewrites, so a patch there could not survive to be hit: `;?range`
+(repl.s's `bp_addr`, `bp_ok`).
 
 A break's hit test reads the break's PC through the state the break
 captured (`reg_cfg`, `um_rcr`): the RAM the CPU fetched the BRK from,
@@ -759,6 +763,20 @@ PC the state shows as ROM or I/O is `;!range`, as is one the guard
 refuses (`brk_stub` exempt).  m65's caveat holds: a step over the
 program's own `sta $FF00` arms its BRK where the *old* state put the
 next PC.
+
+**`ram_at_view` / `ram_cfg` (c128, C8c).**  The RAM a CPU address
+shows: `ram_at_view` takes A/X and the program's state (`reg_cfg`, its
+common RAM through `in_common` against `um_rcr`), `ram_cfg` the
+address in `rp_ptr` and a configuration in Y (no common RAM: a KERNAL
+bank's bottom 1 K is `bp_addr`'s test).  C=0: `rp_ptr` = the address,
+`rp_ptr+2` its RAM (0–3, the configuration's bits 7–6); C=1 where the
+configuration shows ROM or the I/O — one mask by quarter (bit 1 for
+`$4000–$7FFF`, bits 2–3 for `$8000–$BFFF`, bits 4–5 above, bit 0 too
+in `$D000–$DFFF`) — or for `$FF00–$FF04`.  Clobbers A, X; `ram_at_view`
+Y too.  Callers: `b` (repl.s `bp_addr`), the step gate (repl.s
+`bp_range_check_step`), the step's arming (`arm_step_bp`), the break's
+two hit tests (main.s).  `in_common` moved here with it from repl.s,
+whose `acc_space` imports it.
 
 ### `c`
 

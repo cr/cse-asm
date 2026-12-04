@@ -52,6 +52,10 @@
 .endif
 .ifdef PLATFORM_VIEW
         .export run_kind, found_take, found_off, run_over       ; repl.s, main.s
+  .ifdef PLATFORM_C128
+        .export in_common, ram_at_view, ram_cfg         ; repl.s, main.s (C8c)
+        .import raw_page                ; cse_io.s
+  .endif
         .export view_take
         .export um_found                ; repl.s: `g`'s compare (c128)
 .endif
@@ -364,6 +368,86 @@ vic_sel:                        ; the display's selection, um_vic's order
                                 ;   palette banks)
 .segment "CODE"
 
+.endif
+
+.ifdef PLATFORM_C128
+; in_common — C=0 when the page raw_page lies in the program's common
+; RAM (um_rcr: bit 2 the bottom, bit 3 the top, bits 0-1 its size).
+; Clobbers A, X; keeps Y.
+in_common:
+        lda um_rcr
+        and #3
+        tax
+        lda um_rcr
+        and #$04
+        beq @top
+        lda raw_page
+        cmp common_pg,x
+        bcc @r                  ; below the bottom's end
+@top:   lda um_rcr
+        and #$08
+        beq @out
+        lda raw_page
+        eor #$FF                ; as far from the top as the bottom's test
+        cmp common_pg,x         ;   is from the bottom
+@r:     rts
+@out:   sec
+        rts
+common_pg:
+        .byte $04, $10, $20, $40        ; 1, 4, 8, 16 K in pages
+
+; ram_at_view — the RAM the program's state shows at the CPU address
+; A/X (reg_cfg, um_rcr: the view, debugger.md § `j` / `g`); ram_cfg —
+; the same under the configuration Y, rp_ptr / rp_ptr+1 already the
+; address, no common RAM (a KERNAL bank's bottom 1 K is its caller's
+; test).  C=0: rp_ptr = the address, rp_ptr+2 its RAM (0-3), the RAM
+; the CPU fetches there; C=1: ROM, the I/O or the MMU's $FF00-$FF04
+; (debugger.md § `b`, C8c).  Clobbers A, X; ram_at_view Y too (the
+; configuration), ram_cfg keeps it.
+ram_at_view:
+        sta rp_ptr
+        stx rp_ptr+1
+        stx raw_page
+        ldy reg_cfg
+        jsr in_common
+        bcs ram_cfg
+        lda #0                  ; common RAM: RAM 0's
+        sta rp_ptr+2
+        rts
+ram_cfg:
+        lda rp_ptr+1
+        cmp #$FF
+        bne @q
+        lda rp_ptr
+        cmp #5
+        bcc @no                 ; $FF00-$FF04: the MMU's in every configuration
+        lda rp_ptr+1
+@q:     ldx #4                  ; $D000-$DFFF: the I/O's row (bit 0)
+        and #$F0
+        cmp #$D0
+        beq @m
+        lda rp_ptr+1            ; else the quarter's
+        asl
+        rol
+        rol
+        and #3
+        tax
+@m:     tya                     ; the bits that say RAM, as zeros: bit 1
+        eor #$3F                ;   ($4000-), bits 2-3 ($8000-), bits 4-5
+        and ram_mask,x          ;   ($C000-), bit 0 too at $D000 (I/O)
+        bne @no
+        tya
+        asl                     ; bits 7-6: the RAM
+        rol
+        rol
+        and #3
+        sta rp_ptr+2
+        clc
+        rts
+@no:    sec
+        rts
+ram_mask:
+        .byte $00, $02, $0C, $30, $31
 .endif
 
 .ifdef PLATFORM_VIEW
@@ -1239,7 +1323,43 @@ arm_step_bp:
         M45_PLX
         jmp step_bp_arm
 @r:     rts
-.else
+.endif
+.ifdef PLATFORM_C128
+        ; c128: each slot the RAM byte the program's state fetches the
+        ; next PC from (ram_at_view; the step gate passed it): the
+        ; address, the RAM, enabled (breakpoints.md, C8c).
+        ldx #0
+        ldy #0
+        jsr @arm
+        ldx #2
+        ldy #SLOT_SIZE          ; the second step slot
+@arm:   lda step_next_lo,x      ; X: its next PC, Y: its slot
+        ora step_next_lo+1,x
+        beq @r                  ; 0: the slot stays un-armed
+        tya                     ; the slot, across ram_at_view
+        pha
+        lda step_next_lo+1,x
+        pha
+        lda step_next_lo,x
+        tay
+        pla
+        tax
+        tya
+        jsr ram_at_view
+        pla
+        tay
+        ldx #0
+@cp:    lda rp_ptr,x            ; the address and its RAM
+        sta step_bp,y
+        iny
+        inx
+        cpx #3
+        bne @cp
+        lda #1                  ; Y = the slot + 3: its flags at + 4
+        sta step_bp+1,y
+@r:     rts
+.endif
+.ifdef PLATFORM_C64
         ldx #2                  ; step_next_hi, then step_next_lo
 @arm:   txa
         asl

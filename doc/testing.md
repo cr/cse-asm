@@ -1247,7 +1247,7 @@ since C8a, the raw window on x128 itself — a raw write and read of
 RAM 1's page 2 and of the RAM beneath RAM 0's MMU registers, the
 KERNAL's bank 1 beside them, `M 15`'s rows, the MMU left as CSE runs;
 since C8b `j 0f.2000` running in bank 15 and `g` giving bank 1's view
-back.  The
+back; since C8c a breakpoint on RAM 1's byte, hit and put back.  The
 transitions (C3a, `test_c128_transit.py`): a fresh start by `g` gives
 the start state (`$FF00` = `$00`, the page-0 pointer at physical page 0,
 `$D030` = `$FC`, SP `$F6` with the `brk_stub` sentinel on top); a
