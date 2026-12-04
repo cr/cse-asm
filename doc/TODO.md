@@ -6912,6 +6912,9 @@ it.
 
 ### Code review 5 — C8a's code: the delta (2026-12-04, awaiting the operator's Go)
 
+**Go: the operator, 2026-12-04 — the twelve items, and A's fast path
+if the block is won with room.**  B and C stay refused.
+
 *The `cdd-code-review` skill at single-module scale, on what C8a added
 (61dc1818..611096ae): repl.s's space, lens, raw entry, guard entry,
 carry, `M`; cse_io.s's `rawc`; log.s's `bank_dot`; main.s's NMI

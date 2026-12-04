@@ -1491,20 +1491,15 @@ cmd_map:
         cmp #$14
         bcc :+
 @rng:   jmp _range_err
-:       cmp #$10
-        bcs @rawb
-        tax
-        lda cfg_tbl,x           ; a KERNAL bank: its $FF00 value,
-        ldx #RCR_CSE            ;   common RAM's bottom 1 K
-        bne @bank               ; always
-@rawb:  lsr                     ; a raw bank: bits 1-0 up to 7-6 over
-        ror                     ;   all RAM, common RAM off
-        ror
-        and #$C0
-        ora #CFG_RAM0
-        ldx #0
-@bank:  sta reg_cfg
-        stx rp_tmp
+:       ldy #RCR_CSE            ; a KERNAL bank: common RAM's bottom 1 K;
+        cmp #$10
+        bcc :+
+        ldy #0                  ; a raw bank: common RAM off, and all RAM —
+        and #$0F                ;   the KERNAL's banks 0-3 are those values
+:       tax
+        lda cfg_tbl,x
+        sta reg_cfg
+        sty rp_tmp
         lda um_rcr              ; (the VIC's bank, bits 7-6, kept)
         and #$F0
         ora rp_tmp
@@ -1609,31 +1604,27 @@ map_fields:
 @ok:    clc
         rts
 
-; map_bank — "; map  bank $N" when $FF00 and common RAM's bits are
-; exactly bank N's: a KERNAL bank's value with the bottom 1 K, or all
-; RAM in a bank with common RAM off.  Clobbers A, X, Y.
+; map_bank — "; map  bank $NN" when $FF00 and common RAM's bits are
+; exactly bank NN's: a KERNAL bank's value (cfg_tbl) with the bottom
+; 1 K, or — the table's first four, all RAM — with common RAM off, the
+; raw bank.  Clobbers A, X, Y.
 map_bank:
-        lda um_rcr
-        and #$0F
-        beq @raw
-        cmp #RCR_CSE
-        bne @r
         ldx #15
 @k:     lda cfg_tbl,x
         cmp reg_cfg
-        beq @put
+        beq @hit
         dex
         bpl @k
 @r:     rts
-@raw:   lda reg_cfg
-        and #$3F
-        cmp #CFG_RAM0
+@hit:   lda um_rcr
+        and #$0F
+        cmp #RCR_CSE
+        beq @put                ; the bottom 1 K: the KERNAL's bank X
+        tay
         bne @r
-        lda reg_cfg
-        asl
-        rol
-        rol
-        and #3
+        cpx #4                  ; common RAM off over all RAM (the table's
+        bcs @r                  ;   first four): the raw bank
+        txa
         ora #$10
         tax
 @put:   stx rp_save
