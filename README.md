@@ -1080,7 +1080,7 @@ are the KERNAL's own, with four more:
 - A C128 with 128 K has RAM 0 and RAM 1; there RAM 2 and 3 are RAM 0
   and 1 again, and CSE shows and writes what the machine does.
 - Everything is readable; CSE refuses to write only where a write
-  would stop it — its routines at `$0204`–`$027A`, RAM 1 from your
+  would stop it — its routines at `$0204`–`$027B`, RAM 1 from your
   source text up, the KERNAL's interrupt page and vectors in RAM 0 and
   the MMU's `$d505`–`$d50a`
   ([Your program's rules](#your-programs-rules)).
@@ -1156,11 +1156,11 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
 | Region | Address | Use |
 |--------|---------|-----|
 | Your zero page | `$02`–`$8f` | Your variables (CSE keeps its own apart, as on the C64) |
-| KERNAL and BASIC | `$0090`–`$1bff` | The KERNAL's and BASIC's pages; `$0204`–`$027A` (BASIC's input buffer) holds CSE's way in and out |
+| KERNAL and BASIC | `$0090`–`$1bff` | The KERNAL's and BASIC's pages; `$0204`–`$027B` (BASIC's input buffer) holds CSE's way in and out |
 | Workspace | `0.1c00`–`0.feff` | Your programs and data |
 | Bank 1 | `1.0400` up to your source text | Yours too |
 | Source text | below CSE, bank 1 | The editor's source and its clipboard |
-| CSE | the top of bank 1, from about `1.8300` | CSE's code and data (`i` shows where it starts) |
+| CSE | the top of bank 1, from about `1.8400` | CSE's code and data (`i` shows where it starts) |
 
 CSE lives at the top of bank 1 and runs with bank 1 mapped, so bank 0
 from `$1c00` up is all yours; in 80 columns the editor saves the REPL's
@@ -1219,7 +1219,7 @@ GETIN, the disk calls) normally, and a final `rts` returns to CSE.
 | Commodore 64 | Commodore 128 | MEGA65 |
 |---|---|---|
 | `$80`–`$ff`, the KERNAL's zero page (`$fb`–`$fe` are free) | `$90`–`$ff`, the KERNAL's zero page | `$02`–`$09` and `$90`–`$fa`, the KERNAL's base page |
-| `$0200`–`$02a6` and `$0300`–`$0333`, KERNAL state and vectors | `$0204`–`$027A`, CSE's way in and out; the vectors `$0316` / `$0318`; the KERNAL's interrupt page in RAM (`$ff05`–`$ff44`, `$fffa`–`$ffff`) whenever an all-RAM configuration shows it | `$0200`–`$15ff`, the KERNAL's pages |
+| `$0200`–`$02a6` and `$0300`–`$0333`, KERNAL state and vectors | `$0204`–`$027B`, CSE's way in and out; the vectors `$0316` / `$0318`; the KERNAL's interrupt page in RAM (`$ff05`–`$ff44`, `$fffa`–`$ffff`) whenever an all-RAM configuration shows it | `$0200`–`$15ff`, the KERNAL's pages |
 | the source text and CSE, from `workend`+1 to `$cfff`, and the RAM under the KERNAL | the source text and CSE at the top of bank 1 | CSE's page `$1f00`–`$1fff`, the DOS buffers `1.0000`–`1.1fff`, banks 2 and 3 |
 
 **What CSE refuses to write.**  Everything is readable: `m`, `d`,
@@ -1227,7 +1227,7 @@ GETIN, the disk calls) normally, and a final `rts` returns to CSE.
 `m`, `.`, `f`, `T` or the assembler, and a breakpoint, are refused
 with `;?range` only where they would break CSE itself — on the C64
 the source text and CSE above `workend`, and for `f`/`T` the RAM
-under the KERNAL; on the C128 common RAM's routines `$0204`–`$027A`,
+under the KERNAL; on the C128 common RAM's routines `$0204`–`$027B`,
 RAM 1 from the source text up, the KERNAL's interrupt page and
 vectors in RAM 0 (`$ff05`–`$ff44`, `$fffa`–`$ffff`) and the
 MMU's `$d505`–`$d50a` — by the RAM a write reaches, whichever address

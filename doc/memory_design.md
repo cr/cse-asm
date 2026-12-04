@@ -1065,7 +1065,8 @@ all of it `XCODE`) leaves the floor there, 21 259 B; C5's status probe
 21 263 B; C6's 80 columns (+364 B, and the buffers at 80 columns: BSS
 +88) at **`1.8400`**, 21 627 B; C7b's review (−694 B) at
 **`1.8500`**, 21 051 B; Code review 4 (−627 B) at **`1.8600`**,
-20 481 B; C8a's banks and MMU (+1 098 B) at **`1.8300`**, 21 579 B.
+20 481 B; C8a's banks and MMU (+1 098 B) at **`1.8300`**, 21 579 B;
+Code review 5 (−81 B) at **`1.8400`**, 21 498 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
@@ -1130,7 +1131,7 @@ common-RAM routines live there, installed by the loader:
 | `brk_stub` | 2 | debugger.s | `brk` + the signature: where a program's top-level `RTS` lands, in its configuration |
 | the exit | 11 | main.s | `$00` (from X), `$0A04` as the loader found it, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
 
-119 of the buffer's 158 bytes (`$0204–$027A`; C8a's `rawc` 45 of
+120 of the buffer's 158 bytes (`$0204–$027B`; C8a's `rawc` 46 of
 them: the raw window's body for RAM 1 and 3,
 [platform_layer.md § Far memory](platform_layer.md#far-memory)), one `COMMON` segment
 the link places there and the loader copies.  A program that writes BASIC's input
@@ -1148,7 +1149,7 @@ never refused and a write is refused only where it would stop CSE:
 
 | Refused for every write | Why |
 |---|---|
-| RAM 0's `$0204–$027A` — common RAM's routines: a raw `10.` address, and a CPU address or a KERNAL bank wherever common RAM's bottom shows them (in every bank while it is on) | every KERNAL call, cell, far access and break runs through them |
+| RAM 0's `$0204–$027B` — common RAM's routines: a raw `10.` address, and a CPU address or a KERNAL bank wherever common RAM's bottom shows them (in every bank while it is on) | every KERNAL call, cell, far access and break runs through them |
 | RAM 0's `$FF05–$FF44` and `$FFFA–$FFFF` — the KERNAL's interrupt page and the vectors in RAM 0 | an interrupt under `$3F` (every 40-column cell, every RAM-0 access) enters them |
 | `$D505–$D50A`, a CPU address or a KERNAL bank that shows the I/O (the configuration's bit 0 clear) — the MMU's mode, RAM configuration and page pointers | a write takes CSE's common RAM, zero page or stack away, or the CPU (`$D505`: the Z80, C64 mode); `$D500–$D504` and `$FF00–$FF04` are not refused — CSE writes `$FF00` back after every access and never uses the preconfiguration registers |
 | RAM 1 from the source's bottom (`clip_base`) to `$FFFF` | the source text, the clipboard, CSE's state and image, the mirrored top page |

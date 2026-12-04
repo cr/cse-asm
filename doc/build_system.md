@@ -949,7 +949,8 @@ C7b Code Review 83 blocks, the floor `1.8500` (the C64 builds 78 and
 77, m65 115 at the same close); since Code review 4 (2026-12-03) 81
 blocks, the floor `1.8600` (the C64 builds 77 and 76, m65 113); for
 C8a (2026-12-04: the twenty banks, `M`, the raw access) 85 blocks,
-the floor `1.8300`.  The
+the floor `1.8300`, and since Code review 5 the same day 84 blocks,
+the floor `1.8400`.  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×

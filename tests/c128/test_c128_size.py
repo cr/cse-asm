@@ -14,8 +14,8 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 85                     # blocks (C8a: the banks and the MMU)
-FLOOR = 0x8300                  # the floor this budget leaves (C8a)
+BUDGET = 84                     # blocks (Code review 5, after C8a's 85)
+FLOOR = 0x8400                  # the floor this budget leaves (Code review 5)
 LINE = 0x8000
 
 

@@ -513,7 +513,7 @@ As on the C64 its zero page `$00–$8F` is swapped with CSE's at every
 transition, and `$0314` stays live.
 
 Three things a program must leave alone: **BASIC's input buffer**
-`$0204–$027A` (CSE's common-RAM routines), the
+`$0204–$027B` (CSE's common-RAM routines), the
 **vectors** `$0316` / `$0318` (CSE's break entries, as on the C64),
 and the **KERNAL's interrupt page** where its configuration takes the
 CPU's vectors from (`$FF05–$FF44` and `$FFFA–$FFFF` of RAM 0 or RAM 1
