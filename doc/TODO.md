@@ -6860,8 +6860,9 @@ over the upper bound, inside the Scope Creep bound and above every
 item's estimate — `M` with its strings, `map_bank` and the edit row
 most of all; the per-byte space, the lens with its bottom-off case
 and the guard's mask each a little.  75 B would win the 85th block
-back: the next code review's first item.  Cycles and stack as stated
-(not measured: no hot-path gate covers the monitor's accessors).
+back: the next code review's first item.  Stack as stated; the cycles
+were not: a monitor byte costs ~106 more, not ~25 (Code review 5's
+survey; no hot-path gate covers the monitor's accessors).
 
 *What the implementation changed against the analysis:*
 
@@ -6908,6 +6909,66 @@ RUN/STOP+RESTORE inside the raw window).  No test-only export.
 *(planned)*; fact 6 (the KERNAL's `LOAD` into banks 4–7) for C8b; the
 hardware walk — the raw window on a real MMU, page `$FF`'s swap among
 it.
+
+### Code review 5 — C8a's code: the delta (2026-12-04, awaiting the operator's Go)
+
+*The `cdd-code-review` skill at single-module scale, on what C8a added
+(61dc1818..611096ae): repl.s's space, lens, raw entry, guard entry,
+carry, `M`; cse_io.s's `rawc`; log.s's `bank_dot`; main.s's NMI
+repair.  A read-only survey; no code moved.  c64 and m65 stay
+byte-identical (every item is c128-only code).  First target: 75 B,
+the c128's 85th block (21 579 B; 84 blocks end at 21 504).*
+
+**One round, the lead's own commits** (no worktree agents: one file
+carries nearly all of it), largest first; the estimates are the
+survey's, from the source, not measured:
+
+| # | Item | Class | c128 |
+|---|---|---|---|
+| 1 | **`M`'s bank is `cfg_tbl`'s index both ways.**  `cfg_tbl[0..3]` are the raw banks' `$FF00` values: `M N` loads `cfg_tbl[N & $0F]` for all twenty and picks common RAM by `N`'s bit 4 (the `lsr` · `ror` · `ror` arm goes); `map_bank` scans the table once and tells a raw bank by common RAM off and an index below 4 (its second arm goes) | data in place of code | −18 |
+| 2 | **`M`'s fields in one pass**: parsed into a scratch copy of the bank state's five bytes and copied back on success — the rewind of `rp_ptr`, the pass flag and its tests go | contract shape | −9 |
+| 3 | **The raw bodies switch common RAM by `lsr` / `asl $D506`** (`$04` ↔ `$02`: common RAM's bits clear; `copy_1000`'s `inc` is the precedent, an `.assert` on `RCR_CSE` holds it): A stays free, so `rawi` takes the store's byte from `rawc`'s operand before common RAM goes — `raw_v` and its store go | contract shape, dead state | −11, BSS −1 |
+| 4 | **Load or store in V**, set by `zp_peek` (`clv`) and `zp_poke` (`bit` on an `rts`): `raw_st`, its store, the callers' `ldx #` and `rawi`'s `bit` go; `rawc` branches the same way, so its patched opcode, `raw_acc`'s store of it and the callers' `lda #` go, and the two bodies become one macro with the configuration as its argument | contract shape, dead state | −8, BSS −1 |
+| 5 | **`map_class` by a table**: the unit's two bits and the region index a 12-byte kind table; the three hand-written arms go (the I/O and the character ROM stay a special case) | data in place of code | −8 |
+| 6 | **`in_common` answers C=0 inside**: the top's test becomes `eor #$FF` · `cmp` against the same table, the `clc` · `adc` and the `sec` / `clc` exits go; the two callers flip a branch | contract shape | −6 |
+| 7 | **The open window is `raw_p1 + 1` ≠ 0** (the pointer's high byte reads `$F0` up): `raw_open` and its `inc` / `dec` go, the NMI repair loads the flag as the byte it writes | dead state | −4, BSS −1 |
+| 8 | **`cfg_init` inline at its one caller's place** (a fall-through at the cold start, the table imported) | layout | −4 |
+| 9 | **The bottom-off case without its RAM-0 test**: RAM 0's pages 2–3 read raw are the same bytes | dead code | −4 |
+| 10 | **The index in X through the raw path** (X the offset, Y the page): `raw_idx`'s store and load go, the one path that clobbers X reloads it | contract shape | −3 |
+| 11 | **`bank_dot` through `io_puthex2` for `$10`–`$13`** | second implementation | −3 |
+| 12 | Small: the digit rule through `hex_val_at_ptr1` (−2); the kinds' names without their leading space, one space printed (−2); `span_ok`'s row mask in Y (−1, BSS −1); `rp_carry` / `rp_borrow` by `inc` / `dec` and `eor` (−1, no `php`: 7 cycles and a stack byte less) | idiom | −6 |
+| | | **sum** | **−84** |
+
+*Looked at and left:* a shared "space → configuration" routine for
+`acc_space` and `span_ok` (23 B against the 23 it replaces); a shared
+effective-address routine for `zp_peek` / `zp_poke` (c64 code: moves
+its bytes, costs its hot path); `common_pg` by arithmetic (4, 16, 32,
+64 is no shift); the kind names from strings.s's `str_kernal` /
+`str_io` (a pointer table costs what the strings save); `raw_y` (three
+values, three registers); `cmd_map`'s colon scan and the two-pass
+frame shared with the m65's (one caller a build).
+
+**For the operator, beside the Go:**
+
+- **A. Cycles against the block.**  C8a made every monitor byte ~106
+  cycles dearer (`acc_space` and `in_common` per byte; the record's
+  "~25" was wrong): `h` or `T` over 64 K ~+7 s at 1 MHz.  A fast path
+  — common RAM as the load state has it needs no lens — takes ~60 of
+  them back for **+7 B**.  Recommended once the block is won with
+  those 7 to spare; refused if it costs the block.
+- **B. A loosening, −4 B:** `;!mmu` compares `$FF00`, `$D506` and the
+  page-0 pointer's page against constants and leaves the pointer's
+  bank out (under common RAM's bottom that bank selects nothing).
+  Not recommended: the state would no longer be compared whole.
+- **C. A loosening, −16 B, refused here:** `M` trying its fields first
+  and an expression on failure would report a bad field as the
+  expression's error (`;?expr`), not `;?syntax` as the m65 does.
+
+*Verification:* C8a's 14 tests and the c128 path after every item;
+each commit with the four sizes; at the close the c64 and m65 PRGs
+against a clean build of the base in a scratch worktree, both builds'
+results shown; the budget and the floor taken down in their own commit
+if the block is won (85 → 84, the floor from the clean map).
 
 ### Open rulings (the operator's)
 
