@@ -7660,6 +7660,50 @@ a scratch worktree for all four builds, `make size-baseline`.
 
 **For the operator's Go:** items 1–6, and A.
 
+### Code review 6 — C8b's code: the record (2026-12-04)
+
+**Landed** (b4c4968a..542ac22a, the lead's own commits: no worktree
+agents):
+
+| Commit | Item | c64-6510 / 6502 | m65 | c128 |
+|---|---|---|---|---|
+| b4c4968a | 1 — `mmu_gate` takes the space and the "no" | — | — | −6 |
+| d9c1922b | 2 — `s` / `l`'s arguments straight through `addr_arg`; `ls_arg` gone | — | — | −28 |
+| 4e1b0725 | 3 — `brk_go`: `brk_at_cur` into `pre_userland_run` | −3 / −3 | −3 | −3 |
+| 5a4ce1a7 | 4 — `view_take`: `g`'s view in one call | — | −3 | −3 |
+| e09ffde8 | A — `;!mmu` after the panel, `prog_over` | — | −3 | −3 |
+| 9509b62c | *(a fix of mine)* `prog_over` after `mmu_say`: e09ffde8 had cut `mmu_warn`'s fall-through | — | — | 0 |
+| b8837906 | 5 — `asm_pc` and `_io_tmp` two bytes on c128 | — | — | 0 (page 0 −2: `$8E–$8F` free) |
+| 542ac22a | 6 — traits for the machine pairs, stale comments | 0 | 0 | 0 |
+
+**19 641 → 19 638, 19 374 → 19 371, 29 055 → 29 046, 22 209 → 22 166 B
+(−3 / −3 / −9 / −43)**, clean builds of 57aafdc3 and 542ac22a in
+scratch worktrees, all eight builds shown; no block won (c128 87, the
+floor `1.8100`; m65 114; c64 77 / 76).  Main suite 1 622 passed
+(61.2 s: at its line, as before the round — no main-suite test
+changed), `tests/c128` 286 (60.3 s of 75), Tier X 54 (47.6 s).  Size
+baseline at 542ac22a.
+
+*The estimates against it:* c64 −3 as stated; m65 −9 against −14,
+c128 −43 against −39: item 1 −6 of −10, item A −3 of −8 (the
+`DBG_RTS` test went, the copy of `$FF00` stayed in another form),
+item 2 −28 of −15 (the swap is shorter than the save and restore it
+replaced).
+
+*Behaviour:* one change, the loosening A — on c128 and m65 the
+`;!mmu` row after a program's `RTS` is below the panel's `r` row, not
+above it.  No test restated.
+
+*What didn't:* item A cut a fall-through (`mmu_warn` into `mmu_say`)
+by inserting a routine between them; its targeted runs did not include
+the disk tests, and the whole c128 path found it two commits later.
+Fixed forward (9509b62c), the fall-through marked.  A run that mixed
+`tests/c128` and `tests/integration` in one pytest call reported 185
+errors (the two `conftest` modules collide) — the paths run apart, as
+build_system.md says.
+
+*Looked at and left* are the delta's.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:

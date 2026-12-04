@@ -1,9 +1,9 @@
 {
  "recorded": "2026-12-04",
- "commit": "9ad7ceb9",
+ "commit": "542ac22a",
  "builds": {
   "c64-6510": {
-   "prg": 19617,
+   "prg": 19638,
    "modules": {
     "addr_mode": 388,
     "asm_err": 21,
@@ -27,14 +27,14 @@
     "mn_asm_tables": 87,
     "mn_modes": 44,
     "opcode_lookup": 40,
-    "repl": 4978,
+    "repl": 4999,
     "screen": 220,
     "strings": 535,
     "symtab": 287
    }
   },
   "c64-6502": {
-   "prg": 19350,
+   "prg": 19371,
    "modules": {
     "addr_mode": 388,
     "asm_err": 21,
@@ -59,14 +59,14 @@
     "mn_modes": 28,
     "opcode_lookup": 40,
     "oplen_tbl": 64,
-    "repl": 4978,
+    "repl": 4999,
     "screen": 220,
     "strings": 535,
     "symtab": 287
    }
   },
   "m65-45gs02": {
-   "prg": 28834,
+   "prg": 29046,
    "modules": {
     "addr_mode": 493,
     "asm_err": 19,
@@ -76,7 +76,7 @@
     "cse_io": 556,
     "dasm": 677,
     "dasm_tables": 856,
-    "debugger": 932,
+    "debugger": 1020,
     "disk": 1011,
     "editor": 3985,
     "expr": 1442,
@@ -87,48 +87,48 @@
     "kc_thunks": 188,
     "loader": 234,
     "log": 291,
-    "main": 1112,
+    "main": 1115,
     "mem": 400,
     "mn7": 33,
     "mn7_tables": 411,
     "mn_asm_tables": 204,
     "mn_modes": 132,
     "opcode_lookup": 52,
-    "repl": 7065,
+    "repl": 7182,
     "screen": 942,
-    "strings": 532,
+    "strings": 536,
     "symtab": 374
    }
   },
   "c128-6510": {
-   "prg": 21498,
+   "prg": 22166,
    "modules": {
     "addr_mode": 378,
     "asm_err": 18,
     "asm_line": 316,
-    "asm_src": 1822,
+    "asm_src": 1866,
     "breakpoints": 253,
-    "cse_io": 778,
+    "cse_io": 769,
     "dasm": 366,
     "dasm_tables": 614,
-    "debugger": 554,
-    "disk": 1015,
+    "debugger": 615,
+    "disk": 959,
     "editor": 3857,
     "expr": 1108,
     "gap_buffer": 815,
     "kc_thunks": 121,
     "loader": 135,
-    "log": 279,
-    "main": 1050,
+    "log": 283,
+    "main": 1053,
     "mem": 27,
     "mn7": 33,
     "mn7_tables": 411,
     "mn_asm_tables": 87,
     "mn_modes": 44,
     "opcode_lookup": 40,
-    "repl": 6303,
+    "repl": 6919,
     "screen": 298,
-    "strings": 504,
+    "strings": 509,
     "symtab": 272
    }
   }

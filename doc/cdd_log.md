@@ -34,6 +34,42 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 Code review 6 — C8b's code (2026-12-04)
+
+*The `cdd-code-review` skill on C8b's changed files, on the
+operator's word, the lead's own commits.  Record:
+[TODO § C128 — the port › Code review 6 — the record](TODO.md#code-review-6--c8bs-code-the-record-2026-12-04).*
+
+### What worked
+
+- **The ladder on fresh code.**  The best item was a second
+  implementation inside one routine: `ls_arg` saved and restored the
+  current address around `addr_arg` where a final exchange of two
+  arguments does the same (−28 against −15 estimated).
+- **Clean builds of base and head** settled the round in one table.
+
+### What didn't
+
+- **A layout change that broke a fall-through.**  Inserting a routine
+  between `mmu_warn` and `mmu_say` silently turned off the `s` / `l`
+  question; the item's targeted tests did not cover the gate.  The
+  previous change had the same shape (a `bit` skip over a three-byte
+  `jsr`): two control-flow edits by layout in one day.
+
+### Suggested amendments
+
+- *(Tier B)* A layout edit — a routine moved or inserted, a skip
+  byte — runs the whole path of the module's platform, not the
+  item's tests; a fall-through carries a comment at its source.
+
+### Closing summary
+
+Eight commits, −3 / −3 / −9 / −43 B, two page-0 bytes freed on c128,
+one row order changed by ruling; no block won, which was not the
+round's purpose.
+
+---
+
 ## C128 C8b — `s`, `l`, the assembler and the two states (2026-12-04)
 
 *The c128's disk commands and assembler through the MMU, then — at
