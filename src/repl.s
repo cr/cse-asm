@@ -289,7 +289,6 @@ hex_acc:        .res HEX_ACC_W  ; hex_run's accumulator (parse_flat_ptr1,
 cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (cfg_init: GETCFG)
 raw_page:       .res 1          ; the byte an access reaches: its page,
 raw_idx:        .res 1          ;   its offset in it (acc_space),
-raw_bank:       .res 1          ;   a raw access's RAM bank,
 raw_y:          .res 1          ;   the caller's Y;
 raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high:
                                 ;   the high byte non-zero while it is open — main.s's NMI)
@@ -533,9 +532,9 @@ cfg_init:
 ; space.  C=0: rp_ptr2's configuration set — a KERNAL bank's (cfg_tbl),
 ; or the program's (reg_cfg), over RAM 0 where the program's common RAM
 ; lies (the lens).  C=1: a raw byte — a raw bank's, or a CPU address in
-; pages 2-3 while the program has common RAM's bottom off and another
-; bank than RAM 0 —, raw_bank its RAM.  raw_page, raw_idx set either
-; way.  Clobbers A, X; keeps Y.
+; pages 2-3 while the program has common RAM's bottom off, its own
+; bank —, X its RAM bank.  raw_page, raw_idx set either way.  Clobbers
+; A, X; keeps Y.
 acc_space:
         sta raw_page
         stx raw_idx
@@ -558,15 +557,13 @@ acc_space:
         lsr
         cmp #1                  ; pages 2-3 (0-1: the image, the stack)
         bne @keep
-        txa
-        and #$C0
-        beq @keep               ; RAM 0: the same bytes
+        txa                     ; (RAM 0 too: the same bytes, read raw)
         asl                     ; bits 7-6 down to 1-0
         rol
         rol
         sec
 @raw:   and #3
-        sta raw_bank
+        tax                     ; the RAM bank, for raw_acc
         rts                     ; C=1
 @keep:  txa
         .byte $2C               ; bit abs: skips the and
@@ -602,7 +599,8 @@ common_pg:
 
 ; raw_acc — one raw byte (platform_layer.md § Far memory): V set a
 ; store (its byte patched into rawc, where both bodies take it), V
-; clear a load; raw_page, raw_idx, raw_bank as acc_space left them.
+; clear a load; X = the RAM bank, raw_page and raw_idx as acc_space
+; left them.
 ; The window runs in a configuration of another bank than the
 ; target's: RAM 0 and 2 from the image (rawi, under $7E), RAM 1 and 3
 ; from common RAM (rawc, under $3E).  Out: A = the byte, N/Z from it; Y
@@ -615,9 +613,9 @@ raw_acc:
         lda MMU_P1H             ; (it reads $F0 up: non-zero, the open
         sta rawc_ph + 1         ;   window's mark in raw_p1 + 1)
         sta raw_p1 + 1
-        ldx raw_page
         ldy raw_idx
-        lda raw_bank
+        txa
+        ldx raw_page
         lsr                     ; C: the bank's bit 0 picks the home
         bcs @odd
         asl

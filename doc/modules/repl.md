@@ -232,7 +232,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 ### Memory
 
 **BSS (91 bytes; 178 on m65):** on c128 the rows marked c128 beside
-them (25 bytes, C8a); on m65 the rows below marked m65
+them (24 bytes, C8a); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -245,7 +245,7 @@ them (25 bytes, C8a); on m65 the rows below marked m65
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
 | `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, `cfg_init`'s read through `GETCFG` at the cold start (exported to main.s) |
-| `raw_page`, `raw_idx`, `raw_bank`, `raw_y` | 4 | c128: one byte's access — its page and offset (`acc_space`), a raw access's RAM bank, the caller's Y (a store's byte is `rawc`'s patched operand, load or store the V flag) |
+| `raw_page`, `raw_idx`, `raw_y` | 3 | c128: one byte's access — its page and offset (`acc_space`), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) |
 | `raw_p1` | 2 | c128: the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; cse_io.s's `rawc` takes the pointer patched in) |
 | `g_m` | 1 | c128: `span_ok`'s rows that apply, bit 7 first |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
