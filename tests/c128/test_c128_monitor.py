@@ -45,6 +45,11 @@ def mem_row(emu, line, at):
     return rows[-1].split(":m ", 1)[1].split(";")[0].strip()
 
 
+def prompt(emu):
+    """The prompt: the last row with text."""
+    return [r for r in screen(emu) if r][-1]
+
+
 def setup(emu):
     emu.memory.load(0, 0x2000, BANK0)
     emu.memory.load(1, 0x2000, BANK1)
@@ -100,7 +105,7 @@ def test_the_bank_space_carries_into_the_prompt_and_rows(at_prompt):
 
 def test_a_bank_address_is_a_literal_not_a_factor(at_prompt):
     emu = setup(at_prompt)
-    for line in ("D 1.2000+4", "M 2.2000", "? 1.2000"):
+    for line in ("D 1.2000+4", "M 14.2000", "? 1.2000"):
         type_line(emu, line)
         assert screen(emu)[23].startswith(";?"), line
     assert mem_row(emu, "H 1.2000 1.2003 42", "1.2002") == hexrow(BANK1[2:10])
@@ -110,11 +115,19 @@ def test_a_rows_advance_carries_between_the_banks(at_prompt):
     emu = at_prompt
     type_line(emu, "@ 1.FFF8")
     type_line(emu, "M")                                    # the row wraps: the dump stops
-    assert screen(emu)[24] == "0.0000:"
+    assert screen(emu)[24] == "2.0000:"                    # the next bank number (C8)
     type_line(emu, "-")                                    # block_size back
     assert screen(emu)[24] == "1.fff0:"
+    type_line(emu, "@ 13.FFF8")                            # the last bank wraps to the first
+    type_line(emu, "M")
+    assert screen(emu)[24] == "0.0000:"
+    type_line(emu, "-")
+    assert screen(emu)[24] == "13.fff0:"
     type_line(emu, "+")
     assert screen(emu)[24] == "0.0000:"
+    type_line(emu, "@ 0F.FFF8")                            # a KERNAL bank on into the raw ones
+    type_line(emu, "M")
+    assert screen(emu)[24] == "10.0000:"
 
 
 def test_a_bare_j_at_a_bank_address_is_refused(at_prompt):
@@ -291,3 +304,128 @@ def test_a_step_where_bank_0_is_not_shown_is_refused(at_prompt):
     assert emu.memory.phys[0x2007] == 0xEA
     assert emu.memory.phys[0x12007] == 0xEA
     assert emu.memory[emu.sym("in_userland")] == 0
+
+
+# ── C8a: the KERNAL's banks and the raw banks ─────────────────────────
+
+PAT = bytes(range(0x60, 0x68))
+
+
+def test_a_kernal_bank_is_the_kernals(at_prompt):
+    """`0.`-`f.`: the KERNAL's bank of that number, its GETCFG value."""
+    from c128emu.memory import CHARGEN_SHOWN, ROM_AT
+    emu = setup(at_prompt)
+    phys = emu.memory.phys
+    kernal = bytes(emu._kernal_byte(0xE000 + k) for k in range(8))
+    chars = bytes(phys[ROM_AT["chargen"] + CHARGEN_SHOWN + k] for k in range(8))
+    page2 = bytes(phys[0x0200:0x0208])
+    assert mem_row(emu, "M 0F.E000", "f.e000") == hexrow(kernal)
+    assert mem_row(emu, "M 0E.D000", "e.d000") == hexrow(chars)
+    assert mem_row(emu, "M 1.0200", "1.0200") == hexrow(page2)      # common RAM: RAM 0's
+    assert mem_row(emu, "M 4.8000", "4.8000") == hexrow(bytes(8))   # the empty socket
+    assert mem_row(emu, "M 3.2000", "3.2000") == hexrow(BANK1[:8])  # 128 K: RAM 1 again
+    type_line(emu, "M 0F.E000 5A")                                  # beneath the ROM
+    assert phys[0xE000] == 0x5A
+    assert mem_row(emu, "M 0F.E000", "f.e000") == hexrow(kernal)
+
+
+def test_a_raw_bank_is_the_rams_own_byte(at_prompt):
+    """`10.`-`13.`: no common RAM, no MMU registers, no image in RAM 1."""
+    emu = setup(at_prompt)
+    mem, phys = emu.memory, emu.memory.phys
+    mem.load(1, 0x0200, PAT)                               # RAM 1's own page 2
+    mem.load(0, 0xFF00, bytes(range(0x70, 0x78)))          # beneath the MMU
+    mem.load(1, 0xFF00, bytes(range(0x78, 0x80)))
+    mem.load(1, 0x0000, bytes(range(0x50, 0x58)))          # RAM 1's own page 0
+    assert mem_row(emu, "M 11.0200", "11.0200") == hexrow(PAT)
+    assert mem_row(emu, "M 1.0200", "1.0200") != hexrow(PAT)
+    assert mem_row(emu, "M 10.FF00", "10.ff00") == hexrow(range(0x70, 0x78))
+    assert mem_row(emu, "M 11.FF00", "11.ff00") == hexrow(range(0x78, 0x80))
+    assert mem_row(emu, "M 11.0000", "11.0000") == hexrow(range(0x50, 0x58))
+    assert mem_row(emu, "M 10.0010", "10.0010") == mem_row(emu, "M $10", "0010")   # the image
+    assert mem_row(emu, "M 10.2000", "10.2000") == hexrow(BANK0[:8])
+    assert mem_row(emu, "M 13.2000", "13.2000") == hexrow(BANK1[:8])   # 128 K: RAM 1 again
+    assert mem_row(emu, "M 12.2000", "12.2000") == hexrow(BANK0[:8])
+    cr = mem[0xFF00]
+    type_line(emu, "M 11.0200 77")
+    type_line(emu, "M 10.FF02 66")
+    type_line(emu, "M 11.0002 55")
+    assert phys[0x10200] == 0x77 and phys[0x0200] != 0x77
+    assert phys[0xFF02] == 0x66 and mem[0xFF00] == cr      # the RAM, not the register
+    assert phys[0x10002] == 0x55
+    assert screen(emu)[24] == "11.0003:"                   # CSE alive, the stack where it was
+    assert mem.io_read(0x509) == 0x01 and mem.io_read(0x50A) & 0x0F == 0
+    assert mem.io_read(0x506) == 0x04
+
+
+def test_a_raw_access_reads_the_page_it_runs_in(at_prompt):
+    """The window never runs in the target's bank: the image's body
+    serves RAM 0, common RAM's serves RAM 1 — each can read the other's
+    page and its own bank's copy of it."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    for name in ("rawi", "rawc"):
+        page = emu.sym(name) & 0xFF00
+        for bank in (0, 1):
+            want = bytes(phys[bank * 0x10000 + page:bank * 0x10000 + page + 8])
+            at = f"1{bank}.{page:04x}"
+            assert mem_row(emu, f"M 1{bank}.{page:04X}", at) == hexrow(want), at
+    assert screen(emu)[24].startswith("11.")
+
+
+def test_a_bank_literal_has_two_shapes(at_prompt):
+    """A row's prefix by its shape; an argument's begins with a digit,
+    so that a dotted label stays a label."""
+    emu = setup(at_prompt)
+    kernal = bytes(emu._kernal_byte(0xE000 + k) for k in range(8))
+    phys = emu.memory.phys
+    assert mem_row(emu, "M 0F.E000", "f.e000") == hexrow(kernal)   # two rows, the prompt
+    assert bytes(phys[0xE000:0xE008]) != kernal
+    type_line(emu, "\x91\x91")                             # RETURN on `f.e000:m a2 ff ...`
+    assert bytes(phys[0xE000:0xE008]) == kernal            # written beneath the ROM
+    type_line(emu, "X")                                    # the cursor back under the rows
+    type_line(emu, "M 11.2000")
+    emu.memory.load(1, 0x2000, bytes(8))
+    type_line(emu, "\x91\x91")                             # RETURN on `11.2000:m 40 41 ...`
+    assert bytes(phys[0x12000:0x12008]) == BANK1[:8]
+    type_line(emu, "X")
+    type_line(emu, "M F.E000")                             # a label `f`, a local `e000`
+    assert any(r.startswith(";?expr") for r in screen(emu))
+    type_line(emu, "@ 0F.E000")
+    assert prompt(emu) == "f.e000:"
+    type_line(emu, "X")
+    type_line(emu, "M 14.0000")                            # no such bank: 14, and text after it
+    assert any(r.startswith(";?syntax") for r in screen(emu))
+
+
+def test_the_guard_judges_the_ram_a_write_reaches(at_prompt):
+    """C8: common RAM's routines are RAM 0's — refused at raw `10.`, and
+    through a configuration in every bank; raw `11.` has its own page
+    2.  RAM 1 from the source up is refused by either form; RAM 2 and 3
+    never (on this 128 K machine they are RAM 0 and 1 again: ruling
+    3).  The MMU's registers where a bank shows the I/O."""
+    emu = setup(at_prompt)
+    phys = emu.memory.phys
+    stubs = emu.sym("c_brk_stub")
+    floor = emu.sym("__KBSS_RUN__")
+    clip = emu.read_word(emu.sym("clip_base"))
+    common = bytes(phys[stubs:stubs + 19])                 # the part that never patches itself
+    for line in (f"M 10.{stubs:04X} 00", f"M 1.{stubs:04X} 00", f"M 0F.{stubs:04X} 00",
+                 f"M 2.{stubs:04X} 00",                     # common RAM, whatever the bank
+                 f"M 11.{floor:04X} 00", f"M 1.{floor:04X} 00", f"M 5.{floor:04X} 00",
+                 "M 10.FF05 00", "M 0.FFFA 00", "M 0C.FFFA 00",
+                 "M 0F.D506 00", "M 4.D507 00"):
+        type_line(emu, "X")
+        type_line(emu, line)
+        assert any(r.startswith(";?range") for r in screen(emu)), line
+    assert bytes(phys[stubs:stubs + 19]) == common
+    type_line(emu, f"M 11.{stubs:04X} 5A")                 # RAM 1's own page 2
+    assert phys[0x10000 + stubs] == 0x5A and bytes(phys[stubs:stubs + 19]) == common
+    type_line(emu, "M 10.D506 5B")                         # RAM beneath the I/O
+    assert phys[0xD506] == 0x5B and emu.memory.rcr == 0x04
+    type_line(emu, f"M 13.{clip:04X} 5C")                  # RAM 3: never refused —
+    assert phys[0x10000 + clip] == 0x5C                    #   here RAM 1, the source's first byte
+    type_line(emu, f"M 3.{clip:04X} 5D")
+    assert phys[0x10000 + clip] == 0x5D
+    type_line(emu, "M 12.FFFA 5E")                         # RAM 2: here RAM 0's vector
+    assert phys[0xFFFA] == 0x5E

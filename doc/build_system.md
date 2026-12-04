@@ -305,7 +305,9 @@ When debugging CSE itself this redirect is in the way: the
 developer wants to see what CSE's own ZP (`rp_ptr`, gap buffer
 pointers, the assembler's working state) actually contains.
 Setting `INTROSPECT=1` on the Makefile command line drops the
-redirect — `m` and `.` then read and write live ZP directly:
+redirect — `m` and `.` then read and write live ZP directly (c64 and
+m65; the c128 build refuses it: its accessors decide each byte's
+space and cannot be compiled away):
 
     make run INTROSPECT=1       # release + introspection
     make debug INTROSPECT=1     # debug + introspection

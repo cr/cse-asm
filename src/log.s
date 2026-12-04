@@ -250,11 +250,21 @@ info_line_head:
         jmp io_putc
 
 .if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
-; bank_dot — the bank's digit (A: 0-9) and '.', the prefix of a bank
-; address B.AAAA (c128: the info lines' and repl.s's io_addr's; the m65's
-; wider prefix is put_bank's).  Clobbers A, X, Y.
+; bank_dot — the bank (A: $00-$13) in hex, the fewest digits, and '.':
+; the prefix of a bank address H.AAAA (c128: the info lines' and repl.s's
+; io_addr's; the m65's wider prefix is put_bank's).  Clobbers A, X, Y.
 bank_dot:
-        ora #$30
+        cmp #$10
+        bcc @d
+        pha
+        lda #$31                ; '1': a raw bank
+        jsr io_putc
+        pla
+        and #$0F
+@d:     cmp #10
+        bcc :+
+        adc #6                  ; (C set: + 7) a-f: PETSCII $41-$46
+:       adc #$30
         jsr io_putc
         lda #$2E                ; '.'
         jmp io_putc

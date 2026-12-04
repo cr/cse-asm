@@ -231,7 +231,8 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (91 bytes; 178 on m65):** on m65 the rows below marked m65
+**BSS (91 bytes; 178 on m65):** on c128 the rows marked c128 beside
+them (28 bytes, C8a); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -243,6 +244,11 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 | `tmp_flat`, `tmp_bank` | 1 + 2 | m65: `M`'s rows — a flat address to print |
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
+| `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, `cfg_init`'s read through `GETCFG` at the cold start (exported to main.s) |
+| `raw_page`, `raw_idx`, `raw_bank`, `raw_st`, `raw_v`, `raw_y` | 6 | c128: one byte's access — its page and offset (`acc_space`), a raw access's RAM bank, bit 7 a store, its byte, the caller's Y |
+| `raw_p1`, `raw_open` | 2 + 1 | c128: the page-1 pointer around the raw window, and non-zero while it is open (exported: main.s's NMI repair, cse_io.s's `rawc` takes the pointer patched in) |
+| `g_m` | 1 | c128: `span_ok`'s rows that apply, bit 7 first |
+| `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
 | `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
 | `fl_y` | 1 | m65: `slot_offset`'s scratch |
 | `ta_flat`, `ta_mode` | 1 + 1 | m65: bit 7 = the next `try_expr` reads an address (`try_addr_or_err`); this call's copy |
@@ -699,7 +705,8 @@ every row (c64), then points `rp_ptr2` at the buffer, so `emit_dot`
 uniformly.  `zp_poke` (A = byte, `rp_ptr2` + Y = address) mirrors it
 for single-byte writes.  All three assume the save range lies in
 page 0 and `ZP_SAVE_LO` = 0 (the lower-bound test is elided); the
-`INTROSPECT` build compiles them to plain live access.
+`INTROSPECT` build compiles them to plain live access (not built for
+c128, where they decide each byte's space).
 
 **On m65** the save range is the CPU port, `$00–$01`
 (`ZP_SAVE_LEN` = 2): the transitions swap the port and nothing else
@@ -1516,11 +1523,12 @@ effective address: a CPU address takes the program's configuration
 (`reg_cfg`), with RAM 0 where the program's common RAM covers the
 address; a KERNAL bank the bank's configuration from CSE's copy of the
 KERNAL's table (`cfg_tbl`, read through `GETCFG` at the cold start); a
-raw bank goes through `raw_lda` / `raw_sta`
+raw bank goes through `raw_acc` and its two bodies, `rawi` and `rawc`
 ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
-A RESTORE alone inside a raw access ends the command, as
-RUN/STOP+RESTORE does, and leaves seven bytes of the page accessed
-overwritten by the interrupt's frame.
+A RESTORE alone inside a raw access returns into it, as everywhere,
+and leaves seven bytes of the page accessed overwritten by the
+interrupt's frame; RUN/STOP+RESTORE ends the command, the page-1
+pointer put back first (`raw_open`, [main.md § cse_nmi_handler](main.md#cse_nmi_handler)).
 
 **Writing a bank address** — the m65's rule.  At a line's start the
 prefix is recognised by its shape: hex digits, a dot, four hex digits,
@@ -1538,7 +1546,8 @@ evaluator is the C64's:
   `$13`, a dot, four hex digits): `m 1.2000`, `d 0f.e000`,
   `h 11.0400 11.7fff 41`, `@ 1.2000`, `1.2000:m`.  It is not an
   expression factor: `1.2000+4`, `? 1.2000`, `1.label` are not forms,
-  and neither is `14.2000` (no such bank) — `;?expr`.  Every other
+  — `;?expr` —, and `14.2000` (no such bank) is the number 14 with
+  text after it, `;?syntax`.  Every other
   argument is a 16-bit expression and a CPU address (`m $2000`, `m
   2000` is decimal 2000, `m buf+$10`); a command without an argument
   keeps the current address's space.
@@ -1592,7 +1601,7 @@ the registers that re-executes as an edit.  In the load state:
 
 After `M 15`:
 
-    ; map  bank $f
+    ; map  bank $0f
     ; map  0000-03ff 10.0000 common
     ; map  0400-3fff 10.0400
     ; map  4000-bfff 10.4000 basic
@@ -1613,16 +1622,21 @@ outside the I/O, and what to type to see beneath a ROM —; and what the
 CPU reads there when it is not that RAM alone: `common` (RAM 0 through
 common RAM), `basic` (BASIC and the monitor), `kernal` (the KERNAL and
 the editor), `chars` (the character ROM), `int` / `ext` (a function
-ROM), `io`.  Stretches that map alike are one row.  `; map  bank $N`
-opens the rows when the state is exactly bank `N`'s.  Not in the rows:
+ROM), `io`.  Stretches that map alike are one row (a stretch is
+whole kilobytes: `map_class` keys each 1 K by its kind and the RAM
+beneath, the lens's `in_common` giving common RAM's bounds).
+`; map  bank $NN`, two hex digits, opens the rows when the state is
+exactly bank `NN`'s (`map_bank`: `cfg_tbl`'s value with the bottom
+1 K, or all RAM in a bank with common RAM off).  Not in the rows:
 `$FF00–$FF04`, the MMU's in every state, and the page pointers' pages.
 
 **An edit** changes the program's MMU state — what CPU addresses show
 from then on, what the next resume installs and what the next start
 (`j`, `g`) runs in.  CSE sets the **load state** — BASIC's as a loaded
 program finds it: `cr` `$0E`, `rc` `$04`, the page-0 pointer at page
-0, `d030` `$FC` — at its cold start and at `R`, and nowhere else: no
-start seeds it again
+0, `d030` `$FC` — at its cold start, at `R` and when it recovers from
+a fault of its own (`cse_recover`), and nowhere else: no start seeds
+it again
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
 A run that returns — by `RTS`, a BRK or an NMI, not a step — with
 `cr`, `rc` or the page-0 pointer off the load state's says so:

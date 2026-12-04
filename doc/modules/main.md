@@ -240,7 +240,10 @@ KERNAL's frame, SP+1..SP+7 = CFG, Y, X, A, P, PCL, PCH.  **Out:**
 RESTORE alone (the STOP key's matrix bit read on CIA1, as on c64), and
 an NMI in a transition (`in_userland` = `$40`): `$D506` put back from
 `irq_rcr`, the frame left through `$FF33`, which puts the interrupted
-`$FF00` back; with RUN/STOP held, kernel mode → `cse_refresh`; the
+`$FF00` back — no push between the stub and that exit, so it returns
+into a raw access too ([platform_layer.md § Far memory](../platform_layer.md#far-memory));
+with RUN/STOP held, kernel mode → `cse_refresh`, the page-1 pointer
+put back from `raw_p1` first when a raw access was open (`raw_open`); the
 userland path as the BRK's (C3a; `dbg_reason = DBG_NMI`).  X on entry
 as the BRK's.  **Clobbers:** nothing on the returning path; else
 everything.

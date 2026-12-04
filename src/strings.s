@@ -41,6 +41,9 @@
         .export str_init, str_asm, str_go
         .export str_debug, str_qynq
         .export str_cpu, str_cpu_err, str_stk_warn
+.ifdef PLATFORM_C128
+        .export str_mmu_warn
+.endif
 .ifndef PLATFORM_THEMES
         .export str_color               ; show_theme_colors' (m65: the themes')
 .endif
@@ -165,6 +168,9 @@ str_color:      .byte "color: ", 0
 .endif
 str_cpu:        .byte "cpu:", 0
 str_stk_warn:   .byte "stk ", 0
+.ifdef PLATFORM_C128
+str_mmu_warn:   .byte "mmu", 0  ; a run returned off the load state (post_run_cleanup)
+.endif
 str_asm_ing:    .byte "asm...", 0          ; no trailing space: "asm...ok:"
 str_load_pfx:   .byte "load ", 0
 str_save_pfx:   .byte "save ", 0

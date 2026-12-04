@@ -48,7 +48,9 @@ into registers 18 / 19, the byte through 31, each register after
 editor renders streams instead (`row_at` / `row_sta`, below).
 
 cse_io.s owns the far routines on c128: `far_sta` and `far_lda` in its
-`COMMON` segment (common RAM), and in its `CODE` one entry per
+`COMMON` segment (common RAM) — and there `rawc`, the raw window's body
+for RAM 1 and 3 (exported with its patched operands `rawc_v`,
+`rawc_op`, `rawc_ph`, `rawc_pl` to repl.s's `raw_acc`) —, and in its `CODE` one entry per
 pointer — `scr_sta_<ptr>` / `scr_lda_<ptr>` for a screen pointer
 (`SCR_STA` / `SCR_LDA`), `far_sta_<ptr>` / `far_lda_<ptr>` for a far
 pointer (`FAR_STA` / `FAR_LDA` on a `USER` pointer) —, which writes

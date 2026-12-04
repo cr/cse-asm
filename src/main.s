@@ -130,6 +130,9 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import ed_ensure_init
         .import exec_line, read_line, show_prompt, cmd_info
         .import post_run_cleanup, hygiene_after_userland
+.ifdef PLATFORM_C128
+        .import cfg_init, raw_open, raw_p1      ; repl.s: the bank table, the raw window
+.endif
         .import step_targets_check
         .import log_info                      ; log.s
         .import cur_addr, block_size
@@ -321,6 +324,9 @@ FK_F2 = * - fk_keys + 1
         ;       cse_recover), then step state + reg_* ──
         jsr bp_init
         jsr dbg_init
+.ifdef PLATFORM_C128
+        jsr cfg_init            ; the KERNAL's bank table (repl.s)
+.endif
 
         ; ── 6. Symbol table ──
         ; Must precede any sym_define caller (define_ws_syms, step 8).
@@ -1397,6 +1403,17 @@ cse_nmi_handler:
         ; resident stub's stub_nmi read STOP for every NMI already).
         ; The NMI frame on stack is discarded by cse_refresh's
         ; `ldx reg_sp / txs`; debug context (if any) is preserved.
+.ifdef PLATFORM_C128
+        lda raw_open            ; inside a raw access (repl.s raw_acc): the
+        beq :+                  ;   page-1 pointer back before the first push
+        lda raw_p1 + 1          ;   (the stub put common RAM back, $7E is in)
+        sta MMU_P1H
+        lda raw_p1
+        sta MMU_P1L
+        lda #0
+        sta raw_open
+:
+.endif
 .ifdef CPU_45GS02
         M45_EOM                 ; the stub's MAPs opened a hold: not for CSE
 .endif

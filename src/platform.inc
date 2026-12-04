@@ -44,6 +44,7 @@ PLATFORM_BANKS          = 1     ; the user names banks (b.aaaa, SETBNK)
 PLATFORM_BANK_STATE     = 1     ; the program's machine captured as bank state
 PLATFORM_WIDE           = 1     ; 32-bit values, a flat address as a value, the lens
 PLATFORM_FLAT           = 1     ; flat addresses H.AAAA: the REPL's two spaces (28 bits)
+PLATFORM_MAP_CMD        = 1     ; `M`: the program's map listed and set (repl.s cmd_map)
 PLATFORM_KCALL_THUNK    = 1     ; a KERNAL call through a kc_<entry> thunk
 PLATFORM_SYM_512        = 1     ; 512 symbol slots by pointer, the heap far
 PLATFORM_DIR_BUFFER     = 1     ; the directory loaded into a far buffer
@@ -73,7 +74,8 @@ PLATFORM_TAB_KEY        = 1     ; the keyboard has a TAB key
 PLATFORM_CELL_DRIVER    = 1     ; a screen cell through the display's routine
 PLATFORM_XCODE          = 1     ; the KERNAL-free hot code in a segment of its own
 PLATFORM_FAR            = 1     ; USER pointers carry a configuration (C3b)
-PLATFORM_FLAT           = 1     ; flat addresses B.AAAA: the REPL's two spaces (two banks, C3c)
+PLATFORM_FLAT           = 1     ; bank addresses H.AAAA: the REPL's two spaces (twenty banks, C8a)
+PLATFORM_MAP_CMD        = 1     ; `M`: the program's MMU state listed and set (repl.s cmd_map)
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by the CPU (C4)
 PLATFORM_ESC_MODES      = 1     ; ESC X / 4 / 8: the display switched at the prompt (C6)
 .endif
@@ -377,6 +379,7 @@ LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 column
 
 ; ── KERNAL jump-table entries only the c128 build calls ──────────────
 SETBNK          = $FF68             ; A: the data's bank, X: the filename's
+GETCFG          = $FF6B             ; X: a bank 0-15 → A: its $FF00 value
 SCRORG          = $FFED             ; X width - 1, Y rows - 1, A the last column
 SWAPPER         = $FF5F             ; the editor's 40 / 80 switch
 PFKEY           = $FF65             ; A: zp pointer, X: the key, Y: the length
@@ -406,6 +409,9 @@ KEYS_MAX        = 10                ; PFKEY's keys
 MMU_RCR         = $D506             ; the RAM configuration register
 MMU_P0L         = $D507             ; the page-0 pointer: page (commits),
 MMU_P0H         = $D508             ;   bank (latched until P0L: c128_mem.json)
+MMU_P1L         = $D509             ; the page-1 pointer, likewise: the raw
+MMU_P1H         = $D50A             ;   access's window (cse_io.s, repl.s raw_acc)
+CFG_RAW         = $3E               ; RAM 0 with I/O: the raw window's from common RAM
 CLK_D030        = $D030             ; bit 0: 2 MHz
 RCR_CSE         = $04               ; common RAM's bottom 1 K (READY.'s)
         .assert RCR_CSE & 3 = 0, error, "copy_1000's inc of $D506 widens common RAM's bottom from 1 K to 4 K"

@@ -1130,7 +1130,9 @@ common-RAM routines live there, installed by the loader:
 | `brk_stub` | 2 | debugger.s | `brk` + the signature: where a program's top-level `RTS` lands, in its configuration |
 | the exit | 11 | main.s | `$00` (from X), `$0A04` as the loader found it, then BASIC's warm start ([platform_layer.md § Cold start and exit](platform_layer.md#cold-start-and-exit)) |
 
-74 of the buffer's 158 bytes (`$0204–$024D`), one `COMMON` segment
+119 of the buffer's 158 bytes (`$0204–$027A`; C8a's `rawc` 45 of
+them: the raw window's body for RAM 1 and 3,
+[platform_layer.md § Far memory](platform_layer.md#far-memory)), one `COMMON` segment
 the link places there and the loader copies.  A program that writes BASIC's input
 buffer while CSE's routines live there breaks them: the userland
 contract names the range as one a program leaves alone
@@ -1146,7 +1148,7 @@ never refused and a write is refused only where it would stop CSE:
 
 | Refused for every write | Why |
 |---|---|
-| RAM 0's `$0204–$024D` — common RAM's routines: a raw `10.` address, and a CPU address or a KERNAL bank wherever common RAM's bottom shows them (in every bank while it is on) | every KERNAL call, cell, far access and break runs through them |
+| RAM 0's `$0204–$027A` — common RAM's routines: a raw `10.` address, and a CPU address or a KERNAL bank wherever common RAM's bottom shows them (in every bank while it is on) | every KERNAL call, cell, far access and break runs through them |
 | RAM 0's `$FF05–$FF44` and `$FFFA–$FFFF` — the KERNAL's interrupt page and the vectors in RAM 0 | an interrupt under `$3F` (every 40-column cell, every RAM-0 access) enters them |
 | `$D505–$D50A`, a CPU address or a KERNAL bank that shows the I/O (the configuration's bit 0 clear) — the MMU's mode, RAM configuration and page pointers | a write takes CSE's common RAM, zero page or stack away, or the CPU (`$D505`: the Z80, C64 mode); `$D500–$D504` and `$FF00–$FF04` are not refused — CSE writes `$FF00` back after every access and never uses the preconfiguration registers |
 | RAM 1 from the source's bottom (`clip_base`) to `$FFFF` | the source text, the clipboard, CSE's state and image, the mirrored top page |

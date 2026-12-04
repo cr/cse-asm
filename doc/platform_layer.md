@@ -135,6 +135,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_COLOUR_CELLS` | a colour per cell: `_io_col`, `io_colour`, the themes' cell colours | — | ✓ | — |
 | `PLATFORM_DMA` | fills and copies by the DMAgic | — | ✓ | — |
 | `PLATFORM_HELP`, `_HILITE`, `_THEMES`, `_80X50` | the features the m65 carries beyond the C64's set: the help popup, syntax highlighting, the 32-colour themes, 80 × 50 | — | ✓ | *(ruling 6)* |
+| `PLATFORM_MAP_CMD` | `M`: the program's map listed and set — the command table's entry, `hex_field`, `cmd_map` with a body per machine (the m65's `MAP` in 4 K pages, the c128's MMU state in kilobytes) | — | ✓ | ✓ (C8a) |
 | `PLATFORM_ESC_MODES` | the REPL's mode switch: ESC arms, the next key picks the display (`esc_armed`, `screen_mode_set`) — m65 ESC 4 / 5 / 8, c128 ESC X (the other display) / 4 / 8 | — | ✓ | ✓ (C6) |
 
 **The rules.**
@@ -681,9 +682,9 @@ value): a screen cell's entry writes `$3F` as its configuration.  The
 X-keeping entry is required — the breakpoint loops, `_emit_byte` and
 `_asm_emit` and the step engine hold X across their accesses.
 
-**The raw access (C8a).**  A raw bank's byte goes through
-`raw_lda` / `raw_sta`, which reach it through the MMU's page-1
-pointer: `php` · `sei` · `$D506`'s common RAM off · the page-1 pointer
+**The raw access (C8a).**  A raw bank's byte goes through repl.s's
+`raw_acc` into one of two bodies, `rawi` and `rawc`, which reach it
+through the MMU's page-1 pointer: `php` · `sei` · `$D506`'s common RAM off · the page-1 pointer
 to the raw bank and the pointer's page (high byte, then low) ·
 `lda $0100,y` or `sta` · the pointer and `$D506` back · `plp` — no
 stack and no zero-page access inside, A, X and Y as the far routines
@@ -696,21 +697,27 @@ pointer's high byte under x128's `-c128fullbanks`).
 The window runs in **a configuration of another bank than the
 target's**, because the page a pointer names is swapped away in its
 own bank — the routine's own page, or the interrupt page, would be
-gone: the body has two homes, CSE's image under `$7E` for RAM 0 and 2,
-and RAM 0's page 2 — common RAM's block, which is RAM 0's own with
+gone: the body has two homes, `rawi` in CSE's image under `$7E` for
+RAM 0 and 2 (no patched operand: the image's rule), and `rawc` in
+RAM 0's page 2 — common RAM's block, which is RAM 0's own with
 common RAM off — under `$3E` for RAM 1 and 3 (bit 0 of the bank picks
-the home, so a 128 K machine's RAM 2 and 3 fall right too).  With
+the home, so a 128 K machine's RAM 2 and 3 fall right too).  `rawc`
+puts the pointer back — `raw_acc` patches its value in — before `$7E`
+comes back: under `$7E` a pointer at RAM 1's page 2 swaps that very
+block away, common RAM or not (C128Emu's ConfigTear caught it).  With
 common RAM on the pointer could not leave RAM 0 at all
 (`c128_mem.json`, *P1 -> 1.14, common 1K bottom*).  An NMI inside the
 window enters the KERNAL's interrupt page of the window's bank, pushes
 its frame onto the page accessed — seven bytes of it are the frame
 from then on — and a handler that leaves both registers alone returns
 into the window (`c128_irq.json`, *nmi … in the raw window*).  CSE's
-does not: `c_nmi_stub` puts common RAM back before `c_entry`, which
-moves page 1 off the frame, so the kernel-mode handler, finding the
-window open (`raw_open`), puts the pointer back and takes the warm
-start — **a RESTORE inside a raw access ends the command**, as
-RUN/STOP+RESTORE does.
+does for a RESTORE alone: `c_nmi_stub` puts common RAM back, which
+moves page 1 off the frame, but the kernel-mode path reads the STOP
+key and writes `$D506` back from `irq_rcr` without a push, and leaves
+through `$FF33` onto the frame again.  RUN/STOP+RESTORE does not
+return: finding the window open (`raw_open`), `cse_nmi_handler` puts
+the pointer back from `raw_p1` before its first push and takes the
+warm start.
 
 Since C3b the sites that are the MEGA65's lens and flat breakpoints
 (`bp_to_flat`, `LDP`'s `@ld`, `peek_user`'s lens) test
@@ -878,8 +885,8 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
 `$0A04` (BASIC's interrupt part) stays off for the program too
 (ruling 3).  Its **load state** — `c128_premise`: `$FF00` `$0E`, the
 page-0 pointer at physical page 0, `$D506` `$04`, `$D030` `$FC` — is
-seeded at CSE's cold start and at `R` (`seed_c128`), and by nothing
-else: a fresh start runs in the bank state as it stands, a break's
+seeded at CSE's cold start, at `R` and by `cse_recover` (`seed_c128`,
+`dbg_init`'s tail), and by nothing else: a fresh start runs in the bank state as it stands, a break's
 capture or `M`'s edit ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)).
 
 - **User → CSE.**  A BRK or an NMI enters the KERNAL's interrupt

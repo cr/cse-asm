@@ -63,6 +63,7 @@ kc_pre: pha
         KC_THUNK CHRIN
         KC_THUNK CLOSE
         KC_THUNK CLRCHN
+        KC_THUNK GETCFG
         KC_THUNK GETIN
         KC_THUNK LISTEN
         KC_THUNK LOAD

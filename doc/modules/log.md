@@ -146,8 +146,8 @@ dot through `bank_dot` (below).
 **State:** m65 and c128: `info_bank` (BSS, 1 byte, exported).
 
 ### bank_dot (c128)
-**In:** A = a bank (0–9).  **Out:** its digit and `.` through
-`io_putc`: a bank address's prefix `B.`, `info_line_head`'s and
+**In:** A = a bank (`$00`–`$13`).  **Out:** it in hex, one or two
+digits, and `.` through `io_putc`: a bank address's prefix `H.`, `info_line_head`'s and
 repl.s's `io_addr`'s (exported; `PLATFORM_FLAT` without
 `PLATFORM_WIDE`: the m65's wider prefix is repl.s's `put_bank`).
 **Clobbers:** A, X, Y.

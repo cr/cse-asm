@@ -34,6 +34,58 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C8a — banks and the MMU (2026-12-04)
+
+*The m65's address model on the c128: the KERNAL's sixteen banks and
+four raw ones as bank addresses, `M`, the per-byte space, the raw
+access.  Record:
+[TODO § C128 — the port › C8a — the record](TODO.md#c8a--the-record-2026-12-04).*
+
+### What worked
+
+- **The concept ruled before a line was written.**  Six rounds with
+  the operator fixed the notation, the guard, the load state and the
+  raw banks; the delta that followed needed no ruling reopened.
+- **Facts before code.**  The delta named three facts to record; the
+  recordings overturned the model (the page-1 pointer does not leave
+  RAM 0 under common RAM) and the design (the window must run in
+  another bank than the target's) before either cost a byte.
+- **The emulator's guard.**  ConfigTear stopped the first raw read of
+  common RAM's own page at the instruction that would have crashed a
+  real machine.
+- **One choke point.**  The survey found every REPL access behind
+  `zp_peek` / `zp_poke`; the per-pointer raw mark the first pass
+  planned was never built.
+
+### What didn't
+
+- **A verification that hid its build.**  The first byte-identity
+  check passed because the m65 build had failed quietly and the old
+  PRG was compared with itself.  The suite caught it.
+- **A ruling asked for on a wrong reading.**  "A RESTORE inside a raw
+  access ends the command" was put to the operator before the NMI
+  path was read to its exit; the path returns without a push.
+- **The cost line.**  +1 098 B against 650–850: every item estimated
+  from its core, none with its strings, tables and error paths.
+- **Test time.**  +11 s on the c128 path against +7 stated; the path
+  stands at ~58 s of 60.
+
+### Suggested amendments
+
+- *(Tier B)* A byte-identity check names its base — a clean build of
+  the base commit — and fails when either build does.
+- *(Tier B)* A cost line counts a command's strings and tables beside
+  its code.
+
+### Closing summary
+
+Two commits for the change, three for its delta, facts and analyses;
+c64 and m65 byte-identical; c128 +1 098 B (81 → 85 blocks, the floor
+`1.8300`, common RAM 119 B); 14 tests, 22 recorded MMU states and one
+interrupt case; the model's page-pointer rules fixed on the way.
+
+---
+
 ## C128 Code review 4 — the whole port (2026-12-03)
 
 *The `cdd-code-review` skill over every module the port touched, after

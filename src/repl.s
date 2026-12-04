@@ -204,7 +204,11 @@ ERR_RANGE = 7                   ; expr.s's rc 7
 .ifdef PLATFORM_C128
         .import str_tag_ext, str_code, info_bank        ; strings.s, log.s
         .import __KBSS_RUN__, __COMMON_RUN__, __COMMON_SIZE__   ; i, the guard
-        .import reg_cfg                                 ; debugger.s: the program's $FF00
+        .import reg_cfg, um_rcr                         ; debugger.s: the program's $FF00, $D506
+        .import seed_c128, c128_premise                 ; debugger.s: `R`, ;!mmu
+        .import str_mmu_warn                            ; strings.s
+        .import rawc, rawc_v, rawc_op, rawc_ph, rawc_pl ; cse_io.s: the raw window's body in common RAM
+        .export cfg_init, raw_open, raw_p1              ; main.s: the cold start, the NMI's repair
 .endif
         .import cpu_names, cpu_lookup   ; asm_src.s: the build's CPU set
         .import asm_set_cpu
@@ -280,6 +284,20 @@ HEX_ACC_W = 3                   ; c128: the bank (bit 16) above the offset
 .endif
 hex_acc:        .res HEX_ACC_W  ; hex_run's accumulator (parse_flat_ptr1,
                                 ;   m65 hex_field; m65 put_flat_axy's scratch)
+.endif
+.ifdef PLATFORM_C128
+cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (cfg_init: GETCFG)
+raw_page:       .res 1          ; the byte an access reaches: its page,
+raw_idx:        .res 1          ;   its offset in it (acc_space),
+raw_bank:       .res 1          ;   a raw access's RAM bank,
+raw_st:         .res 1          ;   bit 7: a store,
+raw_v:          .res 1          ;   its byte,
+raw_y:          .res 1          ;   the caller's Y;
+raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high)
+raw_open:       .res 1          ;   and non-zero while it is open (main.s: the NMI)
+g_m:            .res 1          ; span_ok: the rows that apply, bit 7 first
+map_from:       .res 1          ; `M`: the run's first page
+map_run:        .res 1          ;   and its key: the kind, the RAM bank << 4
 .endif
 .ifdef PLATFORM_WIDE
 fl_acc = hex_acc                ; put_flat_axy, list_slot_flat: an offset
@@ -500,32 +518,147 @@ io_addr_cmd:
 .ifdef PLATFORM_C128
 .segment "KCODE"                        ; KERNAL-free, in the open on c128
 ; ── the c128's spaces (repl.md § Banks (c128)) ────────────────────────
-; far_cur / far_cur_w: FAR_CUR's bodies — the pointer at X gets the
-; command's space as its configuration: a bank address its bank's RAM
-; ($3F / $7F), a CPU address the program's view (reg_cfg).  Clobbers
-; A, P; keeps X, Y.
-; bank_bit: A bit 6 set when the command's space is bank 1 — a bank
-; address's bank (bank_flat), a CPU address's configuration; Z from A.
-; Clobbers A.
-far_cur_w:
-far_cur:
-        lda reg_cfg
-        bit rp_flat
-        bpl :+
-        jsr bank_flat           ; the bank's bit 6 over bank 0's RAM
-        ora #CFG_RAM0
-:       sta 2,x
+; cfg_init — the cold start: cfg_tbl := the KERNAL's bank table, read
+; through its own entry.  Clobbers A, X.
+.segment "CODE"                         ; (a KERNAL call: not cold code's)
+cfg_init:
+        ldx #15
+:       KCALL GETCFG
+        sta cfg_tbl,x
+        dex
+        bpl :-
         rts
-bank_bit:
-        lda reg_cfg             ; a CPU address: the program's bank
-        bit rp_flat
+.segment "KCODE"
+
+; acc_space — the space of one byte, for zp_peek / zp_poke: A = the
+; effective address's page, X = its low byte, rp_flat the command's
+; space.  C=0: rp_ptr2's configuration set — a KERNAL bank's (cfg_tbl),
+; or the program's (reg_cfg), over RAM 0 where the program's common RAM
+; lies (the lens).  C=1: a raw byte — a raw bank's, or a CPU address in
+; pages 2-3 while the program has common RAM's bottom off and another
+; bank than RAM 0 —, raw_bank its RAM.  raw_page, raw_idx set either
+; way.  Clobbers A, X; keeps Y.
+acc_space:
+        sta raw_page
+        stx raw_idx
+        lda rp_flat
+        bpl @cpu
+        and #$1F
+        cmp #$10
+        bcs @raw                ; 10.-13. (C set)
+        tax
+        lda cfg_tbl,x           ; 0.-f.
+        bcc @set                ; always
+@cpu:   jsr in_common
+        lda reg_cfg
+        bcs @ram0
+        tax                     ; outside the program's common RAM:
+        lda um_rcr              ;   is CSE's own bottom 1 K in the way?
+        and #$04
+        bne @keep               ; the program has it too
+        lda raw_page
+        lsr
+        cmp #1                  ; pages 2-3 (0-1: the image, the stack)
+        bne @keep
+        txa
+        and #$C0
+        beq @keep               ; RAM 0: the same bytes
+        asl                     ; bits 7-6 down to 1-0
+        rol
+        rol
+        sec
+@raw:   and #3
+        sta raw_bank
+        rts                     ; C=1
+@keep:  txa
+        .byte $2C               ; bit abs: skips the and
+@ram0:  and #$3F
+@set:   sta rp_ptr2 + 2
+        clc
+        rts
+
+; in_common — C=1 when the page raw_page lies in the program's common
+; RAM (um_rcr: bit 2 the bottom, bit 3 the top, bits 0-1 its size).
+; Clobbers A, X; keeps Y.
+in_common:
+        lda um_rcr
+        and #3
+        tax
+        lda um_rcr
+        and #$04
+        beq @top
+        lda raw_page
+        cmp common_pg,x
+        bcc @in                 ; below the bottom's end
+@top:   lda um_rcr
+        and #$08
+        beq @out
+        lda raw_page
+        clc
+        adc common_pg,x         ; C: at or above the top's start
+        rts
+@in:    sec
+        rts
+@out:   clc
+        rts
+common_pg:
+        .byte $04, $10, $20, $40        ; 1, 4, 8, 16 K in pages
+
+; raw_acc — one raw byte (platform_layer.md § Far memory): X bit 7 a
+; store (its byte in raw_v and patched into rawc), A = the opcode
+; rawc runs (lda / sta $0100,y); raw_page, raw_idx, raw_bank as
+; acc_space left them.  The window runs in a configuration of another
+; bank than the target's: RAM 0 and 2 from the image (rawi, under $7E),
+; RAM 1 and 3 from common RAM (rawc, under $3E).  Out: A = the byte,
+; N/Z from it; Y kept; X clobbered.
+raw_acc:
+        sta rawc_op
+        stx raw_st
+        sty raw_y
+        lda MMU_P1L             ; the pointer as it stands: the program's
+        sta raw_p1
+        sta rawc_pl + 1
+        lda MMU_P1H
+        sta raw_p1 + 1
+        sta rawc_ph + 1
+        ldx raw_page
+        ldy raw_idx
+        inc raw_open
+        lda raw_bank
+        lsr                     ; C: the bank's bit 0 picks the home
+        bcs @odd
+        asl
+        jsr rawi
+        bcc @done               ; always (rawi's plp: the asl's C)
+@odd:   rol
+        jsr rawc
+@done:  ldy raw_y
+        dec raw_open
+        tax                     ; N/Z from the byte
+        rts
+
+; rawi — the raw window from the image: A = the page-1 pointer's bank
+; (RAM 0 or 2: never $7E's own), X = the page, Y = the offset.  Common
+; RAM off, the pointer at the page, the byte, both back; no stack and
+; no zero page inside.  The image's rule holds: no patched operand.
+rawi:   php
+        sei
+        sta MMU_P1H             ; latched until the low byte
+        lda #0
+        sta MMU_RCR             ; common RAM off
+        lda raw_v
+        stx MMU_P1L             ; the window open: page 1 is the page
+        bit raw_st
         bpl :+
-bank_flat:
-        lda rp_flat             ; a bank address: its bank, bit 0, to
-        lsr                     ;   bit 6 (C, then bit 7, then bit 6)
-        ror
-        ror
-:       and #$40
+        sta $0100,y             ; a store, and its byte read back (RAM)
+:       lda $0100,y
+        ldx #RCR_CSE
+        stx MMU_RCR
+        ldx raw_p1 + 1
+        stx MMU_P1H
+        ldx raw_p1
+        stx MMU_P1L
+        plp
         rts
 
 ; ── the c128 write guard (memory_design.md § The write guard (c128)) ──
@@ -533,11 +666,12 @@ bank_flat:
 ; from rp_addr, in its space?  run_n_ok: the same for A + 1 bytes (`.`'s
 ; instruction).  span_ok: the bytes from rp_addr to rp_tmp / rp_tmp2
 ; (the last, rp_addr's space)?
-; C=0 yes; C=1 refused — bank 1 from the source (clip_base) up, and any
-; overlap with a row of the g_ tables: common RAM's routines in either
-; bank, bank 0's interrupt page and vectors (bank 1's lie above
-; clip_base), and — a CPU address while the program's configuration
-; shows the I/O — the MMU's $D505-$D50A.  A run carrying past $FFFF is
+; C=0 yes; C=1 refused, by the RAM the run reaches — a raw bank its own,
+; a KERNAL bank and a CPU address their configuration's (bits 6-7) —:
+; RAM 1 from the source (clip_base) up; RAM 0's interrupt page and
+; vectors; common RAM's routines (raw 10., and through a configuration
+; in every bank); the MMU's $D505-$D50A where a configuration shows the
+; I/O.  RAM 2 and 3 are never refused (C8, ruling 3).  A run carrying past $FFFF is
 ; checked to $FFFF: what wraps lands below every row.  Clobbers A, X,
 ; Y, rp_tmp, rp_tmp2.
 run_write_ok:
@@ -555,20 +689,44 @@ run_n_ok:
         sta rp_tmp
 :       sta rp_tmp2
 span_ok:
-        jsr bank_bit
-        beq @rows               ; bank 0
-        lda rp_tmp              ; bank 1: the last byte below clip_base
+        lda reg_cfg             ; a CPU address: the program's configuration
+        bit rp_flat
+        bpl @cfg
+        lda rp_flat
+        and #$1F
+        cmp #$10
+        bcs @raw
+        tax
+        lda cfg_tbl,x           ; a KERNAL bank: its own
+@cfg:   tax                     ; a configuration: by the RAM it selects —
+        ldy #$10                ;   common RAM's routines in every bank,
+        and #$C0
+        beq @r0                 ;   RAM 0: the interrupt page, the vectors,
+        cmp #$40
+        bne @io                 ;   RAM 2, 3: nothing of theirs,
+        jsr @clip               ;   RAM 1: the last byte below clip_base
+        bcs @no
+@r0:    ldy #$70
+@io:    txa
+        lsr                     ; C: the I/O hidden
+        tya
+        bcs @go
+        ora #$80                ; the MMU's row
+        bne @go                 ; always
+@raw:   and #3                  ; a raw bank: its own RAM
+        beq @raw0
+        lsr
+        bne @ok                 ; RAM 2, 3: never refused
+@clip:  lda rp_tmp              ; RAM 1: the last byte below clip_base
         cmp clip_base
         lda rp_tmp2
         sbc clip_base+1
-        bcs @no
-@rows:  ldx #G_ROWS - 2         ; every row but the MMU's (the last)
-        bit rp_flat
-        bmi @row                ; a bank address: RAM, no I/O
-        lda reg_cfg
-        lsr                     ; C: bit 0, the I/O hidden
-        bcs @row
-        inx                     ; the MMU's row too
+        rts                     ; C=1: refused (span_ok's answer, or @cfg's)
+@raw0:  lda #$70
+@go:    sta g_m                 ; the rows that apply: bit 7 the MMU's, then
+        ldx #G_ROWS - 1         ;   the vectors, the interrupt page, common RAM
+@nrow:  asl g_m
+        bcc @next
 @row:   lda g_hi_lo,x           ; the start at or below the row's end
         cmp rp_addr
         lda g_hi_hi,x
@@ -580,8 +738,8 @@ span_ok:
         sbc g_lo_hi,x
         bcs @no                 ; an overlap
 @next:  dex
-        bpl @row
-        clc
+        bpl @nrow
+@ok:    clc
         rts
 @no:    sec
         rts
@@ -605,8 +763,8 @@ G_ROWS = 4                      ; the MMU's last
 ; clobbered; all keep C.  m65: the bank word carries and borrows as 16
 ; bits, with no wrap of CSE's own — the 45GS02 ignores a pointer's top
 ; four bits, so 0fff.ffff + 1, 1000.0000, is 0.0000 (and the prompt,
-; the bank's 12 bits, shows it so).  c128: the two banks, one flip —
-; 1.ffff + 1 is 0.0000, 0.0000 - 1 is 1.ffff.
+; the bank's 12 bits, shows it so).  c128: the bank numbers, $00-$13,
+; around — 13.ffff + 1 is 0.0000, 0.0000 - 1 is 13.ffff.
 space_cpu:
         lda #0
         sta cur_flat
@@ -630,13 +788,26 @@ rp_borrow:
 @r:     rts
 .endif
 .ifdef PLATFORM_C128
-rp_borrow:
 rp_carry:
+        php                     ; (C kept: the callers branch on it)
         lda rp_flat
-        bpl @r
-        eor #1
-        sta rp_flat
-@r:     rts
+        bpl rp_r
+        cmp #SPC_FLAT | $13     ; the last bank: on to the first
+        bcc :+
+        lda #SPC_FLAT - 2       ; (C set: + 2)
+:       adc #1
+        bne rp_w                ; always
+rp_borrow:
+        php
+        lda rp_flat
+        bpl rp_r
+        cmp #SPC_FLAT + 1       ; the first bank: back to the last
+        bcs :+
+        lda #SPC_FLAT | $15     ; (C clear: - 2)
+:       sbc #1
+rp_w:   sta rp_flat
+rp_r:   plp
+        rts
 .endif
 .endif
 
@@ -842,10 +1013,10 @@ parse_flat_ptr1:
         cmp #$10                ; (A = the high byte)
         bcs flat_no             ; above $FFF
 .else
-        lda hex_acc             ; c128: the bank, 0 or 1
-        lsr
-        ora hex_acc+1
-        bne flat_no
+        bne flat_no             ; c128: the bank, $00-$13 (A: the high byte)
+        lda hex_acc
+        cmp #$14
+        bcs flat_no
 .endif
         lda (rp_ptr),y
         cmp #'.'
@@ -1018,6 +1189,8 @@ list_slot_flat:
         clc
         rts
 
+.endif
+.ifdef PLATFORM_MAP_CMD
 ; ───────────────────────────────────────────────────────────
 ; hex_field — exactly X hex digits at rp_ptr + Y and an end of word
 ; (`r`'s and `M`'s fields): C=0, hex_acc their value, rp_ptr past
@@ -1285,6 +1458,318 @@ map_fields:
 @err:   sec
         rts
 
+.endif
+.ifdef PLATFORM_C128
+; ───────────────────────────────────────────────────────────
+; cmd_map — `M` (repl.md § The MMU in `M` (c128)): `M N`, N = $0-$13,
+; sets bank N's state — a KERNAL bank's $FF00 value over common RAM's
+; bottom 1 K, a raw bank's all-RAM value with common RAM off —; fields
+; `cr:XX` `rc:XX` `d030:XX` set $FF00, $D506, $D030 (checked, then
+; applied, as the m65's); then `; map  bank $N` when the state is a
+; bank's, one row per stretch of 1 K pages that maps alike, and the
+; editable row `M cr:XX rc:XX d030:XX`.
+; ───────────────────────────────────────────────────────────
+cmd_map:
+        jsr skip_peek_ptr1
+        beq @list
+        cmp #';'
+        beq @list
+        ldy #0                  ; a field has a colon; else one expression
+@sc:    lda (rp_ptr),y
+        beq @num
+        cmp #';'
+        beq @num
+        cmp #':'
+        beq @flds
+        iny
+        bne @sc
+@num:   jsr try_expr_or_err     ; (trailing text: `;?syntax`, the pop-trick)
+        bcc @list               ; an error, reported
+        lda expr_val+1
+        bne @rng
+        lda expr_val
+        cmp #$14
+        bcc :+
+@rng:   jmp _range_err
+:       cmp #$10
+        bcs @rawb
+        tax
+        lda cfg_tbl,x           ; a KERNAL bank: its $FF00 value,
+        ldx #RCR_CSE            ;   common RAM's bottom 1 K
+        bne @bank               ; always
+@rawb:  lsr                     ; a raw bank: bits 1-0 up to 7-6 over
+        ror                     ;   all RAM, common RAM off
+        ror
+        and #$C0
+        ora #CFG_RAM0
+        ldx #0
+@bank:  sta reg_cfg
+        stx rp_tmp
+        lda um_rcr              ; (the VIC's bank, bits 7-6, kept)
+        and #$F0
+        ora rp_tmp
+        sta um_rcr
+        jmp @list
+@flds:  lda rp_ptr
+        sta rp_addr
+        lda rp_ptr+1
+        sta rp_addr+1
+        lda #0
+        sta rp_save2            ; pass 1: check only
+        jsr map_fields
+        bcc :+
+        jmp _syntax_err
+:       lda rp_addr
+        sta rp_ptr
+        lda rp_addr+1
+        sta rp_ptr+1
+        inc rp_save2            ; pass 2: apply
+        jsr map_fields
+@list:  jsr map_bank            ; "; map  bank $N", when the state is one
+        lda #0
+        sta raw_page
+        sta map_from
+        jsr map_class
+        sta map_run
+@pg:    lda raw_page            ; 1 K a step
+        clc
+        adc #4
+        sta raw_page
+        beq @end
+        jsr map_class
+        cmp map_run
+        beq @pg
+        pha
+        jsr map_row
+        pla
+        sta map_run
+        lda raw_page
+        sta map_from
+        bne @pg                 ; always
+@end:   jsr map_row
+        lda #0                  ; the editable row: "M cr:XX rc:XX d030:XX"
+        sta IO_CX
+        lda #$CD                ; M
+        jsr io_putc
+        ldx #2
+@fld:   stx rp_save
+        lda #' '
+        jsr io_putc
+        ldx rp_save
+        lda map_fn_off,x
+        clc
+        adc #<map_fn
+        ldx #>map_fn
+        bcc :+
+        inx
+:       jsr io_puts
+        ldx rp_save
+        ldy map_f_cell,x
+        lda reg_cfg,y
+        jsr io_puthex2
+        ldx rp_save
+        dex
+        bpl @fld
+        jmp nl_clear
+
+; map_fields — one pass over `M`'s fields (rp_save2: 0 check, 1 apply).
+; C=1 a field is malformed.
+map_fields:
+@next:  jsr skip_peek_ptr1
+        beq @ok
+        cmp #';'
+        beq @ok
+        ldx #2                  ; which name begins here?
+@name:  stx rp_save
+        lda map_fn_off,x
+        tax
+        ldy #0
+@ch:    lda map_fn,x
+        beq @val                ; the name and its colon matched
+        cmp (rp_ptr),y
+        bne @other
+        inx
+        iny
+        bne @ch
+@other: ldx rp_save
+        dex
+        bpl @name
+@err:   sec
+        rts
+@val:   ldx #2
+        jsr hex_field
+        bcs @err
+        lda rp_save2
+        beq @next
+        ldx rp_save
+        ldy map_f_cell,x
+        lda hex_acc
+        sta reg_cfg,y
+        jmp @next
+@ok:    clc
+        rts
+
+; map_bank — "; map  bank $N" when $FF00 and common RAM's bits are
+; exactly bank N's: a KERNAL bank's value with the bottom 1 K, or all
+; RAM in a bank with common RAM off.  Clobbers A, X, Y.
+map_bank:
+        lda um_rcr
+        and #$0F
+        beq @raw
+        cmp #RCR_CSE
+        bne @r
+        ldx #15
+@k:     lda cfg_tbl,x
+        cmp reg_cfg
+        beq @put
+        dex
+        bpl @k
+@r:     rts
+@raw:   lda reg_cfg
+        and #$3F
+        cmp #CFG_RAM0
+        bne @r
+        lda reg_cfg
+        asl
+        rol
+        rol
+        and #3
+        ora #$10
+        tax
+@put:   stx rp_save
+        ldy #LOG_INFO
+        lda #<str_map
+        ldx #>str_map
+        jsr log_open_puts
+        lda #<str_bank
+        ldx #>str_bank
+        jsr io_puts
+        lda rp_save
+        jsr io_puthex2
+        jmp log_close
+
+; map_class — the 1 K at page raw_page under the program's $FF00 and
+; common RAM: A = its key, the kind (0 RAM, 1 common RAM, 2 basic, 3
+; kernal, 4 chars, 5 int, 6 ext, 7 io) and the RAM beneath << 4 (RAM 0
+; in common RAM).  A ROM's or the I/O's kind wins over common RAM's.
+; Clobbers X, Y.
+map_class:
+        jsr in_common
+        lda #1                  ; common RAM: RAM 0
+        bcs @ram
+        lda reg_cfg
+        and #$C0
+        lsr
+        lsr
+@ram:   sta rp_tmp
+        lda raw_page
+        cmp #$40
+        bcc @done               ; $0000-$3FFF: RAM
+        ldx reg_cfg
+        cmp #$80
+        bcs @mid
+        txa                     ; $4000-$7FFF: bit 1 set, RAM
+        and #$02
+        bne @done
+        lda #2                  ; BASIC low
+        bne @kind               ; always
+@mid:   ldy #2                  ; the system ROM there: BASIC high
+        cmp #$C0
+        bcs @high
+        txa                     ; $8000-$BFFF: bits 3-2
+        bcc @u2                 ; always
+@high:  iny                     ; the KERNAL
+        and #$F0
+        cmp #$D0
+        bne :+
+        iny                     ; $D000-$DFFF: the character ROM,
+        txa
+        lsr                     ;   or the I/O (bit 0 clear)
+        lda #7
+        bcc @kind
+:       txa                     ; $C000-$FFFF: bits 5-4
+        lsr
+        lsr
+@u2:    lsr
+        lsr
+        and #3                  ; 0 the system ROM, 1 / 2 a function ROM,
+        beq @sys                ;   3 RAM
+        cmp #3
+        beq @done
+        adc #4                  ; (C clear) 5 int, 6 ext
+        bne @kind               ; always
+@sys:   tya
+@kind:  tax                     ; the kind over common RAM's, the bank kept
+        lda rp_tmp
+        and #$F0
+        stx rp_tmp
+        ora rp_tmp
+        rts
+@done:  lda rp_tmp
+        rts
+
+; map_row — "; map  AAAA-BBBB H.AAAA kind" for the run map_from to
+; raw_page - 1, its key in map_run.
+map_row:
+        ldy #LOG_INFO
+        lda #<str_map
+        ldx #>str_map
+        jsr log_open_puts
+        jsr @from
+        lda #'-'
+        jsr io_putc
+        ldx raw_page
+        dex
+        lda #$FF
+        jsr io_puthex4
+        lda #' '
+        jsr io_putc
+        lda map_run             ; the RAM there, as a raw bank address
+        lsr
+        lsr
+        lsr
+        lsr
+        ora #$10
+        jsr bank_dot
+        jsr @from
+        lda map_run
+        and #$0F
+        beq @cl
+        tax
+        lda map_kn_off - 1,x
+        clc
+        adc #<map_kn
+        ldx #>map_kn
+        bcc :+
+        inx
+:       jsr io_puts
+@cl:    jmp log_close
+@from:  lda #0
+        ldx map_from
+        jmp io_puthex4
+
+.segment "KDATA"
+str_map:        .byte "map  ", 0
+str_bank:       .byte "bank $", 0
+map_fn:                                 ; the fields' names, `M`'s row order last first
+map_fn_d030:    .byte "d030:", 0
+map_fn_rc:      .byte "rc:", 0
+map_fn_cr:      .byte "cr:", 0
+map_fn_off:     .byte map_fn_d030 - map_fn, map_fn_rc - map_fn, map_fn_cr - map_fn
+map_f_cell:     .byte 4, 3, 0           ; um_d030, um_rcr, reg_cfg: the bank state's
+                                        ;   block (debugger.s asserts its layout)
+map_kn:                                 ; the kinds' names, 1-7
+map_kn_1:       .byte " common", 0
+map_kn_2:       .byte " basic", 0
+map_kn_3:       .byte " kernal", 0
+map_kn_4:       .byte " chars", 0
+map_kn_5:       .byte " int", 0
+map_kn_6:       .byte " ext", 0
+map_kn_7:       .byte " io", 0
+map_kn_off:     .byte map_kn_1 - map_kn, map_kn_2 - map_kn, map_kn_3 - map_kn
+                .byte map_kn_4 - map_kn, map_kn_5 - map_kn, map_kn_6 - map_kn
+                .byte map_kn_7 - map_kn
+.segment "CODE"
 .endif
 .ifdef PLATFORM_WIDE
 ; ───────────────────────────────────────────────────────────
@@ -1943,6 +2428,12 @@ addr_arg:
         ; c128: a bank address is a literal read by its shape, before
         ; the evaluator (repl.md § Banks (c128))
         jsr skip_sp_ptr1
+        ldy #0                  ; an argument's literal begins with a digit
+        lda (rp_ptr),y          ;   0-9, as the m65's: `a.beef` stays a label
+        sec
+        sbc #'0'
+        cmp #10
+        bcs :+
         jsr parse_flat_ptr1     ; rp_addr, rp_flat; Y = its length
         bcs :+
         tya
@@ -2430,9 +2921,9 @@ io_addr:
         ldx #SPC_RP
         jsr put_bank
 .elseif .defined(PLATFORM_FLAT)
-        lda rp_flat             ; c128: a bank address's `B.`
+        lda rp_flat             ; c128: a bank address's `H.`
         bpl :+
-        and #1
+        and #$1F
         jsr bank_dot            ; (log.s)
 :
 .endif
@@ -2450,7 +2941,9 @@ at_rp:
         sta rp_ptr2
         lda rp_addr+1
         sta rp_ptr2+1
-        FAR_CUR rp_ptr2
+.ifdef PLATFORM_WIDE
+        FAR_CUR rp_ptr2         ; (c128: zp_peek / zp_poke, per byte)
+.endif
         ldy #0
         rts
 
@@ -2544,6 +3037,12 @@ zp_stage_prep_addr:                     ; convenience entry: load
         bne @live                       ; a wrap past $FFFF)
         cpx #<(ZP_SAVE_LO + ZP_SAVE_LEN)
         bcs @live
+  .ifdef PLATFORM_C128
+        lda rp_flat                     ; raw 11.-13.: their own page 0
+        cmp #SPC_FLAT | $11
+        lda #0                          ; (the page again; C kept)
+        bcs @live
+  .endif
         lda userland_zp_buf - ZP_SAVE_LO,x
         rts
 @live:
@@ -2560,7 +3059,12 @@ zp_stage_prep_addr:                     ; convenience entry: load
         txa
         rts
   .else
-        FAR_LDA rp_ptr2, rts    ; c128: in the pointer's configuration
+        jsr acc_space           ; c128: the byte's space (A: its page,
+        bcs :+                  ;   X: its low byte)
+        FAR_LDA rp_ptr2, rts    ; in the configuration acc_space set
+:       lda #$B9                ; lda $0100,y
+        ldx #0
+        jmp raw_acc
   .endif
 .endif
 .endproc
@@ -2584,6 +3088,9 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ; Clobbers: X (A, Y, rp_ptr2 preserved).
 .proc zp_poke
 .ifdef INTROSPECT
+  .ifdef PLATFORM_C128
+        .error "INTROSPECT is not built for c128: zp_peek / zp_poke decide each byte's space"
+  .endif
         ; Introspection build: no redirect.  Direct live write.
         FAR_STA rp_ptr2, rts
 .else                                   ; m65: the save range is the port
@@ -2602,10 +3109,20 @@ zp_stage_prep_addr:                     ; convenience entry: load
         bne @pop                        ; a wrap past $FFFF)
         cpx #<(ZP_SAVE_LO + ZP_SAVE_LEN)
         bcs @pop                        ; addr ≥ save end → live
+  .ifdef PLATFORM_C128
+        lda rp_flat                     ; raw 11.-13.: their own page 0
+        cmp #SPC_FLAT | $11
+        lda #0                          ; (the page again; C kept)
+        bcs @pop
+  .endif
         pla
         sta userland_zp_buf - ZP_SAVE_LO,x
         rts
-@pop:   pla
+@pop:
+  .ifdef PLATFORM_C128
+        jsr acc_space                   ; the byte's space (A: its page,
+  .endif                                ;   X: its low byte; C kept by the pla)
+        pla
 @live:
 .ifdef PLATFORM_KERNAL_BANKED
         pha                             ; with $01 = PORT_SEED, as zp_peek
@@ -2618,7 +3135,17 @@ zp_stage_prep_addr:                     ; convenience entry: load
         stx CPU_PORT
         rts
 .else
+  .ifdef PLATFORM_C128
+        bcs @raw                        ; acc_space's answer
+  .endif
         FAR_STA rp_ptr2, rts
+  .ifdef PLATFORM_C128
+@raw:   sta raw_v                       ; a raw byte
+        sta rawc_v + 1
+        lda #$99                        ; sta $0100,y
+        ldx #$80
+        jmp raw_acc
+  .endif
 .endif
 .endif
 .endproc
@@ -5612,6 +6139,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr query_user
         bcc @nl
         jsr end_debug_body      ; idempotent — safe when no session
+.ifdef PLATFORM_C128
+        jsr seed_c128           ; the load state again (repl.md § The MMU in `M`)
+.endif
         jmp cse_refresh
 
 @clear_last:                    ; a `;` line, or nothing to repeat
@@ -6033,7 +6563,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte '@', '+', '-', 'j', 'g', 'k'
         .byte $C2, $C3, 'u', 'a', '?', $D1, '$', 'x'
         .byte 'c', $D2, 'h', 'f', $D4   ; h f T: cold_cmd
-.ifdef PLATFORM_BANK_STATE
+.ifdef PLATFORM_MAP_CMD
         .byte $CD               ; M: the program's map (repl.md § Banks)
 .endif
         .byte 0                 ; sentinel
@@ -6047,7 +6577,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte <(@h_blk-1), <(@h_col-1), <(@h_u-1), <(@h_a-1), <(@h_calc-1)
         .byte <(@h_quit-1), <(@h_dir-1), <(@h_x-1)
         .byte <(@h_c-1), <(@h_reset-1), <(@h_cold-1), <(@h_cold-1), <(@h_cold-1)
-.ifdef PLATFORM_BANK_STATE
+.ifdef PLATFORM_MAP_CMD
         .byte <(cmd_map-1)
 .endif
 @cmd_hi:
@@ -6060,7 +6590,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte >(@h_blk-1), >(@h_col-1), >(@h_u-1), >(@h_a-1), >(@h_calc-1)
         .byte >(@h_quit-1), >(@h_dir-1), >(@h_x-1)
         .byte >(@h_c-1), >(@h_reset-1), >(@h_cold-1), >(@h_cold-1), >(@h_cold-1)
-.ifdef PLATFORM_BANK_STATE
+.ifdef PLATFORM_MAP_CMD
         .byte >(cmd_map-1)
 .endif
         .assert @cmd_lo - @cmd_chars = @cmd_hi - @cmd_lo + 1, error, "the dispatch rows aligned"
@@ -6138,6 +6668,26 @@ kernel_stack_budget = 64
         jsr io_putdec
         jsr log_close
 @stk_ok:
+.ifdef PLATFORM_C128
+        lda step_state          ; a step stays quiet
+        bne @mmu_ok
+        ldx #3                  ; $FF00, the page-0 pointer, $D506 against
+@mmu:   lda reg_cfg,x           ;   the load state's (repl.md § The MMU in `M`)
+        eor c128_premise,x
+        cpx #2
+        bne :+
+        and #$0F                ; the pointer's bank: its register reads $F0 above it
+:       cmp #0
+        bne @mmu_w
+        dex
+        bpl @mmu
+        bmi @mmu_ok             ; always
+@mmu_w: ldy #LOG_WARN
+        lda #<str_mmu_warn
+        ldx #>str_mmu_warn
+        jsr log_line
+@mmu_ok:
+.endif
         lda step_state
         beq @not_step
 

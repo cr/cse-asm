@@ -150,6 +150,8 @@ STEP_STATE_SIZE = _step_state_end - brk_pc
 ; um_rcr its RAM configuration; um_d030 and um_fkeys swap with the live
 ; ones (c128_swap): the program's while CSE runs, CSE's while it runs
         .export reg_cfg, um_p0, um_rcr, c128_swap, fkey_swap
+        .export seed_c128, c128_premise                 ; repl.s: `R`, ;!mmu (`M` reaches
+                                                        ;   um_d030 as the block's fifth byte)
         .export irq_rcr, take_break
 reg_cfg:        .res 1
 um_p0:          .res 2
@@ -234,8 +236,9 @@ dbg_init:
   .ifdef PLATFORM_C128
 ; seed_c128 — the run premise's bank state (ruling 3; c128_premise.json):
 ; $FF00 $0E, the page-0 pointer physical page 0, common RAM's bottom
-; 1 K, 1 MHz.  The keys' lengths are not seeded: KERNAL state that
-; travels as it is.  Every fresh start (run_user) seeds it again.
+; 1 K, 1 MHz — the load state.  The keys' lengths are not seeded: KERNAL
+; state that travels as it is.  The cold start, cse_recover and `R`
+; seed it; no fresh start does (C8a: the state is the program's).
 seed_c128:
         ldx #C128_PREMISE_LEN - 1
 @s:     lda c128_premise,x
@@ -537,11 +540,6 @@ run_user:
         lsr a                   ; C: MODE_JUMP
         bcc _rtu_body
         jsr seed_bank_state     ; a fresh start begins as RUN does
-.endif
-.ifdef PLATFORM_C128
-        lsr a                   ; C: MODE_JUMP
-        bcc _rtu_body
-        jsr seed_c128           ; a fresh start begins at the premise
 .endif
 _rtu_body:
 .ifdef PLATFORM_IRQ_LIVE

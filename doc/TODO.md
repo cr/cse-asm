@@ -6537,6 +6537,10 @@ contract loosening, B7's report); C7c's room report.
 
 ### C8 — banks and the MMU: the delta (2026-12-03, awaiting the operator's Go)
 
+**Go for C8a: the operator, 2026-12-04 — as analysed**, with the two
+behaviours ruled as proposed: a RESTORE inside a raw access ends the
+command, and raw `11.`–`13.` show their own page 0.
+
 **The concept** (the operator, 2026-12-03, in six rounds).  The c128
 build takes the m65's model whole: a 16-bit address is the CPU's view
 through the program's MMU state, a bank address reaches memory around
@@ -6834,6 +6838,76 @@ each other).
 **For the operator's Go:** Step 2's items 1–9 and the audit's one
 change against today — a raw `11.`–`13.` address shows its own page
 0, not the zero-page image.
+
+### C8a — the record (2026-12-04)
+
+**Landed** (f3398816 the budget, then the change in one commit): the
+twenty banks in the parser, the printers and the carry; the monitor's
+accessors deciding each byte's space; the raw access with its two
+homes; the guard by the RAM reached; `M`; the load state at the cold
+start, `cse_recover` and `R` only; `;!mmu`.
+
+| | Before | After |
+|---|---|---|
+| c64 6510 / 6502, m65 | 19 617 / 19 350 / 28 834 B | **identical** (clean builds of 61dc1818 in a scratch worktree, byte for byte) |
+| c128 | 20 481 B, 81 blocks, floor `1.8600` | **21 579 B (+1 098)**, 85 blocks, floor `1.8300` |
+| common RAM | 74 B, `$0204–$024D` | 119 B, `$0204–$027A` (`rawc` 45) |
+| c128 BSS (repl) | — | +28 B |
+| `tests/c128` | 263 tests, 47 s | 277 tests, ~58 s of 60 |
+
+*The cost line against it.*  650–850 B stated, 1 098 measured: +29 %
+over the upper bound, inside the Scope Creep bound and above every
+item's estimate — `M` with its strings, `map_bank` and the edit row
+most of all; the per-byte space, the lens with its bottom-off case
+and the guard's mask each a little.  75 B would win the 85th block
+back: the next code review's first item.  Cycles and stack as stated
+(not measured: no hot-path gate covers the monitor's accessors).
+
+*What the implementation changed against the analysis:*
+
+1. **A RESTORE inside a raw access returns into it** — the ruling
+   ("ends the command") rested on a wrong reading: the kernel-mode NMI
+   path reads the STOP key and writes `$D506` back without a push, so
+   it leaves through `$FF33` onto the frame as the recording showed.
+   Only RUN/STOP+RESTORE needed the repair (`raw_open`, the pointer
+   back from `raw_p1`).  Both tested.
+2. **`rawc` restores the pointer before `$7E`**: under `$7E` a pointer
+   at RAM 1's page 2 swaps common RAM's own block away.  C128Emu's
+   ConfigTear caught it on the first raw read of `11.0200`; the saved
+   pointer is patched into `rawc`, the image's `rawi` reads it from
+   BSS.
+3. **`rawi` holds no patched operand** (the image's rule): a flag
+   picks load or store, and a store reads its byte back.
+4. **`; map  bank $0f`**, two digits — as an argument writes the bank.
+5. **`14.2000` is `;?syntax`**, not `;?expr`: the number 14 with text
+   after it (so it was before, for `2.2000`; the test said `;?`).
+6. **`INTROSPECT=1` is refused for c128**: the accessors it compiles
+   away now decide each byte's space.
+7. **`hex_field` alone moved under `PLATFORM_MAP_CMD`**; `cmd_map`'s
+   frame is a c128 body of its own — the m65's is woven into its lens
+   and `MAP` cells, and sharing it would have moved m65 bytes.
+8. **`um_d030` is reached as the bank state's fifth byte**: exporting
+   it from debugger.s crossed the m65's zero-page cell of the same
+   name in the Depends-on audit.
+
+*An escape, caught by the suite.*  The first byte-identity check
+compared the m65 PRG with itself: its build had failed (a c128 body
+in a branch the m65 shares, `zp_poke`'s) behind `>/dev/null`, and the
+old PRG stood.  The main suite's fixture reported it; the check was
+redone against a clean build of the base in a scratch worktree.
+Never hide a build's result in a verification.
+
+*Tests:* test_c128_monitor.py +5 (the KERNAL's banks, the raw banks,
+the page a raw access runs in, the literal's shapes, the guard by the
+RAM reached) and its carry test restated; test_c128_mmu.py, 9 (`M`'s
+rows, `M N`, the fields, the refusals, the view through the state and
+the program's common RAM, starts and `R`, `;!mmu`, RESTORE and
+RUN/STOP+RESTORE inside the raw window).  No test-only export.
+
+*Open:* the c128 path's time (~58 s of its 60); C8b and C8c
+*(planned)*; fact 6 (the KERNAL's `LOAD` into banks 4–7) for C8b; the
+hardware walk — the raw window on a real MMU, page `$FF`'s swap among
+it.
 
 ### Open rulings (the operator's)
 
