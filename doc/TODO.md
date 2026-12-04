@@ -2339,7 +2339,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M0** ✓ | Room and shape — **closed 2026-12-01** ([the record](#m0--the-record-closed-2026-12-01)) | the C64 size round; the queue v1.1 shipped over (§ Before the features) | the code the later milestones open is reviewed and reshaped first |
 | **M1** ✓ | Symbols — **closed 2026-12-01** ([the record](#m1--the-record-closed-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
-| **M2** | Files, core | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
+| **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
@@ -2445,7 +2445,7 @@ takes the planned mark off the passage it implements.
   far-state class.**  A8(a) is this move already; it is specified as
   `IOBSS` / `FDATA` at `3.0000`, not as a one-off.  **Done 2026-12-01**
   as `IOBSS` at `3.0100`, its tenant the name heap (M1's S4, 77cc68b).
-- [ ] **W6 (M2). One file-stream layer in disk.s.**  A1, A3 and A5
+- [x] **W6 (M2). One file-stream layer in disk.s.**  **Done 2026-12-04 with A1.**  A1, A3 and A5
   each open, read or write a file: they share one set of stream
   primitives, which alone hold the `KCALL` sites, set the disk bank
   at every open (`PLAT_SETBNK`) and take the name from RAM — the
@@ -3923,7 +3923,7 @@ it to the README and help cheat sheet."* — all four as recommended.
 summary's row, § `.brk`), asm_src.md (the directive names),
 debugger.md § User BRK workflow (`.brk` as the pair), the README (the
 directive list, its bullet, Debugging's `c` / `o` row); help.txt's
-line `.brk [n]          brk + signature byte` lands with the code (the
+line `.brk [n]          brk, signature byte` lands with the code (the
 m65's `FDATA`).
 
 **Step 2 — CDD analysis.**  `brk_skip_user` tests only the byte at
@@ -3949,7 +3949,35 @@ the directive's line (its directive check reads the summary table).
 Main suite ~+0.6 s; c128 and m65 0 (the handler is the shared source;
 their builds link it), Tier X 0.
 
-*Awaiting the operator's Go.*
+*The operator's Go: 2026-12-04.*
+
+### M2 — A7: the record (2026-12-04)
+
+**Landed** (no budget raise: every build within its blocks): asm_src's
+`d_brk` (`KCODE`) and `.db`'s value body split out as `_edb_one`;
+`_dir_names`' `brk` (index 11, the m65's `dd` 12); help.txt's
+`.brk [n]          brk, signature byte` (the popup's 37 columns: "brk +
+signature byte" did not fit).
+
+**Sizes** (release, against b9948855): 6510 20 308 → 20 336 (+28),
+6502 20 041 → 20 069 (+28), m65 29 732 → 29 804 (+72, the help line in
+it), c128 22 983 → 23 017 (+34; the packed area 23 B left, the floor
+`1.8000`).  Estimate ~22, stated ~35 (m65 ~65): inside.  The C64 floor
+stays `$8D00` — twice it went to `$8C00` on the way: the 6510 had 14 B
+free at the top after L1, the 6502 0; kept by `d_brk` cold, `.db`'s
+loop reordered (a `jmp` saved), `_log_msg`'s `CCALL _note_err` a plain
+`jsr` (a pass holds the KERNAL out: −6 B, L1's call) and `asm_errors` /
+`asm_err_line` cleared in one loop (−5 B).  Both C64 builds now sit at
+their floor page's edge: the next resident byte of M3 costs a page or a
+trim.
+
+**Tests:** test_asm_src.py (`.brk`, `.brk $42`, a forward value, a
+plain `brk` one byte, `.brk 300` `ovfl` with its layout kept, `.brk 1,
+2` an error), test_kernel_transition.py
+`test_c_skips_a_brk_directive_from_the_source`, test_help_text.py.
+Main suite 1 704 in ~64 s.
+
+**M2 is complete:** A1 (with W6 and D2), L1 and A7 landed.
 
 ### The assembler (the focus)
 
@@ -3957,7 +3985,7 @@ Where the operator's weight is (2026-11-29).  The goal is source and
 data larger than the gap buffer, split across files, and libraries
 without an object format.
 
-- [ ] **A1. `.inc "file"` — include a source file.**  *The operator's
+- [x] **A1. `.inc "file"` — include a source file.**  **Done 2026-12-04** ([§ M2 — A1: the record](#m2--a1-the-record-2026-12-04)).  *The operator's
   decisions, 2026-12-04 ([C7c's rulings](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)):
   line numbers are the included file's own, and the assembler logs a
   row at every switch of file focus (no file tag on each row); an
@@ -4043,7 +4071,7 @@ without an object format.
   mechanics: both passes evaluate the same way, so a condition on a
   forward reference is `;?N: undef` (the rule needs stating).
 
-- [ ] **A7. `.brk [n]`** (§ Ideas › Features): the 2-byte BRK the
+- [x] **A7. `.brk [n]`** — **done 2026-12-04** ([§ M2 — A7: the record](#m2--a7-the-record-2026-12-04)) (§ Ideas › Features): the 2-byte BRK the
   debugger's `+2` skip expects, in one directive.  Small; lands in
   whatever room A1–A6 leave.
 
@@ -4116,7 +4144,7 @@ without an object format.
   mount is an Idea (§ Ideas › Features) until the file family shows
   the need.
 
-- [ ] **D2. A unit prefix on file names.**  `9:lib` in `.inc`,
+- [x] **D2. A unit prefix on file names.**  **Done 2026-12-04 with A1** (`.inc`, `l`, `s`; `.incbin` and `.org "file"` take it when M3 lands them).  `9:lib` in `.inc`,
   `.incbin`, `.org "9:out,p"`, `l` and `s`: a leading `N:` (4–30)
   selects the unit for that one call, `cur_device` untouched (`$ 9`
   still switches for good).  On the m65 units 8 and 9 each hold a
@@ -4156,7 +4184,7 @@ without an object format.
 
 ### The loop around it
 
-- [ ] **L1. `e N` — open the editor at line N** (§ Planned › REPL):
+- [x] **L1. `e N` — open the editor at line N** — **done 2026-12-04** ([§ M2 — L1: the record](#m2--l1-the-record-2026-12-04)) (§ Planned › REPL):
   the assembler's `;?12: undef`, then `e 12`; C=+G's line walk serves
   it.  A step further: after a failed `a`, land on the first error's
   line.  With A1, the error's file matters (A1's open question).

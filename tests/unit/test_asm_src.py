@@ -111,6 +111,12 @@ def _ok(name, source, org, data):
 
 
 MANUAL_TESTS = [
+    # .brk (assembler_syntax.md § .brk): brk and its signature byte
+    _ok(".brk", ".org $c000\n.brk\n rts", 0xC000, [0x00, 0x00, 0x60]),
+    _ok(".brk n", ".org $c000\n.brk $42\n rts", 0xC000, [0x00, 0x42, 0x60]),
+    _ok(".brk forward", ".org $c000\n.brk sig\nend: rts\n.const sig $07",
+        0xC000, [0x00, 0x07, 0x60]),
+    _ok("brk alone is one byte", ".org $c000\n brk\n rts", 0xC000, [0x00, 0x60]),
     _ok("basic instructions", ".org $c000\n  lda #0\n  sta $d020\n  rts",
         0xC000, [0xA9, 0x00, 0x8D, 0x20, 0xD0, 0x60]),
     _ok("constants", ".const border $d020\n.org $c000\n  lda #0\n  sta border\n  rts",
@@ -212,12 +218,22 @@ ERROR_TESTS = [
     (".db value > 255", ".org $c000\n.db 256"),
     (".db value < -128", ".org $c000\n.db -129"),
     (".str tail value > 255", '.org $c000\n.str "a", $100'),
+    (".brk value > 255", ".org $c000\n.brk 300"),
+    (".brk with two values", ".org $c000\n.brk 1, 2"),
 ]
 
 
 @pytest.mark.parametrize("source", [pytest.param(s, id=n) for n, s in ERROR_TESTS])
 def test_errors(as_syms, source):
     assert _run(as_syms, source)[2] >= 1
+
+
+def test_brk_out_of_a_byte_keeps_the_layout(as_syms):
+    """assembler_syntax.md § .brk: `ovfl` as .db's, its low byte emitted
+    — the label after it where pass 0 put it."""
+    errors, mem = _run_mem(as_syms, ".org $c000\n.brk 300\nnext: rts")
+    assert errors == 1
+    assert list(mem[0xC000:0xC003]) == [0x00, 0x2C, 0x60]
 
 
 @pytest.mark.parametrize("line", [".res nosuch", ".res nosuch, 1", ".align nosuch"])

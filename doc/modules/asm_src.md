@@ -48,9 +48,10 @@ caller's again (`.cpu` never leaks).  The KERNAL is banked in
 - `asm_err_line` (2B) — the line of the first error printed, in the
   editor source's numbering: an error inside an included file counts
   as its `.inc` line (`_main_line`); 0 when none.  Written by
-  `_note_err` (cold, `KCODE`: `_log_msg`'s `CCALL` for a `LOG_ERR`
-  row, inside a pass — on the c64 the KERNAL is out there, and the
-  25 B keep the resident floor) for the first; cleared at the assembly's
+  `_note_err` (cold, `KCODE`: `_log_msg`'s plain `jsr` for a
+  `LOG_ERR` row — `_log_msg` runs only inside a pass, where the c64's
+  KERNAL is out, so no `CCALL` is needed; the 25 B keep the resident
+  floor) for the first; cleared at the assembly's
   start, and by the REPL's `edit_plain` at every entry into the
   editor; read by the REPL's bare `e` ([repl.md § `e`](repl.md#e--edit-at-line)).
 
@@ -436,7 +437,13 @@ end at `expr_ptr`: whitespace, then NUL, LF or `;` (addr_mode's
 `bad val` — so a handler leaves `expr_ptr` just past what it read
 (`set_cpu` past the name, `emit_bas` past the string and its quote).
 Adding a directive means adding its name to `_dir_names` and its handler
-to `_dir_lo` and `_dir_hi` at the same position.  Each directive's
+to `_dir_lo` and `_dir_hi` at the same position.  `.db`, `.dw` and `.dd`
+take each value through `_edb_one` (the evaluation, the range check, the
+bytes); `.brk`'s handler `d_brk` emits `$00` and takes its one value
+through it too, or emits a second `$00` at the line's end.  `d_brk` is
+cold code (`KCODE`): a directive runs inside a pass (the c64's KERNAL
+out) and `d_brk` leaves by `jmp`, so an error's print never returns
+into it.  Each directive's
 syntax and per-pass behaviour is
 [assembler_syntax.md § Directives](../assembler_syntax.md#directives).
 

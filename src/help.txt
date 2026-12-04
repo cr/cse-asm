@@ -62,6 +62,7 @@ directives:
 .align n          pad to a multiple
 .bas ["text"]     basic sys stub
 .inc "name"       a source file here
+.brk [n]          brk, signature byte
 
 expressions:
 $ff  42  %101     hex dec bin

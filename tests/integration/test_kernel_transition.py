@@ -888,6 +888,18 @@ class TestContinueCommand:
         s.type("c")
         assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
 
+    def test_c_skips_a_brk_directive_from_the_source(self, session):
+        """assembler_syntax.md § .brk, debugger.md § User BRK workflow:
+        `.brk $42` assembled with `a` is the pair `c` steps over."""
+        s, e = session, session.e
+        _insert_source(s, b"\xa0.ORG $3000\r\xa0NOP\r\xa0.BRK $42\r\xa0INX\r\xa0RTS\r")
+        s.type("a", max_steps=8_000_000)
+        assert list(e.memory[0x3000:0x3005]) == [0xEA, 0x00, 0x42, 0xE8, 0x60]
+        s.type("j $3000")
+        assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3001
+        s.type("c")
+        assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
+
     def test_c_after_nmi_resumes(self, session):
         s, e = session, session.e
         # $3000: INC $3100; LDA $3100; CMP #$F0; BNE $3000; RTS

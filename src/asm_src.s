@@ -51,7 +51,6 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
 .endif
 .ifdef PLATFORM_KERNAL_BANKED
         .import         kernal_bank_out, kernal_bank_in     ; mem.s (KERNAL_BANK)
-        .import         cold_enter, cold_leave              ; mem.s (CCALL: _note_err)
         .importzp       kernal_out                          ; zp.s
 .endif
         .import         io_puts, io_putc, io_putdec, io_puthex4, io_clear_eol, newline
@@ -279,7 +278,19 @@ _edb_loop:
         jsr _str_body           ; X = 0: raw
         bcc _edb_comma
         jmp _exp_quot_err       ; the line ends inside the string
-@expr:
+@expr:  jsr _edb_one
+_edb_comma:
+        jsr expr_skip_ws
+        cmp #','
+        bne _edb_rts
+        jsr expr_adv
+        jmp _edb_loop
+_edb_rts:
+        rts
+
+; _edb_one — one value at expr_ptr, _as_wsize bytes: .db / .dw / .dd's
+; (and .brk's) evaluation, range check and emission.
+_edb_one:
 .ifdef PLATFORM_WIDE
         lda _as_wsize
         cmp #4
@@ -320,14 +331,27 @@ _edb_loop:
         inx
         cpx _as_wsize
         bne :-
-_edb_comma:
-        jsr expr_skip_ws
-        cmp #','
-        bne _edb_rts
-        jsr expr_adv
-        jmp _edb_loop
-_edb_rts:
         rts
+
+; ── .brk [n] (assembler_syntax.md § .brk): $00, then the signature
+; byte — n through .db's one-value path, or $00 at the line's end.  One
+; value: a `, 2` after it is the line-end check's `bad val`.  Cold code
+; (KCODE): a directive runs inside a pass, the c64's KERNAL out, and
+; d_brk leaves by jmp — the error path's print never returns into it.
+        .segment "KCODE"
+d_brk:  lda #0
+        jsr _emit_byte          ; brk (A, X kept)
+        lda #1
+        sta _as_wsize           ; the signature: a byte, as .db's
+        jsr expr_skip_ws
+        tax
+        beq @zero               ; the line's end
+        cmp #';'
+        beq @zero
+        jmp _edb_one            ; one value
+@zero:  lda #0
+        jmp _emit_byte
+        SEG_XCODE
 
 ; ── .str / .scr ────────────────────────────────────────────────────────────
 ; A quoted string, raw (.str) or as screen codes (.scr), then .db's list.
@@ -486,20 +510,22 @@ cpu_names:
 _dir_names:
         .byte 0, "align", 0, 1, "bas", 0, 2, "cpu", 0, 3, "const", 0
         .byte 4, "db", 0, 5, "dw", 0, 6, "org", 0, 7, "res", 0
-        .byte 8, "str", 0, 9, "scr", 0, 10, "inc", 0
+        .byte 8, "str", 0, 9, "scr", 0, 10, "inc", 0, 11, "brk", 0
 .ifdef PLATFORM_WIDE
-        .byte 11, "dd", 0       ; 32-bit words (assembler_syntax.md)
+        .byte 12, "dd", 0       ; 32-bit words (assembler_syntax.md)
 .endif
         .byte $FF
 _dir_lo:
         .lobytes emit_align-1, d_bas-1, set_cpu-1, d_const-1, d_db-1
         .lobytes d_dw-1, d_org-1, emit_reserve-1, d_str-1, d_scr-1, d_inc-1
+        .lobytes d_brk-1
 .ifdef PLATFORM_WIDE
         .lobytes d_dd-1
 .endif
 _dir_hi:
         .hibytes emit_align-1, d_bas-1, set_cpu-1, d_const-1, d_db-1
         .hibytes d_dw-1, d_org-1, emit_reserve-1, d_str-1, d_scr-1, d_inc-1
+        .hibytes d_brk-1
 .ifdef PLATFORM_WIDE
         .hibytes d_dd-1
 .endif
@@ -635,8 +661,8 @@ _log_msg:
         txa
         pha                     ; msg hi
         cpy #LOG_ERR            ; an error: the first's line noted
-        bne :+                  ;   (_note_err, cold; the REPL's bare `e`)
-        CCALL _note_err
+        bne :+                  ;   (_note_err, cold: a pass holds the c64's
+        jsr _note_err           ;   KERNAL out, so a plain jsr reaches it)
 :
         KIN
         jsr log_open            ; ";?" / ";!"
@@ -1651,10 +1677,11 @@ asm_set_cpu:
         lda asm_cpu
         sta _cpu_save           ; .cpu scope: restored per pass and after
         lda #0
-        sta asm_errors
-        sta asm_errors+1
-        sta asm_err_line        ; no error yet
-        sta asm_err_line+1
+        ldx #3                  ; asm_errors, asm_err_line: no error yet
+:       sta asm_errors,x
+        dex
+        bpl :-
+        .assert asm_err_line = asm_errors + 2, error, "asm_errors, asm_err_line adjacent"
         sta _org_set            ; reset segment logging state
         sta _max_pc
         sta _max_pc+1
