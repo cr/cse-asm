@@ -952,7 +952,8 @@ C8a (2026-12-04: the twenty banks, `M`, the raw access) 85 blocks,
 the floor `1.8300`; since Code review 5 the same day 84 blocks,
 the floor `1.8400`; and for C8b (2026-12-04: `s`, `l` and the
 assembler through the MMU, the two states) 87 blocks, the floor
-`1.8100`.  The
+`1.8100`; and for C8c (breakpoints and steps outside RAM 0) 88 blocks,
+the floor `1.8000` — at the line, no lower.  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×

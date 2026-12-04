@@ -14,8 +14,8 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 87                     # blocks (C8b: s, l and the assembler through the MMU, the two states)
-FLOOR = 0x8100                  # the floor this budget leaves (C8b)
+BUDGET = 88                     # blocks (C8c: breakpoints and steps outside RAM 0)
+FLOOR = 0x8000                  # the floor this budget leaves (C8c): at the line
 LINE = 0x8000
 
 
