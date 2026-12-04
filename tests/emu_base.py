@@ -23,6 +23,7 @@ A subclass supplies `SENTINEL`, `screen_row()`, the attributes `_keys`
     _queue_key(petscii)           where one injected key goes
 """
 
+import contextlib
 import pathlib
 import re
 
@@ -517,17 +518,34 @@ class EmuBase:
         """Move the cursor through the KERNAL's PLOT (carry clear)."""
         self.jsr(self.PLOT, carry=False, x=row, y=col)
 
+    @contextlib.contextmanager
+    def _as_caller(self):
+        """Run product code through jsr() and put the machine back as a
+        real JSR returns to its caller: PC, SP and the live stack (SP + 1
+        to the page's end — C64Emu's jsr() starts a fresh stack over it).
+        testing.md § Interface, amendment C27."""
+        cpu, mem = self._cpu, self._mem
+        pc, sp = cpu.pc, cpu.sp
+        base = (sp & 0xFF00) or 0x0100
+        live = [mem[base + k] for k in range((sp & 0xFF) + 1, 0x100)]
+        yield
+        for k, v in zip(range((sp & 0xFF) + 1, 0x100), live):
+            mem[base + k] = v
+        cpu.pc, cpu.sp = pc, sp
+
     def insert_text(self, data):
         """Seed the editor's gap buffer at the cursor with `data` (bytes or
         a list of PETSCII codes) through the product's own insert path:
         `ed_ensure_init`, then `gb_insert` per byte, as typed keys and
         `load_insert` do.  Returns the number of bytes `gb_insert`
-        refused (C = 0: the buffer full)."""
-        self.jsr(self.sym("ed_ensure_init"))
-        gb_insert, refused = self.sym("gb_insert"), 0
-        for b in data:
-            self.jsr(gb_insert, a=b if isinstance(b, int) else ord(b))
-            refused += not self.carry
+        refused (C = 0: the buffer full).  The machine as it was found
+        (`_as_caller`)."""
+        with self._as_caller():
+            self.jsr(self.sym("ed_ensure_init"))
+            gb_insert, refused = self.sym("gb_insert"), 0
+            for b in data:
+                self.jsr(gb_insert, a=b if isinstance(b, int) else ord(b))
+                refused += not self.carry
         return refused
 
     def init_cse(self, *, editor=False):
@@ -536,5 +554,6 @@ class EmuBase:
         init, asm_assemble) writes the symbol heap through sym_define,
         whose pointer is $0000 (BSS) until sym_clear sets it.  With
         `editor`, ed_ensure_init too."""
-        for name in self.INIT_ROUTINES + (("ed_ensure_init",) if editor else ()):
-            self.jsr(self.sym(name))
+        with self._as_caller():
+            for name in self.INIT_ROUTINES + (("ed_ensure_init",) if editor else ()):
+                self.jsr(self.sym(name))

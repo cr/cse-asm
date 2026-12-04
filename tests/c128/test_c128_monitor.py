@@ -559,9 +559,7 @@ def test_no_image_writes(at_prompt, c128_debug_prg):
     type_line(emu, "? ($1234+5)*3")
     type_line(emu, "M $3000")
     type_line(emu, ". LDA #$01")
-    pc = emu.cpu.pc                                          # main_loop's key wait
     emu.insert_text(b" .ORG 0.4000\r LDA #$42\r .ORG $3010\r NOP\r")
-    emu.cpu.pc = pc                                          # not jsr()'s sentinel, $0002
     type_line(emu, "A")
     assert any(r.startswith("; ok") for r in screen(emu)), screen(emu)
     assert phys[0x4000:0x4002] == b"\xA9\x42" and phys[0x3010] == 0xEA

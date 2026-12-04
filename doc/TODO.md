@@ -9102,7 +9102,17 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
 ### Test gaps
 
-- [ ] **`insert_text` leaves PC at `jsr()`'s sentinel** (found by C7d's
+- [x] *(fixed 2026-12-04, the operator: "Fix it now" — `init_cse()` and
+  `insert_text()` put PC, SP and the live stack back through
+  `EmuBase._as_caller` (C64Emu's `jsr()` starts a fresh stack over
+  `$01FE–$01FF`, so PC alone was not enough there); testing.md
+  § Interface; `test_a_helper_leaves_the_machine_as_it_found_it` in
+  test_emu_parity.py on the three harnesses, red first (PC `$0002` on
+  M65Emu and C128Emu, `$DFF0` with SP `$FF` on C64Emu); `jsr()` itself
+  unchanged — its direct callers set PC as they need; C7d's guard test
+  lost its workaround.  Main suite 1 628 in 59.9 s, tests/c128 293 in
+  62.4 s; Tier X untouched (it imports only `decode_screen_codes`))*
+  **`insert_text` leaves PC at `jsr()`'s sentinel** (found by C7d's
   `test_no_image_writes`, 2026-12-04).  `emu_base.insert_text` calls
   `ed_ensure_init` and `gb_insert` through `jsr()`, whose run stops at
   the sentinel (`$0002` on C128Emu and M65Emu, `$DFF0` on C64Emu) and
@@ -10058,7 +10068,8 @@ shape; *project-specific* items belong to CSE alone.
   item dropped from M0 left −193 B (C64) and −314 B (c128, its twin
   holes) to Code review 4's Z1.
 
-- [ ] **C27 — a harness helper leaves the machine as it found it**
+- [x] *(landed 2026-12-04 with the fix: testing.md § Interface, the
+  parity test)* **C27 — a harness helper leaves the machine as it found it**
   (the C128 port's C7d, 2026-12-04; [CDD Log](cdd_log.md)):
   testing.md § Framework — a helper that runs product code
   (`insert_text`, `init_cse`, the editor drivers) restores PC, the

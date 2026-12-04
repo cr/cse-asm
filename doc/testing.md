@@ -554,7 +554,17 @@ holds:
 - `init_cse(editor=False)`: cse's cold-init routines by symbol
   (`theme_init`, `restore_colors`, `setup_interrupts`, `bp_init`,
   `dbg_init`, `sym_clear`; `ed_ensure_init` with `editor`) — the
-  order `_main` runs them in.
+  order `_main` runs them in;
+- `insert_text(data)`: the editor's gap buffer seeded at the cursor
+  through `ed_ensure_init` and `gb_insert` per byte, as typed keys do;
+  the count `gb_insert` refused.
+
+`init_cse()` and `insert_text()` call product code through `jsr()` and
+**leave the machine as they found it**: PC, SP and the live stack
+(SP + 1 to the page's end) are put back, as a real `JSR` returns to
+its caller — so a test that types after them goes on from where the
+CPU was (`main_loop`'s key wait), not from `jsr()`'s sentinel
+(amendment C27).
 
 Each harness supplies what differs:
 
@@ -582,7 +592,8 @@ the snapshot instead.
 
 The shared contracts — the scheduler, the jiffy tick, the matrix,
 RESTORE, key injection, `load_prg()` relocation, `set_cursor()`,
-`init_cse()` — are tested once, parametrised over the harnesses, in
+`init_cse()` and `insert_text()` leaving the machine as they found
+it — are tested once, parametrised over the harnesses, in
 `tests/integration/test_emu_parity.py`; a blank `C128Emu` (no ROM, no
 boot) is its third key where a contract holds on the C128 (the
 scheduler, the tick, the matrix, RESTORE: the interrupt guards), with

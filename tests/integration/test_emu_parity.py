@@ -126,3 +126,32 @@ def test_restore_raises_an_nmi_and_latches_cia2_icr(emu):
     irq_on(emu, False)
     emu.run_until(DONE, max_cycles=100)
     assert emu.memory[NMI_COUNT] == 1
+
+
+# ── The helpers that call product code leave the machine as they found it ──
+
+ROUTINE = 0x3400               # a stand-in for each routine: SEC; RTS
+
+
+@pytest.mark.parametrize("helper", ["init_cse", "insert_text"])
+def test_a_helper_leaves_the_machine_as_it_found_it(emu, helper):
+    """testing.md § Interface (amendment C27): `init_cse()` and
+    `insert_text()` run product code through `jsr()` and put PC, SP and
+    the live stack back — a test that types after them goes on from
+    where the CPU was, not from the sentinel."""
+    install(emu)                                     # RAM where the C128 needs it
+    poke(emu, ROUTINE, [0x38, 0x60])
+    for name in emu.INIT_ROUTINES + ("ed_ensure_init", "gb_insert"):
+        emu._syms[name] = ROUTINE
+    cpu = emu.cpu
+    cpu.sp = (cpu.sp & 0xFF00) | 0xF0
+    base = (cpu.sp & 0xFF00) or 0x0100
+    live = bytes(range(0xA1, 0xB0))                  # SP + 1 to the page's end
+    poke(emu, base + 0xF1, live)
+    emu.pc = USER_CODE
+    if helper == "init_cse":
+        emu.init_cse(editor=True)
+    else:
+        assert emu.insert_text(b"ab") == 0
+    assert (emu.pc, cpu.sp & 0xFF) == (USER_CODE, 0xF0)
+    assert bytes(emu.memory[base + 0xF1 + k] for k in range(15)) == live
