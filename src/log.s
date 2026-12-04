@@ -41,6 +41,7 @@
 .endif
 .if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
         .export bank_dot                ; repl.s's io_addr (c128)
+        .import io_puthex2              ; bank_dot's two digits
 .endif
 
         .import io_putc, io_puts, io_puts_tmp, io_puthex4, io_putdec_pd
@@ -256,16 +257,14 @@ info_line_head:
 bank_dot:
         cmp #$10
         bcc @d
-        pha
-        lda #$31                ; '1': a raw bank
-        jsr io_putc
-        pla
-        and #$0F
+        jsr io_puthex2          ; a raw bank: both digits
+        jmp @dot
 @d:     cmp #10
         bcc :+
         adc #6                  ; (C set: + 7) a-f: PETSCII $41-$46
 :       adc #$30
         jsr io_putc
+@dot:
         lda #$2E                ; '.'
         jmp io_putc
 .endif

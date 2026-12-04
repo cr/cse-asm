@@ -131,7 +131,7 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import exec_line, read_line, show_prompt, cmd_info
         .import post_run_cleanup, hygiene_after_userland
 .ifdef PLATFORM_C128
-        .import cfg_init, raw_p1                ; repl.s: the bank table, the raw window
+        .import cfg_tbl, raw_p1                 ; repl.s: the bank table, the raw window
 .endif
         .import step_targets_check
         .import log_info                      ; log.s
@@ -325,7 +325,11 @@ FK_F2 = * - fk_keys + 1
         jsr bp_init
         jsr dbg_init
 .ifdef PLATFORM_C128
-        jsr cfg_init            ; the KERNAL's bank table (repl.s)
+        ldx #15                 ; the KERNAL's bank table, read through its
+:       KCALL GETCFG            ;   own entry into repl.s's cfg_tbl (the
+        sta cfg_tbl,x           ;   twenty banks, repl.md § Banks (c128))
+        dex
+        bpl :-
 .endif
 
         ; ── 6. Symbol table ──

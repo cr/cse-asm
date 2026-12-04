@@ -244,7 +244,7 @@ them (24 bytes, C8a); on m65 the rows below marked m65
 | `tmp_flat`, `tmp_bank` | 1 + 2 | m65: `M`'s rows — a flat address to print |
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
-| `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, `cfg_init`'s read through `GETCFG` at the cold start (exported to main.s) |
+| `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, read through `GETCFG` by main.s's cold start (exported) |
 | `raw_page`, `raw_idx`, `raw_y` | 3 | c128: one byte's access — its page and offset (`acc_space`), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) |
 | `raw_p1` | 2 | c128: the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; cse_io.s's `rawc` takes the pointer patched in) |
 | `g_m` | 1 | c128: `span_ok`'s rows that apply, bit 7 first |

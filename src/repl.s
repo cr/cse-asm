@@ -208,7 +208,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import seed_c128, c128_premise                 ; debugger.s: `R`, ;!mmu
         .import str_mmu_warn                            ; strings.s
         .import rawc, rawc_v, rawc_ph, rawc_pl          ; cse_io.s: the raw window's body in common RAM
-        .export cfg_init, raw_p1                        ; main.s: the cold start, the NMI's repair
+        .export cfg_tbl, raw_p1                         ; main.s: the cold start's fill, the NMI's repair
 .endif
         .import cpu_names, cpu_lookup   ; asm_src.s: the build's CPU set
         .import asm_set_cpu
@@ -286,7 +286,7 @@ hex_acc:        .res HEX_ACC_W  ; hex_run's accumulator (parse_flat_ptr1,
                                 ;   m65 hex_field; m65 put_flat_axy's scratch)
 .endif
 .ifdef PLATFORM_C128
-cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (cfg_init: GETCFG)
+cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (main.s's cold start: GETCFG)
 raw_page:       .res 1          ; the byte an access reaches: its page,
 raw_idx:        .res 1          ;   its offset in it (acc_space),
 raw_y:          .res 1          ;   the caller's Y;
@@ -515,18 +515,6 @@ io_addr_cmd:
 .ifdef PLATFORM_C128
 .segment "KCODE"                        ; KERNAL-free, in the open on c128
 ; ── the c128's spaces (repl.md § Banks (c128)) ────────────────────────
-; cfg_init — the cold start: cfg_tbl := the KERNAL's bank table, read
-; through its own entry.  Clobbers A, X.
-.segment "CODE"                         ; (a KERNAL call: not cold code's)
-cfg_init:
-        ldx #15
-:       KCALL GETCFG
-        sta cfg_tbl,x
-        dex
-        bpl :-
-        rts
-.segment "KCODE"
-
 ; acc_space — the space of one byte, for zp_peek / zp_poke: A = the
 ; effective address's page, X = its low byte, rp_flat the command's
 ; space.  C=0: rp_ptr2's configuration set — a KERNAL bank's (cfg_tbl),
