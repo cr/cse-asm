@@ -108,6 +108,7 @@ too, on every entry).  `rp_addr` is not modified.
 | `seg_line` | inclusive end (asm_src passes `asm_pc - 1`) | `"b"` | asm_src.s `_seg_log_close` |
 | `prg_line` | exclusive end (decremented internally) | `"b"` | repl.s `prg_ok_done` (PRG load/save) |
 | `free_line` | inclusive end | `"b free"` | repl.s `cmd_info` |
+| `out_line` | inclusive end | `"b "` and the string at `rp_ptr` (a file's name: the variable part last) | asm_src.s `_out_close` (`.out`) |
 
 ### info_line / info_line_head / info_line_tail
 `info_line` and `free_line` are cold code (`KCODE`,

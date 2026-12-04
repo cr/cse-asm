@@ -63,6 +63,8 @@ directives:
 .bas ["text"]     basic sys stub
 .inc "name"       a source file here
 .brk [n]          brk, signature byte
+.out ["name"]     save what follows
+.bin "n" [,addr]  load a binary file
 
 expressions:
 $ff  42  %101     hex dec bin

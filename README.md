@@ -924,6 +924,8 @@ quad instructions `adcq` `andq` `aslq` `asrq` `bitq` `cmpq` `deq`
     .bas "title"            ; the same, with a REM
     .inc "lib"              ; assemble the source file lib here
     .brk $42                ; brk and its signature byte, a stop for the debugger
+    .out "level1"           ; the bytes from here on are saved as the file level1
+    .bin "tune,p"           ; load a binary file's bytes into the program
 
 A directive's arguments end its line; only a comment may follow.
 
@@ -945,6 +947,22 @@ A directive's arguments end its line; only a comment may follow.
   BASIC program, `0 SYS <address>`, that calls the code after it.
   The saved PRG then starts with `RUN`.  `.bas "text"` appends
   `:REM text`.
+- **`.out "name"`** starts a file: the code after it is assembled
+  into memory as always and saved from there as the PRG `name` when the
+  file ends — at the next `.out`, a bare `.out` or the end of the
+  source.  One `a` can so write a loader and its overlays, each to its
+  own file (`.out "9:name"` on another drive; `"name,s"` without a load
+  address).  A gap between a file's `.org` blocks is filled with
+  zeros; once the source has an error no further file is written; `a` shows
+  each file as `; out  4000-43ff  1024b level1`.  Afterwards memory
+  holds what was assembled last at each address — overlays that share
+  an address leave the last one there, and `g` runs what is in memory.
+- **`.bin "name"`** loads a binary file into the program.  A PRG
+  (`"name"`, `"name,p"`) goes to its own load address, a file without
+  one (`,s`, `,u`, `,r`) to where the line stands; a second argument
+  puts it elsewhere (`.bin "tune,p", $1000`), `*` at the program
+  counter.  Bytes at the program counter lie in line with your code;
+  bytes placed elsewhere leave the program counter where it was.
 - **`.brk`** writes `brk` and a signature byte — `$00` or the value
   given — the two bytes `c` and `o` step over after a break there
   ([Debugging](#debugging)).
@@ -1441,9 +1459,10 @@ correct the source and assemble again before you run it.
 | `too long` | Label longer than 23 characters, an instruction too long after local labels are expanded, or an `.inc` name over 16 characters |
 | `sym full` | Symbol table full |
 | `range` | The line would write outside your memory; nothing is written.  On the MEGA65 also an operand in another bank than its instruction |
-| `nest` | An `.inc` inside an included file (one level only) |
+| `nest` | An `.inc`, `.out` or `.bin` inside an included file (one level only) |
 | `dup inc` | A file included a second time, or the file you are editing |
-| `fail` | An `.inc` file could not be read; the drive's status follows (`; 62,file not found,00,00`) and the file is skipped |
+| `dup out` | `.out` names a file a second time, or a file the source included |
+| `fail` | An `.inc` or `.bin` file could not be read, or an `.out` file not written; the drive's status follows (`; 62,file not found,00,00`) and the file is skipped |
 
 `;!N: truncated` warns that line `N` is longer than the assembler
 reads: 39 characters on the C64, 79 on the C128 and the MEGA65.

@@ -266,6 +266,8 @@ closing quote is `;?N: exp "` (`.inc`'s name too).
 | `.bas` | ["text"] | Set the program counter to BASIC's program start (`$0801`; `$2001` on m65) and emit a BASIC SYS stub |
 | `.inc` | "name" | Assemble the lines of the SEQ file `name` here (`9:name`: on unit 9) |
 | `.brk` | [expr] | Emit `brk` (`$00`) and a signature byte (default `$00`) |
+| `.out` | ["name"] | The following bytes are the file `name`'s: saved from memory when the file closes; bare: no file |
+| `.bin` | "name" [, addr] | Load a binary file's bytes into the program |
 
 The assembler runs two passes over the source (sizing, then
 emission); the pass mechanics are [asm_src.md](modules/asm_src.md).
@@ -509,6 +511,94 @@ two bytes later, as the CPU's own return from a BRK would
 The `brk` instruction itself is unchanged — one byte, the CPU's — and
 `d` shows the pair as `brk` and the signature byte's own row.
 
+### `.out` — Write a File
+
+```
+        .out "loader"       ; the bytes from here on are the PRG loader
+        .bas
+start:  ...
+        .out "level1"       ; loader is saved; level1 begins
+        .org $4000
+        ...
+        .out                ; level1 is saved; memory only from here
+```
+
+`.out "name"` says where the following bytes are *kept*: they are
+assembled into memory as always — `.org` still says where the code
+runs, and the same rule holds that every byte must land in your memory
+— and when the file **closes**, at the next `.out`, a bare `.out` or
+the source's end, the assembler saves them from memory as the file
+`name`.  One assembly job can so write a loader, its overlays and its
+data, each to a file of its own; sources stream in through `.inc`,
+files go out through `.out`, and only the symbols stay for the whole
+job.
+
+- **The file** is the range from its lowest to its highest byte.  By
+  default a PRG, its load address the lowest; `"name,s"` or `"name,u"`
+  writes the bytes alone, no load address.  The name is as written
+  (no `.` is added: `.out "level1"` writes `level1`), at most 16
+  characters after a unit prefix (`.out "9:level1"`); an existing file
+  is replaced, as `s` replaces one.
+- **`.org` inside a file**: any order.  A gap between a file's
+  segments is zeros: when an `.org` leaves the file's bytes behind, the
+  assembler fills `$00` from the end of the file's bytes so far up to
+  the new origin (an `.org` below them: from the new segment's end up to
+  them, when it closes) — in memory, and so in the file.  All of a
+  file's `.org`s lie in one bank (m65, c128): another bank's is
+  `;?N: range`.
+- **Errors**: once the job has an error, no file is written — the
+  files closed before the first error are on the disk, the one with
+  the error and those after it are not (and none at all when the sizing
+  pass reported one, `fwd ref`).  A name used
+  twice in a job, or the name of a file the job included, is
+  `;?N: dup out`.  `.out` belongs to the project's own source: in an
+  included file it is `;?N: nest`.
+- **The row**: `; out  4000-43ff  1024b level1` when the file is
+  written — the range, the size, then the name (the m65 and the c128
+  write the bank as the `; org` rows do).  The save line (§ Assembly
+  Output) covers only what was assembled outside any file.
+
+After a job with several files, memory holds what was assembled
+*last* at each address: overlays that share an address leave the last
+one there, and the labels of the earlier ones point into its code —
+`g`, `j` and `b` act on what is in memory.  A file whose segments lie
+around another file's addresses carries the zeros of its gap over
+them.
+
+### `.bin` — Load a Binary File
+
+```
+        .bin "tune,p"           ; a PRG, at its own load address
+        .bin "tune,p", $1000    ; ... at $1000 instead
+sprites: .bin "spr1,s"          ; a file without a load address: here
+        .bin "tune,p", *        ; a PRG, here
+```
+
+The file's bytes become part of the program, read from disk while it
+assembles.  The name is as `.out` writes it and `l` reads it with a
+suffix: `"name"` or `"name,p"` a PRG, whose first two bytes are its
+load address and not data; `"name,s"`, `"name,u"` and `"name,r"` files
+without one (`,r` reads a file of any type whole, the drive's read
+mode); a unit prefix as everywhere.
+
+- **Where**: a PRG at its load address, a file without one at the
+  program counter — unless the second argument says otherwise: an
+  address as `.org` takes it, or `*`, the program counter.
+- **The program counter**: bytes placed *at* it (`*`, or a file
+  without a load address and no argument) lie in line with the code,
+  and the program counter moves past them — a label before the line
+  names them.  Bytes placed anywhere else are a segment of their own
+  (its `; org` row), and the program counter stays where it was.
+- **In a file** (`.out`): the bytes are the file's like any others,
+  the gap rule included.
+- **Errors**: the name's as `.inc`'s (`exp "`, `bad val`, `too long`);
+  a file that cannot be read `;?N: fail` and the drive's status row;
+  a byte outside your memory `;?N: range`; in an included file
+  `;?N: nest`.
+
+The sizing pass reads the file only when its bytes lie in line (it
+needs their count); a placed file is read once, by the emitting pass.
+
 ### `.bas` — Emit BASIC SYS Stub
 
 ```
@@ -630,6 +720,8 @@ name the bank, `0.2001-200d`, and $1000 is outside the workspace):
 - **File rows:** `; file NAME` where an included file's lines begin,
   `; file STEM` where the project's go on
   ([§ `.inc`](#inc--include-a-source-file)).
+- **Out rows:** `; out  AAAA-BBBB NNNNNb name` for each file `.out`
+  wrote, when it is written ([§ `.out`](#out--write-a-file)).
 - **OK row:** `; ok`.
 - **Save line:** an executable REPL line, so cursor-up + RETURN saves
   the assembled PRG: `AAAA:s "name" $EEEE`, where AAAA is the lowest
@@ -638,7 +730,8 @@ name the bank, `0.2001-200d`, and $1000 is outside the workspace):
   The address argument makes it a PRG save to `name.`
   ([repl.md § Project-name and filename semantics](modules/repl.md#project-name-and-filename-semantics-l-and-s)).
   It covers everything from the lowest to the highest address,
-  gaps included, bank 0's only (m65: § Banks).  Not shown when no
+  gaps included, bank 0's only (m65: § Banks), and only what was
+  assembled outside any `.out` file.  Not shown when no such
   bytes were emitted in bank 0.
 
 After `; ok` the REPL's current address moves to `main` if the source

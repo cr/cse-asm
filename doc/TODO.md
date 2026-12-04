@@ -4216,6 +4216,153 @@ What it costs, to settle at Step 1:
 - **The rows**: `; out  name c000-c3ff 1024b` printed when the file is
   written, after `; ok`; the save line for what stayed in memory.
 
+### M3 — `.out` and `.bin`: the delta (2026-12-04, awaiting the operator's Go)
+
+**The operator's rulings (2026-12-04)**, after the questions above
+(whether RAM staging can crash; what a multi-file job leaves in memory):
+*"Print file name last in the out lines, it's the variable length part.
+Let's go with your suggestions and then see how it feels in everyday
+use.  Additions: when writing to a file, on .org the assembler fills
+back zeros to the end of the previous .org segment in the file.  .orgs
+within one file must remain in the same bank, else range error."*
+1. `.out` through memory: a file's bytes are assembled into memory at
+   their own addresses (today's gate: outside your memory is `range`),
+   and the file is saved from there when it closes; no new refusals,
+   the rows and a README statement instead.
+2. The row: `; out  AAAA-BBBB NNNNNb name` — the name last.
+3. A gap between a file's `.org` segments is zeros, written by the
+   assembler; a file's `.org`s stay in one bank, else `;?N: range`.
+4. `.bin` as ruled above (a `,p` at its header's address unless the
+   second argument overrides it, `*` the program counter; `,s` / `,u`
+   / `,r` at the program counter or the argument).
+
+**Step 1 — the docs at the desired state:** assembler_syntax.md
+(§ `.out`, § `.bin`, the summary rows, Assembly Output's out rows and
+the save line's scope); asm_src.md (§ `.out` and `.bin`, the BSS rows,
+the row and message tables); disk.md (`disk_save_raw`, `,u` in
+`fs_open`'s suffix rule); log.md (`out_line`); repl.md (`a`'s rows, the
+save line's scope, the c128's `callback`); the README (the directive
+list, the two bullets, `dup out`, `nest` / `fail`); help.txt's two
+lines (the help-text test reads the directive table: m65 +73 B, within
+its 117 blocks).
+
+**What Step 1 settled beyond the rulings** *(mine, for the Go)*:
+- **`.out`'s name as written** (`.out "level1"` writes `level1`, the
+  `.out` design's two-names rule), a PRG unless `,s` / `,u`; `.bin`'s
+  bare name a PRG named as written too — it reads what `.out` writes.
+- **In line or placed** for `.bin`: bytes at the program counter by
+  spelling (`*`, or a file without a load address and no argument) move
+  it past them; anything else — a PRG at its header, an explicit
+  address, even one equal to the program counter — is a segment of its
+  own and leaves it.  So the sizing pass reads only in-line files.
+- **Once the job has an error, no file is written** (the files closed
+  before the first error stay): one test of `asm_errors` at a close,
+  no per-file bookkeeping — stricter than "a file with an error in its
+  own lines" by the error-free files *after* an error.
+- **The backward `.org`**: its gap up to the file's lowest byte is
+  filled when that segment closes (the forward gap at the `.org`, as
+  ruled).
+- **`nest`** for `.out` and `.bin` in an included file: one stream
+  (LFN 2), which `.inc` holds.  A library that carries its own `.bin`
+  needs the second stream — filed for after the everyday use the
+  operator asks for (~50–70 B: the stream as a parameter, its own end
+  state and unit).
+
+**Step 2 — CDD analysis** (the docs above against the code at
+044a749e).
+
+1. **The delta is the feature**: no `.out`, `.bin`, `disk_save_raw`,
+   `out_line`; `fs_open`'s suffix rule knows `,s` `,p` `,r` `,w`, not
+   `,u`.  What is there to build on: `_seg_log_close` knows each
+   segment's start and end and already keeps the save line's range
+   (`_min_pc` / `_max_pc`); `_set_org` is every origin change's one
+   path (`.org`, `.bas`); `disk_save_prg` is `s`'s save and takes `fs_key`
+   and `_io_tmp`; log.s's `free_line` is the shape of a range row with
+   text after it (`_range_core`, then a string); `.inc`'s operand front
+   (`_qscan`, the NUL, `fs_name`) and its failure tail (`_fail_err`, the
+   status row) serve `.bin` and `.out` unchanged; `*` is the
+   expression's program counter already.
+2. **The c128 does not have the room as it stands.**  The packed area
+   has 37 B; this cycle puts ~21 B of BSS there (`_out_key` 19, the
+   bank 1, flags), ~22 B of RODATA (two directive entries with their
+   dispatch bytes, `dup out`, the `out` tag) and ~30 B of `CODE` (disk.s's
+   raw entry and `,u`, log.s's `out_line`): ~75 B.  A1's planned
+   fallback is due: **asm_src's read-only tables into `XCODE` on the
+   c128** (`cpu_names`, `_dir_names`, `_dir_lo` / `_dir_hi`: 107 B with
+   the new entries; read only by `name_lookup` and the dispatch, never
+   across a KERNAL call) — first, in a commit of its own, measured.
+   And the c128's cold room (`KHIGH`) has 84 B: the cold halves of this
+   cycle go to `XCODE` there (`XHIGH` 687 B) — a segment macro for
+   "cold where the KERNAL is banked, `XCODE` elsewhere", the c64 alone
+   taking `KCODE`.
+3. **The C64's floor.**  Resident by nature (they call the KERNAL or
+   print): `_out_close`'s save and row, `.bin`'s open / loop / close,
+   `out_line`, disk.s's raw entry — ~150–190 B against 136 (6510) /
+   122 (6502) below `$D000`: **the floor is likely to move a page,
+   `$8D00` → `$8C00`** (12 pages of reserve left), unless the measured
+   code fits; the range tracking, the gap fill and both parses run
+   inside a pass and go cold.
+4. **Handoffs**: `fs_key` is overwritten by every `.inc` and `.bin`
+   while a file is open — hence `_out_key`; `floppy_read_status` reads
+   `fs_key`'s unit, set again by `_out_close` before the save; the
+   c128's `disk_save_prg` reads memory through `callback` (repl.s's
+   `sv_byte`, `rp_ptr2`, `rp_flat`) — `a` sets it, `_out_close` sets the
+   pointer and the space from the file's bank; `_min_pc` / `_max_pc`
+   exclude a file's segments, so `seg_print_save` needs no change; the
+   Tier U asm_src stub gains `disk_save_prg`, `disk_save_raw`,
+   `out_line` (no-ops).
+5. **Memory after a job** (the operator's question): nothing here can
+   write outside the gate, so CSE is as safe as under any `a`; what a
+   multi-file job leaves is the user's to know — the rows and the
+   README's statement (ruling 1).
+
+*Cost line* *(C28's ratio ~1.6; C29: the glue as items)*:
+
+| Piece | Code | RODATA | BSS |
+|---|---|---|---|
+| `.out`: `d_out` (the shared name front, the key, the state) | 40–50 | | 23 (c128 24, m65 25) |
+| `_out_close` (the test, `fs_key`, the size, the save, `fail`, the row's call) | 60–75 | | |
+| the range in `_seg_log_close`, its segments out of the save line's | 30–35 | | |
+| the gap rule and the bank rule in `_set_org` | 40–50 | | |
+| `.bin`: `d_bin` (the name, the type, the argument and `*`) | 55–65 | | |
+| `.bin`'s KERNAL half (open, header, the placed / in-line paths, loop, close) | 75–90 | | |
+| disk.s: `disk_save_raw`, `,u` | 14–18 | | |
+| log.s: `out_line` | 12–16 | | |
+| the two directive entries, `dup out`, the tag `out` | | 26 | |
+| repl.s: the c128's `callback` (c128 only) | 10 | | |
+| help.txt's two lines (m65) | | 73 | |
+| **Sum** | **~330–400** | **26** | **23** |
+
+**~380–450 B estimated, ~600–720 B stated** a build (the m65 +73).
+Budgets: each build two or three blocks (6510 80 → 82–83, 6502 79 →
+81–82, m65 117 → 120, c128 90 → 92–93), raised in their own commit
+first, measured.  Cycles: a segment close and an origin change pay
+one test of "a file open"; `.bin` reads at the drive's speed, a placed
+file once.  Stack: `_out_close`'s save runs at `process_line`'s depth or
+at `asm_assemble`'s (the pass's end), the KERNAL's serial save below
+it — measured against the deepest line at Step 4.
+
+**Step 3 — TDD analysis.**
+
+| # | Where | What |
+|---|---|---|
+| T1 | new `tests/integration/test_asm_out.py` (C64 PRG, virtual 1541s) | one file: the PRG on disk is its load address and the memory range; the row with the name last; the save line without the file's bytes; a bare `.out`; the source's end closes |
+| T2 | the same | several files: two at one address both right on disk, memory holding the last; `dup out` (twice; a file the job included); once an error, no further file (the one before it written); the sizing pass's `fwd ref`: none |
+| T3 | the same | gaps: a forward `.org` filled with zeros in the file and in memory; a backward one filled at its close; `"name,s"` without a header; `9:` to another unit; `nest` |
+| T4 | the same | `.bin`: a PRG at its header, at an argument, at `*` (the label after it moved); a raw file in line and placed; the program counter kept after a placed file; `,r`; a missing file `fail` and its status; inside an `.out` file; the sizing pass reading only in-line files (the drive's open count) |
+| T5 | `test_disk.py` | `disk_save_raw`; `,u` through `fs_open` |
+| T6 | `test_m65_asm_src.py` (unit 10) | one `.out` with a flat `.org`; another bank's `.org` in it `range` |
+| T7 | `tests/c128/test_c128_disk.py` | one `.out` (the `callback` path, a bank's file) and one `.bin` |
+| T8 | the asm_src bundle, test_help_text.py, test_log (the row) | the stub's exports; the two help lines; `out_line`'s format |
+
+Main suite ~+4 s (~65 of 70), tests/c128 ~+2 s, Tier X 0 (the save and
+the reads are `s`'s and `.inc`'s paths, covered there).  T1–T5 written
+first and red.
+
+**For the operator's Go:** the five points Step 1 settled; Step 2's
+findings 2 (the c128's tables into `XCODE` first, the cold-code macro)
+and 3 (the C64 floor likely one page down); the cost line; Step 3.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and

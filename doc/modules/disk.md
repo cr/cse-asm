@@ -100,8 +100,8 @@ status in `fl_buf` (empty with no drive), A = 1, X = 0.
 
 The open string is built in `open_buf` from `fs_key`'s name: `@:`
 first for `w` (save-with-replace), then the name, then `,<type>,<mode>`
-— only `,<mode>` if the name already ends with `,s` / `,p`, nothing if
-it ends with `,r` / `,w`.  `SETNAM` (`open_buf`), `SETLFS 2`, the
+— only `,<mode>` if the name already ends with `,s` / `,p` / `,u`,
+nothing if it ends with `,r` / `,w`.  `SETNAM` (`open_buf`), `SETLFS 2`, the
 unit, `2`, on the m65 and the c128 `PLAT_SETBNK` (the data the
 user's, the name CSE's), `OPEN`.  No status read between the OPEN
 and the `CHKIN` (§ Design, Error channel): a missing file shows at
@@ -256,6 +256,13 @@ at the OPEN)
 A loop over the stream: `fs_open` (`w`, `p`: `@:` and `,p,w`), the
 header and the payload through `fs_put`, `fs_close`.  No KERNAL SAVE
 call.
+
+### disk_save_raw
+`disk_save_prg` without the header: the name's own type (`,s` / `,u`),
+`size` bytes from the start address and nothing before them — the
+assembler's `.out "name,s"` ([asm_src.md § `.out` and
+`.bin`](asm_src.md#out-and-bin)).  One body, entered past the two
+header bytes.  In, Out and Clobbers as `disk_save_prg`.
 
 ### disk_load_seq
 **In:** A/X = insert callback; `fs_key` = the name and the unit

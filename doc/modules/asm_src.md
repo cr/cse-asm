@@ -422,7 +422,7 @@ after a `.const` name) is not restored.
 **Directive recognition.**  `process_directive` is entered with
 `expr_ptr` on the first character after the dot.  It looks the word up
 in `_dir_names` (`align`, `bas`, `cpu`, `const`, `db`, `dw`, `org`,
-`res`, `str`, `scr`, `inc`, `brk` and on m65 `dd`; each its handler's index, the
+`res`, `str`, `scr`, `inc`, `brk`, `out`, `bin` and on m65 `dd`; each its handler's index, the
 name, NUL; `$FF`-terminated — `cpu_names`' format, through
 `name_lookup`).  A name matches only when the word
 also ends there — at whitespace ($20, $A0, $09), `;` or NUL — so `.co`,
@@ -469,6 +469,9 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_line_num` | 2 | current source line, 1-based — of the included file while one is read |
 | `_main_line` | 2 | the including line's number while an included file is read ([§ `.inc`](#inc)) |
 | `_in_inc` | 1 | the line source: 0 the editor source, 1 an included file (no line read yet), 2 an included file whose `; file` row is out |
+| `_out_key` | 19 | `.out`: the open file's `fs_key` image (`"`, the unit, the name), kept while `.inc` and `.bin` use `fs_key`; `_out_key+1` = 0: no file open ([§ `.out` and `.bin`](#out-and-bin)) |
+| `_out_lo`, `_out_hi` | 2 + 2 | `.out`: the file's lowest byte and the end of its highest (exclusive), from its segments |
+| `_out_bank` | 2 (m65), 1 (c128) | `.out`: the file's bank (`asm_pc`'s bank bytes / `asm_spc`), the one its `.org`s must keep |
 | `_line_buf` | 40 | the line `ed_read_line` returns ([`LINE_MAX`](../platform_layer.md#display) + 1; 80 on m65) |
 | `_scope_name` | 24 | last global label (≤ 23 chars + NUL) |
 | `_full_label` | 48 | `scope.local` (≤ 23 + `.` + ≤ 23 + NUL); also `_insn_out`, `asm_line`'s output scratch |
@@ -485,7 +488,7 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_org_set` | 1 | nonzero after the first `.org`/`.bas` of pass 0 |
 | `_dir_errs` | 1 | `asm_errors` (low byte) before a directive: the line-end check runs only when the directive reported nothing |
 
-Total 200 bytes; on m65 242 (`asm_def_bank` and the 40 more bytes of
+Total 223 bytes; on m65 267 (`_out_bank`, `asm_def_bank` and the 40 more bytes of
 `_line_buf`).
 
 `asm_pass` is not asm_src's: it is zp.s's
@@ -569,6 +572,61 @@ drive's speed — CBM DOS has no seek, so the second pass reads it
 again, and the gap buffer's size bounds the editor source, not the
 program.
 
+### `.out` and `.bin`
+
+[assembler_syntax.md § `.out`](../assembler_syntax.md#out--write-a-file),
+[§ `.bin`](../assembler_syntax.md#bin--load-a-binary-file).  Both take
+their name as `.inc` does — `_qscan`, the NUL in place, `fs_name` — a
+front the three handlers share; both are `nest` in an included file
+(one stream, LFN 2: `.inc` holds it), cold like `d_inc`, with a resident
+KERNAL half entered by `jmp`.
+
+**`.out`.**  A file is state, not a stream: its bytes go to memory
+through `_emit_byte` like any others, and its range is saved from
+there when it closes.
+- `d_out`: closes the open file (`_out_close`); bare, that is all.
+  With a name: the key defined (`_file_key`: `sym full`; a repeat
+  `dup out`, `s_dup_out` — the table `.inc`'s keys share, so a file the
+  job included is refused too); `_out_key` := `fs_key`, `_out_lo` :=
+  `$FFFF`, `_out_hi` := 0, `_out_bank` := the open segment's bank.  The open segment is closed and reopened at
+  the same address (`_seg_log_close` / `_seg_log_open`), so the bytes
+  before the `.out` are not the file's.
+- **The range**: `_seg_log_close`, where a segment's start and end are
+  known, widens `_out_lo` / `_out_hi` while a file is open, and keeps a
+  file's segments out of `_min_pc` / `_max_pc` (the save line's).
+- **The gap rule**, in `_set_org` while a file is open, pass 1: the
+  new origin above `_out_hi` — `$00` through `_emit_byte` from `_out_hi`
+  up to it (the gate as for any byte; the fill is not a segment: no
+  row, not in `asm_size`); a segment that closes below `_out_lo` fills
+  up to it the same way.  Another bank than `_out_bank`: `range`, the
+  origin not taken.
+- `_out_close` (the next `.out`, a bare one, the pass's end; pass 1):
+  the segment closed first; nothing to do when no file is open or it
+  has no byte; when `asm_errors` ≠ 0 — an error anywhere in the job
+  so far, the sizing pass's included — no file.  Else `fs_key` := `_out_key`, the size
+  `_out_hi − _out_lo`, `_io_tmp` := `_out_lo`, and disk.s's
+  `disk_save_prg` (a PRG) or `disk_save_raw` (the name ends `,s` /
+  `,u`) with the KERNAL banked in (`KIN` / `KOUT`) — `s`'s own save, on
+  the c128 through the REPL's byte routine (`callback`, set by `a`).  A
+  failed save is `fail` and the drive's status row; a written file its
+  row, `; out  AAAA-BBBB NNNNNb name` (log.s's `out_line`).
+- Each pass starts with no file open; `asm_assemble` calls
+  `_out_close` after `do_pass` on the emitting pass.
+
+**`.bin`.**  `d_bin`: the name; then the optional argument — `*`
+alone, or an address through `.org`'s own reader (`d_org`'s path: the
+m65's flat values, the c128's bank literals).  *In line* (`*`, or a
+file without a load address and no argument): the bytes through
+`_emit_byte` at the program counter, on both passes (pass 0 needs their
+count).  *Placed* (a PRG at its header's address, or the argument): the
+program counter saved, `_set_org` at the address — the header's in the
+open segment's bank —, the bytes, `_set_org` back; pass 0 reads
+nothing.  The KERNAL half (resident): `fs_open` (`r`, the name's type;
+`p` for a bare name), a PRG's two header bytes (`fs_getc` twice: the
+address, or dropped under an argument), the loop `fs_getc` →
+`_emit_byte` (on the c64 `_inc_getc`: banked per byte), `fs_close`; a
+failure is `.inc`'s (`_fail_err`, the status row).
+
 ## Error and warning lines
 
 This section owns the formats of the lines an assembly prints; other
@@ -583,6 +641,7 @@ documents point here.
 | `; file NAME` | `do_pass` | pass 1, the first line read from an included file — `NAME` its name after any unit prefix |
 | `; file STEM` | `do_pass` | pass 1, an included file's end, when it yielded a line — `STEM` the project's (`cur_project_name`, `out` if none) |
 | `; NN,text,TT,SS` | `do_pass` (`log_info` of `fl_buf`) | pass 1, after an included file's `;?N: fail`: the drive's status (none when no drive answered) |
+| `; out  AAAA-BBBB NNNNNb name` | `_out_close` → `out_line` (log.s) | pass 1, each file `.out` wrote, at its close |
 | `; N err` | repl.s `exec_line` (`a`) | after the assembly, `N` = `asm_assemble`'s nonzero error count |
 | `; ok` + save line | repl.s `exec_line` (`a`), `seg_print_save` | after an assembly with no errors |
 
@@ -598,7 +657,9 @@ twice: [assembler_syntax.md § Labels](../assembler_syntax.md#labels)),
 `sym full`, `too long` (also an `.inc` name over 16 characters),
 `range`, and `.inc`'s three: `nest` (an `.inc` in an included file),
 `dup inc` (a file included a second time in the pass, or the
-project's own), `fail` (the file could not be opened or read).  There is no `expr` prefix in a source error — `;?12: undef`,
+project's own), `fail` (the file could not be opened or read — an
+`.inc`'s, a `.bin`'s, or an `.out` file not written), and `.out`'s
+`dup out` (a file named twice in the job, or one it included).  There is no `expr` prefix in a source error — `;?12: undef`,
 not `;?12: expr undef` (that form is the REPL `.` command's).  `;?`
 marks the line as non-executable, consistent with the REPL's error
 convention.  The `;?` / `;!` / `; ` prefixes come from `log_open`
