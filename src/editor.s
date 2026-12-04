@@ -1470,7 +1470,7 @@ _view_walk:
 ; ── ed_go_line — the REPL's `e N` (A/X = N; repl.md § `e`): the cursor
 ; to col 0 of line N, the go-to's rule, and the view centred on it as
 ; far as the text allows (_view_mid).  Nothing drawn: enter_editor
-; draws.  Clobbers A, X, Y, ed_tmp, ed_scr, cb_line, cb_col.
+; draws.  Clobbers A, X, Y, ed_tmp, ed_scr, cb_line.
 ed_go_line:
         sta cb_line
         stx cb_line+1
@@ -1480,15 +1480,14 @@ ed_go_line:
 ; that is positive (no empty row below the text's end unless the text
 ; is shorter than the view; the operator, 2026-12-04); ed_top_ptr
 ; walked back to it.
-        lda ED_ROWS
-        lsr a
-        sta cb_col              ; (scratch: _here's, not live)
-        lda ed_cur_line         ; t := cur - rows / 2
+        lda ED_ROWS             ; t := cur - rows / 2: cur + ~(rows / 2)
+        lsr a                   ;   + 1
+        eor #$FF
         sec
-        sbc cb_col
+        adc ed_cur_line
         sta ed_top_line
         lda ed_cur_line+1
-        sbc #0
+        adc #$FF
         sta ed_top_line+1
         bcs :+
         lda #0                  ;   or 0

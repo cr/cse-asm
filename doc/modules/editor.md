@@ -53,7 +53,7 @@ that is positive (no empty row below the last line unless the whole
 text is shorter than the view); `ed_top_ptr` walked back to it
 (`_view_walk`, `_view_fix`'s tail).  Nothing drawn: `enter_editor`
 draws.
-**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `cb_line`, `cb_col`.
+**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `cb_line`.
 
 Cold code (`KCODE`, through `CCALL` on the c64), beside the go-to; the
 REPL's `e` calls it ([repl.md § `e`](repl.md#e--edit-at-line)).
