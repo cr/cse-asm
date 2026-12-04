@@ -1005,16 +1005,17 @@ class TestRenderCharacters:
         row = 0x0400 + 22 * 40
         assert [emu.memory[row + 1 + i] for i in range(len(want))] == [c | 0x80 for c in want]
 
-    def test_a_16_character_stem_with_its_unit_fits_the_bar(self, cse_prg):
+    def test_the_longest_stem_with_its_unit_fits_the_bar(self, cse_prg):
         """editor.md § Screen layout, repl.md § The unit prefix: the
-        longest stem, a two-digit unit included, shows whole in cols
-        1-16; col 17 stays blank and the free field starts at col 19."""
+        longest stem (15 characters), a two-digit unit included, shows
+        whole in cols 1-15 of the name's 16; col 17 stays blank and the
+        free field starts at col 19."""
         emu = make_emu(cse_prg)
-        name = b"10:ABCDEFGHIJKLM"
-        assert len(name) == 16
+        name = b"10:ABCDEFGHIJKL"
+        assert len(name) == 15
         for i, c in enumerate(name + b"\0"):
             emu.memory[emu.sym("cur_project_name") + i] = c
         emu.jsr(emu.sym("ed_render_status"))
         row = emu.screen_text(22)
-        assert row[1:17] == "10:abcdefghijklm" and row[17] == " ", repr(row)
+        assert row[1:16] == "10:abcdefghijkl" and row[16:18] == "  ", repr(row)
         assert row[19:24] == "free:", repr(row)

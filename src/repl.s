@@ -235,7 +235,8 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .importzp _io_tmp
 
 ; ── Constants ──────────────────────────────────────────────
-FILENAME_MAX  = 16
+STEM_MAX      = 15              ; a project stem: its PRG name adds '.', and
+                                ;   a drive keeps 16 (repl.md, TODO § Bugs)
 
 ; ═══════════════════════════════════════════════════════════
 ; ZP: rp_ptr = q (parse pointer into line_buf or args)
@@ -5287,7 +5288,7 @@ inc_ptr1:
         sta cur_project_name,y
         beq @strip              ; copy hit NUL → start trailing-dot strip
         iny
-        bne @cp                 ; (get_filename bounds it: <= 16)
+        bne @cp                 ; (get_filename bounds it: <= 15)
 @strip: ; back up over any trailing dots, replacing with NUL
 @sl:    dey
         bmi @done               ; string was entirely dots (or empty)
@@ -5376,11 +5377,11 @@ inc_ptr1:
         ; quoted name present; rp_ptr2 → typed name in line_buf
         jsr strip_and_classify   ; returns A = 0/'s'/'p'; truncates suffix
         sta _verbatim_type
-        ldy #$FF                ; at most 16 characters, a unit prefix
+        ldy #$FF                ; at most 15 characters, a unit prefix
 @len:   iny                     ;   included (repl.md § Project-name
         lda (rp_ptr2),y         ;   and filename semantics)
         bne @len
-        cpy #FILENAME_MAX + 1
+        cpy #STEM_MAX + 1
         bcs @too_long
         ; the stem into cur_project_name, so a bare reuse works next time
         jsr copy_stem_to_project

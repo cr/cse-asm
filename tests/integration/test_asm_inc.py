@@ -244,13 +244,23 @@ class TestUnitPrefix:
         out = assemble(e, ".org $3000", " rts")
         assert '3000:s "9:proj" $3000' in out, out
 
-    @pytest.mark.parametrize("name", ["abcdefghijklmnopq", "9:abcdefghijklmno"],
-                             ids=["17", "prefix+15"])
-    def test_a_stem_over_16_is_too_long(self, two, name):
+    @pytest.mark.parametrize("name", ["abcdefghijklmnop", "9:abcdefghijklmn",
+                                      "abcdefghijklmnopq"],
+                             ids=["16", "prefix+14", "17"])
+    def test_a_stem_over_15_is_too_long(self, two, name):
         e, d8, d9 = two
         run(e, f's "{name}"')
         assert rows(e)[0] == ";?too long", rows(e)
         assert project_name(e) == b"PROJ" and not d8.files and not d9.files
+
+    def test_a_15_character_stem_saves_its_binary(self, two):
+        """repl.md § Project-name and filename semantics: 15 characters
+        and the derived PRG's `.` are a 16-character DOS name."""
+        e, d8, d9 = two
+        e.memory[0x3000:0x3002] = [0xEA, 0x60]
+        run(e, 's "9:abcdefghijklm" $3000 $3001')
+        assert project_name(e) == petscii("9:abcdefghijklm")
+        assert d9.get("ABCDEFGHIJKLM.") == b"\x00\x30\xea\x60"
 
     def test_drive_numbers_0_and_1_are_the_names(self, two):
         """0: and 1: are the DOS's drive numbers, passed on with the name

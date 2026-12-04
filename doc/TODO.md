@@ -3494,9 +3494,166 @@ landed (`fs_name` takes `rp_ptr2` and returns the length, the
 line-number switch at the first line, `KIN` / `KOUT`, the empty file,
 the row's `N:` rule); the audits clean.
 
-**Open, for the operator:** the 16-character stem bug's fix (above);
-the hardware walk gains `.inc` from the MEGA65's internal drive and a
+**After the record:** the 16-character stem bug fixed the same day
+(§ Bugs — both platforms: stems capped at 15).  **Open:** the hardware
+walk gains `.inc` from the MEGA65's internal drive and a
 C64 / C128 second drive.
+
+### Multi-file assembly — `.out` (A5, with A3 and A2(b)): the design (2026-12-04, for the operator's rulings; v1.2's M3 or v1.3)
+
+Filed from a design discussion with the operator (2026-12-04); not
+scheduled, no Step 1 yet.  The operator's brief: *"a wholistic simple,
+elegant concept that allows for multiple-file assembly jobs that do
+not exclusively assemble everything into memory, but without trying
+to be a complex modern compiler toolchain"*; and of the m65
+assemblers' `.org "filename"`: *"only mildly useful in a scenario
+where multiple segments are supposed to be written into the same PRG
+file."*  It gives A5 its shape and places A3 and A2(b) around it.
+
+**The concept** *(mine)*: **source streams in (`.inc`), bytes stream
+out (`.out`), only the symbols live in memory.**  One assembly job,
+one symbol table, two passes, as today; the one new thing is a second
+destination for the emitted bytes.  No linker, no object file, no
+relocation, no import / export list.
+
+**The design** *(mine)*:
+
+1. **`.out "name"`** — from here on the emitted bytes go to that file;
+   **bare `.out`** — to memory again.  `.org` says where the code
+   runs, `.out` where the bytes go; neither touches the other (the
+   program counter runs on across an `.out`).  This replaces A5's
+   spelling `.org "file,p"`: the destination holds across any number
+   of `.org`s.
+2. **The file's type** by `l` / `s`'s suffixes: `.out "name"` a PRG,
+   its load address the program counter at the first byte emitted
+   (the header written with that byte, so `.out` and `.org` stand in
+   either order); `.out "name,s"` the raw bytes, no header.  D2's
+   `N:` prefix as everywhere.
+3. **A file is written front to back** (CBM DOS has no seek).  A later
+   `.org` forward pads with `$00`, as `.res`; a `.org` backward is
+   `;?N: range`.  Segments out of address order are the user's to
+   order in the source (or in three files); the README says so, since
+   memory takes them in any order.  A gap is real bytes on the disk.
+4. **One output file open at a time**: the next `.out` or the source's
+   end closes it.  A name written twice in a job is `;?N: dup out`,
+   by `.inc`'s symbol key (`"`, unit, name) — which also refuses
+   writing a file the job has included.
+5. **No memory guard for a file's bytes**: "every byte must land in
+   your memory" is the memory destination's rule alone.  Code for
+   `$c000`, `$e000`, CSE's own pages, any bank is assemblable on the
+   machine (A5's gain, kept).  Overlays at one address in several
+   files: no overlap check between files.
+6. **Rows**: a file gets `; out  name c000-c3ff 1024b` beside the
+   `; org` rows; the save line is for what went to memory only (none
+   when nothing did, as today for the banks).
+7. **No file is written when pass 1 counted an error** — a broken
+   build leaves no half overlay on the disk.  (Not checked: whether
+   pass 2 runs at all after pass-1 errors.)
+8. **A3 belongs to this** — `.incbin "name"` (the discussion's `.bin`)
+   copies a file's bytes into the output, memory or file: sprites, a
+   tune, a charset compiled into the object.  A3's default (a PRG's
+   two load-address bytes skipped) stands.  Data *loaded on the fly*
+   is no assembler matter: `.str "tune1"` and the user's loader.
+9. **A2(b) is the later remedy** for the hand-kept definitions file
+   below: the symbol table written to disk as `.const` lines, a
+   source `.inc` reads.  Not part of this cycle.
+
+**Left out, on purpose**: named segments and a link map; relocatable
+objects; a symbol file read back by a second job (A2(b) does it as
+source); overlap checks between files; generated loaders or name
+tables.
+
+**The project shape it leads to** *(mine; played through with the
+operator's example — `game.s` → `loader`, `level1`–`3.s` → `level1`–`3`
+at one address or in other banks, a shared graphics and sound engine,
+binaries per level)*: **each level is a job of its own**, not a part
+of one big job —
+
+- `.inc` is one level deep: a level included by `game.s` could include
+  nothing itself;
+- one big job re-reads every source twice for every change; a level's
+  change is then one small assembly;
+- the price: the levels see the engine through a definitions file kept
+  by hand (a jump table at a fixed address and its `.const`s, two
+  adjacent places that must match) until A2(b).
+
+```
+; edefs.s — the contract            ; level1.s -> "level1"
+.const eng       $1000                      .out "level1"
+.const gfx_init  eng+0                      .inc "edefs.s"
+.const gfx_draw  eng+3                      .org lvl_entry
+.const snd_play  eng+6                      jsr snd_play
+.const ld_done   eng+9                      ...
+.const lvl_entry $4000              sprites: .incbin "spr1"
+
+; game.s -> "loader"
+        .out "loader"
+        .bas
+        .inc "edefs.s"
+start:  jsr gfx_init
+        ...                 ; SETNAM, LOAD "level1",8,1
+        jsr ld_done
+        jmp lvl_entry
+        .org eng
+        jmp i_init          ; the table edefs.s describes
+        jmp i_draw
+        jmp i_play
+        rts                 ; ld_done
+        .inc "engine.s"
+```
+
+A source and its PRG need two names (one name a directory, whatever
+the type): `level1.s` and `level1`.  Another bank: `.org 4.2000` in
+the level, the PRG's header `$2000`, the bank the loader's (a
+`.const` in `edefs.s`).
+
+**The flows**:
+- *A level*: `l "level2.s"`, edit; with the `.out` line commented out
+  `a` assembles it in place; `l "loader" 0` once puts the loader and
+  the engine beside it (they stay across assemblies); `g lvl_entry`,
+  with `b` / `t` / `d` on the level's labels; `.out` back, `a`, the
+  PRG is on the disk.
+- *Across files*: the table holds the last job's names — a level's
+  session has the level's and `edefs.s`'s; an engine label is an
+  address, or `game.s` assembled first.
+- *A breakpoint in code loaded on demand*: the `LOAD` overwrites it (a
+  breakpoint is a byte of RAM) — `b ld_done`, `g` from `start`, and
+  at the stop the level is in memory for its own breakpoints.
+- *An engine bug met from a level*: `s`, `l "game.s"`, fix, `a`,
+  `l "level2.s"` — manual round trips, as ruled for `.inc`.
+
+**To settle before a Step 1** *(not checked in this discussion)*:
+- **Three files open on one drive** — an `.incbin` inside an included
+  file while `.out` writes: two inputs and an output.  Believed to be
+  at the 1541's limit; a probe on the true-drive models first.
+- **The output channel**: a second logical file beside `.inc`'s, and a
+  small buffer flushed when full (a CHKOUT per byte is too slow on
+  the IEC bus); where the buffer lives on the c128 (the packed area
+  has 33 B).  On the C64 the writes bracket themselves with `KIN` /
+  `KOUT`, as the stream's reads.
+- **An existing file**: replaced as `s` replaces one (which way that
+  is was not read).
+- **What fits beside the source** when a loader at the start of BASIC
+  and a level are debugged together, per platform.
+- **The cost line**: not estimated.
+
+**For the operator's rulings:**
+
+1. **The spelling**: `.out "name"` / bare `.out`, the destination
+   holding across `.org`s — *recommended*; or A5's `.org "file,p"`.
+2. **Memory too?**  A5 as filed writes a file-bound segment to memory
+   as well when it lies in the workspace.  Here: the file only (one
+   destination at a time; to build in place, comment the `.out` out)
+   — *recommended*.
+3. **Out-of-order segments in one file**: refused, `;?N: range` —
+   *recommended*; or the emitting pass run once per segment in
+   address order (no memory, a full re-read of the source and its
+   includes per segment, a segment list from pass 1); or the file
+   buffered in the workspace.
+4. **A3 in the same cycle** as `.out` — *recommended* (the example
+   needs both); its name `.incbin` kept.
+5. **Errors**: no file written after a pass-1 error — *recommended*.
+6. **Where it lands**: v1.2's M3 as A5 and A3 in this shape, or v1.3.
 
 ### The assembler (the focus)
 
@@ -3579,7 +3736,10 @@ without an object format.
   until the Step-1 delta decides); one open file at a time (KERNAL
   logical files); a second `.org` of the same name appends or
   refuses; the save line (`AAAA:s "name"`) suppressed for a segment
-  already on disk.
+  already on disk.  *A design for this item, with A3 and A2(b) around
+  it — a `.out "name"` directive in place of this spelling — is filed
+  for the operator's rulings (2026-12-04):
+  [§ Multi-file assembly](#multi-file-assembly--out-a5-with-a3-and-a2b-the-design-2026-12-04-for-the-operators-rulings-v12s-m3-or-v13).*
 
 - [ ] **A6. Conditional assembly — `.if expr` / `.else` / `.endif`**
   (§ Ideas › Features).  With A1, also `.ifdef name` / `.ifndef name`
@@ -9441,7 +9601,7 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
 ### Bugs — both platforms
 
-- [ ] **Behavioural — a 16-character project cannot save its binary**
+- [x] **Behavioural — a 16-character project cannot save its binary**
   (M2's A1, Step 2 finding 5; recorded 2026-12-04 on `x128`'s
   true-drive 1571, `dev/probe_long_prg_name.py`).  A stem of 16
   characters derives a 17-character PRG name (`stem.`); the drive takes
@@ -9452,7 +9612,13 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   platforms (one name path).  The fix: a stem of at most 15 characters
   (`;?too long` past it; a unit prefix's 14 becomes 13), `fs_key` 19 B
   — the operator's call (repl.md § Project-name and filename
-  semantics).
+  semantics).  **Fixed 2026-12-04 on the operator's word ("cap at
+  15"):** repl.s's `STEM_MAX` 15 in `get_filename`'s bound (the unused
+  `FILENAME_MAX` gone), `fs_key` 19 B; 0 B in every PRG, −1 B of BSS.
+  Tests: test_asm_inc.py `test_a_stem_over_15_is_too_long` (16, a prefix
+  and 14, 17 — the first two red before) and
+  `test_a_15_character_stem_saves_its_binary`; the status bar's test at
+  the longest stem, `10:abcdefghijkl`.
 
 - [ ] **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
   2026-12-02; filed on the operator's word with C5's Go).  *The

@@ -57,8 +57,9 @@ entries.  They alone hold the file family's `KCALL` sites with
 them is KERNAL-free.
 
 #### fs_key
-Exported BSS, 20 bytes: `"` (`$22`), the unit (4–30), the name — at
-most 17 characters (a 16-character stem and a derived PRG's `.`,
+Exported BSS, 19 bytes: `"` (`$22`), the unit (4–30), the name — at
+most 16 characters (an `.inc` name, or a 15-character stem and a
+derived PRG's `.`,
 [repl.md § Project-name and filename semantics](repl.md#project-name-and-filename-semantics-l-and-s)),
 PETSCII as typed — and its NUL.  The same bytes are the open's name
 (from byte 2) and, from byte 0, the assembler's key for an included
@@ -437,7 +438,7 @@ unit of a name without a prefix).  No
 ZP of its own: the user's free `$FB`–`$FE` stay untouched
 ([userland_contract.md § 3](../userland_contract.md#3-memory-regions)).
 
-**BSS (100 bytes; 101 on m65):**
+**BSS (99 bytes; 100 on m65):**
 
 | Variable | Size | Purpose |
 |----------|------|---------|
@@ -445,7 +446,7 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `disk_seq_bytes` | 2 | Bytes transferred (the stream's last transfer; exported; editor.s's `ed_save_bytes` is this cell, and repl.s's `i` writes it) |
 | `disk_seq_lines` | 2 | Lines transferred (likewise; editor.s's `ed_save_lines`) |
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
-| `fs_key` | 20 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
+| `fs_key` | 19 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
 | `open_buf` | 28 | The open string `fs_open` builds |
 | `eof_flag` | 1 | The last `READST` of a read: `fs_getc`'s end and error state |
 | proc-local `@` scratch | 13 (m65 14) | `fs_open` 2 (the mode and the type), `list_directory` 9 (m65 10: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
@@ -533,7 +534,7 @@ line.
   happens: the bytes are sent first.
 - An empty SEQ file (0 bytes read) is treated as an error by
   `disk_load_seq` (returns 1).
-- `fs_open` uses `open_buf` (28 B BSS) as scratch: `@:`, at most 17
+- `fs_open` uses `open_buf` (28 B BSS) as scratch: `@:`, at most 16
   characters of name and `,p,w`, NUL.
 - `callback` is the first BSS byte pair, on an even address
   (`.align 2`, the BSS segment 2-aligned in every production linker

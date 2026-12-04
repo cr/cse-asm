@@ -701,8 +701,9 @@ can't collide in the directory.
   `lib` from unit 9 while the current drive stays as it is (`$ 9`
   changes it).  The prefix belongs to the project name: after
   `l "9:proj"` the status bar shows `9:proj` and a bare `s` saves back
-  to unit 9.  A project name is at most 16 characters, a prefix
-  included; a longer one is `;?too long`.  (`0:` and `1:` are the
+  to unit 9.  A project name is at most 15 characters, a prefix
+  included (the binary's name adds a `.`, and a drive keeps 16); a
+  longer one is `;?too long`.  (`0:` and `1:` are the
   drive's own drive numbers, not units.)
 
 PRG save addresses: one arg is end (start = current address); two
@@ -1390,7 +1391,7 @@ leading `;` makes the row a comment, so RETURN on it does nothing.
 | `;?no ctx` | `c` with no program stopped at a break; `t` / `o` after the program has ended |
 | `;?fail` | Disk I/O failed |
 | `;?too big` | Source file too large for the free memory |
-| `;?too long` | `l` / `s`: a project name over 16 characters (a unit prefix included) |
+| `;?too long` | `l` / `s`: a project name over 15 characters (a unit prefix included) |
 
 A command with an expression error does nothing else: `j nosuch`
 runs nothing, `+ nosuch` moves nowhere.

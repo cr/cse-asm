@@ -863,14 +863,17 @@ last-used project, updated whenever the user supplies a quoted name;
 `"out"` when none was ever given.  On store:
 1. Strip a trailing `,s` or `,p` suffix (if present).
 2. Strip any trailing dot(s) from the remaining string.
-3. Copy the result to `cur_project_name`: at most 16 characters, a
-   unit prefix included (14 after `9:`, 13 after `10:`).  A longer
+3. Copy the result to `cur_project_name`: at most 15 characters, a
+   unit prefix included (13 after `9:`, 12 after `10:`).  A longer
    stem is `;?too long` and the command does nothing — no name
    stored, no disk I/O (`get_filename` measures the name after step 1,
-   so a name whose 17th character is a dropped trailing dot is refused
-   too).  A 16-character stem's derived PRG name is 17 characters,
-   which the drive cuts to the stem: its `s` is `;?fail` with `64,
-   file type mismatch` (TODO § Bugs).
+   so a name whose 16th character is a dropped trailing dot is refused
+   too).  Fifteen, not CBM DOS's sixteen: the derived PRG name adds
+   the `.`, and a drive cuts a longer name to its first 16 — a
+   16-character stem's binary would meet its own source and be refused
+   (`64, file type mismatch`, recorded on a 1571,
+   `dev/probe_long_prg_name.py`).  A verbatim name (`,s` / `,p`) adds
+   no dot, but is a stem too and bound alike.
 
 This prevents dot or suffix accumulation across consecutive saves.
 

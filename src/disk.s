@@ -47,7 +47,7 @@ callback:        .res 2     ; function pointer for SEQ I/O
 disk_seq_bytes: .res 2
 disk_seq_lines: .res 2
 fl_buf:          .res 32
-fs_key:          .res 20    ; '"', the unit, the name (<= 17), NUL (disk.md § fs_key)
+fs_key:          .res 19    ; '"', the unit, the name (<= 16), NUL (disk.md § fs_key)
 open_buf:        .res 28    ; fs_open's open string
 eof_flag:        .res 1     ; the last READST of a read (fs_getc)
 
