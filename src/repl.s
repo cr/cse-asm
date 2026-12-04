@@ -3554,6 +3554,20 @@ BRK_TAG_DBG = 4
 .segment "CODE"
         .assert DBG_NONE = 0 && DBG_RTS = 1 && DBG_BRK = 2 && DBG_NMI = 3, error, "brk_tags: dbg_reason's order"
 
+; brk_go — brk_at_cur, then pre_userland_run: a start's PC and its
+; pre-flight (`j`, `g`).  Clobbers A, X, Y.
+brk_go:
+        jsr brk_at_cur
+; ── pre_userland_run — shared pre-flight for j/g/t/o ────────────────
+; Newline + clreol so user CHROUT starts on a fresh row, plus a
+; keyboard-buffer drain so user's first GETIN/CHRIN doesn't see
+; keys the user typed while issuing the command.
+; Clobbers: A, X, Y.
+pre_userland_run:
+        jsr nl_clear
+        lda #0
+        IO_KBD_FLUSH rts
+
 ; brk_at_cur — brk_pc := cur_addr: a fresh start's PC (`j` / `g`, a
 ; cold preview).  Clobbers A.
 brk_at_cur:
@@ -4511,16 +4525,14 @@ hygiene_after_userland:
 .ifdef PLATFORM_C128
         jsr bank_start          ; a bank address: that bank's state
 .endif
-        jsr brk_at_cur          ; the session's program goes on there
-        jsr pre_userland_run
+        jsr brk_go              ; the session's program goes on there
         jmp set_run_mode
 @fresh:
 .ifdef PLATFORM_VIEW
         jsr start_jb
 .endif
 fresh:
-        jsr brk_at_cur
-        jsr pre_userland_run
+        jsr brk_go
         lda #MODE_JUMP
         sta run_user_pending
         rts
@@ -4604,15 +4616,6 @@ cur_unstash:
         bpl @u
         rts
 
-; ── pre_userland_run — shared pre-flight for j/g/t/o ────────────────
-; Newline + clreol so user CHROUT starts on a fresh row, plus a
-; keyboard-buffer drain so user's first GETIN/CHRIN doesn't see
-; keys the user typed while issuing the command.
-; Clobbers: A, X, Y.
-pre_userland_run:
-        jsr nl_clear
-        lda #0
-        IO_KBD_FLUSH rts
 
 ; ═══════════════════════════════════════════════════════════
 ; cmd_step — 't' (step-into) / 'o' (step-over) command.
