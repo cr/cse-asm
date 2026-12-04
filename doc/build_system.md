@@ -964,7 +964,10 @@ assembler through the MMU, the two states) 87 blocks, the floor
 the floor `1.8000` — at the line, no lower; for M2's A1 (2026-12-04:
 `.inc`, the stream layer, the unit prefix) 90 blocks, the floor still
 `1.8000` (33 B of the packed area left); M2's L1 (`e N`) the same 90,
-29 B left; A7 (`.brk`) the same, 23 B left.  The
+29 B left; A7 (`.brk`) the same, 23 B left; for M3's `.out` and `.bin`
+(2026-12-04) 93 blocks, the floor still `1.8000` (41 B of the packed
+area left, asm_src's tables in `XCODE` since; the C64 builds 82 and
+81, m65 119).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
@@ -985,15 +988,16 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$8D00` on both C64 builds (since M2's A1,
-  2026-12-04: `.inc`; `$8F00` from Code review 4, 2026-12-03).  It is a ratchet too: a
+  above a floor, `$8C00` on both C64 builds (since M3's `.out` and
+  `.bin`, 2026-12-04; `$8D00` from M2's A1 the same day, `$8F00` from
+  Code review 4, 2026-12-03).  It is a ratchet too: a
   won page raises the floor at the round's close, as *Shrink*;
   lowering it is a decision of its own, in a commit of its own, as a
   budget raise is — and never below `RUNTIME_FLOOR_MIN`, `$8000`: the
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (13, with the floor at `$8D00`); a feature that lowers the
+  reserve (12, with the floor at `$8C00`); a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %

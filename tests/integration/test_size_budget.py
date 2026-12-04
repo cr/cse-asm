@@ -26,9 +26,9 @@ BLOCK = 256
 
 # build → (release PRG, budget in whole 256-byte blocks)
 BUDGET = {
-    "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 79),   # ≤ 20 224 B (2026-12-04: M2's L1, e N)
-    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      80),   # ≤ 20 480 B (2026-12-04: M2's L1, e N)
-    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  117),   # ≤ 29 952 B (2026-12-04: M2's L1, e N)
+    "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 81),   # ≤ 20 736 B (2026-12-04: M3's .out and .bin)
+    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      82),   # ≤ 20 992 B (2026-12-04: M3's .out and .bin)
+    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  119),   # ≤ 30 464 B (2026-12-04: M3's .out and .bin)
 }
 
 
@@ -57,8 +57,8 @@ def test_release_prg_within_budget(release_built, build):
 # workspace is $0800 up to it.  A ratchet: a won page raises the floor
 # at a round's close; lowering it is a commit of its own.
 RUNTIME_FLOOR = {
-    "c64-6502": (ROOT / "build/release/6502/cse.map", 0x8D00),   # M2's A1 (was $8F00)
-    "c64-6510": (ROOT / "build/release/6510/cse.map", 0x8D00),
+    "c64-6502": (ROOT / "build/release/6502/cse.map", 0x8C00),   # M3's .out and .bin (was $8D00)
+    "c64-6510": (ROOT / "build/release/6510/cse.map", 0x8C00),
 }
 
 # No floor is ever lowered below this line: below $8000 the C64 holds

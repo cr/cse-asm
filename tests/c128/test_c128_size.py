@@ -14,7 +14,7 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 90                     # blocks (M2's A1: .inc, the stream layer, the unit prefix)
+BUDGET = 93                     # blocks (M3: .out and .bin)
 FLOOR = 0x8000                  # the floor this budget leaves (C8c, M2's A1): at the line
 LINE = 0x8000
 
