@@ -22,6 +22,7 @@
 .endif
         .export line_buf, last_cmd, cold_preview_done
         .export step_cleanup
+        .export edit_plain              ; main.s: RUN/STOP's entry into the editor
 
 ; ── Imports: log.s ─────────────────────────────────────────
         .import io_is_blank, io_is_tab  ; cse_io.s
@@ -86,6 +87,7 @@
         .importzp _dasm_mode
 .endif
         .import asm_assemble, seg_print_save
+        .import asm_err_line            ; asm_src.s: the first error's line (`e`)
 
 ; ── Imports: debugger ──────────────────────────────────────
         .import dbg_step_clear
@@ -156,6 +158,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import ed_save_source, ed_load_source
         .import ed_save_bytes, ed_save_lines
         .import ed_ensure_init, ed_new
+        .import enter_editor, ed_go_line        ; editor.s: `e`
         .importzp ed_dirty
         .import ed_read_rewind, ed_read_byte
 
@@ -7018,6 +7021,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte '@', '+', '-', 'j', 'g', 'k'
         .byte $C2, $C3, 'u', 'a', '?', $D1, '$', 'x'
         .byte 'c', $D2, 'h', 'f', $D4   ; h f T: cold_cmd
+        .byte 'e'               ; e: edit at line (repl.md § `e`)
 .ifdef PLATFORM_MAP_CMD
         .byte $CD               ; M: the program's map (repl.md § Banks)
 .endif
@@ -7032,6 +7036,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte <(@h_blk-1), <(@h_col-1), <(@h_u-1), <(@h_a-1), <(@h_calc-1)
         .byte <(@h_quit-1), <(@h_dir-1), <(@h_x-1)
         .byte <(@h_c-1), <(@h_reset-1), <(@h_cold-1), <(@h_cold-1), <(@h_cold-1)
+        .byte <(cmd_edit-1)
 .ifdef PLATFORM_MAP_CMD
         .byte <(cmd_map-1)
 .endif
@@ -7045,11 +7050,49 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte >(@h_blk-1), >(@h_col-1), >(@h_u-1), >(@h_a-1), >(@h_calc-1)
         .byte >(@h_quit-1), >(@h_dir-1), >(@h_x-1)
         .byte >(@h_c-1), >(@h_reset-1), >(@h_cold-1), >(@h_cold-1), >(@h_cold-1)
+        .byte >(cmd_edit-1)
 .ifdef PLATFORM_MAP_CMD
         .byte >(cmd_map-1)
 .endif
         .assert @cmd_lo - @cmd_chars = @cmd_hi - @cmd_lo + 1, error, "the dispatch rows aligned"
 .endproc
+
+; ── cmd_edit — `e [N]`, edit at line (repl.md § `e`): the editor, at
+; line N (an expression) centred; bare after a failed `a` at its first
+; error's line (asm_err_line), else as RUN/STOP.  The row ended and the
+; next prompt written first, so the REPL screen the editor saves holds
+; them; then one frame past run_line, whose prompt would land on the
+; editor (the handler runs at exec_line's level: its return is
+; run_line's).  KERNAL-free (c128 XHIGH).
+        SEG_XCODE
+cmd_edit:
+        jsr ed_ensure_init
+        jsr try_expr_or_err     ; C=1: N in expr_val; trailing text never
+        bcs @line               ;   returns
+        beq @bare
+        rts                     ; an expression error, printed
+@bare:  lda asm_err_line        ; after a failed `a`: its first error
+        ldx asm_err_line+1
+        bne @go
+        tay
+        beq @enter              ; none: as RUN/STOP
+        bne @go
+@line:  lda expr_val
+        ldx expr_val+1
+@go:    CCALL ed_go_line        ; the cursor at line N, centred
+@enter: jsr nl_clear
+        jsr show_prompt
+        pla                     ; run_line's return: its show_prompt
+        pla                     ;   skipped, enter_editor's rts is the
+                                ;   loop's
+; edit_plain — into the editor, the last assembly's error line
+; forgotten: `e`'s tail and RUN/STOP's (main.s main_loop).
+edit_plain:
+        lda #0
+        sta asm_err_line
+        sta asm_err_line+1
+        jmp enter_editor
+        .segment "CODE"
 
 ; ── step_cleanup — end a step: no step state, step slots zeroed, the
 ; breakpoint cmd_step disabled (rp_dis_bp = slot × SLOT_SIZE) enabled again,

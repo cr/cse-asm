@@ -327,3 +327,17 @@ def test_inc_assembles_a_files_lines_in_place(emu, drive):
     assert "; ok" in out, out
     assert bank(emu, 0, 0x3000, 7) == bytes([0x20, 0x03, 0x30, 0xA9, 0x5A, 0x60, 0x60])
     assert emu.memory.phys[LDTND] == 0
+
+
+# ── M2's L1: `e N` (repl.md § `e`) ────────────────────────────────
+
+def test_e_enters_the_editor_at_a_line_centred(emu, drive):
+    """The XHIGH handler, the KHIGH view: a loaded 60-line source, `e 40`
+    — the cursor on line 40, the top line 40 - 1 - rows / 2."""
+    drive.put("SRC", b"\r".join(b"\xa0NOP" for _ in range(60)), "SEQ")
+    run(emu, 'l "src"')
+    type_line(emu, "E 40", 40_000_000)
+    rows = emu.memory.phys[emu.sym("scr_ed_rows")] if emu.sym("scr_ed_rows") < 0x400 \
+        else emu.memory.phys[BANK1 + emu.sym("scr_ed_rows")]
+    assert word(emu, "ed_cur_line") == 39
+    assert word(emu, "ed_top_line") == 39 - rows // 2

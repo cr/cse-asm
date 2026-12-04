@@ -147,7 +147,8 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
 .ifdef PLATFORM_FLAT
         .import cur_flat
 .endif
-        .import ed_handle_key, enter_editor, leave_editor
+        .import ed_handle_key, leave_editor
+        .import edit_plain                      ; repl.s: RUN/STOP's entry (`e`'s tail)
         .import ed_render_status        ; F3: the status bar's marker
 
 ; ── Imports: strings.s ──────────────────────────────────────
@@ -694,7 +695,7 @@ main_loop:
         lda state
         cmp #ST_REPL
         bne @stop_edit
-        jmp enter_editor
+        jmp edit_plain          ; repl.s: the editor, the error line forgotten
 @stop_edit:                     ; state = ST_EDIT (0 left in main_loop)
         lda ed_prompt           ; a prompt open: RUN/STOP is the editor's,
         bne @to_editor          ;   which ends it (editor.md § Find and go-to)

@@ -19,7 +19,7 @@
         .include "macros.inc"
 
         .export         asm_assemble, asm_set_cpu, asm_abort
-        .export         asm_org, asm_size, asm_errors
+        .export         asm_org, asm_size, asm_errors, asm_err_line
 .ifdef PLATFORM_WIDE
         .export         asm_def_bank
 .endif
@@ -51,6 +51,7 @@ SYM_P0 = $40                    ; symtab.s pass-0 stamp (symtab.md § Pass stamp
 .endif
 .ifdef PLATFORM_KERNAL_BANKED
         .import         kernal_bank_out, kernal_bank_in     ; mem.s (KERNAL_BANK)
+        .import         cold_enter, cold_leave              ; mem.s (CCALL: _note_err)
         .importzp       kernal_out                          ; zp.s
 .endif
         .import         io_puts, io_putc, io_putdec, io_puthex4, io_clear_eol, newline
@@ -95,6 +96,8 @@ asm_def_bank:  .res 2          ; in: the default origin's bank (0: a CPU address
 _cpu_save:     .res 1          ; caller's asm_cpu: each pass starts with it
 asm_size:      .res 2          ; total bytes emitted
 asm_errors:    .res 2          ; error count (pass 1 only)
+asm_err_line:  .res 2          ; the first error's line (an included file's:
+                               ;   its .inc line), 0 none: the REPL's bare `e`
 _line_num:      .res 2
 _main_line:     .res 2          ; .inc: the including line's number
 _in_inc:        .res 1          ; .inc: 0 the editor source, 1 a file (no
@@ -631,6 +634,10 @@ _log_msg:
         pha                     ; msg lo
         txa
         pha                     ; msg hi
+        cpy #LOG_ERR            ; an error: the first's line noted
+        bne :+                  ;   (_note_err, cold; the REPL's bare `e`)
+        CCALL _note_err
+:
         KIN
         jsr log_open            ; ";?" / ";!"
         lda _line_num
@@ -646,18 +653,6 @@ _log_msg:
 _log_rts:
         rts
 
-.ifdef PLATFORM_KERNAL_BANKED
-_kin:   pha
-        lda CPU_PORT
-        ora #$02
-        bne _kset               ; (always)
-_kout:  pha
-        lda CPU_PORT
-        and #$FD
-_kset:  sta CPU_PORT
-        pla
-        rts
-.endif
 
 ; ── .const name expr ───────────────────────────────────────────────────────
 ; The name is NUL-terminated in the line buffer (nothing reads that byte
@@ -855,6 +850,41 @@ _row:   ldy asm_pass
         KOUT
 _row_rts:
         rts
+
+; _kin / _kout — KIN / KOUT's bodies (c64): $01 bit 1 set / cleared, A
+; and C kept.
+.ifdef PLATFORM_KERNAL_BANKED
+_kin:   pha
+        lda CPU_PORT
+        ora #$02
+        bne _kset               ; (always)
+_kout:  pha
+        lda CPU_PORT
+        and #$FD
+_kset:  sta CPU_PORT
+        pla
+        rts
+.endif
+
+; _note_err — asm_err_line := this line, in the editor source's
+; numbering (an included file's error: its .inc line, _main_line), when
+; it is the assembly's first error.  Cold code (KCODE: KERNAL-free;
+; _log_msg's CCALL, inside a pass).  Clobbers A, X.
+        .segment "KCODE"
+_note_err:
+        lda asm_err_line
+        ora asm_err_line+1
+        bne @r
+        tax                     ; X = 0: _line_num
+        lda _in_inc
+        beq :+
+        ldx #_main_line - _line_num
+:       lda _line_num,x
+        sta asm_err_line
+        lda _line_num+1,x
+        sta asm_err_line+1
+@r:     rts
+        SEG_XCODE
 
 ; _proj_ax — A/X := the project's name: cur_project_name, or "out"
 ; while it is empty (the save line's and the returning row's).
@@ -1623,6 +1653,8 @@ asm_set_cpu:
         lda #0
         sta asm_errors
         sta asm_errors+1
+        sta asm_err_line        ; no error yet
+        sta asm_err_line+1
         sta _org_set            ; reset segment logging state
         sta _max_pc
         sta _max_pc+1

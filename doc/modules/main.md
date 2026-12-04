@@ -607,7 +607,7 @@ entry point keeps (editor state, breakpoint table) are
 `main_loop_top` (Interface above) is the loop's entry after any
 non-local transfer; `main_loop` is one iteration of it, called: a key
 (or a key chain's) dispatched to its handler, which returns — most by
-a tail call (`jmp enter_editor`, `jmp ed_handle_key`, `jmp io_sync`,
+a tail call (`jmp edit_plain`, `jmp ed_handle_key`, `jmp io_sync`,
 …), so every key's handler runs one return address (2 bytes) below
 the loop's SP.  RETURN runs `read_line`, then `run_line`: `exec_line`
 with `run_user_pending = 0` first; after `exec_line` returns:
@@ -899,7 +899,7 @@ end) · `lda #` the byte of `$0A04` the loader found · `sta $0A04` ·
 
 | Key | Action |
 |-----|--------|
-| RUN/STOP | Toggle REPL ↔ editor (`enter_editor` / `leave_editor`).  In the editor with a prompt open (`ed_prompt` ≠ 0, [editor.md § Find and go-to](editor.md#find-and-go-to)) it goes to `ed_handle_key` instead, which ends the prompt; the editor stays.  Edge-filtered by `stop_cooldown`: a press sets it, and while it is set further STOPs are swallowed; the `@wait` poll clears it when the STOP key reads released (c64 the KERNAL's STOP shadow `$91`, m65 `SCANSTOPKEY`).  `hygiene_after_userland` sets it after an NMI break, so the STOP still held from RUN/STOP+RESTORE does not toggle. |
+| RUN/STOP | Toggle REPL ↔ editor (repl.s's `edit_plain` → `enter_editor` / `leave_editor`; `edit_plain` forgets the last assembly's error line, [repl.md § `e`](repl.md#e--edit-at-line)).  In the editor with a prompt open (`ed_prompt` ≠ 0, [editor.md § Find and go-to](editor.md#find-and-go-to)) it goes to `ed_handle_key` instead, which ends the prompt; the editor stays.  Edge-filtered by `stop_cooldown`: a press sets it, and while it is set further STOPs are swallowed; the `@wait` poll clears it when the STOP key reads released (c64 the KERNAL's STOP shadow `$91`, m65 `SCANSTOPKEY`).  `hygiene_after_userland` sets it after an NMI break, so the STOP still held from RUN/STOP+RESTORE does not toggle. |
 | HELP (m65) | `help_popup` ([help.md](help.md)): the cheat sheet in a bordered window over the screen, in the REPL and in the editor, after an armed ESC sequence has ended (the key ends it) and before the state dispatch.  When RUN/STOP closed the window (C = 1), `main_loop` sets `stop_cooldown`. |
 | RUN/STOP+RESTORE | NMI — § NMI dispatch.  In userland: break into the debugger.  Otherwise `cse_refresh`, which always lands in the REPL (`state = ST_REPL`, the editor source kept), so the next keys are REPL keys, matching the screen. |
 | RESTORE alone | Nothing — at the prompt, in the editor, during a command and while a program runs (§ NMI dispatch). |

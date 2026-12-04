@@ -1441,3 +1441,20 @@ def test_stack_headroom_counts_from_the_kernals_cells(s, sp, row):
     assert bool(hits) == (row is not None), hits
     if row:
         s.find(row)
+
+
+def test_e_enters_the_editor_at_a_line_centred(cse_m65_prg, m65_snapshot):
+    """repl.md § `e` on the m65: the line centred in the mode's editor
+    rows (scr_ed_rows), the top line clamped (editor.md § ed_go_line)."""
+    s = M65Session(cse_m65_prg, m65_snapshot)
+    s.call("ed_ensure_init")
+    text = b"\r".join(b"\xa0NOP" for _ in range(100))
+    for ch in text:
+        s.call("gb_insert", a=ch)
+    for _ in text:                              # rewound, as `l` leaves it
+        s.call("gb_cursor_left")
+    s.type("e 50")
+    rows = s.v("scr_ed_rows")
+    assert s.v("state") == 2                    # ST_EDIT
+    assert s.w("ed_cur_line") == 49
+    assert s.w("ed_top_line") == 49 - rows // 2

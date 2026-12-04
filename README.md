@@ -489,6 +489,7 @@ hex digits.
 | `+` | `+ [EXPR]` | Advance by EXPR (default: block size) |
 | `-` | `- [EXPR]` | Retreat by EXPR (default: block size) |
 | `B` | `B [EXPR]` | Show or set block size (default `$10`); `B` is SHIFT+B |
+| `e` | `e [LINE]` | Edit at line: the editor, with that line centred (`e 42`); bare after `a` reported errors, at the first one |
 
 ### Inspect and edit memory
 
@@ -529,7 +530,9 @@ MEGA65 names the bank: `; org  0.2000-201b`; the C128 names it for a
 block you sent to a bank: `; org  11.2000-201b`), then `; ok` and a
 ready-made save line for the code in bank 0 (`AAAA:s "proj" $bbbb` —
 cursor up and RETURN saves the binary; none when all of it went to
-another bank), or `; N err` after the error rows.  After a
+another bank), or `; N err` after the error rows — then a bare `e`
+opens the editor at the first error's line (an error inside an
+included file: at its `.inc` line).  After a
 successful `a`, the current address moves to `main:` if the source
 defines it, and `g` runs it.
 
@@ -726,7 +729,9 @@ memory; RUN/STOP stops it (`break`).
 
 ## Editor
 
-Press RUN/STOP to enter the editor from the REPL and back.  The
+Press RUN/STOP to enter the editor from the REPL and back, or type
+`e 42` to enter it at line 42 (`e` alone after a failed `a`: at the
+first error).  The
 editor uses the whole screen above its status bar; on the C128 and
 the MEGA65 that is the current screen mode (switch modes at the REPL
 prompt).

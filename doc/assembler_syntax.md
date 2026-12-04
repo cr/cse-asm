@@ -629,7 +629,9 @@ assembler reads the first 39 characters of a line (79 on the C128 and
 the MEGA65); a
 longer line gets a warning `;!N: truncated` and loses the rest.  A
 line of exactly 39 (79) characters is read whole and gets no
-warning.  The messages:
+warning.  A bare `e` then enters the editor at the first error's line
+— for an error inside an included file, at its `.inc` line
+([repl.md § `e`](modules/repl.md#e--edit-at-line)).  The messages:
 [README.md § Source-assembly messages](../README.md#source-assembly-messages).
 
 ## Example Program

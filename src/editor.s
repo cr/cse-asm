@@ -11,6 +11,7 @@
 
         ; Exports owned by editor.s (L4 — rendering + input + disk):
         .export enter_editor, leave_editor
+        .export ed_go_line              ; repl.s: `e N` (KCODE: CCALL)
         .export ed_handle_key
         .export ed_render_status        ; main.s: F3's marker
         .export ed_new
@@ -1393,6 +1394,22 @@ _mark_clear:
 @r:     rts
 .endproc
 
+; ── _line_n — the go-to's rule: cb_line = N, the cursor to col 0 of
+; line N (N - 1; 0 is line 1; past the end the last line).  Clobbers
+; A, X, Y, ed_tmp, ed_scr.
+_line_n:
+        lda cb_line             ; line N is N - 1; 0 is line 1
+        ora cb_line+1
+        beq :++
+        lda cb_line
+        bne :+
+        dec cb_line+1
+:       dec cb_line
+:       lda cb_line
+        ldx cb_line+1
+        jmp _to_line            ; (the last line when there are fewer)
+
+
 ; ── _here / _goto — the cursor's place kept (cb_sl, cb_col) / gone back
 ; to (cb_sl's line, cb_col's column).  _goto clobbers A, X, Y, ed_tmp,
 ; ed_scr.
@@ -1423,7 +1440,7 @@ _goto:  lda cb_sl
         bcc @above              ; cur < top
         bne @below              ; 256 or more rows below
         cpx ED_ROWS
-        bcc @walk               ; in view: the top kept
+        bcc _view_walk          ; in view: the top kept
 @below: ldx ED_ROWS             ; below: onto the bottom row
         dex
         bne @move               ; (always: ED_ROWS > 1)
@@ -1436,7 +1453,10 @@ _goto:  lda cb_sl
         lda ed_cur_line+1
         adc #$FF
         sta ed_top_line+1
-@walk:  jsr find_line_start     ; ed_scr = the cursor's line's start;
+; _view_walk — ed_top_ptr := the start of the line X rows above the
+; cursor's (ed_go_line's tail too).  C=1.
+_view_walk:
+        jsr find_line_start     ; ed_scr = the cursor's line's start;
 @back:  txa                     ;   X rows to walk back (both keep X)
         beq @set
         jsr prev_line_start
@@ -1446,6 +1466,55 @@ _goto:  lda cb_sl
         sec                     ; done (ed_clip_key's C)
         rts
 .endproc
+
+; ── ed_go_line — the REPL's `e N` (A/X = N; repl.md § `e`): the cursor
+; to col 0 of line N, the go-to's rule, and the view centred on it as
+; far as the text allows (_view_mid).  Nothing drawn: enter_editor
+; draws.  Clobbers A, X, Y, ed_tmp, ed_scr, cb_line, cb_col.
+ed_go_line:
+        sta cb_line
+        stx cb_line+1
+        jsr _line_n
+; _view_mid — the top line := the cursor's - ED_ROWS / 2, at least 0
+; (no empty row above line 1) and at most ed_total_lines - ED_ROWS when
+; that is positive (no empty row below the text's end unless the text
+; is shorter than the view; the operator, 2026-12-04); ed_top_ptr
+; walked back to it.
+        lda ED_ROWS
+        lsr a
+        sta cb_col              ; (scratch: _here's, not live)
+        lda ed_cur_line         ; t := cur - rows / 2
+        sec
+        sbc cb_col
+        sta ed_top_line
+        lda ed_cur_line+1
+        sbc #0
+        sta ed_top_line+1
+        bcs :+
+        lda #0                  ;   or 0
+        sta ed_top_line
+        sta ed_top_line+1
+:       lda ed_total_lines      ; m := total - rows, or 0 (A:X)
+        sec
+        sbc ED_ROWS
+        tax
+        lda ed_total_lines+1
+        sbc #0
+        bcs :+
+        lda #0
+        tax
+:       cpx ed_top_line         ; t := m when m < t
+        pha
+        sbc ed_top_line+1
+        pla
+        bcs :+
+        stx ed_top_line
+        sta ed_top_line+1
+:       lda ed_cur_line         ; X := the cursor's row (< ED_ROWS)
+        sec
+        sbc ed_top_line
+        tax
+        jmp _view_fix::_view_walk
 
 ; ── _sel_bytes — the selected lines as the bytes before the cursor: the
 ; cursor to the start of the line after them (or to the text's end:
@@ -2043,16 +2112,7 @@ _goto:  lda cb_sl
 @sat:   lda #$FF
         sta cb_line
         sta cb_line+1
-@one:   lda cb_line             ; line N is N - 1; 0 is line 1
-        ora cb_line+1
-        beq :++
-        lda cb_line
-        bne :+
-        dec cb_line+1
-:       dec cb_line
-:       lda cb_line
-        ldx cb_line+1
-        jsr _to_line            ; (the last line when there are fewer)
+@one:   jsr _line_n             ; line N: the go-to's rule
         jsr _view_fix
         jsr ed_render
         jmp @close

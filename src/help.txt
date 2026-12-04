@@ -20,6 +20,7 @@ r ml:xxxx mh:xxxx the map, nvebdizc
 M [mb:xxxx d030:xx] the map
 @ addr            current address
 + [n]   - [n]     forward / back
+e [line]          edit at line
 l ["name"] [a [e]] load; prg with a
 s ["name"] [a [e]] save; prg with a
 $ [dev]           directory

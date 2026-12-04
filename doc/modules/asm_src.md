@@ -45,6 +45,14 @@ caller's again (`.cpu` never leaks).  The KERNAL is banked in
 - `asm_errors` (2B) — error count: every `emit_error` on pass 1, plus
   the vocal forward-reference errors of pass 0
   ([§ `_vocal_fwd_err`](#_vocal_fwd_err)).
+- `asm_err_line` (2B) — the line of the first error printed, in the
+  editor source's numbering: an error inside an included file counts
+  as its `.inc` line (`_main_line`); 0 when none.  Written by
+  `_note_err` (cold, `KCODE`: `_log_msg`'s `CCALL` for a `LOG_ERR`
+  row, inside a pass — on the c64 the KERNAL is out there, and the
+  25 B keep the resident floor) for the first; cleared at the assembly's
+  start, and by the REPL's `edit_plain` at every entry into the
+  editor; read by the REPL's bare `e` ([repl.md § `e`](repl.md#e--edit-at-line)).
 
 ### The CPU set
 
@@ -213,7 +221,9 @@ through `expr_eval32`.  `asm_assemble` zeroes `asm_pc`'s bank bytes and
 `asm_errors` += 1 and the line `;?N: msg` is printed
 ([§ Error and warning lines](#error-and-warning-lines)) through
 `_log_msg` (Y = the tag, A/X = the message — the truncation warning's
-`;!N:` line enters it too): for the print it sets `$01` bit 1 directly
+`;!N:` line enters it too; the first `LOG_ERR` row of an assembly
+records its line in `asm_err_line`, an included file's as its `.inc`
+line): for the print it sets `$01` bit 1 directly
 on the c64 (`KIN`, `jsr _kin` — `kernal_bank_in` is a no-op while
 `kernal_out` = 1) and clears it again afterwards (`KOUT`, `_kout`; both
 macros empty on m65 and c128).  Returns normally, so it may be reached by `jsr` or
@@ -447,6 +457,7 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_cpu_save` | 1 | the caller's `asm_cpu` |
 | `asm_size` | 2 | exported, above |
 | `asm_errors` | 2 | exported, above |
+| `asm_err_line` | 2 | exported, above: the first error's line (the REPL's bare `e`) |
 | `_line_num` | 2 | current source line, 1-based — of the included file while one is read |
 | `_main_line` | 2 | the including line's number while an included file is read ([§ `.inc`](#inc)) |
 | `_in_inc` | 1 | the line source: 0 the editor source, 1 an included file (no line read yet), 2 an included file whose `; file` row is out |
@@ -466,7 +477,7 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_org_set` | 1 | nonzero after the first `.org`/`.bas` of pass 0 |
 | `_dir_errs` | 1 | `asm_errors` (low byte) before a directive: the line-end check runs only when the directive reported nothing |
 
-Total 198 bytes; on m65 240 (`asm_def_bank` and the 40 more bytes of
+Total 200 bytes; on m65 242 (`asm_def_bank` and the 40 more bytes of
 `_line_buf`).
 
 `asm_pass` is not asm_src's: it is zp.s's

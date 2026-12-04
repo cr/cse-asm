@@ -3764,6 +3764,89 @@ Cycles: none on a hot path (the error's write once a pass).  Test time:
 main suite ~+1.5 s (a dozen REPL / editor tests, no drive but one
 `.inc` case), c128 ~+1 s, Tier X 0.
 
+**The operator's rulings and Go (2026-12-04):** *"1. center on screen
+but ensure that no empty lines appear over the first line.  Empty
+lines below the last line may only appear if the entire source is
+less than a screen long.  2. OK  3. OK, but call it 'edit at line'.
+Go."*
+1. The view centred, clamped: the top line at least line 1, and at
+   most `ed_total_lines − ED_ROWS` unless the text is shorter than the
+   view.
+2. A bare `e` after a failed `a` at the first error's line, an
+   included file's at its `.inc` line; any entry into the editor
+   forgets it.
+3. The help line and the README's row: `e [line]` — "edit at line".
+
+**Step 1** (with the code, the Go given): repl.md (`e`'s row, § `e`,
+the free keys), editor.md (`ed_go_line`, the mode switch through
+`edit_plain`), main.md (RUN/STOP), asm_src.md (`asm_err_line`),
+assembler_syntax.md (Assembly Output), README (the Navigation row, the
+editor and `a` paragraphs), help.txt (m65).
+
+**Step 2** *(docs against code)*: nothing enters the editor from a
+command today, and a command's return always draws the prompt
+(`run_line`): `e` returns one frame past it, the pop-trick repl.md §
+Command handler principles names, its stack shape the dispatch's (the
+handler runs at `exec_line`'s level).  The go-to's tail (the N − 1
+rule, `_to_line`) is shared, not copied (`_line_n`); `_view_fix`'s
+walk becomes `_view_walk`, called by both.  `asm_err_line` lives with
+the error count in asm_src (the REPL reads it, the REPL's `edit_plain`
+clears it: repl → asm_src, the existing downward edge; main → repl for
+RUN/STOP, the existing cycle).  The c128's packed area takes 2 B of BSS
+(35 B there); the handler `XHIGH`, the view `KHIGH`.
+
+**Step 3** *(tests)*: test_repl.py or a new test_repl_edit.py (C64):
+`e 30` in a 100-line text centres line 30 (top line 19 with 22 rows);
+`e 3` puts the top at line 1; `e 95` keeps the last line on the bottom
+row; `e 5` in a 10-line text: top line 1, empty rows below; `e 0` line
+1, `e 999` the last; bare `e` as RUN/STOP (the cursor kept); after a
+failed `a` (an error on line 7) bare `e` at line 7, a second bare `e`
+(after RUN/STOP back) RUN/STOP's; an error in an included file at its
+`.inc` line; `e nosuch` `;?expr undef` and the REPL stays; `e 4 x`
+`;?syntax`; the REPL screen after RUN/STOP back holds `e 30` and a
+fresh prompt.  m65 and c128: one each (`e N` centred in their height).
+test_help_text.py: the `e` line.  Main suite ~+1.5 s.
+
+### M2 — L1: the record (2026-12-04)
+
+**Landed** (the budgets first, then the feature): repl.s's `cmd_edit`
+and `edit_plain` (`SEG_XCODE`: the c128's `XHIGH`), the dispatch's `e`;
+editor.s's `ed_go_line` with `_view_mid`, the go-to's tail shared as
+`_line_n`, `_view_fix`'s walk as `_view_walk` (all `KCODE`); asm_src's
+`asm_err_line` (exported) and `_note_err` (`KCODE`, `_log_msg`'s
+`CCALL`); main.s's RUN/STOP through `edit_plain`; help.txt's
+`e [line]          edit at line`.
+
+**Sizes** (release, against dd4126ac): 6510 20 115 → 20 308 (+193),
+6502 19 848 → 20 041 (+193), m65 29 516 → 29 732 (+216, the help line
+in it), c128 22 812 → 22 983 (+171; the packed area 29 B left, its
+floor `1.8000`).  Per module (6510): editor `KCODE` +86, repl +59,
+asm_src +19 resident and +29 cold, BSS +2.  The C64 floor stays `$8D00`
+(it went to `$8C00` until `_note_err` moved cold: resident +103 against
+94 B free at the top; now +80, 14 B left below `$D000`); the 6510's cold
+room 649 → 534 B.
+Budgets 80 / 79 / 117 / 90 (the c128 within its 90).
+
+**The cost line missed**: ~65 B estimated, ~100 stated, +193 measured
+on the C64 — the Scope Creep trigger.  The shape reviewed before the
+commit: the clamped centring is ~70 B of 16-bit arithmetic (a byte-row
+form saves ~15 B at most), the first-error note ~25 B, the command's
+frame and prompt work ~45 B; one cut taken (the note cold, keeping the
+C64's floor page), none of the ruled behaviour given up.  For C28: the
+REPL-and-editor glue around a small feature is where the estimate fell
+short — the help line (m65), the dispatch entry, the frame handling.
+
+**Found on the way:** none in the product.  The test harness seeds
+text through `gb_insert` with the gap at the end and `ed_cur_line` 0 —
+a state the editor never holds; the tests rewind the gap first, as `l`
+leaves it (test_editor.py's pattern).
+
+**Tests:** test_repl_edit.py (new, 16: the centring and both clamps, 0
+and past the end, an expression, the rows drawn, the REPL's row and
+prompt; bare `e` as RUN/STOP, at the first error, forgotten after an
+entry, a clean `a`, an included file's error at its `.inc`; the error
+rows); test_m65_repl.py and test_c128_disk.py one each; test_help_text.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and

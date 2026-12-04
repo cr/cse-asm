@@ -834,6 +834,7 @@ nothing else happens — no step, no cold preview (as `j`).
 | `@` | seek    | —         | `@ $1000` or `@ main` | Set `cur_addr` to the expression (on m65 flat when it is, [§ Banks](#banks-m65)); bare or an expression error = no change.  Rejects trailing garbage. |
 | `+` | forward | —         | `+` or `+ $20` | Advance `cur_addr` by the expression, or by `block_size` when bare or 0; an expression error moves nothing.  Rejects trailing garbage. |
 | `-` | back    | —         | `-` or `- $20` | As `+`, backwards. |
+| `e` | edit at line | —     | `e`, `e 42`   | Enter the editor; with an expression, at the start of that line, centred ([§ `e`](#e--edit-at-line)).  Bare after a failed `a`: at its first error.  An expression error enters nothing.  Rejects trailing garbage. |
 
 ### Commands — I/O
 
@@ -1814,6 +1815,36 @@ choose the nine highlight colours for them; `C 0f 0b 0f 0e 18 12 14 03`
 sets the comments' colour (and the rules choose symbol to info).  The
 row is 37 columns: it fits 40.
 
+### `e` — edit at line
+
+`e` enters the editor as RUN/STOP does; `e N` first puts the cursor
+at the start of line N — an expression (typed numbers decimal:
+`e 42`, `e $2a`), the go-to's rule: 0 is line 1, a number past the
+end the last line ([editor.md § ed_go_line](editor.md#ed_go_line)) —
+with that line centred on the screen, as far as the text allows: no
+empty row above line 1, and empty rows below the last line only when
+the whole text is shorter than the screen.
+
+A bare `e` after an `a` with errors enters at the first error's line
+(`asm_err_line`, [asm_src.md](asm_src.md#asm_assemble)); for an error
+inside an included file, at the `.inc` line that read it (the editor
+holds the project).  Any entry into the editor — `e`, RUN/STOP —
+forgets that line, so a bare `e` after it is RUN/STOP's again.
+
+Before it enters, `e` ends its row and writes the next prompt
+(`nl_clear`, `show_prompt`), so the REPL screen the editor saves holds
+the `e 42` row and a fresh prompt below it; then it returns past
+`run_line`'s `show_prompt` (the pop-trick: one frame), which would
+draw the prompt over the editor.  An expression error or trailing
+text is the command's error row, and the REPL stays (§
+Single-expression command contract).  RUN/STOP's entry is the same
+tail, `edit_plain` (main.s's `main_loop`).
+
+The handler is `SEG_XCODE` (the c64's and m65's `CODE`, the c128's
+`XHIGH`: KERNAL-free, it calls `show_prompt` and `enter_editor`); the
+line's move and the view are editor.s's cold `ed_go_line`
+(`CCALL`).
+
 ### `u` — CPU mode
 
     u 6502       standard NMOS 6502                     every build
@@ -1834,7 +1865,6 @@ debugger's step follows the real CPU ([debugger.md § Next-PC](debugger.md#next-
 
 ### Free / reserved keys
 
-    e   reserved — editor mode (source buffer)
     p   reserved — print / evaluate
     v   reserved — visual mode
     n q w y z    free

@@ -41,6 +41,23 @@ Editor cursor and scroll position are the ones left at the last
 **Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `read_ptr` (= save_ptr);
 growth on the empty-buffer seed.
 
+### ed_go_line
+**In:** A/X = a line number N (1-based; the editor initialised,
+`ed_ensure_init`).
+**Out:** the cursor at col 0 of line N — 0 is line 1, past the end the
+last line (the go-to's rule and code, `_line_n`: N − 1, `_to_line`) —
+and the view centred on it as far as the text allows (`_view_mid`):
+`ed_top_line` = the cursor's line − ⌊`ED_ROWS` / 2⌋, at least 0 (no
+empty row above line 1) and at most `ed_total_lines` − `ED_ROWS` when
+that is positive (no empty row below the last line unless the whole
+text is shorter than the view); `ed_top_ptr` walked back to it
+(`_view_walk`, `_view_fix`'s tail).  Nothing drawn: `enter_editor`
+draws.
+**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `cb_line`, `cb_col`.
+
+Cold code (`KCODE`, through `CCALL` on the c64), beside the go-to; the
+REPL's `e` calls it ([repl.md § `e`](repl.md#e--edit-at-line)).
+
 ### leave_editor
 **In:** none
 **Out:** REPL screen RAM and cursor restored as `enter_editor` saved
@@ -232,6 +249,8 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_sel_bytes` | — | `cb_s`, `ed_tmp`, `cb_eof` | the selected lines as the bytes before the cursor (the cursor after them); the mark is its caller's to clear, when the key acts |
 | `_here` / `_goto` | — | `cb_sl`, `cb_col` | the cursor's place kept / gone back to |
 | `_view_fix` | — | `ed_top_ptr`, `ed_top_line` | the view after lines moved; the full redraw follows at the key's end |
+| `_view_walk` | X = the cursor's row | `ed_top_ptr` | `_view_fix`'s tail, `ed_go_line`'s too: the start of the line X rows above the cursor's |
+| `_line_n` | `cb_line` = N | the cursor | the go-to's rule (N − 1, 0 as line 1, past the end the last line) through `_to_line`; the go-to's and `ed_go_line`'s |
 | `_ins_capped` | A = byte | C=1 inserted; C=0 refused | the line's width after the insert measured first — the cursor's column, the byte's column after it (`next_col`), the rest of the line from there (`line_vwidth_from`) — and `gb_insert` only when it stays within `LAST_COL`: the cap of printable, INS, TAB and RETURN's tab (§ Long lines); a refused byte is never inserted, so the buffer neither grows nor drops its clipboard for it |
 | `next_col` | A = byte, X = vcol | A = X = the column after it; Z=1 when that wrapped past 255 | X + 1, or for a tab (`$A0` or `$09`) the next stop, (X or `TAB_WIDTH − 1`) + 1; clobbers nothing else |
 | `advance_to_vcol` | A = target col | — | cursor right toward the target, stopping at CR/EOF or before a char that would overshoot |
@@ -362,8 +381,9 @@ colour RAM too (§ Highlighting).
 ### Mode switching
 
 RUN/STOP toggles between REPL and editor; the main loop handles the
-key (with release debounce) and calls `enter_editor` /
-`leave_editor` ([main.md § Keyboard](main.md#keyboard)).
+key (with release debounce) and calls `enter_editor` — through the
+REPL's `edit_plain`, as `e` does ([repl.md § `e`](repl.md#e--edit-at-line)) —
+and `leave_editor` ([main.md § Keyboard](main.md#keyboard)).
 RUN/STOP+RESTORE in the editor redraws the REPL and sets
 `state = ST_REPL`; the source is kept
 ([main.md § Global keys](main.md#global-keys-both-modes)).
