@@ -265,6 +265,7 @@ closing quote is `;?N: exp "` (`.inc`'s name too).
 | `.align` | boundary | Emit $00 up to the next multiple |
 | `.bas` | ["text"] | Set the program counter to BASIC's program start (`$0801`; `$2001` on m65) and emit a BASIC SYS stub |
 | `.inc` | "name" | Assemble the lines of the SEQ file `name` here (`9:name`: on unit 9) |
+| `.brk` | [expr] | Emit `brk` (`$00`) and a signature byte (default `$00`) |
 
 The assembler runs two passes over the source (sizing, then
 emission); the pass mechanics are [asm_src.md](modules/asm_src.md).
@@ -487,6 +488,26 @@ pointer of `(zp,x)` and the CMOS `(zp)` must be defined above its use
 — else `;?N: bad insn`.  A `.const`
 itself must not read a later-defined symbol: `.const k later+1` is
 `;?N: fwd ref` and `k` stays undefined.
+
+### `.brk` — BRK and Its Signature Byte
+
+```
+.brk                ; $00 $00
+.brk $42            ; $00 $42
+```
+
+Two bytes: the `brk` opcode `$00`, then the signature byte — the
+expression's value, checked as `.db`'s values are (outside a byte is
+`;?N: ovfl`, its low byte still emitted), or `$00` without one.  A
+forward reference is fine: the size is two bytes whatever the value.
+One value only: `.brk 1, 2` is `;?N: bad val`.
+
+The pair is what the debugger's user-BRK workflow expects: a break on
+it stops with the program counter on the `$00`, and `o` and `c` go on
+two bytes later, as the CPU's own return from a BRK would
+([debugger.md § User BRK workflow](modules/debugger.md#user-brk-workflow)).
+The `brk` instruction itself is unchanged — one byte, the CPU's — and
+`d` shows the pair as `brk` and the signature byte's own row.
 
 ### `.bas` — Emit BASIC SYS Stub
 

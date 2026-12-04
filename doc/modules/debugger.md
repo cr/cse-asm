@@ -674,7 +674,9 @@ the rest of the session.
 
 ### User BRK workflow
 
-A `brk` the user placed in the program (with a signature byte,
+A `brk` the user placed in the program (with a signature byte:
+`.brk` / `.brk $XX`, the assembler's pair, [assembler_syntax.md §
+`.brk`](../assembler_syntax.md#brk--brk-and-its-signature-byte); or
 `brk` / `.db $XX`) stops as `DBG_BRK` with `brk_pc` at the `$00`:
 
 - **`o` and `c` skip it.**  `brk_skip_user` (repl.s) advances

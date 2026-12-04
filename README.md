@@ -638,8 +638,8 @@ stopped program.
 - `c` right after a breakpoint stop deletes that breakpoint, then
   continues — set it again with `b` to keep stopping there.
 - `c` and `o` step over a `brk` you put in your code, and the byte
-  after it, its signature byte (`brk` then `.db $NN`); `t` stays on
-  it.
+  after it, its signature byte — `.brk` writes the pair (`.brk $42`:
+  `$00 $42`); `t` stays on it.
 - A step whose next instruction lies outside your memory (a jump
   into ROM or into CSE) is refused with `;!range`; the session
   stays, `c` runs on.  Stepping into a `jsr` to the ROM (C64:
@@ -923,6 +923,7 @@ quad instructions `adcq` `andq` `aslq` `asrq` `bitq` `cmpq` `deq`
     .bas                    ; a BASIC line that starts your code
     .bas "title"            ; the same, with a REM
     .inc "lib"              ; assemble the source file lib here
+    .brk $42                ; brk and its signature byte, a stop for the debugger
 
 A directive's arguments end its line; only a comment may follow.
 
@@ -944,6 +945,9 @@ A directive's arguments end its line; only a comment may follow.
   BASIC program, `0 SYS <address>`, that calls the code after it.
   The saved PRG then starts with `RUN`.  `.bas "text"` appends
   `:REM text`.
+- **`.brk`** writes `brk` and a signature byte — `$00` or the value
+  given — the two bytes `c` and `o` step over after a break there
+  ([Debugging](#debugging)).
 - **`.inc "lib"`** assembles the source file `lib` from disk at that
   point, as if its lines were typed there — same labels, same program
   counter — read on each pass and never loaded into the editor, so

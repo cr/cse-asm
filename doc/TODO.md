@@ -3914,6 +3914,43 @@ test of the skip on the C64 (`.brk $42` assembled, `j`, the break, `c`
 past it: ~0.5 s); c128 and m65 ride on the bundle's coverage of the
 shared handler (a build check), Tier X 0.
 
+**The operator's rulings (2026-12-04):** *"1. No changes to the
+assembler or disassembler, directive only.  2. 00  3. No special
+handling of plain brk.  No warnings, no guardrails  4. Of course, add
+it to the README and help cheat sheet."* — all four as recommended.
+
+**Step 1 — the docs at the desired state:** assembler_syntax.md (the
+summary's row, § `.brk`), asm_src.md (the directive names),
+debugger.md § User BRK workflow (`.brk` as the pair), the README (the
+directive list, its bullet, Debugging's `c` / `o` row); help.txt's
+line `.brk [n]          brk + signature byte` lands with the code (the
+m65's `FDATA`).
+
+**Step 2 — CDD analysis.**  `brk_skip_user` tests only the byte at
+`brk_pc` (`$00`) and adds two: any signature byte works, `.brk`'s
+default `$00` included (a stray jump onto it is a second BRK).  The
+directive table: `brk` takes index 11 on every build, the m65's `dd`
+moves to 12 (the tables' order, as A1's `inc` did).  The value: `.db`'s
+path (`emit_data_bytes`, a byte's width) held to one value — the line-end
+check after the handler reports a `, 2` as `bad val`, so no count is
+needed if the handler stops after one value; to verify in the code
+(`.db`'s loop consumes the comma itself).  The c128's packed area: 7 B
+of RODATA (29 B left).  No other module changes: asm_line,
+the mnemonic tables, dasm and the REPL's `.` untouched (ruling 1).
+
+**Step 3 — TDD analysis.**  test_asm_src.py (Tier U, the asm_src
+bundle): `.brk` → `00 00`; `.brk $42` → `00 42`; `.brk later` with
+`later` defined below → the pair and the layout after it unmoved;
+`.brk 300` → `ovfl`, `00 2c` laid out; `.brk 1, 2` → `bad val`; `brk`
+alone still one byte.  test_kernel_transition.py: `.brk $42`
+assembled with `a`, `j`, the break at the `$00`, `c` past both bytes
+(test_c_skips_user_brk's program, from a source).  test_help_text.py:
+the directive's line (its directive check reads the summary table).
+Main suite ~+0.6 s; c128 and m65 0 (the handler is the shared source;
+their builds link it), Tier X 0.
+
+*Awaiting the operator's Go.*
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and

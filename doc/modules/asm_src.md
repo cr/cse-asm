@@ -420,7 +420,7 @@ after a `.const` name) is not restored.
 **Directive recognition.**  `process_directive` is entered with
 `expr_ptr` on the first character after the dot.  It looks the word up
 in `_dir_names` (`align`, `bas`, `cpu`, `const`, `db`, `dw`, `org`,
-`res`, `str`, `scr`, `inc` and on m65 `dd`; each its handler's index, the
+`res`, `str`, `scr`, `inc`, `brk` and on m65 `dd`; each its handler's index, the
 name, NUL; `$FF`-terminated — `cpu_names`' format, through
 `name_lookup`).  A name matches only when the word
 also ends there — at whitespace ($20, $A0, $09), `;` or NUL — so `.co`,
