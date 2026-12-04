@@ -5855,14 +5855,10 @@ prg_ok_done:
         cmp rp_flat
         beq :+
         jmp _range_err
-:       lda rp_flat
-        bmi @prg                ; a bank address: no question
-        lda #<str_save
+:       lda #<str_save
         ldx #>str_save
-        jsr mmu_gate            ; off the load state: `;!mmu`, `save? y/n`
-        bcs @prg
-        jmp nl_clear
-@prg:   lda #1                  ; the mode again: PRG
+        jsr mmu_gate            ; off the rest state: `;!mmu`, `save? y/n`
+        lda #1                  ; the mode again: PRG
 @named:
 .endif
         pha                     ; save mode across print_op_name
@@ -5991,18 +5987,15 @@ ls_arg:
         rts
 
 ; load_prg_acc — `l` of a PRG: the gate at a 16-bit address off the
-; load state, then disk_load_prg with ld_byte; the row of what landed,
+; rest state, then disk_load_prg with ld_byte; the row of what landed,
 ; `;?range` when the guard stopped it, the drive's status.
 load_prg_acc:
         lda cnt_flat
         sta rp_flat             ; the target's space
-        bmi :+                  ; a bank address: no question
         lda #<str_load
         ldx #>str_load
-        jsr mmu_gate            ; off the load state: `;!mmu`, `load? y/n`
-        bcs :+
-        jmp nl_clear
-:       lda #<str_load_pfx
+        jsr mmu_gate            ; off the rest state: `;!mmu`, `load? y/n`
+        lda #<str_load_pfx
         ldx #>str_load_pfx
         jsr print_op_name
         lda rp_next_lo
@@ -6170,9 +6163,13 @@ sv_byte:
 ; mmu_off — Z=1 when the view is the rest state (reg_cfg, um_p0,
 ; um_rcr against c128_premise).  Clobbers A, X.
 ; mmu_warn — `;!mmu` when it is not; Z as mmu_off's.  Clobbers A, X, Y.
-; mmu_gate — mmu_warn, then — when it printed — query_user with the
-; stem A/X: C=1 go on (the rest state, or a yes).  Clobbers A, X, Y.
+; mmu_gate — `s` / `l`'s question: at a 16-bit address (rp_flat) off
+; the rest state mmu_warn, then query_user with the stem A/X; returns
+; to go on (a bank address, the rest state, a yes); a no ends the
+; command (the pop-trick: past the caller, nl_clear).  Clobbers A, X, Y.
 mmu_gate:
+        bit rp_flat             ; a bank address: no question
+        bmi @r
         pha
         txa
         pha
@@ -6181,11 +6178,14 @@ mmu_gate:
         pla
         tax
         pla
-        jmp query_user
+        jsr query_user
+        bcs @r
+        pla                     ; no: the command ends
+        pla
+        jmp nl_clear
 @yes:   pla
         pla
-        sec
-        rts
+@r:     rts
 mmu_warn:
         jsr mmu_off
         beq mmu_r

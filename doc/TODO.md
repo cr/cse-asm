@@ -7656,6 +7656,8 @@ item 3 and the m65 items), four sizes in each commit; at the close
 the main suite, `tests/c128`, Tier X, clean builds of base and head in
 a scratch worktree for all four builds, `make size-baseline`.
 
+**Go: the operator, 2026-12-04 — "Go, all with A".**
+
 **For the operator's Go:** items 1–6, and A.
 
 ### Open rulings (the operator's)
