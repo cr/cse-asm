@@ -3847,6 +3847,73 @@ prompt; bare `e` as RUN/STOP, at the first error, forgotten after an
 entry, a clean `a`, an included file's error at its `.inc`; the error
 rows); test_m65_repl.py and test_c128_disk.py one each; test_help_text.
 
+### M2 — A7, `.brk [n]`: the design (2026-12-04, for the operator's rulings)
+
+M2's last item ([§ The assembler](#the-assembler-the-focus), A7;
+§ Ideas › Features' `.brk` entry: *"emit a 2-byte BRK instruction (BRK
+opcode + signature byte).  Optional `n` is the signature byte (default
+0).  Replaces the verbose `brk; .db $XX` pattern … forgetting the .db
+loses the next code byte to CSE's STEP_OVER / continue +2 skip."*).
+
+**What the code has** (a survey, 2026-12-04):
+- `brk` is an implied instruction: one byte, `$00`; an operand is
+  `;?N: bad insn` in a source and `;?syntax` at the REPL's `.`.
+- The debugger's user-BRK workflow (debugger.md § User BRK workflow):
+  a break stops with `brk_pc` on the `$00`; `o` and `c` skip two bytes
+  (`brk_skip_user`), as the CPU's RTI from a BRK would; `t` stays on
+  it.  A `brk` written without its signature byte loses the next byte
+  to that skip: the documented pairing is `brk` / `.db $xx`.
+- Directives: `_dir_names` (12 names since A1), the RTS dispatch, the
+  line-end check after a handler; `.db`'s value check (`ovfl` past a
+  byte, its low byte still emitted).
+- `d` disassembles a `$00` as `brk`, one byte; the signature byte is
+  the next row.
+
+**The design** *(mine)*:
+
+1. **`.brk [n]`** — `$00`, then the signature byte: `n`, an expression
+   checked as `.db`'s values are (`ovfl` past a byte, the layout kept),
+   or `$00` without one.  Two bytes always, both passes; a forward
+   reference is fine (two bytes whatever the value, as `.db`).
+2. **One value**: `.brk 1, 2` is `;?N: bad val` (the line-end check
+   after the one value), not `brk` and a `.db` list — the directive
+   names one instruction.
+3. **The handler** emits `$00` and enters `.db`'s value path for the
+   one byte (`emit_data_bytes` with its count held to one), or emits a
+   second `$00` at the line's end — no second value check.
+4. **Nothing else changes**: `brk` stays the one-byte instruction (a
+   `brk` with an operand, in a source or at `.`, stays an error); `d`
+   shows the pair as `brk` and the signature's own row.
+
+**For the operator's rulings:**
+
+1. **The form**: (a) the directive `.brk [n]` — *recommended* (the
+   roadmap's; the instruction tables, `.` and the disassembler
+   untouched); (b) `brk n` as an operand of the instruction too, in a
+   source and at `.` (a second BRK form in asm_line's mode tables, on
+   every CPU set).
+2. **The default signature byte**: (a) `$00` — *recommended* (the
+   Ideas entry; a stray jump onto it is a second BRK, not an
+   instruction); (b) `$EA`, a `nop` if execution ever lands on it.
+3. **A plain `brk` in a source**: (a) left as it is — *recommended*
+   (the CPU's instruction, one byte; the skip's cost is documented);
+   (b) a warning `;!N: brk` that the next byte is the signature.
+4. **The help and README**: `.brk [n]` with `brk + signature byte`
+   in the m65 popup's directives and README's directive list —
+   *recommended*.
+
+*Cost line* *(C28, L1's lesson: the glue counted — the table entry,
+the help line, the docs' rows)*: `_dir_names` `brk` and its dispatch
+entries 7 B (RODATA), the handler ~15 B, the m65's help line ~30 B
+(`FDATA`) — **~22 B estimated a build, ~35 B stated (m65 ~65)**.
+Where: c64 resident with asm_src (14 B to the 6510's `$D000` before its
+floor moves a page; 172 B to its next block); m65 the window; c128
+`XHIGH` for the handler, the packed area 7 B of RODATA (29 B there).
+Test time: the asm_src bundle (Tier U, ~0.1 s) and one integration
+test of the skip on the C64 (`.brk $42` assembled, `j`, the break, `c`
+past it: ~0.5 s); c128 and m65 ride on the bundle's coverage of the
+shared handler (a build check), Tier X 0.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
