@@ -376,7 +376,7 @@ saved 0, flags 1) if nonzero and slot 9 = (`step_next_hi`, saved 0,
 flags 1) if nonzero.  Nothing is patched yet (`patch_all` does that
 on the way out).  On m65 each slot holds the next PC's flat address
 under the program's bank state (`step_bp_arm`,
-[breakpoints.md § step_bp_arm (m65)](breakpoints.md#step_bp_arm-m65)).
+[breakpoints.md § step_bp_arm (m65)](breakpoints.md#step_bp_arm-m65-c128)).
 **Clobbers:** A, X, Y; on m65 also `rp_ptr` (`step_bp_arm`)
 
 Callers: as `step_next_pc`.
@@ -700,9 +700,8 @@ b -N            delete slot N (1-8)
 b *             delete all
 ```
 
-`b ADDR` requires `$0800 ≤ addr < clip_base` on c64 (c128: a CPU
-address from `workstart` to `$BFFF`, a bank address refused; m65: a byte the
-write guard takes a breakpoint on — not CSE's page, the DOS buffers,
+`b ADDR` requires `$0800 ≤ addr < clip_base` on c64 (c128 and m65: a
+byte the write guard takes a breakpoint on — on m65 — not CSE's page, the DOS buffers,
 banks 2–3 or the I/O megabyte, [repl.md § Banks](repl.md#banks-m65);
 else `;?range`) and reuses the slot that already holds
 the address; a full table is `;?full`, a slot number outside 1–8
@@ -724,6 +723,41 @@ exempt as on c64.  Caveat: a step over an instruction that changes the
 map (`MAP`, a store to the CPU port or `$D030`) arms the next BRK
 where the *old* map put the next PC; a breakpoint set under the new
 map is hit as usual.
+
+**c128 (C8c):** a breakpoint is a **RAM byte** — one of RAM 0–3 and
+an address —, set from either address form as on m65: `b 11.2000`
+RAM 1's own byte; `b 1.2000` the RAM the KERNAL's bank 1 shows there
+(a KERNAL bank that shows ROM or I/O at the address: `;?range`);
+`b $2000` the RAM the current view shows there — at rest bank 0's,
+RAM 0; at a break the stopped program's state, so in a RAM-1 program
+RAM 1 (§ `j` / `g`, *the view*).  The slot keeps the byte's RAM as the
+configuration that reaches it, `$3F` / `$7F` / `$BF` / `$FF`
+([breakpoints.md § Table layout](breakpoints.md#table-layout)), fixed
+when the breakpoint is set: **no MMU state the program installs
+between a patch and its restore can move the restore** (the
+operator's requirement, 2026-12-04) — the patch and the restore reach
+that RAM under that configuration, whatever `$FF00`, `$D506` or the
+page pointers hold.  The list shows every slot in the raw form
+(`; bp 1: 11.2000`, `10.3000` in RAM 0 too — the slot is physical).
+A target is what the write guard takes, by the RAM it is
+([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)):
+RAM 0 below `workstart` (`b $1300`) and beneath the ROMs included,
+RAM 1 below the source text, RAM 2 and 3; not common RAM's routines,
+the interrupt page and vectors, the source, the clipboard and CSE —
+and not a byte the patch cannot reach: RAM 1–3's bottom 1 K (common
+RAM shows RAM 0 there under every configuration the patch can use)
+and `$FF00–$FF04` (the MMU's in every configuration): `;?range`.
+
+A break's hit test reads the break's PC through the state the break
+captured (`reg_cfg`, `um_rcr`): the RAM the CPU fetched the BRK from,
+or none where that state shows ROM or I/O — so a breakpoint on RAM 0's
+`$2000` does not answer a BRK the program executed in RAM 1's.  A
+step arms its BRKs the same way: at the next PCs' RAM under the
+program's state, wherever that is — RAM 0, RAM 1–3, common RAM; a next
+PC the state shows as ROM or I/O is `;!range`, as is one the guard
+refuses (`brk_stub` exempt).  m65's caveat holds: a step over the
+program's own `sta $FF00` arms its BRK where the *old* state put the
+next PC.
 
 ### `c`
 
@@ -907,9 +941,9 @@ resumed.
   on m65 it is the byte the address reaches through the program's
   bank state (`bp_range_check` → `bp_cpu_ok` → `bp_flat_ok`), which
   must lie in `0.2000–0.BFFF`, `1.2000–1.F6FF` or `4.0000–5.FFFF`
-  (§ `b`); on c128 bank 0's `workstart–$BFFF`, a step's target also
-  where the program's `$FF00` shows that RAM (a program stepped in a
-  RAM-1 configuration, or over a ROM, gets `;!range`).
+  (§ `b`); on c128 the RAM the program's state fetches the next PC
+  from, by the write guard (§ `b`, c128: a program in RAM 1–3 steps;
+  a next PC under a ROM or in the I/O is `;!range`).
 - `o` over a `JSR` or a branch whose fall-through is never reached
   (a routine that does not return, a loop that exits sideways) runs
   free; RUN/STOP+RESTORE breaks in.

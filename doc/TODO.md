@@ -6612,7 +6612,8 @@ sixteen banks, `$10`–`$13` RAM 0–3 raw.
   `;!mmu` in `a`'s report ([§ C8b — the delta](#c8b--s-l-and-the-assembler-through-the-mmu-the-delta-2026-12-04-awaiting-the-operators-go)).
   *Done 2026-12-04 with its amendment, the two states and `j` / `g` on
   all three machines ([§ C8b — the record](#c8b--the-record-2026-12-04)).*
-- **C8c — breakpoints and steps outside RAM 0.**  *(planned)*.
+- **C8c — breakpoints and steps outside RAM 0.**  *(the delta:
+  [§ C8c — the delta](#c8c--breakpoints-and-steps-outside-ram-0-the-delta-2026-12-04-awaiting-the-operators-go))*.
 
 **Step 1 (C8a) — done.**  repl.md: § Banks (c128) rewritten (the
 three forms, the twenty banks, the literal's two shapes, the flag
@@ -7703,6 +7704,143 @@ errors (the two `conftest` modules collide) — the paths run apart, as
 build_system.md says.
 
 *Looked at and left* are the delta's.
+
+### C8c — breakpoints and steps outside RAM 0: the delta (2026-12-04, awaiting the operator's Go)
+
+*The operator, 2026-12-04: "Start with 8c."  The concept and its four
+rulings, recommended and taken ("OK with the recommendations.
+Proceed"), with one requirement of the operator's own:*
+
+> *"We must guarantee that changing mmu mappings can't get in the way
+> of restoring 16 bit breakpoints."*
+
+**The rulings:**
+
+1. **A breakpoint is a RAM byte** — one of RAM 0–3 and an address.
+   `b 11.2000` RAM 1's own byte; `b 1.2000` the RAM the KERNAL's bank 1
+   shows there (ROM or I/O there: `;?range`); the list in the raw
+   form, `; bp 1: 11.2000`.
+2. **`b $2000` through the view** — at rest RAM 0, as today; at a
+   break the stopped program's state, so RAM 1 in a RAM-1 program.
+3. **The write guard alone decides** where a breakpoint may go, as on
+   m65 — the `workstart`–`$BFFF` window goes: `$1300`, RAM 0 under
+   the ROMs, RAM 1 below the source, RAM 2 and 3.
+4. **Steps wherever the program's state fetches RAM** — RAM 0–3,
+   common RAM; ROM and I/O stay `;!range`.
+
+**The requirement, by construction:** a slot keeps the configuration
+that reaches its byte (`$3F` | the RAM in bits 7–6), fixed when the
+breakpoint is set; `patch_all` and `unpatch_all` load it with the
+address into `rp_ptr` and go through the far entries under it.  No
+state of the program's is read between set and restore, so no `$FF00`,
+`$D506` or page pointer it installs can move a restore — the m65's
+guarantee (a flat address), and today's c128 one (`$3F` for RAM 0),
+for every RAM.
+
+**The facts** the design rests on, all recorded before: a far access
+under `$7F` / `$BF` / `$FF` reaches RAM 1–3 from `$0400` to `$FEFF`
+(C3b, `c128_far.json`); common RAM's bottom 1 K is RAM 0 under every
+configuration (C3a); a BRK from a RAM-1 configuration, common RAM on
+or off, breaks and resumes (C3a, code review 4's C1:
+`test_a_break_without_common_ram_in_ram_1_resumes`).  None to record.
+What follows from them: RAM 1–3's bottom 1 K cannot be patched under
+a configuration (common RAM shows RAM 0 there), and `$FF00–$FF04` are
+the MMU's in every configuration — both `;?range`.
+
+**Step 1 — done.**  debugger.md § `b` (the c128 paragraph: the RAM
+byte, the two address forms, the requirement, the hit test, the
+steps) and § Single-step's target rule; breakpoints.md (the c128
+column of the slot layout, `SLOT_PTR`, *On c128* under patch/unpatch,
+the `_flat` entries and the step routines for c128, BSS 51, Depends
+on); repl.md § Banks (c128) and the `b` row; memory_design.md § The
+write guard (c128); userland_contract.md § On c128 (also C8b's missed
+"`workstart` to `$FEFF`" for the assembler); README § The C128's
+banks.
+
+*Cost line* (an estimate): c64 and m65 **0 B**.  c128 ~+150–220 B:
+`ram_at` (the RAM a CPU address shows under a state: common RAM, the
+ROM / I/O test by quarter, the bank bits) ~45, less the step gate's
+mask it replaces ~20; the slot's third byte in set, find, `SLOT_PTR`,
+the empty test ~20; `b` at a bank address (the KERNAL bank's
+configuration or the raw bank's, then `ram_at` under it) ~30; the
+guard for a breakpoint by RAM (`span_ok` in the raw space) and the
+two unreachable rows ~25; the list's raw form ~15; the step arm and
+the step hit test through `ram_at` ~35; `in_common` moves to
+debugger.s (0).  BSS +10 (the slots).  ~22 320–22 390 B: **88
+blocks** (22 528), the floor ~`1.8000` — at the line `memory_design.md`
+§ Memory Map — c128 holds, so the floor is a measured item.  Cycles:
+`patch_all` / `unpatch_all` per slot +~10; the BRK hit test +~60
+(`ram_at`).
+
+**Step 2 — CDD Analysis** (docs against the code at 2ada5736).
+
+*Items for the Go:*
+
+1. **The slot** (bp.inc): c128 `SLOT_SIZE` 5, `BP_SAVED` 3,
+   `BP_FLAGS` 4; `SLOT_PTR` loads the third byte (not `#CFG_RAM0`);
+   `SLOT_OR_X` and `SLOT_EQ_X` take it (an empty slot: address and
+   configuration 0 — `0.0000` is no target, as m65's); `dbg_bp_del`'s
+   slot × 5; `step_bp` at `+ 40`.
+2. **`ram_at`** (debugger.s, beside the state it reads): A/X a CPU
+   address, Y a configuration, the common-RAM test against `um_rcr`
+   (`in_common` and `common_pg` move here from repl.s, which imports
+   them) → `rp_ptr` = the address and `$3F` | its RAM, C=0; C=1 where
+   Y's configuration shows ROM or I/O, or `$FF00–$FF04`.  The state's
+   entry `ram_at_view` takes Y = `reg_cfg`.
+3. **`b`** (repl.s `cmd_brk`): a 16-bit address through `ram_at_view`,
+   a KERNAL bank address through `ram_at` with `cfg_tbl`'s value, a
+   raw one straight (`$3F` | (bank − `$10`) << 6; its bottom 1 K
+   refused); then `bp_ok` — the write guard (`span_ok` in the raw
+   space `$90` | the RAM) — and `dbg_bp_set_flat`.  The c128's
+   `bp_range_check` window goes.
+4. **The list**: `; bp N: ` then the raw form (`bank_dot` of `$10` |
+   the RAM, four hex digits).
+5. **The break** (main.s): `cse_brk_handler`'s hit test calls
+   `ram_at_view` on the PC (the state just captured) and
+   `dbg_bp_find_flat`; a PC under ROM or I/O matches no slot.  The step
+   match through `dbg_step_find`'s c128 body (three bytes, as m65's
+   four), not the two-byte loop.
+6. **The steps** (debugger.s `arm_step_bp`, repl.s
+   `bp_range_check_step`): each next PC through `ram_at_view` into its
+   slot (`step_bp_arm`'s c128 body); C=1 or the guard's refusal →
+   `;!range`; `brk_stub` exempt as today.  The mask table goes.
+7. **Tests' surface:** none test-only.
+
+*Handoff audit (C14):*
+
+| Consumer | Holds? |
+|---|---|
+| `bp_table` readers (`cmd_brk`'s list, `arm_step_bp`, main.s's step loop, `step_cleanup`'s re-enable of `rp_dis_bp`) | each by `SLOT_SIZE` / `BP_FLAGS`, or moved to the routines above — to walk at Step 4 |
+| `dbg_bp_hit` (the panel's `; brk N`, `t` / `o`'s disable, `c`'s delete) | unchanged: a slot number |
+| `in_common`'s callers in repl.s (`acc_space`) | import it; the same contract |
+| the S2 tests (a breakpoint restored into bank 0 whatever `$FF00`, under BASIC's ROM) | hold by construction: `b $2100` at rest is `10.2100`'s slot under `$3F`, as today |
+| c64, m65 | untouched: bp.inc's c64 / m65 values, their bodies |
+
+*Not received, filed:* a breakpoint on RAM 1–3's bottom 1 K or under
+`$FF00–$FF04` (the raw window could patch the first; no program runs
+there with common RAM on); the m65's caveat for a step over a state
+change holds here too, as documented.
+
+**Step 3 — TDD Analysis.**  Tests first, failing
+(`tests/c128/test_c128_monitor.py` unless named):
+
+| Test | K | Holds |
+|---|---|---|
+| a breakpoint in RAM 1 | K1 | `b 11.2000`, `j 1.2000` (code there): breaks at `$2000`, the list `; bp 1: 11.2000`; after `c` RAM 1's byte is the program's again, RAM 0's untouched |
+| the requirement | K2 | a program in RAM 1 that switches to `$3F`, then `$0E`, then moves `$D506` and the page-0 pointer, and breaks elsewhere: every slot's byte restored where it was set — RAM 1's and RAM 0's — through each state |
+| `b $2000` through the view | K1 | at rest `; bp 1: 10.2000`; at a break in a RAM-1 program `11.2000` |
+| a RAM 0 slot not answering RAM 1 | K1 | `b 10.2000`, a program running RAM 1's `$2000`: no break there |
+| the guard decides | K1 | `b $1300` set and hit; `b 0f.e000` (ROM), `b 11.0200` (RAM 1's bottom 1 K), `b $FF02`, a byte in the source (`11.(clip)`) `;?range` (restates `test_the_write_guard_and_the_limits`' `B $C000`, `B 1.2000`) |
+| steps in RAM 1 | K1 | `t` / `o` through a RAM-1 program (restates the test that a RAM-1 configuration's step is `;!range`); a step into the KERNAL ROM still `;!range` |
+| Tier X | K5 | x128: `b 11.xxxx`, `j 1.xxxx`, the break and the restore on x128 itself |
+
+*Restated:* `test_a_breakpoint_is_restored_into_bank_0_whatever_the_ff00`
+and `…_under_a_rom_saves_the_ram` keep their assertions (bank 0's
+slots); the list's form in any c128 test that prints `; bp N: $AAAA`.
+*Test time:* ~+4 s on the c128 path (60 s of 75), Tier X +~3 s.
+
+**For the operator's Go:** items 1–7, the cost line (88 blocks, the
+floor ~`1.8000` measured), the tests.
 
 ### Open rulings (the operator's)
 

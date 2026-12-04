@@ -821,7 +821,7 @@ The debug-session gates of these commands, `t`/`o`, `a` and `R` are
 | `r` | registers | —         | `r` or `r a:05 x:07` | Bare = show.  Fields by label in any order and subset: `a:XX` `x:XX` `y:XX` `s:XX` `pc:XXXX` (hex digits), on m65 also `z:XX` `b:XX` and the map halves `ml:XXXX` `mh:XXXX` ([§ The map in `r` and `M`](#the-map-in-r-and-m)), and the 8-character flags field (`nv-bdizc`; uppercase = set, lowercase / `-` / `.` = clear; bit 5 stays 0; on m65 `nvebdizc`, bit 5 the 45GS02's `E`, [debugger.md § `r`](debugger.md#r)).  The whole line is checked before anything is applied; a bad field is `;?syntax`. |
 | `M` | map (m65) | —       | `M`, `M mb:0000 d030:64` | The program's map: one `; map` row per run of 4 K pages with one translation and kind, then the editable row `M mb:LLUU d030:XX`.  Fields `mb:LLUU` (4 hex digits, the megabyte selectors) and `d030:XX` (2) in any order; the whole line is checked first, then applied, then the map listed; a bad field is `;?syntax`.  See [§ The map in `r` and `M`](#the-map-in-r-and-m). |
 | `M` | MMU (c128) | —      | `M`, `M 15`, `M cr:0e rc:04` | The program's MMU state: one `; map` row per stretch that maps alike, then the editable row `M cr:XX rc:XX d030:XX`.  `M N` sets bank `N`'s state (`$0`–`$13`; above it `;?range`); fields in any order, the whole line checked first, then applied, then listed; a bad field is `;?syntax`.  See [§ The MMU in `M`](#the-mmu-in-m-c128). |
-| `b` | breakpoint| —         | `b $1020`, `b main`, `b -1`, `b *`, `b` | Set (expression; c64: must be in the workspace, m65: where the write guard takes a breakpoint, [§ Banks](#banks-m65); else `;?range`; an address already set reuses its slot), delete slot 1–8, clear all, list the 8 user slots.  An expression error is its `;?expr` row alone; trailing garbage is `;?syntax`.  See [breakpoints.md](breakpoints.md). |
+| `b` | breakpoint| —         | `b $1020`, `b main`, `b -1`, `b *`, `b` | Set (expression; c64: must be in the workspace, m65: where the write guard takes a breakpoint, [§ Banks](#banks-m65); c128: a RAM byte by either address form, [debugger.md § `b`](debugger.md#b); else `;?range`; an address already set reuses its slot), delete slot 1–8, clear all, list the 8 user slots.  An expression error is its `;?expr` row alone; trailing garbage is `;?syntax`.  See [breakpoints.md](breakpoints.md). |
 | `t` | trace     | —         | `t` or `t 5`    | Step into, count = expression (default 1).  No session: cold preview — of `g`'s start, at a current address that names a bank of `j`'s.  Rejects trailing garbage. |
 | `o` | trace over| —         | `o` or `o 5`    | Step over (a `jsr` runs to completion), otherwise as `t`. |
 
@@ -1574,8 +1574,11 @@ evaluator is the C64's:
   does not reach CSE.  From then on the address is a CPU address in
   that state (a break shows `2010:`).  `j $2000` goes there in the
   state as it stands; `g` starts `main`, a CPU address, in the SYS
-  state ([§ The MMU in `M`](#the-mmu-in-m-c128)).  A bank address is
-  not a breakpoint: `b 1.2000` is `;?range` (C8c).
+  state ([§ The MMU in `M`](#the-mmu-in-m-c128)).  A breakpoint is a
+  RAM byte (C8c, [debugger.md § `b`](debugger.md#b)): `b 11.2000`
+  RAM 1's own, `b 1.2000` the RAM bank 1 shows there, `b $2000` the
+  RAM the view shows there; the list shows the raw form
+  (`; bp 1: 11.2000`).
 - `?` is 16-bit.
 - `s` and `l` take either form, as `m` does: a 16-bit address is the
   program's MMU view, a bank address its bank (`s "k" 0f.e000 0f.ffff`

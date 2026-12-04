@@ -30,16 +30,21 @@ in a higher stratum.
 **m65:** a slot holds a **[flat address](repl.md#banks-m65)**, so a breakpoint belongs to
 its physical byte whatever the map when it is hit:
 
-| Offset | c64 (4 bytes) | m65 (6 bytes) |
-|---|---|---|
-| +0, +1 | address lo, hi | the flat address's offset lo, hi |
-| +2 | saved byte | its bank |
-| +3 | flags | its megabyte (0) |
-| +4 | — | saved byte |
-| +5 | — | flags |
+**c128 (C8c):** a slot holds a **RAM byte** the same way — the
+address and the configuration that reaches its RAM, `$3F` | the RAM
+(0–3) in bits 7–6: a far pointer's three bytes as the c128's `rp_ptr`
+carries them ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
 
-`BP_SAVED` and `BP_FLAGS` name the two offsets on both platforms;
-`SLOT_SIZE` is 4 / 6, so the table is 40 / 60 bytes.  A slot is empty
+| Offset | c64 (4 bytes) | c128 (5 bytes) | m65 (6 bytes) |
+|---|---|---|---|
+| +0, +1 | address lo, hi | address lo, hi | the flat address's offset lo, hi |
+| +2 | saved byte | the configuration (`$3F` / `$7F` / `$BF` / `$FF`) | its bank |
+| +3 | flags | saved byte | its megabyte (0) |
+| +4 | — | flags | saved byte |
+| +5 | — | — | flags |
+
+`BP_SAVED` and `BP_FLAGS` name the two offsets on every platform;
+`SLOT_SIZE` is 4 / 5 / 6, so the table is 40 / 50 / 60 bytes.  A slot is empty
 when its offset and bank are 0 (`0.0000` is no target).  On m65
 `dbg_bp_set` and `dbg_bp_find` take a CPU address (A/X) and translate
 it through the program's [bank state](../platform_layer.md#user-transitions) (`far_user`) into `rp_ptr`, or —
@@ -53,12 +58,12 @@ captured, so the hit test sees the byte the CPU executed.
 ## Table layout
 
 10 slots × `SLOT_SIZE` bytes of BSS (`bp_table`): 10 × 4 = 40 bytes
-on c64, 10 × 6 = 60 on m65.
+on c64, 10 × 5 = 50 on c128, 10 × 6 = 60 on m65.
 
 | Slots | Role | Manipulated by |
 |---|---|---|
 | 0–7 | User-visible breakpoints | `b` command via `dbg_bp_set` / `dbg_bp_del` / `dbg_bp_clear` / `dbg_bp_find` |
-| 8–9 | Step-BP pair (alias `step_bp = bp_table + 8 × SLOT_SIZE`: `+ 32` on c64, `+ 48` on m65) | `debugger.s::arm_step_bp` (writes directly; m65 through `step_bp_arm`) + `dbg_step_clear` |
+| 8–9 | Step-BP pair (alias `step_bp = bp_table + 8 × SLOT_SIZE`: `+ 32` on c64, `+ 40` on c128, `+ 48` on m65) | `debugger.s::arm_step_bp` (writes directly; m65 through `step_bp_arm`) + `dbg_step_clear` |
 
 Slot format on c64 (4 bytes; m65's is § Purpose's table):
 
@@ -177,21 +182,23 @@ is the byte restored whatever the map did in between.  A target is
 whatever `b` and the step gate admit: user memory in banks 0, 1, 4
 or 5, or `brk_stub` ([debugger.md § `b`](debugger.md#b)).
 
-**On c128** (both routines): a slot holds a CPU address, as on c64,
-and the byte it names is bank 0's RAM: each slot's turn sets `rp_ptr`
-from it under `$3F` (`CFG_RAM0`), not the program's `$FF00`, and the
-read and the write go through `far_lda_rp_ptr` / `far_sta_rp_ptr`, X
-(the slot offset) kept.  The program's `$FF00` changes between a patch
-and the next unpatch as it likes (a bank switch, a ROM call, a break in
-the KERNAL); under `$3F` the byte saved is the byte put back, and a
-patch never reaches bank 1 or reads a ROM.  A breakpoint fires where
-the program executes bank 0's RAM there; a step refuses a target it
-would not fire at ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
-The step's test reads the configuration of the break, so a step over
-the program's own `sta $FF00` arms its BRK for the configuration
-before the store: when the store hides bank 0's RAM there, the step
-runs free (RUN/STOP+RESTORE breaks in).  A target is what `b` and the step gate admit:
-`workstart`–`$BFFF`, or `brk_stub` in common RAM
+**On c128** (both routines, C8c): a slot holds a RAM byte, its
+address and the configuration that reaches it; each slot's turn loads
+all three into `rp_ptr` (`SLOT_PTR`, as m65's) and the read and the
+write go through `far_lda_rp_ptr` / `far_sta_rp_ptr`, X (the slot
+offset) kept.  No state of the program's is consulted: its `$FF00`,
+`$D506` and page pointers change between a patch and the next unpatch
+as they like (a bank switch, a ROM call, a break in the KERNAL), and
+the byte saved is the byte put back — no MMU state can move a restore
+(the operator's requirement, 2026-12-04).  A breakpoint fires where
+the program executes that RAM there; the hit test reads the break's
+PC through the state the break captured, so it answers for that RAM
+alone ([debugger.md § `b`](debugger.md#b)).  The step's arming reads
+the configuration of the break, so a step over the program's own
+`sta $FF00` arms its BRK for the configuration before the store: when
+the store hides that RAM there, the step runs free (RUN/STOP+RESTORE
+breaks in).  A target is what `b` and the step gate admit — the write
+guard's, or `brk_stub` in common RAM
 ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
 
 ### dbg_step_clear
@@ -203,15 +210,19 @@ Called by `debugger.s::arm_step_bp` before installing fresh step BPs
 and by `repl.s::step_cleanup` when a step ends, is refused, or the
 session ends.
 
-### dbg_bp_set_flat / dbg_bp_find_flat (m65)
-**In:** `rp_ptr` = a flat address (offset, bank, megabyte)
+### dbg_bp_set_flat / dbg_bp_find_flat (m65, c128)
+**In:** `rp_ptr` = a flat address (offset, bank, megabyte); c128 a RAM
+byte (address, configuration)
 **Out, Clobbers:** as `dbg_bp_set` / `dbg_bp_find`, which translate
 their CPU address A/X through the program's bank state (`FAR_USER`)
-into `rp_ptr` and fall into these.  Caller: `repl.s::cmd_brk` calls
+into `rp_ptr` and fall into these; on c128 the callers translate
+first (debugger.s's `ram_at`: the RAM the program's state shows at
+the address, C=1 for ROM or I/O — the state is debugger.s's, a layer
+above) and call these.  Caller: `repl.s::cmd_brk` calls
 `dbg_bp_set_flat` for a flat literal (`b H.AAAA`).  `dbg_bp_find_flat`
 is internal (not exported): `dbg_bp_set_flat` runs it first.
 
-### dbg_step_find (m65)
+### dbg_step_find (m65, c128)
 **In:** A = addr lo, X = addr hi (a break's PC)
 **Out:** C=0 when the address, translated through the program's bank
 state, is one of the step slots' flat addresses; C=1 not.
@@ -219,7 +230,7 @@ state, is one of the step slots' flat addresses; C=1 not.
 
 Caller: `main.s::cse_brk_handler`, to tell a step BRK from any other.
 
-### step_bp_arm (m65)
+### step_bp_arm (m65, c128)
 **In:** A = addr lo, X = addr hi (a next PC); Y = the step slot's
 offset in `step_bp` (0 or `SLOT_SIZE`)
 **Out:** that slot's address bytes = the address's flat address under
@@ -232,8 +243,8 @@ Caller: `debugger.s::arm_step_bp`.
 
 ### Memory
 
-**BSS (41 bytes; 62 on m65):** `bp_table` (40), `dbg_bp_hit` (1) on
-c64; on m65 `bp_table` (60), `dbg_bp_hit` (1), `bp_tmp` (1, `dbg_bp_del`'s
+**BSS (41 bytes; 51 on c128, 62 on m65):** `bp_table` (40), `dbg_bp_hit` (1) on
+c64; on c128 `bp_table` (50), `dbg_bp_hit` (1); on m65 `bp_table` (60), `dbg_bp_hit` (1), `bp_tmp` (1, `dbg_bp_del`'s
 slot × 2).  Exported: `bp_table` (read by `repl.s`'s `b` listing),
 `step_bp` (the alias; written by `debugger.s::arm_step_bp`, compared
 by the c64 BRK handler in `main.s`) and `dbg_bp_hit`.
@@ -242,7 +253,8 @@ by the c64 BRK handler in `main.s`) and `dbg_bp_hit`.
 reads and writes.
 
 **Depends on:** `zp` (for `rp_ptr`); on m65 also `mem` (`far_user`,
-through `FAR_USER`: a CPU address's flat address).  Nothing else.
+through `FAR_USER`: a CPU address's flat address); on c128 cse_io's
+far entries (its callers translate through debugger.s's `ram_at`).  Nothing else.
 This is what makes the module bundle-testable at Tier U with a
 minimal stub (c64), and on m65 with `mem` and no stub.
 

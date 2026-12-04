@@ -1105,7 +1105,14 @@ are the KERNAL's own, with four more:
   `f.2000:`) puts your program into bank 15 first, the monitor's
   `G F2000`; any bank number will do.  What the code leaves, stays.
   A first `t` or `o` starts as `g` does, at a bank-address prompt as
-  `j` does.  Breakpoints take CPU addresses only.
+  `j` does.
+- A breakpoint is a byte of RAM, whichever address form sets it:
+  `b 11.2000` is RAM 1's own byte, `b $2000` the RAM you see at `$2000`
+  now — RAM 0 while nothing is stopped, your program's RAM at a break.
+  The list shows where it is (`; bp 1: 11.2000`), and whatever your
+  program does to the MMU meanwhile, CSE puts that byte back.  Steps
+  work wherever your program runs from RAM; only a step into a ROM or
+  the I/O is `;!range`.
 - `a` puts the view back to bank 0 before it assembles, so after `a`
   everything is where `LOAD` would have put it: `.org $c000` and
   `.org $d000` build code in the RAM under the KERNAL and the I/O, and

@@ -1179,18 +1179,22 @@ is an instruction at `$FFFE` (into the vectors), and a malformed one
 at a guarded address is `;?syntax` first.  The MMU's registers are not
 mirrored: `$D50C–$D5FF` read `$FF` and take no write (x128,
 2026-12-03; C128Emu decodes `$D500–$D50B`).  A **breakpoint** (`b`,
-a step's BRK) must read back as code where the program runs: it is
-taken from `workstart` to `$BFFF`, the program region of bank 0's
-RAM (the C64 rule's sibling: `WORKSTART` to `clip_base`) — from
-`$4000` up it lies beneath BASIC's ROM in the start state, and a
-breakpoint there is hit once the program has switched BASIC out; `brk_stub` (common RAM) is a step's one
-exemption.  A breakpoint is bank 0's RAM byte: patched and restored
-under `$3F`, whatever `$FF00` the program has at either moment, so the
-byte saved is the byte put back and nothing reaches bank 1 or a ROM.
-A step's target must also be bank 0's RAM under the program's own
-`$FF00` (`reg_cfg`: bit 6 clear, and for `$4000–$7FFF` bit 1 set, for
-`$8000–$BFFF` bits 2–3 set) — elsewhere its BRK would not fire; a
-program stepped in a RAM-1 configuration or over a ROM gets `;!range`.  The answer is `;?range` (`;?N: range` from the assembler,
+a step's BRK) is a RAM byte — RAM 0–3 and an address (C8c,
+[debugger.md § `b`](modules/debugger.md#b)) — and takes what a write
+takes there, by the RAM it is: RAM 0 from `$0002` up beneath every
+ROM (a breakpoint under BASIC's or the KERNAL's ROM is hit once the
+program switches it out), RAM 1 below the source, RAM 2 and 3; not
+the rows below; and not the bytes the patch cannot reach — RAM 1–3's
+bottom 1 K, `$FF00–$FF04`.  `brk_stub` (common RAM) is a step's one
+exemption.  The slot keeps the byte's configuration (`$3F` | the RAM
+in bits 7–6), fixed when it is set: the patch and the restore run
+under it, whatever `$FF00`, `$D506` and the page pointers the program
+has at either moment, so the byte saved is the byte put back and no
+MMU state can move a restore (the operator's requirement, 2026-12-04).
+A step's target is the RAM the program's state fetches the next PC
+from (`reg_cfg`, `um_rcr`: common RAM's RAM 0, else the RAM bits 7–6
+name where the configuration shows RAM); a next PC under a ROM or in
+the I/O gets `;!range`.  The answer is `;?range` (`;?N: range` from the assembler,
 `;!range` for a step), nothing written.  The assembler writes
 bank 0 from `workstart` up — `a` sets the rest state first — or the
 bank a `.org` names, each byte under the guard (C8b).  A PRG `l` meets the guard byte by byte: a refused

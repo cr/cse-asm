@@ -546,10 +546,12 @@ prefix is read and written under the program's `$FF00` and common RAM,
 `0.AAAA`–`f.AAAA` reach the KERNAL's banks and `10.AAAA`–`13.AAAA`
 RAM 0–3 raw ([repl.md § Banks (c128)](modules/repl.md#banks-c128));
 `M` shows and sets the program's MMU state;
-the assembler writes bank 0's RAM from `workstart` to `$FEFF`;
-breakpoints go from `workstart` to `$BFFF`, a breakpoint the byte in
-bank 0's RAM (a step is refused where the program's `$FF00` does not
-show that RAM).  CSE refuses only the writes that would stop it, by
+the assembler writes bank 0, or the bank a `.org` names, where the
+write guard lets it; a breakpoint is a RAM byte of RAM 0–3, set by
+either address form and fixed when set, so no MMU state the program
+installs can move its restore; a step arms its BRK in whatever RAM
+the program's state fetches the next instruction from (refused only
+under a ROM or in the I/O).  CSE refuses only the writes that would stop it, by
 the RAM a write reaches: common RAM's routines, RAM 1 from the source
 text up, the KERNAL's interrupt page and vectors in RAM 0, and the
 MMU's `$D505–$D50A` where an address shows the I/O — and nothing in
