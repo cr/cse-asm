@@ -26,9 +26,9 @@ BLOCK = 256
 
 # build → (release PRG, budget in whole 256-byte blocks)
 BUDGET = {
-    "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 78),   # ≤ 19 968 B (2026-12-04: M2's A1, .inc)
-    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      79),   # ≤ 20 224 B (2026-12-04: M2's A1, .inc)
-    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  116),   # ≤ 29 696 B (2026-12-04: M2's A1, .inc)
+    "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 79),   # ≤ 20 224 B (2026-12-04: M2's L1, e N)
+    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      80),   # ≤ 20 480 B (2026-12-04: M2's L1, e N)
+    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  117),   # ≤ 29 952 B (2026-12-04: M2's L1, e N)
 }
 
 

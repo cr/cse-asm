@@ -956,7 +956,8 @@ assembler through the MMU, the two states) 87 blocks, the floor
 `1.8100`; and for C8c (breakpoints and steps outside RAM 0) 88 blocks,
 the floor `1.8000` — at the line, no lower; for M2's A1 (2026-12-04:
 `.inc`, the stream layer, the unit prefix) 90 blocks, the floor still
-`1.8000` (33 B of the packed area left).  The
+`1.8000` (33 B of the packed area left); M2's L1 (`e N`) the same 90,
+29 B left.  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
