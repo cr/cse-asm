@@ -1014,8 +1014,11 @@ address reads now: a RAM bank and address, a ROM and offset, or an I/O
 register — the guard's and the tests' question):
 
 - **RAM**: two banks of 64 KB, RAM 0 and RAM 1 — the 128 K machine.
-  The configuration's second bank bit (bit 7) selects nothing more:
-  a bank 2 or 3 reads RAM 0 or 1 (`c128_mem.json`).
+  The configuration's second bank bit (bit 7) and a page pointer's
+  selects nothing more: a bank 2 or 3 reads RAM 0 or 1
+  (`c128_mem.json`).  `C128Memory(full_banks=True)` has four, as x128
+  with `-c128fullbanks` (`c128_mem.json`'s *full banks* states); the
+  booted C128Emu has two.
 - **The MMU** (`$D500–$D50B` while I/O is in view; `$FF00–$FF04` in
   every configuration): the configuration register (`$FF00`, the same
   register as `$D500`); the four preconfiguration registers
@@ -1046,9 +1049,12 @@ register — the guard's and the tests' question):
   (`c128_mem.json`).
 - **The page pointers**: CPU page 0 and page 1 read and write the page
   their pointer names, in the pointer's bank whatever the
-  configuration's; the page named, seen in the pointer's own bank,
-  reads and writes that bank's physical page 0 or 1 — the swap —, and
-  seen in the other bank is itself (`c128_mem.json`).
+  configuration's — in RAM 0 while common RAM's bottom is on, whatever
+  the pointer's bank; the page named, seen in a configuration of the
+  pointer's own bank, reads and writes that bank's physical page 0 or
+  1 — the swap, inside common RAM too, before the other pointer's
+  page, and not for page `$FF` (x128's own; a real MMU is not
+  recorded) —, and seen in another bank is itself (`c128_mem.json`).
 - **The CPU port** (`$00`, `$01`): the direction and data registers
   of the 8502; bit 0 selects the colour-RAM bank the CPU sees
   (`c128_mem.json`); bit 6 reads the CAPS LOCK key (1: up)
@@ -1201,9 +1207,9 @@ its SHA-256), and a test in `tests/c128/` replays it:
 
 | Golden file | What `x128` recorded | Replayed on |
 |---|---|---|
-| `c128_mem.json` | the hand-over (the registers and the MMU at the 8502's first `$FF3D`), the machine at `READY.`; then, per MMU state (the KERNAL's 16 banks and `$3E` `$7E` `$0E` `$4E`, `$FF01–$FF04`'s loads, every common-RAM setting, the page pointers and their write order), which physical byte each probe reads and where its write lands — `$x500` a page per 4 K (`$D810` in the I/O page, where the character ROM's halves differ), `$0300`, `$FD00`, `$FF10`, the page pointers' pages; the CPU port's colour-RAM bank | `C128Memory` |
+| `c128_mem.json` | the hand-over (the registers and the MMU at the 8502's first `$FF3D`), the machine at `READY.`; then, per MMU state (the KERNAL's 16 banks and `$3E` `$7E` `$0E` `$4E`, `$FF01–$FF04`'s loads, every common-RAM setting, the page pointers and their write order, the page pointers under common RAM's bottom, C8's raw window — the page-1 pointer at page 2, `$FF` and 0 of a bank with common RAM off under `$7E` —, and with x128's `-c128fullbanks` RAM 2 and 3 through `$FF00` and through the pointer), which physical byte each probe reads and where its write lands — `$x500` a page per 4 K (`$D810` in the I/O page, where the character ROM's halves differ), `$0300`, `$FD00`, `$FF10`, the page pointers' pages; the CPU port's colour-RAM bank | `C128Memory` |
 | `c128_premise.json` | the machine at a `RUN`-started PRG's `SYS`: the registers, the stack above SP, `$FF00`, `$D501–$D50B`, `$D030`, the CPU port, the vectors `$0314–$0333`, `$0A04`, the editor's window and mode, the KERNAL's message flag `$9D` and fast-serial flag `$0A1C` (C5); the cells of pages 2–3 still holding `x128`'s power-on pattern — unwritten since power-on (a marker would break the code there) | the booted C128Emu, with `RUN` typed; every cell `x128` shows written, C128Emu wrote |
-| `c128_irq.json` | the frame an IRQ, a BRK and an NMI leave at `($0314)`, `($0316)`, `($0318)` — `$FF00`, Y, X, A, P, PCL, PCH above SP, `$FF00` = `$00` in the handler —, from bank 15 and from `$7E` with the KERNAL's interrupt page mirrored into RAM 1, and the configuration and SP at return | the booted C128Emu, with `ConfigTear` on (the flags N V Z and an IRQ's or NMI's return address depend on the instruction interrupted) |
+| `c128_irq.json` | the frame an IRQ, a BRK and an NMI leave at `($0314)`, `($0316)`, `($0318)` — `$FF00`, Y, X, A, P, PCL, PCH above SP, `$FF00` = `$00` in the handler —, from bank 15 and from `$7E` with the KERNAL's interrupt page mirrored into RAM 1, and the configuration and SP at return; an NMI inside C8's raw window (`$3E`, the page-1 pointer at `1.20`, common RAM off): the same frame, on the page accessed | the booted C128Emu, with `ConfigTear` on (the flags N V Z and an IRQ's or NMI's return address depend on the instruction interrupted) |
 | `c128_editor.json` | `BSOUT` of `$93` after a colour code, `ESC V` / `W` / `Q` / `@` / `O`, a window by `ESC T` / `ESC B` and `SCRORG` in it, `ESC V` inside it, `$0E` / `$0B`, `SWAPPER` and `SCRORG` after it, the 80-column screen (`ESC V`, `ESC Q`, the attributes), in 80 columns `$0E` or `$8E` then `$93` (`$F1` and the attributes the clear writes) and the VDC's registers 10, 12, 13, 20, 21, 24, 26, 28 (C6); `GETIN` and the key count; F1's code with its definition as booted and emptied by `PFKEY` — the screen's first rows, the cursor, the window, `$D7` and each operation's answer.  Not recordable (the monitor cannot press a key): TAB, HELP, ESC, the keypad, the 40 / 80 key as the scan sees them | the booted C128Emu (colour RAM by its low nibble) |
 | `c128_far.json` | `INDFET`, `INDSTA` (to RAM 0 and RAM 1) and `JSRFAR` (to RAM 1), each called from `$00` and from `$0A`: the byte, the configuration at return, the cells each uses | the booted C128Emu |
 | `c128_vdc.json` | port sequences: a cell written and read back, a fill and a copy with the addresses after them, a fill of 256 (count 0), the status around a block operation | the VDC device (the status by its version bits) |

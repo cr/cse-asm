@@ -682,18 +682,31 @@ X-keeping entry is required — the breakpoint loops, `_emit_byte` and
 `_asm_emit` and the step engine hold X across their accesses.
 
 **The raw access (C8a).**  A pointer marked raw goes through
-`raw_lda` / `raw_sta`, which run from CSE's image under `$7E` and
-reach the byte through the MMU's page-1 pointer: `php` · `sei` ·
-`$D506`'s common RAM off · the page-1 pointer to the raw bank and the
-pointer's page (high byte, then low) · `lda $0100,y` or `sta` · the
-pointer and `$D506` back · `plp` — no stack and no zero-page access
-inside, A, X and Y as the far routines keep them (~45 cycles a byte).
-Page 1 is then the page itself: no configuration, no common RAM, no
-ROM, no I/O, not the MMU's `$FF00–$FF04`, not the CPU port
-(`c128_mem.json`: the pointer with common RAM off; RAM 2 and 3 through
-the pointer's high byte **(record)**).  An NMI inside the window
-pushes its frame onto the page accessed; CSE's NMI entry puts both
-registers back before its first push **(record)**.
+`raw_lda` / `raw_sta`, which reach the byte through the MMU's page-1
+pointer: `php` · `sei` · `$D506`'s common RAM off · the page-1 pointer
+to the raw bank and the pointer's page (high byte, then low) ·
+`lda $0100,y` or `sta` · the pointer and `$D506` back · `plp` — no
+stack and no zero-page access inside, A, X and Y as the far routines
+keep them (~45 cycles a byte).  Page 1 is then the page itself: no
+configuration, no common RAM, no ROM, no I/O, not the MMU's
+`$FF00–$FF04`, not the CPU port (`c128_mem.json`, *raw window*: page 2,
+page `$FF` and page 0 of RAM 0 and RAM 1, and RAM 2 and 3 through the
+pointer's high byte under x128's `-c128fullbanks`).
+
+The window runs in **a configuration of another bank than the
+target's**, because the page a pointer names is swapped away in its
+own bank — the routine's own page, or the interrupt page, would be
+gone: the body has two homes, CSE's image under `$7E` for RAM 0 and 2,
+and RAM 0's page 2 — common RAM's block, which is RAM 0's own with
+common RAM off — under `$3E` for RAM 1 and 3 (bit 0 of the bank picks
+the home, so a 128 K machine's RAM 2 and 3 fall right too).  With
+common RAM on the pointer could not leave RAM 0 at all
+(`c128_mem.json`, *P1 -> 1.14, common 1K bottom*).  An NMI inside the
+window enters the KERNAL's interrupt page of the window's bank, pushes
+its frame onto the page accessed — seven bytes of it are the frame
+from then on — and returns into the window with the pointer and
+`$D506` as they were (`c128_irq.json`, *nmi … in the raw window*); a
+RUN/STOP+RESTORE, which does not return, puts both back first.
 
 Since C3b the sites that are the MEGA65's lens and flat breakpoints
 (`bp_to_flat`, `LDP`'s `@ld`, `peek_user`'s lens) test
@@ -888,7 +901,8 @@ capture or `M`'s edit ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-
   in a transition, put `$D506` back from `irq_rcr` before they leave
   through `$FF33` — from CSE's image, which no `$D506` moves, onto a
   stack the page-1 pointer keeps in bank 0 (`c128_mem.json`: page 1
-  is the pointer's bank whatever `$FF00` selects).
+  is the pointer's page whatever `$FF00` selects, and RAM 0's under
+  common RAM's bottom).
 - **CSE → user.**  `_rtu_body` as on c64 — `sei`, `in_userland` :=
   `$40`, `patch_all` —, the c128's swap back (the function keys'
   lengths, `$D030`), `zp_exchange`, SP, the sentinel, PC and P; then

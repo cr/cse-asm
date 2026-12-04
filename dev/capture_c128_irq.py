@@ -20,6 +20,12 @@ handler would (else the frame interrupt fires again straight after
 the RTI), and leaves through the KERNAL's exit ($FF33); the probe then
 stores the configuration and the SP it returned to.
 
+C8's fact: an NMI inside the raw window — the page-1 pointer at a page
+of RAM 1 and common RAM off, under $3E (RAM 0 with I/O: the KERNAL's
+own copy of its interrupt page) — pushes its frame onto that page
+(the second read: the page's top 16 bytes) and returns into the
+window, the pointer and `$D506` untouched.
+
     python dev/capture_c128_irq.py
 
 Needs x128, a window session and rom/'s C128 ROMs.
@@ -49,15 +55,21 @@ def mirror():
             ("LDA", "#", 0x00), ("STA", 0xFF00)]
 
 
-def irq_case(kind, cfg):
+def irq_case(kind, cfg, raw=None):
+    """`raw`: (bank, page) — the NMI taken inside C8's raw window, the
+    page-1 pointer there and common RAM off."""
     v = VECTOR[kind]
-    lines = [("SEI",)] + (mirror() if cfg else []) + [
+    lines = [("SEI",)] + (mirror() if cfg and not raw else []) + [
         ("LDA", "#", "<h"), ("STA", v), ("LDA", "#", ">h"), ("STA", v + 1),
         ("LDA", "#", 0), ("STA", DONE)]
     if kind == "nmi":
         lines += [("LDA", "#", 0x7F), ("STA", 0xDD0D), ("LDA", "#", 0x81),
                   ("STA", 0xDD0D), ("LDA", "#", 0x40), ("STA", 0xDD04),
                   ("LDA", "#", 0x00), ("STA", 0xDD05)]
+    if raw:
+        lines += [("LDA", "#", 0x00), ("STA", 0xD506),
+                  ("LDA", "#", raw[0]), ("STA", 0xD50A),
+                  ("LDA", "#", raw[1]), ("STA", 0xD509)]
     lines += [("LDA", "#", cfg), ("STA", 0xFF00),
               ("LDA", "#", 0xA1), ("LDX", "#", 0xB2), ("LDY", "#", 0xC3)]
     if kind == "irq":
@@ -68,8 +80,11 @@ def irq_case(kind, cfg):
         lines += [("BRK",), ("NOP",)]
     lines += ["wait", ("BIT", DONE), ("BPL", "wait"),
               ("SEI",), ("LDA", 0xFF00), ("PHA",), ("LDA", "#", 0), ("STA", 0xFF00),
-              ("PLA",), ("STA", OUT + 9), ("TSX",), ("STX", OUT + 10),
-              ("JMP", "park"),
+              ("PLA",), ("STA", OUT + 9), ("TSX",), ("STX", OUT + 10)]
+    if raw:                                 # the window closed: the pointer, common RAM
+        lines += [("LDA", "#", 0x00), ("STA", 0xD50A), ("LDA", "#", 0x01),
+                  ("STA", 0xD509), ("LDA", "#", 0x04), ("STA", 0xD506)]
+    lines += [("JMP", "park"),
               "h", ("TSX",), ("STX", OUT + 7), ("LDY", "#", 0),
               "copy", ("LDA", 0x0101, "x"), ("STA", OUT, "y"), ("INX",), ("INY",),
               ("CPY", "#", 7), ("BNE", "copy"),
@@ -77,14 +92,23 @@ def irq_case(kind, cfg):
               ("LDA", "#", 0x0F), ("STA", 0xD019), ("LDA", 0xDC0D), ("LDA", 0xDD0D),
               ("LDA", "#", 0x80), ("STA", DONE), ("JMP", EXIT)]
     where = "bank 15" if cfg == 0 else f"${cfg:02X}, the interrupt page mirrored"
-    c = case(f"{kind} from {where}", lines, reads=[("ram00", OUT, 11)],
-             twin=bool(cfg), kind=kind, cfg=cfg)
+    reads = [("ram00", OUT, 11)]
+    if raw:
+        where = (f"${cfg:02X} in the raw window (P1 -> {raw[0]}.{raw[1]:02X}, "
+                 "common RAM off)")
+        reads.append((f"ram0{raw[0]}", raw[1] << 8 | 0xF0, 16))   # the frame's page
+    c = case(f"{kind} from {where}", lines, reads=reads,
+             twin=bool(cfg) and not raw, kind=kind, cfg=cfg)
     if kind == "nmi":
         c["nmi_at"] = "wait"
     return c
 
 
 CASES = [irq_case(k, cfg) for cfg in (0x00, 0x7E) for k in ("irq", "brk", "nmi")]
+# C8: the raw window's two homes — RAM 0's code under $3E reaching RAM 1,
+# RAM 1's under $7E reaching RAM 0 (the configuration's bank never the
+# pointer's, so no page is swapped under the code).
+CASES += [irq_case("nmi", 0x3E, raw=(1, 0x20))]
 
 
 if __name__ == "__main__":

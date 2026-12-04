@@ -31,6 +31,13 @@ undone before the next.  Last, the CPU port's colour-RAM bits:
 `$D810` written under each value of `$01`'s bits 0–1, read back under
 each (the low nibble: the high one is open bus, run by run).
 
+C8's facts: the page pointers under common RAM's bottom, the raw
+window (the page-1 pointer at a page of a RAM bank with common RAM
+off, under `$7E`: page 2, page `$FF` with the RAM beneath the MMU's
+registers, page 0 with the RAM beneath the CPU port), and — a second
+x128 with `-c128fullbanks`, its entries marked `full_banks` — RAM 2
+and 3 through `$FF00` and through the pointer's high byte.
+
     python dev/capture_c128_mem.py
 
 Needs x128, a window session and rom/'s C128 ROMs.
@@ -61,8 +68,9 @@ ROM_BASE = {"kernal": 0xC000, "basiclo": 0x4000, "basichi": 0x8000,
 
 def sig(bank, addr):
     """16 bytes no other probe address or bank carries."""
-    return bytes(((addr >> 8) ^ (addr << 3) ^ (k * 37) ^ (0x5A if bank else 0xA5)
-                  ^ (bank * 0x11)) & 0xFF for k in range(N))
+    step = (37, 37, 91, 113)[bank]                # RAM 2, 3: a step of their own, so
+    return bytes(((addr >> 8) ^ (addr << 3) ^ (k * step) ^ (0x5A if bank else 0xA5)
+                  ^ (bank * 0x11)) & 0xFF for k in range(N))   # no two banks' blocks agree
 
 
 def mmu_set(vc, regs):
@@ -88,11 +96,11 @@ def classify(addr, got, io, planted):
     return hits[0] if hits else ["bytes", got.hex()]
 
 
-def probe(vc, addrs):
+def probe(vc, addrs, banks=(0, 1)):
     """Reads first (every block still as planted), then the writes."""
     reads, writes = {}, {}
-    saved = {(b, a): vc.read(a, N, bank=f"ram0{b}") for b in (0, 1) for a in addrs}
-    planted = {(b, a): sig(b, a) for b in (0, 1) for a in addrs}
+    saved = {(b, a): vc.read(a, N, bank=f"ram0{b}") for b in banks for a in addrs}
+    planted = {(b, a): sig(b, a) for b in banks for a in addrs}
     for (b, a), data in planted.items():
         vc.write(a, data, bank=f"ram0{b}")
     for a in addrs:
@@ -153,6 +161,49 @@ def states():
         out.append(dict(name=f"P0 -> 1.CF, common 1K bottom, ${cfg:02X}", pp=CSE_BP_PROBES,
                         set=[["io", 0xD506, 0x04], ["io", 0xD508, 0x01],
                              ["io", 0xD507, 0xCF], ["cpu", 0xFF00, cfg]]))
+    # C8: the page pointers under common RAM's bottom — page 1 (and a
+    # pointer's page inside common RAM) — and the raw window: the
+    # page-1 pointer at a page of either bank with common RAM off,
+    # under CSE's $7E.  `only`: the probes, each write landing in a
+    # planted block.
+    low = [["io", 0xD506, 0x04]]
+    out.append(dict(name="P1 -> 1.14, common 1K bottom", pp=True,
+                    set=low + [["io", 0xD50A, 0x01], ["io", 0xD509, 0x14]]))
+    out.append(dict(name="P1 -> 1.14, common 1K bottom, $7E", pp=True,
+                    set=low + [["io", 0xD50A, 0x01], ["io", 0xD509, 0x14],
+                               ["cpu", 0xFF00, 0x7E]]))
+    out.append(dict(name="P1 -> 1.02, common 1K bottom, $7E", only=[0x0110, 0x0210],
+                    set=low + [["io", 0xD50A, 0x01], ["io", 0xD509, 0x02],
+                               ["cpu", 0xFF00, 0x7E]]))
+    out.append(dict(name="P0 -> 1.02, common 1K bottom, $7E", only=[0x0010, 0x0210],
+                    set=low + [["io", 0xD508, 0x01], ["io", 0xD507, 0x02],
+                               ["cpu", 0xFF00, 0x7E]]))
+    for bank in range(4):                         # 2, 3: one bank bit on 128 K
+        for page, only in ((0x02, [0x0110, 0x0210]),
+                           (0xFF, [0x0100, 0x0110, 0xFF00, 0xFF10]),
+                           (0x00, [0x0000, 0x0100])):
+            if bank > 1 and page != 0x02:
+                continue
+            out.append(dict(name=f"raw window: P1 -> {bank}.{page:02X}, common none, $7E",
+                            only=only,
+                            set=base + [["io", 0xD50A, bank], ["io", 0xD509, page],
+                                        ["cpu", 0xFF00, 0x7E]]))
+    return out
+
+
+def full_bank_states():
+    """C8: RAM 2 and 3 under x128's `-c128fullbanks` — through $FF00's
+    bits 6-7 and through the page-1 pointer's high byte."""
+    out = [dict(name=f"full banks: bank {k} (${cfg:02X})", set=[["cpu", 0xFF00, cfg]])
+           for k, cfg in enumerate(GETCFG[:4])]
+    for bank in range(4):
+        out.append(dict(name=f"full banks: raw window: P1 -> {bank}.02, common none, $7E",
+                        only=[0x0110, 0x0210],
+                        set=[["io", 0xD506, 0x00], ["io", 0xD50A, bank],
+                             ["io", 0xD509, 0x02], ["cpu", 0xFF00, 0x7E]]))
+    out.append(dict(name="full banks: P1 -> 2.14, common none, $BE", pp=True,
+                    set=[["io", 0xD506, 0x00], ["io", 0xD50A, 0x02],
+                         ["io", 0xD509, 0x14], ["cpu", 0xFF00, 0xBE]]))
     return out
 
 
@@ -195,6 +246,26 @@ def restore(vc, mmu, port):
     vc.write(0x0000, port, bank="cpu")
 
 
+def run_states(vc, sts, mmu, port, banks):
+    out = []
+    for st in sts:
+        mmu_set(vc, st["set"])
+        pp = st.get("pp")
+        addrs = st.get("only") or PROBES + (PP_PROBES if pp is True else pp or [])
+        reads, writes = probe(vc, addrs, banks)
+        for a in ("0000", "FF00"):                # the port's / the MMU's bytes lead
+            if st.get("only"):                    #   the block: the write tells
+                reads.pop(a, None)
+        out.append(dict(name=st["name"], set=[[b, f"{a:04X}", f"{v:02X}"]
+                                              for b, a, v in st["set"]],
+                        ff00=vc.read(0xFF00, 5, bank="cpu").hex(),
+                        mmu=vc.read(0xD500, 12, bank="io").hex(),
+                        reads=reads, writes=writes))
+        restore(vc, mmu, port)
+        assert vc.read(0xD500, 12, bank="io") == mmu, st["name"]
+    return out
+
+
 def main():
     entries = []
     with X128() as vc:
@@ -204,21 +275,14 @@ def main():
         port = vc.read(0x0000, 2, bank="cpu")
         entries.append(dict(name="READY.", mmu=mmu.hex(), port=port.hex(),
                             reads=probe(vc, PROBES)[0]))
-        for st in states():
-            mmu_set(vc, st["set"])
-            pp = st.get("pp")
-            addrs = PROBES + (PP_PROBES if pp is True else pp or [])
-            reads, writes = probe(vc, addrs)
-            e = dict(name=st["name"], set=[[b, f"{a:04X}", f"{v:02X}"]
-                                           for b, a, v in st["set"]],
-                     ff00=vc.read(0xFF00, 5, bank="cpu").hex(),
-                     mmu=vc.read(0xD500, 12, bank="io").hex(),
-                     reads=reads, writes=writes)
-            entries.append(e)
-            restore(vc, mmu, port)
-            assert vc.read(0xD500, 12, bank="io") == mmu, st["name"]
+        entries += run_states(vc, states(), mmu, port, (0, 1))
         entries.append(colour_banks(vc, port))
         hdr = header(vc, probes=[f"{a:04X}" for a in PROBES])
+    with recording(extra=("-c128fullbanks",)) as vc:
+        mmu = vc.read(0xD500, 12, bank="io")
+        port = vc.read(0x0000, 2, bank="cpu")
+        full = run_states(vc, full_bank_states(), mmu, port, (0, 1, 2, 3))
+        entries += [dict(e, full_banks=True) for e in full]
     write_recording(GOLDEN, hdr, "states", entries)
     print(f"{len(entries)} entries -> {GOLDEN.relative_to(ROOT)}")
 

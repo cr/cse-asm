@@ -12,16 +12,21 @@ states recorded in x128 (tests/fixtures/golden/c128_mem.json,
 test_c128memory.py).
 
 The physical store, one bytearray: RAM 0 and RAM 1 (the 128 K
-machine: the configuration's bank bit 7 selects nothing more), the
-four ROMs, and 16 K of an empty function-ROM socket, which reads $00
-(recorded).  The MMU: the configuration register ($FF00 = $D500), the
+machine: the configuration's bank bit 7 and a page pointer's bank bit
+1 select nothing more), the four ROMs, and 16 K of an empty
+function-ROM socket, which reads $00 (recorded); with `full_banks`
+(x128's `-c128fullbanks`, recorded) RAM 2 and RAM 3 above them.  The MMU: the configuration register ($FF00 = $D500), the
 preconfiguration registers $D501-$D504 (a write to $FF01-$FF04 loads
 one into the configuration, the value written is not stored), the
 mode register $D505, the RAM configuration register $D506 (common
 RAM: 1, 4, 8 or 16 K at the bottom, the top or both, always RAM 0),
 the page pointers $D507-$D50A (a high byte is latched until its low
-byte is written; page 0 and page 1 read their pointer's page, and that
-page, seen in its own bank, reads physical page 0 or 1 — the swap),
+byte is written; page 0 and page 1 read their pointer's page — in
+RAM 0 under common RAM's bottom, whatever the pointer's bank —, and
+that page, in a configuration of the pointer's bank, reads that bank's
+page 0 or 1 — the swap, which common RAM does not cover, which wins
+over the other pointer's page and which x128 does not make for page
+$FF),
 the version $D50B.  `written23` flags the cells of RAM 0's pages 2-3 the
 CPU has written (the run premise's write-probe).  $FF00-$FF04 are the
 MMU in every configuration,
@@ -53,6 +58,7 @@ ROM_SIZE = {"kernal": 0x4000, "basiclo": 0x4000, "basichi": 0x4000,
             "chargen": 0x2000}
 EMPTY = 0x2E000                  # an empty function-ROM socket: reads $00
 SIZE = EMPTY + 0x4000
+RAM23_AT = SIZE                  # RAM 2 and 3 (`full_banks`)
 CHARGEN_SHOWN = 0x1000           # the character ROM's half at $D000 (recorded)
 _IO = -1
 
@@ -62,10 +68,12 @@ VERSION = 0x20                   # $D50B
 
 
 class C128Memory:
-    def __init__(self, roms=None):
+    def __init__(self, roms=None, full_banks=False):
         """`roms`: name -> bytes ("kernal", "basiclo", "basichi",
-        "chargen"); a ROM left out reads $00."""
-        self.phys = bytearray(SIZE)
+        "chargen"); a ROM left out reads $00.  `full_banks`: four RAM
+        banks, as x128's `-c128fullbanks`."""
+        self.bank_mask = 3 if full_banks else 1
+        self.phys = bytearray(SIZE + (2 * RAM_BANK if full_banks else 0))
         for name, data in (roms or {}).items():
             assert len(data) == ROM_SIZE[name], name
             self.phys[ROM_AT[name]:ROM_AT[name] + len(data)] = data
@@ -91,15 +99,20 @@ class C128Memory:
 
     # ── banks ─────────────────────────────────────────────────────
 
+    def _ram(self, bank):
+        """RAM `bank`'s base in the store (two banks: bit 0 alone)."""
+        bank &= self.bank_mask
+        return bank * RAM_BANK if bank < 2 else RAM23_AT + (bank - 2) * RAM_BANK
+
     def read_bank(self, bank, addr):
-        return self.phys[(bank & 1) * RAM_BANK + (addr & 0xFFFF)]
+        return self.phys[self._ram(bank) + (addr & 0xFFFF)]
 
     def write_bank(self, bank, addr, value):
-        self.phys[(bank & 1) * RAM_BANK + (addr & 0xFFFF)] = value & 0xFF
+        self.phys[self._ram(bank) + (addr & 0xFFFF)] = value & 0xFF
 
     def load(self, bank, addr, data):
         """`data` into RAM `bank` from `addr`, as a loader's copy does."""
-        a = (bank & 1) * RAM_BANK + addr
+        a = self._ram(bank) + addr
         self.phys[a:a + len(data)] = data
 
     # ── the CPU's view ────────────────────────────────────────────
@@ -145,6 +158,8 @@ class C128Memory:
         p = base + (a & 0xFF)
         if p < 2 * RAM_BANK:
             return ("ram", p >> 16, p & 0xFFFF)
+        if p >= RAM23_AT:
+            return ("ram", 2 + ((p - RAM23_AT) >> 16), (p - RAM23_AT) & 0xFFFF)
         if p >= EMPTY:
             return ("empty", p - EMPTY)
         for name, at in ROM_AT.items():
@@ -271,28 +286,31 @@ class C128Memory:
         self.rebuilds += 1
         old = self.rd
         cfg, rcr = self.cr, self.rcr
-        bank = (cfg >> 6) & 1
+        bank = (cfg >> 6) & self.bank_mask
         size = (0x400, 0x1000, 0x2000, 0x4000)[rcr & 3]
         bottom = size if rcr & 0x04 else 0
         top = 0x10000 - size if rcr & 0x08 else 0x10000
-        p0page, p0bank = self.p0[0], self.p0[1] & 1
-        p1page, p1bank = self.p1[0], self.p1[1] & 1
+        p0page, p0bank = self.p0[0], self.p0[1] & self.bank_mask
+        p1page, p1bank = self.p1[0], self.p1[1] & self.bank_mask
+        ram_at = self._ram
         mid, high = (cfg >> 2) & 3, (cfg >> 4) & 3
         rd, wr = [0] * 256, [0] * 256
         for page in range(256):
             addr = page << 8
             b = 0 if addr < bottom or addr >= top else bank
-            if page == 0:                         # common RAM over page 0 wins
-                ram = (0 if bottom else p0bank) * RAM_BANK + p0page * 256   # over P0's bank
-                                                  # (c128_mem.json, P0 -> 1.CF)
+            # (c128_mem.json: P0 -> 1.CF and P0 / P1 -> 1.02 under
+            # common RAM's bottom; the raw window's P1 -> 1.00, and
+            # P1 -> 1.FF: x128 leaves page $FF unswapped)
+            if page == p1page and bank == p1bank and page not in (1, 0xFF):
+                ram = ram_at(bank) + 0x100        # the swap: the configuration's
+            elif page == p0page and bank == p0bank and page not in (0, 0xFF):   # bank,
+                ram = ram_at(bank)                #   common RAM or not, page 0 too
+            elif page == 0:                       # common RAM over the pointer's bank
+                ram = ram_at(0 if bottom else p0bank) + p0page * 256
             elif page == 1:
-                ram = p1bank * RAM_BANK + p1page * 256
-            elif page == p0page and b == p0bank:
-                ram = b * RAM_BANK
-            elif page == p1page and b == p1bank:
-                ram = b * RAM_BANK + 0x100
+                ram = ram_at(0 if bottom else p1bank) + p1page * 256
             else:
-                ram = b * RAM_BANK + addr
+                ram = ram_at(b) + addr
             r = ram
             if 0xD000 <= addr < 0xE000 and not cfg & 1:
                 r = ram = _IO

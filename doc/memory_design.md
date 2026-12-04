@@ -929,17 +929,24 @@ Common RAM (`$D506`): 1 K at the bottom by default, `$0000–$03FF`
 always bank 0's.  The page-0 and page-1 pointers (`$D507–$D50A`)
 put the CPU's zero page and stack at a page of either bank; a pointer's
 high byte (the bank) waits for its low byte to be written; the page it
-names, seen in that bank, shows physical page 0 or 1 in turn.  Under
-common RAM's bottom the page-0 pointer's bank is RAM 0 whatever its
-high byte (`c128_mem.json`); the page-1 pointer's there **(record)**.
+names, seen in a configuration of that bank, shows the bank's physical
+page 0 or 1 in turn (the swap).  Under common RAM's bottom both
+pointers' pages are RAM 0's whatever their high bytes, and the swap
+still follows the high byte: only with common RAM off does a pointer
+reach another bank, and only a configuration of another bank leaves
+the page it names in place (`c128_mem.json`, C8's states).  A 128 K
+machine decodes one bank bit in `$FF00` and in a pointer's high byte:
+RAM 2 and 3 are RAM 0 and 1; x128's `-c128fullbanks` gives four banks
+through both.
 
 CSE's REPL names twenty banks
 ([repl.md § Banks (c128)](modules/repl.md#banks-c128)): `$0`–`$f` the
 KERNAL's, through their `$FF00` values, and `$10`–`$13` the **raw
 banks**, RAM 0–3's physical bytes around the MMU — reached through
-the page-1 pointer with common RAM off, where no ROM, no I/O, no
-common RAM, neither the MMU's `$FF00–$FF04` nor the CPU port lies over
-them ([platform_layer.md § Far memory](platform_layer.md#far-memory)).
+the page-1 pointer with common RAM off, from a configuration of
+another bank, where no ROM, no I/O, no common RAM, neither the MMU's
+`$FF00–$FF04` nor the CPU port lies over them and no page is swapped
+([platform_layer.md § Far memory](platform_layer.md#far-memory)).
 
 The KERNAL's model, in one sentence: **code in bank 15's 16 K, data
 anywhere, every crossing through common RAM, in units of bank
@@ -1027,7 +1034,7 @@ numbers** — its entries are
 | **The interrupt's** (bank 15) | `$00` | the KERNAL's own machine | the mirrored entry to `$FF33`, the BRK / NMI stubs' first instruction |
 | **User** | the program's | the load state's `$0E` — BASIC out, RAM 0 to `$BFFF`, the KERNAL and I/O (ruling 3; `RUN` leaves `$00`, `c128_premise.json`) — from CSE's cold start and `R`, until the program or `M` sets another | user code runs |
 | **Far** | the pointer's: the program's (a CPU address; RAM 0 where its common RAM lies), a KERNAL bank's `GETCFG` value (`0.`–`f.`) | what the program's CPU sees, or what the KERNAL's bank shows | one instruction in a far routine (C3b, C8a, [platform_layer.md § Far memory](platform_layer.md#far-memory)) |
-| **Raw** | `$7E` (CSE's own), with `$D506`'s common RAM off and the page-1 pointer at the page | page 1 is the raw bank's page | one instruction in the raw routine (C8a) |
+| **Raw** | `$7E` (CSE's own) for RAM 0 and 2, `$3E` (RAM 0 with I/O) for RAM 1 and 3 — never the target's bank —, with `$D506`'s common RAM off and the page-1 pointer at the page | page 1 is the raw bank's page | one instruction in the raw routine (C8a) |
 | **The screen save** | `$7F`, with `$D506` = `$05` | common RAM's bottom 4 K (bank 0's `$0000–$0FFF`: the VIC's screen at `0.0400`); RAM 1 above it, the I/O out (`1.D000`: the save) | `copy_1000`'s copy (C4, [platform_layer.md § Screen save](platform_layer.md#screen-save)) |
 | *(planned)* **CSE, the ROM installation** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
 

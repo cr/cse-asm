@@ -13,6 +13,8 @@ and address, a ROM unit and offset (`phys_of`, so no ROM bytes are
 needed), the I/O page, or the bytes an empty socket reads.  The MMU's
 registers must read back as recorded.  Then what a replay cannot show:
 the CPU port's colour-RAM bank and the page table's triggers (K5).
+The states recorded with x128's four RAM banks (`full_banks`) replay
+on a C128Memory with four.
 """
 
 import json
@@ -29,10 +31,10 @@ READY = STATES["READY."]
 N = 16
 
 
-def at_ready():
+def at_ready(full_banks=False):
     """A C128Memory with READY.'s MMU and CPU port, in the recorder's
     restore order (the page pointers' high byte before the low)."""
-    mem = C128Memory()
+    mem = C128Memory(full_banks=full_banks)
     mmu = bytes.fromhex(READY["mmu"])
     for reg in (8, 7, 10, 9, 5, 6, 1, 2, 3, 4):
         mem.io_write(0x500 + reg, mmu[reg])
@@ -76,7 +78,7 @@ REPLAYED = [e for e in GOLDEN["states"] if "set" in e]
 
 @pytest.mark.parametrize("state", REPLAYED, ids=[e["name"] for e in REPLAYED])
 def test_a_recorded_state_reads_and_writes_where_x128_does(state):
-    mem = at_ready()
+    mem = at_ready(state.get("full_banks", False))
     apply(mem, state["set"])
     assert bytes(mem[0xFF00 + k] for k in range(5)).hex() == state["ff00"]
     assert bytes(mem.io_read(0x500 + k) for k in range(12)).hex() == state["mmu"]

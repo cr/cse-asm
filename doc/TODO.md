@@ -6615,32 +6615,50 @@ repair ~70; the configuration table's fill ~15 and 16 B of BSS; the
 twenty banks in the parser, the printers, the carry and the far
 bodies ~80; the lens ~40; `;!mmu` ~25; the guard by reached byte
 ~40; the seed's move 0) — three blocks, each raise its own commit;
-the floor to ~`1.8300`.  Common RAM: unchanged (the raw routine runs
-from the image).  A raw byte ~45 cycles (a far byte ~70); a KERNAL
+the floor to ~`1.8300`.  Common RAM: +~40 B, the raw body's second
+home (74 → ~115 of 158 B).  A raw byte ~45 cycles (a far byte ~70); a KERNAL
 bank's byte as a far byte.  Stack: `M` holds no frame across its
 rows; the raw routine pushes one byte (`php`).  C8b: ~+200–300 B
 (a guess).  Test time: the c128 path + ~6 s (43 s of 60 today).
 
-**Facts to record first** (C0's way: a capture, a golden, the model —
-before any code rests on them):
+**The facts — recorded 2026-12-04** (C0's way: `dev/capture_c128_mem.py`
+and `dev/capture_c128_irq.py` in x128, `c128_mem.json` 48 → 69 entries,
+`c128_irq.json` 6 → 7 cases, C128Memory fitted and replaying all;
+`tests/c128` 263 tests, 47 s):
 
-1. **The page pointers under common RAM.**  `c128_mem.json` holds
-   them with common RAM off (P0 and P1 to `1.13` / `1.14`) and P0 with
-   the bottom 1 K on (`1.CF` reads RAM 0's page: common RAM wins).
-   C128Emu's model lets P1's bank through with common RAM on —
-   **unrecorded**, and P0's recording suggests the opposite.  The raw
-   routine is specified with common RAM **off** around its access,
-   which the recordings cover for banks 0 and 1; the capture adds P1
-   with common RAM on and off, to every page class (page 0, 1, 2,
-   `$FF`), read and write, under `$7E`.
-2. **RAM 2 and 3** in `x128`: with its full-banks option (to be
-   found and named) the four banks through `$FF00`'s bits 6–7 and
-   through the page pointers' high bytes; without it the alias.
-3. **An NMI inside the raw window**: where its frame lands and what
-   the KERNAL's entry reads with common RAM off under `$7E`.
-4. (C8b) **The KERNAL's `LOAD` into banks 4–7** — the I/O shown over
-   RAM 0–3, the function ROM over the vectors: whether a load
-   survives an interrupt there.
+1. **The page pointers under common RAM.**  With the bottom on, page 1
+   is RAM 0's whatever the pointer's bank, as page 0 is (*P1 -> 1.14,
+   common 1K bottom*): C128Emu's model, which let P1's bank through,
+   was wrong and is fixed.  The swap follows the pointer's high byte
+   and the configuration's bank, inside common RAM too (*P1 / P0 ->
+   1.02, common 1K bottom, $7E*), and wins over the other pointer's
+   page (*P1 -> 1.00*); x128 makes none for page `$FF`.
+2. **The raw window works with common RAM off**: under `$7E` the
+   page-1 pointer reaches page 2, page `$FF` — the RAM beneath
+   `$FF00–$FF04`, read and written — and page 0 — the RAM beneath the
+   CPU port — of RAM 0 and RAM 1 (*raw window* states).
+3. **The window must run in another bank than the target's.**  In the
+   target's own bank the page named is swapped away: under `$7E` with
+   the pointer at `1.14`, `$1410` reads RAM 1's page 1.  A raw read of
+   the routine's own page would pull the code from under the CPU, and
+   on a real MMU (x128 does not swap page `$FF`) an NMI inside a read
+   of `11.ffxx` would fetch its vector from the stack page.  Hence two
+   homes for one body: the image under `$7E` for RAM 0 and 2, RAM 0's
+   page 2 under `$3E` for RAM 1 and 3.
+4. **RAM 2 and 3**: a stock x128 decodes one bank bit — `$BF` / `$FF`
+   read RAM 0 / 1, a pointer's high byte 2 / 3 likewise (it reads back
+   as written, `$F2` / `$F3`); with `-c128fullbanks` the four banks
+   answer through `$FF00` and through the pointer (*full banks*
+   states).  `$D50B` reads `$20` either way: nothing to probe by, and
+   by ruling 3 nothing probed.
+5. **An NMI inside the window** (`c128_irq.json`, *nmi from $3E in the
+   raw window*): the KERNAL's entry in RAM 0's copy of the interrupt
+   page takes it, the frame — `$FF00`, Y, X, A, P, PC — lands on the
+   page accessed (RAM 1's `$20F2–$20F8`), the handler leaves through
+   `$FF33` and the window goes on, the pointer and `$D506` untouched.
+   A RESTORE alone is therefore safe but for seven bytes of the page;
+   RUN/STOP+RESTORE, which does not return, must put both back.
+6. *(open, C8b)* **The KERNAL's `LOAD` into banks 4–7.**
 
 **Step 2 — CDD Analysis (first pass; the survey of 2026-12-03).**
 
@@ -6664,13 +6682,18 @@ whole.
    fourth byte (the c128's zero page is full: `PLATFORM_ZP_ROOM`
    gives its last seven bytes to the editor).  The far entries branch
    on it into `raw_lda` / `raw_sta`.
-3. **The raw routine** runs from the image under `$7E` — `php` ·
-   `sei` · `$D506`'s common bits off · the page-1 pointer to the
-   bank and page (high byte, then low) · `lda $0100,y` / `sta` · the
-   pointer and `$D506` back · `plp` — with no stack and no zero-page
-   access inside.  An NMI inside it pushes onto the page accessed;
-   CSE's NMI entry must put both registers back before its first
-   push of its own (item 3 of the facts).
+3. **The raw routine** — `php` · `sei` · `$D506`'s common bits off ·
+   the page-1 pointer to the bank and page (high byte, then low) ·
+   `lda $0100,y` / `sta` · the pointer and `$D506` back · `plp`, no
+   stack and no zero-page access inside — has **two homes** (fact 3):
+   the image, entered under `$7E`, and common RAM's block, entered
+   under `$3E`; bit 0 of the target's bank picks.  The block grows by
+   the body (~40 B: `$0204–$024D` to about `$0275` of BASIC's input
+   buffer, `$0204–$02A1` by ruling 4) — **the range a program must
+   leave alone grows with it** (userland_contract.md, README, the
+   guard's row): restated in Step 1 once the body is measured.  The
+   warm start's path resets the pointer and `$D506` when it finds the
+   window open (fact 5).
 4. **The lens**: a CPU address inside the program's common RAM
    (`um_rcr`: bottom, top or both, 1–16 K) is read in RAM 0 — the
    configuration with bits 6–7 clear; below `$0400` with the
@@ -6720,8 +6743,8 @@ stands):
 (RAM 2–3 behind a switch); `x128` for the captures only.
 *Test-only surface:* none foreseen.
 
-**For the operator's Go:** the facts' captures first, then the full
-Step 2 and 3 on them; Step 2's items 1–8 as they stand.
+**For the operator's Go:** the facts are recorded; the full Step 2
+and 3 on them, then Step 2's items 1–8 — item 3 as the facts made it.
 
 ### Open rulings (the operator's)
 
