@@ -533,7 +533,11 @@ acc_space:
         tax
         lda cfg_tbl,x           ; 0.-f.
         bcc @set                ; always
-@cpu:   jsr in_common
+@cpu:   ldx reg_cfg
+        lda um_rcr              ; the fast path: common RAM as CSE has it (the
+        cmp #RCR_CSE            ;   load state's) translates nothing — ~60
+        beq @keep               ;   cycles a byte less
+        jsr in_common
         lda reg_cfg
         bcc @ram0
         tax                     ; outside the program's common RAM:
