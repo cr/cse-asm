@@ -34,6 +34,58 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 C8b — `s`, `l`, the assembler and the two states (2026-12-04)
+
+*The c128's disk commands and assembler through the MMU, then — at
+Step 6's door — the operator's model of the program's memory state
+for all three machines: a rest state for CSE's 16-bit addresses, a
+start state for `g`, `j` raw.  Record:
+[TODO § C128 — the port › C8b — the record](TODO.md#c8b--the-record-2026-12-04).*
+
+### What worked
+
+- **The ROM read before the ruling.**  The operator's question — how
+  does the KERNAL's own `LOAD` address memory? — was answered from
+  BASIC's, the monitor's and `SYS`'s code (`SETBNK` 0, `JSRFAR`'s
+  `$00` into `$FF00` at the return), and the model followed from the
+  facts in a few rounds.
+- **A consistency pass asked of the model, not the code.**  "Few and
+  natural rules" turned eight special cases into four rules and two
+  notices, and the m65 fell out as the same model, not a variant.
+- **Tests first caught the design's own sharp edge**: Tier X's D81
+  run hung in bank 4 after a far start — the raw rule working.
+
+### What didn't
+
+- **Two readings written up and taken back.**  "Default to kernal map
+  0 and just warn" was read as bank 0 for `a` / `s` / `l` in every
+  state and written into eleven documents; the operator meant
+  something else.  Then `g` seeding `$0E` with `a` asking.  Each
+  cost a doc pass.
+- **The cost line, again.**  m65 +221 against 70–100: the view's
+  bookkeeping (take, keep, compare, give back) and the m65's split
+  state were not in the estimate; the shape review found 10 B.
+- **A trim that broke the code.**  `bit` skipping a three-byte `jsr`;
+  the suite caught it within the hour.
+- **A doc form not checked against the parser**: `j f.2000` in the
+  docs, where an argument's bank literal needs its digit.
+
+### Suggested amendments
+
+- *(Tier B)* A ruling's wording is restated in one sentence and
+  confirmed before eleven documents carry it.
+- *(Tier B)* A cost line for state the REPL keeps across a run counts
+  its take, its compare and its give-back per machine.
+
+### Closing summary
+
+Two commits (the budgets, then C8b); c64 +24 / +24 B, m65 +221 B
+(114 blocks), c128 +711 B (87 blocks, the floor `1.8100`); `j` and
+`g` alike on three machines; a far-start bug on m65 fixed by the
+model; Code review 6 on the change next.
+
+---
+
 ## C128 Code review 5 — C8a's code (2026-12-04)
 
 *The `cdd-code-review` skill at single-module scale, the day C8a

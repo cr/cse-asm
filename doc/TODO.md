@@ -6610,6 +6610,8 @@ sixteen banks, `$10`–`$13` RAM 0–3 raw.
 - **C8b — `s`, `l`, the assembler.**  `s` and `l` in both forms and
   their `y/n` gates; the assembler's output through the MMU's view;
   `;!mmu` in `a`'s report ([§ C8b — the delta](#c8b--s-l-and-the-assembler-through-the-mmu-the-delta-2026-12-04-awaiting-the-operators-go)).
+  *Done 2026-12-04 with its amendment, the two states and `j` / `g` on
+  all three machines ([§ C8b — the record](#c8b--the-record-2026-12-04)).*
 - **C8c — breakpoints and steps outside RAM 0.**  *(planned)*.
 
 **Step 1 (C8a) — done.**  repl.md: § Banks (c128) rewritten (the
@@ -7531,6 +7533,130 @@ the nine readings and items 1–10; the c128's **87 blocks** and floor
 `1.8100` (a commit of its own, first); the c128 path's budget **75
 s**; the c64's and the m65's PRGs changing, the m65's 114 blocks if
 its change crosses the line.
+
+### C8b — the record (2026-12-04)
+
+**Landed:** a37be693 (the budgets: c128 84 → 87 blocks, the floor
+`1.8400` → `1.8100`, its test path 60 → 75 s; m65 113 → 114 blocks,
+the operator's "Accept and commit" at the Scope Creep review) and
+53f7d782 (C8b whole: code, tests, docs).
+
+| Build | Before | After | |
+|---|---|---|---|
+| c64-6510 | 19 617 | 19 641 (+24) | 77 blocks |
+| c64-6502 | 19 350 | 19 374 (+24) | 76 blocks |
+| m65-45gs02 | 28 834 | 29 055 (+221) | 114 blocks (was 113) |
+| c128-6510 | 21 498 | 22 209 (+711) | 87 blocks (was 84), floor `1.8100` |
+
+*Against the cost lines.*  C8b as first built: +451 B against 250–350.
+The amendment: c128 +260 against 150–190, m65 +221 against 70–100,
+c64 +24 against ~20 — both misses over the 64 B line, so a Scope
+Creep review before Step 6: the shape trimmed 10 B (`start_jb` shared
+by `j` and the cold step, one tail in `post_run_cleanup`); the m65's
+base page is full ($A0 of $A0), so its state stays split (base page
+and BSS) and reads through `st_byte` / `st_put`.  What the estimates
+missed: the view's bookkeeping (take, keep, compare, give back: ~60 B
+on each machine), `g`'s own gate and start beside `j`'s, the m65's
+accessors.
+
+*Tests.*  Main suite 1 622 in 59.5 s (of 60; one earlier run read
+62.7 s under load), `tests/c128` 286 in 58.4 s (of 75), Tier X 54 in
+48.1 s.  New or restated: c128 the two states, `g`, `j` at a bank
+address and at a break, the cold step, `;!mmu`'s rules, `a`'s reset,
+`.org`'s bank, the gate at rest, `s` under the KERNAL, `l` under the
+I/O; c64 `j` at a break, `g`'s port; m65 `g` / `j` and the map, raw
+`j` and `a`'s reset, the cold preview's edit; the transit, monitor
+and display tests start in bank 15 where they need the I/O (`J
+0F.2000`); Tier X on x128 (`j 0f.2000`, `g`'s view back) and on
+xmega65 (`j` at a break).
+
+*What changed against the delta:*
+
+- **`.org`'s bank literal is read through `asm_cb`** (C=1, repl.s's
+  `asm_lit` over the shared `bank_lit`), not by a reader moved to
+  expr.s: the literal's cells (`rp_addr`, `rp_flat`, `hex_acc`) are
+  the REPL's, and the expression layer would have written them.
+- **A bank address in an argument begins with a digit**: `j 0f.2000`,
+  as C3c's rule has it; the docs had said `j f.2000`.  The prompt
+  form `f.2000:j` is unchanged.
+- **Raw is raw on m65, and it shows**: after `j 4.2000` the next plain
+  `j` runs in bank 4's map until `a`, `R` or `g` — Tier X's D81 run
+  met it first; the test now types its `j`s after `a`.
+- **Found on the way, fixed by the model**: on m65 a map edited (`r
+  ml:`, `M`) after a cold preview was overwritten by the first step's
+  seed in `run_user`; the REPL seeds now, once, at the preview.
+- **A bug of mine the suite caught**: a `bit` skip over a three-byte
+  `jsr` in the cold step (its high byte ran as an opcode).
+- `CFG_USER` is gone: the loader's `$0E` is `CFG_LOADER`, the two
+  states `CFG_REST` and `CFG_START`; `bank_set` is `M N`'s setter,
+  shared with the starts.
+- The c64 and m65 changes rode in 53f7d782 with the c128's (one
+  routine each: they interleave), the commit saying why.
+
+*The facts* are the amendment's (the ROMs' `LOAD`, `SAVE`, `SYS`,
+the monitor's `G` / `L` / `S`), and C8b's own (a paused fast-serial
+transfer goes on, `dev/capture_c128_pause.py`).
+
+*Not received, filed:* the m65's `a` / `l` / `s` through the view (a
+byte loop as the c128's, with the m65's half of *a PRG `l` can
+overwrite CSE*); what the MEGA65's `SYS` repairs at a return (`g`'s
+warning there counts any change until it is read); a breakpoint at a
+bank address (C8c); `.org` for another run address (§ The assembler,
+A9); the README's contents (§ Pre-release, Docs).  The size baseline
+is taken at Code review 6's close.
+
+### Code review 6 — C8b's code: the delta (2026-12-04, awaiting the operator's Go)
+
+*The operator, 2026-12-04: "activate the cse review skill and apply to
+all changed files" — C8b's, b398ce43..53f7d782: repl.s, debugger.s,
+asm_src.s, disk.s, main.s, log.s, cse_io.s, strings.s, loader.s,
+platform.inc.  A single-module-scale round, the lead's own commits as
+Code review 5's; behaviour byte for byte unless an item says
+otherwise.*
+
+**The survey** (read-only, the yield ladder top down).  Measured
+base: 19 641 / 19 374 / 29 055 / 22 209 B (c64-6510 / c64-6502 / m65 /
+c128).  No block is in reach: c128 needs −193 B for 86, m65 −127 for
+113, the C64 builds −74 / −83.  The items are structure and
+readability first, bytes second.
+
+| # | Class | Item | c64 | m65 | c128 |
+|---|---|---|---|---|---|
+| 1 | contract shape | `mmu_gate` takes the space and the "no": a bank address passes inside it, a no ends the command by the pop-trick (`parse_ls_args`'s) — `cmd_write` and `load_prg_acc` each lose their test, branch and `jmp nl_clear` | — | — | ~−10 |
+| 2 | second implementation | `s` / `l`'s arguments straight through `addr_arg` into `rp_addr` / `rp_flat`, the current address loaded last for the one-argument forms: `ls_arg`'s save and restore of `rp_addr` / `rp_flat` go | — | — | ~−15 |
+| 3 | layout | `brk_at_cur` falls into `pre_userland_run` (a `brk_go` entry): `cmd_jmp`'s two paths call one | ~−3 | ~−3 | ~−3 |
+| 4 | contract shape | `g`'s view taken straight into `um_view` (`view_take`): `found_take` + `view_keep` at `g`'s start become one call | — | ~−3 | ~−3 |
+| 5 | dead state | `asm_pc`'s and `_io_tmp`'s third bytes on c128: since C8b neither is a USER pointer there (`asm_poke`, `sv_byte`) — `FAR_HOMES` by machine, two page-0 bytes free | — | — | 0 (page 0 −2) |
+| 6 | readability, stale comments | the machine pairs `.ifdef PLATFORM_C64` / `PLATFORM_M65` around one line become the trait's `.ifndef` (`PLATFORM_ASM_CB` in `d_bas` / `d_org`, `PLATFORM_VIEW` in `g`, the cold step, `post_run_cleanup`); "load state" in four repl.s comments is the rest state; loader.s's comment column | 0 | 0 | 0 |
+
+*A loosening, the operator's:*
+
+- **A. `;!mmu` after the panel, −8 / −8 B (m65 / c128).**  The
+  compare, the warning and `g`'s give-back as one call at the
+  program's end (`post_run_cleanup`'s tail, after `show_break_result`):
+  one `DBG_RTS` test, not two, and no copy of the start's `$FF00`
+  over the program's.  The row moves below the panel's `r` row — where
+  on m65 it reads with the `ml:` it explains.  Tests look for the row
+  anywhere; none changes.  Recommended.
+
+*Looked at and left:* a shared debug gate for `g` and `a` (the stem
+loads and the pop cost what the two copies do); `bank_start` taking
+`g`'s default bank (19 B now, 24 as one routine); the m65's split
+state as two loops a routine instead of `st_byte` / `st_put` (60 B
+against 67); `ld_byte`'s header in a loop (9 B against 8); the two
+c128 compares (`mmu_off` against the premise, `found_off` against
+`um_found`) as one (the tables live in RODATA and BSS: one index base
+cannot serve both).
+
+*Cost line:* c64 ~−3, m65 ~−6 (−14 with A), c128 ~−31 (−39 with A).
+Cycles: none on a hot path (the starts, the gate, the program's end).
+
+*Verification:* after each item the c128 path (or the main suite for
+item 3 and the m65 items), four sizes in each commit; at the close
+the main suite, `tests/c128`, Tier X, clean builds of base and head in
+a scratch worktree for all four builds, `make size-baseline`.
+
+**For the operator's Go:** items 1–6, and A.
 
 ### Open rulings (the operator's)
 
