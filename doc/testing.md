@@ -1240,7 +1240,10 @@ the last row; `Q` leaves for BASIC 7's `READY.` with `$0A04` as the
 loader found it (`test_c128_repl.py`); `ConfigTear` silent throughout;
 the size gate and no unused thunk or cell entry (`test_c128_size.py`).
 Tier X: the release PRG, `RUN` on `x128`, shows the same splash and
-prompt as on C128Emu (`tests/emulator/test_c128_boot.py`).  The
+prompt as on C128Emu (`tests/emulator/test_c128_boot.py`); there too,
+since C8a, the raw window on x128 itself — a raw write and read of
+RAM 1's page 2 and of the RAM beneath RAM 0's MMU registers, the
+KERNAL's bank 1 beside them, `M 15`'s rows, the MMU left as CSE runs.  The
 transitions (C3a, `test_c128_transit.py`): a fresh start gives the run
 premise (`$FF00` = `$0E`, the page-0 pointer at physical page 0,
 `$D030` = `$FC`, SP `$F6` with the `brk_stub` sentinel on top); a

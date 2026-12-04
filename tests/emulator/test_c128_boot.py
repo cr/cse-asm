@@ -168,3 +168,48 @@ def test_the_c128_prg_shows_the_same_prompt_on_x128_and_c128emu():
     got, want = emu_cse_screen(prg, map_path), x128_cse_screen(prg)
     assert want[24] == "1c00:"
     assert got == want
+
+
+# ── C8a: the raw banks and `M` on x128 (the model's raw window is x128's) ──
+
+RAW_LINES = [b"M 11.0200 01 02 03 04\r",                # RAM 1's own page 2 (rawc, $3E)
+             b"M 11.0200\r",
+             b"M 10.FF00 A1 A2 A3\r",                   # the RAM beneath the MMU (rawi, $7E)
+             b"M 10.FF00\r",
+             b"M 1.0200\r",                             # the KERNAL's bank 1: common RAM there
+             b"\xcd 15\r"]                              # M 15: bank 15's map
+
+
+def x128_cse_rows(prg, lines):
+    """Every row x128's screen showed while CSE ran `lines`."""
+    data = prg.read_bytes()
+    seen = []
+    with x128.X128() as vc:
+        vc.wait_for_ready()
+        vc.write(data[0] | data[1] << 8, data[2:], bank="ram00")
+        vc.write(TEXT_TOP, bytes([ENTRY & 0xFF, ENTRY >> 8]), bank="ram00")
+        vc.feed(b"RUN\r")
+        vc.resume()
+        vc.wait_for_screen(PROMPT)
+        for line in lines:
+            vc.feed(line)
+            vc.resume()
+            time.sleep(0.4)
+            seen += text(vc.screen40())
+        mmu = vc.read(0xD506, 5, bank="io")
+    return seen, mmu
+
+
+def test_the_raw_banks_and_m_work_on_x128():
+    """The raw window on x128 itself: a raw write and read of RAM 1's
+    page 2 and of the RAM beneath RAM 0's MMU registers, the KERNAL's
+    bank 1 beside them, `M 15`'s rows — and the MMU left as CSE runs."""
+    prg, _ = c128_prg()
+    rows, mmu = x128_cse_rows(prg, RAW_LINES)
+    assert any(r.startswith("11.0200:m 01 02 03 04") for r in rows)
+    assert any(r.startswith("10.ff00:m a1 a2 a3") for r in rows)
+    assert not any(r.startswith("1.0200:m 01 02 03 04") for r in rows)   # RAM 0's page 2 there
+    for want in ("; map  bank $0f", "; map  4000-bfff 10.4000 basic",
+                 "; map  d000-dfff 10.d000 io", "M cr:00 rc:04 d030:fc"):
+        assert want in rows, want
+    assert mmu[0] == 0x04 and mmu[3] == 0x01 and mmu[4] & 0x0F == 0      # $D506, the page-1 pointer
