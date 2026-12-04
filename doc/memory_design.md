@@ -1065,7 +1065,7 @@ all of it `XCODE`) leaves the floor there, 21 259 B; C5's status probe
 21 263 B; C6's 80 columns (+364 B, and the buffers at 80 columns: BSS
 +88) at **`1.8400`**, 21 627 B; C7b's review (−694 B) at
 **`1.8500`**, 21 051 B; Code review 4 (−627 B) at **`1.8600`**,
-20 481 B.
+20 481 B; C8a's banks and MMU (+1 098 B) at **`1.8300`**, 21 579 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
