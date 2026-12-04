@@ -3050,7 +3050,7 @@ covers the real ROM in xmega65); the README screenshots that show the
 C64's map (`img/splash.png`, `img/info.png`: `0800-8cff`) and the m65's
 (`img/m65-info.png`: no `names` row) — retake with shoot.py.
 
-### M2 — A1, `.inc` (with W6 and D2): the design (2026-12-04, for the operator's rulings)
+### M2 — A1, `.inc` (with W6 and D2): the design (2026-12-04, ruled)
 
 M2's first cycle: A1 with the two pieces that land with it — W6 (one
 file-stream layer in disk.s) and D2 (the unit prefix).  The operator's
@@ -3163,6 +3163,46 @@ blocks (6510 74 B to the next, 6502 85, m65 138, c128 117) — the
 raises in their own commit first.  Test time: the main suite ~+5 s
 (a virtual drive per `.inc` test; 70 s budget, 60 s now); the c128
 path ~+2 s, Tier X 0.
+
+**The operator's rulings (2026-12-04): all five as recommended.**
+1. A prefixed project name: the prefix is part of the stem
+   (`cur_project_name` holds `9:proj`, the status bar shows it, a bare
+   `s` / `l` go back to unit 9); a prefixed name is at most 14
+   characters, `;?too long` past that.
+2. The focus rows: `; file lib` entering, `; file proj` returning.
+3. A file that cannot be opened or read: `;?N: fail` and the drive's
+   status row, the file skipped, the assembly going on.
+4. W6 in this cycle: `l`, `s` and the PRG paths onto the stream layer.
+5. D2 in this cycle for `l`, `s` and `.inc` (the one parse at the
+   open).
+
+**Start here (the feature session on `dev`).**  The C128 port is
+closed and merged (§ C128 — the port › C7d — the record); this is
+v1.2 feature work again, on `dev`, nothing pushed.
+1. Read: this section; § C7c's rulings (M2 on all three, the
+   `1.8000` line kept, the main suite 70 s, the inclusion design);
+   A1, D2, W6's entries (§ The assembler, § Files and disks, § Aligned
+   with the C128); [cdd_log.md](cdd_log.md)'s newest entry and
+   amendments C27, C28.
+2. The state: `dev` at the A1 design (19 638 / 19 371 / 29 046 /
+   22 411 B; budgets 77 / 76 / 114 / 88 blocks; floors C64 `$8F00`,
+   c128 `1.8000` — at the line; the size baseline at ff80ce99; main
+   suite 1 628 in ~60 s of 70, tests/c128 293 in ~62 s of 75, Tier X
+   ~50 s of 60).
+3. **Next: A1's Step 1, the module docs** at the state the design and
+   rulings give — assembler_syntax.md (`.inc`, its messages, the
+   `; file` rows), asm_src.md (the directive, the line source, BSS,
+   messages, the log rows), disk.md (the stream layer: `fs_open` /
+   `fs_getc` / `fs_put` / `fs_close`, `fs_key`, the unit prefix,
+   LFNs, the C64's banking inside a pass), gap_buffer.md (the line
+   loop's byte source), repl.md (D2 on `l` / `s`, the prefixed stem,
+   the name buffer's move), symtab.md (the quoted file keys), README
+   (`.inc`, `9:`, the messages and rows); then Step 2 (docs against
+   code — every print path checked for a CLRCHN; the c128's `CODE`
+   growth against its 62 B), Step 3 (tests: C64 path with a virtual
+   drive, one each on m65 and c128), the operator's Go.
+4. The c128's packed area has 62 B: W6's `CODE` must fit, or the
+   I/O-block review's first item lands first (C7c ruling 1).
 
 ### The assembler (the focus)
 
@@ -8585,6 +8625,10 @@ The queue, in order.
   the MEGA tile's second caption line, *the MEGA65's own* — dropped
   as this item first asked, or kept as the uniform shape f0c44e1
   chose (the operator's call).
+
+- [ ] **v1.2's M2 — the file family's core** (A1 with W6 and D2, then
+  L1, A7), on `dev`: A1's design ruled 2026-12-04, its Step 1 next —
+  [§ M2 › Start here](#m2--a1-inc-with-w6-and-d2-the-design-2026-12-04-ruled).
 
 ## Pre-release
 
