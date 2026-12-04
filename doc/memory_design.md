@@ -108,7 +108,8 @@ is balanced (no net push/pop across a call).
 Functions with 2+ arguments use named ZP variables for the first
 arguments and A/X for the last.  Examples:
 
-- `disk_load_prg`: `disk_ptr` = name, A/X = addr
+- `disk_load_prg`: `fs_key` = name and unit (a buffer the caller fills
+  through `fs_name`), A/X = addr
 - `asm_line`: `asm_pc`/`asm_out` set by caller, A/X = text
 - `ed_read_line`: A/X = buf pointer (the length is
   [`LINE_MAX`](platform_layer.md#display), a platform constant)

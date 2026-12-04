@@ -140,7 +140,7 @@ sibling permitted by [rule 2](#dependency-rules).
 | loader | main, mem (m65), zp (m65) (+ linker symbols) |
 | main | repl, editor, help (m65), debugger, asm_line, breakpoints, gap_buffer, expr (m65), screen, symtab, log, mem, cse_io, strings, zp |
 | repl | main, asm_src, editor, disk, debugger, asm_line, breakpoints, gap_buffer, dasm, expr, symtab, screen, log, asm_err, mem, cse_io, strings, zp (+ linker symbols) |
-| asm_src | asm_line, gap_buffer, expr, symtab, screen, log, asm_err, mem, cse_io, strings, zp |
+| asm_src | disk, asm_line, gap_buffer, expr, symtab, screen, log, asm_err, mem, cse_io, strings, zp |
 | editor | disk, gap_buffer, screen (m65), mem, cse_io, zp (+ linker symbols) |
 | help (m65) | help_text, screen, cse_io, zp |
 | disk | screen, log, cse_io, strings, zp |
@@ -184,7 +184,9 @@ of the `dbg_reason` values.
    - L2: `log → screen` (log uses newline).
    - L3: `asm_line → addr_mode → expr`, `asm_line → expr` and
      `asm_line → opcode_lookup` (the core-engines chain).
-   - L4: `editor → disk` (SEQ callbacks).
+   - L4: `editor → disk` (SEQ callbacks), `asm_src → disk` (`.inc`:
+     the stream layer, `fs_getc` as the gap buffer's line loop's byte
+     source).
    - L5: **`main ↔ repl` cycle (intentional)** — the two
      dispatchers co-operate by design.  main owns the ISR bodies
      and warmstart entry points; repl owns the command handlers,

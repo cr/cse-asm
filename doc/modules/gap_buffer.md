@@ -276,7 +276,8 @@ calls `update_workend`.
 
 ### ed_read_rewind
 **In:** none
-**Out:** `read_ptr = buf_base`, ready for a fresh scan.  Calls
+**Out:** `read_ptr = buf_base`, ready for a fresh scan; `ed_src` =
+`ed_read_byte` (§ ed_read_line: the line loop reads the text).  Calls
 `ed_ensure_init` first so a rewind on an uninitialised buffer
 works.
 **Clobbers:** A.
@@ -291,16 +292,31 @@ lands inside the gap).
 ### ed_read_line
 **In:** A/X = destination buffer pointer (`LINE_MAX` + 1 bytes: at
 most `LINE_MAX` characters and the NUL — 40 on c64, 80 on m65; every 39
-below is [`LINE_MAX`](../platform_layer.md#display), the c64's).
+below is [`LINE_MAX`](../platform_layer.md#display), the c64's);
+`ed_src` = the byte source.
 **Out:** A = length copied (0–39), buffer NUL-terminated; X = 0 when
 the whole line fit, X = 39 (non-zero, positive) when characters past
 the 39th were dropped; or A = X = $FF at EOF (nothing left to read).
-Copies bytes from `read_ptr` up to the next CR or EOF; the CR is
-consumed, not stored.  A line longer than 39 characters is
+Copies bytes from the byte source up to the next CR or its end; the
+CR is consumed, not stored.  A line longer than 39 characters is
 **truncated**: the first 39 are stored, the rest is consumed up to
 the CR and dropped, and X says so — a line of exactly 39 characters
 returns X = 0.
-**Clobbers:** A, X, Y, `ed_scr`, `ed_tmp`.
+**Clobbers:** A, X, Y, `ed_scr`, `ed_tmp`, and what the byte source
+clobbers.
+
+**The byte source** is a routine with `ed_read_byte`'s contract (A =
+the byte, X = 0; A = X = `$FF` at the end, and on every call after
+it), reached through the vector `ed_src` (`jmp (ed_src)`).
+`ed_read_rewind` sets it to `ed_read_byte`, so every reader of the
+text — the assembler's passes, `warn_long_lines` — gets the gap
+buffer without a word; the assembler points it at disk.s's `fs_getc`
+for the length of an included file and back at `ed_read_byte` at the
+file's end ([asm_src.md § `.inc`](asm_src.md#inc)).  One line loop for
+both: the same CR, NUL and truncation rules, the same `;!N:
+truncated`.  gap_buffer.s imports neither the assembler nor disk.s:
+the source is its caller's choice (an L3 module called by an L4 one,
+[architecture.md](../architecture.md)).
 
 ### Partial-result contract
 
@@ -358,7 +374,10 @@ every full editor reset.  It is **not** called by `gb_init` (see
 
 ### Memory
 
-**BSS (7 bytes; 11 on m65):** the copier's count `cb_cnt` (2) and CRs
+**BSS (9 bytes; 13 on m65):** the line loop's byte source `ed_src`
+(2, first, 2-aligned: `jmp (ed_src)` must not read its vector across
+a page on the NMOS CPUs — disk.s's `callback` rule; exported, written
+by asm_src); the copier's count `cb_cnt` (2) and CRs
 `cb_crs` (2); `gb_clip_put`'s length `cb_len` (2); `gb_clip_copy`'s
 added-CR flag `cb_cr` (1); on m65 also `ed_total_lines` (2) and the
 clipboard's start `clip_base` (2), which c64 and c128 keep in zp.s
@@ -388,7 +407,7 @@ the dirty flag, the refusals, the clipboard — not the gap's pointers:
 | Test class | Coverage |
 |---|---|
 | `TestGapBufferInsert` (2) | `gb_insert` (the tests seed the buffer through it, byte by byte, as typed keys do): the text read back, CR raw, `ed_total_lines` (1 for the empty buffer, +1 a CR), `ed_dirty`. |
-| `TestEdReadLine` (6) | `ed_read_rewind`, `ed_read_line`: lines, an empty one, EOF; the dropped-characters flag at 39 and 40 characters, CR- and EOF-ended (4); repeated EOF calls idempotent, `read_ptr` stable (§ Partial-result contract). |
+| `TestEdReadLine` (6) | `ed_read_rewind`, `ed_read_line`: lines, an empty one, EOF; the dropped-characters flag at 39 and 40 characters, CR- and EOF-ended (4); repeated EOF calls idempotent, `read_ptr` stable (§ Partial-result contract).  The byte source through `ed_src`: a test routine as the source, and the rewind setting it back (TODO § M2, Step 3). |
 | `TestGbBackspace` (3) | `gb_backspace` deletes the byte before the cursor, a CR's deletion decrements `ed_total_lines`, a no-op at the start. |
 | `TestGbCursorMove` (2) | `gb_cursor_left` / `gb_cursor_right` keep the text, past either end too. |
 | `TestGbHome` (3) | `gb_home` single-line → buf_base (and stays), multi-line → just past the CR, `ed_tmp` kept. |

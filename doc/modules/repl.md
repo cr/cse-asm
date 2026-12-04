@@ -233,7 +233,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (91 bytes; 178 on m65):** on c128 the rows marked c128 beside
+**BSS (73 bytes; 160 on m65):** on c128 the rows marked c128 beside
 them (22 bytes, C8a and C8b; the raw window's five cells moved to
 cse_io.s with it, C8c); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
@@ -259,7 +259,6 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 | `cur_save_spc` (m65, c128) | 3 (c128 1) | … and its space (`cur_flat`, m65 `cur_bank`) |
 | `c_pass`, `c_val`, `c_k` (m65) | 1 + 1 + 1 | `cmd_color` (§ `C`): the pass (0 check, 1 set), the byte read, the position shown |
 | `block_size` | 2 | Block size |
-| `disk_name_buf` | 18 | Composed disk filename (FILENAME_MAX + 2) |
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
 | `_arg_count` | 1 | Numeric argument count from the last `l`/`s` parse (0–2) |
 | `line_buf` | 42 (m65 82) | Screen line capture buffer: the widest row, its NUL and a spare |
@@ -290,7 +289,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 (`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`; m65
 `ed_total_lines`, `clip_base`), disk
 (`list_directory`, `disk_load_prg`, `disk_save_prg`,
-`floppy_read_status`, `fl_buf`), mem (c64
+`floppy_read_status`, `fl_buf`, `fs_name`, `fs_key`), mem (c64
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
 `free_line`, `info_line*`, `puts_imm`; m65 `info_bank`), cse_io
@@ -299,7 +298,7 @@ also the SYSFLAGS helper `PLAT_HYGIENE` imports), screen, strings,
 zp (`state`, `dbg_reason`, `warm_cont`, `ed_dirty`, `asm_cpu`, `cur_device`,
 `cur_project_name`, `fk_chain`, `run_user_pending`, `stop_cooldown`, `_info_mode`, `expr_ptr`, `expr_val`,
 `asm_pass`; c64 and c128 `ed_total_lines`, `clip_base`; c128 `rp_opc`;
-`sym_name`, `sym_val`, `_dasm_ptr`, `asm_pc`, `asm_out`, `disk_ptr`,
+`sym_name`, `sym_val`, `_dasm_ptr`, `asm_pc`, `asm_out`,
 `_io_tmp`, the `rp_*` scratch; m65 `_dasm_mode`, `expr_wide`,
 `lens_ptr`, `um_map`, `um_d030`, `userland_zp_buf`); `.include`s
 `bp.inc`, `cpu_set.inc`, `dbg_reason.inc`, `run_state.inc`, `log.inc`
@@ -864,9 +863,25 @@ last-used project, updated whenever the user supplies a quoted name;
 `"out"` when none was ever given.  On store:
 1. Strip a trailing `,s` or `,p` suffix (if present).
 2. Strip any trailing dot(s) from the remaining string.
-3. Copy the result (at most 16 characters) to `cur_project_name`.
+3. Copy the result to `cur_project_name`: at most 16 characters, a
+   unit prefix included (14 after `9:`, 13 after `10:`).  A longer
+   stem is `;?too long` and the command does nothing — no name
+   stored, no disk I/O.
 
 This prevents dot or suffix accumulation across consecutive saves.
+
+**The unit prefix** (TODO § D2).  A name beginning with a unit number
+4–30 and a `:` — `l "9:lib"`, `s "10:demo" $2000` — goes to that unit
+for this command; `cur_device` is not changed (`$ 9` changes it for
+good).  The prefix is part of the stem: after `l "9:proj"`,
+`cur_project_name` holds `9:proj`, the editor's status bar shows it,
+and a bare `s` or `l` goes back to unit 9 — as does the assembler's
+save line, `AAAA:s "9:proj" $BBBB` ([asm_src.md §
+seg_print_save](asm_src.md#seg_print_save)).  `0:` and `1:` are not a
+unit but the DOS's drive number, part of the name.  The prefix is
+parsed once, where the name is handed to disk.s: `fs_name`
+([disk.md § fs_name](disk.md#fs_name)), the parse the assembler's
+`.inc` uses too.
 
 **Argument parsing** (shared between `l` and `s`, strictly positional):
 
@@ -898,11 +913,19 @@ Count of numeric arguments → slots:
 - Else if numeric arguments > 0: **PRG (derived)**.
 - Else: **SEQ (derived)**.
 
-**Disk filename**:
+**Disk filename** — composed (`compose_disk_name`) into disk.s's
+`fs_key` through `fs_name`: the unit from the prefix, else
+`cur_device`, and the name after the prefix; the REPL holds no name
+buffer of its own:
 
 - Verbatim: the typed name (suffix stripped, **trailing dot kept**).
 - SEQ (derived): `cur_project_name`.
-- PRG (derived): `cur_project_name` + `.`.
+- PRG (derived): `cur_project_name` + `.`, the dot appended in
+  `fs_key` after the parse.
+
+The command's row names the file as the command resolved it, its
+prefix as given: `; load "9:proj."...`.  The drive status row after
+it is the unit's that was used.
 
 **Save PRG end-address semantics** (save only).  Inclusive end,
 matching the `AAAA-BBBB` display convention used everywhere else:
@@ -951,6 +974,8 @@ the drive status row.
 | `l "demo" 0`                | PRG derived | `demo.` | load at PRG header address |
 | `l "demo" $2000`            | PRG derived | `demo.` | load to $2000 |
 | `l "demo,p"`                | PRG verbatim | `demo` | load at PRG header |
+| `l "9:lib"`                 | SEQ derived | `lib` on unit 9 | load into editor; the stem `9:lib` |
+| `s "9:demo" $1000`          | PRG derived | `demo.` on unit 9 | start=cur_addr end=$1000 |
 
 **Auto-generated save line (from `a`)**: after a successful assembly
 `seg_print_save` ([asm_src.md](asm_src.md)) prints

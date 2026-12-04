@@ -249,7 +249,7 @@ of the line; anything else (`.oops`, `.co`, `.dbx`) is
 whitespace and a `;` comment may follow — `.db 1 2`, `.org $c000
 junk`, `.cpu 6502 x` are `;?N: bad val`, the line laid out as far as
 it was read.  A string (`.db`, `.str`, `.scr`, `.bas`) without its
-closing quote is `;?N: exp "`.
+closing quote is `;?N: exp "` (`.inc`'s name too).
 
 | Directive | Args | Effect |
 |-----------|------|--------|
@@ -264,6 +264,7 @@ closing quote is `;?N: exp "`.
 | `.res` | count [, fill] | Emit `count` fill bytes (default $00) |
 | `.align` | boundary | Emit $00 up to the next multiple |
 | `.bas` | ["text"] | Set the program counter to BASIC's program start (`$0801`; `$2001` on m65) and emit a BASIC SYS stub |
+| `.inc` | "name" | Assemble the lines of the SEQ file `name` here (`9:name`: on unit 9) |
 
 The assembler runs two passes over the source (sizing, then
 emission); the pass mechanics are [asm_src.md](modules/asm_src.md).
@@ -532,6 +533,59 @@ Byte layout:
 Total: 13 bytes (no string) or 16 + len (with string); the code after
 the stub starts at $080E or $0811 + len.
 
+### `.inc` — Include a Source File
+
+```
+.inc "lib"          ; the SEQ file lib, on the current drive
+.inc "9:macros"     ; the file macros on unit 9
+```
+
+The named file's lines are assembled at this point, on both passes,
+as if typed here: the same symbols, program counter, `.cpu` and label
+scope — a `.cpu` or a global label in the file holds after it, as one
+typed at that point would.  The file is read from disk line by line
+on each pass and never enters the editor, so a program may be larger
+than the workspace's source text holds.  Its lines are read as the
+editor's are: a longer line than the assembler reads is
+`;!N: truncated` (§ Assembly Output).
+
+The name is a project's SEQ file as `l` takes it
+([repl.md § Project-name and filename semantics](modules/repl.md#project-name-and-filename-semantics-l-and-s)):
+a stem, or a name with a `,s` suffix; at most 16 characters after an
+optional **unit prefix** `N:` (N = 4–30, decimal: `9:lib` is `lib` on
+unit 9; the current drive, `$ N`, is not changed).  `0:` and `1:` are
+not a unit but the DOS's drive number, passed on with the name.
+
+- **One level.**  An included file may not include: `.inc` there is
+  `;?N: nest` (N its line in that file), the line skipped.
+- **Once.**  A file included a second time in the source is
+  `;?N: dup inc`, skipped — as is the file being edited
+  (`cur_project_name`'s).  A file's identity is its unit and its name
+  as written: `lib` and `8:lib` with unit 8 current are one file.
+  The check's limits: `lib` and `lib,s` are two names for one file,
+  not seen; two names that differ only in shifted letters are one
+  name to the check (it compares as labels do, [§ Labels](#labels)),
+  though CBM DOS tells them apart.
+- **A file that cannot be read** — no drive, no such file, a read
+  error — is `;?N: fail` on the `.inc` line, followed by the drive's
+  status row as `l` prints it (`; 62,file not found,00,00`; none when
+  no drive answers); the file is skipped and the assembly goes on, as
+  after any error.
+- **The name** missing its quotes is `;?N: exp "`, an empty one
+  `;?N: bad val`, one over 16 characters after its prefix
+  `;?N: too long`.
+
+Line numbers are each file's own.  The emitting pass prints a row
+when the focus changes: `; file NAME` before the first line of the
+included file — its name after any prefix — and `; file STEM` after
+its last, the project's name (`out` if none).  An error row between
+them is the included file's line; no row carries a file tag.  A file
+that yields no line (missing, or empty) prints neither row.
+
+An included file is edited by loading it (`l "lib"`), editing and
+saving it (`s`), and loading the project again: the editor holds one
+file.
+
 ## Assembly Output
 
 On success the `a` command prints, for example (a `.bas` stub, then
@@ -552,6 +606,9 @@ name the bank, `0.2001-200d`, and $1000 is outside the workspace):
   right-aligned in five columns) per block of output (the default
   origin, each `.org`, `.bas`), printed as the block closes on the
   emitting pass.  Addresses are plain hex; empty blocks are not shown.
+- **File rows:** `; file NAME` where an included file's lines begin,
+  `; file STEM` where the project's go on
+  ([§ `.inc`](#inc--include-a-source-file)).
 - **OK row:** `; ok`.
 - **Save line:** an executable REPL line, so cursor-up + RETURN saves
   the assembled PRG: `AAAA:s "name" $EEEE`, where AAAA is the lowest
@@ -565,9 +622,11 @@ name the bank, `0.2001-200d`, and $1000 is outside the workspace):
 
 After `; ok` the REPL's current address moves to `main` if the source
 defines it.  On errors each one is a row `;?N: <message>` (`N` = the
-source line, e.g. `;?2: undef`), the segment rows still appear, and
+source line, e.g. `;?2: undef` — of the included file after a
+`; file NAME` row), the segment rows still appear, and
 the summary is `; N err` instead of `; ok` and the save line.  The
-assembler reads the first 39 characters of a line (79 on m65); a
+assembler reads the first 39 characters of a line (79 on the C128 and
+the MEGA65); a
 longer line gets a warning `;!N: truncated` and loses the rest.  A
 line of exactly 39 (79) characters is read whole and gets no
 warning.  The messages:

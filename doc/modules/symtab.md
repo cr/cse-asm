@@ -317,6 +317,31 @@ the reservation after the heap is never touched, and a shorter name
 may still fit afterwards.  The compare is a 16-bit subtraction from
 the heap's end, right for any end the linker gives it.
 
+### Quoted file keys
+
+The assembler marks each file it includes, and the project's own, as
+an entry whose name no label can have: `"`, the unit byte (4–30), the
+file's name, NUL — disk.s's `fs_key`, passed as `sym_name` as it is
+([asm_src.md § `.inc`](asm_src.md#inc), [disk.md §
+fs_key](disk.md#fs_key)).  A label begins with a letter or a dot
+(asm_src's `_name_ok`), so the leading quote keeps the keys and the
+labels apart in one table; the expression scanner never looks one up
+(`"x` is a character literal there).  To symtab such a name is bytes
+like any other: hashed and folded as it reads (the unit byte is below
+`$C1` and passes `fold_char_a` unchanged, and is never 0, so it ends
+no name), stored on the heap, stamped by the pass.  So the repeat
+check is the duplicate check: `sym_define` of a key that this pass
+already defined returns `sym_fwd` = 0, which asm_src reports as
+`dup inc` instead of `dup sym`; an entry of the previous pass is
+re-stamped, as a label's is.  The value is unused.
+
+A key costs a slot and its name on the heap — at most 19 bytes (`"`,
+the unit, 16 characters, NUL) — per included file and one for the
+project; on the c64 they come out of the same 256 slots as the
+program's labels.  Folding makes two names that differ only in
+shifted letters one key, though CBM DOS keeps them apart (the
+documented limit, [assembler_syntax.md § `.inc`](../assembler_syntax.md#inc--include-a-source-file)).
+
 ### Local labels
 
 Local labels are handled by `asm_src.s`, not by `symtab.s`.  The
@@ -354,6 +379,7 @@ Direct callers:
 | `gap_buffer.s::define_ws_syms` | `workstart` | fixed $0800 (m65 $2000); called at cold init (main.s) and by `asm_assemble` before each pass |
 | `gap_buffer.s::update_workend` | `workend` | `clip_base - 1` (m65 `PROG_HI`, $BFFF); falls in from `define_ws_syms`, and called after every buffer-base change |
 | `asm_src.s::define_label` and the `.const` handler (`d_const`), through `_sym_def` | user symbols | per `main:` / `.loop:` / `.const` in source, on both passes (pass 1 re-stamps); `sym_fwd` = 0 after it is `dup sym` |
+| `asm_src.s::d_inc` and each pass's start | quoted file keys (`fs_key`, § Quoted file keys) | per `.inc`, and the project's own name before the first line, on both passes; `sym_fwd` = 0 after `d_inc`'s is `dup inc` |
 
 ## Caveats
 

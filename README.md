@@ -557,8 +557,8 @@ How a run, a break and a step behave: [Debugging](#debugging).
 
 | Command | Syntax | Description |
 |---------|--------|-------------|
-| `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address |
-| `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` | Save source (SEQ) or binary (PRG) |
+| `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9 |
+| `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
 | `$` | `$ [DEVICE]` | Directory listing; DEVICE (an expression, 4–30) also becomes the current drive (default 8) |
 
 The names and the address arguments: [Files and disks](#files-and-disks).
@@ -697,6 +697,13 @@ can't collide in the directory.
 - Explicit `,s` or `,p` suffix bypasses derivation: `s "foo,p"` saves
   as literal `foo` PRG; `l "foo,s"` loads literal `foo` SEQ.
 - Bare `s` or `l` (no string) reuses the last project name (default `out`).
+- A **unit prefix** picks the drive for one name: `l "9:lib"` loads
+  `lib` from unit 9 while the current drive stays as it is (`$ 9`
+  changes it).  The prefix belongs to the project name: after
+  `l "9:proj"` the status bar shows `9:proj` and a bare `s` saves back
+  to unit 9.  A project name is at most 16 characters, a prefix
+  included; a longer one is `;?too long`.  (`0:` and `1:` are the
+  drive's own drive numbers, not units.)
 
 PRG save addresses: one arg is end (start = current address); two
 args are start and end.  **End is inclusive** — `s "proj" $2000 $3000`
@@ -909,6 +916,7 @@ quad instructions `adcq` `andq` `aslq` `asrq` `bitq` `cmpq` `deq`
     .align 256              ; pad with zeros to a multiple of 256
     .bas                    ; a BASIC line that starts your code
     .bas "title"            ; the same, with a REM
+    .inc "lib"              ; assemble the source file lib here
 
 A directive's arguments end its line; only a comment may follow.
 
@@ -930,6 +938,17 @@ A directive's arguments end its line; only a comment may follow.
   BASIC program, `0 SYS <address>`, that calls the code after it.
   The saved PRG then starts with `RUN`.  `.bas "text"` appends
   `:REM text`.
+- **`.inc "lib"`** assembles the source file `lib` from disk at that
+  point, as if its lines were typed there — same labels, same program
+  counter — read on each pass and never loaded into the editor, so
+  a program can be larger than the editor holds.  `.inc "9:lib"`
+  reads it from unit 9.  A file is included once (a second `.inc` of
+  it, or of the file you are editing, is `;?N: dup inc`), and an
+  included file cannot include (`;?N: nest`).  The assembler shows
+  where it reads: `; file lib` before the file's lines, `; file proj`
+  when your source goes on; line numbers in between are the file's.
+  To change a library, load it, edit and save it, and load your
+  project again.
 
 Every byte the assembler emits must land in your memory; a line that
 would write elsewhere reports `;?N: range` and writes nothing.
@@ -1371,6 +1390,7 @@ leading `;` makes the row a comment, so RETURN on it does nothing.
 | `;?no ctx` | `c` with no program stopped at a break; `t` / `o` after the program has ended |
 | `;?fail` | Disk I/O failed |
 | `;?too big` | Source file too large for the free memory |
+| `;?too long` | `l` / `s`: a project name over 16 characters (a unit prefix included) |
 
 A command with an expression error does nothing else: `j nosuch`
 runs nothing, `+ nosuch` moves nowhere.
@@ -1408,12 +1428,17 @@ correct the source and assemble again before you run it.
 | `exp "` | A string without its opening or closing quote |
 | `fwd ref` | `.res`, `.align` or `.const` uses a symbol defined further down |
 | `dup sym` | A label or constant name is defined a second time |
-| `too long` | Label longer than 23 characters, or an instruction too long after local labels are expanded |
+| `too long` | Label longer than 23 characters, an instruction too long after local labels are expanded, or an `.inc` name over 16 characters |
 | `sym full` | Symbol table full |
 | `range` | The line would write outside your memory; nothing is written.  On the MEGA65 also an operand in another bank than its instruction |
+| `nest` | An `.inc` inside an included file (one level only) |
+| `dup inc` | A file included a second time, or the file you are editing |
+| `fail` | An `.inc` file could not be read; the drive's status follows (`; 62,file not found,00,00`) and the file is skipped |
 
 `;!N: truncated` warns that line `N` is longer than the assembler
 reads: 39 characters on the C64, 79 on the C128 and the MEGA65.
+After a `; file NAME` row the line numbers are those of the included
+file `NAME`, until `; file` names your project again.
 
 ## On the C64
 

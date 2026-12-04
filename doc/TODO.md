@@ -2424,6 +2424,8 @@ takes the planned mark off the passage it implements.
   the C64 needs to put it in the cold area and what a C128 or ROM
   build needs to run it at all
   ([platform_layer.md § Disk bank](platform_layer.md#disk-bank)).
+  *With A1 in M2: `fs_open` / `fs_getc` / `fs_put` / `fs_close`,
+  the name in `fs_key` ([disk.md § The stream layer](modules/disk.md#the-stream-layer)).*
 - [ ] **W7 (M4 → the port's C1). `SCR_LDA` / `SCR_STA` at the screen-cell sites.**
   *Taken into [§ C128 — the port](#c128--the-port-operator-2026-12-01),
   milestone C1, 2026-12-01.*
@@ -3204,6 +3206,230 @@ v1.2 feature work again, on `dev`, nothing pushed.
 4. The c128's packed area has 62 B: W6's `CODE` must fit, or the
    I/O-block review's first item lands first (C7c ruling 1).
 
+*Done: Steps 1–3 below (2026-12-04); next the operator's Go.*
+
+### M2 — A1: the delta (2026-12-04, awaiting the operator's Go)
+
+**Step 1 — the docs at the desired state.**
+[assembler_syntax.md § `.inc`](assembler_syntax.md#inc--include-a-source-file)
+(the directive, its messages, the `; file` rows, the unit prefix);
+[asm_src.md § `.inc`](modules/asm_src.md#inc) (`d_inc`'s checks in
+order, the line source, the C64's bracket, `_main_line` / `_in_inc`,
+the three error tails, the log rows); [disk.md § The stream
+layer](modules/disk.md#the-stream-layer) (`fs_key`, `fs_name`,
+`fs_open`, `fs_getc`, `fs_put`, `fs_close`, the loops over them, the
+unit of every open and status read, the C64 inside a pass);
+[gap_buffer.md § ed_read_line](modules/gap_buffer.md#ed_read_line)
+(the byte source `ed_src`); [repl.md § Project-name and filename
+semantics](modules/repl.md#project-name-and-filename-semantics-l-and-s)
+(the unit prefix, the stem's 16 characters, the name in `fs_key`);
+[symtab.md § Quoted file keys](modules/symtab.md#quoted-file-keys);
+the README (`.inc`, `9:`, `;?too long`, `nest` / `dup inc` / `fail`,
+the rows).  Siblings the change reaches: editor.md (`ed_save_source`
+/ `ed_load_source` take the name from `fs_key`), architecture.md (the
+L4 edge `asm_src → disk`), zp.md (`disk_ptr` the m65's alone: the
+C64's `$31–$32`, the c128's `$37–$38` a hole), memory_design.md's
+calling-convention example.  `src/help.txt` (the m65's popup) gains
+`.inc "name"` at Step 4 — it is the PRG's `FDATA`.
+
+The design's points as the docs pin them — where writing them down
+refined the ruled design *(mine, for the Go)*:
+1. **`fs_name` apart from `fs_open`.**  The prefix parse is KERNAL-free
+   (`SEG_XCODE`), the open calls the KERNAL (`CODE`); the REPL composes
+   a derived PRG's `.` between the two.  `fs_key` is **20 B**, not 19:
+   a 16-character stem and that `.` (§ Step 2, finding 5).
+2. **`fs_getc` has `ed_read_byte`'s contract** (A the byte, X = 0;
+   A = X = `$FF` at the end or after a read error, the error's byte
+   never handed on), not "C=1 at the end": the line loop takes it
+   with no adapter, and so do the loops in disk.s.
+3. **The byte source is a vector**, `ed_src` in gap_buffer.s's BSS,
+   which `ed_read_rewind` sets to `ed_read_byte`: gap_buffer (L3) may
+   not import disk (L4); asm_src → disk is a new same-layer edge.
+4. **The checks' order**: the operand, `nest`, the name, `dup inc`,
+   the open — `nest` before the key, so that a refused nested `.inc`
+   defines no key a later legal one would collide with.
+5. **The entering row at the first line read**, not at the open: a
+   missing file shows only at the first read (no status read between
+   OPEN and CHKIN, disk.md § Error channel), so an eager row would
+   print `; file lib` / `; file proj` around a file that had no
+   line.  Now a missing file prints `;?N: fail` and the status row
+   alone, an empty one nothing.  The entering row names the file
+   after its prefix (`fs_key`'s name); the returning row the project's
+   stem as stored (`9:proj` when prefixed: the save line's name).
+6. **`fail` at the stream's end**: `fs_close` fails on a read error
+   *or* a status other than `0x`, one rule for every transfer — which
+   the load paths did not check before (`disk_load_seq` looked at
+   `READST` and the byte count only) (§ Step 2, finding 6).
+7. **Every open and status read goes to `fs_key`'s unit**, so the
+   status row after `l "9:x"` is unit 9's; `$` sets `fs_key` from
+   `"$"` (W6: no name from read-only data, the ROM installation's
+   need), so its status read stays `cur_device`'s.
+8. **The REPL's 16 characters** apply to every stem, prefixed or not
+   — ruling 1 read as one rule (§ Step 2, finding 6).
+9. **The C64's `.inc` handler is resident**, with asm_src (`SEG_XCODE`
+   = `CODE`), not cold as C7c's corrected row puts the directive
+   logic (§ Step 2, finding 4).
+
+The gating audits 2 and 4 report the delta until Step 5 (they read
+the maps and the imports): the BSS totals (asm_src 198 / 240, disk
+100 / 101, gap_buffer 9 / 13, repl 73 / 160) and asm_src's imports
+from disk, gap_buffer, log and strings.
+
+**Cost line** *(mine; C28's calibration: the port's milestones ran
+1.3–1.6× their estimates — C3c +130 B over, C8a 1 098 against
+650–850, C8b's m65 221 against 70–100 — strings, tables and kept
+state counted below)*.  Per build, the c64-6510's:
+
+| Piece | Code | RODATA | BSS |
+|---|---|---|---|
+| W6: `fs_open` / `fs_getc` / `fs_put` / `fs_close` for `_disk_open_name`, `_disk_open_buf`, `_seq_open`, `_seq_count`, `_close2_status`, `_disk_fail` and the four inline read and write loops | −10…+30 | 0 | +20 (`fs_key`) |
+| `fs_name` (the prefix, the copy, the bound) | +35…+45 | 0 | 0 |
+| `list_directory`'s name through `fs_name` | +4 | 0 | 0 |
+| repl.s: the name composed into `fs_key`, three `disk_ptr` stores gone, `;?too long`, the row's prefix | −35…−15 | 0 | −18 (`disk_name_buf`) |
+| editor.s: the name from `fs_key` (two `disk_ptr` stores gone) | −8 | 0 | 0 |
+| gap_buffer.s: `ed_src` (the rewind sets it, the indirect call) | +12 | 0 | +2 |
+| asm_src.s `d_inc`: the operand, `nest`, the key, the open, the switch, three error tails | +110…+130 | 0 | 0 |
+| asm_src.s `do_pass` and the pass start: the C64's bracket, the two rows, the end, the project key | +100…+110 | 0 | +3 |
+| `_dir_names`' `inc` (with `_dir_lo` / `_dir_hi`), `nest`, `dup inc`, the tag `file ` | 0 | +26 | 0 |
+| **Sum** | **+208…+308** | **+26** | **+7** |
+
+**~+240–340 B estimated, +350–550 B a build stated** (×1.3–1.6).
+Where: on the C64 all of it resident (the floor `$8F00` moves down
+one or two pages, of the 3.9 K before the `$8000` line); on the m65
+in the window (4.7 K), the bracket absent; on the c128 the packed
+area takes W6, repl, editor, the RODATA and the BSS — **−20…+40 B
+estimated, up to +64 calibrated, against its 62 B** (Step 2,
+finding 3) — and `XCODE` the rest (+260…+300 of 1 018).  Budgets
+(raised in their own commit first, measured): 6510 77 → 79, 6502 76 →
+77–78, m65 114 → 115–116, c128 88 → 89–90.  Cycles: the gap buffer's
+line loop pays `jmp (ed_src)` (+5 a source byte, ~0.2 % of a line's
+assembly) and the C64 one `_in_inc` test a line; an included file
+reads at the drive's speed, once a pass.  Stack: `d_inc`'s open runs
+at `process_line`'s depth through the RTS dispatch, the KERNAL's
+serial OPEN below it — measured at Step 4 against the expression
+parser's deepest line.  Test time: § Step 3.
+
+**Step 2 — CDD analysis** (the docs above against the code at
+9f4c623f).
+
+1. **The delta is the design** — nothing in the code yet: no `.inc`,
+   no `fs_*`, the name read through `disk_ptr` (`_disk_open_name`,
+   `disk_load_prg`'s SETNAM), `disk_name_buf` in repl.s, the gap
+   buffer's loop calling `ed_read_byte` directly.  The docs' own
+   quality: disk.md, asm_src.md, gap_buffer.md and repl.md read
+   whole and current at the base; two small errors fixed on the way —
+   assembler_syntax.md's `79 on m65` (the c128's `LINE_MAX` is 79
+   too), disk.md's `disk_abort` closing LFN 3 "on the c64" (the c128
+   streams its listing too: `.ifndef PLATFORM_DIR_BUFFER`).
+2. **Every print path checked for a `CLRCHN`** (the design's
+   condition for holding the input redirected through an included
+   file).  The assembler prints through `_log_msg` (`log_open`,
+   `io_putdec`, `io_puts`, `log_close`), `_seg_log_close`
+   (`seg_line`), and now `log_open_puts` / `log_info` for the rows:
+   all write screen cells through cse_io and move the cursor through
+   `io_sync` → `PLOT`, scroll through screen.s's `newline`.  The
+   KERNAL calls on those paths: `PLOT` (c64), and on the c128 and m65
+   `CHROUT` (`io_esc`'s ESC Q, `io_home`) — to `DFLTO`, the screen,
+   which `CHKIN` does not change.  `CLRCHN` is called only in disk.s
+   (`disk_abort`, `floppy_read_status`, `list_directory`, the
+   transfers' ends; the jump tables in loader.s and kc_thunks.s
+   aside); `GETIN` only through `io_getc` / `io_kbhit` — `main_loop`,
+   the help popup, `list_directory`, the REPL's `y/n` — none inside a
+   pass, and no STOP poll runs inside one (`IO_STOP_DOWN` is
+   `main_loop`'s).  **No print path disturbs the redirected input.**
+   The status reads stay clear of the stream: `fs_open`'s failure and
+   `fs_close` read LFN 14 with LFN 2 already closed.
+3. **The c128's packed area against its 62 B** (`BSS` ends at
+   `1.BFC1`, the release map at 9f4c623f).  What lands there: disk.s's
+   `CODE` (W6, −10…+30), repl.s's (−35…−15), editor.s's (−8), the
+   RODATA (+26: asm_src's tables and the strings are `RODATA` on every
+   build) and the BSS (+7) — **−20…+40 B estimated, fits; up to +64
+   calibrated, does not.**  Options if Step 4 measures it over:
+   (a) *asm_src's read-only tables into `XCODE` on the c128*
+   (`cpu_names`, `_dir_names`, `_dir_lo` / `_dir_hi`: 86 B today, 93
+   with `inc`, through the existing `SEG_XCODE`; read only by
+   `name_lookup` and the dispatch, never across a KERNAL call, so the
+   ROM installation's switch to the KERNAL does not hide them) — frees
+   ~93 B; (b) the I/O-block review first (C7c ruling 1), the room's
+   long answer.  *Recommended: (a) as the cycle's fallback, measured
+   first; (b) stays the filed review.*
+4. **The C64's `.inc` handler resident, not cold** (against C7c's
+   corrected A1 row, "only the directive logic is cold").  `d_inc`'s
+   KERNAL-free parts (the operand, `nest`, `fs_name`, the key: ~60 B)
+   interleave with the bracketed `fs_open`, which resident code must
+   run; a `CCALL` costs 9 B a site, two sites, for ~60 B moved — ~40 B
+   net in the resident room, and a second path through the handler.
+   *Recommended: resident; the next C64 size round may revisit.*
+5. **A finding before the feature: a derived PRG name of a
+   16-character stem is 17 characters**, and CBM DOS names are 16.
+   *Hypothesis, to reproduce at Step 4 on the virtual 1541 (Step 3's
+   T9):* the drive takes the first 16 — the SEQ file's name — and
+   `@:` replaces the source with the binary.  If it holds, the fix is
+   a stem of at most 15 (ruling 1's "14 after `9:`" becomes 13, and
+   `fs_key` 19 B); the operator's call then, filed as a bug either
+   way.
+6. **Behaviour that changes beyond `.inc`, for the operator's
+   confirmation**: (a) the REPL's `;?too long` for every stem over 16
+   characters — today a longer name is cut silently at 16
+   (`copy_stem_to_project`, `compose_disk_name`); (b) a SEQ load fails
+   when the drive's status at its end is not `0x` (`fs_close`'s one
+   rule; before, only `READST` and an empty file failed it) — to see
+   on the virtual 1541, CBDOS (Tier X `test_m65_d81.py` runs `l`) and
+   the 1571 that no successful read ends with another code.
+7. **Cross-module handoffs** (README § Step 2's audit):
+   - `ed_src`: every reader of `ed_read_line` rewinds first — the
+     passes (`do_pass`), `warn_long_lines` (repl.s, `ed_read_rewind`
+     at its entry); `ed_save_source` hands `ed_read_byte` to
+     `disk_save_seq` itself.  A warm start inside an included file
+     leaves `ed_src` at `fs_getc` until the next rewind, which every
+     reader does: no path reads a stale source.
+   - `fs_key`'s unit for `floppy_read_status`: its one caller outside
+     disk.s is the REPL's `$`, after `list_directory` set `fs_key`.
+   - The abort: `refresh_body` → `disk_abort` (LFN 2 closed, the
+     channels back) and `asm_abort`; `_in_inc` is cleared at each
+     pass's start.
+   - The Tier U asm_src bundle mocks the editor reader
+     (`dev/asm_src_test_stub.s`): it must export `ed_src`,
+     `ed_read_byte` and the `fs_*` entries asm_src now imports
+     (no-ops; `.inc` is tested on the PRG), and its bank witness keeps
+     covering the editor source's reads.
+   - The test-only surface audit: `fs_key`, `ed_src` exported for
+     product consumers (repl, editor, asm_src), none for tests alone.
+   - On the m65, `.inc` from units 8 / 9 is CBDOS's, others IEC: the
+     KERNAL routes each call, as for `l` (disk.md § On m65).
+
+**Step 3 — TDD analysis** (testing.md § The TDD Method; the main
+suite's budget 70 s, ~60 s now; tests/c128 75 s, ~62 s).
+
+| # | Where | What | Contract |
+|---|---|---|---|
+| T1 | main suite, new `tests/integration/test_asm_inc.py` (C64 PRG, a virtual 1541 on 8) | `.inc "lib"`: a label of `lib` used in the project and one of the project used in `lib` (forward across files, both passes), the bytes in memory, the rows `; file lib` / `; file proj`, an error in `lib` as `;?3: undef` between them and the project's numbering after them | asm_src.md § `.inc`, assembler_syntax.md |
+| T2 | the same file | the refusals: `nest`, `dup inc` (twice, and the project's own name), `fail` for a missing file (no `; file` row, the `62` status row), `exp "`, `bad val` (`""`), `too long` | the same |
+| T3 | the same file, drives on 8 and 9 | D2: `.inc "9:lib"` with `$ 8`; `l "9:proj"`, a bare `s` back to unit 9, the status row unit 9's, `cur_device` unchanged; `;?too long` at 17 characters | repl.md, disk.md § fs_name |
+| T4 | `test_disk.py` (C64 PRG, `jsr()`) | the stream: `fs_name`'s prefixes (4, 9, 30; `0:`, `1:`, `3:`, `31:` passed on as the name; 17 characters C=1), `fs_getc` on a missing file (no byte, the end), `fs_close`'s rule; the existing transfers green on the loops (their setup writes the name through `fs_name`) | disk.md § The stream layer |
+| T5 | `test_gap_buffer.py` (Tier U) | `ed_read_line` through a test byte source in `ed_src`; `ed_read_rewind` setting it back | gap_buffer.md § ed_read_line |
+| T6 | the asm_src bundle (Tier U) | unchanged behaviour with the stub's new exports; the bank witness | asm_src.md § KERNAL banking |
+| T7 | `test_asm_inc.py` | RUN/STOP+RESTORE inside an included file: LFN 2 closed, the next `a` reads the editor source whole | disk.md § disk_abort |
+| T8 | `test_m65_asm_src.py` (M65Emu, IEC unit 10) | one: `.inc "10:lib"` with `cur_device` 8 — the prefix and the stream on the m65, the rows | the same contracts, m65 |
+| T9 | `test_repl_disk.py` | the probe of finding 5: `s` of a 16-character stem with an address, then the directory — kept as a test whichever way it falls | repl.md |
+| T10 | `tests/c128/test_c128_disk.py` | one: `.inc "lib"` on the c128's virtual 1541 — the `XCODE` handler through the `CODE` stream, a label across the files, the rows | the same, c128 |
+
+Each `.inc` test pays a virtual drive and two passes' reads: **main
+suite ~+5 s** (T1–T5, T7–T9; ~65 s of 70), **tests/c128 ~+2 s**
+(~64 s of 75), **Tier X 0** (the CBDOS path is the KERNAL's, as for
+`l`; the hardware walk gains a line: `.inc` from the internal drive
+and a second IEC drive).  Existing tests touched: `test_disk.py` and
+`test_m65_disk.py` / `test_c128_disk.py` where they set `disk_ptr`
+for a name (through `fs_name` now); the editor's load / save tests
+where they pass a name in A/X; the asm_src stub.  T1, T2, T4 and T5
+are written first and fail; T9 records the fact before finding 5 is
+decided.
+
+**For the operator's Go:** the refinements 1–9 above; Step 2's
+findings 3 (the c128's fallback), 4 (resident on the C64), 5 (the
+16-character stem, after its probe) and 6 (the two behaviour
+changes); Step 3's tests.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -3230,7 +3456,8 @@ without an object format.
   including line's number); the save-gate interplay (the editor holds
   one file; an included file is edited by `l` / `s` round trips until
   `e` learns files); `.inc` of the file being edited (refused).
-  Needs A8.
+  Needs A8.  *The design ruled and its Steps 1–3 written 2026-12-04:
+  [§ M2 — A1: the delta](#m2--a1-the-delta-2026-12-04-awaiting-the-operators-go).*
 
 - [ ] **A2. Separate contexts and exports — libraries.**  A1 alone
   pours every label of an included file into the 256 slots and
@@ -3373,7 +3600,9 @@ without an object format.
   drives.  Cost: one parse in the shared filename reader
   (`get_filename`, repl.md), ~20–30 B, and the `l` / `s` log line
   showing the unit when given.  This is the directory feature that
-  matters, and it is cheap; it lands with A1.
+  matters, and it is cheap; it lands with A1 — `.inc`, `l` and `s` in
+  M2 ([§ M2 — A1: the delta](#m2--a1-the-delta-2026-12-04-awaiting-the-operators-go)),
+  the parse disk.s's `fs_name`.
 
 - [ ] **D3. Stretch — a disk editor, and assembling to raw blocks.**
   (The operator's question, 2026-11-29: stupid?  No.)  The disk

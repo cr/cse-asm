@@ -25,7 +25,9 @@ the REPL passes `cur_addr`); on m65 `asm_def_bank` (BSS, exported, 2
 bytes: the default origin's bank, 0 for a CPU address — the REPL sets
 it from a flat current address); `asm_cpu` (the CPU the assembly starts
 with); the editor source, read through `ed_read_rewind` /
-`ed_read_line`.
+`ed_read_line`, and the files its `.inc` lines name, read through the
+same line loop from disk.s's stream ([§ `.inc`](#inc));
+`cur_project_name` (the project's own key, § `.inc`).
 **Out:** A/X = error count (uint16) — also in `asm_errors`;
 `asm_org`, `asm_size` updated; the symbol table holds the
 assembly's symbols with stamp 0 (`sym_stamp` = 0).  `asm_cpu` is the
@@ -91,7 +93,9 @@ Segment lines print inline during pass 1: each `.org`/`.bas` (and the
 end of the pass) closes the open segment through `_seg_log_close`, which
 prints `; org  AAAA-BBBB NNNNNb` via `seg_line` ([log.md](log.md);
 inclusive end, size right-aligned in five columns) with the KERNAL
-banked in temporarily; empty segments are suppressed.  The complete
+banked in temporarily; empty segments are suppressed.  An included
+file's first line read on pass 1 prints `; file NAME` and its end
+`; file STEM` ([§ `.inc`](#inc)).  The complete
 user-visible transcript — the `; asm...` header, `; ok` / `; N err`, the
 save line — is in
 [assembler_syntax.md § Assembly Output](../assembler_syntax.md#assembly-output);
@@ -102,12 +106,13 @@ the error and warning lines are specified in
 scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`fold_char_a`, `sym_define`, `sym_clear`,
 `sym_stamp`, `sym_fwd`), gap_buffer (`define_ws_syms`, `ed_read_line`,
-`ed_read_rewind`; on m65 `clip_base`), log (`log_open`, `log_close`, `seg_line`,
+`ed_read_rewind`, `ed_read_byte`, `ed_src`; on m65 `clip_base`), disk
+(`fs_name`, `fs_open`, `fs_getc`, `fs_close`, `fs_key`, `fl_buf`), log (`log_open`, `log_open_puts`, `log_close`, `log_info`, `seg_line`,
 `puts_imm`; on m65 also `info_bank`), mem (c64 `kernal_bank_out`,
 `kernal_bank_in`; on m65 `far_write_ok`, the emit gate), cse_io (`io_is_blank`, `pet_to_scr`, `io_puts`,
 `io_putc`, `io_putdec`, `io_puthex4`, `io_clear_eol`, `io_utoa`,
 `dec_buf`), screen
-(`newline`), strings (`str_tag_org`, `str_range`, `str_cpu_err`,
+(`newline`), strings (`str_tag_org`, `str_tag_file`, `str_range`, `str_fail`, `str_cpu_err`,
 `err_overflow`, the `s_*` messages), zp (`kernal_out`, `asm_*`,
 `expr_*` (`asm_ptr` its alias), `sym_*`, `_as_wsize`, `asm_pass`,
 `clip_base` (c64, c128), `cur_project_name` (BSS on m65), `rp_addr`, `rp_cnt`, `rp_save2`,
@@ -222,8 +227,10 @@ call — `emit_error`'s `rts` returns to the handler's caller) or by
 `jsr` (returns to the handler).  `_bad_insn_err` (`bad insn`),
 `_exp_quot_err` (`exp "`), `_exp_name_err` (`exp id`),
 `_too_long_err` (`too long`), `_fwd_ref_err` (`fwd ref`),
-`_dup_sym_err` (`dup sym`) and `_sym_full_err` (`sym full`) are the
-same shape.
+`_dup_sym_err` (`dup sym`), `_sym_full_err` (`sym full`) and, for
+`.inc`, `_nest_err` (`nest`), `_dup_inc_err` (`dup inc`) and
+`_fail_err` (`fail`, strings.s's `str_fail`, the REPL's `;?fail`
+text) are the same shape.
 
 `_sym_def` — the user symbols' `sym_define` (labels and `.const`, by
 `jmp`): C=1 is `_sym_full_err`, a duplicate (`sym_fwd` = 0: the name
@@ -295,7 +302,8 @@ all.
 
 **Pass stamp:** each pass first sets `sym_stamp` (`SYM_P0` for pass
 0, 0 for pass 1), then defines the built-in symbols (`workstart`,
-`workend`, `define_ws_syms`); labels and `.const` are defined on
+`workend`, `define_ws_syms`) and the project's file key ([§ `.inc`](#inc));
+labels, `.const` and `.inc`'s keys are defined on
 *both* passes, so every symbol defined before a read in the same pass
 carries that pass's stamp — and a name found already carrying it was
 defined before in this pass: `dup sym` (`_sym_def`, § The error tails).
@@ -321,7 +329,12 @@ nothing):
 `asm_assemble` holds the KERNAL banked out across both passes.  Inside
 the batch, `asm_line`'s and symtab's `kernal_bank_out`/`kernal_bank_in`
 calls are no-ops, so each line costs only a flag check — not a full
-`$01` write.  This makes `asm_line` the single shared bank-aware entry
+`$01` write.  The one exception is an included file: its stream calls
+the KERNAL, so `d_inc`'s `fs_open`, the end's `fs_close` and each of
+its lines' reads run with `$01` set directly (`BANK_FORCE_IN` /
+`BANK_FORCE_OUT`, A kept across the read), as the prints below
+([§ `.inc`](#inc); [disk.md § On the C64 inside a
+pass](disk.md#on-the-c64-inside-a-pass)).  This makes `asm_line` the single shared bank-aware entry
 point for both `asm_src` and the REPL `.` command (see
 [asm_line.md](asm_line.md)).
 
@@ -352,7 +365,8 @@ SEI is needed (the RAM IRQ vector handles an IRQ while banked out —
 The test contract pins the batch with a bank-witness in the asm_src
 test stub: `ed_read_line` ORs the live `$01` into `_bank_witness`
 on every call, so a regression that leaves KERNAL mapped during
-the passes is caught immediately.
+the passes is caught immediately — the editor source's reads, which
+an included file's bracket does not touch.
 
 **Whitespace.**  The line parser treats the space $20 and the tabs
 $A0 and $09 as white space (`io_is_blank`) when skipping between
@@ -392,7 +406,7 @@ after a `.const` name) is not restored.
 **Directive recognition.**  `process_directive` is entered with
 `expr_ptr` on the first character after the dot.  It looks the word up
 in `_dir_names` (`align`, `bas`, `cpu`, `const`, `db`, `dw`, `org`,
-`res`, `str`, `scr` and on m65 `dd`; each its handler's index, the
+`res`, `str`, `scr`, `inc` and on m65 `dd`; each its handler's index, the
 name, NUL; `$FF`-terminated — `cpu_names`' format, through
 `name_lookup`).  A name matches only when the word
 also ends there — at whitespace ($20, $A0, $09), `;` or NUL — so `.co`,
@@ -429,7 +443,9 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_cpu_save` | 1 | the caller's `asm_cpu` |
 | `asm_size` | 2 | exported, above |
 | `asm_errors` | 2 | exported, above |
-| `_line_num` | 2 | current source line, 1-based |
+| `_line_num` | 2 | current source line, 1-based — of the included file while one is read |
+| `_main_line` | 2 | the including line's number while an included file is read ([§ `.inc`](#inc)) |
+| `_in_inc` | 1 | the line source: 0 the editor source, 1 an included file (no line read yet), 2 an included file whose `; file` row is out |
 | `_line_buf` | 40 | the line `ed_read_line` returns ([`LINE_MAX`](../platform_layer.md#display) + 1; 80 on m65) |
 | `_scope_name` | 24 | last global label (≤ 23 chars + NUL) |
 | `_full_label` | 48 | `scope.local` (≤ 23 + `.` + ≤ 23 + NUL); also `_insn_out`, `asm_line`'s output scratch |
@@ -446,7 +462,7 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_org_set` | 1 | nonzero after the first `.org`/`.bas` of pass 0 |
 | `_dir_errs` | 1 | `asm_errors` (low byte) before a directive: the line-end check runs only when the directive reported nothing |
 
-Total 195 bytes; on m65 237 (`asm_def_bank` and the 40 more bytes of
+Total 198 bytes; on m65 240 (`asm_def_bank` and the 40 more bytes of
 `_line_buf`).
 
 `asm_pass` is not asm_src's: it is zp.s's
@@ -454,6 +470,68 @@ Total 195 bytes; on m65 237 (`asm_def_bank` and the 40 more bytes of
 each pass.
 `_min_pc` / `_max_pc` are not exported; `seg_print_save` is their
 only reader outside the segment logger.
+
+### `.inc`
+
+`.inc "name"` ([assembler_syntax.md § `.inc`](../assembler_syntax.md#inc--include-a-source-file))
+assembles a file's lines where the line stands — the same symbol
+table, program counter, `.cpu` and label scope, as if typed there —
+read from disk line by line on both passes; the text never enters the
+gap buffer.  `d_inc` (`SEG_XCODE` with the module: resident on the
+c64, `XHIGH` on the c128) runs on both passes, each check in this
+order, each refusal skipping the file:
+
+1. **The operand**: a quoted name, NUL-terminated in place at its
+   closing quote, `expr_ptr` past it (the line-end check follows).
+   No opening quote, or none closing it: `exp "`.  `""`: `bad val`.
+2. **Nesting**: in an included file (`_in_inc` ≠ 0) `nest` — the
+   included file's line.  One level: the stream on LFN 2 is in use.
+3. **The name**: `fs_name` (disk.s) parses a `N:` unit prefix into
+   `fs_key` — `"`, the unit, the name; over 16 characters after the
+   prefix: `too long`.
+4. **A repeat**: `sym_define` with `sym_name` = `fs_key` (the quoted
+   file key, [symtab.md § Quoted file keys](symtab.md#quoted-file-keys);
+   the value unused): C=1 `sym full`; `sym_fwd` = 0 — this pass
+   defined the key already — `dup inc`.  The file of the project's
+   own name is found this way too: each pass, after `define_ws_syms`,
+   defines the key of `cur_project_name` (through `fs_name`; nothing
+   while it is empty), so `.inc` of the file being edited is `dup inc`.
+5. **The open**: `fs_open` (`r`, `s`); C=1 — no device on the unit —:
+   `fail`, and no status row (`fl_buf` is empty: no drive answered).
+6. **The switch**: `_main_line` := `_line_num`, `_line_num` := 0,
+   `ed_src` := `fs_getc`, `_in_inc` := 1.
+
+`do_pass` reads every line through `ed_read_line`, the source being
+whichever `ed_src` holds.  While `_in_inc` ≠ 0, on the c64, the read
+is bracketed with `BANK_FORCE_IN` / `BANK_FORCE_OUT` (§ KERNAL
+banking).  The first line an included file yields on pass 1 prints
+`; file NAME` (`log_open_puts` of `str_tag_file`, `file ` — the
+`; org` row's tag column — then `fs_key`'s name, `log_close`) and sets
+`_in_inc` := 2.  At the stream's end (`ed_read_line`'s EOF) `do_pass`
+calls `fs_close` (bracketed), sets `_line_num` := `_main_line`,
+`ed_src` := `ed_read_byte`; on pass 1, when `_in_inc` was 2, prints
+`; file STEM` — `cur_project_name`, or `out` while it is empty, the
+save line's name; `_in_inc` := 0.  When `fs_close` returned A ≠ 0 —
+a read error, or a status other than `0x`: a missing file shows here
+as `62,file not found` — the `.inc` line has `fail` and the status
+row.  Then the editor source goes on from the line after the `.inc`.
+
+A missing file thus prints no `; file` row: no line came from it.  An
+empty file prints none either, and no error.  Line numbers are the
+included file's own between the two rows (`;?3: undef` is line 3 of
+the file named by the last `; file` row) — no row carries a file tag.
+Each pass starts with `_in_inc` = 0.  A warm start inside an included
+file closes the stream through `disk_abort` (main.md's
+`refresh_body`); the next reader's `ed_read_rewind` points `ed_src`
+at the gap buffer again.
+
+On pass 0 the checks run as on pass 1, silently: the same files are
+skipped on both, so the layout holds (a file that opens on one pass
+and not the other is an error of the pass that reports it, and the
+assembly has failed).  An included file is read once a pass at the
+drive's speed — CBM DOS has no seek, so the second pass reads it
+again, and the gap buffer's size bounds the editor source, not the
+program.
 
 ## Error and warning lines
 
@@ -466,6 +544,9 @@ documents point here.
 | `;!N: truncated` | `do_pass` | pass 1, a line longer than [`LINE_MAX`](../platform_layer.md#display) characters (`ed_read_line` dropped the rest) |
 | `;!a shadow` | `addr_mode.s::mode_parse` | pass 1, `ASL A` style operand while a symbol `A` is defined |
 | `; org  AAAA-BBBB NNNNNb` | `_seg_log_close` → `seg_line` (log.s) | pass 1, each non-empty segment |
+| `; file NAME` | `do_pass` | pass 1, the first line read from an included file — `NAME` its name after any unit prefix |
+| `; file STEM` | `do_pass` | pass 1, an included file's end, when it yielded a line — `STEM` the project's (`cur_project_name`, `out` if none) |
+| `; NN,text,TT,SS` | `do_pass` (`log_info` of `fl_buf`) | pass 1, after an included file's `;?N: fail`: the drive's status (none when no drive answered) |
 | `; N err` | repl.s `exec_line` (`a`) | after the assembly, `N` = `asm_assemble`'s nonzero error count |
 | `; ok` + save line | repl.s `exec_line` (`a`), `seg_print_save` | after an assembly with no errors |
 
@@ -478,8 +559,10 @@ holds and the line's later values follow), `ovfl` (`.db` value outside
 a byte), `exp id` (missing or malformed name), `exp "` (string
 directive without a quote), `fwd ref`, `dup sym` (a name defined
 twice: [assembler_syntax.md § Labels](../assembler_syntax.md#labels)),
-`sym full`, `too long`,
-`range`.  There is no `expr` prefix in a source error — `;?12: undef`,
+`sym full`, `too long` (also an `.inc` name over 16 characters),
+`range`, and `.inc`'s three: `nest` (an `.inc` in an included file),
+`dup inc` (a file included a second time in the pass, or the
+project's own), `fail` (the file could not be opened or read).  There is no `expr` prefix in a source error — `;?12: undef`,
 not `;?12: expr undef` (that form is the REPL `.` command's).  `;?`
 marks the line as non-executable, consistent with the REPL's error
 convention.  The `;?` / `;!` / `; ` prefixes come from `log_open`

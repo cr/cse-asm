@@ -23,7 +23,7 @@ contains a `.segment "ZEROPAGE"` section.
 This document owns the ZP allocation table and the cross-module flag
 table below; other documents point here instead of restating them.
 
-### Exported symbols ($02–$7F: 126 bytes, none unallocated)
+### Exported symbols ($02–$7F: 126 bytes, 2 free)
 
 "Section" is the zp.s block the bytes are listed under; "Used by" is
 every module that `.importzp`s at least one of the block's variables
@@ -42,7 +42,7 @@ every module that `.importzp`s at least one of the block's variables
 | $2A–$2B | addr_mode | `asm_opr` (2) | addr_mode, asm_line |
 | $2C | main | `main_key` (1) — the key `main_loop` dispatches (m65: zp.s's BSS) | main |
 | $2D–$30 | cse_io | `_io_tmp` (2), `_io_scr` (2) | `_io_tmp`: cse_io, disk, repl; `_io_scr`: cse_io, screen, log, disk, main, help and hilite (m65) |
-| $31–$32 | disk | `disk_ptr` (2) | disk, editor, repl |
+| $31–$32 | free | (c64, c128) — `disk_ptr`'s until M2's A1: the filename is disk.s's `fs_key` ([disk.md § The stream layer](disk.md#the-stream-layer)), and zp.s keeps the two bytes as a hole so no later cell moves; m65: `disk_ptr` (4), the directory walk's pointer | disk (m65) |
 | $33–$35 | expr | `_ex_tmp` (2), `_ex_digits` (1) (m65: expr.s's BSS) | expr |
 | $36 | main | `run_user_pending` (1) — `MODE_*` (`run_state.inc`, [main.md § Owned files](main.md#owned-files); m65: zp.s's BSS) | main, repl |
 | $37–$3E | symtab | `_st_hash` (1), `_st_idx` (1), editor's `cb_s` (2, $39–$3A: where `_st_ptr` was until the c64 table became arrays; m65 `_st_ptr` there, `cb_s` the page's tail), `_st_nptr` (2), `_st_heap` (2) | symtab; `cb_s` editor |
@@ -89,7 +89,7 @@ above keep their order there, and the far pointers among them widen:
   (2 on c64, so the c64 addresses above do not move).  They are the
   pointers that may reach memory outside the kernel's 16-bit view
   ([platform_layer.md § Far memory](../platform_layer.md#far-memory)):
-  `rp_ptr`, `rp_ptr2`, `asm_pc`, `asm_out`, `_dasm_ptr`, `disk_ptr`,
+  `rp_ptr`, `rp_ptr2`, `asm_pc`, `asm_out`, `_dasm_ptr`, `disk_ptr` (m65 only),
   `_io_tmp`, `gap_lo`, `gap_hi`, `buf_base`, `ed_top_ptr`, `read_ptr`
   (and its alias `save_ptr`), `ed_tmp`, `ed_scr`, and the screen
   pointer `_io_scr` (the 80 × 50 screen is in bank 4), and symtab's
@@ -295,6 +295,9 @@ terminal block, as on m65's base page), the rest end it:
 | `$87`–`$8C` | `ed_cur_line`, `ed_mark1`, `ed_top_line` — the editor's line run, in editor.s's order (`ed_init` zeroes it by X; `_sel_redraw` and the undo read the first two by X); BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
 | `$8D` | `rp_opc` — repl.s's saved opcode / column count; BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
 | `$8E`–`$8F` | free | — |
+
+The C64's hole `$31–$32` (once `disk_ptr`'s) is the c128's `$37–$38`,
+free as well.
 
 The tail lies inside the transitions' swap (`$00–$8F`): the user's
 bytes there are saved and restored around every run like the rest of

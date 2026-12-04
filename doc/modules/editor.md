@@ -73,7 +73,8 @@ position.  main.s calls it for F3 in the editor.
 **Clobbers:** A, X, Y, symtab ZP.
 
 ### ed_save_source
-**In:** A/X = filename pointer (NUL-terminated PETSCII)
+**In:** disk.s's `fs_key` = the name and the unit (the REPL's `s`
+composed it through `fs_name`, [disk.md § fs_key](disk.md#fs_key))
 **Out:** success — A = 0, X = 0, Z = 1; `ed_dirty = 0`;
 `ed_save_bytes` / `ed_save_lines` = the counts written.  Disk error
 — A = 1, X = 0, Z = 0; `ed_dirty` and the buffer unchanged.  Writes
@@ -81,18 +82,18 @@ the pre-gap then the post-gap bytes as a SEQ file through
 `disk_save_seq` (`@:` replace, see [disk.md](disk.md)).  "Disk
 error" means the OPEN failed or the drive refused the file (its
 status code is not `0x`: write protect, disk full).
-**Clobbers:** A, X, Y, `disk_ptr`, `read_ptr` (= save_ptr), and what
+**Clobbers:** A, X, Y, `read_ptr` (= save_ptr), and what
 `disk_save_seq` clobbers.
 
 ### ed_load_source
-**In:** A/X = filename pointer (NUL-terminated PETSCII)
+**In:** disk.s's `fs_key` = the name and the unit (the REPL's `l`)
 **Out:** A = 0 success: buffer holds the file verbatim, cursor and
 scroll at line 1 col 0, `ed_dirty = 0`, `ed_save_bytes` /
 `ed_save_lines` = the counts read.  A = 1: disk error or empty file.
 A = 2: the file does not fit the buffer.  On 1 and 2 the buffer is
 left empty (`ed_init`).  X = 0 and Z set from A on every path (the
 REPL's `l` branches on Z).
-**Clobbers:** A, X, Y, `disk_ptr`, `ed_scr`, `read_ptr`, symtab ZP,
+**Clobbers:** A, X, Y, `ed_scr`, `read_ptr`, symtab ZP,
 and what `disk_load_seq` clobbers.
 
 ### ed_save_bytes / ed_save_lines
@@ -254,7 +255,7 @@ disk_seq_bytes, disk_seq_lines), screen (m65: screen_save,
 screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:
 hl_row),
 zp (cur_project_name, state, ed_dirty, ed_prompt,
-ed_quote, ed_undo, disk_ptr, cb_s, cb_line, cb_t; c64 and c128
+ed_quote, ed_undo, cb_s, cb_line, cb_t; c64 and c128
 clip_base, ed_total_lines; c128 ed_cur_line, ed_mark1, ed_top_line;
 and the editor ZP above).
 
