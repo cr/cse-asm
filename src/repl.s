@@ -6184,8 +6184,17 @@ mmu_gate:
 mmu_warn:
         jsr mmu_off
         beq mmu_r
-.endif
+.endif                          ; (mmu_warn falls into mmu_say)
 .ifdef PLATFORM_VIEW
+; mmu_say — `;!mmu`; Z=0.  Clobbers A, X, Y.
+mmu_say:
+        ldy #LOG_WARN
+        lda #<str_mmu_warn
+        ldx #>str_mmu_warn
+        jsr log_line
+        lda #1                  ; Z=0: printed
+mmu_r:  rts
+
 ; prog_over — the program is over (its RTS; post_run_cleanup, after the
 ; panel): `;!mmu` when it handed its memory state back changed —
 ; against what its start began with (um_found); after `g` on c128 not
@@ -6205,15 +6214,6 @@ prog_over:
         beq @over
         jsr mmu_say
 @over:  jmp run_over
-
-; mmu_say — `;!mmu`; Z=0.  Clobbers A, X, Y.
-mmu_say:
-        ldy #LOG_WARN
-        lda #<str_mmu_warn
-        ldx #>str_mmu_warn
-        jsr log_line
-        lda #1                  ; Z=0: printed
-mmu_r:  rts
 .endif
 .ifdef PLATFORM_C128
 mmu_off:
