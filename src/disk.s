@@ -46,10 +46,11 @@ CH_STOP = 3
 callback:        .res 2     ; function pointer for SEQ I/O
 disk_seq_bytes: .res 2
 disk_seq_lines: .res 2
+eof_flag:        .res 1     ; the last READST of a read (fs_getc)
+        .assert eof_flag = disk_seq_bytes + 4, error, "fs_open clears the counters and eof_flag as one run"
 fl_buf:          .res 32
 fs_key:          .res 19    ; '"', the unit, the name (<= 16), NUL (disk.md § fs_key)
 open_buf:        .res 28    ; fs_open's open string
-eof_flag:        .res 1     ; the last READST of a read (fs_getc)
 
 ; ═════════════════════════════════════════════════════════
 ; fs_name — the name at rp_ptr2 (NUL-terminated, CSE's view) into
@@ -185,14 +186,13 @@ fs_name:
         tay
         jsr _open_lfn
         bcs @fail
-        lda #0
-        sta disk_seq_bytes
-        sta disk_seq_bytes+1
-        sta disk_seq_lines+1
-        sta eof_flag
-        ldx #1
-        stx disk_seq_lines
-        inx                     ; LFN 2
+        lda #0                  ; the counters and eof_flag 0 (one run),
+        ldx #4                  ;   then disk_seq_lines 1: N CRs are
+:       sta disk_seq_bytes,x    ;   N + 1 lines
+        dex
+        bpl :-
+        inc disk_seq_lines
+        ldx #2                  ; LFN 2
         lda @mode
         cmp #'w'
         beq @out

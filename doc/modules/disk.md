@@ -445,10 +445,10 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `callback` | 2 | SEQ I/O function pointer (first, 2-aligned — § Caveats) |
 | `disk_seq_bytes` | 2 | Bytes transferred (the stream's last transfer; exported; editor.s's `ed_save_bytes` is this cell, and repl.s's `i` writes it) |
 | `disk_seq_lines` | 2 | Lines transferred (likewise; editor.s's `ed_save_lines`) |
+| `eof_flag` | 1 | The last `READST` of a read: `fs_getc`'s end and error state; after the counters, which `fs_open` clears with it in one run (asserted) |
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
 | `fs_key` | 19 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
 | `open_buf` | 28 | The open string `fs_open` builds |
-| `eof_flag` | 1 | The last `READST` of a read: `fs_getc`'s end and error state |
 | proc-local `@` scratch | 13 (m65 14) | `fs_open` 2 (the mode and the type), `list_directory` 9 (m65 10: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
