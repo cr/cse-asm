@@ -918,7 +918,8 @@ _kset:  sta CPU_PORT
 ; _note_err — asm_err_line := this line, in the editor source's
 ; numbering (an included file's error: its .inc line, _main_line), when
 ; it is the assembly's first error.  Cold code (KCODE: KERNAL-free;
-; _log_msg's CCALL, inside a pass).  Clobbers A, X.
+; _log_msg's plain jsr — _log_msg runs only inside a pass, the c64's
+; KERNAL out).  Clobbers A, X.
         .segment "KCODE"
 _note_err:
         lda asm_err_line
