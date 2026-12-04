@@ -145,9 +145,9 @@ shows: every transfer ends here, success or not.
 The assembler holds the KERNAL banked out for both passes
 ([asm_src.md § KERNAL banking](asm_src.md#design)).  The stream's
 entries call the KERNAL and run resident (`CODE`), so the assembler
-brackets them — `fs_open` and `fs_close` in the `.inc` handler, each
-line's `fs_getc` reads in `do_pass` — with `BANK_FORCE_IN` /
-`BANK_FORCE_OUT`, as `_log_msg` brackets a print.  The gap buffer's
+brackets them — `fs_open` in `_inc_open`, `fs_close` in `do_pass`,
+each byte's `fs_getc` in the byte source `_inc_getc` — with `$01` set
+directly (asm_src's `KIN` / `KOUT`), as `_log_msg` brackets a print.  The gap buffer's
 line loop (`XCODE`, resident) stores into the assembler's line
 buffer, below `$D000`, so it runs either way.  On the m65 and the
 c128 there is nothing to bracket.

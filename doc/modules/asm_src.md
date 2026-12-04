@@ -344,10 +344,11 @@ nothing):
 the batch, `asm_line`'s and symtab's `kernal_bank_out`/`kernal_bank_in`
 calls are no-ops, so each line costs only a flag check — not a full
 `$01` write.  The one exception is an included file: its stream calls
-the KERNAL, so `d_inc`'s `fs_open`, the end's `fs_close` and each of
-its lines' reads run with `$01` set directly (`KIN` / `KOUT`: `_kin`
-and `_kout`, A, X, Y and C kept, one routine pair for every site), as
-the prints below
+the KERNAL, so `_inc_open`'s `fs_open`, the end's `fs_close` and every
+byte's read run with `$01` set directly (`KIN` / `KOUT`: `_kin` and
+`_kout`, A, X, Y and C kept, one routine pair for every site) — the
+read through `_inc_getc`, the byte source `_inc_open` puts in `ed_src`
+on the c64 (`fs_getc` itself on m65 and c128) — as the prints below
 ([§ `.inc`](#inc); [disk.md § On the C64 inside a
 pass](disk.md#on-the-c64-inside-a-pass)).  This makes `asm_line` the single shared bank-aware entry
 point for both `asm_src` and the REPL `.` command (see
@@ -534,8 +535,9 @@ order, each refusal skipping the file:
    it was read.
 
 `do_pass` reads every line through `ed_read_line`, the source being
-whichever `ed_src` holds.  While `_in_inc` ≠ 0, on the c64, the read
-is bracketed with `KIN` / `KOUT` (§ KERNAL banking).  The first line
+whichever `ed_src` holds — one way for both: an included file's
+bytes come banked in, on the c64, from `_inc_getc` (§ KERNAL banking).
+The first line
 an included file yields sets `_line_num` := 0 (it then counts as 1)
 and `_in_inc` := 2, and on pass 1 prints `; file NAME` (`_row`:
 `log_open_puts` of `str_tag_file`, `file ` — the `; org` row's tag

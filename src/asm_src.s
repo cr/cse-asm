@@ -834,12 +834,25 @@ _inc_open:
         sta _main_line
         lda _line_num+1
         sta _main_line+1
-        lda #<fs_getc           ; its lines through the gap buffer's loop
+        lda #<INC_GETC          ; its lines through the gap buffer's loop
         sta ed_src
-        lda #>fs_getc
+        lda #>INC_GETC
         sta ed_src+1
         inc _in_inc
         rts
+
+; _inc_getc (c64) — an included file's byte source: fs_getc with the
+; KERNAL banked in around it, as the pass holds it out (§ KERNAL
+; banking); A, X as fs_getc leaves them.  m65, c128: fs_getc itself.
+.ifdef PLATFORM_KERNAL_BANKED
+_inc_getc:
+        KIN
+        jsr fs_getc
+        jmp _kout
+INC_GETC = _inc_getc
+.else
+INC_GETC = fs_getc
+.endif
 _fail_err:                      ; fail: an included file not read (also
         lda #<str_fail          ;   do_pass's, at the file's end)
         ldx #>str_fail
@@ -1588,19 +1601,10 @@ asm_set_cpu:
         sta asm_spc
 .endif
         jsr _seg_log_open       ; open the default segment
-@loop:  ; ed_read_line(_line_buf): the editor source's line, or an
-        ; included file's (ed_src; asm_src.md § .inc)
-.ifdef PLATFORM_KERNAL_BANKED
-        lda _in_inc             ; an included file: its read calls the
-        beq @gap                ;   KERNAL (§ KERNAL banking)
-        KIN
-        jsr @read
-        KOUT
-        jmp @got
-@gap:
-.endif
-        jsr @read               ; A = length, X = 0 / dropped / $FF EOF
-@got:   txa
+@loop:  lda #<_line_buf          ; ed_read_line(_line_buf): the editor
+        ldx #>_line_buf          ;   source's line, or an included file's
+        jsr ed_read_line        ;   (ed_src; asm_src.md § .inc)
+        txa                     ; A = length, X = 0 / dropped / $FF EOF
         bmi @eof
         pha                     ; (the dropped flag)
         lda _in_inc             ; an included file's first line: its row
@@ -1669,10 +1673,6 @@ asm_set_cpu:
         KOUT
 @next:  jmp @loop
 @done:  rts
-
-@read:  lda #<_line_buf
-        ldx #>_line_buf
-        jmp ed_read_line
 .endproc
 
 ; ── asm_assemble ──────────────────────────────────────────────────────────
