@@ -14,8 +14,8 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 88                     # blocks (C8c: breakpoints and steps outside RAM 0)
-FLOOR = 0x8000                  # the floor this budget leaves (C8c): at the line
+BUDGET = 90                     # blocks (M2's A1: .inc, the stream layer, the unit prefix)
+FLOOR = 0x8000                  # the floor this budget leaves (C8c, M2's A1): at the line
 LINE = 0x8000
 
 
