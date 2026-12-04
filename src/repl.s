@@ -552,7 +552,7 @@ acc_space:
         bcc @set                ; always
 @cpu:   ldx reg_cfg
         lda um_rcr              ; the fast path: common RAM as CSE has it (the
-        cmp #RCR_CSE            ;   load state's) translates nothing — ~60
+        cmp #RCR_CSE            ;   rest state's) translates nothing — ~60
         beq @keep               ;   cycles a byte less
         jsr in_common
         lda reg_cfg
@@ -4720,8 +4720,8 @@ cmd_step_into:
         jsr start_jb
 @cold:
 .endif
-.ifdef PLATFORM_C64
-        jsr seed_port           ; `g`'s start state
+.ifndef PLATFORM_VIEW
+        jsr seed_port           ; `g`'s start state (c64: the port's image)
 .endif
         jsr show_cold_preview   ; at brk_pc := cur_addr
         lda #DBG_BRK
@@ -6722,8 +6722,8 @@ cmd_info_full:                  ; `i`: C=0, the full map
 .ifdef PLATFORM_VIEW
         jsr start_g
 .endif
-.ifdef PLATFORM_C64
-        jsr seed_port           ; the start state: the port's image
+.ifndef PLATFORM_VIEW
+        jsr seed_port           ; the start state (c64: the port's image)
 .endif
         jmp cmd_jmp::fresh
 
@@ -7182,7 +7182,7 @@ kernel_stack_budget = 64
         bne @ret
 @over:  jmp prog_over           ; the program is over (its RTS)
 .endif
-.ifdef PLATFORM_C64
+.ifndef PLATFORM_VIEW
         jmp show_break_result
 .endif
 .endproc

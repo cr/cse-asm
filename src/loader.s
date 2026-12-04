@@ -362,7 +362,7 @@ loader_entry:
         sei
         ldx #STACK_TOP
         txs
-        lda #CFG_LOADER           ; BASIC out: the image and this code are
+        lda #CFG_LOADER         ; BASIC out: the image and this code are
         sta MMU_CR              ;   RAM 0, the ROM's page above the MMU
         ldx #XFER_LEN - 1       ;   the KERNAL's
 @xf:    lda xfer_img,x
@@ -408,7 +408,7 @@ cp_rd:  lda ptr1                ; the fills' read; then lda (ptr1),y
         sta MMU_CR
         pla
         sta (ptr2),y
-        lda #CFG_LOADER           ; the read configuration back
+        lda #CFG_LOADER         ; the read configuration back
         sta MMU_CR
         iny
         bne cp

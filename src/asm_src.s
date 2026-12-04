@@ -707,10 +707,7 @@ d_bas:  lda #<BASIC_START
         lda #0                  ; bank 0's
         jsr _org_spc
 .endif
-.ifdef PLATFORM_C64
-        jsr _set_org
-.endif
-.ifdef PLATFORM_M65
+.ifndef PLATFORM_ASM_CB
         jsr _set_org
 .endif
         jmp emit_bas
@@ -755,7 +752,7 @@ _org_spc:
         jmp _set_org
 _org_bad:
   .endif
-  .ifdef PLATFORM_C64
+  .ifndef PLATFORM_ASM_CB
         bcc _set_org
   .endif
         jmp _bad_val_err
