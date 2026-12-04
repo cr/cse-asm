@@ -250,8 +250,10 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   name and `$`'s `str_dname` alike (the RAM installation's image is
   RAM); the data's is bank 0, `BANK_USER`.
 - **A PRG's bytes go through the monitor's accessors** (C8b), in the
-  command's space — a 16-bit address the program's MMU view, a bank
-  address its bank ([repl.md § Banks (c128)](repl.md#banks-c128)): `s`
+  command's space — a 16-bit address the view (at rest bank 0's, as
+  the KERNAL's `LOAD` and `SAVE` have it for BASIC; at a break the
+  stopped program's), a bank address its bank
+  ([repl.md § Banks (c128)](repl.md#banks-c128)): `s`
   reads each byte as `m` shows it (`zp_peek`), `l` writes each as `m`
   writes (`zp_poke`).  A PRG `l` is not the KERNAL's `LOAD`, which takes
   a bank number and checks nothing: it is the header's OPEN (LFN 2, SA
@@ -265,15 +267,22 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   (`;!unsaved`, `;!del src? y/n`), `CHKIN` again: the drive waits
   (x128's 1571 in fast serial, paused 4 s mid-file, recorded
   2026-12-04) —, and a yes deletes the source and the clipboard before
-  the byte lands.  At a 16-bit address off the load state both commands
-  ask first (`;!mmu`, `;!load? y/n` / `;!save? y/n`), before the file is
-  opened.  `s`'s END is a 16-bit expression or a bank address of
+  the byte lands.  At a 16-bit address while the view is not the rest
+  state both commands ask first (`;!mmu`, `;!load? y/n` / `;!save?
+  y/n`), before the file is opened; at a bank address never.  `s`'s END is a 16-bit expression or a bank address of
   START's bank; the PRG header holds START's 16-bit offset, and `l`
   without an address loads to the header's as a CPU address.  The row
-  carries START's form (`; prg  2000-200f`, `; prg  11.0400-11.04ff`:
+  carries START's form (`; prg  2000-200f`, `; prg  11.0400-04ff`:
   `info_bank` holds the space, `$00` a CPU address).  A load is a byte
   loop and the KERNAL's own loop is too: the cost is CSE's per byte,
-  not the transfer's (cost line, TODO § C8b).
+  not the transfer's (cost line, TODO § C8b).  The REPL sits above
+  disk.s, so the bytes cross as the SEQ load's do, through a byte
+  routine (`PLATFORM_DISK_ACC`): `disk_load_prg` (A/X the routine,
+  repl.s's `ld_byte`; Out A = 0 read or stopped, 1 the drive failed —
+  a read error bit is checked before a byte is handed on) and
+  `disk_save_prg`'s payload from `callback` (exported; repl.s's
+  `sv_byte`).  A stop ends the rows with `;?range` and the drive's
+  status; a no with the status alone; nothing landed, no `; prg` row.
 - **The listing streams** (the c64's body: LFN 3, `CHRIN`): bank 0's
   program region and the source in bank 1 stay untouched.
 - **The KERNAL's messages** stay off: `RUN` leaves `$9D` at `$00`

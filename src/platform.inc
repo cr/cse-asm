@@ -45,6 +45,9 @@ PLATFORM_BANK_STATE     = 1     ; the program's machine captured as bank state
 PLATFORM_WIDE           = 1     ; 32-bit values, a flat address as a value, the lens
 PLATFORM_FLAT           = 1     ; flat addresses H.AAAA: the REPL's two spaces (28 bits)
 PLATFORM_MAP_CMD        = 1     ; `M`: the program's map listed and set (repl.s cmd_map)
+PLATFORM_VIEW           = 1     ; the program's memory state as a view: `g` keeps it and
+                                ;   gives it back, `;!mmu` at a program's end (C8b;
+                                ;   debugger.md § `j` / `g`)
 PLATFORM_KCALL_THUNK    = 1     ; a KERNAL call through a kc_<entry> thunk
 PLATFORM_SYM_512        = 1     ; 512 symbol slots by pointer, the heap far
 PLATFORM_DIR_BUFFER     = 1     ; the directory loaded into a far buffer
@@ -76,6 +79,13 @@ PLATFORM_XCODE          = 1     ; the KERNAL-free hot code in a segment of its o
 PLATFORM_FAR            = 1     ; USER pointers carry a configuration (C3b)
 PLATFORM_FLAT           = 1     ; bank addresses H.AAAA: the REPL's two spaces (twenty banks, C8a)
 PLATFORM_MAP_CMD        = 1     ; `M`: the program's MMU state listed and set (repl.s cmd_map)
+PLATFORM_VIEW           = 1     ; the program's memory state as a view: `g` keeps it and
+                                ;   gives it back, `;!mmu` at a program's end (C8b;
+                                ;   debugger.md § `j` / `g`)
+PLATFORM_DISK_ACC       = 1     ; a PRG's bytes through the monitor's accessors, the load a
+                                ;   CHRIN loop under the write guard (C8b; disk.md § On c128)
+PLATFORM_ASM_CB         = 1     ; the assembler's bytes through the REPL's routine (asm_cb):
+                                ;   bank 0 or a `.org`'s bank, the write guard (C8b; asm_src.md)
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by the CPU (C4)
 PLATFORM_ESC_MODES      = 1     ; ESC X / 4 / 8: the display switched at the prompt (C6)
 .endif
@@ -416,7 +426,11 @@ CLK_D030        = $D030             ; bit 0: 2 MHz
 RCR_CSE         = $04               ; common RAM's bottom 1 K (READY.'s)
         .assert RCR_CSE & 3 = 0, error, "copy_1000's inc of $D506 widens common RAM's bottom from 1 K to 4 K"
 D030_CSE        = $FC               ; 1 MHz, as RUN leaves it (c128_premise.json)
-CFG_USER        = $0E               ; a fresh start's $FF00 (ruling 3)
+CFG_LOADER      = $0E               ; the loader's $FF00: BASIC out, RAM 0 to $BFFF,
+                                    ;   the KERNAL and the I/O (loader.md)
+CFG_REST        = $3F               ; the rest state's $FF00: the KERNAL's bank 0
+                                    ;   (C8b; debugger.md § `j` / `g`)
+CFG_START       = $0F               ; the start state's bank: 15, as SYS
 PKYBUF          = $1000             ; the function keys' ten lengths, then
                                     ;   their strings (c128_editor.json)
 

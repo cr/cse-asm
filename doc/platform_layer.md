@@ -135,7 +135,10 @@ platform define, and a site tests the trait:
 | `PLATFORM_COLOUR_CELLS` | a colour per cell: `_io_col`, `io_colour`, the themes' cell colours | — | ✓ | — |
 | `PLATFORM_DMA` | fills and copies by the DMAgic | — | ✓ | — |
 | `PLATFORM_HELP`, `_HILITE`, `_THEMES`, `_80X50` | the features the m65 carries beyond the C64's set: the help popup, syntax highlighting, the 32-colour themes, 80 × 50 | — | ✓ | *(ruling 6)* |
+| `PLATFORM_DISK_ACC` | a PRG's bytes through the monitor's accessors: `l` a `CHRIN` loop under the write guard (disk.s's `disk_load_prg` with a byte routine), `s` from a byte routine, both through repl.s (`ld_byte`, `sv_byte`), either address form ([disk.md § On c128](modules/disk.md#on-c128)) | — | — | ✓ (C8b) |
+| `PLATFORM_ASM_CB` | the assembler's bytes through the REPL's routine (`asm_cb`, repl.s's `asm_poke`): the program's MMU state and the write guard ([asm_src.md](modules/asm_src.md)) | — | — | ✓ (C8b) |
 | `PLATFORM_MAP_CMD` | `M`: the program's map listed and set — the command table's entry, `hex_field`, `cmd_map` with a body per machine (the m65's `MAP` in 4 K pages, the c128's MMU state in kilobytes) | — | ✓ | ✓ (C8a) |
+| `PLATFORM_VIEW` | the program's memory state as a view CSE holds ([debugger.md § `j` / `g`](modules/debugger.md#j--g)): `g` keeps it (`um_view`) and gives it back when the program is over (`run_over`), a start's state is `;!mmu`'s base (`um_found`, `run_kind`), `j` at a bank address sets the bank (c128 `bank_set`, m65 `far_map`) | — | ✓ | ✓ (C8b) |
 | `PLATFORM_ESC_MODES` | the REPL's mode switch: ESC arms, the next key picks the display (`esc_armed`, `screen_mode_set`) — m65 ESC 4 / 5 / 8, c128 ESC X (the other display) / 4 / 8 | — | ✓ | ✓ (C6) |
 
 **The rules.**
@@ -219,8 +222,8 @@ lacks is absent there, so a stray use fails to assemble.
 | VIC | `$D011`, `$D015`, `$D016`, `$D018`, `$D019`, `$D01A`, `$D020`, `$D021`; the VIC bank in `$DD00` (bits 1–0) | VIC-IV: the register set the KERNAL leaves for each text mode, recorded per mode and ROM (`m65_editor.json`), which `vic_reset` writes back ([§ Display](#display)); `$D020` / `$D021` as on c64 |
 | SID | `$D400`, `$D401`, `$D404`, `$D40B`, `$D412`, `$D418` | the same |
 | BASIC format | `SYS` token `$9E`, `REM` token `$8F` | the same in BASIC 65 |
-| CPU-port seeds | `$00 = $2F`, `$01 = $36` | the run premise's `$00 = $FF`, `$01 = $85`: the kernel's port while CSE runs, and a fresh start's ([§ User transitions](#user-transitions)) |
-| `$D030` seed (m65) | — | `$64`, the run premise's: the kernel's while CSE runs, and a fresh start's |
+| CPU-port seeds | `$00 = $2F`, `$01 = $36` | the run premise's `$00 = $FF`, `$01 = $85`: the kernel's port while CSE runs, and the start state's ([§ User transitions](#user-transitions)) |
+| `$D030` seed (m65) | — | `$64`, the run premise's: the kernel's while CSE runs, and the start state's |
 | DMAgic | none | the job list's address and trigger registers `DMA_LIST_BANK` `$D702`, `DMA_LIST_HI` `$D701`, `DMA_START_ENH` `$D705` (the loader's install, `_main`'s step 11, screen.s's jobs); the F018B option and the job commands |
 | The zero page's end (`_main` step 10: full, asserted) | `ZP_BASE` `$00`, `ZP_FILL_END` `$80` | `ZP_BASE` `$00`, `ZP_FILL_END` = `STUB_BASE`'s low byte: CSE's base page up to the stub (the loader clears it to there) |
 | The jump-table page (the loader's gate) | none | `KERNAL_JUMP_PAGE` `$FF00`: every entry CSE calls is in it |
@@ -653,7 +656,10 @@ where the source text lives,
 [memory_design.md § Source Code Storage](memory_design.md#source-code-storage).
 
 **c128** (C3b).  The far pointers are the five whose homes include
-`USER` — `rp_ptr`, `rp_ptr2`, `asm_pc`, `_dasm_ptr`, `_io_tmp`
+`USER` — `rp_ptr`, `rp_ptr2`, `asm_pc`, `_dasm_ptr`, `_io_tmp`; since
+C8b `asm_pc` and `_io_tmp` hold their third byte unused (the assembler
+and `s` go through the REPL's accessors), so cse_io.s builds entries
+for `rp_ptr`, `rp_ptr2` and `_dasm_ptr` only
 (`asm_out`'s row is `CSE` alone on c128: `.` assembles into
 `rp_hexbuf`; a pointer may have a row per platform, one-way `.ifdef`
 bodies, and the far-home check takes their union): `FAR_PTR` reserves them 3 bytes (lo, hi, the `$FF00` value
@@ -663,7 +669,7 @@ natively or through the cells' routines).  The configuration byte:
 
 | Macro | c128 |
 |---|---|
-| `FAR_USER name` | the program's view: `reg_cfg` (its `$FF00`: the load state's `$0E`, a break's capture or `M`'s, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does (the breakpoint patch, the step engine's `peek_user`, `s`'s read) |
+| `FAR_USER name` | the program's view: `reg_cfg` (its `$FF00`: the rest state's `$3F`, a start's, a break's capture or `M`'s, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does (the breakpoint patch, the step engine's `peek_user`, `s`'s read) |
 | the REPL's accessors, `zp_peek` / `zp_poke` on `rp_ptr2` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128), `rp_flat` `$80` \| the bank), decided per byte with the effective address they form anyway (`FAR_CUR` has no c128 body): a KERNAL bank `0.`–`f.` its configuration from `cfg_tbl` — the KERNAL's sixteen `$FF00` values, read through `GETCFG` at the cold start into BSS —; a raw bank `10.`–`13.` the raw access below; a CPU address `reg_cfg`, with bits 6–7 clear where the program's common RAM (`um_rcr`) covers the address — RAM 0, as its CPU reads there (the lens) — and, below `$0400` with the program's bottom off, the raw byte of the configuration's bank |
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
@@ -808,7 +814,7 @@ and the Hypervisor's `hyppo_get_mapping` does ([§ Constants](#constants)).
   SYSFLAGS`, C = 1) into `um_sysflags` (debugger.s's BSS), the
   hygiene sets CSE's (bits 5 and 7, [§ Display](#display)); `_rtu_body`
   writes the program's back before `PLAT_TO_USER` (a KERNAL call
-  cannot run inside its `MAP` hold); a fresh start gives the run
+  cannot run inside its `MAP` hold); the start state gives the run
   premise's `$00` (D-P2-3: CSE reads raw function keys, a program
   finds its own).
 - **The KERNAL's map record** (`0.011C–011F`, A X Y Z for `MAP`),
@@ -822,19 +828,24 @@ and the Hypervisor's `hyppo_get_mapping` does ([§ Constants](#constants)).
   half of the capture, takes the program's into `um_kmap` (debugger.s's
   BSS) and writes the CSE map first, before `$D030` and `SYSFLAGS` — at
   every break (`save_userland_state`'s tail), and first in
-  `seed_bank_state` (the cold start's `dbg_init`, every fresh start's
-  `run_user`), whose seed then overwrites what it captured;
+  `seed_bank_state` (the cold start's `dbg_init`; the REPL's, for `g`,
+  a cold step, a far start, `a` and a `g` program's end), whose seed
+  then overwrites what it captured;
   `PLAT_TO_USER` writes the program's back inside its hold, so a kernel
   NMI (`cse_refresh`) after a resume began never finds the program's
   record live (one at a break's entry, before `bank_state_swap`, finds
-  it and `$D030` the program's, as any capture in progress); a fresh
-  start gives the run premise's, the user map (`00 E0 00 83`).  It is
+  it and `$D030` the program's, as any capture in progress); the start
+  state gives the run premise's, the user map (`00 E0 00 83`).  It is
   one of the two KERNAL areas CSE writes directly on m65 (D-P3-8),
   the vectors `0.0314–0319` the other (the bank state's swap).
-- **Fresh start** (`j`, `g`): the bank state is the run premise's —
+- **Fresh start** (`j`, `g`): `run_user` installs the saved bank
+  state as it finds it.  `g`, a cold step and a far start have seeded
+  it before they ask (repl.s: `seed_bank_state`), a plain `j` has not
+  — it starts in what the last run or `M` left
+  ([debugger.md § `j` / `g`](modules/debugger.md#j--g)).  The seed, the
+  **start state**, is the run premise's —
   the user map, the port `$FF` / `$85`, `$D030` = `$64`, `SYSFLAGS`
-  `$00`, the user map in the KERNAL's map record — written into
-  the saved state by `run_user`, so a run starts as `RUN`
+  `$00`, the user map in the KERNAL's map record —, so `g`'s run starts as `RUN`
   starts a program whatever the last one left.
 
 **The entry hold.**  The break is held too: the stub's two `MAP`s
@@ -884,11 +895,16 @@ lengths, the strings packed from `$100A`).  The page-1 pointer and the
 preconfiguration registers `$D501–$D504` are not in it: CSE never
 writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
 `$0A04` (BASIC's interrupt part) stays off for the program too
-(ruling 3).  Its **load state** — `c128_premise`: `$FF00` `$0E`, the
-page-0 pointer at physical page 0, `$D506` `$04`, `$D030` `$FC` — is
-seeded at CSE's cold start, at `R` and by `cse_recover` (`seed_c128`,
-`dbg_init`'s tail), and by nothing else: a fresh start runs in the bank state as it stands, a break's
-capture or `M`'s edit ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)).
+(ruling 3).  Two states are seeded, both the KERNAL's
+([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)): the
+**rest state** — `c128_premise`: `$FF00` `$3F` (bank 0), the page-0
+pointer at physical page 0, `$D506` `$04`, `$D030` `$FC` — at CSE's
+cold start, at `R`, at `a` and by `cse_recover` (`seed_c128`); and the
+**start state** — the rest state with bank 15 set (`$FF00` `$00`, `M
+N`'s setter, repl.s's `bank_set`) — by `g` and by a cold step at a
+16-bit address, which keep the view they found (`um_view`) and put it
+back when the program is over.  Nothing else seeds: `j`'s start runs in the bank
+state as it stands or in the bank its address names.
 
 - **User → CSE.**  A BRK or an NMI enters the KERNAL's interrupt
   entry in the program's configuration — the ROM's, or the copy of its
@@ -937,12 +953,14 @@ capture or `M`'s edit ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-
   — the C64's one-instruction window, grown to the exit's ten.
   `brk_stub` (`brk` + its signature) is in common RAM: a program's
   top-level `RTS` lands on it in the program's configuration.
-- **Fresh start** (`j`, `g`): the bank state as it stands — the load
-  state's `reg_cfg` = `$0E` (ruling 3: BASIC
-  out, RAM 0 to `$BFFF`, the KERNAL and I/O), the page-0 pointer
-  physical page 0, `um_rcr` = `$04`, `um_d030` = `$FC`
-  (`c128_premise.json`) from the cold start and `R`, or what a run or
-  `M` left since (C8a) —, the CPU port's seeds as C2's; the function
+- **Fresh start** (`j`, `g`): the start itself seeds nothing — the
+  REPL has set the state before it asks.  `g` (and a cold step at a
+  16-bit address): the start state, `reg_cfg` = `$00` (bank 15, as `RUN`
+  leaves it and `SYS` starts a program: `c128_premise.json`), the
+  page-0 pointer physical page 0, `um_rcr` = `$04`, `um_d030` = `$FC`.
+  `j`: the bank state as it stands — the rest state, what a run or `M`
+  left —, or the state of the bank its address names (`M N`'s).  The
+  CPU port's seeds as C2's; the function
   keys keep the lengths last captured (KERNAL state: the program's own
   definitions, or BASIC's).
 - **No configuration limit.**  Every configuration resumes, a RAM-1

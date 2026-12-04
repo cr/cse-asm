@@ -147,6 +147,9 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import floppy_read_status, fl_buf
         .import list_directory
         .import disk_load_prg, disk_save_prg
+.ifdef PLATFORM_DISK_ACC
+        .import callback                ; disk.s: `s`'s byte routine
+.endif
 
 ; ── Imports: editor ────────────────────────────────────────
         .import ed_save_source, ed_load_source
@@ -163,7 +166,16 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import far_user, far_user_w, far_write_ok, far_bp_ok, lens_kind ; mem.s
         .import swap_image, peek_far            ; debugger.s (the swapped cells)
         .import run_bank, seed_bank_state       ; debugger.s (far starts)
+        .import far_map, seed_rest              ; debugger.s (debugger.md § `j` / `g`)
         .importzp lens_ptr, um_map, um_d030     ; zp.s (the CPU lens)
+.endif
+
+.ifdef PLATFORM_ZP_SWAP
+        .import seed_port                       ; debugger.s: `g`'s start state
+.endif
+.ifdef PLATFORM_VIEW
+        .import run_kind, found_take, found_off, run_over, view_keep, um_found
+        .import str_mmu_warn                    ; strings.s
 .endif
 
 ; ── Imports: global state ──────────────────────────────────
@@ -205,8 +217,9 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_tag_ext, str_code, info_bank        ; strings.s, log.s
         .import __KBSS_RUN__, __COMMON_RUN__, __COMMON_SIZE__   ; i, the guard
         .import reg_cfg, um_rcr                         ; debugger.s: the program's $FF00, $D506
-        .import seed_c128, c128_premise                 ; debugger.s: `R`, ;!mmu
-        .import str_mmu_warn                            ; strings.s
+        .import seed_c128, c128_premise                 ; debugger.s: `R`, `a`, the gate
+        .import str_save                                ; strings.s
+        .import asm_cb, asm_spc                         ; asm_src.s: the byte routine
         .import rawc, rawc_v, rawc_ph, rawc_pl          ; cse_io.s: the raw window's body in common RAM
         .export cfg_tbl, raw_p1                         ; main.s: the cold start's fill, the NMI's repair
 .endif
@@ -290,6 +303,10 @@ cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (main.s's co
 raw_page:       .res 1          ; the byte an access reaches: its page,
 raw_idx:        .res 1          ;   its offset in it (acc_space),
 raw_y:          .res 1          ;   the caller's Y;
+cnt_flat:       .res 1          ; `s` / `l`: rp_cnt's space (parse_ls_args, C8b)
+ld_hdr:         .res 1          ; `l`: the header's bytes to come; 0 data; $FF past $FFFF
+ld_stop:        .res 1          ;   why it stopped: 1 the guard, 2 the user's no
+ld_page:        .res 1          ;   the page the guard cleared
 raw_p1:         .res 2          ;   the page-1 pointer around the window (low, high:
                                 ;   the high byte non-zero while it is open — main.s's NMI)
 map_from:       .res 1          ; `M`: the run's first page
@@ -435,14 +452,14 @@ INFO_END = * - info_map
 INFO_ROW        = 9
 info_map:
         .addr str_tag_zp,   $0002,   $008F,   0         ; the user's, swapped
-        .byte 0
+        .byte SPC_FLAT | 0                              ; (info_bank: a space, C8b)
         .addr str_tag_work, PROG_LO, PROG_HI, 0         ; the program region
-        .byte 0
+        .byte SPC_FLAT | 0
         .addr str_tag_ext,  BUF_FLOOR, 0,     0         ; up to the source
-        .byte 1                                         ;   (and its row's bank)
+        .byte SPC_FLAT | 1                              ;   (and its row's bank)
 INFO_HEAD = * - info_map
         .addr str_tag_cse,  __KBSS_RUN__, $FFFF, str_code ; its state, image, mirror
-        .byte 1
+        .byte SPC_FLAT | 1
 INFO_END = * - info_map
 .endif
 
@@ -654,7 +671,9 @@ rawi:   php
 ; RAM 1 from the source (clip_base) up; RAM 0's interrupt page and
 ; vectors; common RAM's routines (raw 10., and through a configuration
 ; in every bank); the MMU's $D505-$D50A where a configuration shows the
-; I/O.  RAM 2 and 3 are never refused (C8, ruling 3).  A run carrying past $FFFF is
+; I/O.  RAM 2 and 3 are never refused (C8, ruling 3).  With C=1, V set
+; tells RAM 1's refusal from clip_base up — the source, the clipboard,
+; CSE — from a row's (cmd_load's question, C8b).  A run carrying past $FFFF is
 ; checked to $FFFF: what wraps lands below every row.  Clobbers A, X,
 ; Y, rp_tmp, rp_tmp2.
 run_write_ok:
@@ -688,7 +707,7 @@ span_ok:
         cmp #$40
         bne @io                 ;   RAM 2, 3: nothing of theirs,
         jsr @clip               ;   RAM 1: the last byte below clip_base
-        bcs @no
+        bcs @rts                ;   (refused: V set)
 @r0:    ldy #$70
 @io:    txa
         lsr                     ; C: the I/O hidden
@@ -704,7 +723,9 @@ span_ok:
         cmp clip_base
         lda rp_tmp2
         sbc clip_base+1
-        rts                     ; C=1: refused (span_ok's answer, or @cfg's)
+        bcc @rts
+        bit raw_rts             ; refused here: V set (cmd_load asks there)
+@rts:   rts                     ; C=1: refused (span_ok's answer, or @cfg's)
 @raw0:  lda #$70
 @go:    tay                     ; the rows that apply: bit 7 the MMU's, then
         ldx #G_ROWS - 1         ;   the vectors, the interrupt page, common RAM
@@ -726,7 +747,8 @@ span_ok:
         bpl @nrow
 @ok:    clc
         rts
-@no:    sec
+@no:    clv                     ; a row's refusal: V clear
+        sec
         rts
 
 G_COMMON_END = __COMMON_RUN__ + __COMMON_SIZE__ - 1
@@ -1473,19 +1495,7 @@ cmd_map:
         cmp #$14
         bcc :+
 @rng:   jmp _range_err
-:       ldy #RCR_CSE            ; a KERNAL bank: common RAM's bottom 1 K;
-        cmp #$10
-        bcc :+
-        ldy #0                  ; a raw bank: common RAM off, and all RAM —
-        and #$0F                ;   the KERNAL's banks 0-3 are those values
-:       tax
-        lda cfg_tbl,x
-        sta reg_cfg
-        sty rp_tmp
-        lda um_rcr              ; (the VIC's bank, bits 7-6, kept)
-        and #$F0
-        ora rp_tmp
-        sta um_rcr
+:       jsr bank_set
         jmp @list
 @flds:  ldx #4                  ; the fields into a copy of the bank state's
 :       lda reg_cfg,x           ;   block, taken back whole when the line holds
@@ -1538,6 +1548,26 @@ cmd_map:
         dex
         bpl @fld
         jmp nl_clear
+
+; bank_set — the program's state := bank A's ($00-$13), as `M N`: a
+; KERNAL bank's $FF00 value over common RAM's bottom 1 K, a raw bank's
+; all-RAM value with common RAM off.  `M N`, a start at a bank address,
+; `g`'s start state (bank 15).  Clobbers A, X, Y, rp_tmp.
+bank_set:
+        ldy #RCR_CSE            ; a KERNAL bank: common RAM's bottom 1 K;
+        cmp #$10
+        bcc :+
+        ldy #0                  ; a raw bank: common RAM off, and all RAM —
+        and #$0F                ;   the KERNAL's banks 0-3 are those values
+:       tax
+        lda cfg_tbl,x
+        sta reg_cfg
+        sty rp_tmp
+        lda um_rcr              ; (the VIC's bank, bits 7-6, kept)
+        and #$F0
+        ora rp_tmp
+        sta um_rcr
+        rts
 
 ; map_fields — `M`'s fields into cmd_map's copy of the bank state
 ; (zp_stage_buf).  C=1 a field is malformed.
@@ -2379,6 +2409,29 @@ try_addr_or_err:
         rts
 .endproc
 
+.ifdef PLATFORM_C128
+; bank_lit — a bank literal at rp_ptr (repl.md § Banks (c128)), blanks
+; first: hex digits beginning with 0-9 (`a.beef` stays a label), a
+; dot, four hex digits.  C=1 taken: rp_addr the offset, rp_flat $80 |
+; the bank, rp_ptr past it; C=0 none.  `addr_arg`'s and the assembler's
+; `.org` (asm_lit).  Clobbers A, X, Y.
+bank_lit:
+        jsr skip_sp_ptr1
+        ldy #0
+        jsr hex_val_at_ptr1
+        cmp #10
+        bcs @no
+        jsr parse_flat_ptr1     ; rp_addr, rp_flat; Y = its length
+        bcs @no
+        tya
+        jsr adv_ptr1            ; past the literal
+        sec
+        rts
+@no:    clc
+        rts
+.endif
+
+
 ; addr_arg — an address argument into rp_addr (m65, c128: and its
 ; space; m65 by addr_flat's rule), try_expr's contract: C=1 taken; C=0 and Z=1
 ; none (rp_addr as it was), Z=0 an expression error, printed.  `d`
@@ -2389,23 +2442,11 @@ addr_arg:
         lda #$80
         sta ta_flat
 .endif
-.ifdef PLATFORM_FLAT
-.ifndef PLATFORM_WIDE
-        ; c128: a bank address is a literal read by its shape, before
-        ; the evaluator (repl.md § Banks (c128))
-        jsr skip_sp_ptr1
-        ldy #0                  ; an argument's literal begins with a digit
-        jsr hex_val_at_ptr1     ;   0-9, as the m65's: `a.beef` stays a label
-        cmp #10
-        bcs :+
-        jsr parse_flat_ptr1     ; rp_addr, rp_flat; Y = its length
-        bcs :+
-        tya
-        jsr adv_ptr1            ; past the literal
-        sec
-        rts
+.ifdef PLATFORM_C128
+        jsr bank_lit            ; c128: a bank address is a literal read by
+        bcc :+                  ;   its shape, before the evaluator
+        rts                     ;   (repl.md § Banks (c128))
 :
-.endif
 .endif
 .ifdef PLATFORM_WIDE
         jmp try_expr            ; addr_flat's rp_addr and space
@@ -4440,31 +4481,49 @@ hygiene_after_userland:
         jmp io_sync             ; tail-call
 
 ; ═══════════════════════════════════════════════════════════
-; cmd_jmp — 'j'/'g' command.  Stages reg_* / brk_pc (already in
-; cur_addr by caller), drains kbd buffer, requests a fresh-start
-; run (MODE_JUMP = push sentinel).
+; cmd_jmp — `j`, the raw start (debugger.md § `j` / `g`): cur_addr
+; (already set by the caller) is where the CPU goes, in the program's
+; memory state as it stands, or in the bank the address names (c128
+; `M N`'s state, m65 the far start's).  No resumable session: a fresh
+; start (MODE_JUMP, the sentinel).  A resumable session (DBG_BRK /
+; DBG_NMI): no question — brk_pc := the address, and the program goes
+; on there (set_run_mode, as `c`).
 ;
-; Debug-session gate: if dbg_reason indicates an active
-; resumable session (DBG_BRK / DBG_NMI), warn ";!debug" + ask
-; "go? y/n".  On yes: end the debug session and replay the
-; command via warm_cont (mirrors the `a` command pattern).
-; On cancel: nl_clear and return to repl.  On DBG_NONE / DBG_RTS
-; the gate is transparent — j/g proceed immediately.
-;
-; debug_ask — the gate's question, shared by `a` (exec_line): In A/X =
-; the command's stem, ";!debug" already printed, cur_save stashed (the
-; cancel's cur_unstash then changes nothing).
-;
-; Per debugger.md § dbg_reason × command matrix.
+; fresh — `g`'s tail, its state set.
+; debug_ask — the gate's question, shared by `g` and `a` (exec_line):
+; In A/X = the command's stem, ";!debug" already printed, cur_save
+; stashed (the cancel's cur_unstash then changes nothing).
 ; ═══════════════════════════════════════════════════════════
 .proc cmd_jmp
+.ifdef PLATFORM_WIDE
+        jsr start_bank          ; run_bank: a flat address's, or 0
+        bcc :+
+        jsr cur_unstash         ; refused: nothing changes
+        jmp dot_range
+:
+.endif
         lda dbg_reason
         cmp #DBG_BRK
-        bcc run                 ; DBG_NONE / DBG_RTS — no gate
-        ; Active resumable session — warn + ask + end-debug-replay.
-        jsr warn_if_debug
-        lda #<str_go
-        ldx #>str_go
+        bcc @fresh              ; DBG_NONE / DBG_RTS: a fresh start
+.ifdef PLATFORM_WIDE
+        jsr far_map             ; a flat address: its window, the rest as
+.endif                          ;   it stands
+.ifdef PLATFORM_C128
+        jsr bank_start          ; a bank address: that bank's state
+.endif
+        jsr brk_at_cur          ; the session's program goes on there
+        jsr pre_userland_run
+        jmp set_run_mode
+@fresh:
+.ifdef PLATFORM_VIEW
+        jsr start_jb
+.endif
+fresh:
+        jsr brk_at_cur
+        jsr pre_userland_run
+        lda #MODE_JUMP
+        sta run_user_pending
+        rts
 debug_ask:
         jsr query_user
         bcc @cancel
@@ -4474,27 +4533,57 @@ debug_ask:
 @cancel:
         jsr cur_unstash         ; nothing changes (repl.md § `j`)
         jmp nl_clear
-run:
-.ifdef PLATFORM_WIDE
-        jsr start_bank          ; run_bank: a flat address's, or 0
-        bcc :+
-        jsr cur_unstash         ; refused: nothing changes
-        jmp dot_range
-:
+.endproc
+
+.ifdef PLATFORM_VIEW
+; start_g — `g`'s state (debugger.md § `j` / `g`): the view kept for the
+; program's end, the start state — c128 bank 15 (at a bank address that
+; bank's), m65 the premise with run_bank's window —, the kind; the start
+; state is the compare's base.  start_j — `j`'s: the state as it stands
+; is the base; start_jb — `j`'s at a bank address, that bank's state set
+; first (c128 `M N`'s, m65 the far start's).  Clobbers A, X, Y.
+start_g:
+        jsr found_take
+        jsr view_keep
+  .ifdef PLATFORM_C128
+        jsr seed_port           ; the port's image, the rest state
+        lda #CFG_START
+        jsr bank_set            ; bank 15
+        jsr bank_start          ; or the address's bank
+  .endif
+  .ifdef PLATFORM_BANK_STATE
+        jsr seed_bank_state     ; the premise, run_bank's window
+  .endif
+        lda #$80
+        bne start_kind             ; always
+start_jb:                       ; `j`'s at a bank address: its state first
+  .ifdef PLATFORM_BANK_STATE
+        lda run_bank            ;   (m65: the far start, seeded whole)
+        beq start_j
+        jsr seed_bank_state
+  .endif
+  .ifdef PLATFORM_C128
+        jsr bank_start
+  .endif
+start_j:
+        lda #$40
+start_kind:
+        sta run_kind
+        jmp found_take
 .endif
 .ifdef PLATFORM_C128
-        bit cur_flat            ; a bank address is not a start: a
-        bpl :+                  ;   program runs in its configuration
-        jsr cur_unstash         ;   (repl.md § Banks (c128))
-        jmp dot_range
-:
+; bank_start — a start at a bank address: that bank's state as `M N`
+; sets it, then the address a CPU address (debugger.md § `j` / `g`).
+; Clobbers A, X, Y, rp_tmp.
+bank_start:
+        lda cur_flat
+        bpl @r
+        and #$1F
+        jsr bank_set
+        lda #0
+        sta cur_flat
+@r:     rts
 .endif
-        jsr brk_at_cur
-        jsr pre_userland_run
-        lda #MODE_JUMP
-        sta run_user_pending
-        rts
-.endproc
 
 ; ── cur_stash / cur_unstash — the current address (and on m65, c128 its
 ; space: the cells follow it, as cur_save_spc follows cur_save) saved
@@ -4611,18 +4700,26 @@ cmd_step_into:
         bcs @do_step
         cmp #DBG_RTS
         jeq no_ctx_err
-        ; DBG_NONE — cold preview path
+        ; DBG_NONE — cold preview path: a start's, its state set before
+        ; the panel and once (debugger.md § `j` / `g`) — `g`'s at a plain
+        ; current address, `j`'s at one that names a bank
 .ifdef PLATFORM_BANK_STATE
-        jsr start_bank          ; a flat address: a far start's preview —
-        bcc :+                  ;   the bank state seeded first, so the
-        jmp dot_range           ;   panel sees the bank (debugger.md)
-:       jsr seed_bank_state
-.endif
-.ifdef PLATFORM_C128
-        bit cur_flat            ; a bank address is not a start
-        bpl :+                  ;   (repl.md § Banks (c128))
+        jsr start_bank          ; a flat address: a far start's preview
+        bcc :+
         jmp dot_range
 :
+.endif
+.ifdef PLATFORM_VIEW
+        bit cur_flat
+        bmi @cold_j
+        jsr start_g
+        jmp @cold
+@cold_j:
+        jsr start_jb
+@cold:
+.endif
+.ifdef PLATFORM_C64
+        jsr seed_port           ; `g`'s start state
 .endif
         jsr show_cold_preview   ; at brk_pc := cur_addr
         lda #DBG_BRK
@@ -5481,11 +5578,19 @@ parse_ls_args:
         sta _arg_count
         sta rp_cnt
         sta rp_cnt+1
+.ifdef PLATFORM_DISK_ACC
+        sta cnt_flat             ; rp_cnt's space: a CPU address
+.endif
 
         jsr @peek_args
         beq @classify            ; no first arg
 
+.ifdef PLATFORM_DISK_ACC
+        jsr ls_arg               ; either form (repl.md § Banks (c128))
+        sta cnt_flat
+.else
         jsr try_expr
+.endif
         bcc @fail                ; an expression error: no load / save
         inc _arg_count
         ; first arg lands in rp_cnt (as tentative end).  If a second
@@ -5499,7 +5604,12 @@ parse_ls_args:
         beq @classify
         ; second-arg candidate present; parse it before we disturb
         ; rp_addr
+.ifdef PLATFORM_DISK_ACC
+        jsr ls_arg
+        tax                     ; its space
+.else
         jsr try_expr
+.endif
         bcc @fail
         inc _arg_count
         ; promote: rp_cnt (arg1) → rp_addr (start); expr_val (arg2) → rp_cnt (end)
@@ -5511,6 +5621,11 @@ parse_ls_args:
         sta rp_cnt
         lda expr_val+1
         sta rp_cnt+1
+.ifdef PLATFORM_DISK_ACC
+        lda cnt_flat            ; the spaces along
+        sta rp_flat
+        stx cnt_flat
+.endif
         jsr @peek_args          ; a third word: trailing garbage
         beq @classify
         pla                     ; return past cmd_load / cmd_write (its
@@ -5667,6 +5782,9 @@ print_op_name:
         jmp disk_done
 
 @load_prg:
+.ifdef PLATFORM_DISK_ACC
+        jmp load_prg_acc        ; c128: a byte loop under the guard (C8b)
+.endif
         lda #<str_load_pfx
         ldx #>str_load_pfx
         jsr print_op_name
@@ -5708,7 +5826,11 @@ seq_ok_done:
 
 ; prg_ok_done — print "; prg AAAA-BBBB  NNNb", done.
 prg_ok_done:
+.ifdef PLATFORM_DISK_ACC
+        jsr prg_row
+.else
         jsr prg_line
+.endif
         jmp disk_done
 
 ; ═══════════════════════════════════════════════════════════
@@ -5725,6 +5847,24 @@ prg_ok_done:
 .proc cmd_write
         jsr parse_ls_args       ; A = 2 SEQ / 1 PRG
         jsr compose_disk_name   ; preserves A
+.ifdef PLATFORM_DISK_ACC
+        cmp #2
+        beq @named              ; SEQ: the source
+        lda cnt_flat            ; END: a 16-bit value, or START's bank
+        bpl :+
+        cmp rp_flat
+        beq :+
+        jmp _range_err
+:       lda rp_flat
+        bmi @prg                ; a bank address: no question
+        lda #<str_save
+        ldx #>str_save
+        jsr mmu_gate            ; off the load state: `;!mmu`, `save? y/n`
+        bcs @prg
+        jmp nl_clear
+@prg:   lda #1                  ; the mode again: PRG
+@named:
+.endif
         pha                     ; save mode across print_op_name
         lda #<str_save_pfx
         ldx #>str_save_pfx
@@ -5782,6 +5922,16 @@ prg_ok_done:
         jeq _range_err
 
         ; disk_save_prg(name, addr, size)
+.ifdef PLATFORM_DISK_ACC
+        lda #<sv_byte           ; each byte as `m` reads it, in START's
+        sta callback            ;   space (rp_flat)
+        lda #>sv_byte
+        sta callback+1
+        lda rp_addr
+        sta rp_ptr2
+        lda rp_addr+1
+        sta rp_ptr2+1
+.endif
         lda rp_next_lo
         sta disk_ptr
         lda rp_next_lo+1
@@ -5807,6 +5957,317 @@ prg_ok_done:
 @save_err:
         jmp io_err_save         ; tail-jumps to disk_done
 .endproc
+
+.ifdef PLATFORM_DISK_ACC
+; ═══════════════════════════════════════════════════════════
+; The c128's PRG `l` and `s` and the assembler's bytes (C8b; disk.md
+; § On c128, asm_src.md): each byte through the monitor's accessors in
+; its space, a write under the write guard.
+; ═══════════════════════════════════════════════════════════
+
+; ls_arg — an argument of `s` / `l` in either form (addr_arg): its
+; value in expr_val, its space in A; rp_addr, rp_flat kept.  C as
+; addr_arg's.  Clobbers X, Y.
+ls_arg:
+        lda rp_addr+1
+        pha
+        lda rp_addr
+        pha
+        lda rp_flat
+        pha
+        jsr addr_arg            ; rp_addr, rp_flat: the argument
+        lda rp_addr
+        sta expr_val
+        lda rp_addr+1
+        sta expr_val+1
+        ldx rp_flat
+        pla
+        sta rp_flat
+        pla
+        sta rp_addr
+        pla
+        sta rp_addr+1
+        txa                     ; (C as addr_arg left it)
+        rts
+
+; load_prg_acc — `l` of a PRG: the gate at a 16-bit address off the
+; load state, then disk_load_prg with ld_byte; the row of what landed,
+; `;?range` when the guard stopped it, the drive's status.
+load_prg_acc:
+        lda cnt_flat
+        sta rp_flat             ; the target's space
+        bmi :+                  ; a bank address: no question
+        lda #<str_load
+        ldx #>str_load
+        jsr mmu_gate            ; off the load state: `;!mmu`, `load? y/n`
+        bcs :+
+        jmp nl_clear
+:       lda #<str_load_pfx
+        ldx #>str_load_pfx
+        jsr print_op_name
+        lda rp_next_lo
+        sta disk_ptr
+        lda rp_next_lo+1
+        sta disk_ptr+1
+        lda #2
+        sta ld_hdr              ; the header's two bytes first
+        lda #0
+        sta ld_stop
+        lda #<ld_byte
+        ldx #>ld_byte
+        jsr disk_load_prg       ; A = 1: the drive failed
+        bne @fail
+        lda ld_hdr
+        beq :+
+        bpl @fail               ; 1, 2: no header ($FF: past $FFFF)
+:       lda rp_cnt              ; rp_cnt the start, rp_ptr2 past the
+        cmp rp_ptr2             ;   last byte that landed
+        bne @row
+        lda rp_cnt+1
+        cmp rp_ptr2+1
+        bne @row
+        lda ld_stop             ; nothing landed: no row — an empty file
+        beq @fail               ;   is the drive's failure, a stop at the
+        bne @why                ;   first byte the stop's
+@row:   lda rp_cnt
+        sta rp_addr
+        lda rp_cnt+1
+        sta rp_addr+1
+        lda rp_ptr2
+        sta rp_cnt
+        lda rp_ptr2+1
+        sta rp_cnt+1
+        jsr prg_row
+@why:   ldx ld_stop
+        dex
+        bne :+
+        jsr _range_err          ; the guard stopped it (2: the user's no)
+:       jmp disk_done
+@fail:  jmp io_err_load
+
+; ld_byte — disk_load_prg's byte routine: the header's two bytes, then
+; each at rp_ptr2 in rp_flat's space through ld_guard and zp_poke.
+; The start: the target given (rp_cnt, rp_flat), else the header's, a
+; CPU address — into rp_cnt.  C=1 stops the load (ld_stop: 1 the
+; guard, 2 the user's no).  Clobbers A, X, Y.
+ld_byte:
+        ldx ld_hdr
+        beq @data
+        bmi @wrap               ; past $FFFF: no byte more
+        ldx rp_ptr2+1           ; the header: its low byte, then its high
+        stx rp_ptr2
+        sta rp_ptr2+1
+        dec ld_hdr
+        bne @ok
+        lda rp_cnt              ; a target given (a value or a bank
+        ora rp_cnt+1            ;   address): there
+        ora rp_flat
+        beq @hdr
+        lda rp_cnt
+        sta rp_ptr2
+        lda rp_cnt+1
+        sta rp_ptr2+1
+@hdr:   lda rp_ptr2
+        sta rp_cnt
+        lda rp_ptr2+1
+        sta rp_cnt+1
+        eor #$80                ; no page cleared yet (ld_guard)
+        sta ld_page
+@ok:    clc
+        rts
+@wrap:  inc ld_stop             ; 1: the guard's answer
+        sec
+        rts
+@data:  pha
+        jsr ld_guard
+        pla
+        bcs @r
+        ldy #0
+        jsr zp_poke
+        inc rp_ptr2
+        bne @ok
+        inc rp_ptr2+1
+        bne @ok
+        dec ld_hdr              ; $FF: the next byte stops
+        clc
+@r:     rts
+
+; ld_guard — may `l` write at rp_ptr2 (rp_flat's space)?  The guard
+; once per page (span_ok over it: a clear page is remembered in
+; ld_page), byte by byte in a page a row touches.  RAM 1's refusal
+; below the floor is the source or the clipboard: `k`'s question
+; (`;!unsaved`, `;!del src? y/n`), the input channel cleared meanwhile;
+; yes deletes them (ed_new: clip_base = the floor) and goes on.  C=0
+; yes; C=1 no, ld_stop 1 (the guard) or 2 (the user).  Clobbers A, X,
+; Y, rp_addr, rp_tmp, rp_tmp2.
+ld_guard:
+        lda rp_ptr2+1
+        cmp ld_page
+        beq @ok                 ; a page the guard cleared
+        sta rp_addr+1           ; the page whole first
+        sta rp_tmp2
+        eor #$80                ; (never the next page tested, unless
+        sta ld_page             ;   cleared: below)
+        lda #0
+        sta rp_addr
+        lda #$FF
+        sta rp_tmp
+        jsr span_ok
+        bcs @byte
+        lda rp_ptr2+1
+        sta ld_page             ; cleared
+@ok:    clc
+        rts
+@byte:  lda rp_ptr2             ; the byte alone
+        sta rp_addr
+        sta rp_tmp
+        jsr span_ok
+        bcc @r
+        bvc @range              ; a row's: CSE's
+        lda rp_ptr2+1           ; RAM 1's: below the floor the source's
+        cmp #>BUF_END           ;   and the clipboard's (BUF_END page-
+        bcs @range              ;   aligned)
+        KCALL CLRCHN            ; the keys typed, not the file
+        jsr warn_if_unsaved
+        lda #<str_del_src
+        ldx #>str_del_src
+        jsr query_user
+        bcc @no
+        jsr ed_new              ; `k`'s: the source and the clipboard gone
+        ldx #2
+        KCALL CHKIN             ; the file again
+        clc
+@r:     rts
+@no:    lda #2
+        .byte $2C               ; bit abs: skips the lda
+@range: lda #1
+        sta ld_stop
+        sec
+        rts
+
+; prg_row — prg_line in the command's space (rp_flat into info_bank,
+; then 0: the other rows are CPU addresses).  Clobbers A, X, Y.
+prg_row:
+        lda rp_flat
+        sta info_bank
+        jsr prg_line
+        lda #0
+        sta info_bank
+        rts
+
+; sv_byte — disk_save_prg's byte routine: A = the byte at rp_ptr2 in
+; rp_flat's space, as `m` reads it; rp_ptr2 + 1.  Clobbers X, Y.
+sv_byte:
+        ldy #0
+        jsr zp_peek
+        inc rp_ptr2
+        bne :+
+        inc rp_ptr2+1
+:       rts
+.endif
+
+.ifdef PLATFORM_C128
+; mmu_off — Z=1 when the view is the rest state (reg_cfg, um_p0,
+; um_rcr against c128_premise).  Clobbers A, X.
+; mmu_warn — `;!mmu` when it is not; Z as mmu_off's.  Clobbers A, X, Y.
+; mmu_gate — mmu_warn, then — when it printed — query_user with the
+; stem A/X: C=1 go on (the rest state, or a yes).  Clobbers A, X, Y.
+mmu_gate:
+        pha
+        txa
+        pha
+        jsr mmu_warn
+        beq @yes
+        pla
+        tax
+        pla
+        jmp query_user
+@yes:   pla
+        pla
+        sec
+        rts
+mmu_warn:
+        jsr mmu_off
+        beq mmu_r
+.endif
+.ifdef PLATFORM_VIEW
+; mmu_say — `;!mmu`; Z=0.  Clobbers A, X, Y.
+mmu_say:
+        ldy #LOG_WARN
+        lda #<str_mmu_warn
+        ldx #>str_mmu_warn
+        jsr log_line
+        lda #1                  ; Z=0: printed
+mmu_r:  rts
+.endif
+.ifdef PLATFORM_C128
+mmu_off:
+        ldx #3
+@c:     lda reg_cfg,x
+        cmp c128_premise,x
+        bne @r
+        dex
+        bpl @c
+        inx                     ; Z=1
+@r:     rts
+.endif
+
+.ifdef PLATFORM_ASM_CB
+; asm_poke — the assembler's routine (asm_src.s's asm_cb, set by `a`;
+; asm_src.md).  C=0: A = the byte for asm_pc, written in the segment's
+; space (asm_spc: $00 the view — bank 0 after `a`'s reset —, $80 | a
+; `.org`'s bank) under the write guard; C=1 refused, nothing written;
+; A, X kept.  C=1 in: asm_lit, `.org`'s bank literal.
+asm_poke:
+        bcs asm_lit             ; C=1: `.org`'s literal
+        pha
+        txa
+        pha
+        lda asm_pc
+        sta rp_addr
+        sta rp_tmp
+        sta rp_ptr2
+        lda asm_pc+1
+        sta rp_addr+1
+        sta rp_tmp2
+        sta rp_ptr2+1
+        lda asm_spc
+        sta rp_flat             ; the segment's space
+        jsr span_ok
+        bcs @r
+        tsx
+        lda $0102,x             ; the byte (pushed first)
+        ldy #0
+        jsr zp_poke
+        clc
+@r:     pla
+        tax
+        pla
+        rts
+
+; asm_lit — `.org`'s bank literal at expr_ptr (asm_cb with C=1): C=1
+; taken — A its space ($80 | the bank), expr_val its offset, expr_ptr
+; past it; C=0 none, the evaluator's.  Clobbers X, Y, rp_ptr, rp_addr,
+; rp_flat.
+asm_lit:
+        lda expr_ptr
+        sta rp_ptr
+        lda expr_ptr+1
+        sta rp_ptr+1
+        jsr bank_lit
+        bcc @r
+        lda rp_ptr
+        sta expr_ptr
+        lda rp_ptr+1
+        sta expr_ptr+1
+        lda rp_addr
+        sta expr_val
+        lda rp_addr+1
+        sta expr_val+1
+        lda rp_flat
+@r:     rts
+.endif
+
 
 
 ; ── cmd_info — memory map display ─────────────────────────
@@ -5919,7 +6380,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @done:
 .ifdef PLATFORM_C128
         lda #0
-        sta info_bank                   ; the other range rows: bank 0
+        sta info_bank                   ; the other range rows: CPU addresses
 .endif
         jmp io_clear_eol
 .endproc
@@ -6101,7 +6562,10 @@ cmd_info_full:                  ; `i`: C=0, the full map
         bcc @nl
         jsr end_debug_body      ; idempotent — safe when no session
 .ifdef PLATFORM_C128
-        jsr seed_c128           ; the load state again (repl.md § The MMU in `M`)
+        jsr seed_c128           ; the rest state again (debugger.md § `j` / `g`)
+.endif
+.ifdef PLATFORM_BANK_STATE
+        jsr seed_rest
 .endif
         jmp cse_refresh
 
@@ -6220,10 +6684,33 @@ cmd_info_full:                  ; `i`: C=0, the full map
         beq @j_run              ; empty → jump with current cur_addr
         rts                     ; error → no run
 
-@h_g:   ; g — go (sym_lookup "main")
+@h_g:   ; g — go (sym_lookup "main"): the everyday start, always fresh,
+        ; in the start state (debugger.md § `j` / `g`).  A resumable
+        ; session asks first; its yes ends it and replays `g`.
         jsr cur_stash           ; (as `j`)
         jsr sym_set_curaddr     ; main
-        jmp cmd_jmp
+        lda dbg_reason
+        cmp #DBG_BRK
+        bcc @g_run
+        jsr warn_if_debug
+        lda #<str_go
+        ldx #>str_go
+        jmp cmd_jmp::debug_ask
+@g_run:
+.ifdef PLATFORM_WIDE
+        jsr start_bank          ; main's bank (an assembly to a bank)
+        bcc :+
+        jsr cur_unstash
+        jmp dot_range
+:
+.endif
+.ifdef PLATFORM_VIEW
+        jsr start_g
+.endif
+.ifdef PLATFORM_C64
+        jsr seed_port           ; the start state: the port's image
+.endif
+        jmp cmd_jmp::fresh
 
 @h_blk: ; B (PETSCII $C2) — block size
         jsr try_expr_or_err     ; parse + reject garbage (pop-trick)
@@ -6293,6 +6780,16 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr cur_bank_ax         ; the default origin's bank
         sta asm_def_bank
         stx asm_def_bank+1
+.endif
+.ifdef PLATFORM_C128
+        jsr seed_c128           ; the rest state first, silently (debugger.md
+        lda #<asm_poke          ;   § `j` / `g`); each byte through the
+        sta asm_cb              ;   accessor and the write guard (asm_src.md)
+        lda #>asm_poke
+        sta asm_cb+1
+.endif
+.ifdef PLATFORM_BANK_STATE
+        jsr seed_rest           ; the rest state first, silently
 .endif
         lda cur_addr
         ldx cur_addr+1
@@ -6629,20 +7126,25 @@ kernel_stack_budget = 64
         jsr io_putdec
         jsr log_close
 @stk_ok:
-.ifdef PLATFORM_C128
-        lda step_state          ; a step stays quiet
+.ifdef PLATFORM_VIEW
+        ; The program is over (its RTS): `;!mmu` when it handed its memory
+        ; state back changed — against what the start began with; after
+        ; `g` on c128 a changed $FF00 alone does not count, `SYS` repairs
+        ; it.  Never at a break.  (The view back after the panel: @over.)
+        lda dbg_reason
+        cmp #DBG_RTS
         bne @mmu_ok
-        ldx #3                  ; $FF00, the page-0 pointer, $D506 against
-@mmu:   lda reg_cfg,x           ;   the load state's (repl.md § The MMU in `M`;
-        cmp c128_premise,x      ;   the premise holds the bank as $D508 reads)
-        bne @mmu_w
-        dex
-        bpl @mmu
-        bmi @mmu_ok             ; always
-@mmu_w: ldy #LOG_WARN
-        lda #<str_mmu_warn
-        ldx #>str_mmu_warn
-        jsr log_line
+        lda run_kind
+        beq @mmu_ok
+  .ifdef PLATFORM_C128
+        bpl :+                  ; `g`'s: the start's $FF00 (run_over puts
+        lda um_found            ;   the view back)
+        sta reg_cfg
+:
+  .endif
+        jsr found_off
+        beq @mmu_ok
+        jsr mmu_say
 @mmu_ok:
 .endif
         lda step_state
@@ -6673,8 +7175,20 @@ kernel_stack_budget = 64
         bne @ret
         lda #0
         sta last_cmd
+.ifdef PLATFORM_VIEW
+        beq @over               ; always
+.endif
 @ret:   rts
 
 @not_step:
+.ifdef PLATFORM_VIEW
+        jsr show_break_result
+        lda dbg_reason
+        cmp #DBG_RTS
+        bne @ret
+@over:  jmp run_over            ; the program is over: `g`'s view back
+.endif
+.ifdef PLATFORM_C64
         jmp show_break_result
+.endif
 .endproc

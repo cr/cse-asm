@@ -295,6 +295,24 @@ do (`; org  4.2000-2011   18b`); the save suggestion covers bank 0's
 segments only — `s` saves CPU memory — so a program wholly in a bank
 gets none.
 
+**On c128** `.org` takes a 16-bit expression or a **bank address**
+written as a literal (`.org 1.2000`, `.org 11.2000`: the forms `m`
+takes, [repl.md § Banks (c128)](modules/repl.md#banks-c128)).  A
+16-bit origin writes bank 0 — `a` sets the rest state before it
+starts, so the code lies where the KERNAL's `LOAD` would put it, the
+RAM beneath the ROMs and the I/O included (`.org $c000`).  A bank
+origin writes that bank for its segment alone: the next 16-bit `.org`
+is bank 0's again, whatever came before it.  The bank is where the
+bytes go and nothing more: `*`, the instructions' own addresses and
+every label of the segment are 16-bit, the addresses the code has
+when its bank is the CPU's.  The emit gate is the c128's write guard
+([memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)):
+a byte bound for the source, the clipboard or CSE in RAM 1, or for the
+KERNAL's interrupt page and vectors in RAM 0, is `;?N: range`, written
+nowhere.  The segment line names a bank origin's bank
+(`; org  11.2000-2011   18b`) and shows a 16-bit origin bare; the save
+suggestion covers the 16-bit segments only.
+
 `.dd expr [, ...]` emits 32-bit words, low byte first, of any
 32-bit value (`.dd 4.2000` is `00 20 04 00`).  After `a`, the current
 address is `main`'s — flat when `main` is — and `g` starts it: a far

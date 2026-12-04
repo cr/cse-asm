@@ -16,7 +16,7 @@ carries into the prompt and the rows, and a row's advance carries
 between the two banks; `a` writes into bank 0; a program in bank 0
 breaks, steps and continues there; `i` shows both banks.  K2: the write
 guard (common RAM's routines, bank 1 from the source up), a breakpoint
-outside `workstart`–`$BFFF`, a bank address to `j` / `b` (the current
+outside `workstart`–`$BFFF`, a bank address to `b` (the current
 address kept).  S2 (the C128 review): a breakpoint is bank 0's RAM byte
 whatever the program's `$FF00` at the patch and at the restore (a break
 under `$7F`, a breakpoint under BASIC's ROM), and a step whose target
@@ -57,10 +57,13 @@ def setup(emu):
 
 
 def test_a_cpu_address_is_the_programs_view(at_prompt):
+    """At rest bank 0's: RAM at $C000; after `M 15` the ROM there."""
     emu = setup(at_prompt)
     kernal = bytes(emu._kernal_byte(0xC000 + k) for k in range(8))
     emu.memory.load(0, 0xC000, bytes(range(0xA0, 0xA8)))
     assert mem_row(emu, "M $2000", "2000") == hexrow(BANK0[:8])
+    assert mem_row(emu, "M $C000", "c000") == hexrow(range(0xA0, 0xA8))
+    type_line(emu, "\xcd 15")
     assert mem_row(emu, "M $C000", "c000") == hexrow(kernal)
     assert mem_row(emu, "M 0.C000", "0.c000") == hexrow(range(0xA0, 0xA8))
     assert mem_row(emu, "M 1.2000", "1.2000") == hexrow(BANK1[:8])
@@ -130,17 +133,6 @@ def test_a_rows_advance_carries_between_the_banks(at_prompt):
     assert screen(emu)[24] == "10.0000:"
 
 
-def test_a_bare_j_at_a_bank_address_is_refused(at_prompt):
-    emu = at_prompt
-    emu.memory.load(0, 0x2000, bytes([0xA9, 0x5A, 0x85, 0x10, 0x00, 0x00]))   # lda #$5a; sta $10; brk
-    type_line(emu, "@ 1.2000")
-    type_line(emu, "J")
-    assert screen(emu)[23].startswith(";?range")
-    assert screen(emu)[24] == "1.2000:"                    # the current address stays
-    type_line(emu, "J $2000")                              # a CPU address from there runs
-    assert mem_row(emu, "M $10", "0010")[:2] == "5a"
-
-
 def test_a_writes_its_code_into_bank_0(at_prompt):
     emu = at_prompt
     emu.insert_text(b" .ORG $3000\r LDA #$42\r")
@@ -181,7 +173,7 @@ def test_the_write_guard_and_the_limits(at_prompt):
     stubs = emu.sym("c_brk_stub")                          # common RAM's code that never
     common = bytes(emu.memory.phys[stubs:stubs + 19])      #   patches itself
     for line in ("M $0204 00", "M 1.0210 00", f"M 1.{floor:04X} 00",
-                 "F $0200 $0230 00", "B $C000", "B 1.2000", "J 1.2000"):
+                 "F $0200 $0230 00", "B $C000", "B 1.2000"):
         type_line(emu, line)
         assert screen(emu)[23].startswith(";?range"), line
     assert bytes(emu.memory.phys[stubs:stubs + 19]) == common
@@ -196,10 +188,11 @@ def test_the_guard_keeps_the_interrupt_page_and_the_mmu(at_prompt):
     (x128, 2026-12-03: the MMU's registers are not mirrored — $D50C-$D5FF
     read $FF and take no write.)"""
     emu = at_prompt
+    type_line(emu, "\xcd 15")                              # the I/O in at $D000
     top = bytes(emu.memory.phys[0xFF05:0x10000])
     mmu = (emu.memory.mcr, emu.memory.rcr, tuple(emu.memory.p0), tuple(emu.memory.p1))
     for line in ("M 0.FF05 00", "M 0.FF44 00", "M 0.FFFA 00", "M 0.FFFF 00",
-                 "M $FFFE 00",                             # under $0E: RAM 0 beneath the ROM
+                 "M $FFFE 00",                             # under $00: RAM 0 beneath the ROM
                  "M 0.FEFF 00 00 00 00 00 00 00",          # a row reaching $FF05
                  "F 0.FF00 0.FFFF 00", "F 0.FFF0 0.FFFA 00",
                  "M $D505 00", "M $D506 00", "M $D507 00", "M $D50A 00",

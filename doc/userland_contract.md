@@ -68,7 +68,7 @@ Mechanism: [main.md § cse_brk_handler](modules/main.md#cse_brk_handler),
 **On m65** the model is the same; what moves is the map and the base
 page.  Kernel mode runs under the CSE map with `B = $1F` (CSE's own
 base page, `0.1F00`); userland runs under the program's map — the
-user map at a fresh start, whatever the program set since — with the
+user map at `g`'s start, whatever the program set since — with the
 user's `B`.  The resident stub in CSE's page switches them: its user
 entry installs the program's map and registers before the RTI,
 and every BRK and NMI reaches it through the KERNAL's interrupt
@@ -282,12 +282,20 @@ The four tiers, for a program run under CSE on the MEGA65
   bank 1, banks 4–5 (but for the 80 × 50 screen at
   `4.0800–4.179F`) and the Attic RAM.
 
-A fresh start (`j`, `g`) does not take the last run's bank state: it
-installs the run premise's — the user map, the port `$FF` / `$85`,
+`g` — and a cold step, a far start (`j 4.2000`) and `a` — do not take
+the last run's bank state: they set the **start state**, the run
+premise's — the user map, the port `$FF` / `$85`,
 `$D030` = `$64`, `SYSFLAGS` = `$00`, the KERNAL's map record the user
 map, `$D070` = `$FF`, the border and background the screen shows
 (CSE's theme), the KERNAL's `IIRQ` and CSE's `IBRK` and `INMI` —
-as `RUN` would.
+as `RUN` would; when `g`'s program is over the map is what it was
+before.  A plain `j` is the raw start: it takes the state as it
+stands — the last run's or `M`'s map, and with it the vectors and the
+display registers the last program left —, at a break it lets the
+stopped program go on at its address, and what the code leaves stays
+(`;!mmu` after its `RTS` when the map, the port or `$D030` are not
+what the start began with;
+[debugger.md § `j` / `g`](modules/debugger.md#j--g)).
 
 ## 3. Memory regions
 
@@ -318,7 +326,9 @@ the whole range ($00–$7F) when user code stops and restores it when
 user code runs again, so CSE's own ZP variables never meet the
 user's.  Between runs, `m` and `.` on $00–$7F show and edit the
 user's image, not CSE's live ZP.  Before the first run the image is
-zero except the CPU port: `$00` = $2F, `$01` = $36.  That CSE's own
+zero except the CPU port: `$00` = $2F, `$01` = $36 — the **start
+state**, which `g` sets again at every start; `j` leaves the port as
+the last run left it ([debugger.md § `j` / `g`](modules/debugger.md#j--g)).  That CSE's own
 zero page is full ([zp.md](modules/zp.md): `ed_undo` at $7F) concerns
 CSE only; it does not change what user code may use.  `$00`/`$01` are the CPU
 port: see § 5.3.
@@ -421,7 +431,7 @@ returns to it) must leave them alone, and a later ROM may move the
 KERNAL's cells: the guaranteed free memory is `0.1600–0.1EFF`.  CSE
 never writes any of `0.0200–0.15FF` but the screen.
 
-**A run starts as `RUN` starts a program:** in the `SYS` map, with
+**`g`'s run starts as `RUN` starts a program:** in the `SYS` map, with
 the registers `r` shows (initially `A X Y Z B` = 0 and P = `$20`: the
 8-bit stack, interrupts on), and a return address on the stack that
 the program's final `RTS` takes back to CSE — to `brk_stub` in CSE's
@@ -454,7 +464,7 @@ memory by address, and `r` shows `B`.
 
 - A CPU address is the 16-bit address the program sees *under its
   own bank state* — the `MAP`, CPU port and `$D030` a resume would
-  install (the user map at a fresh start, whatever the program set
+  install (the user map at `g`'s start, whatever the program set
   since).  `m`, `.`, `d`, breakpoints and the steps reach the byte
   the program's CPU would reach there: a program that maps
   `$2000–$BFFF` elsewhere is shown what it sees
@@ -497,12 +507,20 @@ the ROMs in its all-RAM configurations — and **bank 1 below the
 source text**, which grows down from CSE's floor.  CSE hangs from the
 top of bank 1, and nothing of it but the source lies below `1.8000`
 ([memory_design.md § RAM (c128)](memory_design.md#ram-c128)).  A fresh
-start gives it SP `$F6` with the sentinel on top, BASIC's interrupt
-part off, and the bank state as it stands: the **load state** from
-CSE's cold start and `R` — `$FF00` = `$0E` (BASIC out, RAM 0 to
-`$BFFF`, the KERNAL and I/O; ruling 3), common RAM's bottom 1 K, 1 MHz
-— until a program or `M` leaves another, which the next start then
-runs in; a run that returns off the load state is told so (`;!mmu`).
+start gives it SP `$F6` with the sentinel on top and BASIC's interrupt
+part off.  `g` starts it in the **start state** — bank 15, `$FF00` =
+`$00`: BASIC, the KERNAL and the I/O in, common RAM's bottom 1 K,
+1 MHz, as `SYS` starts a program loaded from disk —, so a program that
+runs under `g` runs from disk: code from `$4000` up lies under BASIC's
+ROM until the program switches it out.  When the program is over CSE
+puts back the view `g` found, and at its `RTS` warns (`;!mmu`) when
+`$D506` or the page-0 pointer came back changed, which `SYS`'s return
+would not have repaired.  `j` is the raw start: in the state as it stands — at rest
+the **rest state**, bank 0 (`$3F`: RAM 0 alone, no KERNAL and no I/O
+until the program switches them in) — or in the bank its address
+names (`j 0f.2000`: bank 15); what the program leaves stays, and
+`;!mmu` says when it is not what the start began with
+([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)).
 Its machine is state, not convention: what CSE
 changes of it — `$FF00`, the page-0 pointer, the RAM configuration
 register, `$D030`, the function keys' lengths — is captured at every
@@ -552,7 +570,9 @@ redraw the VDC's background (register 26), so a program may move
 them, but the VDC's RAM it changes stays changed.
 CSE's disk commands work in the monitor's spaces: `s` and `l` of a PRG
 read and write each byte as `m` does — at a 16-bit address through the
-program's MMU state, at a bank address in that bank —; a load stops at
+view (at rest bank 0, at a break the program's state, where they ask
+first), at a bank address in that bank —; the assembler writes bank 0,
+or the bank a `.org` names; a load stops at
 a byte the write guard refuses and asks before it overwrites the
 source; `$` streams the directory, writing none of the program's
 memory ([disk.md § On c128](modules/disk.md#on-c128)).
@@ -847,7 +867,8 @@ stated in its terms.
   never runs under CSE's map (where `$2000–$BFFF` is CSE's own code:
   a handler there would run CSE's bytes — recorded for `IIRQ`, the
   session lost), and at the prompt RESTORE reaches CSE whatever the
-  program installed.  A fresh start gives the cold start's.  The rest
+  program installed.  `g`'s start gives the cold start's; a plain `j`
+  what the last program left.  The rest
   of the table — `IBSOUT`, `IGETIN`, the
   editor's and the file vectors — is the program's throughout: CSE
   calls the KERNAL through them at every break (its `CHROUT` for the
@@ -923,7 +944,7 @@ before they return.  The book does not name the record; its address
 and use are recorded on both ROMs ([platform_layer.md § User
 transitions](platform_layer.md#user-transitions)).  Under CSE the
 record holds the program's map while the program runs — the user map
-at a fresh start, whatever the program wrote since — and the debugger
+at `g`'s start, whatever the program wrote since — and the debugger
 captures it at a break and installs it at the resume (§ 2 On m65).
 An NMI inside such a switch would fetch its vector through the switched
 map; for CSE's own disk commands this does not arise: `s` of 12 KB, `$`
@@ -1029,7 +1050,7 @@ their output integrates with REPL display.
 When user code is `j`/`g`/`c`/`t`/`o`-launched, it can rely on:
 
 1. The screen is in text mode with the lower/upper-case charset,
-   CSE's theme colours (on m65 at a fresh start; a resume gives the
+   CSE's theme colours (on m65 at `g`'s start; a resume gives the
    program's border, background and palette bank back, § 2 On m65),
    and the IRQ running (at the jiffy rate, unless the program changed
    CIA 1's timer or, on c64, `$0314`: § 2, § 5.2).

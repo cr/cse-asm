@@ -19,7 +19,10 @@ KERNAL's buffer (x128's feed), CSE's letters as PETSCII capitals:
 - `s` of a PRG range from bank 0 prints its range row and the status,
   no `;?fail`, and `l` back to another address gives the bytes;
 - a line typed in the editor, `s` of the source: `$` lists it as c1541
-  lists the D71 after x128 ends, and c1541 reads it back.
+  lists the D71 after x128 ends, and c1541 reads it back;
+- C8b: a PRG `l` into RAM 1 running into the source pauses on the
+  1571's fast serial to ask `;!del src? y/n`, and after `y` every byte
+  lands, the source deleted.
 
 Skipped where x128 or c1541 cannot run.  Not collected by a plain
 `pytest` (testpaths); run it by path:
@@ -103,6 +106,14 @@ def run(tmp_path_factory):
         time.sleep(2)
         out["src"] = typed(vc, 's "src"')
         out["dir2"] = typed(vc, "$")                       # the drive done writing
+        clip = vc.read(label("clip_base"), 2, bank="ram00")   # CSE's page 0
+        clip = clip[0] | clip[1] << 8
+        at = clip - 8                                      # 8 bytes, then the source
+        out["ask"] = asked(vc, f'l "t1" 11.{at:04x}', b"Y")
+        out["over"] = vc.read(at, len(DATA), bank="ram01")
+        clip = vc.read(label("clip_base"), 2, bank="ram00")
+        out["clip_after"] = clip[0] | clip[1] << 8
+        out["at"] = at
         vc.quit()                                          # the D71 written back
         disk = work / "cse.d71"
         shutil.copy(vc.work / D71.name, disk)
@@ -112,6 +123,38 @@ def run(tmp_path_factory):
     out["t1"] = (work / "t1.prg").read_bytes()
     out["src_file"] = (work / "src.seq").read_bytes()
     return out
+
+
+def label(name):
+    """A symbol's address from the release build's VICE labels."""
+    lbl = ROOT / "build" / "release" / "c128" / "cse.lbl"
+    for line in lbl.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[2] == "." + name:
+            return int(parts[1], 16)
+    raise KeyError(name)
+
+
+def asked(vc, line, answer, timeout=60):
+    """Feed `line`, wait for its `? y/n`, answer; the rows to the next
+    prompt."""
+    vc.feed(line.upper().encode("latin-1") + b"\r")
+    end = time.time() + timeout
+    while not any(t.endswith("? y/n") for t in rows(vc)):
+        vc.resume()
+        time.sleep(0.25)
+        if time.time() > end:
+            raise TimeoutError(f"{line!r}: no question\n" + "\n".join(rows(vc)))
+    vc.feed(answer)
+    while True:
+        vc.resume()
+        time.sleep(0.25)
+        text = rows(vc)
+        k = max(i for i, s in enumerate(text) if s.endswith("? y/n"))
+        if any(PROMPT_ROW.match(s) for s in text[k + 1:]):
+            return [s for s in text if s]
+        if time.time() > end:
+            raise TimeoutError(f"{line!r}: no prompt after the answer\n" + "\n".join(text))
 
 
 def listing(text):
@@ -137,9 +180,9 @@ def test_dollar_lists_the_disk_as_c1541_does_then_the_status(run):
 
 
 def test_a_prg_range_saved_with_its_status_and_loaded_back(run):
-    assert run["save"] == ['; save "t1."...', "; prg  0.3000-300f    16b", OK]
+    assert run["save"] == ['; save "t1."...', "; prg  3000-300f    16b", OK]
     assert run["t1"] == b"\x00\x30" + DATA
-    assert run["load"] == ['; load "t1."...', "; prg  0.4000-400f    16b", OK]
+    assert run["load"] == ['; load "t1."...', "; prg  4000-400f    16b", OK]
     assert run["loaded"] == DATA
 
 
@@ -148,3 +191,13 @@ def test_the_source_saved_from_the_editor(run):
     assert run["src_file"] == b"\xa0 LDA #1\r\xa0"    # each line's seeded tab
     assert run["dir2"] == listing(run["after"]) + [OK]
     assert 'l "src,s"; 1 blocks' in run["dir2"]
+
+
+def test_a_load_into_the_source_asks_on_the_1571_and_goes_on(run):
+    """C8b on x128's true-drive 1571: the load pauses mid-file to ask,
+    and after `y` the rest of the file arrives — the source deleted."""
+    assert ";!del src? y/n" in run["ask"]
+    at = run["at"]
+    assert f"; prg  11.{at:04x}-{at + len(DATA) - 1:04x}    16b" in run["ask"]
+    assert run["over"] == DATA
+    assert run["clip_after"] > at + len(DATA) - 1                  # the source gone

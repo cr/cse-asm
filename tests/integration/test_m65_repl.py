@@ -488,9 +488,10 @@ def test_t_without_a_session_is_a_cold_preview(s):
     assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
 
 
-def test_j_g_in_a_session_ask(s):
-    """In a BRK session `g` asks; N keeps the session and the prompt;
-    `j` asks too, and Y ends the session and runs."""
+def test_g_asks_in_a_session_j_goes_on(s):
+    """In a BRK session `g` asks; N keeps the session and the prompt.
+    `j` does not ask: the program goes on at the address, the session
+    kept (debugger.md § `j` / `g`)."""
     s.poke(USER, [0xEA, 0x00, 0x00, 0x60])
     s.poke(0x3010, [0xE8, 0x60])
     s.type("j $3000")
@@ -501,9 +502,55 @@ def test_j_g_in_a_session_ask(s):
     s.find(r"^;!go\? y/n")
     assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3001
     assert prompt(s) == before
-    s.start("j $3010")
-    s.keys(b"Y")
+    s.type("j $3010")
     assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
+
+
+def test_g_starts_in_the_premise_j_in_the_map_as_it_stands(s):
+    """`g`: the run premise's map whatever was edited, the edit back at
+    its end; `j`: the map as it stands."""
+    s.poke(USER, [0xA9, 0x00, 0x60])                # LDA #$00; RTS — bank 0
+    fpoke(s, 4, USER, [0xA9, 0x44, 0x60])           # LDA #$44; RTS — bank 4
+    s.type("r ml:e400")                             # $2000-$7FFF -> 4.2000
+    s.type("@ $3000")
+    s.type("g")
+    row = ran_to_rts(s)
+    assert " a:00 " in row and row.rstrip().endswith("ml:e000 mh:8300")
+    s.type("r")
+    _, row = s.find(REG80)
+    assert row.rstrip().endswith("ml:e400 mh:8300")    # the view back
+    s.type("j $3000")
+    row = ran_to_rts(s)
+    assert " a:44 " in row and row.rstrip().endswith("ml:e400 mh:8300")
+
+
+MAP_E400 = [0xA9, 0x00, 0xA2, 0xE4, 0xA0, 0x00, 0xA3, 0x83,   # LDA #0 LDX #$E4 LDY #0 LDZ #$83
+            0x5C, 0xEA, 0x60]                               # MAP EOM RTS
+
+
+def test_raw_j_leaves_the_map_and_a_resets_it(s):
+    """A `j` program that returns with another map: `;!mmu`, the map
+    stays; `a` sets the premise's.  A cold preview is `g`'s start, and
+    an edit after it is what the first step runs in."""
+    s.poke(USER, MAP_E400)
+    fpoke(s, 4, USER, MAP_E400)                     # the code goes on in bank 4
+    s.type("j $3000")
+    s.find(r"^;!mmu$")
+    s.type("r")
+    _, row = s.find(REG80)
+    assert row.rstrip().endswith("ml:e400 mh:8300")
+    s.call("ed_ensure_init")
+    s.type("a")
+    s.type("r")
+    _, row = s.find(REG80)
+    assert row.rstrip().endswith("ml:e000 mh:8300")
+    s.poke(0x3010, [0xA9, 0x00, 0x60])
+    fpoke(s, 4, 0x3010, [0xA9, 0x44, 0x60])
+    s.type("@ $3010")
+    s.type("t")                                     # the preview: the premise's map
+    s.type("r ml:e400")
+    s.type("t")                                     # the step runs in the edit
+    assert s.v("reg_a") == 0x44
 
 
 # ── P4 T6, P4b T3: `.cpu` and `u` on m65 — the set {6502, 4510, 45gs02} ──

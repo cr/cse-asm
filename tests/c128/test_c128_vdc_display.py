@@ -169,7 +169,7 @@ MOVE_THEN_BRK = bytes([0xA2, 12, 0x8E, 0x00, 0xD6,      # ldx #12 · stx $d600
 def test_a_break_gets_the_vdcs_layout_back(at_prompt_80):
     emu = at_prompt_80
     emu.memory.phys[0x3000:0x3000 + len(MOVE_THEN_BRK)] = MOVE_THEN_BRK
-    type_line(emu, "J $3000")
+    type_line(emu, "J 0F.3000")                       # bank 15: the I/O, the KERNAL
     regs = vdc(emu).regs
     assert (regs[12], regs[13], regs[20], regs[21]) == (0x00, 0x00, 0x08, 0x00)
     assert regs[10] & 0x60 == 0x20                                 # the cursor off
@@ -193,7 +193,7 @@ def test_a_programs_display_switch_is_kept(request, start, to80):
     stubs = emu.sym("c_brk_stub")                       # common RAM's code that never
     common = bytes(emu.memory.phys[stubs:stubs + 19])   #   patches itself
     emu.memory.phys[0x3000:0x3000 + len(SWAP_THEN_BRK)] = SWAP_THEN_BRK
-    type_line(emu, "J $3000")
+    type_line(emu, "J 0F.3000")                       # bank 15: the I/O, the KERNAL
     assert emu.is_80() == to80
     assert emu.memory.phys[emu.sym("scr_width")] == (80 if to80 else 40)
     assert mhz2(emu) == (1 if to80 else 0)

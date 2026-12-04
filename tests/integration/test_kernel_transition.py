@@ -1370,19 +1370,33 @@ class TestQueryUserOutcomes:
         assert "init? y/n" in s.screen()
         assert s.v("dbg_reason") == DBG_BRK
 
-    @pytest.mark.parametrize("key,yes", [(b"Y", True), (b"N", False)])
-    def test_j_gate(self, session, key, yes):
+    def test_j_at_a_break_goes_on_there(self, session):
+        """debugger.md § `j` / `g`: no question, the session stays — the
+        program goes on at the address with its registers and stack (the
+        fresh start's sentinel: its RTS is the clean exit)."""
         s = session
         _brk_session(s)
-        s.start("j $3000")
-        s.keys(key)
-        if yes:     # session ended, j replayed (warm_cont): stops at the bp again
-            assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3001
-            assert s.v("warm_cont") == 0
-        else:
-            assert ";!debug" in s.screen() and "go? y/n" in s.screen()
-            assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3001
-            assert s.v("run_user_pending") == 0
+        s.e.memory[0x3010] = 0xE8                   # INX; RTS
+        s.e.memory[0x3011] = 0x60
+        s.type("r x:41")
+        s.type("j $3010")
+        assert "go? y/n" not in s.screen()
+        assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 0x42
+
+    def test_g_starts_with_the_port_j_as_it_stands(self, session):
+        """`g` sets the start state, the port's image $2F / $36; `j` takes
+        the port as the last run left it."""
+        s = session
+        for a, prog in ((0x3000, (0xA9, 0x37, 0x85, 0x01, 0x60)),    # LDA #$37; STA $01; RTS
+                        (0x3010, (0xA5, 0x01, 0x8D, 0x00, 0x31, 0x60))):  # LDA $01; STA $3100; RTS
+            for i, b in enumerate(prog):
+                s.e.memory[a + i] = b
+        s.type("j $3000")
+        s.type("j $3010")
+        assert s.e.memory[0x3100] == 0x37
+        s.type("@ $3010")
+        s.type("g")
+        assert s.e.memory[0x3100] == 0x36
 
     def test_a_gate_yes_ends_the_session(self, session):
         s = session

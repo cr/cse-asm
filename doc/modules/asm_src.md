@@ -141,19 +141,41 @@ X (callers loop on X).
 
 `_emit_word` emits A (lo) then X (hi) through it.
 
-**On c128** the assembler writes as the program's CPU writes, through
-its MMU state (C8b; [repl.md § The MMU in `M`](repl.md#the-mmu-in-m-c128)):
-`_emit_byte` hands each byte to the monitor's CPU-space accessor
-(`zp_poke`'s, `acc_space`: the configuration `reg_cfg`, RAM 0 where
-the program's common RAM lies) — a ROM's address writes the RAM
-beneath it in the configuration's bank, an address where the I/O shows
-writes the chip (`.org $d020` under the load state sets the border).
-The gate: `WORKSTART` ≤ `asm_pc`, then the write guard by the RAM the
-byte reaches (`span_ok`: RAM 1 from `clip_base`, RAM 0's interrupt
-page and vectors, the MMU's `$D505–$D50A` where the I/O shows); a
-refused byte is dropped and `_oor` set, as on c64.  A and X kept.  The
-rows print CPU addresses (`; org  2000-201b`), and `a`'s report ends
-with `;!mmu` when the state is off the load state.
+**On c128** `a` first sets the rest state (repl.s, before
+`asm_assemble`; [repl.md § The MMU in `M`](repl.md#the-mmu-in-m-c128)),
+so a 16-bit `.org` writes bank 0 — RAM 0 with no ROM and no I/O, where
+the KERNAL's `LOAD` would put the file: `.org $c000` and `.org $d000`
+build code in the RAM there and leave the chips alone.  A segment's
+space is its own (`asm_spc`, the REPL's form: `$00` the view, `$80` |
+the bank): `.org` sets it from its argument — a bank literal
+(`.org 1.2000`, `.org 11.2000`; any bank `m` takes) or, for anything
+else, `$00` —, and each pass start and `.bas` set `$00`, so a 16-bit
+`.org` after a bank's is bank 0's again whatever came before, as the
+m65's.  A label in a bank's segment has its 16-bit address as value
+(the c128's values are 16-bit).
+
+`_emit_byte` hands each byte through `asm_cb` (`jmp (asm_cb)`: the
+REPL sits above the assembler, so the routine is the REPL's, set by
+`a` — repl.s's `asm_poke`) to the monitor's accessor in the segment's
+space (`zp_poke`, `rp_flat` = `asm_spc`).  `d_org` reads its bank
+literal by its shape before the evaluator, through the same vector
+with C set (`asm_cb` C=1, repl.s's `asm_lit`): the reader is the one
+the REPL's arguments use (`bank_lit`: blanks, a digit `0`–`9` first,
+`parse_flat_ptr1`), and the literal's cells are the REPL's, so it stays
+above the assembler (C=1 taken: A the space, `expr_val` the offset,
+`expr_ptr` past it; C=0 none, the evaluator takes the argument).  The
+open segment is closed in its own space before the new one's is set
+(`_org_spc`): a segment's row and its save range follow the space its
+bytes went to.
+The gate: for a 16-bit segment `WORKSTART` ≤ `asm_pc`; for every
+segment the write guard by the RAM the byte reaches (`span_ok`: RAM 1
+from `clip_base` — the source, the clipboard and CSE —, RAM 0's
+interrupt page and vectors, the MMU's `$D505–$D50A` where a bank shows
+the I/O); a refused byte is dropped and `_oor` set, as on c64.  A and
+X kept.  A row carries its segment's form (`; org  2000-201b`,
+`; org  11.2000-201b`: `info_bank` := `asm_spc` for the row), and the
+save suggestion covers the 16-bit segments only (`_min_pc` /
+`_max_pc`), as the m65's covers bank 0's.
 
 **On m65** `asm_pc` is a far pointer whose bank
 bytes (`asm_pc+2/+3`) are the segment's bank — 0 for a CPU segment,
@@ -402,6 +424,8 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `asm_org` | 2 | exported, above |
 | `_def_org` | 2 | default origin; every pass starts here |
 | `asm_def_bank` | 2 | m65 only: exported, the default origin's bank (0: a CPU address) |
+| `asm_cb` | 2 | c128 only (`PLATFORM_ASM_CB`): exported, the REPL's routine (repl.s `asm_poke`, set by `a`) — C=0 `_emit_byte`'s byte, written in the segment's space; C=1 `d_org`'s bank literal read (`asm_lit`) |
+| `asm_spc` | 1 | c128 only: exported, the open segment's space (`$00` the view, `$80` \| the bank); `d_org`, the pass start and `.bas` set it, `asm_poke` and the segment row read it |
 | `_cpu_save` | 1 | the caller's `asm_cpu` |
 | `asm_size` | 2 | exported, above |
 | `asm_errors` | 2 | exported, above |

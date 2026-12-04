@@ -524,9 +524,9 @@ program sees there:
 | `a` | `a` | Assemble the source in the editor; code before the first `.org` goes to the current address |
 | `u` | `u [MODE]` | Show or set the CPU mode of the assembler and the disassembler ([CPU modes](#cpu-modes)) |
 
-`a` prints one `; org AAAA-BBBB NNb` row per block of code (the C128
-and the MEGA65 name the bank: `; org  0.2000-201b`; the C128 writes
-through your program's MMU state and shows CPU addresses), then `; ok` and a
+`a` prints one `; org AAAA-BBBB NNb` row per block of code (the
+MEGA65 names the bank: `; org  0.2000-201b`; the C128 names it for a
+block you sent to a bank: `; org  11.2000-201b`), then `; ok` and a
 ready-made save line for the code in bank 0 (`AAAA:s "proj" $bbbb` —
 cursor up and RETURN saves the binary; none when all of it went to
 another bank), or `; N err` after the error rows.  After a
@@ -537,8 +537,8 @@ defines it, and `g` runs it.
 
 | Command | Syntax | Description |
 |---------|--------|-------------|
-| `j` | `j [ADDR]` | Run your code at ADDR (default: current address) |
-| `g` | `g` | Run at label `main` (current address if there is no `main`) |
+| `j` | `j [ADDR]` | Send the CPU to ADDR (default: current address) — the raw command: in your program's memory state as it stands, or in the bank the address names (`j 0f.2000` on the C128, `j 4.2000` on the MEGA65).  A fresh start when nothing is stopped; at a break your program simply goes on there, session and all |
+| `g` | `g` | Run your program from label `main` (current address if there is no `main`) — the everyday command: always a fresh start, under the conditions a program loaded from disk and started from BASIC finds (the C64's CPU port, the C128's bank 15, BASIC 65's map on the MEGA65); afterwards your view of memory is as before |
 | `t` | `t [EXPR]` | Step into, EXPR instructions (default 1) |
 | `o` | `o [EXPR]` | Step over — a `jsr` runs as one step (EXPR instructions, default 1) |
 | `c` | `c` | Continue after a break |
@@ -668,10 +668,16 @@ session: the redrawn screen shows the prompt alone, the program has
 not moved (`r` shows its registers), and `c`, `t` and `o` go on from
 where it stopped.
 
-**Ending a debug session.**  `a`, `j` and `g` need a clean session;
+**Ending a debug session.**  `a` and `g` need a clean session;
 while one is stopped at a break they ask first (`;!debug`, then
 `;!asm? y/n` or `;!go? y/n`); `y` ends the session and runs the
 command.  `R` (warm start) asks `;!init? y/n` and ends any session.
+`j` does not end it and does not ask: at a break `j ADDR` moves your
+program's PC and lets it go on — registers, stack and machine as they
+were, a jump and not a call.  That is the difference between the two:
+`g` runs your program from a clean, defined state, `j` prods the
+machine wherever it stands.  (`c` is the command that steps over the
+breakpoint you stopped at; `j` to that address stops there again.)
 
 **Printing from your program.**  The KERNAL's calls work: `jsr $ffd2`
 prints at the REPL's cursor, `jsr $ffe4` reads a key.  A program's
@@ -1055,16 +1061,28 @@ program started with `j 4.2000`:
 A break keeps your program's map, CPU port and `$d030`, and a resume
 puts them back, so you can debug code that maps memory itself.
 
+`g` always starts your program in BASIC 65's map and gives you your
+view back when the program is over.  `j` is raw: `j $2000` starts in
+the map as it stands — what `M` shows, your edit or what the last code
+left, with the interrupt vectors and the display that code left —,
+`j 4.2000` in bank 4's, and at a break `j` just lets your program go on
+at the address.  When code started with `j` returns with the map
+changed, CSE says `;!mmu` and leaves it so; `a` and `R` put the
+default map back.
+
 ### The C128's banks
 
 The C128 build names memory the MEGA65's way.  `2000` is a CPU
-address: what your program's CPU sees there, through its MMU state.
+address: what a CPU sees there through the MMU state CSE holds —
+while nothing is stopped the KERNAL's bank 0 (RAM 0, no ROM, no I/O:
+where `LOAD` and `SAVE` work, and what the built-in monitor's
+four-digit addresses mean), at a break your stopped program's.
 A bank address reaches memory around that state, and its bank numbers
 are the KERNAL's own, with four more:
 
 | Typed | Reaches |
 |---|---|
-| `2000` | what your program's CPU sees: its `$ff00` and its common RAM |
+| `2000` | the view: bank 0 while nothing is stopped, your program's `$ff00` and common RAM at a break |
 | `0.2000` … `f.2000` | the KERNAL's bank 0–15, as BASIC's `BANK` and the built-in monitor count them: `0.`–`3.` are RAM 0–3 with no ROM and no I/O, `f.e000` is the KERNAL ROM, `e.d000` the character ROM |
 | `10.2000` … `13.2000` | RAM 0–3 raw: each bank's own bytes, with nothing in the way — `11.0200` is RAM 1's own page 2, which no KERNAL bank shows |
 
@@ -1076,11 +1094,31 @@ are the KERNAL's own, with four more:
   next bank.
 - A bank address is a literal: `1.2000` as typed, never part of an
   expression (`1.2000+4` is `;?expr`).  Values are 16 bits.
-- Your program runs at a CPU address: `j`, `b`, `t` and `o` take CPU
-  addresses only.
+- `g` runs your program as `SYS` would: in bank 15, with BASIC, the
+  KERNAL and the I/O switched in.  A program that runs under `g` runs
+  when you load it from disk — and code from `$4000` up lies under
+  BASIC's ROM until your program switches that out (`lda #$0e` · `sta
+  $ff00`), here as there.  When it returns, the view is what it was.
+- `j` is raw.  `j $2000` goes there in the state as it stands — while
+  nothing is stopped that is bank 0, with no KERNAL and no I/O: the
+  built-in monitor's `G 2000`.  `j 0f.2000` (or `j` at the prompt
+  `f.2000:`) puts your program into bank 15 first, the monitor's
+  `G F2000`; any bank number will do.  What the code leaves, stays.
+  A first `t` or `o` starts as `g` does, at a bank-address prompt as
+  `j` does.  Breakpoints take CPU addresses only.
+- `a` puts the view back to bank 0 before it assembles, so after `a`
+  everything is where `LOAD` would have put it: `.org $c000` and
+  `.org $d000` build code in the RAM under the KERNAL and the I/O, and
+  the save line saves it from there.  `.org 1.2000` or `.org 11.2000`
+  sends a block to that bank; the next plain `.org` is bank 0 again.
 - `s` and `l` take either kind, as `m` does: `s "rom" 0f.e000 0f.ffff`
   saves the KERNAL ROM, `l "data" 11.0400` loads into RAM 1 itself, and
-  `l "pic" $2000` loads where your program's MMU state puts `$2000`.
+  `l "pic" $2000` loads through the view — bank 0 while nothing is
+  stopped.  At a break, or after you changed the view with `M` or `j`,
+  a 16-bit `s` or `l` warns and asks first (`;!mmu`, then `;!save?
+  y/n` or `;!load? y/n`): it would work through that state, and save
+  BASIC's ROM where your program has it.  A bank address is never
+  asked about.
   A load stops at a byte CSE refuses to write; before its first byte
   would land in your source text or the clipboard it asks `;!del src?
   y/n`, and a yes deletes them, as `k` does.
@@ -1092,16 +1130,25 @@ are the KERNAL's own, with four more:
   the MMU's `$d505`–`$d50a`
   ([Your program's rules](#your-programs-rules)).
 
-`M` lists your program's MMU state — a row for every stretch that
-maps alike — and ends with a row you can edit and re-execute.  As CSE
-starts:
+`M` lists the MMU state — a row for every stretch that maps alike —
+and ends with a row you can edit and re-execute.  As CSE starts, bank
+0:
 
+    ; map  bank $00
     ; map  0000-03ff 10.0000 common
-    ; map  0400-bfff 10.0400
+    ; map  0400-ffff 10.0400
+    M cr:3f rc:04 d030:fc
+
+and at a break in a program `g` started, bank 15:
+
+    ; map  bank $0f
+    ; map  0000-03ff 10.0000 common
+    ; map  0400-3fff 10.0400
+    ; map  4000-bfff 10.4000 basic
     ; map  c000-cfff 10.c000 kernal
     ; map  d000-dfff 10.d000 io
     ; map  e000-ffff 10.e000 kernal
-    M cr:0e rc:04 d030:fc
+    M cr:00 rc:04 d030:fc
 
 A row gives the stretch, the RAM there as a raw bank address — what a
 write reaches, and what to type to look beneath a ROM — and what the
@@ -1110,16 +1157,20 @@ CPU reads instead: `common` (RAM 0, whatever the bank), `basic`,
 the last row `cr` is `$ff00`, `rc` the RAM configuration register
 `$d506`.
 
-`M 15` puts your program into the KERNAL's bank 15, `M $11` into RAM 1
-alone; any bank number a bank address takes will do.  From then on a
-CPU address shows that state, a resume installs it and `j` or `g`
-starts in it: `M 15` then `d $ff81` disassembles the KERNAL.  CSE sets
-the state a loaded BASIC program finds (`cr:0e rc:04`) when it starts
-and at `R`, and never again by itself; when a run comes back in
-another state CSE says so with `;!mmu`, and so does `a` after its
-report — the assembler writes through that state too.  `s` and `l` at
-a 16-bit address ask first in another state (`;!mmu`, then `;!save?
-y/n` or `;!load? y/n`).
+`M 15` sets the KERNAL's bank 15, `M $11` RAM 1 alone; any bank
+number a bank address takes will do.  From then on a CPU address shows
+that state, a resume installs it and `j` starts in it: `M 15` then
+`d $ff81` disassembles the KERNAL.  `g` does not care what `M` shows —
+it starts in bank 15 and puts your view back afterwards —, and `a` and
+`R` set bank 0 again.
+
+When your program returns, CSE says `;!mmu` if it handed the machine
+back in a state its caller would feel.  After `g` that is a changed
+RAM configuration (`$d506`) or zero-page pointer: `SYS` itself puts
+`$ff00` right when a program returns, and nothing else, so BASIC
+would not have survived those — CSE does, and puts its view back.
+After `j` it is any change of `$ff00`, `$d506` or the zero-page
+pointer since the start; the state stays as your code left it.
 
 A break keeps your program's `$ff00`, its zero-page pointer, its RAM
 configuration, `$d030` and its function keys, and a resume puts them
@@ -1273,14 +1324,15 @@ are doing.  The full table with the reasons:
   drew does not survive a break.  If your program cleared or
   repainted the screen, `x` clears it and RUN/STOP+RESTORE redraws it.
 
-**On the C128, a program starts in the MMU state `M` shows** — as
-CSE starts, the one `RUN` would leave it: bank 0,
-`$ff00` = `$0e` (BASIC out, RAM to `$bfff`, the KERNAL and the I/O),
-1 MHz, BASIC's interrupt work off — and may switch banks, the MMU and
-`$d030` as it likes: a break keeps its machine and a resume restores
-it, in bank 1 with common RAM switched off (`$d506`) too.  What a
-program or `M` changed stays for the next start; `R` puts the first
-state back ([The C128's banks](#the-c128s-banks)).  Only a
+**On the C128, `g` starts a program as `SYS` does** — bank 15:
+`$ff00` = `$00` (BASIC, the KERNAL and the I/O in, RAM to `$3fff`),
+1 MHz, BASIC's interrupt work off — and it may switch banks, the MMU
+and `$d030` as it likes: a break keeps its machine and a resume
+restores it, in bank 1 with common RAM switched off (`$d506`) too.
+Code from `$4000` up must switch BASIC out before it runs there, as it
+must when loaded from disk.  `j` starts in the state as it stands or
+in the bank you name, and leaves what the code left
+([The C128's banks](#the-c128s-banks)).  Only a
 top-level `rts` needs common RAM's bottom, where it lands (`brk_stub`).
 
 **On the MEGA65, a program that changes the memory map** keeps the
@@ -1319,11 +1371,11 @@ runs nothing, `+ nosuch` moves nowhere.
 | Tag | Meaning |
 |-----|---------|
 | `;!unsaved` | The source has unsaved changes (before the `k`, `Q` and source-`l` questions) |
-| `;!debug` | A debug session is stopped at a break (before the `a`, `j`, `g` questions) |
-| `;!<action>? y/n` | Confirm `del src` (`k`; on the C128 also a load about to write into your source text), `quit` (`Q`), `init` (`R`), `load`, `save` (C128), `asm`, `go`; `y` proceeds, any other key cancels |
+| `;!debug` | A debug session is stopped at a break (before the `a` and `g` questions) |
+| `;!<action>? y/n` | Confirm `del src` (`k`; on the C128 also a load about to write into your source text), `quit` (`Q`), `init` (`R`), `load`, `save` (C128), `asm`, `go` (`g`); `y` proceeds, any other key cancels |
 | `;!range` | A step was refused: its next instruction is outside your memory |
 | `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
-| `;!mmu` | C128: your program's MMU state is not the one a loaded program starts in (`M` shows it) — after a run came back, after `a`, and before `s` or `l` at a 16-bit address, which then ask; a warning, nothing is changed |
+| `;!mmu` | C128, MEGA65: your program returned and handed its memory state back changed — after `j` anything of it, after `g` on the C128 the RAM configuration (`$d506`) or the zero-page pointer (`SYS` puts `$ff00` right by itself).  C128 also: before `s` or `l` at a 16-bit address while the view is not bank 0, which then ask ([The C128's banks](#the-c128s-banks)).  A warning |
 | `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; the session ends |
 | `;!long LNN` | Source line `NN` is wider than a source line may be: 39 columns on the C64, 79 on the C128 and the MEGA65 (after a load or save) |
 | `;!a shadow` | An instruction — in the source or after `.` — wrote `asl a` (or another accumulator form) while a label `a` is defined.  The accumulator wins. |
@@ -1451,8 +1503,9 @@ them again.
 - **Banks.**  Flat addresses reach all memory, and code can be
   assembled into and started in banks 1, 4 and 5
   ([Banks and flat addresses](#banks-and-flat-addresses)).
-- **Your program runs as `RUN` would start it**, in BASIC 65's
-  memory map, and a break or a step keeps its own map.
+- **`g` runs your program as `RUN` would start it**, in BASIC 65's
+  memory map, and a break or a step keeps its own map; `j` starts in
+  the map as it stands ([Banks and flat addresses](#banks-and-flat-addresses)).
 - **Quitting.**  `Q` resets the MEGA65 into BASIC 65, and stays there
   when CSE came from its disk (`autoboot.c65` ends at READY after a
   quit).  Your program in bank 0 survives the reset; the source text

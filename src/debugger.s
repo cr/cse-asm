@@ -45,6 +45,15 @@
         .export run_user
 .ifdef PLATFORM_BANK_STATE
         .export run_bank, seed_bank_state, bank_state_swap
+        .export far_map, seed_rest
+.endif
+.ifdef PLATFORM_ZP_SWAP
+        .export seed_port               ; repl.s: `g`'s start state (c64, c128)
+.endif
+.ifdef PLATFORM_VIEW
+        .export run_kind, found_take, found_off, run_over       ; repl.s, main.s
+        .export view_keep
+        .export um_found                ; repl.s: `g`'s compare (c128)
 .endif
 .ifndef PLATFORM_BANK_STATE
         .export brk_stub
@@ -137,9 +146,14 @@ step_next_hi:  .res 2          ; second candidate (branch alternative)
 ; run_user's mode: MODE_JUMP (bit 0: the sentinel) or MODE_RESUME.
 _rtu_mode:     .res 1
 .ifdef PLATFORM_WIDE
-run_bank:       .res 1          ; a fresh start's bank: 0 plain, else the far
+run_bank:       .res 1          ; a seeded start's bank: 0 plain, else the far
                                 ;   start's (repl.md § Far starts);
                                 ;   0 again on cse_recover (in the block)
+.endif
+.ifdef PLATFORM_VIEW
+run_kind:       .res 1          ; the running program's start (debugger.md
+                                ;   § `j` / `g`): $80 `g`'s, $40 `j`'s, 0 none
+                                ;   (run_over; dbg_init's sweep)
 .endif
 _step_state_end:
 STEP_STATE_SIZE = _step_state_end - brk_pc
@@ -160,6 +174,21 @@ um_d030:        .res 1
 um_fkeys:       .res KEYS_MAX
 irq_rcr:        .res 1          ; main.s's stubs' read of $D506 (c_entry:
 .endif                          ;   take_break, the NMI's returns)
+.ifdef PLATFORM_VIEW
+; The view a `g` start found (um_view: given back at the program's end)
+; and the state a start began in (um_found: `;!mmu`'s compare) — the
+; program's memory state, VIEW_LEN bytes: c128 reg_cfg..um_d030; m65
+; um_map..um_d030 (base page) then um_kmap..um_sysflags (debugger.md
+; § `j` / `g`).
+  .ifdef PLATFORM_C128
+VIEW_LEN = 5
+  .endif
+  .ifdef PLATFORM_BANK_STATE
+VIEW_LEN = 9 + 5
+  .endif
+um_found:       .res VIEW_LEN
+um_view:        .res VIEW_LEN
+.endif
 .ifdef PLATFORM_BANK_STATE
 um_kmap:        .res 4          ; the program's KERNAL map record and
 um_sysflags:    .res 1          ;   its SYSFLAGS: its bank state
@@ -229,16 +258,19 @@ dbg_init:
         ;   m65: reg_z / reg_b zeroed; the saved bank state seeded with
         ;   the run premise's (seed_bank_state).
 .ifdef PLATFORM_ZP_SWAP
+; seed_port — the port's image $2F and the premise's (c64: `g`'s start
+; state); c128: falls into seed_c128, the rest state with it.
+seed_port:
         lda #DDR_SEED
         sta userland_zp_buf + CPU_DDR
         lda #PORT_SEED
         sta userland_zp_buf + CPU_PORT
   .ifdef PLATFORM_C128
-; seed_c128 — the run premise's bank state (ruling 3; c128_premise.json):
-; $FF00 $0E, the page-0 pointer physical page 0, common RAM's bottom
-; 1 K, 1 MHz — the load state.  The keys' lengths are not seeded: KERNAL
-; state that travels as it is.  The cold start, cse_recover and `R`
-; seed it; no fresh start does (C8a: the state is the program's).
+; seed_c128 — the rest state (C8b; debugger.md § `j` / `g`): $FF00
+; $3F, the KERNAL's bank 0, the page-0 pointer physical page 0, common
+; RAM's bottom 1 K, 1 MHz.  The keys' lengths are not seeded: KERNAL
+; state that travels as it is.  The cold start, cse_recover, `R` and
+; `a` seed it; `g`'s start state is it with bank 15 set (repl.s).
 seed_c128:
         ldx #C128_PREMISE_LEN - 1
 @s:     lda c128_premise,x
@@ -252,13 +284,14 @@ seed_c128:
         .assert um_p0 = reg_cfg + 1 && um_rcr = um_p0 + 2 && um_d030 = um_rcr + 1, error, "seed_c128: the bank state is one block"
 .segment "RODATA"
 c128_premise:                   ; reg_cfg, um_p0 (page, bank), um_rcr, um_d030
-        .byte CFG_USER, 0, $F0, RCR_CSE, D030_CSE       ; (the pointer's bank as its
+        .byte CFG_REST, 0, $F0, RCR_CSE, D030_CSE       ; (the pointer's bank as its
                                                         ;   register reads: $F0 above it —
                                                         ;   what a break captures, so that
                                                         ;   repl.s's ;!mmu compares plainly)
 C128_PREMISE_LEN = * - c128_premise
 .segment "CODE"
 .endif
+
 
 .ifdef PLATFORM_BANK_STATE
 ; ── seed_bank_state (m65) ───────────────────────────────────────────
@@ -281,6 +314,9 @@ seed_bank_state:
         sta um_kmap,x
         dex
         bpl @k
+; far_map — a far start's window into the saved state, the rest of it
+; as it stands (`j` at a break, debugger.md § `j` / `g`).
+far_map:
         lda run_bank            ; a far start: $2000-$7FFF -> run_bank.2000,
         beq @r                  ;   in MAP and in the record, as JSRFAR
         ora #MAP_USER_X         ;   installs it (book I-31; recorded:
@@ -289,6 +325,30 @@ seed_bank_state:
 @r:     rts
         .assert userland_zp_buf = um_map + 6 && um_d030 = userland_zp_buf + ZP_SAVE_LEN, error, "the bank state is one block"
         .assert um_sysflags = um_kmap + 4, error, "kmap_user's last byte is um_sysflags'"
+
+; seed_rest — the rest state: the premise's, no far window (`a`, `R`,
+; a `g` program's end).  Clobbers A, X, Y.
+seed_rest:
+        lda #0
+        sta run_bank
+        jmp seed_bank_state
+
+; st_byte / st_put — the saved state's byte X (0-13: um_map..um_d030,
+; then um_kmap..um_sysflags) into A / from A.  A, X kept by st_put.
+st_byte:
+        cpx #9
+        bcs :+
+        lda um_map,x
+        rts
+:       lda um_kmap - 9,x
+        rts
+st_put:
+        cpx #9
+        bcs :+
+        sta um_map,x
+        rts
+:       sta um_kmap - 9,x
+        rts
 
 .segment "RODATA"
 bank_premise:
@@ -304,6 +364,81 @@ vic_sel:                        ; the display's selection, um_vic's order
                                 ;   palette banks)
 .segment "CODE"
 
+.endif
+
+.ifdef PLATFORM_VIEW
+; ── the view (debugger.md § `j` / `g`) ──────────────────────────────
+; found_take — um_found := the program's memory state.  Clobbers A, X.
+found_take:
+        ldx #VIEW_LEN - 1
+@t:
+  .ifdef PLATFORM_C128
+        lda reg_cfg,x
+  .endif
+  .ifdef PLATFORM_BANK_STATE
+        jsr st_byte
+  .endif
+        sta um_found,x
+        dex
+        bpl @t
+        rts
+
+; view_keep — um_view := um_found: the view a `g` start found, for the
+; program's end.  Clobbers A, X.
+view_keep:
+        ldx #VIEW_LEN - 1
+@k:     lda um_found,x
+        sta um_view,x
+        dex
+        bpl @k
+        rts
+
+; found_off — Z=1 when the state is um_found's: c128 $FF00, the page-0
+; pointer and $D506 ($D030 is the clock, not the map); m65 all of it.
+; Clobbers A, X.
+found_off:
+  .ifdef PLATFORM_C128
+        ldx #3
+  .endif
+  .ifdef PLATFORM_BANK_STATE
+        ldx #VIEW_LEN - 1
+  .endif
+@c:
+  .ifdef PLATFORM_C128
+        lda reg_cfg,x
+  .endif
+  .ifdef PLATFORM_BANK_STATE
+        jsr st_byte
+  .endif
+        cmp um_found,x
+        bne @r
+        dex
+        bpl @c
+        inx                     ; Z=1
+@r:     rts
+
+; run_over — the program is over (its RTS, or its session ended): a `g`
+; start's view back (m65: over the rest state's vectors and display),
+; the kind cleared.  Clobbers A, X, Y.
+run_over:
+        bit run_kind
+        bpl @z
+  .ifdef PLATFORM_BANK_STATE
+        jsr seed_rest
+  .endif
+        ldx #VIEW_LEN - 1
+@b:     lda um_view,x
+  .ifdef PLATFORM_C128
+        sta reg_cfg,x
+  .endif
+  .ifdef PLATFORM_BANK_STATE
+        jsr st_put
+  .endif
+        dex
+        bpl @b
+@z:     lda #0
+        sta run_kind
+        rts
 .endif
 
 ; ═══════════════════════════════════════════════════════════════════════
@@ -538,13 +673,8 @@ bank_state_swap:
 restore_userland_state:
         lda #MODE_RESUME
 run_user:
-        sta _rtu_mode
-.ifdef PLATFORM_BANK_STATE
-        lsr a                   ; C: MODE_JUMP
-        bcc _rtu_body
-        jsr seed_bank_state     ; a fresh start begins as RUN does
-.endif
-_rtu_body:
+        sta _rtu_mode           ; (a start's state is the REPL's to set:
+_rtu_body:                      ;   debugger.md § `j` / `g`)
 .ifdef PLATFORM_IRQ_LIVE
         sei                     ; no IRQ into a half-made transition (the
                                 ;   program's handler could hit a breakpoint:

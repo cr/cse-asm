@@ -79,12 +79,19 @@ start installs are the run premise's: `A X Y Z B` = 0, P = `$20`,
 
 **On c128** (C3a): the c64's seed of the port bytes (the run
 premise's `$2F` / `$73`), then the bank state's from one five-byte
-table (`c128_premise`, the cells contiguous) — `reg_cfg` = `$0E`
-(ruling 3), `um_p0` the physical page 0 (its bank byte `$F0`, as
+table (`c128_premise`, the cells contiguous) — `reg_cfg` = `$3F`,
+the KERNAL's bank 0, `um_p0` the physical page 0 (its bank byte `$F0`, as
 `$D508` reads bank 0 and a break captures it), `um_rcr` = `$04`, `um_d030`
-= `$FC` (`c128_premise.json`): the **load state**, which `R` and
-`cse_recover` seed again (`seed_c128`, exported with `c128_premise`
-for repl.s) and no fresh start does (§ run_user; C8a).  The function keys' lengths (`um_fkeys`) are not
+= `$FC`: the **rest state**
+([repl.md § The MMU in `M`](repl.md#the-mmu-in-m-c128)), which `R`,
+`a` and `cse_recover` seed again (`seed_c128`, exported with
+`c128_premise` for repl.s).  The **start state** is the rest state
+with bank 15 set — `M N`'s setter, `reg_cfg` = `$00`
+(`c128_premise.json`: `RUN` leaves `$00`) — and the port's seed again;
+`g` and a cold step at a 16-bit address set it — the REPL's work,
+before the start is requested — and keep the view they found in
+`um_view` (the five cells' copy) until the program is over (§ `j` /
+`g`).  `run_user` seeds nothing (§ run_user; C8a).  The function keys' lengths (`um_fkeys`) are not
 seeded: they are KERNAL state that travels as it is
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
 
@@ -165,15 +172,19 @@ The gate's one door: main.s's `run_line` jumps here with
 for `j`, `g` and the first `t`/`o`/`c` after a cold preview,
 `MODE_RESUME` for `c`, `t`, `o` in a session.
 
-**m65:** `seed_bank_state` (which every fresh
-start runs) seeds the run premise's bank state and then, when
+**m65:** `run_user` seeds nothing: the REPL calls `seed_bank_state`
+before it asks for `g`'s start, a cold step's and a far start's, and
+a plain `j` starts in the bank state as it stands (§ `j` / `g`).  The
+seed is the run premise's bank state and then, when
 `run_bank` (debugger.s BSS) is nonzero, the **far start's** map:
 `MAP`'s X = `$E0` with `run_bank` in its low nibble (`$2000–$7FFF` →
 `run_bank.2000`), the same X in the KERNAL's map record image
 (`um_kmap`), the rest as the premise — what `JSRFAR` installs for the
 call (book I-31; recorded for banks 1, 4 and 5,
-`test_m65_map_record.py`).  The REPL sets `run_bank` for every fresh
-start it begins: the bank of a flat start address, 0 for a CPU one
+`test_m65_map_record.py`).  The REPL sets `run_bank` for every start
+it seeds: the bank of a flat start address, 0 for a CPU one; a flat
+`j` at a break writes the far start's map alone, `far_map`, the seed's
+tail as an entry of its own
 ([repl.md § Far starts](repl.md#far-starts)).
 
 ### seed_bank_state (m65)
@@ -234,8 +245,10 @@ Step 2 and step 1's `sei` are c64 only (m65 swaps no zero page; its
 hold defers the IRQ).  On m65, after step 1, the program's `SYSFLAGS`
 goes back (`um_sysflags`): a KERNAL call, made before the hold and
 inside the transition.
-A fresh start (`MODE_JUMP`) first seeds the m65 bank state
-(§ seed_bank_state), so every fresh start begins as a `RUN` does.
+A fresh start (`MODE_JUMP`) installs the saved bank state as it
+finds it: `g`, a cold step and a far start have seeded it (§
+seed_bank_state) and begin as a `RUN` does, a plain `j` begins in
+what the last run or `M` left (§ `j` / `g`).
 
 **On c128** (C3a): as c64 — `sei`, `in_userland := $40`,
 `patch_all` —, then the c128's swap back (the function keys' lengths,
@@ -249,8 +262,10 @@ NMI before the `asl` is ignored; one after it breaks with `brk_pc` at
 the `jmp` or in the exit's pulls, the registers half pulled, and `c`
 resumes there exactly
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
-A fresh start runs in the bank state as it stands — the load state
-(§ dbg_init, On c128), a break's capture or `M`'s edit
+A fresh start runs in the bank state as it stands — the start state
+when `g` or a plain cold step asked for it (§ `j` / `g`: the REPL has
+set it), at `j` the view, a bank's state, a break's capture or `M`'s
+edit
 ([repl.md § The MMU in `M`](repl.md#the-mmu-in-m-c128)) —; every
 configuration resumes, a RAM-1 one with common RAM's bottom off too.
 
@@ -366,8 +381,10 @@ under the program's bank state (`step_bp_arm`,
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (10 bytes; 25 on m65):** the m65 adds `um_kmap`,
-`um_sysflags`, `um_vic`, `um_vec` and `run_bank`.
+**State** — **BSS (10 bytes; 54 on m65):** the m65 adds `um_kmap`,
+`um_sysflags`, `um_vic`, `um_vec`, `run_bank`, and with the c128 the
+view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's
+bank state cells are § dbg_init's).
 
 | Variable | Size | Exported | Purpose |
 |---|---|---|---|
@@ -381,7 +398,10 @@ Callers: as `step_next_pc`.
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
 | `um_vic` | 3 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070`, captured with the bank state |
 | `um_vec` | 6 (m65 only) | no (debug labels: tests) | the program's `IIRQ`, `IBRK` and `INMI` (`0.0314–0319`), captured with the bank state |
-| `run_bank` | 1 (m65 only) | yes (repl.s) | a fresh start's bank: 0 for a CPU start, else the far start's (1, 4 or 5); read by `seed_bank_state` (§ run_user); in the step-state block, so `dbg_init` zeroes it |
+| `run_bank` | 1 (m65 only) | yes (repl.s) | a seeded start's bank: 0 for a CPU start, else the far start's (1, 4 or 5); read by `seed_bank_state` and `far_map` (§ run_user); in the step-state block, so `dbg_init` zeroes it |
+| `run_kind` | 1 (c128, m65) | yes (repl.s) | the running program's start (§ `j` / `g`): `$80` `g`'s, `$40` `j`'s, 0 none; set by repl.s's `start_g` / `start_j`, cleared by `run_over`; in the step-state block, so `dbg_init` zeroes it |
+| `um_found` | `VIEW_LEN` (c128 5, m65 14) | yes (repl.s) | the memory state a start began in, `;!mmu`'s compare (`found_take`, `found_off`): c128 `reg_cfg`…`um_d030`, m65 `um_map`…`um_d030` then `um_kmap`…`um_sysflags` |
+| `um_view` | `VIEW_LEN` | no | the view a `g` start found (`view_keep`), given back when the program is over (`run_over`) |
 
 `dbg_reason` and `in_userland` are cross-module flags in `zp.s`
 ([zp.md § Cross-module flags](zp.md#cross-module-flags); on c64 and
@@ -449,12 +469,13 @@ BRK).
 |---|---|---|---|
 | `c` | `;?no ctx` | `;?no ctx` | resume |
 | `t` / `o` | cold preview | `;?no ctx` | step |
-| `j` / `g` | run | run | `;!debug`, `;!go? y/n` |
+| `j` | run (a fresh start) | run (a fresh start) | the program goes on at the address: no question, the session stays |
+| `g` | run | run | `;!debug`, `;!go? y/n` |
 | `a` | assemble | assemble | `;!debug`, `;!asm? y/n` |
 | `R` | `;!init? y/n` | `;!init? y/n` | `;!init? y/n` |
 | `r`, `b`, `l`, `s`, all others | no debug gate | no debug gate | no debug gate |
 
-- **Ask** (`j`/`g`, `a`): "y" sets `warm_cont = 1` and jumps to
+- **Ask** (`g`, `a`): "y" sets `warm_cont = 1` and jumps to
   `cse_end_debug`, which ends the session and replays the typed line
   ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)); any
   other key cancels and nothing changes.
@@ -638,9 +659,11 @@ r pc:1000 a:00 x:00 y:00 s:ff nv-bdizc
 1000:.  a2 05     ldx #$05
 ```
 
-**m65:** the bank state is seeded before the panel (the premise's;
-at a flat current address the preview is a far start's, `run_bank`
-set), so the panel and the steps see the right bank.
+**m65, c128:** the start's state is set before the panel — at a
+plain current address `g`'s start state, at one that names a bank
+that bank's (m65: the far start's, `run_bank` set) —, so the panel
+and the steps see it, and it is set once: the first transfer installs
+it as `M` or `r` have left it since (§ `j` / `g`).
 
 No sentinel is on the user stack yet, so the first transition after
 the preview — `t`, `o` or `c` — is a fresh start: `set_run_mode`
@@ -716,11 +739,25 @@ leaves; re-set it with `b` to break there again.  A user BRK at
 
 ### `j` / `g`
 
-`j [ADDR]` sets `cur_addr` (when given) and starts the program there
-(a bad expression runs nothing); `g` starts at the symbol `main`, or
-at `cur_addr` when `main` is undefined.  `brk_pc := cur_addr`,
-`MODE_JUMP`: `run_user` pushes the sentinel, so the
-program's top-level RTS is a clean exit:
+Two commands start a program, and they differ in one thing: what they
+do about the program's memory state — on c128 its MMU registers, on
+m65 its bank state, on c64 its CPU port (the operator's rulings,
+2026-12-04).
+
+**`g` is the everyday one.**  It starts the program at the symbol
+`main`, or at `cur_addr` when `main` is undefined — always a fresh
+start (`brk_pc := cur_addr`, `MODE_JUMP`: `run_user` pushes the
+sentinel, so the program's top-level RTS is a clean exit) and always
+in the **start state**, whatever was there before.  When the program
+is over — its `RTS`, or its session ended — the view is what it was
+before `g`.  In a resumable session `g` asks first (§ matrix), and
+its yes ends the session before the start.
+
+**`j [ADDR]` is the raw one.**  It sets `cur_addr` (when given; a bad
+expression runs nothing) and sends the CPU there in the state as it
+stands; an address that names a bank sets that bank's state first.
+It saves nothing and puts nothing back: what the code leaves, stays.
+With no resumable session that is a fresh start:
 
 ```
 0800:j $1010
@@ -728,7 +765,41 @@ program's top-level RTS is a clean exit:
 r pc:1010 a:00 x:00 y:00 s:ff nv-Bdizc
 ```
 
-In a resumable session `j`/`g` ask first (§ matrix).
+In a resumable session (`DBG_BRK` / `DBG_NMI`) `j` neither asks nor
+ends it: `brk_pc := cur_addr`, and the program goes on there with its
+registers, its stack and its machine as the break left them —
+`r pc:ADDR` and a resume in one.  It is a jump, not a call: the
+sentinel of the session's fresh start stays where it is (after a cold
+preview the first transfer still pushes it: `set_run_mode`, as `c`),
+so a `RTS` in the code jumped to returns to what the stopped program
+had on its stack.  The breakpoint that was hit stays set and a user
+BRK at the address is not stepped over — `c` does both (§ `c`) —, so
+`j` to a breakpoint's own address breaks there at once.
+
+A **cold step** (§ Cold preview) is a start too: at a plain current
+address `g`'s, at one that names a bank `j`'s.
+
+| | The rest state: what a 16-bit address shows with no program stopped | The start state: what `g` gives the program | A bank in `j`'s address |
+|---|---|---|---|
+| c64 | — (memory has one view) | the CPU port's image `$00` = `$2F`, `$01` = `$36` | — |
+| c128 | the KERNAL's bank 0: `cr` `$3F`, `rc` `$04`, the page-0 pointer at page 0, `d030` `$FC` | the rest state with bank 15 set (`cr` `$00`), as `SYS` starts a program; the port's image `$2F` / `$73` | that bank's state, as `M N` sets it ([repl.md § The MMU in `M`](repl.md#the-mmu-in-m-c128)) |
+| m65 | the run premise's bank state (§ seed_bank_state) | the same, and with it the cold start's vectors and display state | the far start's: the premise with the bank in `$2000–$7FFF` ([repl.md § Far starts](repl.md#far-starts)); at a break the far map alone, the rest as it stands; an address a far start does not take is `;?range` |
+
+`a` and `R` set the rest state.  The states are set by the command,
+before it asks for the start: `run_user` seeds nothing on any machine
+(§ run_user), so what `M` or `r` edit after a cold preview is what
+the first step runs in.
+
+**`;!mmu`** (c128, m65; `post_run_cleanup`) is printed after a
+program's `RTS` when it handed the memory state back changed — after
+`g` against the start state, after `j` against what the start began
+with — for either the state's copy the start took last (`um_found`,
+`found_take`: `g`'s after its seed, `j`'s after a bank's set);
+`g`'s view waits in `um_view` (`view_keep`) for `run_over`.  On c128 a
+changed `$FF00` alone does not count after `g`: `SYS`'s own return
+repairs it (`post_run_cleanup` copies the start's `$FF00` over the
+program's before the compare; `run_over` puts the view back over
+both).  A break is never warned about.
 
 ### `r`
 

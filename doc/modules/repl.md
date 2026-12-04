@@ -138,9 +138,9 @@ userland, [main.md § main_loop_top](main.md#main_loop_top)).
 on c64, on m65 `reg_sp − STACK_FLOOR` (`$28`, the bytes above the
 KERNAL's page-1 cells; 0 for an SP among them), N that headroom
 (`kernel_stack_budget` — [userland_contract.md § Kernel stack budget](../userland_contract.md#kernel-stack-budget));
-on c128, after a run that was not a step, `;!mmu` (LOG_WARN) when the
-bank state's `reg_cfg`, `um_p0` or `um_rcr` differ from the load
-state's ([§ The MMU in `M`](#the-mmu-in-m-c128));
+on c128, when the program has returned (`DBG_RTS`), `;!mmu`
+(LOG_WARN) by its start's rule and, after `g`'s kind of start, the
+view the start found put back ([§ The MMU in `M`](#the-mmu-in-m-c128));
 then, if a step was running, `;!range` (LOG_WARN) when the BRK
 handler refused a chained step (`step_state` bit 7: its BRK would
 land outside the workspace; the session stays at the instruction it
@@ -232,7 +232,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 ### Memory
 
 **BSS (91 bytes; 178 on m65):** on c128 the rows marked c128 beside
-them (23 bytes, C8a); on m65 the rows below marked m65
+them (27 bytes, C8a and C8b); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -248,6 +248,8 @@ them (23 bytes, C8a); on m65 the rows below marked m65
 | `raw_page`, `raw_idx`, `raw_y` | 3 | c128: one byte's access — its page and offset (`acc_space`), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) |
 | `raw_p1` | 2 | c128: the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; cse_io.s's `rawc` takes the pointer patched in) |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
+| `cnt_flat` | 1 | c128: `s` / `l`'s `rp_cnt`'s space (`parse_ls_args` through `ls_arg`, C8b) |
+| `ld_hdr`, `ld_stop`, `ld_page` | 3 | c128: a PRG `l` (`ld_byte`, `ld_guard`) — the header's bytes to come (0 the data, `$FF` past `$FFFF`), why it stopped (1 the guard, 2 the user's no), the page the guard cleared |
 | `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
 | `fl_y` | 1 | m65: `slot_offset`'s scratch |
 | `ta_flat`, `ta_mode` | 1 + 1 | m65: bit 7 = the next `try_expr` reads an address (`try_addr_or_err`); this call's copy |
@@ -482,7 +484,7 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;!long LNN` | a loaded / saved source line wider than [`LINE_MAX`](../platform_layer.md#display) columns |
 | `;!stk N` | user SP below the kernel stack budget at a break; `;!stk 0` on m65: a break with the stack outside page 1, which ends the session ([main.md § cse_brk_handler](main.md#cse_brk_handler)) |
 | `;!map` | m65: a break while the program's `MAP` hid the I/O (block 6 mapped), so its bank state could not be captured; the session ends ([main.md § cse_brk_handler](main.md#cse_brk_handler)).  Printed by main.s's `take_break` (`log_warn`, `str_map_warn`) |
-| `;!mmu` | c128: the program's `$FF00`, RAM configuration or page-0 pointer off the load state's ([§ The MMU in `M`](#the-mmu-in-m-c128)) — after a run that returned (RTS, BRK, NMI; not a step: `post_run_cleanup`), after `a`'s report, and as the gate's warning before `s` / `l` at a 16-bit address; a warning, the session goes on |
+| `;!mmu` | c128, m65, after a program's `RTS` (`post_run_cleanup`): it handed its memory state back changed — after `j` against what the start began with, after `g` against the start state (c128: a changed `$FF00` alone does not count there) ([debugger.md § `j` / `g`](debugger.md#j--g)).  c128 also: the gate's warning before a PRG `s` / `l` at a 16-bit address while the view is not the rest state ([§ Gating pattern](#gating-pattern)).  A warning, the session goes on; never at a break |
 
 The source assembler's own rows (`;?N: <msg>`, `;!N: truncated`,
 `; N err`) are owned by [asm_src.md](asm_src.md); the user-facing
@@ -803,8 +805,8 @@ RUN/STOP+RESTORE ends it as any command.
 
 | Key | Name | Addressed | Example          | Notes                                      |
 |-----|------|-----------|------------------|--------------------------------------------|
-| `j` | jump | yes       | `1000:j` or `j main` | Run at the expression, or at `cur_addr` when bare; an expression error runs nothing.  Rejects trailing garbage. |
-| `g` | go   | —         | `g`              | Run at `main`; at `cur_addr` when `main` is undefined. |
+| `j` | jump | yes       | `1000:j` or `j main` | Send the CPU to the expression, or to `cur_addr` when bare; an expression error runs nothing.  The raw start: in the program's memory state as it stands, or in the bank the address names; with no session a fresh start, in a resumable session the program goes on there — no question, the session stays ([debugger.md § `j` / `g`](debugger.md#j--g)).  Rejects trailing garbage. |
+| `g` | go   | —         | `g`              | Run at `main`; at `cur_addr` when `main` is undefined.  The everyday start: always fresh, always in the start state, and the view is as before when the program is over ([debugger.md § `j` / `g`](debugger.md#j--g)). |
 | `c` | continue | —    | `c`              | Resume a resumable session (`DBG_BRK`/`DBG_NMI`), else `;?no ctx`.  Deletes the breakpoint that was hit, steps past a user `BRK` at `brk_pc`, then resumes; after a cold preview it is a fresh start ([debugger.md § `c`](debugger.md#c)). |
 
 The debug-session gates of these commands, `t`/`o`, `a` and `R` are
@@ -818,7 +820,7 @@ The debug-session gates of these commands, `t`/`o`, `a` and `R` are
 | `M` | map (m65) | —       | `M`, `M mb:0000 d030:64` | The program's map: one `; map` row per run of 4 K pages with one translation and kind, then the editable row `M mb:LLUU d030:XX`.  Fields `mb:LLUU` (4 hex digits, the megabyte selectors) and `d030:XX` (2) in any order; the whole line is checked first, then applied, then the map listed; a bad field is `;?syntax`.  See [§ The map in `r` and `M`](#the-map-in-r-and-m). |
 | `M` | MMU (c128) | —      | `M`, `M 15`, `M cr:0e rc:04` | The program's MMU state: one `; map` row per stretch that maps alike, then the editable row `M cr:XX rc:XX d030:XX`.  `M N` sets bank `N`'s state (`$0`–`$13`; above it `;?range`); fields in any order, the whole line checked first, then applied, then listed; a bad field is `;?syntax`.  See [§ The MMU in `M`](#the-mmu-in-m-c128). |
 | `b` | breakpoint| —         | `b $1020`, `b main`, `b -1`, `b *`, `b` | Set (expression; c64: must be in the workspace, m65: where the write guard takes a breakpoint, [§ Banks](#banks-m65); else `;?range`; an address already set reuses its slot), delete slot 1–8, clear all, list the 8 user slots.  An expression error is its `;?expr` row alone; trailing garbage is `;?syntax`.  See [breakpoints.md](breakpoints.md). |
-| `t` | trace     | —         | `t` or `t 5`    | Step into, count = expression (default 1).  No session: cold preview.  Rejects trailing garbage. |
+| `t` | trace     | —         | `t` or `t 5`    | Step into, count = expression (default 1).  No session: cold preview — of `g`'s start, at a current address that names a bank of `j`'s.  Rejects trailing garbage. |
 | `o` | trace over| —         | `o` or `o 5`    | Step over (a `jsr` runs to completion), otherwise as `t`. |
 
 `t`/`o` take the count as a 16-bit expression; 0 and an empty
@@ -1038,11 +1040,11 @@ Gate matrix (the commands that use this pattern):
 |---------|----------|--------|----------|
 | `k` | `;!unsaved` if dirty | `;!del src? y/n` (always) | `ed_new` |
 | `Q` | `;!unsaved` if dirty | `;!quit? y/n` (always) | `state = ST_STOP` → `cse_exit_to_basic` |
-| `R` | — | `;!init? y/n` (always) | `end_debug_body` (no-op without a session) + `cse_refresh`; c128: the load state seeded first ([§ The MMU in `M`](#the-mmu-in-m-c128)) |
+| `R` | — | `;!init? y/n` (always) | `end_debug_body` (no-op without a session) + `cse_refresh`; c128: the rest state seeded first ([§ The MMU in `M`](#the-mmu-in-m-c128)) |
 | `a` | `;!debug` | `;!asm? y/n` — only in a resumable session (`DBG_BRK`/`DBG_NMI`) | `warm_cont := 1`, `cse_end_debug` (the session ends, then `a` is replayed) |
-| `j`, `g` | `;!debug` | `;!go? y/n` — only in a resumable session | as `a` |
+| `g` | `;!debug` | `;!go? y/n` — only in a resumable session | as `a`.  `j` never asks: in a session it moves the PC and the program goes on ([debugger.md § `j` / `g`](debugger.md#j--g)) |
 | `l` (SEQ) | `;!unsaved` | `;!load? y/n` — only when the source is dirty | load |
-| c128 `l` (PRG), `s` (PRG) at a 16-bit address | `;!mmu` | `;!load? y/n` / `;!save? y/n` — only off the load state ([§ The MMU in `M`](#the-mmu-in-m-c128)), before the file is opened | the transfer; no: nothing sent or written |
+| c128 `l` (PRG), `s` (PRG) at a 16-bit address | `;!mmu` | `;!load? y/n` / `;!save? y/n` — only while the view is not the rest state (at a break, after a `j` that left another state, after `M`'s edit: [§ The MMU in `M`](#the-mmu-in-m-c128)), before the file is opened; at a bank address never | the transfer, through the view; no: nothing sent or written |
 | c128 `l` (PRG), its first byte bound for the source or the clipboard (RAM 1 from `clip_base` to the floor) | `;!unsaved` if dirty | `;!del src? y/n` — mid-load, the channel cleared while it asks (the drive waits: x128's 1571, fast serial, paused 4 s) | `k`'s: the source and the clipboard deleted (`clip_base` = the floor), then the load goes on; no: it stops there, the row of what landed |
 
 Without a prompt the command runs directly: `a`/`j`/`g` outside a
@@ -1365,7 +1367,7 @@ flat address in lower case with the fewest digits before the dot.
 | `.` (assemble) | at the address (over a swapped cell, the live cell: the resume writes the program's copy over it) | the bytes go to the flat address; the instruction's own address — a branch's base, `*` — is the low word, the address the code has when its bank is started ([§ Far starts](#far-starts)) |
 | `d` | through the bank state (a swapped cell live, CSE's: `d` reads code, the swapped cells are data) | the physical bytes; a branch target is shown in the low word |
 | `+`, `-`, and a row's advance | wraps from `$FFFF` to `$0000`; the translation is made again at every 4 K page edge | carries into the next bank (`4.ffff` → `5.0000`) and borrows from it, the bank word as 16 bits (`rp_carry`, `rp_borrow`): no wrap of CSE's own — the 45GS02 ignores a pointer's top four bits, so `0fff.ffff` + 1, `1000.0000`, is `0.0000`, and the prompt, the bank's 12 bits, shows it so (`0.0000:`; `0.0000` − 1 shows `fff.ffff:`) |
-| `j`, `g`, `t`, `o` | start or continue the program at the address, in its map | a far start ([§ Far starts](#far-starts)) |
+| `j`, `g`, `t`, `o` | start or continue the program at the address: `g` and a cold step in the start state (the run premise's map), `j` in the map as it stands ([debugger.md § `j` / `g`](debugger.md#j--g)) | a far start ([§ Far starts](#far-starts)) |
 | `b` | a breakpoint at the byte the address resolves to now | a breakpoint at that byte ([breakpoints.md](breakpoints.md)) |
 
 **The swapped cells.**  While CSE has the machine a break's bank
@@ -1415,7 +1417,12 @@ a fresh start with `$2000–$7FFF` mapped to the bank (`MAP` X = `$E0`
 with the bank in its low nibble, A = 0, Y = 0, Z = `$83`), the same
 four bytes in the KERNAL's map record, and PC the address's low word.
 The program may use the whole KERNAL API from its first instruction;
-its `RTS` returns to CSE as any run's does.
+its `RTS` returns to CSE as any run's does.  That is `j`'s rule for an
+address that names a bank — set that bank's state, then go
+([debugger.md § `j` / `g`](debugger.md#j--g)): with no session the far
+start is seeded whole (the premise and the window), at a break `j`
+writes the far map alone into the stopped program's state and lets it
+go on.
 
 | Flat address | `j` |
 |---|---|
@@ -1456,8 +1463,11 @@ byte, A in the low) and `mh:XXXX` (MAPHI: Z, Y):
 
 In 40 columns they are on the second row, `r z:XX b:XX ml:XXXX
 mh:XXXX`.  Both are fields like the others: an edit changes the
-program's bank state — what the next resume installs, and what the
-CPU space shows from then on.
+program's bank state — what the next resume installs, what the next
+plain `j` starts in and what the CPU space shows from then on.  `g`
+does not take it: it starts in the run premise's map and gives the
+edited view back when its program is over; `a` and `R` set the
+premise's again ([debugger.md § `j` / `g`](debugger.md#j--g)).
 
 `M` (upper case) prints the program's map, one row for every run of
 4 K pages with the same translation and kind, and a last row with the
@@ -1491,7 +1501,7 @@ four more ([memory_design.md § The banks (c128)](../memory_design.md#the-banks-
 
 | Form | Space | What it reaches |
 |---|---|---|
-| `AAAA` | **CPU address** | what the program's CPU sees at that address under its MMU state — its `$FF00` (`reg_cfg`) and its common RAM (`um_rcr`); the load state's `$0E` and bottom 1 K until `M` or a run changes them ([§ The MMU in `M`](#the-mmu-in-m-c128)) |
+| `AAAA` | **CPU address** | what the program's CPU sees at that address under its MMU state — its `$FF00` (`reg_cfg`) and its common RAM (`um_rcr`); with no program stopped the rest state, bank 0's — RAM 0 at every address, no ROM, no I/O —, at a break the stopped program's ([§ The MMU in `M`](#the-mmu-in-m-c128)) |
 | `0.AAAA` … `f.AAAA` | **KERNAL bank** | the KERNAL's bank of that number, as its `INDFET` and `LOAD` reach it: the bank's `$FF00` value (`GETCFG`) — `0.`–`3.` RAM 0–3 with no ROM and no I/O, `f.e000` the KERNAL ROM, `e.d000` the character ROM — over common RAM's bottom 1 K and the MMU's `$FF00–$FF04` |
 | `10.AAAA` … `13.AAAA` | **raw bank** | RAM 0–3's own byte, around the MMU: no common RAM, no ROM, no I/O, the RAM beneath `$FF00–$FF04` and the CPU port — `11.0200` is RAM 1's page 2, which no configuration shows while common RAM is on |
 
@@ -1553,12 +1563,17 @@ evaluator is the C64's:
   `addr_arg` reads the literal before the evaluator (`m`, the
   transfers); `try_addr_or_err` — `addr_arg` with the end-of-line
   check, as on the c64 — serves `@`, `j`, `b` and `d` as on m65.
-- A bank address is never a start nor a breakpoint — a program runs in
-  its configuration: `j 1.2000`, `b 1.2000`, a bare `j` or a cold `t` /
-  `o` at a bank-address current address are `;?range` (the current
-  address stays); `j $2000` from a bank address starts at the CPU
-  address.  `g` starts `main`, a CPU address.  A start runs in the MMU
-  state as it stands ([§ The MMU in `M`](#the-mmu-in-m-c128)).
+- A bank address is a start, as on m65 ([§ Far starts](#far-starts)):
+  `j 0f.2000` — or a bare `j`, or a cold `t` / `o`, at a bank-address
+  current address — puts the program into that bank's state, as `M $f`
+  would, and sends the CPU to `$2000` in it: the built-in monitor's
+  `G F2000`, the KERNAL's far jump.  Every bank `M` takes will do; in
+  a raw bank's state common RAM is off, so a top-level `RTS` there
+  does not reach CSE.  From then on the address is a CPU address in
+  that state (a break shows `2010:`).  `j $2000` goes there in the
+  state as it stands; `g` starts `main`, a CPU address, in the SYS
+  state ([§ The MMU in `M`](#the-mmu-in-m-c128)).  A bank address is
+  not a breakpoint: `b 1.2000` is `;?range` (C8c).
 - `?` is 16-bit.
 - `s` and `l` take either form, as `m` does: a 16-bit address is the
   program's MMU view, a bank address its bank (`s "k" 0f.e000 0f.ffff`
@@ -1571,10 +1586,26 @@ evaluator is the C64's:
   meets the write guard byte by byte: it stops at a byte the guard
   refuses, and pauses at the first byte bound for the source or the
   clipboard to ask (`;!del src? y/n`, the gate below).  At a 16-bit
-  address off the load state both ask first (`;!mmu`, then `;!load?
-  y/n` / `;!save? y/n`).  The result row carries START's form:
-  `; prg  2000-200f`, `; prg  11.0400-11.04ff`
+  address while the view is not the rest state both ask first
+  (`;!mmu`, then `;!load? y/n` / `;!save? y/n`); a bank address is
+  taken at its word, no warning and no question.  The result row
+  carries START's form: `; prg  2000-200f`, `; prg  11.0400-04ff`
   ([disk.md § On c128](disk.md#on-c128)).
+- `a` first puts the view back to the rest state — silently, whatever
+  it was, and so it stays when the assembly fails: after `a`
+  everything is where the KERNAL's `LOAD` would have put it.  A
+  16-bit `.org` then writes that view, bank 0; `.org 1.2000` or
+  `.org 11.2000` writes the bank it names, for that segment alone — a
+  16-bit `.org` after it is bank 0's again, whatever came before
+  ([asm_src.md § _emit_byte](asm_src.md#_emit_byte),
+  [assembler_syntax.md § Directives](../assembler_syntax.md#directives)).
+- At rest the view is bank 0, as the built-in monitor's four-digit
+  addresses are: `$C000` and `$D000` are RAM for `m` and `d` as for
+  `a`, `l` and `s`, so what was assembled or loaded there saves back
+  byte for byte.  The chips and the ROMs are a bank address away
+  (`m 0f.d020`, `d 0f.ff81`), or an `M 15`.  At a break the view is the
+  stopped program's: there `$D020` is the VIC when the program has the
+  I/O in.
 
 At a CPU address, in a KERNAL bank and in raw `10.` the user's zero
 page `$00–$8F` is the swap's image (§ User-ZP view) — RAM 0's page 0
@@ -1596,15 +1627,13 @@ address shows the I/O; RAM 2 and 3 never —
 `M` (upper case) shows and sets the program's MMU state, as the m65's
 shows its map ([§ The map in `r` and `M`](#the-map-in-r-and-m)): one
 row for every stretch of the 64 K that maps alike, and a last row with
-the registers that re-executes as an edit.  In the load state:
+the registers that re-executes as an edit.  At rest, as CSE starts:
 
     2000:M
+    ; map  bank $00
     ; map  0000-03ff 10.0000 common
-    ; map  0400-bfff 10.0400
-    ; map  c000-cfff 10.c000 kernal
-    ; map  d000-dfff 10.d000 io
-    ; map  e000-ffff 10.e000 kernal
-    M cr:0e rc:04 d030:fc
+    ; map  0400-ffff 10.0400
+    M cr:3f rc:04 d030:fc
 
 After `M 15`:
 
@@ -1637,17 +1666,51 @@ exactly bank `NN`'s (`map_bank`: `cfg_tbl`'s value with the bottom
 1 K, or all RAM in a bank with common RAM off).  Not in the rows:
 `$FF00–$FF04`, the MMU's in every state, and the page pointers' pages.
 
-**An edit** changes the program's MMU state — what CPU addresses show
-from then on, what the next resume installs and what the next start
-(`j`, `g`) runs in.  CSE sets the **load state** — BASIC's as a loaded
-program finds it: `cr` `$0E`, `rc` `$04`, the page-0 pointer at page
-0, `d030` `$FC` — at its cold start, at `R` and when it recovers from
-a fault of its own (`cse_recover`), and nowhere else: no start seeds
-it again
-([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
-A run that returns — by `RTS`, a BRK or an NMI, not a step — with
-`cr`, `rc` or the page-0 pointer off the load state's says so:
-`;!mmu` (`post_run_cleanup`, beside `;!stk`).
+**An edit** changes the MMU state CSE holds for the program — what
+CPU addresses show from then on, what the next resume installs and
+what the next `j` starts in.
+
+**Two states are CSE's defaults, both the KERNAL's own** (the
+operator's rulings, 2026-12-04; the model for all three machines is
+[debugger.md § `j` / `g`](debugger.md#j--g)).  The **rest state** is
+bank 0's — `cr` `$3F`, `rc` `$04`, the page-0 pointer at page 0,
+`d030` `$FC`: RAM 0 with no ROM and no I/O, where BASIC's `LOAD` and
+`SAVE` work and the built-in monitor's four-digit addresses point.  It
+is what a 16-bit address shows while no program is stopped; CSE sets
+it at its cold start, at `R`, when it recovers from a fault of its own
+(`cse_recover`) and at every `a`.  The **start state** is the rest
+state with bank 15 set (`cr` `$00`): the ROMs and the I/O in, as
+BASIC's `SYS` starts a program.
+
+- **`g`** starts the program in the start state, whatever the view
+  was, and when the program is over — its `RTS`, or its session
+  ended — the view is what it was before.  A program that runs under
+  `g` runs when `SYS` starts it from disk: code from `$4000` up lies
+  under BASIC's ROM until the program switches that out, there as
+  here.  A cold `t` / `o` at a 16-bit current address is `g`'s start.
+- **`j`** goes where it is told in the state as it stands; a bank
+  address sets that bank's state first, as `M N` would (`j 0f.2000` is
+  `M $f`, then `j $2000`; a cold `t` / `o` at a bank-address current
+  address the same).  It saves nothing and puts nothing back: `M 15`
+  then `j $2000` runs in bank 15 and leaves the view there, and what
+  the code changes, stays.
+- **At a break** the state is the stopped program's: `M` edits it, a
+  step and `c` resume in it, and `j` there only moves the PC (a bank
+  address sets its bank first) and lets the program go on.  A break
+  is never warned about — a program stopped in its own configuration
+  is the normal case.
+- **`;!mmu` after a program's `RTS`** says it handed the MMU state
+  back changed (`cr`, `rc`, the page-0 pointer): after `j` against
+  what the start began with, after `g` against the start state — and
+  there a changed `cr` alone does not count, because `SYS`'s own
+  return repairs it (the KERNAL's far call ends by writing `$00` to
+  `$FF00`, and nothing else).
+- **Before a PRG `s` or `l` at a 16-bit address** CSE warns and asks
+  while the view is not the rest state — at a break, after a `j` that
+  left another state, after `M`'s edit: `;!mmu`, then `;!save? y/n` /
+  `;!load? y/n` (`mmu_gate`, [§ Gating pattern](#gating-pattern)).  A
+  bank address names its memory itself and is never asked about.  `a`
+  asks nothing: it has set the rest state first.
 
 ### `C` — Color (uppercase)
 

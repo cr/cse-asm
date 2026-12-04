@@ -1032,7 +1032,7 @@ numbers** — its entries are
 | **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the empty external socket `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside the KCALL trampoline |
 | **A cell** (bank 0) | `$3F` | RAM 0 | one instruction in a cell routine: the VIC's screen at `0.0400` |
 | **The interrupt's** (bank 15) | `$00` | the KERNAL's own machine | the mirrored entry to `$FF33`, the BRK / NMI stubs' first instruction |
-| **User** | the program's | the load state's `$0E` — BASIC out, RAM 0 to `$BFFF`, the KERNAL and I/O (ruling 3; `RUN` leaves `$00`, `c128_premise.json`) — from CSE's cold start and `R`, until the program or `M` sets another | user code runs |
+| **User** | the program's | the start state's `$00` at `g` — bank 15, as `RUN` leaves it (`c128_premise.json`) —, at `j` the state as it stands or its bank's; at rest CSE holds the rest state's `$3F`, bank 0, for its 16-bit addresses ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)) | user code runs |
 | **Far** | the pointer's: the program's (a CPU address; RAM 0 where its common RAM lies), a KERNAL bank's `GETCFG` value (`0.`–`f.`) | what the program's CPU sees, or what the KERNAL's bank shows | one instruction in a far routine (C3b, C8a, [platform_layer.md § Far memory](platform_layer.md#far-memory)) |
 | **Raw** | `$7E` (CSE's own) for RAM 0 and 2, `$3E` (RAM 0 with I/O) for RAM 1 and 3 — never the target's bank —, with `$D506`'s common RAM off and the page-1 pointer at the page | page 1 is the raw bank's page | one instruction in the raw routine (C8a) |
 | **The screen save** | `$7F`, with `$D506` = `$05` | common RAM's bottom 4 K (bank 0's `$0000–$0FFF`: the VIC's screen at `0.0400`); RAM 1 above it, the I/O out (`1.D000`: the save) | `copy_1000`'s copy (C4, [platform_layer.md § Screen save](platform_layer.md#screen-save)) |
@@ -1066,7 +1066,9 @@ all of it `XCODE`) leaves the floor there, 21 259 B; C5's status probe
 +88) at **`1.8400`**, 21 627 B; C7b's review (−694 B) at
 **`1.8500`**, 21 051 B; Code review 4 (−627 B) at **`1.8600`**,
 20 481 B; C8a's banks and MMU (+1 098 B) at **`1.8300`**, 21 579 B;
-Code review 5 (−81 B) at **`1.8400`**, 21 498 B.
+Code review 5 (−81 B) at **`1.8400`**, 21 498 B; C8b's `s`, `l` and
+the assembler through the MMU and the two states (+711 B) at
+**`1.8100`**, 22 209 B.
 
 *(planned, the ROM installation)* The image at the function ROM's
 addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
@@ -1178,9 +1180,10 @@ at a guarded address is `;?syntax` first.  The MMU's registers are not
 mirrored: `$D50C–$D5FF` read `$FF` and take no write (x128,
 2026-12-03; C128Emu decodes `$D500–$D50B`).  A **breakpoint** (`b`,
 a step's BRK) must read back as code where the program runs: it is
-taken from `workstart` to `$BFFF`, the program region bank 0 shows as
-RAM under the run premise's `$0E` (the C64 rule's sibling:
-`WORKSTART` to `clip_base`); `brk_stub` (common RAM) is a step's one
+taken from `workstart` to `$BFFF`, the program region of bank 0's
+RAM (the C64 rule's sibling: `WORKSTART` to `clip_base`) — from
+`$4000` up it lies beneath BASIC's ROM in the start state, and a
+breakpoint there is hit once the program has switched BASIC out; `brk_stub` (common RAM) is a step's one
 exemption.  A breakpoint is bank 0's RAM byte: patched and restored
 under `$3F`, whatever `$FF00` the program has at either moment, so the
 byte saved is the byte put back and nothing reaches bank 1 or a ROM.
@@ -1189,8 +1192,8 @@ A step's target must also be bank 0's RAM under the program's own
 `$8000–$BFFF` bits 2–3 set) — elsewhere its BRK would not fire; a
 program stepped in a RAM-1 configuration or over a ROM gets `;!range`.  The answer is `;?range` (`;?N: range` from the assembler,
 `;!range` for a step), nothing written.  The assembler writes
-through the program's MMU state from `workstart` up, each byte under
-the guard (C8b).  A PRG `l` meets the guard byte by byte: a refused
+bank 0 from `workstart` up — `a` sets the rest state first — or the
+bank a `.org` names, each byte under the guard (C8b).  A PRG `l` meets the guard byte by byte: a refused
 byte stops it, and the first byte bound for the source or the
 clipboard — RAM 1 from `clip_base` to the floor, data, not CSE — asks
 `;!del src? y/n` and deletes them on a yes; the floor and up, CSE

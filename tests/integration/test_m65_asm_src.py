@@ -107,7 +107,8 @@ def test_the_gate_admits_the_rest_of_memory(s):
 
 def test_the_gate_refuses_cse_and_the_rom_banks_and_writes_nothing(s):
     """memory_design.md § The write guard: CSE's page, the DOS buffers,
-    banks 2-3."""
+    banks 2-3 — no `nop` lands (`a`'s reset writes CSE's own cells at
+    0.1F00 first: debugger.md § `j` / `g`)."""
     orgs = ((0, 0x1F00), (1, 0x1FFF), (2, 0x4000), (3, 0xD000))
     for bank, addr in orgs:
         fpoke(s, bank, addr, [0x00])
@@ -115,7 +116,7 @@ def test_the_gate_refuses_cse_and_the_rom_banks_and_writes_nothing(s):
     assert [r for r in rows(s) if r.startswith(";?")] == [
         f";?{n}: range" for n in (2, 4, 6, 8)]
     for bank, addr in orgs:
-        assert fpeek(s, bank, addr) == [0x00]
+        assert fpeek(s, bank, addr) != [0xEA]
 
 
 def test_a_flat_segment_wraps_at_its_banks_end_not_into_the_next(s):

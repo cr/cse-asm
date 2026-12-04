@@ -12,11 +12,17 @@ MMU state — a row per stretch that maps alike, the RAM beneath as a
 raw bank address, the kind, the bank's number when the state is one —
 and its last row re-executes; `M N` sets bank N's state, the fields
 `cr:` `rc:` `d030:` the registers; a CPU address looks through the
-state, the program's common RAM included; a start runs in it, `R` puts
-the load state back; a run that returns off the load state says
-`;!mmu`, a step does not.  K2: `M`'s refusals apply nothing; a RESTORE
-inside a raw access returns into it, RUN/STOP+RESTORE ends it, and
-either leaves the page-1 pointer and common RAM as they were.
+state, the program's common RAM included.  The two states (C8b,
+[debugger.md § `j` / `g`](../../doc/modules/debugger.md#j--g)): at
+rest bank 0's, which `a` and `R` set; `g` starts in bank 15's and
+gives the view back, `j` starts in the state as it stands or in a bank
+address's and leaves what the code left; `j` at a break goes on;
+a cold step is `g`'s or `j`'s start; `;!mmu` after a program's `RTS`
+by its start's rule, never at a break.  The assembler: bank 0 after
+`a`'s reset, `.org H.AAAA` that bank for its segment.  K2: `M`'s
+refusals apply nothing; a RESTORE inside a raw access returns into it,
+RUN/STOP+RESTORE ends it, and either leaves the page-1 pointer and
+common RAM as they were.
 
 CSE's letters are typed as ASCII capitals; `M` is SHIFT+M (`$CD`),
 `R` SHIFT+R (`$D2`).
@@ -27,12 +33,11 @@ from c128emu.harness import NDX
 from conftest import idle, screen, type_line
 
 M, R = "\xcd", "\xd2"
-LOAD_ROWS = ["; map  0000-03ff 10.0000 common",
-             "; map  0400-bfff 10.0400",
-             "; map  c000-cfff 10.c000 kernal",
-             "; map  d000-dfff 10.d000 io",
-             "; map  e000-ffff 10.e000 kernal",
-             "M cr:0e rc:04 d030:fc"]
+REST_ROWS = ["; map  bank $00",
+             "; map  0000-03ff 10.0000 common",
+             "; map  0400-ffff 10.0400",
+             "M cr:3f rc:04 d030:fc"]
+REST = (0x3F, 0x04)
 
 
 def rows(emu, line):
@@ -67,8 +72,18 @@ def state(emu):
             emu.memory.phys[0x10000 + emu.sym("um_rcr")])
 
 
-def test_m_lists_the_load_state(at_prompt):
-    assert rows(at_prompt, M) == LOAD_ROWS
+def cell(emu, name):
+    return emu.memory[emu.sym(name)]                       # CSE's view of its own cells
+
+
+def test_m_lists_the_rest_state(at_prompt):
+    """At rest a 16-bit address is bank 0's: RAM where the VIC is."""
+    emu = at_prompt
+    assert rows(emu, M) == REST_ROWS
+    emu.memory.phys[0xD020] = 0x5A
+    assert mem_row(emu, "M $D020", "d020")[:2] == "5a"
+    vic = emu.memory.io_read(0x020)
+    assert mem_row(emu, "M 0F.D020", "f.d020")[:2] == f"{vic:02x}"
 
 
 def test_m_n_sets_a_banks_state(at_prompt):
@@ -111,7 +126,7 @@ def test_ms_refusals_apply_nothing(at_prompt):
     for line, err in ((M + " 20", ";?range"), (M + " 15 CR:00", ";?syntax"),
                       (M + " CR:4", ";?syntax"), (M + " CR:7F XX:00", ";?syntax")):
         assert rows(emu, line) == [err], line
-        assert state(emu) == (0x0E, 0x04), line
+        assert state(emu) == REST, line
 
 
 def test_a_cpu_address_looks_through_the_state(at_prompt):
@@ -137,41 +152,98 @@ def test_a_cpu_address_looks_through_the_state(at_prompt):
     assert phys[0x10300] == 0xA5 and phys[0x0300] == page3[0]
 
 
-def test_a_start_runs_in_the_state_and_r_puts_the_load_state_back(at_prompt):
+PEEK_CR = bytes([0xAD, 0x00, 0xFF, 0x8D, 0x00, 0x30])    # lda $ff00; sta $3000
+
+
+def test_j_starts_in_the_state_as_it_stands(at_prompt):
     emu = at_prompt
-    emu.memory.load(0, 0x2000, bytes([0xAD, 0x00, 0xFF, 0x8D, 0x00, 0x30, 0x00, 0x00]))
-    type_line(emu, M + " CR:0F")                           # $0E with the I/O hidden
-    type_line(emu, "J $2000")                              # lda $ff00; sta $3000; brk
+    emu.memory.load(0, 0x2000, PEEK_CR + bytes([0x00, 0x00]))   # ...; brk
+    type_line(emu, M + " CR:0F")                           # bank 0's RAM, the I/O hidden
+    type_line(emu, "J $2000")
     assert emu.memory.phys[0x3000] == 0x0F
     assert state(emu) == (0x0F, 0x04)
-    emu.memory.phys[0x3000] = 0
-    answer_yes(emu, "J $2000")                             # and again (`;!go? y/n`): no start
-    assert emu.memory.phys[0x3000] == 0x0F                 #   seeds it
-    assert state(emu) == (0x0F, 0x04)
     answer_yes(emu, R)
-    assert state(emu) == (0x0E, 0x04)
+    assert state(emu) == REST
 
 
-def test_a_run_that_returns_off_the_load_state_says_so(at_prompt):
+def test_g_starts_as_sys_and_puts_the_view_back(at_prompt):
+    """`g`: bank 15 whatever the view; at its `RTS` the view it found,
+    and no `;!mmu` for a changed `$FF00` — `SYS` repairs that."""
+    emu = at_prompt
+    emu.memory.load(0, 0x2000, PEEK_CR + bytes([0xA9, 0x0E, 0x8D, 0x00, 0xFF, 0x60]))
+    emu.memory.phys[0x3000] = 0xEE                         # ...; lda #$0e; sta $ff00; rts
+    type_line(emu, M + " 1")
+    type_line(emu, "@ $2000")
+    assert ";!mmu" not in rows(emu, "G")
+    assert emu.memory.phys[0x3000] == 0x00                 # bank 15
+    assert state(emu) == (0x7F, 0x04)                      # bank 1's again
+
+
+def test_mmu_after_a_programs_rts(at_prompt):
     emu = at_prompt
     load = emu.memory.load
     load(0, 0x2000, bytes([0xA9, 0x0F, 0x8D, 0x00, 0xFF, 0x60]))    # lda #$0f; sta $ff00; rts
     load(0, 0x2100, bytes([0xA9, 0x05, 0x8D, 0x06, 0xD5, 0x60]))    # lda #$05; sta $d506; rts
     load(0, 0x2200, bytes([0xEA, 0x60]))                            # nop; rts
     load(0, 0x2300, bytes([0x00, 0x00, 0xEA, 0xEA, 0x60]))          # brk; nop; nop; rts
-    assert ";!mmu" not in rows(emu, "J $2200")             # the load state: quiet
-    assert ";!mmu" in rows(emu, "J $2000")
-    assert state(emu) == (0x0F, 0x04)
-    type_line(emu, M + " 16")                              # back, by the raw bank's number
-    type_line(emu, M + " CR:0E RC:04")
-    assert ";!mmu" in rows(emu, "J $2100")
-    assert state(emu) == (0x0E, 0x05)
-    assert ";!mmu" in rows(emu, "J $2300")                 # a break under it
-    assert ";!mmu" not in rows(emu, "T")                   # a step stays quiet
-    type_line(emu, M + " RC:04")
+    assert ";!mmu" not in rows(emu, "J $2200")             # nothing changed: quiet
+    assert ";!mmu" in rows(emu, "J $2000")                 # `j`: any change
+    assert state(emu) == (0x0F, 0x04)                      #   and it stays
+    type_line(emu, M + " CR:3E")                           # the I/O in for $d506
+    type_line(emu, "@ $2100")
+    assert ";!mmu" in rows(emu, "G")                       # `g`: `$d506`
+    assert state(emu) == (0x3E, 0x04)                      #   and the view back
+    assert ";!mmu" not in rows(emu, "J $2300")             # a break: never
+    assert ";!mmu" not in rows(emu, "T")                   # nor a step
     type_line(emu, "X")
-    answer_yes(emu, "J $2200")                             # (a session: `;!go? y/n`)
+    type_line(emu, "C")                                    # its `RTS`, nothing changed
     assert "; rts" in screen(emu) and ";!mmu" not in screen(emu)
+
+
+def test_j_at_a_bank_address_sets_the_bank(at_prompt):
+    emu = at_prompt
+    emu.memory.load(0, 0x2000, PEEK_CR + bytes([0x60]))   # ...; rts
+    emu.memory.phys[0x3000] = 0xEE
+    type_line(emu, "J 0F.2000")                            # `M $f`, then `j $2000`
+    assert emu.memory.phys[0x3000] == 0x00
+    assert state(emu) == (0x00, 0x04)                      # and it stays
+    assert cell(emu, "cur_flat") == 0                      # a CPU address from then on
+    emu.memory.load(1, 0x2000, bytes([0xA9, 0x42, 0x8D, 0x00, 0x21, 0x60]))
+    type_line(emu, "@ 1.2000")                             # lda #$42; sta $2100; rts
+    type_line(emu, "J")                                    # a bare `j` there: bank 1
+    assert emu.memory.phys[0x12100] == 0x42
+    assert state(emu) == (0x7F, 0x04)
+
+
+def test_j_at_a_break_goes_on_there(at_prompt):
+    """No question, the session stays: the program goes on at the
+    address with its registers and stack; a bank address sets its bank
+    first."""
+    emu = at_prompt
+    emu.memory.load(0, 0x2300, bytes([0x00, 0x00, 0x60]))  # brk; rts
+    emu.memory.load(0, 0x2310, bytes([0xE8, 0x60]))        # inx; rts
+    type_line(emu, "J $2300")
+    type_line(emu, "R X:41")
+    type_line(emu, "J 0F.2310")
+    assert "go? y/n" not in " ".join(screen(emu))
+    assert cell(emu, "reg_x") == 0x42 and cell(emu, "dbg_reason") == 1    # DBG_RTS
+    assert state(emu) == (0x00, 0x04)                      # bank 15, left so: `j`'s
+
+
+def test_a_cold_step_starts_as_g_or_j(at_prompt):
+    emu = at_prompt
+    emu.memory.load(0, 0x2000, PEEK_CR + bytes([0x60]))
+    type_line(emu, M + " 1")
+    type_line(emu, "@ $2000")
+    type_line(emu, "T")                                    # `g`'s start: bank 15
+    assert rows(emu, M)[-1].startswith("M cr:00 ")
+    type_line(emu, M + " CR:0E")                           # an edit after the preview
+    type_line(emu, "T")                                    #   is what the first step runs in
+    assert cell(emu, "reg_a") == 0x0E
+    answer_yes(emu, R)
+    type_line(emu, "@ 1.2000")
+    type_line(emu, "T")                                    # `j`'s: bank 1
+    assert rows(emu, M)[-1].startswith("M cr:7f rc:04 ")
 
 
 def raw_scan(emu):
@@ -214,3 +286,57 @@ def test_run_stop_restore_inside_a_raw_access_ends_it(at_prompt):
     assert emu.memory.phys[0x10000 + emu.sym("raw_p1") + 1] == 0   # the window's mark
     type_line(emu, "M 11.2000")
     assert any(r.startswith("11.2000:m 40 41 42 43") for r in screen(emu))
+
+
+# ── C8b: the assembler ────────────────────────────────────────────
+
+def test_a_resets_to_the_rest_state(at_prompt):
+    """`a` sets bank 0's state first, silently: `.org $d027` writes the
+    RAM beneath the VIC; no question, no `;!mmu`."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    vic = emu.memory.io_read(0x027)
+    emu.insert_text(b" .ORG $2000\r LDA #$42\r .ORG $D027\r .DB 5\r")
+    type_line(emu, M + " 15")
+    type_line(emu, "X")
+    type_line(emu, "A")
+    assert state(emu) == REST
+    assert phys[0x2000:0x2002] == b"\xA9\x42" and phys[0xD027] == 5
+    assert emu.memory.io_read(0x027) == vic
+    assert ";!mmu" not in screen(emu) and "y/n" not in " ".join(screen(emu))
+
+
+def test_org_takes_a_bank_for_its_segment(at_prompt):
+    """`.org 11.2000` writes RAM 1; a 16-bit `.org` after it is bank 0's
+    as before it; the row names the bank, the save line the 16-bit
+    blocks only."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    emu.insert_text(b" .ORG $3000\r LDA #$41\r .ORG 11.2000\r LDA #$42\r"
+                    b" .ORG $3010\r LDA #$43\r")
+    type_line(emu, "X")
+    type_line(emu, "A")
+    assert phys[0x3000:0x3002] == b"\xA9\x41"
+    assert phys[0x12000:0x12002] == b"\xA9\x42"
+    assert phys[0x3010:0x3012] == b"\xA9\x43" and phys[0x13010:0x13012] != b"\xA9\x43"
+    rows_ = screen(emu)
+    assert any(r.startswith("; org  11.2000-2001") for r in rows_)
+    assert any(r.startswith("; org  3010-3011") for r in rows_)
+    assert any(r.startswith('3000:s "') and r.rstrip().endswith("$3011") for r in rows_)
+
+
+def test_the_assembler_keeps_out_of_the_source(at_prompt):
+    """An `.org` at the source's own address in RAM 1 is `;?N: range`:
+    the guard's RAM-1 row, the source unchanged."""
+    emu = at_prompt
+    phys, floor = emu.memory.phys, emu.sym("__KBSS_RUN__")
+    target = floor - 0x10                                # inside the source's region
+    emu.insert_text(b" .ORG 11.%04X\r LDA #$42\r" % target)
+    cb = emu.sym("clip_base")                            # a page-0 cell on c128
+    clip = phys[cb] | phys[cb + 1] << 8
+    assert clip <= target < floor
+    before = bytes(phys[0x10000 + clip:0x10000 + floor])
+    type_line(emu, "X")
+    type_line(emu, "A")
+    assert any(r.startswith(";?") and r.endswith("range") for r in screen(emu))
+    assert bytes(phys[0x10000 + clip:0x10000 + floor]) == before

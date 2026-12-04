@@ -230,7 +230,10 @@ info_line_head:
 .ifdef PLATFORM_BANKS
         lda info_bank           ; the range's bank: "b." (a digit)
   .if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
+        bpl :+                  ; c128: the space, rp_flat's form — $00 a
+        and #$1F                ;   CPU address (no prefix), $80 | the bank
         jsr bank_dot
+:
   .else
         ora #$30
         jsr io_putc

@@ -20,10 +20,17 @@ test_disk.py's and test_repl_disk.py's contract, on c128 (K1):
 - `$`: the listing, bank 0's program region and bank 1's source
   untouched; another unit; STOP breaks it;
 - a PRG range: `s` saves what the program's CPU sees (the KERNAL ROM
-  at $E000 under the run premise's $0E), `l` writes bank 0's RAM — to
-  a given address, to the header's, under the I/O at $D000;
+  at $E000 under the run premise's $0E), `l` writes as its CPU writes —
+  to a given address, to the header's, the VIC's registers at $D000 —;
+  the rows carry the space (`; prg  3000-300f`, `; prg  11.4000-…`);
 - the source: `l` and `s` of the editor's text with their counts;
-- a bank address is `;?expr`, nothing sent;
+- C8b: `s` and `l` in every space, through `m`'s accessors (a KERNAL
+  bank, a raw bank, the program's MMU state and common RAM); `s`'s END
+  of another bank `;?range`; off the load state a 16-bit address asks
+  (`;!mmu`, `y/n`), a bank address does not; a load stops at a byte the
+  write guard refuses (`;?range` after the row of what landed), and
+  before the source it asks `;!del src? y/n` — no stops it, yes deletes
+  the source and goes on (K2);
 - RUN/STOP+RESTORE during a SEQ load closes the file (K3);
 - the rows are CSE's only: no `SEARCHING FOR`, no `LOADING`.
 """
@@ -36,7 +43,7 @@ from conftest import idle, type_line
 
 BANK1 = 0x10000
 LDTND = 0x98                       # the KERNAL's open-file count
-PROMPT = re.compile(r"^(?:[01]\.)?[0-9a-f]{4}:$")
+PROMPT = re.compile(r"^(?:[0-9a-f]{1,2}\.)?[0-9a-f]{4}:$")
 OK = "; 00, ok,00,00"
 SRC = b"\xa0NOP\r\xa0RTS\r"
 
@@ -147,32 +154,39 @@ def test_a_prg_range_saved_and_loaded_back(emu, drive):
     data = bytes((k * 7 + 3) & 0xFF for k in range(16))
     poke(emu, 0x3000, data)
     assert run(emu, 's "pp" $3000 $300f') == ['; save "pp."...',
-                                              "; prg  0.3000-300f    16b", OK]
+                                              "; prg  3000-300f    16b", OK]
     assert drive.get("PP.") == b"\x00\x30" + data
     assert run(emu, 'l "pp" $4000') == ['; load "pp."...',
-                                        "; prg  0.4000-400f    16b", OK]
+                                        "; prg  4000-400f    16b", OK]
     assert bank(emu, 0, 0x4000, 16) == data
     poke(emu, 0x3000, bytes(16))
     assert run(emu, 'l "pp" 0') == ['; load "pp."...',
-                                    "; prg  0.3000-300f    16b", OK]
+                                    "; prg  3000-300f    16b", OK]
     assert bank(emu, 0, 0x3000, 16) == data
 
 
-def test_s_saves_what_the_programs_cpu_sees(emu, drive):
-    """Under the run premise's $0E the KERNAL ROM shows at $E000, not
-    the RAM 0 beneath it."""
-    poke(emu, 0xE000, bytes(16))
-    run(emu, 's "rom" $e000 $e00f')
-    rom = bytes(emu._kernal_byte(0xE000 + k) for k in range(16))
-    assert drive.get("ROM.") == b"\x00\xe0" + rom
+def test_s_at_rest_saves_the_ram_under_the_kernal(emu, drive):
+    """At rest a 16-bit address is bank 0's: `s` of `$c000` saves the
+    RAM there — what `a` or `l` put there —, not the ROM over it, and
+    `0f.e000` the ROM."""
+    poke(emu, 0xC000, DATA)
+    run(emu, 's "uk" $c000 $c00f')
+    assert drive.get("UK.") == b"\x00\xc0" + DATA
 
 
-def test_l_under_the_io_writes_bank_0s_ram(emu, drive):
-    data = bytes(range(0x40, 0x50))
-    drive.put("IO.", b"\x00\xd0" + data)
+def test_l_at_rest_writes_the_ram_beneath_the_io(emu, drive):
+    """At rest `$d027` is bank 0's RAM; `0f.d027` the VIC's registers,
+    as bank 15's CPU writes."""
+    data = bytes(range(0x27, 0x2B))                     # sprite colours: CSE leaves them
+    drive.put("IO.", b"\x27\xd0" + data)
+    vic = bytes(emu.memory.io_read(0x027 + k) for k in range(4))
     assert run(emu, 'l "io" 0') == ['; load "io."...',
-                                    "; prg  0.d000-d00f    16b", OK]
-    assert bank(emu, 0, 0xD000, 16) == data
+                                    "; prg  d027-d02a     4b", OK]
+    assert bank(emu, 0, 0xD027, 4) == data
+    assert bytes(emu.memory.io_read(0x027 + k) for k in range(4)) == vic
+    assert run(emu, 'l "io" 0f.d027') == ['; load "io."...',
+                                          "; prg  f.d027-d02a     4b", OK]
+    assert bytes(emu.memory.io_read(0x027 + k) for k in range(4)) == data
 
 
 # ── the source ────────────────────────────────────────────────────
@@ -186,13 +200,94 @@ def test_the_source_loaded_and_saved(emu, drive):
     assert drive.get("SRC") == SRC
 
 
-# ── refused ───────────────────────────────────────────────────────
+# ── C8b: the spaces ───────────────────────────────────────────────
 
-@pytest.mark.parametrize("line", ['s "t" 1.4000 1.4007', 'l "t" 1.5000'],
-                         ids=["save", "load"])
-def test_a_bank_address_is_refused(emu, drive, line):
-    assert run(emu, line) == [";?expr exp val"]
+DATA = bytes((k * 13 + 1) & 0xFF for k in range(16))
+
+
+def test_s_and_l_in_a_bank(emu, drive):
+    kernal = bytes(emu._kernal_byte(0xE000 + k) for k in range(16))
+    assert run(emu, 's "k" 0f.e000 0f.e00f') == ['; save "k."...',
+                                                "; prg  f.e000-e00f    16b", OK]
+    assert drive.get("K.") == b"\x00\xe0" + kernal
+    poke(emu, 0x0400, DATA, 1)
+    assert run(emu, 's "r" 11.0400 11.040f')[1] == "; prg  11.0400-040f    16b"
+    assert drive.get("R.") == b"\x00\x04" + DATA
+    drive.put("PP.", b"\x00\x30" + DATA)
+    assert run(emu, 'l "pp" 11.0200') == ['; load "pp."...',
+                                          "; prg  11.0200-020f    16b", OK]
+    assert bank(emu, 1, 0x0200, 16) == DATA              # RAM 1's own page 2
+    page2 = bank(emu, 0, 0x0240, 16)
+    run(emu, 'l "pp" 1.0280')                            # the KERNAL's bank 1:
+    assert bank(emu, 0, 0x0280, 16) == DATA              #   common RAM, RAM 0's
+    assert bank(emu, 0, 0x0240, 16) == page2
+
+
+def test_ss_end_names_starts_bank(emu, drive):
+    assert run(emu, 's "t" 11.4000 1.4007') == [";?range"]
     assert drive.files == []
+
+
+def gate(emu, line, answer):
+    """Type `line`, which asks y/n; answer; the screen's rows."""
+    keys = line.upper().encode("latin-1") + b"\r"
+    for k in range(0, len(keys), 8):                     # the KERNAL's buffer holds ten
+        emu.inject_keys(keys[k:k + 8])
+        while emu.memory[0xD0]:
+            emu.run_steps(2000)
+    for _ in range(2000):
+        emu.run_steps(5000)
+        if any(emu.screen_text(r).rstrip().endswith("? y/n") for r in range(25)):
+            break
+    else:
+        raise AssertionError(f"{line}: no question")
+    emu.inject_keys(answer)
+    idle(emu, 40_000_000)
+    return [emu.screen_text(r).rstrip() for r in range(25)]
+
+
+def test_off_the_rest_state_a_16_bit_address_asks(emu, drive):
+    poke(emu, 0x5000, DATA, 1)
+    assert run(emu, 's "q" $5000 $500f')[0] == '; save "q."...'   # at rest: no question
+    drive.files.clear()
+    type_line(emu, "\xcd CR:7F RC:07")                  # RAM 1 over a 16 K common bottom
+    rows = gate(emu, 's "m" $5000 $500f', b"N")
+    assert ";!mmu" in rows and ";!save? y/n" in rows and drive.files == []
+    rows = gate(emu, 's "m" $5000 $500f', b"Y")
+    assert drive.get("M.") == b"\x00\x50" + DATA         # RAM 1 at $5000
+    drive.put("PP.", b"\x00\x30" + DATA)
+    gate(emu, 'l "pp" $2000', b"Y")
+    assert bank(emu, 0, 0x2000, 16) == DATA              # common RAM: RAM 0
+    assert run(emu, 'l "pp" 11.6000')[0] == '; load "pp."...'   # a bank address: no question
+    assert bank(emu, 1, 0x6000, 16) == DATA
+
+
+def test_a_load_stops_at_cse(emu, drive):
+    drive.put("PP.", b"\x00\x30" + DATA)
+    first = bank(emu, 0, 0x0204, 4)                      # kcall's first bytes: no
+    assert run(emu, 'l "pp" $01fc') == ['; load "pp."...',   #   operand of its own
+                                        "; prg  01fc-0203     8b", ";?range", OK]
+    assert bank(emu, 0, 0x0204, 4) == first             # common RAM's routines
+    assert emu.memory.phys[LDTND] == 0
+    floor = emu.sym("__KBSS_RUN__")                      # the source empty: CSE's floor
+    rows = run(emu, f'l "pp" 11.{floor - 8:04x}')
+    assert rows[1:] == [f"; prg  11.{floor - 8:04x}-{floor - 1:04x}     8b", ";?range", OK]
+    assert bank(emu, 1, floor - 8, 8) == DATA[:8]
+
+
+def test_a_load_asks_before_the_source(emu, drive):
+    emu.insert_text(SRC)
+    clip = word(emu, "clip_base")
+    drive.put("PP.", b"\x00\x30" + DATA)
+    at = f"11.{clip - 8:04x}"
+    rows = gate(emu, f'l "pp" {at}', b"N")
+    assert ";!del src? y/n" in rows
+    assert source(emu) == SRC and bank(emu, 1, clip - 8, 8) == DATA[:8]
+    assert emu.memory.phys[LDTND] == 0
+    rows = gate(emu, f'l "pp" {at}', b"Y")
+    assert f"; prg  {at}-{clip + 7:04x}    16b" in rows
+    assert source(emu) == b"" and bank(emu, 1, clip - 8, 16) == DATA
+    assert emu.memory.phys[LDTND] == 0
 
 
 # ── an abandoned transfer ─────────────────────────────────────────

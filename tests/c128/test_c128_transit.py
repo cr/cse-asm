@@ -6,8 +6,10 @@ Contract source: [doc/platform_layer.md § User transitions](../../doc/platform_
 [doc/testing.md § The c128 PRG on C128Emu](../../doc/testing.md#c128emu--the-c128-harness).
 
 Needs the C128 ROMs.  From the installed debug PRG at the prompt
-(`at_prompt`), ConfigTear on throughout.  K1: a fresh start's machine
-is the run premise; a program that changes `$FF00`, the page-0 pointer,
+(`at_prompt`), ConfigTear on throughout.  K1: `g`'s fresh start is
+the start state, `j`'s at rest the rest state (C8b, debugger.md § `j` /
+`g`: the programs here need the I/O, so they start with `j 0f.2000`,
+in bank 15); a program that changes `$FF00`, the page-0 pointer,
 `$D030` and a function key's length, then BRKs, finds CSE's machine in
 place while CSE runs and is resumed by `c` with exactly its own; its
 top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its keys back.  The
@@ -101,18 +103,21 @@ def to_prompt_or(emu, addr, max_steps=3_000_000):
         emu.remove_trap(loop)
 
 
+BANK15 = b"J 0F.2000\r"                                # the I/O in: bank 15
+
+
 def at_break(emu):
-    run(emu, MACHINE, b"J $2000\r")
+    run(emu, MACHINE, BANK15)
     idle(emu)
     return emu
 
 
-def test_a_fresh_start_is_the_run_premise(at_prompt):
+def test_a_fresh_start_by_g_is_the_start_state(at_prompt):
     emu = at_prompt
-    run(emu, asm(0xEA, [0x4C, ORG & 0xFF, ORG >> 8]), b"J $2000\r")
+    run(emu, asm(0xEA, [0x4C, ORG & 0xFF, ORG >> 8]), b"@ $2000\rG\r")
     emu.run_until(ORG, max_cycles=3_000_000)
     stub = emu.sym("brk_stub") - 1
-    assert machine(emu)[:4] == (0x0E, (0, 0), RCR_CSE, D030_CSE)
+    assert machine(emu)[:4] == (0x00, (0, 0), RCR_CSE, D030_CSE)
     assert emu.cpu.sp == 0xF4
     assert emu.memory.phys[0x01F5:0x01F7] == bytes([stub & 0xFF, stub >> 8])
     assert emu.memory.phys[0x0A04] & 1 == 0                # BASIC's interrupt part off
@@ -130,16 +135,16 @@ def test_a_programs_machine_is_resumed_exactly(at_prompt):
 
 def test_the_top_level_rts_ends_at_brk_stub(at_prompt):
     emu = at_prompt
-    run(emu, asm(0x60), b"J $2000\r")
+    run(emu, asm(0x60), b"J $2000\r")                      # `j` at rest: bank 0
     emu.run_until(emu.sym("brk_stub"), max_cycles=3_000_000)
-    assert emu.memory.cr == 0x0E                            # the program's, in common RAM
+    assert emu.memory.cr == 0x3F                            # the program's, in common RAM
     idle(emu)
     assert emu.memory[emu.sym("in_userland")] == 0
     assert machine(emu) == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE, bytes(10))
 
 
 def at_ram1_break(emu):
-    run(emu, RAM1_ENTRY, b"J $2000\r")
+    run(emu, RAM1_ENTRY, BANK15)
     emu.memory.load(1, ORG + len(RAM1_ENTRY), RAM1_BODY)  # where RAM 1 takes over
     emu.tear_check = False                                 # the program tears itself on purpose:
     emu.add_trap(emu.sym("c_brk_stub"),                     #   CSE's switches are guarded again
@@ -170,13 +175,13 @@ def test_a_break_without_common_ram_in_ram_0_resumes(at_prompt):
     emu = at_prompt
     prog = asm(lda(0x00), sta(0xD506), [0x00, 0x00])   # common RAM off, BRK
     after = ORG + len(prog)
-    run(emu, prog + asm(0xE8, [0x4C, after & 0xFF, after >> 8]), b"J $2000\r")
+    run(emu, prog + asm(0xE8, [0x4C, after & 0xFF, after >> 8]), BANK15)
     idle(emu)
     assert not any("map" in emu.screen_text(r) for r in range(25))
     assert emu.memory[emu.sym("um_rcr")] == 0x00
     emu.inject_keys(b"C\r")
     assert to_prompt_or(emu, after)
-    assert (emu.memory.cr, emu.memory.rcr) == (0x0E, 0x00)
+    assert (emu.memory.cr, emu.memory.rcr) == (0x00, 0x00)
     assert emu.memory.read_bank(1, emu.sym("in_userland")) == 0x80   # CSE's BSS
 
 
@@ -272,6 +277,6 @@ def test_an_interrupt_at_every_instruction_of_a_ram_1_resume(at_prompt, kind):
 
 def test_an_nmi_at_every_instruction_of_the_breaks_entry(at_prompt):
     emu = at_prompt
-    run(emu, MACHINE, b"J $2000\r")
+    run(emu, MACHINE, BANK15)
     emu.run_until(AFTER - 2, max_cycles=3_000_000)          # the BRK
     _sweep(emu, emu.sym("save_userland_state"), WANT)

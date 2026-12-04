@@ -110,8 +110,8 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
 ; it).  SCR_STA / SCR_LDA, FAR_STA / FAR_LDA (platform.inc).
         .export scr_sta__io_scr, scr_sta_ed_scr, scr_sta_ed_tmp
         .export scr_lda__io_scr, scr_lda_ed_tmp
-        .export far_sta_rp_ptr, far_sta_rp_ptr2, far_sta_asm_pc
-        .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr, far_lda__io_tmp
+        .export far_sta_rp_ptr, far_sta_rp_ptr2
+        .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr
         .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
         .export row_at, row_sta         ; SCR_ROW_AT / SCR_ROW_STA
         .export rawc, rawc_v, rawc_ph, rawc_pl  ; repl.s raw_acc
@@ -325,9 +325,8 @@ vdc_fill:
 
 ; The USER pointers' tails: the configuration the pointer's third byte.
         STA_ENTRY "far_sta_", rp_ptr, user_sta
-        STA_ENTRY "far_sta_", rp_ptr2, user_sta
-        STA_ENTRY "far_sta_", asm_pc
-user_sta:
+        STA_ENTRY "far_sta_", rp_ptr2   ; (asm_pc, _io_tmp: through the REPL's
+user_sta:                               ;   accessors since C8b)
         sta fs_op + 1
         stx f_xs
         tax
@@ -336,8 +335,7 @@ user_sta:
         jmp far_sta
         LDA_ENTRY "far_lda_", rp_ptr, user_lda
         LDA_ENTRY "far_lda_", rp_ptr2, user_lda
-        LDA_ENTRY "far_lda_", _dasm_ptr, user_lda
-        LDA_ENTRY "far_lda_", _io_tmp
+        LDA_ENTRY "far_lda_", _dasm_ptr
 user_lda:
         sta fl_op + 1
         stx f_xs

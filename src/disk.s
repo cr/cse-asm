@@ -13,6 +13,9 @@
         .export floppy_read_status, fl_buf
         .export list_directory, disk_abort
         .export disk_load_prg, disk_save_prg
+.ifdef PLATFORM_DISK_ACC
+        .export callback                ; repl.s: `s`'s byte routine (sv_byte)
+.endif
         .export disk_load_seq, disk_save_seq
         .export disk_seq_bytes, disk_seq_lines
 
@@ -620,6 +623,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 ;   SA=0 puts the file there.  A file with no byte after its header
 ;   is an error (LOAD would wait for data forever).
 ; ═════════════════════════════════════════════════════════
+.ifndef PLATFORM_DISK_ACC
 .proc disk_load_prg
         sta _io_tmp             ; save addr lo
         stx _io_tmp+1           ; save addr hi
@@ -687,6 +691,46 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         pla                     ; end lo
         rts
 .endproc
+.endif
+.ifdef PLATFORM_DISK_ACC
+; ═════════════════════════════════════════════════════════
+; disk_load_prg (c128, C8b) — the PRG "<name>,p,r" on LFN 2 / SA 2,
+; every byte, its header's two first, handed to the byte routine A/X
+; (repl.s ld_byte: C=1 stops the load) until READST says the end.
+; disk_ptr = the name.  Out: A = 0 the file read or stopped, 1 the
+; drive failed (a read error bit before a byte is handed on); X = 0;
+; fl_buf the drive's status.
+; ═════════════════════════════════════════════════════════
+.proc disk_load_prg
+        sta callback
+        stx callback+1
+        lda #'r'
+        ldx #'p'
+        jsr _disk_open_name
+        bcc :+
+        jmp _disk_fail          ; (_disk_open_buf closed LFN 2)
+:       ldx #2
+        KCALL CHKIN
+@read:  KCALL CHRIN
+        pha
+        KCALL READST
+        sta eof_flag
+        and #$83                ; a read error: the byte is not the file's
+        bne @fail
+        pla
+        jsr _callback           ; C=1: the routine stops the load
+        bcs @end
+        bit eof_flag            ; the last byte (bit 6)?
+        bvc @read
+@end:   jsr _close2_status      ; the drive's word into fl_buf
+        lda #0
+        tax
+        rts
+@fail:  pla
+        jsr _close2_status
+        jmp _fail_ret
+.endproc
+.endif
 
 ; ═════════════════════════════════════════════════════════
 ; _seq_open — the SEQ entries' start: the callback (A/X) saved, then
@@ -856,17 +900,26 @@ _fail_ret:
         lda _io_tmp+1
         KCALL CHROUT
 
-        ; Write payload: size bytes from _io_tmp (a user address)
+        ; Write payload: size bytes from _io_tmp (a user address; c128:
+        ; from the byte routine in callback, repl.s sv_byte, C8b)
+.ifndef PLATFORM_DISK_ACC
         FAR_USER _io_tmp
         ldy #0
         beq @test               ; always
 @lp:    FAR_LDA _io_tmp
+.else
+        jmp @test
+@lp:    jsr _callback           ; A = the next byte
+.endif
         KCALL CHROUT
+.ifndef PLATFORM_DISK_ACC
         ; advance _io_tmp
         inc _io_tmp
         bne :+
         inc _io_tmp+1
-:       ; decrement size
+:
+.endif
+        ; decrement size
         lda @size_lo
         bne :+
         dec @size_hi

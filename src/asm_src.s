@@ -24,6 +24,9 @@
         .export         asm_def_bank
 .endif
         .export         seg_print_save
+.ifdef PLATFORM_ASM_CB
+        .export         asm_cb, asm_spc                 ; repl.s: asm_poke
+.endif
         .export         cpu_names, cpu_lookup           ; repl.s `u`
 
         .import         io_is_blank, pet_to_scr             ; cse_io.s
@@ -37,6 +40,8 @@
         .import         fold_char_a                         ; symtab.s
 .ifdef PLATFORM_WIDE
         .import         expr_eval32, expr_bank              ; expr.s
+.endif
+.ifdef PLATFORM_FLAT
         .import         info_bank                           ; log.s
 .endif
         .import         sym_define, sym_clear, sym_stamp, sym_fwd   ; symtab.s
@@ -99,6 +104,12 @@ _ib_idx:        .res 1          ; write index into _insn_buf
 _as_q           = _eb_end       ; the operand copy's quote state (.bas's
                                 ;   _eb_end is a directive's, never live here)
 
+.ifdef PLATFORM_ASM_CB
+asm_cb:         .res 2          ; the REPL's routine (cmd_asm sets it): C=0 a
+                                ;   byte, C=1 `.org`'s bank literal (asm_src.md)
+asm_spc:        .res 1          ; the open segment's space: $00 the view (bank 0
+                                ;   after `a`'s reset), $80 | a `.org`'s bank
+.endif
 ; ── Segment tracking (streaming during pass 1) ──────────────────────────
 _seg_pc:        .res 2          ; start address of current segment
 _min_pc:        .res 2          ; global lowest origin
@@ -120,7 +131,10 @@ SEG_XCODE
 ; The single gate for every output byte — c64: only the workspace,
 ; WORKSTART <= asm_pc < clip_base, as bp_range_check; m65: the write
 ; guard (mem.s far_write_ok: not CSE's page, the DOS buffers, banks
-; 2-3) — and never after a wrap past $FFFF (_pc_wrap).  Otherwise the byte is
+; 2-3); c128: a 16-bit segment from WORKSTART up, then repl.s's asm_poke
+; through asm_cb (the segment's space, asm_spc; the write guard) — and
+; never after a wrap past
+; $FFFF (_pc_wrap).  Otherwise the byte is
 ; dropped and _oor set — do_pass reports `range` once for the line.
 ; An asm_pc wrap past $FFFF sets _pc_wrap.  Preserves A and X.
 _emit_byte:
@@ -139,12 +153,15 @@ _emit_byte:
         pla
         bcc @ok                 ; (C=1: @oor, below)
 .endif
-.ifdef PLATFORM_C128
-        ldy asm_pc+1            ; the program region, WORKSTART..$FEFF
-        cpy #>WORKSTART         ;   (bank 0's RAM: asm_pc's configuration)
-        bcc @oor
-        iny
-        bne @ok                 ; not $FF (else @oor, below)
+.ifdef PLATFORM_ASM_CB
+        ldy asm_spc             ; a bank's segment: the guard alone
+        bne @cb
+        ldy asm_pc+1            ; a 16-bit one from WORKSTART up, then
+        cpy #>WORKSTART         ;   the REPL's routine: the segment's
+        bcc @oor                ;   space and the write guard (asm_poke)
+@cb:    clc                     ; C=0: a byte
+        jsr _emit_cb            ; C=1: refused, nothing written
+        bcc @adv                ; (else @oor, below)
 .endif
 .ifdef PLATFORM_C64
         ldy asm_pc+1
@@ -160,8 +177,10 @@ _emit_byte:
 @oor:   ldy #1
         sty _oor
         bne @adv                ; always
+.ifndef PLATFORM_ASM_CB
 @ok:    ldy #0
         FAR_STA asm_pc
+.endif
 @adv:   inc asm_pc              ; asm_pc and asm_size += 1
         bne :+
         inc asm_pc+1
@@ -172,6 +191,10 @@ _emit_byte:
         inc asm_size+1
 :       rts
 
+.ifdef PLATFORM_ASM_CB
+_emit_cb:
+        jmp (asm_cb)            ; A the byte, asm_pc its address; A, X kept
+.endif
 ; ── _emit_word ────────────────────────────────────────────────────────────
 ; Emit 16-bit little-endian word from A (lo) / X (hi).
 _emit_word:
@@ -680,7 +703,16 @@ d_bas:  lda #<BASIC_START
         sta expr_val+2
         sta expr_val+3
 .endif
+.ifdef PLATFORM_ASM_CB
+        lda #0                  ; bank 0's
+        jsr _org_spc
+.endif
+.ifdef PLATFORM_C64
         jsr _set_org
+.endif
+.ifdef PLATFORM_M65
+        jsr _set_org
+.endif
         jmp emit_bas
 
 d_org:
@@ -703,9 +735,29 @@ d_org:
         bcc _set_org
 @bad:   jmp _bad_val_err
 .else
+  .ifdef PLATFORM_ASM_CB
+        sec                     ; a bank literal (repl.s asm_lit, C=1):
+        jsr _emit_cb            ;   C=1 taken — A its space, expr_val the
+        bcs _org_spc            ;   offset, expr_ptr past it
+  .endif
         jsr expr_eval
         cmp #2
+  .ifdef PLATFORM_ASM_CB
+        bcs _org_bad
+        lda #0                  ; a 16-bit origin: the view, bank 0
+; _org_spc — `.org`'s segment in space A: the open one closed in its own
+; space first, then the new one's (asm_src.md § _emit_byte).
+_org_spc:
+        pha
+        jsr _seg_log_close
+        pla
+        sta asm_spc
+        jmp _set_org
+_org_bad:
+  .endif
+  .ifdef PLATFORM_C64
         bcc _set_org
+  .endif
         jmp _bad_val_err
 .endif
 
@@ -778,6 +830,10 @@ _seg_log_close:
         ora asm_pc+3            ; (`s` saves CPU memory)
         bne @print
 .endif
+.ifdef PLATFORM_ASM_CB
+        lda asm_spc             ; a bank's segment: not in the save range
+        bne @print
+.endif
         lda _max_pc             ; _max_pc := asm_pc (the exclusive
         cmp asm_pc              ;   end) when above it
         lda _max_pc+1
@@ -804,6 +860,10 @@ _seg_log_close:
         lda asm_pc+2            ; the segment's bank: "b."
         sta info_bank
 .endif
+.ifdef PLATFORM_ASM_CB
+        lda asm_spc             ; the segment's space: "H." for a bank's
+        sta info_bank
+.endif
         lda #0
         sta rp_save2            ; no highlight
         lda #<str_tag_org
@@ -822,7 +882,7 @@ _seg_log_close:
         sbc #0
         sta rp_cnt+1
         jsr seg_line
-.ifdef PLATFORM_WIDE
+.ifdef PLATFORM_FLAT
         lda #0                  ; info_bank is 0 outside a range row
         sta info_bank           ; (prg_line reads it)
 .endif
@@ -1287,9 +1347,6 @@ asm_set_cpu:
         sta asm_pc
         lda _def_org+1
         sta asm_pc+1
-.ifdef PLATFORM_C128                    ; (m65: the bank's own stores below)
-        FAR_BANK asm_pc, BANK_USER      ; bank 0's RAM, the whole run
-.endif
 .ifdef PLATFORM_WIDE
         lda asm_def_bank        ; the default segment: the default
         sta asm_pc+2            ; origin's bank (a flat current address)
@@ -1297,6 +1354,10 @@ asm_set_cpu:
         lda asm_def_bank+1
         sta asm_pc+3
         sta expr_bank+1
+.endif
+.ifdef PLATFORM_ASM_CB
+        lda #0                  ; the default segment: the view, bank 0
+        sta asm_spc
 .endif
         jsr _seg_log_open       ; open the default segment
 @loop:  ; Call ed_read_line(_line_buf)

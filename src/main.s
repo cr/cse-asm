@@ -105,6 +105,9 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import define_ws_syms
         .import sym_clear
         .import dbg_init, bp_init
+.ifdef PLATFORM_VIEW
+        .import run_over                ; debugger.s: end_debug_body's
+.endif
         .import save_userland_state, restore_userland_state
         .import run_user
         .import brk_stub
@@ -1498,8 +1501,13 @@ hw_reinit_body:
 
 ; end_debug_body — discard any active debug context.  Preserves
 ; editor state and bp_table; unpatches live breakpoints so the
-; user's program memory reflects what they actually wrote.
+; user's program memory reflects what they actually wrote.  The
+; program is over: a `g` start's view back (run_over, debugger.md
+; § `j` / `g`).
 end_debug_body:
+.ifdef PLATFORM_VIEW
+        jsr run_over
+.endif
         jsr unpatch_all                 ; first: step_cleanup zeroes the
                                         ; step slots it would restore
         lda #0

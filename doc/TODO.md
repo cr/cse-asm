@@ -3150,6 +3150,18 @@ without an object format.
   nothing, and A2(b) instead.  Measure first: how many symbols a real
   program of the workspace's size defines (the test corpus).
 
+- [ ] **A9. `.org` for another address than it writes to — code
+  that a loader relocates** (the operator, 2026-12-04; later, not
+  scheduled).  A segment's bytes go to one address and are assembled
+  for another, so that a loader's code can move the segment at run
+  time: the labels, `*` and the branches take the run address, the
+  emitter and the `; org` row the load address (ca65's `LOAD` / `RUN`
+  split, ACME's `!pseudopc`).  To design: the syntax (a second
+  argument of `.org`, or a directive pair around the block), what the
+  rows and the save line show, how it meets A5's segment to disk and
+  the bank forms (m65 `.org 4.2000`, c128 `.org 11.2000`: a load bank
+  and a run address).
+
 - [ ] **Not in v1.2 — macros** (`.macro` / `.endmacro`, § Ideas ›
   Features): the biggest cost of the directive family (a text buffer
   for the body, argument substitution, a nesting stack) for a gain
@@ -6570,11 +6582,16 @@ sixteen banks, `$10`–`$13` RAM 0–3 raw.
    load state at its cold start and at `R`, and no fresh start seeds
    it again (this replaces ruling 3's "every fresh start"; the m65
    keeps its seed).  `j` and `g` start in the state `M` or the last
-   run left.
+   run left *(amended 2026-12-04: `g` starts in the start state and
+   puts the view back, `j` takes the state as it stands or a bank's —
+   § C8b — the two states)*.
 5. **A warning, not a refusal, when the state is not the load
    state**: `;!mmu` when a run returns (RTS, BRK, NMI; a step stays
    quiet), and with C8b in `a`'s report and as a `y/n` gate of a
-   16-bit `s` / `l`.
+   16-bit `s` / `l` *(amended 2026-12-04: `;!mmu` at a program's
+   `RTS` only, by its start's rule; `a` sets the rest state and asks
+   nothing; the gate of a 16-bit `s` / `l` while the view is not the
+   rest state — [§ C8b — the two states](#c8b--the-two-states-the-amendment-2026-12-04-awaiting-the-operators-go))*.
 6. **`M`** lists the state as the m65's lists its map and takes the
    bank numbers the prompt takes, `$0`–`$13`, by the number rule
    (`M 15` is `M $f`); its row holds `cr`, `rc` and `d030`.  The page
@@ -7036,6 +7053,9 @@ reading, and cheap.
 
 ### C8b — `s`, `l` and the assembler through the MMU: the delta (2026-12-04, awaiting the operator's Go)
 
+**Go: the operator, 2026-12-04 — items 1–8, the test time found in
+the transit sweeps first.**
+
 *The operator, 2026-12-04: "Start C8b".  The rulings it rests on are
 C8's (§ C8 — the delta, rulings 3, 5 and 7): `s` and `l` use the MMU's
 view at a 16-bit address and the bank at a bank address; a `y/n` gate
@@ -7177,6 +7197,340 @@ that fails.  Tier X +1 test, ~+5 s.
 
 **For the operator's Go:** items 1–8, and the test time found in the
 transit sweeps.
+
+### C8b — the two states: the amendment (2026-12-04, awaiting the operator's Go)
+
+*Raised at Step 6's door, C8b's code written and uncommitted: the
+operator asked how the KERNAL's own `LOAD` and `SAVE` address memory,
+and over the day ruled the model below — for all three machines, and
+by their word (ruling C) as part of C8b.  Readings of mine on the way
+(bank 0 for `a` / `s` / `l` in every state; `g` seeding the old load
+state `$0E`; the m65's `j` keeping its seed) were written up and
+taken back; nothing of them stands.*
+
+**The rulings** (the operator, 2026-12-04, in their words):
+
+- *"cse starts warm starts to M 0 which makes no practical difference
+  for assembling, loading, just saving works very much more like
+  expected (nobody wants to see and save the BASIC ROM).  But g ensure
+  sys conditions and the rts handler restores it to what g found."*
+- *"It's probably best if assembling also resets the userland map so
+  that everything is in a well-defined state after a successful
+  assembly."* — *"Reset first and silently, don't restore on failure.
+  'a resets userland to defaults' is the defined behavior users will
+  learn to expect."*
+- *"g is the everyday 'basic' runner and j is its raw cousin for
+  people who know what they are doing, like jumping into a current
+  non-default MMU mapping.  …  j mirrors the 16/32 bit conventions,
+  such that 16 bit jumps through and into current userland mmu state,
+  and 32 bit sets userland to the requested map and then jumps to the
+  16 bit address through that mmu map."*
+- On `j` at a break: *"don't end the session, just do what is asked.
+  Think of j as a manual stick for prodding the cpu wherever it is
+  currently at in userland."*
+- On the machines: *"Let's make everything consistent across the
+  platforms."* — *"j should be consistently 'raw' and g consistently
+  'defaulty' on the mega65 as well unless there is a very good reason
+  things are different on the platform."*
+- On `.org`: *"The assembler can and will assemble to bank 1 if it
+  encounters '.org 1.xxxx' or '.org 11.xxxx' …  Be careful that '.org
+  yyyy' after '.org xx.yyyy' does not change behavior from the other
+  way around!"* — the write guard already in the byte's path stays:
+  *"If it's already protected, then leave it."*
+- On the warnings: *"You get the !mmu warning on RTS after g if the
+  MMU is left in a state that would break the system even though cse
+  can handle it."* — *"After a j run the state stays as it was left
+  by the code that was jumped to.  Warn only on '!mmu' change, but
+  keep it."*
+- The cold step and `l` / `s`: as recommended — a cold step is `g`'s
+  start, at a bank address `j`'s; `l` and `s` do not reset the view,
+  they ask (*"asymmetric"*).
+- On the shape: *"the most simple, elegant, consistent, and efficient
+  mental model of operation …  few and natural rules that are easy to
+  remember, and the implementation will flow naturally"* — the six
+  simplifications of the review taken (*"Yes, rewrite it"*).
+
+**The model** — four rules and two notices, the same on c64, c128 and
+m65 ([debugger.md § `j` / `g`](modules/debugger.md#j--g), the owner):
+
+1. **Addresses.**  A 16-bit address goes through the current view —
+   the program's memory state as CSE holds it.  An address with a bank
+   means that bank, and for a start: run in it.
+2. **`g`, the everyday start.**  A fresh program in the *start state*,
+   whatever was there; when the program is over — its `RTS`, or its
+   session ended — the view is what it was before.
+3. **`j`, the raw one.**  Goes where it is told in the state as it
+   stands, or in the bank its address names; with no session a fresh
+   start, at a break the stopped program goes on there — no question,
+   the session stays.  It saves nothing and puts nothing back.
+4. **`a` and `R` reset** to the *rest state* — `a` first and
+   silently, kept on failure.
+
+A cold step is a start under rules 1–3: `g`'s at a plain current
+address, `j`'s at one that names a bank.
+
+| | Rest state (what 16 bits show, no program stopped) | Start state (what `g` gives) | A bank in `j`'s address |
+|---|---|---|---|
+| c64 | — one view | the CPU port's image `$2F` / `$36` | — |
+| c128 | KERNAL bank 0: `cr:3f rc:04`, the page-0 pointer, `d030:fc` | the rest state with bank 15 set (`cr:00`), as `SYS`; the port's image | `M N`'s state |
+| m65 | the run premise's bank state | the same, with the cold start's vectors and display | the far start's (at a break: the far map alone) |
+
+- **`;!mmu`** after a program's `RTS` when it handed the memory state
+  back changed (c128, m65) — after `j` against what the start began
+  with, after `g` against the start state; on c128 a changed `$FF00`
+  alone does not count after `g`, because `SYS` repairs it.  Never at
+  a break.
+- **A 16-bit `s` / `l` asks** (`;!mmu`, `y/n`) while the view is not
+  the rest state — c128 only: only there do they go through the view.
+  A bank address never asks.
+
+On c128 a 16-bit `.org` writes the view, bank 0 after `a`'s reset;
+`.org H.AAAA` writes that bank for its segment alone.
+
+**The facts** *(recorded 2026-12-04, read in the ROMs: BASIC
+318019-04, KERNAL 318020-05)*:
+
+- The KERNAL's `LOAD` and `SAVE` have no bank of their own: the far
+  fetch and store take `$C6`, `SETBNK`'s data bank (`ldx $c6` at
+  `$F7C4` / `$F7CE`) — any of the sixteen.
+- BASIC's `LOAD` / `SAVE` / `VERIFY` pass **bank 0** (`lda #0 · ldx
+  #1 · jsr $9287` at `$91F6`; `$9287` is `SETBNK` behind BASIC's own
+  bank switch), and so do five calls in the disk commands (`lda #0 ·
+  tax` before `$A0A1`, `$A14D`, `$A19E`, `$A1C2`, `$A3A0`; not each
+  matched to its keyword).
+- The monitor's `L` / `S` / `V` pass **bank 0** (`sty $c6` at
+  `$B33E`), or the bank digit of an address given (`sta $c6` at
+  `$B38B`).  Its `G` jumps through `JMPFAR` (`$B1D6–$B1DC`) and its
+  `J` through `JSRFAR` (`$B1DF`), in the address's bank (bank 0 for a
+  four-digit address as the number parser leaves it; not traced
+  further).
+- `BLOAD` / `BSAVE` pass `$011F` (`$A1FD`, `$A243`): the `Bn`
+  parameter (`$A5AA`), else `BANK`'s cell `$03D5` (`$A3DF`) — 15
+  unless the program said otherwise (the power-on value not read
+  here).  In bank 15 a save from `$4000` up reads the ROMs and a load
+  there writes the RAM beneath: the pair does not round-trip.
+- **`SYS` puts `$FF00` back, and nothing else.**  BASIC's `SYS`
+  reaches the program through `JSRFAR` (`jmp $FF6E` at `$58B1`),
+  whose common-RAM routine ends `lda #$00 · sta $FF00 · rts` (the
+  ROM's copy at `$F83B`): a returning program is in bank 15 again
+  whatever it left in `$FF00`; `$D506` and the page pointers stay as
+  it left them.
+- The listings `M` gives today for the two states (C128Emu, the
+  debug PRG): `M 0` — `; map  bank $00` · `0000-03ff 10.0000 common`
+  · `0400-ffff 10.0400` · `M cr:3f rc:04 d030:fc`; `M 15` —
+  `; map  bank $0f` and the six rows README shows.
+
+- **The builds today** (read in the source, 2026-12-04).  c64: the
+  CPU port's image is seeded once, by `dbg_init` (`$2F` / `$36`);
+  after that `j` and `g` both start with the port the last run left.
+  m65: `run_user` calls `seed_bank_state` at every fresh start, `j`'s
+  and `g`'s alike, and a cold preview seeds too — so what `M` or `r`
+  edit after a preview is overwritten by the first step's seed.  c128
+  (C8a): no start seeds.  The m65's saved state holds more than the
+  map: the interrupt vectors (`um_vec`) and the display's registers
+  (`um_vic`), which `seed_bank_state` takes from CSE's live ones.
+
+**The readings the delta rests on** (mine; each the operator's to
+overrule at the Go):
+
+1. **Raw on m65 is raw whole.**  A plain `j` there starts with
+   everything the saved state holds as the last code left it — the
+   map, the port, `$D030`, and with them the interrupt vectors and the
+   display's registers: a dead program's IRQ handler and screen mode
+   come back at the next `j`.  (On c64 and c128 `$0314` is live
+   throughout, so a handler outlives its program there already.)  `g`,
+   `a` and `R` give the clean machine.  Splitting the m65's state so
+   that `j` kept the map but got fresh vectors would be a second kind
+   of raw and more code.
+2. **`g`'s warning on m65 counts any change** of the map, the port or
+   `$D030`: what the MEGA65's `SYS` repairs at a program's return is
+   not recorded yet.  A fact to read; the rule narrows when it is.
+3. **c64**: `g` sets the port's image, `j` does not; no view, so
+   nothing to give back, and no warning — the port is one byte `m`
+   shows.
+4. `g` to an address the start state shows as ROM (c128: `main` from
+   `$4000` up) starts all the same, as `SYS` would: no check.  That is
+   the failure the model is there to show.
+5. RUN/STOP+RESTORE at the prompt (a redraw) keeps the view.
+6. `j`'s warning compares the state at `RTS` with the state at its
+   start (after a bank address's set).  An `M` edit at a break in
+   between shows as a change.
+7. c128: a raw bank is a start like any bank `M` takes; with common
+   RAM off its top-level `RTS` cannot reach CSE.
+8. In a bank's segment the labels and `*` are 16-bit; the save line
+   covers the 16-bit segments only (the m65's rule for bank 0).
+9. The m65's `a`, `l` and `s` stay as they are — bank 0, whatever the
+   map — so no question there.  That is the one place the machines
+   differ, and its reason is the m65's `LOAD` (the KERNAL's own, by
+   bank number); a byte loop like C8b's would change it, a cycle of
+   its own (with the m65's half of *a PRG `l` can overwrite CSE*).
+
+**Step 1 — done.**  debugger.md § `j` / `g` rewritten as the model's
+owner (the four rules, the three machines' table, `;!mmu`), the
+command matrix (`j`'s own row), § dbg_init (c128), § run_user and
+§ seed_bank_state's callers (m65: the REPL seeds, `far_map`), § Cold
+preview (the state set once).  repl.md: § The MMU in `M` (the two
+states, five bullets), § Banks (c128) (the CPU row, a bank address as
+a start, `s` / `l`, `a` and `.org`, the view at rest), § Banks (m65)
+(the commands row, the far start as `j`'s rule, `M`'s edit and `j`),
+the commands table (`j`, `g`, `t`), the gating table (`g` alone asks;
+the c128 `s` / `l` row), the error table's `;!mmu`.
+platform_layer.md § User transitions (both machines' fresh start, the
+seeds' callers).  userland_contract.md: § On m65 (the start state, raw
+`j`), § On c128, the C64's zero page (the port at `g`).  asm_src.md
+(the c128 paragraphs, `asm_spc`, the bank literal's reader),
+assembler_syntax.md (**On c128** `.org`), disk.md § On c128,
+memory_design.md, glossary (*rest state*, *start state*, *fresh start
+/ resume*), log.md, loader.md, testing.md, README (the `j` and `g`
+rows, *Ending a debug session*, the MEGA65's map text, § The C128's
+banks whole, § Your program's rules, the `;!mmu` and `;!debug` rows).
+
+*Cost line* (estimates; every figure measured at Step 4).  **c64**
+~+20 B (`j` at a break ~±10, `g`'s port seed ~10): in its 77 / 76
+blocks.  **m65** ~+70–100 B (`j` at a break with `far_map` ~15, the
+seeds moved from `run_user` to the commands ~15, `um_found` — 14 B of
+state — taken, compared and put back ~40, `;!mmu`'s row and string
+~15): 28 834 B has 94 B to its 113 blocks — **at the line; 114 blocks
+if it crosses**, a commit of its own first.  **c128** ~+150–190 B on
+C8b as written (the two states and `um_found` ~25, `g` ~15, `j`'s bank
+start through `M`'s setter less the refusals ~10, `j` at a break ~10,
+the cold step ~15, the return's rule and the put-back less the old
+call ~40, `a`'s seed 3, `.org`'s bank with `asm_spc`, the row and the
+save line's rule ~45; less the `mmu_warn` after `a` 3): ~22 100–22 140
+B, **87 blocks** (22 272), the floor `1.8100`.  C8b whole then
+~+600–640 B against its line's 250–350: the scope is the operator's
+(ruling C).  The c64's and the m65's PRGs differ from 61dc1818's — a
+commit of their own that says why.  BSS: c128 +7 (`um_found` 5, the
+start's kind 1, `asm_spc` 1), m65 +15, c64 +0.  Cycles, common RAM,
+the stack: none.
+
+**Step 2 — CDD Analysis** (docs against C8b's working tree).
+
+*Items for the Go:*
+
+1. **The seeds leave `run_user`** (m65): `seed_bank_state` is called
+   by the commands — `g`, the cold step (as now), a far start, `a`,
+   and `g`'s program's end — and no longer at `MODE_JUMP`.  On every
+   machine the start routine then installs what it finds.
+2. **`um_found` and the start's kind** (c128: 5 cells; m65: the 9 of
+   `um_map`…`um_d030` and the record's 5): taken by every seeded or
+   fresh start — `g`'s to put back, `j`'s to compare.
+3. **`g`** (repl.s's handler; `cmd_jmp`'s gate moves to it,
+   `debug_ask` stays shared with `a`): `um_found` := the state, the
+   start state, kind := `g`.  c64: the port's two bytes (the seed
+   `dbg_init` has, as a routine).  c128: `seed_c128`, bank 15 through
+   `M`'s setter, the port's.  m65: `seed_bank_state`.
+4. **`j`** (`cmd_jmp`, all machines): `dbg_reason` ≥ `DBG_BRK` →
+   `brk_at_cur`, `pre_userland_run`, `set_run_mode` — no `debug_ask`,
+   no `cse_end_debug`; else a fresh start with nothing seeded,
+   `um_found` := the state, kind := `j`.  A bank address first: c128
+   `M N`'s setter (`cmd_map`'s bank body as a subroutine; the two
+   refusals of a bank-address start go); m65 with no session the far
+   start as now (`start_bank`, `seed_bank_state`), at a break
+   `far_map` alone (the seed's tail as an entry), a refused address
+   `;?range`.
+5. **The cold step** (`cmd_step`'s `DBG_NONE` path): item 3 at a
+   plain current address, item 4's bank part at one that names a
+   bank, before `show_cold_preview`.
+6. **The program's end.**  `post_run_cleanup` at `DBG_RTS` (c128,
+   m65): `;!mmu` by the kind — `g`: the state against the start
+   state's (c128: `um_rcr`, `um_p0` only); `j`: against `um_found` —,
+   and for `g` the state := `um_found` (m65: after `seed_bank_state`,
+   so the vectors and the display are the clean ones).  The same
+   put-back where a `g`-kind session is ended (`cse_end_debug`), so a
+   `g` at a break finds the first view again.  c128's call that
+   warned at every return goes.
+7. **`a`**: the rest state before `asm_assemble` (c128 `seed_c128`,
+   m65 `seed_bank_state`); c128's `mmu_warn` after the report goes.
+8. **`.org`'s bank** (c128): `parse_flat_ptr1` and its `hex_run`
+   move to expr.s, where the REPL's arguments, the row prefix and
+   `d_org` call it (m65: the prefix's reader, moved with it; 0 B);
+   `d_org` takes a literal's bank into `asm_spc`, else `$00`; the
+   pass start and `.bas` set `$00`; `asm_poke` writes in `asm_spc`'s
+   space; `_emit_byte`'s `WORKSTART` floor for a 16-bit segment only;
+   the row's `info_bank` := `asm_spc`; `_min_pc` / `_max_pc` from
+   16-bit segments only.  *If the move costs more than ~20 B on any
+   build, `.org`'s bank becomes a cycle of its own after C8b.*
+9. **`s` / `l`'s gate** is C8b's: `mmu_off` compares with the rest
+   state — `c128_premise`'s first byte `$3F`, no code.
+10. **The rest of C8b stands**: the `CHRIN` loop, the guard per
+    page, the stop and the pause for the source, `s` through
+    `zp_peek`, both commands in either form, `info_bank` as a space,
+    `asm_cb`.
+
+*Handoff audit (C14):*
+
+| Consumer | Holds? |
+|---|---|
+| `c128_premise`'s readers (`seed_c128`, `mmu_off`; `R`, `cse_recover`) | by intent: every one now means the rest state |
+| a c128 program under the start state | common RAM's bottom on: `brk_stub` reached by its `RTS`; the KERNAL and the I/O in |
+| breakpoints and steps (memory_design.md § The write guard (c128)) | unchanged: a breakpoint is RAM 0's byte under `$3F`; a step over ROM is `;!range` by the program's own `$FF00` — under the start state that covers `$4000–$BFFF` until the program switches BASIC out |
+| `run_user`'s `MODE_JUMP` on m65 (`seed_bank_state`'s caller) | the one caller removed; `cse_recover` and `dbg_init` keep theirs |
+| the m65's cold preview, then `M` / `r ml:` | holds now: the first step no longer seeds over the edit |
+| `seed_bank_state`'s `bank_state_swap` first (CSE's record live) | called at the prompt in every new place, as at the preview today — to walk for `g`'s program's end (inside `post_run_cleanup`) |
+| `cmd_jmp::debug_ask` (`a`'s and `g`'s gate) | kept; only `j` leaves it |
+| `set_run_mode` after a cold preview | `j` at such a break pushes the sentinel as `c` does |
+| `dbg_bp_hit`, `brk_skip_user` | `c`'s alone: `j` neither deletes the breakpoint nor steps over a user BRK |
+| `parse_flat_ptr1`'s callers (`exec_line`'s prefix, `addr_arg`) | the same routine at a new address; `rp_addr` / `rp_flat` set by the caller's side |
+| C128Emu's tests that start code with `J` (22 lines in four files); the m65's and the c64's that rest on `j`'s seed or its question | restated (Step 3) |
+
+*Not received, filed:* the m65's `a` / `l` / `s` through the view
+(reading 9); what the MEGA65's `SYS` repairs (reading 2); a breakpoint
+at a bank address (C8c, planned); `.org` for a run address other than
+the load address (§ The assembler, A9); the README's table of contents
+(§ Pre-release, Docs).  *Withdrawn:* the bug filed this morning, *`a`'s
+save line under a ROM saves the ROM* — at rest `s` reads bank 0, so it
+does not arise.
+
+**Step 3 — TDD Analysis.**  Tests first, failing.
+
+*c128* (`tests/c128/test_c128_mmu.py` unless named):
+
+| Test | K | Holds |
+|---|---|---|
+| the rest state | K1 | `M` at the prompt: bank 0's rows; `m $d020` reads RAM 0's byte and `m 0f.d020` the VIC's; after `R` and after `a` the same (restates `test_m_lists_the_load_state`) |
+| `g` starts as `SYS` | K1 | `M 1`, `g` into a program that breaks: `M` shows `cr:00 rc:04`; at its `RTS` the view is bank 1's again, no `;!mmu` though the program changed `$FF00` |
+| `g`'s warning | K2 | a program that returns with `$D506` changed, and one with the page-0 pointer moved: `;!mmu`; the view put back all the same |
+| a `g` program ended at a break | K2 | `g`, a break, `g`, `y`, the program's `RTS`: the first view, not the break's; `a` at the break: the rest state |
+| `j` in the state as it stands | K1 | `M 15`, `j`: runs in bank 15 and leaves the view there; from the rest state `j` runs with RAM where the KERNAL was (a `brk` planted at `10.ffd2` is hit) |
+| `j` at a bank address | K1 | `j 0f.2000` and `f.2000:j`: bank 15, PC `$2000`, the prompt a CPU address; `j 11.2000` runs RAM 1's code |
+| `j`'s state stays | K1 | a program that leaves `cr:0e`: `;!mmu`, `M` shows `cr:0e`; one that changes nothing: quiet |
+| `j` at a break | K1 | a break, `j ADDR`: no question, the program goes on there with its registers and stack, `c` afterwards resumes the same session; `j f.ADDR` sets bank 15 first |
+| the cold step | K1 | `t` at a 16-bit prompt: the preview's `M` shows `cr:00`; at `f.2000:` bank 15 by `j`'s rule; an `M` edit after the preview is what the first step runs in |
+| `a` resets | K1 | `M 15`, `a`: the view bank 0, with an error in the source too; `.org $d027` the RAM beneath the VIC; no question, no `;!mmu` (restates `test_the_assembler_writes_as_the_cpu_writes`) |
+| `.org` in a bank | K1 | `.org 11.2000` writes RAM 1, the row `; org  11.2000-2001`; `.org $3000` after it and before it writes bank 0 alike; into the source `;?N: range` (keeps `test_the_assembler_keeps_out_of_the_source`); the save line names the 16-bit block only |
+| the gate | K1 | (`test_c128_disk.py`) at a break and after `M 15` a 16-bit `s` / `l` ask, at rest and at a bank address not (restates `test_off_the_load_state_a_16_bit_address_asks`) |
+| a round trip under the KERNAL | K2 | `.org $c000`, `a`, the save line re-executed: the file's bytes are the code's |
+| Tier X | K5 | the D71 run starts its program with `g`; a `j 0f.…` start on x128 |
+
+*c64 and m65* (`tests/integration/test_kernel_transition.py` and its
+m65 sibling, `test_m65_repl.py`):
+
+| Test | K | Holds |
+|---|---|---|
+| `j` at a break | K1 | both: no question, the program goes on at the address with its registers and stack, the session kept (restates the `j` gate's tests; `g`'s and `a`'s gates stand) |
+| `g` sets the start state | K1 | c64: a program that left `$01` = `$35` and returned — `g` starts with `$36`, `j` with `$35`.  m65: `M`'s edit, then `g`: the program runs in the premise's map and the edited view is back at its end; then `j`: runs in the edited map |
+| raw `j` on m65 | K2 | a program that leaves another map and returns: `;!mmu`, `M` shows it, the next plain `j` starts in it; `a` puts the premise's back; a flat `j` at a break runs in the far map with the rest of the state as it stood |
+| the cold preview's edit | K2 | m65: `t`, `r ml:…`, `t` — the step runs in the edited map (by the source it fails before: the first step's seed) |
+| Tier X | K5 | xmega65: `j` at a break, and a plain `j` after a map-changing program |
+
+*Restated across the c128 path:* the starts in `test_c128_monitor.py`,
+`test_c128_transit.py` and `test_c128_vdc_display.py` (a fresh start's
+premise is the start state's `$00`; a `J` into code that calls the
+KERNAL becomes `G` or `J 0F.…`), and every `m` / `d` at rest that
+expected a ROM or a chip.  *Test time:* the c128 path ~+8 s on its
+59.9 s of 60 — **75 s proposed**; the main suite ~+2 s, to be measured
+against its 60 s at Step 4 (it stood near the line) — the operator's
+if it crosses; Tier X +3 tests, ~+10 s of its 60.
+
+**Go: the operator, 2026-12-04 — the model, the nine readings,
+items 1–10, the budgets as proposed.**
+
+**For the operator's Go:** the model's four rules and two notices,
+the nine readings and items 1–10; the c128's **87 blocks** and floor
+`1.8100` (a commit of its own, first); the c128 path's budget **75
+s**; the c64's and the m65's PRGs changing, the m65's 114 blocks if
+its change crosses the line.
 
 ### Open rulings (the operator's)
 
@@ -7786,7 +8140,9 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 ### Bugs — both platforms
 
 - [ ] **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
-  2026-12-02; filed on the operator's word with C5's Go).  The write
+  2026-12-02; filed on the operator's word with C5's Go).  *The
+  C128's half fixed by C8b (2026-12-04): its load is a byte loop under
+  the write guard; the C64's and the MEGA65's halves stay open.*  The write
   guards name `m`, `.`, `f`, `T`, the assembler and breakpoints
   ([memory_design.md § The write guard (m65)](memory_design.md#the-write-guard-m65),
   [§ (c128)](memory_design.md#the-write-guard-c128); on c64 `f` / `T`
@@ -8057,6 +8413,11 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   caller can reach the last column.
 
 ### Docs
+
+- [ ] **The README needs a table of contents** (the operator,
+  2026-12-04; later).  It has grown past 1 300 lines with the three
+  machines' sections; a contents list after the introduction, by
+  heading, kept by hand or checked by a doc audit.
 
 - [x] **A ca65 warning on every C64 assembly of debugger.s** —
   **fixed 2026-11-30** (M0's Q1): the label sits inside the

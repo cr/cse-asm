@@ -164,6 +164,12 @@ def run(request, cse_m65_prg):
             out["far_out"] = list(xm.read(OUT, 5))
             typed(bytes([STOP]) + b".CONST MID 77\r" + bytes([STOP]))
             out["asm"] = typed(b"A\r")
+            xm.write(0x3100, bytes([0x00, 0x00, 0x60]))        # BRK; RTS
+            xm.write(0x3110, bytes([0xA9, 0x5A, 0x8D, 0x00, 0x32, 0x60]))  # LDA #$5A; STA $3200; RTS
+            typed(b"J $3100\r")                                # a session (after `a`: the premise's map —
+                                                               #   the far start's stays for a raw `j`)
+            out["jbrk"] = typed(b"J $3110\r")                  # `j` there: it goes on
+            out["jbrk_out"] = list(xm.read(0x3200, 1))
             out["names"] = xm.read(flat(BANK_CSE, 0x0100), 0x40)
             out["mid"] = typed(b"? MID\r")
             disk = xm.mounted_d81()
@@ -244,6 +250,13 @@ def test_a_far_start_runs_through_a_cbdos_call_in_its_far_map(run):
     rows = run["far"]
     k = next(i for i, r in enumerate(rows) if r.rstrip() == "; rts")
     assert rows[k + 1].rstrip().endswith("ml:e400 mh:8300")
+
+
+def test_j_at_a_break_goes_on_without_a_question(run):
+    """debugger.md § `j` / `g`: no question, the session's program goes on
+    at the address (C8b, all three machines)."""
+    assert run["jbrk_out"] == [0x5A]
+    assert not any("go? y/n" in r for r in run["jbrk"])
 
 
 def test_q_from_the_d81_ends_in_basic_65(run):

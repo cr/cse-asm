@@ -53,7 +53,7 @@ KCODE, XCODE — copied there from its load position in bank 0 by the
 **copier**, a 27-byte routine the loader first puts in page 1 (`$0100`,
 the stack's page, which every configuration shows) between the job
 loop and the entry: it reads under
-the loader's configuration (`$0E`, the run premise's: BASIC's ROM out,
+the loader's configuration (`$0E`: BASIC's ROM out,
 RAM 0 to `$BFFF` — the image, which the link bounds below `$C000`
 (`LOADIMG` in `c128_cse.cfg.in`) — and the KERNAL's ROM above), writes
 under `$7F` (RAM 1; common RAM below `$0400`) and puts the read

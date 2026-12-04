@@ -951,7 +951,9 @@ machine they check is
   saved from the editor, both files read back with `c1541` (a SEQ as
   `name,s`), and `j 4.2000` of a program poked into bank 4: the record
   holds the far map, a CBDOS call returns into bank 4, `r` shows
-  `ml:e400`.  CBDOS's status has no
+  `ml:e400`; after `a` (the premise's map again: a raw `j` would run
+  in the far map the far start left), `j` at a break goes on without a
+  question (C8b).  CBDOS's status has no
   space after the code: `00,ok,00,00`.  The release D81 and the
   README's two starts (reset boot, `DLOAD "AUTOBOOT.C65"`) are left
   manual.
@@ -1243,9 +1245,11 @@ Tier X: the release PRG, `RUN` on `x128`, shows the same splash and
 prompt as on C128Emu (`tests/emulator/test_c128_boot.py`); there too,
 since C8a, the raw window on x128 itself — a raw write and read of
 RAM 1's page 2 and of the RAM beneath RAM 0's MMU registers, the
-KERNAL's bank 1 beside them, `M 15`'s rows, the MMU left as CSE runs.  The
-transitions (C3a, `test_c128_transit.py`): a fresh start gives the run
-premise (`$FF00` = `$0E`, the page-0 pointer at physical page 0,
+KERNAL's bank 1 beside them, `M 15`'s rows, the MMU left as CSE runs;
+since C8b `j 0f.2000` running in bank 15 and `g` giving bank 1's view
+back.  The
+transitions (C3a, `test_c128_transit.py`): a fresh start by `g` gives
+the start state (`$FF00` = `$00`, the page-0 pointer at physical page 0,
 `$D030` = `$FC`, SP `$F6` with the `brk_stub` sentinel on top); a
 program that changes `$FF00`, the page-0 pointer, `$D030` and a
 function key's length, then BRKs, is resumed by `c` with exactly that
@@ -1290,16 +1294,37 @@ bank 0's — an undo that was right read as line 255.  The disk
 machine): with no drive, `$`, `s` and `l` answer the C64's rows,
 no hang, no file left open (the KERNAL's `$98`); with one, the drive's
 status after each, `$` the listing with bank 0 untouched,
-STOP breaking it, a PRG range `s` from bank 0 as the program sees it
-and `l` back to a given address and to its header, a load under the
-I/O landing in RAM 0, the source `s` and `l` with their counts, a bank
-address `;?expr` with nothing sent, RUN/STOP+RESTORE during a SEQ load
-closing the file; no KERNAL message on the screen.  Tier X
+STOP breaking it, a PRG range `s` from bank 0
+and `l` back to a given address and to its header, a load at `$d027`
+writing the RAM beneath the VIC and at `0f.d027` its registers, the
+source `s` and `l` with their counts, RUN/STOP+RESTORE during a SEQ
+load closing the file; no KERNAL message on the screen.  C8b there:
+`s` and `l` in a KERNAL bank and a raw bank, `s`'s END of another bank
+`;?range`, the gate while the view is not the rest state (`;!mmu`,
+`y/n`: at a break and after `M`; a bank address not asked), a load
+stopped by the guard at common RAM's routines and at
+CSE's floor (the row, `;?range`, the status), and a load into the
+source asking `;!del src? y/n` — no stops it, yes deletes the source
+and goes on (K2); `test_c128_mmu.py`: the two states (`M` at rest
+bank 0's rows; `g` starting in the start state and putting the view
+back, `;!mmu` only for `$D506` or the page-0 pointer; `j` in the state
+as it stands and in a bank address's, its state left and `;!mmu` for
+any change; `j` at a break going on without a question; the cold step
+of either kind), the assembler (`a` setting the rest state, `.org
+$d027` the RAM beneath the VIC, `.org 11.2000` RAM 1 and a 16-bit
+`.org` after it bank 0 again, its `.org` into the source `;?N:
+range`).  On c64 and m65 (`test_kernel_transition.py`, the m65's
+sibling): `j` at a break goes on at the address, the session kept;
+`g` sets the start state (c64: the port's image; m65: the premise's
+map after `M`'s edit, the edited view back at the program's end) and a
+plain `j` does not; m65 `;!mmu` after a `j` that changed the map.  Tier X
 (`tests/emulator/test_c128_d71.py`): the c128 D71 on a true-drive 1571
 in `x128` (the KERNAL's fast serial), `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541
 -list` and the status, a PRG `s` with its status and `l` back, the
-source `s` listed and read back by `c1541` after `x128` quits (6.4 s,
-one `x128` for the module).  80 columns (C6): `tests/c128/conftest.py`'s
+source `s` listed and read back by `c1541` after `x128` quits, and
+(C8b) a PRG `l` into RAM 1 running into the source: the load pauses on
+the fast serial for `;!del src? y/n`, and after `y` every byte lands
+(~6 s, one `x128` for the module).  80 columns (C6): `tests/c128/conftest.py`'s
 `at_prompt_80` is the booted machine with the KERNAL's `SWAPPER` run
 before the PRG is installed (C128Emu boots in 40 columns: the 40/80
 key is not modelled), so CSE's cold start finds the VDC active; on it

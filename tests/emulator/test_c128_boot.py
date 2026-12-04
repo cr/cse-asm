@@ -177,6 +177,14 @@ RAW_LINES = [b"M 11.0200 01 02 03 04\r",                # RAM 1's own page 2 (ra
              b"M 10.FF00 A1 A2 A3\r",                   # the RAM beneath the MMU (rawi, $7E)
              b"M 10.FF00\r",
              b"M 1.0200\r",                             # the KERNAL's bank 1: common RAM there
+             b"M $3000 EE\r",                           # C8b, the two states: at rest bank 0's RAM
+             b"M $2000 AD 00 FF 8D 00 30 60\r",         # lda $ff00 · sta $3000 · rts
+             b"J 0F.2000\r",                            # `j` in bank 15
+             b"M 0.3000\r",
+             b"\xcd 1\r",                               # the view: bank 1
+             b"@ $2000\r",
+             b"G\r",                                    # `g`: bank 15, then the view back
+             b"\xcd\r",
              b"\xcd 15\r"]                              # M 15: bank 15's map
 
 
@@ -203,12 +211,16 @@ def x128_cse_rows(prg, lines):
 def test_the_raw_banks_and_m_work_on_x128():
     """The raw window on x128 itself: a raw write and read of RAM 1's
     page 2 and of the RAM beneath RAM 0's MMU registers, the KERNAL's
-    bank 1 beside them, `M 15`'s rows — and the MMU left as CSE runs."""
+    bank 1 beside them, `M 15`'s rows — and the MMU left as CSE runs.
+    C8b's two states: `j 0f.2000` runs in bank 15, `g` gives the view
+    back (debugger.md § `j` / `g`)."""
     prg, _ = c128_prg()
     rows, mmu = x128_cse_rows(prg, RAW_LINES)
     assert any(r.startswith("11.0200:m 01 02 03 04") for r in rows)
     assert any(r.startswith("10.ff00:m a1 a2 a3") for r in rows)
     assert not any(r.startswith("1.0200:m 01 02 03 04") for r in rows)   # RAM 0's page 2 there
+    assert any(r.startswith("0.3000:m 00") for r in rows)                 # `j 0f.2000` ran in bank 15
+    assert "M cr:7f rc:04 d030:fc" in rows                                # `g` gave bank 1's view back
     for want in ("; map  bank $0f", "; map  4000-bfff 10.4000 basic",
                  "; map  d000-dfff 10.d000 io", "M cr:00 rc:04 d030:fc"):
         assert want in rows, want

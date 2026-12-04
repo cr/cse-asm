@@ -140,8 +140,12 @@ Used by `cmd_info` for multi-line memory-map displays.
 `0.aaaa-bbbb` — except while the assembler writes a segment row (the
 segment's bank, asm_src.s's `_seg_log_close`,
 [asm_src.md](asm_src.md)) and while `cmd_info` writes its rows; both
-set it back to 0.  **On c128** the same, with the bank digit and the
-dot through `bank_dot` (below).
+set it back to 0.  **On c128** `info_bank` holds a space, `rp_flat`'s
+form (C8b): `$00` a CPU address — no prefix, the form of the assembler's
+rows and of a PRG row at a 16-bit address — and `$80` | the bank a bank
+address, its one or two digits and the dot through `bank_dot` (below):
+`cmd_info`'s rows and a PRG `s` or `l` at a bank address (repl.s's
+`prg_row`), which set it back to `$00`.
 
 **State:** m65 and c128: `info_bank` (BSS, 1 byte, exported).
 

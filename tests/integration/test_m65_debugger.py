@@ -548,7 +548,9 @@ def test_a_programs_bank_state_survives_a_break(emu, name):
     assert got[3] == (0xC7 if "mapl" in b else 0x3B)
 
 
-def test_a_fresh_start_takes_the_run_premises_bank_state(emu):
+def test_gs_fresh_start_takes_the_run_premises_bank_state(emu):
+    """`g` seeds the premise before the start (debugger.md § `j` / `g`);
+    run_user itself seeds nothing."""
     ready(emu)
     m = emu.memory
     b = BANKINGS["all three"]
@@ -556,8 +558,9 @@ def test_a_fresh_start_takes_the_run_premises_bank_state(emu):
     run_user(emu, CODE)                            # breaks with the program's state
     user_code(emu, [0xA5, 0x01, 0x8D, 0x00, 0x17, 0xAD, 0x30, 0xD0, 0x8D, 0x01, 0x17,
                     0x00, 0x00])
+    emu.jsr(emu.sym("seed_bank_state"), b=CSE_BP)    # `g`'s start state: the REPL seeds
     emu.cpu.sp = 0x100 | STACK_TOP
-    run_user(emu, USER)                            # `j`: a fresh start
+    run_user(emu, USER)                            # `g`: a fresh start
     assert (m.read_flat(0x1700), m.read_flat(0x1701)) == (PREMISE_PORT[1], PREMISE_D030)
     assert (emu.memory[emu.cell("um_map") + 0], emu.memory[emu.cell("um_map") + 2]) == \
         (USER_MAP[0] >> 8, USER_MAP[1] >> 8)
@@ -1079,7 +1082,7 @@ def test_a_programs_irq_and_nmi_vectors_are_swapped_out_while_cse_runs(emu):
     """userland_contract.md § 5.4: at a break IIRQ and INMI are the cold
     start's (the table it read, vec_buf: the KERNAL's IRQ handler, the
     stub's NMI entry), the program's are its copy (um_vec) and come back
-    with `c`; a fresh start gives the cold start's."""
+    with `c`; `g`'s fresh start gives the cold start's."""
     ready(emu)
     m = emu.memory
     cse = [word(emu, "vec_buf"), m[emu.cell("vec_buf") + 4] | m[emu.cell("vec_buf") + 5] << 8]
@@ -1100,7 +1103,8 @@ def test_a_programs_irq_and_nmi_vectors_are_swapped_out_while_cse_runs(emu):
     got = [m.read_flat(0x1700 + k) | m.read_flat(0x1701 + k) << 8 for k in (0, 2)]
     assert got == [HANDLER, HANDLER]
     assert [vec(emu, 0), vec(emu, 4)] == cse       # the exit's break swapped them
-    user_code(emu, copy_out, at=CODE)               # a fresh start
+    user_code(emu, copy_out, at=CODE)               # `g`'s fresh start
+    emu.jsr(emu.sym("seed_bank_state"), b=CSE_BP)    # `g`'s start state: the REPL seeds
     emu.cpu.sp = 0x100 | STACK_TOP
     run_user(emu, CODE)
     got = [m.read_flat(0x1700 + k) | m.read_flat(0x1701 + k) << 8 for k in (0, 2)]
@@ -1113,8 +1117,8 @@ SELECTION = (0xD020, 0xD021, 0xD070)    # border, background, palette banks
 def test_a_programs_display_selection_survives_a_break(emu):
     """userland_contract.md § 2 On m65: border, background and $D070 are
     captured with the bank state; CSE shows its theme and bank 3
-    meanwhile; `c` gives the program its own back; a fresh start gets
-    what the screen shows (the theme, $FF)."""
+    meanwhile; `c` gives the program its own back; `g`'s fresh start
+    gets what the screen shows (the theme, $FF)."""
     ready(emu)
     m = emu.memory
     mine = (0x02, 0x05, 0x1B)
@@ -1134,7 +1138,8 @@ def test_a_programs_display_selection_survives_a_break(emu):
     resume(emu, stop="main_loop_top")
     assert m[emu.cell("dbg_reason")] == DBG_RTS
     assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == mine
-    user_code(emu, readback + [0x60], at=CODE)          # a fresh start
+    user_code(emu, readback + [0x60], at=CODE)          # `g`'s fresh start
+    emu.jsr(emu.sym("seed_bank_state"), b=CSE_BP)    # `g`'s start state: the REPL seeds
     emu.cpu.sp = 0x100 | STACK_TOP
     run_user(emu, CODE, stop="main_loop_top")
     assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == cses
