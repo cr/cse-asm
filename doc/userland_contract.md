@@ -550,10 +550,12 @@ screen save; at every return from the program CSE writes back the
 screen and attribute addresses and the VDC's cursor mode, and every
 redraw the VDC's background (register 26), so a program may move
 them, but the VDC's RAM it changes stays changed.
-CSE's disk commands work on bank 0: `l` of a PRG writes bank 0's RAM
-(under the program's ROMs and I/O too), `s` saves what the program's
-CPU sees, and `$` streams the directory, writing none of the
-program's memory ([disk.md § On c128](modules/disk.md#on-c128)).
+CSE's disk commands work in the monitor's spaces: `s` and `l` of a PRG
+read and write each byte as `m` does — at a 16-bit address through the
+program's MMU state, at a bank address in that bank —; a load stops at
+a byte the write guard refuses and asks before it overwrites the
+source; `$` streams the directory, writing none of the program's
+memory ([disk.md § On c128](modules/disk.md#on-c128)).
 
 ## 4. Stack contract
 

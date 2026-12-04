@@ -525,7 +525,8 @@ program sees there:
 | `u` | `u [MODE]` | Show or set the CPU mode of the assembler and the disassembler ([CPU modes](#cpu-modes)) |
 
 `a` prints one `; org AAAA-BBBB NNb` row per block of code (the C128
-and the MEGA65 name the bank: `; org  0.2000-201b`), then `; ok` and a
+and the MEGA65 name the bank: `; org  0.2000-201b`; the C128 writes
+through your program's MMU state and shows CPU addresses), then `; ok` and a
 ready-made save line for the code in bank 0 (`AAAA:s "proj" $bbbb` —
 cursor up and RETURN saves the binary; none when all of it went to
 another bank), or `; N err` after the error rows.  After a
@@ -1076,7 +1077,13 @@ are the KERNAL's own, with four more:
 - A bank address is a literal: `1.2000` as typed, never part of an
   expression (`1.2000+4` is `;?expr`).  Values are 16 bits.
 - Your program runs at a CPU address: `j`, `b`, `t` and `o` take CPU
-  addresses only, and `s` and `l` save and load bank 0.
+  addresses only.
+- `s` and `l` take either kind, as `m` does: `s "rom" 0f.e000 0f.ffff`
+  saves the KERNAL ROM, `l "data" 11.0400` loads into RAM 1 itself, and
+  `l "pic" $2000` loads where your program's MMU state puts `$2000`.
+  A load stops at a byte CSE refuses to write; before its first byte
+  would land in your source text or the clipboard it asks `;!del src?
+  y/n`, and a yes deletes them, as `k` does.
 - A C128 with 128 K has RAM 0 and RAM 1; there RAM 2 and 3 are RAM 0
   and 1 again, and CSE shows and writes what the machine does.
 - Everything is readable; CSE refuses to write only where a write
@@ -1109,7 +1116,10 @@ CPU address shows that state, a resume installs it and `j` or `g`
 starts in it: `M 15` then `d $ff81` disassembles the KERNAL.  CSE sets
 the state a loaded BASIC program finds (`cr:0e rc:04`) when it starts
 and at `R`, and never again by itself; when a run comes back in
-another state CSE says so with `;!mmu`.
+another state CSE says so with `;!mmu`, and so does `a` after its
+report — the assembler writes through that state too.  `s` and `l` at
+a 16-bit address ask first in another state (`;!mmu`, then `;!save?
+y/n` or `;!load? y/n`).
 
 A break keeps your program's `$ff00`, its zero-page pointer, its RAM
 configuration, `$d030` and its function keys, and a resume puts them
@@ -1310,10 +1320,10 @@ runs nothing, `+ nosuch` moves nowhere.
 |-----|---------|
 | `;!unsaved` | The source has unsaved changes (before the `k`, `Q` and source-`l` questions) |
 | `;!debug` | A debug session is stopped at a break (before the `a`, `j`, `g` questions) |
-| `;!<action>? y/n` | Confirm `del src` (`k`), `quit` (`Q`), `init` (`R`), `load`, `asm`, `go`; `y` proceeds, any other key cancels |
+| `;!<action>? y/n` | Confirm `del src` (`k`; on the C128 also a load about to write into your source text), `quit` (`Q`), `init` (`R`), `load`, `save` (C128), `asm`, `go`; `y` proceeds, any other key cancels |
 | `;!range` | A step was refused: its next instruction is outside your memory |
 | `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
-| `;!mmu` | C128: your program came back with an MMU state other than the one a loaded program starts in (`M` shows it); a warning, nothing is changed |
+| `;!mmu` | C128: your program's MMU state is not the one a loaded program starts in (`M` shows it) — after a run came back, after `a`, and before `s` or `l` at a 16-bit address, which then ask; a warning, nothing is changed |
 | `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; the session ends |
 | `;!long LNN` | Source line `NN` is wider than a source line may be: 39 columns on the C64, 79 on the C128 and the MEGA65 (after a load or save) |
 | `;!a shadow` | An instruction — in the source or after `.` — wrote `asl a` (or another accumulator form) while a label `a` is defined.  The accumulator wins. |

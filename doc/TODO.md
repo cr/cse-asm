@@ -6592,8 +6592,7 @@ sixteen banks, `$10`–`$13` RAM 0–3 raw.
   by the byte a write reaches.
 - **C8b — `s`, `l`, the assembler.**  `s` and `l` in both forms and
   their `y/n` gates; the assembler's output through the MMU's view;
-  `;!mmu` in `a`'s report.  *(planned)* in the corpus until C8a's
-  record.
+  `;!mmu` in `a`'s report ([§ C8b — the delta](#c8b--s-l-and-the-assembler-through-the-mmu-the-delta-2026-12-04-awaiting-the-operators-go)).
 - **C8c — breakpoints and steps outside RAM 0.**  *(planned)*.
 
 **Step 1 (C8a) — done.**  repl.md: § Banks (c128) rewritten (the
@@ -7034,6 +7033,150 @@ held the raw banks' values, the names' block), contract shape 38
 have asked: Step 4 wrote each piece to pass its test and never read
 the whole once it stood; a single-module review the same day is that
 reading, and cheap.
+
+### C8b — `s`, `l` and the assembler through the MMU: the delta (2026-12-04, awaiting the operator's Go)
+
+*The operator, 2026-12-04: "Start C8b".  The rulings it rests on are
+C8's (§ C8 — the delta, rulings 3, 5 and 7): `s` and `l` use the MMU's
+view at a 16-bit address and the bank at a bank address; a `y/n` gate
+off the load state; a load over the source asks and is not refused;
+no guardrail that is not needed.*
+
+**Step 1 — done.**  repl.md: § Banks (c128)'s `s` / `l` bullet, the
+gating table's two c128 rows (no longer *(planned)*), the error table's
+`;!mmu`.  disk.md § On c128: the PRG's bytes through the monitor's
+accessors, the load as a `CHRIN` loop, the guard per byte, the pause
+for the source, the gate, the row's form.  asm_src.md: the c128
+paragraph (the MMU's view, the gate, the rows, `;!mmu`).
+memory_design.md § The write guard (c128): the assembler and `l`.
+userland_contract.md § On c128: the disk commands.  README: § The
+C128's banks (`s`, `l`, `a`), § Assembler's org row, the `y/n` and
+`;!mmu` rows.
+
+**The facts.**  *(recorded 2026-12-04)* **A paused transfer goes on**:
+in x128, a true-drive 1571 with a D71, the KERNAL in fast serial
+(`$0A1C` = `$C0`), a PRG of 502 bytes read with `CHRIN` on LFN 2 /
+SA 2, the channel cleared after 8 and after 258 bytes (across the
+first sector's end) and held 4 s each time, then `CHKIN` again: every
+byte arrives, `READST` `$40` at the end — as without the pauses (the
+probe: `dev/capture_c128_pause.py`, kept as Tier X test, below).  The
+first plan's fact 6 (the KERNAL's `LOAD` into banks 4–7) is **moot**:
+C8b does not call `LOAD` for a PRG.
+
+*Cost line.*  c64 and m65: **0 B** (every body under `PLATFORM_C128`).
+c128 ~+250–350 B (an estimate: the load loop with its stop and pause
+~110, the guard's page test ~30, `s` through `zp_peek` ~15, `s`'s END
+in either form ~25, the gate and a shared `mmu_off` ~35, `info_bank`
+as a space ~15, the assembler through the accessor and the guard ~45,
+`;!mmu` after `a` ~10, the string `save` 5; less the `LOAD` call ~20
+and the assembler's `$FEFF` test ~6) — one or two blocks (6 B spare
+in 84), the floor to ~`1.8300`.  Common RAM unchanged.  Cycles: a
+loaded byte ~+150 at CSE's side against the KERNAL's own loop (a 10 K
+file ~+1.5 s at 1 MHz, ~+0.8 s at 2 MHz; not measured); a saved byte
+~+40 (the accessor's fast path); an assembled byte ~+120 (a 4 K output
+~+0.5 s at 1 MHz).  Stack: the pause's `query_user` from inside the
+load loop, ~+6 B at its deepest.
+
+**Step 2 — CDD Analysis** (the survey of 2026-12-04).
+
+*Docs against code:* `disk_load_prg` reads the header and closes, then
+calls the KERNAL's `LOAD` with `SETBNK` bank 0 — no guard (TODO
+§ Bugs: *a PRG `l` can overwrite CSE*, severe, all three platforms);
+`disk_save_prg` reads through `FAR_USER _io_tmp` (the configuration
+without the lens); `parse_ls_args` takes 16-bit expressions only;
+`_emit_byte`'s c128 gate is `WORKSTART`..`$FEFF` and its store
+`far_sta_asm_pc` under `$3F` (`FAR_BANK asm_pc, BANK_USER` at each
+pass and `.org`); `info_bank` is 0 on c128 except in `i`, so every
+range row prints `0.`; `;!mmu`'s compare lives inline in
+`post_run_cleanup`.  The delta is C8b whole.
+
+*Items for the Go:*
+
+1. **The PRG load is a `CHRIN` loop** (c128 body of
+   `disk_load_prg`): the header's OPEN (LFN 2, SA 2) read on to
+   `READST` bit 6 instead of closed and handed to `LOAD`.  Each byte
+   through `zp_poke` in the command's space (`rp_ptr2`, `rp_flat`;
+   `Y` = 0, `rp_ptr2` advanced); a load past the end of its 64 K stops
+   (`;?range`).
+2. **The guard once per page**: at each page the loop enters,
+   `span_ok` over the whole page; a clear page needs no test per byte,
+   a page a row touches tests each byte (`run_write_ok`, one byte).
+   `span_ok` tells the source's refusal from the rest — the RAM-1
+   compare's, below the floor — so the loop can ask there and stop
+   elsewhere (an extra exit flag, V, for its one new caller).
+3. **The pause**: `CLRCHN`, `warn_if_unsaved`, `query_user` with
+   `str_del_src` (no new string), yes → `ed_new` (`k`'s path:
+   `clip_base` = the floor, the gate passes from then on), `CHKIN 2`
+   again; no → the load stops.  RUN/STOP+RESTORE meanwhile:
+   `disk_abort` closes LFN 2, as in a SEQ load.
+4. **`s` through `zp_peek`** in START's space (`disk_save_prg`'s
+   payload loop, the c128 body); END through `addr_arg`: a 16-bit
+   value, or a bank address of START's bank (another: `;?range`).
+5. **`mmu_off`** — Z clear when `reg_cfg`, `um_p0`, `um_rcr` differ
+   from `c128_premise` (the compare of Code review 5, a subroutine):
+   `post_run_cleanup`, `cmd_load` / `cmd_write` (a CPU START, before
+   `compose_disk_name`'s OPEN: `;!mmu`, `query_user` `str_load` /
+   new `str_save`), and after `a`'s report.
+6. **`info_bank` is a space on c128**: `$00` a CPU address (no prefix),
+   `$80` | the bank a bank address — `rp_flat`'s encoding; `i`'s rows
+   set `$80` / `$81`; `info_line_head` prints the prefix for bit 7
+   only.  `; prg` rows take START's space, `; org` rows `$00`.
+7. **The assembler through the CPU-space accessor**: `_emit_byte`'s
+   c128 body — `WORKSTART` ≤ `asm_pc`, then `span_ok` for the one byte
+   (`rp_addr` = `rp_tmp` = `asm_pc`, `rp_flat` 0), then `asm_pc` into
+   `rp_ptr2` and `zp_poke`'s CPU path; the `$FEFF` test and `FAR_BANK
+   asm_pc, BANK_USER` go.  The guard per byte here, not per page: the
+   emitter advances one byte at a time and a page test would hold state
+   across `.org`.
+8. **`;!mmu` after `a`**: `cmd_asm`'s report, after `; ok` / `; N err`.
+
+*Handoff audit (C14):*
+
+| Consumer | Holds? |
+|---|---|
+| `cmd_load` → `disk_load_prg`, `cmd_write` → `disk_save_prg` (their only callers) | yes: the c128 bodies keep the In / Out (A/X the end, `_io_tmp` the start) and add the space in `rp_flat` |
+| `rp_addr`, `rp_tmp`, `rp_tmp2`, `rp_ptr2`, `rp_flat` borrowed by `_emit_byte` during `a` | to walk before the first test: `seg_line` / `prg_line` set their own; `cmd_asm`'s save line is built from `_min_pc` / `_max_pc`; the current address is `cur_addr` / `cur_flat`, which `_emit_byte` does not touch |
+| `info_bank`'s readers (`info_line_head` for `seg_line`, `prg_line`, `free_line`, `info_line`) | by item 6; the m65 keeps its digits (`PLATFORM_WIDE`'s body) |
+| `span_ok`'s callers (`run_write_ok`, `run_n_ok`, `dest_ok`) | ignore the new flag |
+| `query_user` inside the load loop | the input channel cleared first; `log_open`'s rows go to the screen, not the file |
+| `disk_abort` (RUN/STOP+RESTORE) | closes LFN 2 whatever the loop's state |
+| c64, m65 | untouched: their PRGs identical (clean builds of the base, results shown) |
+
+*Not received, filed:* the C64's and the MEGA65's halves of *a PRG
+`l` can overwrite CSE* stay open (their `LOAD` is unguarded); a byte
+loop like C8b's is their fix too, a cycle of their own.
+
+**Step 3 — TDD Analysis.**
+
+*Gaps:* no test loads into a bank, through the MMU's view, over the
+source, or into CSE; none saves from a bank; none assembles off the
+load state.  *Tests* (first, failing; `tests/c128/test_c128_disk.py`
+on C128Emu's virtual drive, `test_c128_mmu.py`, Tier X):
+
+| Test | K | Holds |
+|---|---|---|
+| the rows' form | K1 | `s "pp" $3000 $300f` → `; prg  3000-300f`; `l "pp" 11.4000` → `; prg  11.4000-11.400f` (restates the four `0.` rows) |
+| a load in each space | K1 | `l "pp" 11.0400` RAM 1's own bytes; `l "pp" 1.0200` RAM 0's page 2 (common RAM); `l "io" 10.d000` the RAM beneath the I/O; `l "io" 0` the VIC's registers under the load state (restates `test_l_under_the_io_writes_bank_0s_ram`) |
+| a save in each space | K1 | `s "k" 0f.e000 0f.e00f` the KERNAL ROM; `s "r" 11.0400 11.040f` RAM 1's; END of another bank `;?range`, nothing sent |
+| the MMU's view | K1 | `M cr:7f rc:07` · `l "pp" $5000` lands in RAM 1, `$2000` in RAM 0 (common) |
+| the gate | K1 | off the load state `l` / `s` at a 16-bit address ask (`;!mmu`, `y/n`): no → nothing sent, no file opened; at a bank address no question |
+| the guard stops a load | K2 | a load at `$0200` stops at `$0204`: the row `0200-0203`, `;?range`, common RAM intact; at `11.` just below the floor, the bytes up to it, `;?range` |
+| the source asks | K2 | a load running into the source: `;!del src? y/n`; no → stops below `clip_base`, the source intact; yes → the source empty, the bytes in place |
+| the assembler | K1 | under `cr:7f` `.org $2000` writes RAM 1; `.org $d020` under the load state sets the border; `a` ends with `;!mmu` off the load state; `.org` into the source in RAM 1 is `;?N: range` |
+| the pause on x128 | K5 | Tier X: the release PRG and a D71 on the true-drive 1571, a load across a short source: the question, `y`, every byte in place |
+
+*Feasibility:* C128Emu's virtual drive feeds `CHRIN` through its trap,
+so a pause costs nothing there; the fast-serial pause only on x128.
+*Test-only surface:* none.  *Test time:* ~+5 s on the c128 path, which
+stands at ~57 s of its 60 — **a choice for the operator**: the time
+found in the path first (its two transit sweeps, `test_an_nmi_at_every_
+instruction_of_the_breaks_entry` 9.5 s and `…_of_the_resume` 5.1 s,
+copy the whole machine per instruction; a snapshot of the memory alone
+would keep every instruction and halve them), the budget raised only if
+that fails.  Tier X +1 test, ~+5 s.
+
+**For the operator's Go:** items 1–8, and the test time found in the
+transit sweeps.
 
 ### Open rulings (the operator's)
 

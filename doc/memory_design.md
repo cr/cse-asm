@@ -1188,8 +1188,14 @@ A step's target must also be bank 0's RAM under the program's own
 `$FF00` (`reg_cfg`: bit 6 clear, and for `$4000–$7FFF` bit 1 set, for
 `$8000–$BFFF` bits 2–3 set) — elsewhere its BRK would not fire; a
 program stepped in a RAM-1 configuration or over a ROM gets `;!range`.  The answer is `;?range` (`;?N: range` from the assembler,
-`;!range` for a step), nothing written.  The assembler writes bank 0's
-RAM only, from `workstart` to `$FEFF`.
+`;!range` for a step), nothing written.  The assembler writes
+through the program's MMU state from `workstart` up, each byte under
+the guard (C8b).  A PRG `l` meets the guard byte by byte: a refused
+byte stops it, and the first byte bound for the source or the
+clipboard — RAM 1 from `clip_base` to the floor, data, not CSE — asks
+`;!del src? y/n` and deletes them on a yes; the floor and up, CSE
+itself, stays refused (the C128's half of TODO's *a PRG `l` can
+overwrite CSE*).
 
 ### The virtual cartridge (c128)
 

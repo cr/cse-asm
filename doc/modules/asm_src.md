@@ -141,15 +141,19 @@ X (callers loop on X).
 
 `_emit_word` emits A (lo) then X (hi) through it.
 
-**On c128** `asm_pc` is a far pointer (lo, hi, a configuration) set to
-bank 0's RAM (`FAR_BANK asm_pc, BANK_USER`: `$3F`) at each pass start
-and by `.org`: the assembler writes the program region in bank 0 as
-the C64's writes all RAM, a KERNAL ROM or BASIC's configuration
-notwithstanding.  The gate: `WORKSTART` ≤ `asm_pc` ≤ `$FEFF`, the
-program region; `_emit_byte` stores through `far_sta_asm_pc`, A and X
-kept.  *(planned, C8b)* The output follows the program's MMU state as
-a CPU's write does, and `a`'s report carries `;!mmu` off the load
-state ([TODO § C8](../TODO.md#c8--banks-and-the-mmu-the-delta-2026-12-03-awaiting-the-operators-go)).
+**On c128** the assembler writes as the program's CPU writes, through
+its MMU state (C8b; [repl.md § The MMU in `M`](repl.md#the-mmu-in-m-c128)):
+`_emit_byte` hands each byte to the monitor's CPU-space accessor
+(`zp_poke`'s, `acc_space`: the configuration `reg_cfg`, RAM 0 where
+the program's common RAM lies) — a ROM's address writes the RAM
+beneath it in the configuration's bank, an address where the I/O shows
+writes the chip (`.org $d020` under the load state sets the border).
+The gate: `WORKSTART` ≤ `asm_pc`, then the write guard by the RAM the
+byte reaches (`span_ok`: RAM 1 from `clip_base`, RAM 0's interrupt
+page and vectors, the MMU's `$D505–$D50A` where the I/O shows); a
+refused byte is dropped and `_oor` set, as on c64.  A and X kept.  The
+rows print CPU addresses (`; org  2000-201b`), and `a`'s report ends
+with `;!mmu` when the state is off the load state.
 
 **On m65** `asm_pc` is a far pointer whose bank
 bytes (`asm_pc+2/+3`) are the segment's bank — 0 for a CPU segment,

@@ -482,7 +482,7 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;!long LNN` | a loaded / saved source line wider than [`LINE_MAX`](../platform_layer.md#display) columns |
 | `;!stk N` | user SP below the kernel stack budget at a break; `;!stk 0` on m65: a break with the stack outside page 1, which ends the session ([main.md § cse_brk_handler](main.md#cse_brk_handler)) |
 | `;!map` | m65: a break while the program's `MAP` hid the I/O (block 6 mapped), so its bank state could not be captured; the session ends ([main.md § cse_brk_handler](main.md#cse_brk_handler)).  Printed by main.s's `take_break` (`log_warn`, `str_map_warn`) |
-| `;!mmu` | c128: a run returned (RTS, BRK, NMI; not a step) with the program's `$FF00`, RAM configuration or page-0 pointer off the load state's ([§ The MMU in `M`](#the-mmu-in-m-c128)); a warning, the session goes on.  Printed by `post_run_cleanup` |
+| `;!mmu` | c128: the program's `$FF00`, RAM configuration or page-0 pointer off the load state's ([§ The MMU in `M`](#the-mmu-in-m-c128)) — after a run that returned (RTS, BRK, NMI; not a step: `post_run_cleanup`), after `a`'s report, and as the gate's warning before `s` / `l` at a 16-bit address; a warning, the session goes on |
 
 The source assembler's own rows (`;?N: <msg>`, `;!N: truncated`,
 `; N err`) are owned by [asm_src.md](asm_src.md); the user-facing
@@ -1042,8 +1042,8 @@ Gate matrix (the commands that use this pattern):
 | `a` | `;!debug` | `;!asm? y/n` — only in a resumable session (`DBG_BRK`/`DBG_NMI`) | `warm_cont := 1`, `cse_end_debug` (the session ends, then `a` is replayed) |
 | `j`, `g` | `;!debug` | `;!go? y/n` — only in a resumable session | as `a` |
 | `l` (SEQ) | `;!unsaved` | `;!load? y/n` — only when the source is dirty | load |
-| *(planned, C8b)* c128 `l` (PRG), `s` (PRG) at a 16-bit address | `;!mmu` | `;!load? y/n` / `;!save? y/n` — only off the load state | the transfer |
-| *(planned, C8b)* c128 `l` (PRG) into RAM 1 | `;!src` | `;!load? y/n` (always: the file's end is not known) | the load |
+| c128 `l` (PRG), `s` (PRG) at a 16-bit address | `;!mmu` | `;!load? y/n` / `;!save? y/n` — only off the load state ([§ The MMU in `M`](#the-mmu-in-m-c128)), before the file is opened | the transfer; no: nothing sent or written |
+| c128 `l` (PRG), its first byte bound for the source or the clipboard (RAM 1 from `clip_base` to the floor) | `;!unsaved` if dirty | `;!del src? y/n` — mid-load, the channel cleared while it asks (the drive waits: x128's 1571, fast serial, paused 4 s) | `k`'s: the source and the clipboard deleted (`clip_base` = the floor), then the load goes on; no: it stops there, the row of what landed |
 
 Without a prompt the command runs directly: `a`/`j`/`g` outside a
 resumable session, `l` with a clean buffer, every PRG `l`, every `s`.
@@ -1560,13 +1560,21 @@ evaluator is the C64's:
   address.  `g` starts `main`, a CPU address.  A start runs in the MMU
   state as it stands ([§ The MMU in `M`](#the-mmu-in-m-c128)).
 - `?` is 16-bit.
-- `s` and `l` take 16-bit expressions (no bank address: `s "t" 1.2000
-  1.200f` is `;?expr`, nothing sent): `s` saves what the program's CPU
-  sees, as `m` reads it, and `l` writes bank 0's RAM, under its ROMs and
-  I/O too — the KERNAL's `SETBNK` bank 0
-  ([disk.md § On c128](disk.md#on-c128)).  *(planned, C8b)* Both take
-  either form: a 16-bit address the MMU's view, a bank address its
-  bank.
+- `s` and `l` take either form, as `m` does: a 16-bit address is the
+  program's MMU view, a bank address its bank (`s "k" 0f.e000 0f.ffff`
+  saves the KERNAL ROM, `l "d" 11.0400` loads into RAM 1 raw).  Every
+  byte goes through `m`'s accessors — `s` reads what `m` shows, `l`
+  writes what `m` would write, the zero-page image included — and `s`'s
+  END is a 16-bit expression or a bank address of START's bank (another
+  bank is `;?range`).  A PRG's header holds START's 16-bit offset; `l`
+  without an address loads to the header's, a CPU address.  A load
+  meets the write guard byte by byte: it stops at a byte the guard
+  refuses, and pauses at the first byte bound for the source or the
+  clipboard to ask (`;!del src? y/n`, the gate below).  At a 16-bit
+  address off the load state both ask first (`;!mmu`, then `;!load?
+  y/n` / `;!save? y/n`).  The result row carries START's form:
+  `; prg  2000-200f`, `; prg  11.0400-11.04ff`
+  ([disk.md § On c128](disk.md#on-c128)).
 
 At a CPU address, in a KERNAL bank and in raw `10.` the user's zero
 page `$00–$8F` is the swap's image (§ User-ZP view) — RAM 0's page 0

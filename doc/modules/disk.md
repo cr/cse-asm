@@ -249,19 +249,31 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   every name CSE hands the KERNAL is in RAM 1, `open_buf`, the typed
   name and `$`'s `str_dname` alike (the RAM installation's image is
   RAM); the data's is bank 0, `BANK_USER`.
-- **The load target** of a PRG `l` is bank 0's RAM: the KERNAL stores
-  through `SETBNK`'s bank 0 (`$3F` in its `GETCFG` table, a ROM reading;
-  C128Emu runs that code against the recorded MMU), so a load reaches the
-  RAM under the program's ROMs and I/O.  A PRG `s` reads the program's
-  bytes as its CPU sees them (`FAR_USER _io_tmp`: its configuration
-  `reg_cfg`), as `m` does
-  ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
-  `s` and `l` take 16-bit addresses in the program's bank; a bank
-  address (`1.4000`) is `;?expr`, nothing transferred.
-  *(planned, C8b)* Both take either form — a 16-bit address the
-  program's MMU view, a bank address its bank —, behind a `y/n` gate
-  off the load state and for a load into RAM 1
-  ([TODO § C8](../TODO.md#c8--banks-and-the-mmu-the-delta-2026-12-03-awaiting-the-operators-go)).
+- **A PRG's bytes go through the monitor's accessors** (C8b), in the
+  command's space — a 16-bit address the program's MMU view, a bank
+  address its bank ([repl.md § Banks (c128)](repl.md#banks-c128)): `s`
+  reads each byte as `m` shows it (`zp_peek`), `l` writes each as `m`
+  writes (`zp_poke`).  A PRG `l` is not the KERNAL's `LOAD`, which takes
+  a bank number and checks nothing: it is the header's OPEN (LFN 2, SA
+  2) read on with `CHRIN` to the end (`READST` bit 6), one byte at a
+  time, so the KERNAL's banks, the raw banks and the program's own
+  configuration load alike.  Each byte meets the write guard first
+  ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)):
+  a byte it refuses stops the load (`;?range` after the row of what
+  landed); the first byte bound for the source or the clipboard (RAM 1
+  from `clip_base` to the floor) pauses it — `CLRCHN`, `k`'s gate
+  (`;!unsaved`, `;!del src? y/n`), `CHKIN` again: the drive waits
+  (x128's 1571 in fast serial, paused 4 s mid-file, recorded
+  2026-12-04) —, and a yes deletes the source and the clipboard before
+  the byte lands.  At a 16-bit address off the load state both commands
+  ask first (`;!mmu`, `;!load? y/n` / `;!save? y/n`), before the file is
+  opened.  `s`'s END is a 16-bit expression or a bank address of
+  START's bank; the PRG header holds START's 16-bit offset, and `l`
+  without an address loads to the header's as a CPU address.  The row
+  carries START's form (`; prg  2000-200f`, `; prg  11.0400-11.04ff`:
+  `info_bank` holds the space, `$00` a CPU address).  A load is a byte
+  loop and the KERNAL's own loop is too: the cost is CSE's per byte,
+  not the transfer's (cost line, TODO § C8b).
 - **The listing streams** (the c64's body: LFN 3, `CHRIN`): bank 0's
   program region and the source in bank 1 stay untouched.
 - **The KERNAL's messages** stay off: `RUN` leaves `$9D` at `$00`
