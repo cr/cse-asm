@@ -258,6 +258,10 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)).
   `s` and `l` take 16-bit addresses in the program's bank; a bank
   address (`1.4000`) is `;?expr`, nothing transferred.
+  *(planned, C8b)* Both take either form — a 16-bit address the
+  program's MMU view, a bank address its bank —, behind a `y/n` gate
+  off the load state and for a load into RAM 1
+  ([TODO § C8](../TODO.md#c8--banks-and-the-mmu-the-delta-2026-12-03-awaiting-the-operators-go)).
 - **The listing streams** (the c64's body: LFN 3, `CHRIN`): bank 0's
   program region and the source in bank 1 stay untouched.
 - **The KERNAL's messages** stay off: `RUN` leaves `$9D` at `$00`

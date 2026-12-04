@@ -81,8 +81,8 @@ start installs are the run premise's: `A X Y Z B` = 0, P = `$20`,
 premise's `$2F` / `$73`), then the bank state's from one five-byte
 table (`c128_premise`, the cells contiguous) — `reg_cfg` = `$0E`
 (ruling 3), `um_p0` the physical page 0, `um_rcr` = `$04`, `um_d030`
-= `$FC` (`c128_premise.json`) —, which every fresh start seeds again
-(§ run_user).  The function keys' lengths (`um_fkeys`) are not
+= `$FC` (`c128_premise.json`): the **load state**, which `R` seeds
+again and no fresh start does (§ run_user; C8a).  The function keys' lengths (`um_fkeys`) are not
 seeded: they are KERNAL state that travels as it is
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
 
@@ -247,7 +247,9 @@ NMI before the `asl` is ignored; one after it breaks with `brk_pc` at
 the `jmp` or in the exit's pulls, the registers half pulled, and `c`
 resumes there exactly
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
-A fresh start seeds the bank state (§ dbg_init, On c128) first; every
+A fresh start runs in the bank state as it stands — the load state
+(§ dbg_init, On c128), a break's capture or `M`'s edit
+([repl.md § The MMU in `M`](repl.md#the-mmu-in-m-c128)) —; every
 configuration resumes, a RAM-1 one with common RAM's bottom off too.
 
 **Clobbers:** everything.

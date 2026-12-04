@@ -147,7 +147,9 @@ and by `.org`: the assembler writes the program region in bank 0 as
 the C64's writes all RAM, a KERNAL ROM or BASIC's configuration
 notwithstanding.  The gate: `WORKSTART` ≤ `asm_pc` ≤ `$FEFF`, the
 program region; `_emit_byte` stores through `far_sta_asm_pc`, A and X
-kept.
+kept.  *(planned, C8b)* The output follows the program's MMU state as
+a CPU's write does, and `a`'s report carries `;!mmu` off the load
+state ([TODO § C8](../TODO.md#c8--banks-and-the-mmu-the-delta-2026-12-03-awaiting-the-operators-go)).
 
 **On m65** `asm_pc` is a far pointer whose bank
 bytes (`asm_pc+2/+3`) are the segment's bank — 0 for a CPU segment,

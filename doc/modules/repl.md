@@ -138,6 +138,9 @@ userland, [main.md § main_loop_top](main.md#main_loop_top)).
 on c64, on m65 `reg_sp − STACK_FLOOR` (`$28`, the bytes above the
 KERNAL's page-1 cells; 0 for an SP among them), N that headroom
 (`kernel_stack_budget` — [userland_contract.md § Kernel stack budget](../userland_contract.md#kernel-stack-budget));
+on c128, after a run that was not a step, `;!mmu` (LOG_WARN) when the
+bank state's `reg_cfg`, `um_p0` or `um_rcr` differ from the load
+state's ([§ The MMU in `M`](#the-mmu-in-m-c128));
 then, if a step was running, `;!range` (LOG_WARN) when the BRK
 handler refused a chained step (`step_state` bit 7: its BRK would
 land outside the workspace; the session stays at the instruction it
@@ -328,11 +331,11 @@ exec_line`:
 - `@cmd_chars` — the command bytes, `0`-terminated.  Lowercase keys
   are the PETSCII bytes `read_line` produces for unshifted letters
   ($41–$5A, written `'a'` in the source); SHIFTed keys are $C1–$DA
-  (`B` = $C2, `C` = $C3, `Q` = $D1, `R` = $D2, `T` = $D4; on m65 also
-  `M` = $CD).
+  (`B` = $C2, `C` = $C3, `Q` = $D1, `R` = $D2, `T` = $D4; on m65 and
+  c128 also `M` = $CD).
 - `@cmd_lo` / `@cmd_hi` — the handler's address − 1: a `cmd_…` proc
   itself (`cmd_dot`, `cmd_disasm`, `cmd_mem`, `cmd_brk`, `cmd_reg`,
-  `cmd_load`, `cmd_write`; m65 `cmd_map`), an entry that sets its
+  `cmd_load`, `cmd_write`; m65 and c128 `cmd_map`), an entry that sets its
   argument and falls into one (`cmd_step_into` / `cmd_step_over`
   set `cmd_step`'s A, chained by `.byte $2C`; `cmd_info_full` is a
   `clc` before `cmd_info`), or an `@h_…` body in the same proc
@@ -458,11 +461,11 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 
 | Row | Source |
 |-----|--------|
-| `;?syntax` | trailing garbage, bad `.`/`r`/`C` input (on m65 also a bad `M` field), unterminated `"`, `b` with a bad argument; `h`/`f`/`T`: a missing argument or pattern, a bad pattern item, an open quote, text after DEST |
+| `;?syntax` | trailing garbage, bad `.`/`r`/`C` input (on m65 and c128 also a bad `M` field), unterminated `"`, `b` with a bad argument; `h`/`f`/`T`: a missing argument or pattern, a bad pattern item, an open quote, text after DEST |
 | `;?expr <detail>` | expression error (`exp val`, `ovfl`, `exp )`, `undef`, `div0`; on m65 `range` — a value outside what the command takes, [§ Banks](#banks-m65)) |
 | `;?cpu` | `.` mnemonic refused by the CPU mode |
 | `;?cmd` | unknown command key |
-| `;?range` | `b ADDR` outside the workspace (c64) or where the write guard refuses a breakpoint (m65, [§ Banks](#banks-m65)); PRG `s` of size 0.  On m65 also: a write by `.` or `m` where the guard refuses it, in either space; a flat start outside the far window for `j`, `g` or a cold `t`/`o` ([§ Far starts](#far-starts)).  `h`/`f`/`T`: END below START (m65: also the flat-length rules); `f`/`T` into CSE's memory (c64 `clip_base`–`$CFFF`, `$E000`–`$FFFF`; m65 the write guard's regions) ([§ `h`, `f`, `T`](#h-f-t)) |
+| `;?range` | `b ADDR` outside the workspace (c64) or where the write guard refuses a breakpoint (m65, [§ Banks](#banks-m65)); PRG `s` of size 0; c128: `M N` with `N` above `$13`.  On m65 also: a write by `.` or `m` where the guard refuses it, in either space; a flat start outside the far window for `j`, `g` or a cold `t`/`o` ([§ Far starts](#far-starts)).  `h`/`f`/`T`: END below START (m65: also the flat-length rules); `f`/`T` into CSE's memory (c64 `clip_base`–`$CFFF`, `$E000`–`$FFFF`; m65 the write guard's regions) ([§ `h`, `f`, `T`](#h-f-t)) |
 | `;?full` | `b ADDR` with all 8 breakpoint slots in use |
 | `;?bad val` | `b -N` with N not 1–8 |
 | `;?no ctx` | `c` without a resumable session; `t`/`o` after the session ended |
@@ -474,6 +477,7 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;!long LNN` | a loaded / saved source line wider than [`LINE_MAX`](../platform_layer.md#display) columns |
 | `;!stk N` | user SP below the kernel stack budget at a break; `;!stk 0` on m65: a break with the stack outside page 1, which ends the session ([main.md § cse_brk_handler](main.md#cse_brk_handler)) |
 | `;!map` | m65: a break while the program's `MAP` hid the I/O (block 6 mapped), so its bank state could not be captured; the session ends ([main.md § cse_brk_handler](main.md#cse_brk_handler)).  Printed by main.s's `take_break` (`log_warn`, `str_map_warn`) |
+| `;!mmu` | c128: a run returned (RTS, BRK, NMI; not a step) with the program's `$FF00`, RAM configuration or page-0 pointer off the load state's ([§ The MMU in `M`](#the-mmu-in-m-c128)); a warning, the session goes on.  Printed by `post_run_cleanup` |
 
 The source assembler's own rows (`;?N: <msg>`, `;!N: truncated`,
 `; N err`) are owned by [asm_src.md](asm_src.md); the user-facing
@@ -806,6 +810,7 @@ The debug-session gates of these commands, `t`/`o`, `a` and `R` are
 |-----|-----------|-----------|-----------------|------------------------------------------|
 | `r` | registers | —         | `r` or `r a:05 x:07` | Bare = show.  Fields by label in any order and subset: `a:XX` `x:XX` `y:XX` `s:XX` `pc:XXXX` (hex digits), on m65 also `z:XX` `b:XX` and the map halves `ml:XXXX` `mh:XXXX` ([§ The map in `r` and `M`](#the-map-in-r-and-m)), and the 8-character flags field (`nv-bdizc`; uppercase = set, lowercase / `-` / `.` = clear; bit 5 stays 0; on m65 `nvebdizc`, bit 5 the 45GS02's `E`, [debugger.md § `r`](debugger.md#r)).  The whole line is checked before anything is applied; a bad field is `;?syntax`. |
 | `M` | map (m65) | —       | `M`, `M mb:0000 d030:64` | The program's map: one `; map` row per run of 4 K pages with one translation and kind, then the editable row `M mb:LLUU d030:XX`.  Fields `mb:LLUU` (4 hex digits, the megabyte selectors) and `d030:XX` (2) in any order; the whole line is checked first, then applied, then the map listed; a bad field is `;?syntax`.  See [§ The map in `r` and `M`](#the-map-in-r-and-m). |
+| `M` | MMU (c128) | —      | `M`, `M 15`, `M cr:0e rc:04` | The program's MMU state: one `; map` row per stretch that maps alike, then the editable row `M cr:XX rc:XX d030:XX`.  `M N` sets bank `N`'s state (`$0`–`$13`; above it `;?range`); fields in any order, the whole line checked first, then applied, then listed; a bad field is `;?syntax`.  See [§ The MMU in `M`](#the-mmu-in-m-c128). |
 | `b` | breakpoint| —         | `b $1020`, `b main`, `b -1`, `b *`, `b` | Set (expression; c64: must be in the workspace, m65: where the write guard takes a breakpoint, [§ Banks](#banks-m65); else `;?range`; an address already set reuses its slot), delete slot 1–8, clear all, list the 8 user slots.  An expression error is its `;?expr` row alone; trailing garbage is `;?syntax`.  See [breakpoints.md](breakpoints.md). |
 | `t` | trace     | —         | `t` or `t 5`    | Step into, count = expression (default 1).  No session: cold preview.  Rejects trailing garbage. |
 | `o` | trace over| —         | `o` or `o 5`    | Step over (a `jsr` runs to completion), otherwise as `t`. |
@@ -1027,10 +1032,12 @@ Gate matrix (the commands that use this pattern):
 |---------|----------|--------|----------|
 | `k` | `;!unsaved` if dirty | `;!del src? y/n` (always) | `ed_new` |
 | `Q` | `;!unsaved` if dirty | `;!quit? y/n` (always) | `state = ST_STOP` → `cse_exit_to_basic` |
-| `R` | — | `;!init? y/n` (always) | `end_debug_body` (no-op without a session) + `cse_refresh` |
+| `R` | — | `;!init? y/n` (always) | `end_debug_body` (no-op without a session) + `cse_refresh`; c128: the load state seeded first ([§ The MMU in `M`](#the-mmu-in-m-c128)) |
 | `a` | `;!debug` | `;!asm? y/n` — only in a resumable session (`DBG_BRK`/`DBG_NMI`) | `warm_cont := 1`, `cse_end_debug` (the session ends, then `a` is replayed) |
 | `j`, `g` | `;!debug` | `;!go? y/n` — only in a resumable session | as `a` |
 | `l` (SEQ) | `;!unsaved` | `;!load? y/n` — only when the source is dirty | load |
+| *(planned, C8b)* c128 `l` (PRG), `s` (PRG) at a 16-bit address | `;!mmu` | `;!load? y/n` / `;!save? y/n` — only off the load state | the transfer |
+| *(planned, C8b)* c128 `l` (PRG) into RAM 1 | `;!src` | `;!load? y/n` (always: the file's end is not known) | the load |
 
 Without a prompt the command runs directly: `a`/`j`/`g` outside a
 resumable session, `l` with a clean buffer, every PRG `l`, every `s`.
@@ -1473,47 +1480,64 @@ an `m` row with a three-digit prefix, is 75 columns.
 
 The c128 build has the m65's two address spaces, written and shown the
 m65's way ([§ Banks (m65)](#banks-m65)): `AAAA` is a **CPU address**,
-`B.AAAA` a **bank address** — the flat address of a machine with two
-RAM banks.
+`H.AAAA` a **bank address**.  The bank numbers are the KERNAL's and
+four more ([memory_design.md § The banks (c128)](../memory_design.md#the-banks-c128)):
 
 | Form | Space | What it reaches |
 |---|---|---|
-| `AAAA` | **CPU address** | what the program's CPU sees at that address under its `$FF00` (`reg_cfg`: the run premise's `$0E` before a run — BASIC out, RAM 0 to `$BFFF`, the KERNAL, I/O), [platform_layer.md § Far memory](../platform_layer.md#far-memory) |
-| `0.AAAA`, `1.AAAA` | **bank address** | that bank's RAM, around the configuration (`$3F` / `$7F`): the RAM beneath the KERNAL at `0.e000`, the source text at `1.0400` |
+| `AAAA` | **CPU address** | what the program's CPU sees at that address under its MMU state — its `$FF00` (`reg_cfg`) and its common RAM (`um_rcr`); the load state's `$0E` and bottom 1 K until `M` or a run changes them ([§ The MMU in `M`](#the-mmu-in-m-c128)) |
+| `0.AAAA` … `f.AAAA` | **KERNAL bank** | the KERNAL's bank of that number, as its `INDFET` and `LOAD` reach it: the bank's `$FF00` value (`GETCFG`) — `0.`–`3.` RAM 0–3 with no ROM and no I/O, `f.e000` the KERNAL ROM, `e.d000` the character ROM — over common RAM's bottom 1 K and the MMU's `$FF00–$FF04` |
+| `10.AAAA` … `13.AAAA` | **raw bank** | RAM 0–3's own byte, around the MMU: no common RAM, no ROM, no I/O, the RAM beneath `$FF00–$FF04` and the CPU port — `11.0200` is RAM 1's page 2, which no configuration shows while common RAM is on |
 
 The forms are the m65's and so is their code (`PLATFORM_FLAT`,
 [platform_layer.md § Traits](../platform_layer.md#traits)): the space
 cells (`cur_flat`, `rp_flat`), `space_cpu`,
 `store_curaddr`, `rp_carry`, `parse_flat_ptr1`, `hft_count`,
 the prefix in `exec_line`, `load_curaddr`, `cur_stash`.  There is no
-bank word (`BANK_W` = 0): a flag is `$80` | the bank, so one byte holds
-the space and the bank — `bit` reads the space, the bank is bit 0 — and
-the prefix a row and the prompt print is `io_addr`'s: the bank's
-digit and the dot through log.s's `bank_dot`, which the info lines
-share (the m65's `put_bank` is not built).  The prompt
-shows the current address's space (`2000:` or `1.2000:`), every row a
-command prints carries the same form and re-executes in it (`1.2000:m`),
-`@ 1.2000` enters a bank, `@ $2000` or a break the CPU space.  `m`, `.`
-(hex and mnemonic), `d`, `h`, `f`, `T` work in either space — the start
-and the destination each in their own, kept with the address in `h` /
-`f` / `T`'s records (`hft_rec` 6 bytes, `rec_ld` / `rec_st`) —; `+`,
-`-` and a row's advance carry between the two banks (`1.ffff` → `0.0000`
-and back; a CPU address wraps within 64 K); a bank-address `m` row in
-40 columns shows its bytes without the ASCII column, as on m65.
-A bank address's far pointer takes the bank's configuration (`far_cur`:
-`$3F` / `$7F`), a CPU address the program's (`reg_cfg`).
+bank word (`BANK_W` = 0): a flag is `$80` | the bank (`$00–$13`), so
+one byte holds the space and the bank — `bit` reads the space — and
+the prefix a row and the prompt print is `io_addr`'s: the bank's one
+or two digits and the dot through log.s's `bank_dot`, which the info
+lines share (the m65's `put_bank` is not built).  The prompt
+shows the current address's space (`2000:`, `f.e000:` or `11.0200:`),
+every row a command prints carries the same form and re-executes in it
+(`11.0200:m`), `@ 11.0200` enters a bank, `@ $2000` or a break the CPU
+space.  `m`, `.` (hex and mnemonic), `d`, `h`, `f`, `T` work in either
+space — the start and the destination each in their own, kept with the
+address in `h` / `f` / `T`'s records (`hft_rec` 6 bytes, `rec_ld` /
+`rec_st`) —; `+`, `-` and a row's advance carry into the next bank
+number and borrow from it, `13.ffff` on to `0.0000` and back (a CPU
+address wraps within 64 K); a bank-address `m` row in 40 columns shows
+its bytes without the ASCII column, as on m65.
 
-What differs — the c128's values are 16-bit (ruling 2), the evaluator
-is the C64's:
+**The access.**  A CPU address's far pointer takes the program's
+configuration (`reg_cfg`), with RAM 0 where the program's common RAM
+covers the address; a KERNAL bank's takes the bank's configuration
+from CSE's copy of the KERNAL's table (`cfg_tbl`, read through
+`GETCFG` at the cold start); a raw bank's is marked raw and goes
+through `raw_lda` / `raw_sta`
+([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
+
+**Writing a bank address** — the m65's rule.  At a line's start the
+prefix is recognised by its shape: hex digits, a dot, four hex digits,
+a colon (`f.e000:m` is a row, not a fill).  In an argument a bank
+address begins with a digit `0`–`9` (`m 0f.e000`, `@ 11.0200`), so
+that a dotted label (`a.beef`) stays a label.  CSE prints it in lower
+case with the fewest digits before the dot.
+
+What differs from the m65 — the c128's values are 16-bit
+([TODO § Open rulings](../TODO.md#open-rulings-the-operators) 2), the
+evaluator is the C64's:
 
 - A bank address is a **literal read by its shape**, in an argument as
-  in a row's prefix (`parse_flat_ptr1`: a bank digit `0` or `1`, a dot,
-  four hex digits): `m 1.2000`, `d 0.e000`, `h 1.0400 1.7fff 41`,
-  `@ 1.2000`, `1.2000:m`.  It is not an expression factor: `1.2000+4`,
-  `? 1.2000`, `1.label` are not forms, and neither is `2.2000` (not the
-  shape) — `;?expr`.  Every other argument is a 16-bit expression and a
-  CPU address (`m $2000`, `m 2000` is decimal 2000, `m buf+$10`); a
-  command without an argument keeps the current address's space.
+  in a row's prefix (`parse_flat_ptr1`: hex digits with a value up to
+  `$13`, a dot, four hex digits): `m 1.2000`, `d 0f.e000`,
+  `h 11.0400 11.7fff 41`, `@ 1.2000`, `1.2000:m`.  It is not an
+  expression factor: `1.2000+4`, `? 1.2000`, `1.label` are not forms,
+  and neither is `14.2000` (no such bank) — `;?expr`.  Every other
+  argument is a 16-bit expression and a CPU address (`m $2000`, `m
+  2000` is decimal 2000, `m buf+$10`); a command without an argument
+  keeps the current address's space.
   `addr_arg` reads the literal before the evaluator (`m`, the
   transfers); `try_addr_or_err` — `addr_arg` with the end-of-line
   check, as on the c64 — serves `@`, `j`, `b` and `d` as on m65.
@@ -1521,25 +1545,83 @@ is the C64's:
   its configuration: `j 1.2000`, `b 1.2000`, a bare `j` or a cold `t` /
   `o` at a bank-address current address are `;?range` (the current
   address stays); `j $2000` from a bank address starts at the CPU
-  address.  `g` starts `main`, a CPU address.
+  address.  `g` starts `main`, a CPU address.  A start runs in the MMU
+  state as it stands ([§ The MMU in `M`](#the-mmu-in-m-c128)).
 - `?` is 16-bit.
 - `s` and `l` take 16-bit expressions (no bank address: `s "t" 1.2000
   1.200f` is `;?expr`, nothing sent): `s` saves what the program's CPU
   sees, as `m` reads it, and `l` writes bank 0's RAM, under its ROMs and
   I/O too — the KERNAL's `SETBNK` bank 0
-  ([disk.md § On c128](disk.md#on-c128)).
+  ([disk.md § On c128](disk.md#on-c128)).  *(planned, C8b)* Both take
+  either form: a 16-bit address the MMU's view, a bank address its
+  bank.
 
 In every space the user's zero page `$00–$8F` is the swap's image
-(§ User-ZP view) and `$0204–$024D` is common RAM's.  A write the
+(§ User-ZP view) — `10.0000–10.008f` too, whose RAM holds CSE's own
+cells while CSE runs.  A write the
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
 nothing written; reads are never refused.  A write run — `m`'s and
 `.`'s bytes, `f`'s and `T`'s range — is refused whole when any of its
-bytes falls in a guarded row (`span_ok`: bank 1 from the source up by
-the run's last byte; the run's overlap with each row of a table —
-common RAM's routines, bank 0's interrupt page and vectors, and the
-MMU's `$D505–$D50A` for a CPU address under an I/O configuration;
+bytes falls in a guarded row (`span_ok`: by the RAM the run reaches —
+RAM 1 from the source up by the run's last byte; in RAM 0 the run's
+overlap with each row of a table, common RAM's routines, the
+interrupt page and the vectors; the MMU's `$D505–$D50A` where the
+address shows the I/O; RAM 2 and 3 never —
 `dest_ok` and `run_write_ok` its entries).
+
+#### The MMU in `M` (c128)
+
+`M` (upper case) shows and sets the program's MMU state, as the m65's
+shows its map ([§ The map in `r` and `M`](#the-map-in-r-and-m)): one
+row for every stretch of the 64 K that maps alike, and a last row with
+the registers that re-executes as an edit.  In the load state:
+
+    2000:M
+    ; map  0000-03ff 10.0000 common
+    ; map  0400-bfff 10.0400
+    ; map  c000-cfff 10.c000 kernal
+    ; map  d000-dfff 10.d000 io
+    ; map  e000-ffff 10.e000 kernal
+    M cr:0e rc:04 d030:fc
+
+After `M 15`:
+
+    ; map  bank $f
+    ; map  0000-03ff 10.0000 common
+    ; map  0400-3fff 10.0400
+    ; map  4000-bfff 10.4000 basic
+    ; map  c000-cfff 10.c000 kernal
+    ; map  d000-dfff 10.d000 io
+    ; map  e000-ffff 10.e000 kernal
+    M cr:00 rc:04 d030:fc
+
+| Form | Effect |
+|---|---|
+| `M` | the rows |
+| `M N` | `N` one expression, `$0`–`$13` by the number rule (`M 15` is `M $f`): the state of bank `N`, then the rows.  A KERNAL bank: `cr` its `GETCFG` value, common RAM the bottom 1 K.  A raw bank: `cr` all RAM in RAM `N − $10`, common RAM off — the nearest state a CPU can be in: its zero page and stack follow their page pointers and `$FF00–$FF04` stay the MMU's, where the raw address goes around both.  `N` above `$13` is `;?range` |
+| `M cr:XX rc:XX d030:XX` | fields in any order and subset, two hex digits each: `$FF00`, the RAM configuration register `$D506`, `$D030`; the whole line is checked first, then applied, then the rows; a bad field, or a field beside `N`, is `;?syntax`, nothing applied |
+
+**A row** is `; map  AAAA-AAAA H.AAAA kind`: the stretch; the RAM at
+its first address as a raw bank address — what a write there reaches
+outside the I/O, and what to type to see beneath a ROM —; and what the
+CPU reads there when it is not that RAM alone: `common` (RAM 0 through
+common RAM), `basic` (BASIC and the monitor), `kernal` (the KERNAL and
+the editor), `chars` (the character ROM), `int` / `ext` (a function
+ROM), `io`.  Stretches that map alike are one row.  `; map  bank $N`
+opens the rows when the state is exactly bank `N`'s.  Not in the rows:
+`$FF00–$FF04`, the MMU's in every state, and the page pointers' pages.
+
+**An edit** changes the program's MMU state — what CPU addresses show
+from then on, what the next resume installs and what the next start
+(`j`, `g`) runs in.  CSE sets the **load state** — BASIC's as a loaded
+program finds it: `cr` `$0E`, `rc` `$04`, the page-0 pointer at page
+0, `d030` `$FC` — at its cold start and at `R`, and nowhere else: no
+start seeds it again
+([platform_layer.md § User transitions](../platform_layer.md#user-transitions)).
+A run that returns — by `RTS`, a BRK or an NMI, not a step — with
+`cr`, `rc` or the page-0 pointer off the load state's says so:
+`;!mmu` (`post_run_cleanup`, beside `;!stk`).
 
 ### `C` — Color (uppercase)
 

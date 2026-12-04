@@ -497,9 +497,13 @@ the ROMs in its all-RAM configurations — and **bank 1 below the
 source text**, which grows down from CSE's floor.  CSE hangs from the
 top of bank 1, and nothing of it but the source lies below `1.8000`
 ([memory_design.md § RAM (c128)](memory_design.md#ram-c128)).  A fresh
-start gives it `$FF00` = `$0E` (BASIC out, RAM 0 to `$BFFF`, the KERNAL
-and I/O; ruling 3), SP `$F6` with the sentinel on top, and BASIC's
-interrupt part off.  Its machine is state, not convention: what CSE
+start gives it SP `$F6` with the sentinel on top, BASIC's interrupt
+part off, and the bank state as it stands: the **load state** from
+CSE's cold start and `R` — `$FF00` = `$0E` (BASIC out, RAM 0 to
+`$BFFF`, the KERNAL and I/O; ruling 3), common RAM's bottom 1 K, 1 MHz
+— until a program or `M` leaves another, which the next start then
+runs in; a run that returns off the load state is told so (`;!mmu`).
+Its machine is state, not convention: what CSE
 changes of it — `$FF00`, the page-0 pointer, the RAM configuration
 register, `$D030`, the function keys' lengths — is captured at every
 break and installed at every resume; the page-1 pointer and the
@@ -520,14 +524,18 @@ bottom off too; only a top-level `RTS` lands in common RAM
 off returns into RAM 1's page 2.
 
 The monitor sees what the program's CPU sees: an address without a
-prefix is read and written under the program's `$FF00`, `0.AAAA` and
-`1.AAAA` reach a bank's RAM ([repl.md § Banks (c128)](modules/repl.md#banks-c128));
+prefix is read and written under the program's `$FF00` and common RAM,
+`0.AAAA`–`f.AAAA` reach the KERNAL's banks and `10.AAAA`–`13.AAAA`
+RAM 0–3 raw ([repl.md § Banks (c128)](modules/repl.md#banks-c128));
+`M` shows and sets the program's MMU state;
 the assembler writes bank 0's RAM from `workstart` to `$FEFF`;
 breakpoints go from `workstart` to `$BFFF`, a breakpoint the byte in
 bank 0's RAM (a step is refused where the program's `$FF00` does not
-show that RAM).  CSE refuses only the writes that would stop it: common
-RAM's routines, bank 1 from the source text up, the KERNAL's interrupt
-page and vectors in RAM 0, and the MMU's `$D505–$D50A` at a CPU address
+show that RAM).  CSE refuses only the writes that would stop it, by
+the RAM a write reaches: common RAM's routines, RAM 1 from the source
+text up, the KERNAL's interrupt page and vectors in RAM 0, and the
+MMU's `$D505–$D50A` where an address shows the I/O — and nothing in
+RAM 2 and 3
 ([memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)).
 CSE shows itself on the display the KERNAL has active, the VIC's 40
 columns or the VDC's 80, and switches by ESC X / 4 / 8 at its prompt;

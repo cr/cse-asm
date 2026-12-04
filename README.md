@@ -60,7 +60,7 @@ where the builds differ:
 | Runs | on a C64 or in VICE | in C128 mode, on a C128 or in VICE's x128 | in MEGA65 mode (not GO64), on a MEGA65 or in xemu |
 | Screen | 40 × 25 | 40 × 25 (VIC-II) or 80 × 25 (VDC) | 80 × 25, 40 × 25 or 80 × 50 |
 | CPU modes | 6502, and 6510 with the illegal opcodes | 6502, and 6510 with the illegal opcodes (the 8502 is a 6510) | 6502, 4510, 45GS02 |
-| Addresses | 16-bit | 16-bit, and bank addresses (`1.2000`) for its two RAM banks | 16-bit, and flat 28-bit ones (`4.2000`) for every bank |
+| Addresses | 16-bit | 16-bit, and bank addresses (`f.e000`, `11.0200`) for the KERNAL's sixteen banks and the RAM banks raw | 16-bit, and flat 28-bit ones (`4.2000`) for every bank |
 | Workspace | `$0800` up to your source text: 33 K, shared with the source | `$1c00`–`$feff` of bank 0: 57 K, plus bank 1 below the source text | `$2000`–`$bfff`: 40 K, plus banks 1, 4 and 5 |
 | Source text | in the same 64 K, below CSE | in bank 1, below CSE | 32 K in a bank of its own |
 | Source line | 39 columns | 79 columns | 79 columns |
@@ -378,7 +378,8 @@ into memory.
 **Type in lowercase.**  CSE runs in the lowercase character set:
 commands, mnemonics, labels and hex digits are typed without SHIFT
 (`lda $d020`).  SHIFTed letters are separate keys — `B`, `C`, `Q`,
-`R` and `T` are commands of their own, and `M` on the MEGA65 — and
+`R` and `T` are commands of their own, and `M` on the C128 and the
+MEGA65 — and
 hex digits must be lowercase: `$d020` is a number, `$D020` typed with
 SHIFT is an error.
 
@@ -547,6 +548,7 @@ defines it, and `g` runs it.
 | `r` | `r` | Show registers: PC, A, X, Y, SP, flags; on the MEGA65 also Z, B and the memory map |
 | `r` | `r a:HH x:HH ...` | Set registers |
 | `M` | `M [mb:HHHH d030:HH]` | MEGA65: list or set your program's memory map (SHIFT+M; [Banks](#banks-and-flat-addresses)) |
+| `M` | `M [N]`, `M [cr:HH rc:HH d030:HH]` | C128: list or set your program's MMU state; `M N` sets bank `N`'s (SHIFT+M; [The C128's banks](#the-c128s-banks)) |
 
 How a run, a break and a step behave: [Debugging](#debugging).
 
@@ -1054,25 +1056,60 @@ puts them back, so you can debug code that maps memory itself.
 
 ### The C128's banks
 
-The C128 has two 64 K RAM banks, and CSE names them the MEGA65's way:
-`2000` is a CPU address — what your program's CPU sees there, through
-its `$ff00` (at a start BASIC out, RAM 0 to `$bfff`, the KERNAL and the
-I/O) — and `0.2000` or `1.2000` is that bank's RAM, whatever is mapped
-over it.
+The C128 build names memory the MEGA65's way.  `2000` is a CPU
+address: what your program's CPU sees there, through its MMU state.
+A bank address reaches memory around that state, and its bank numbers
+are the KERNAL's own, with four more:
 
+| Typed | Reaches |
+|---|---|
+| `2000` | what your program's CPU sees: its `$ff00` and its common RAM |
+| `0.2000` … `f.2000` | the KERNAL's bank 0–15, as BASIC's `BANK` and the built-in monitor count them: `0.`–`3.` are RAM 0–3 with no ROM and no I/O, `f.e000` is the KERNAL ROM, `e.d000` the character ROM |
+| `10.2000` … `13.2000` | RAM 0–3 raw: each bank's own bytes, with nothing in the way — `11.0200` is RAM 1's own page 2, which no KERNAL bank shows |
+
+- Bank numbers are hex.  A row's prefix is as CSE prints it
+  (`f.e000:m`); in an argument a bank address begins with a digit, so
+  that it is not taken for a label: `m 0f.e000`, `@ 11.0200`.
 - `m`, `d`, `.`, `h`, `f` and `T` work at either kind; the prompt and
-  every row show the kind (`1.2000:`), and `+` / `-` run from `1.ffff`
-  on to `0.0000`.  `m 0.e000` shows the RAM beneath the KERNAL, `m
-  1.0400` the start of bank 1.
+  every row show the kind (`1.2000:`), and `+` / `-` run on into the
+  next bank.
 - A bank address is a literal: `1.2000` as typed, never part of an
   expression (`1.2000+4` is `;?expr`).  Values are 16 bits.
-- Your program runs in bank 0 at a CPU address: `j`, `b`, `t` and
-  `o` take CPU addresses only, and `s` and `l` save and load bank 0.
+- Your program runs at a CPU address: `j`, `b`, `t` and `o` take CPU
+  addresses only, and `s` and `l` save and load bank 0.
+- A C128 with 128 K has RAM 0 and RAM 1; there RAM 2 and 3 are RAM 0
+  and 1 again, and CSE shows and writes what the machine does.
 - Everything is readable; CSE refuses to write only where a write
-  would stop it — common RAM's routines at `$0204`–`$024D`, bank 1
-  from your source text up, the KERNAL's interrupt page and vectors in
-  bank 0 and the MMU's `$d505`–`$d50a`
+  would stop it — its routines at `$0204`–`$024D`, RAM 1 from your
+  source text up, the KERNAL's interrupt page and vectors in RAM 0 and
+  the MMU's `$d505`–`$d50a`
   ([Your program's rules](#your-programs-rules)).
+
+`M` lists your program's MMU state — a row for every stretch that
+maps alike — and ends with a row you can edit and re-execute.  As CSE
+starts:
+
+    ; map  0000-03ff 10.0000 common
+    ; map  0400-bfff 10.0400
+    ; map  c000-cfff 10.c000 kernal
+    ; map  d000-dfff 10.d000 io
+    ; map  e000-ffff 10.e000 kernal
+    M cr:0e rc:04 d030:fc
+
+A row gives the stretch, the RAM there as a raw bank address — what a
+write reaches, and what to type to look beneath a ROM — and what the
+CPU reads instead: `common` (RAM 0, whatever the bank), `basic`,
+`kernal`, `chars`, `int` and `ext` (the function ROMs) or `io`.  In
+the last row `cr` is `$ff00`, `rc` the RAM configuration register
+`$d506`.
+
+`M 15` puts your program into the KERNAL's bank 15, `M $11` into RAM 1
+alone; any bank number a bank address takes will do.  From then on a
+CPU address shows that state, a resume installs it and `j` or `g`
+starts in it: `M 15` then `d $ff81` disassembles the KERNAL.  CSE sets
+the state a loaded BASIC program finds (`cr:0e rc:04`) when it starts
+and at `R`, and never again by itself; when a run comes back in
+another state CSE says so with `;!mmu`.
 
 A break keeps your program's `$ff00`, its zero-page pointer, its RAM
 configuration, `$d030` and its function keys, and a resume puts them
@@ -1191,9 +1228,10 @@ GETIN, the disk calls) normally, and a final `rts` returns to CSE.
 with `;?range` only where they would break CSE itself — on the C64
 the source text and CSE above `workend`, and for `f`/`T` the RAM
 under the KERNAL; on the C128 common RAM's routines `$0204`–`$024D`,
-bank 1 from the source text up, the KERNAL's interrupt page and
-vectors in bank 0 (`0.ff05`–`0.ff44`, `0.fffa`–`0.ffff`) and the
-MMU's `$d505`–`$d50a`, and for a breakpoint anything outside
+RAM 1 from the source text up, the KERNAL's interrupt page and
+vectors in RAM 0 (`$ff05`–`$ff44`, `$fffa`–`$ffff`) and the
+MMU's `$d505`–`$d50a` — by the RAM a write reaches, whichever address
+form names it, and never in RAM 2 and 3 —, and for a breakpoint anything outside
 `$1c00`–`$bfff` in bank 0 (and a step where your program's `$ff00`
 doesn't show that RAM); on the MEGA65 CSE's page `$1f00`–`$1fff`, the DOS
 buffers `1.0000`–`1.1fff` and banks 2 and 3, and for a breakpoint
@@ -1225,11 +1263,14 @@ are doing.  The full table with the reasons:
   drew does not survive a break.  If your program cleared or
   repainted the screen, `x` clears it and RUN/STOP+RESTORE redraws it.
 
-**On the C128, a program starts as `RUN` would leave it** — bank 0,
+**On the C128, a program starts in the MMU state `M` shows** — as
+CSE starts, the one `RUN` would leave it: bank 0,
 `$ff00` = `$0e` (BASIC out, RAM to `$bfff`, the KERNAL and the I/O),
 1 MHz, BASIC's interrupt work off — and may switch banks, the MMU and
 `$d030` as it likes: a break keeps its machine and a resume restores
-it, in bank 1 with common RAM switched off (`$d506`) too.  Only a
+it, in bank 1 with common RAM switched off (`$d506`) too.  What a
+program or `M` changed stays for the next start; `R` puts the first
+state back ([The C128's banks](#the-c128s-banks)).  Only a
 top-level `rts` needs common RAM's bottom, where it lands (`brk_stub`).
 
 **On the MEGA65, a program that changes the memory map** keeps the
@@ -1272,6 +1313,7 @@ runs nothing, `+ nosuch` moves nowhere.
 | `;!<action>? y/n` | Confirm `del src` (`k`), `quit` (`Q`), `init` (`R`), `load`, `asm`, `go`; `y` proceeds, any other key cancels |
 | `;!range` | A step was refused: its next instruction is outside your memory |
 | `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
+| `;!mmu` | C128: your program came back with an MMU state other than the one a loaded program starts in (`M` shows it); a warning, nothing is changed |
 | `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; the session ends |
 | `;!long LNN` | Source line `NN` is wider than a source line may be: 39 columns on the C64, 79 on the C128 and the MEGA65 (after a load or save) |
 | `;!a shadow` | An instruction — in the source or after `.` — wrote `asl a` (or another accumulator form) while a label `a` is defined.  The accumulator wins. |

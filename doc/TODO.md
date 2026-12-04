@@ -3846,6 +3846,14 @@ modes on C128Emu, the README's walk in both on `x128`.
    v1.2 resumes at M2 with those rulings.
 4. The CDD Log's entry, the size baseline, the hardware walk's list.
 
+#### C8 — banks and the MMU
+
+The m65's address model on the c128 (the operator, 2026-12-03): the
+KERNAL's sixteen banks and four raw ones as bank addresses, `M` for
+the program's MMU state, `s`, `l` and the assembler through it
+([§ C8 — the delta](#c8--banks-and-the-mmu-the-delta-2026-12-03-awaiting-the-operators-go)).
+C7's room report (C7c) weighs it with the other features.
+
 *Later:* the ROM installation (`CSE_CRT`: the image at the function
 ROM's addresses, `KCALL` inline in the low half, the reset scan's
 header); R4 and R5 as they stand.
@@ -6527,6 +6535,194 @@ code the loosest again, after C7b had read it once.  Amendment C26.
 conditional wrap sink (a trait); the m65 plain `io_puts` read (a
 contract loosening, B7's report); C7c's room report.
 
+### C8 — banks and the MMU: the delta (2026-12-03, awaiting the operator's Go)
+
+**The concept** (the operator, 2026-12-03, in six rounds).  The c128
+build takes the m65's model whole: a 16-bit address is the CPU's view
+through the program's MMU state, a bank address reaches memory around
+it, and `M` shows and edits that state.  The bank numbers stay true
+to the KERNAL and extend its table: `$0`–`$f` are the KERNAL's
+sixteen banks, `$10`–`$13` RAM 0–3 raw.
+
+**The rulings:**
+
+1. **Bank addresses** are `H.AAAA` in the m65's notation: the bank in
+   hex, `0.`–`f.` the KERNAL's banks, `10.`–`13.` the raw banks; a
+   row's prefix read by its shape, an argument's literal beginning
+   with a digit (`0f.e000`), lower case, the fewest digits.  The
+   m65's prefix parser needed no fix (probed: `a.2000:m` … `f.2000:m`,
+   `ffd.2000:m` run as rows).  Values stay 16-bit
+   ([§ Open rulings](#open-rulings-the-operators) 2).
+2. **Raw is raw**: a raw bank shows the RAM's physical byte — its own
+   bottom 1 K, the RAM beneath `$FF00–$FF04` and the CPU port.  The
+   KERNAL's banks 0–3 keep the KERNAL's meaning (common RAM, the
+   MMU's registers).
+3. **No guardrail that is not absolutely necessary.**  RAM 2 and 3 are
+   never refused, whatever the machine holds: on a 128 K machine they
+   are RAM 0 and 1 again and a write there reaches what it reaches —
+   CSE delivers what the CPU delivers.  No RAM probe.  The rows that
+   keep CSE alive in RAM 0 and RAM 1 stay.
+4. **The MMU state is the program's and it stays**: CSE sets BASIC's
+   load state at its cold start and at `R`, and no fresh start seeds
+   it again (this replaces ruling 3's "every fresh start"; the m65
+   keeps its seed).  `j` and `g` start in the state `M` or the last
+   run left.
+5. **A warning, not a refusal, when the state is not the load
+   state**: `;!mmu` when a run returns (RTS, BRK, NMI; a step stays
+   quiet), and with C8b in `a`'s report and as a `y/n` gate of a
+   16-bit `s` / `l`.
+6. **`M`** lists the state as the m65's lists its map and takes the
+   bank numbers the prompt takes, `$0`–`$13`, by the number rule
+   (`M 15` is `M $f`); its row holds `cr`, `rc` and `d030`.  The page
+   pointers stay out until someone asks.
+7. **`s` and `l`** (C8b): a 16-bit address the MMU's view, a bank
+   address its bank; a load that may run into the source text or CSE
+   asks `y/n` and is not refused.
+
+**The stages:**
+
+- **C8a — addresses, `M`, the view.**  The twenty banks in the
+  parser, the printers and the far access; the raw routine; the CPU
+  view honouring the program's common RAM; `M`; the load state at the
+  cold start and `R` only; `;!mmu` at a run's return; the write guard
+  by the byte a write reaches.
+- **C8b — `s`, `l`, the assembler.**  `s` and `l` in both forms and
+  their `y/n` gates; the assembler's output through the MMU's view;
+  `;!mmu` in `a`'s report.  *(planned)* in the corpus until C8a's
+  record.
+- **C8c — breakpoints and steps outside RAM 0.**  *(planned)*.
+
+**Step 1 (C8a) — done.**  repl.md: § Banks (c128) rewritten (the
+three forms, the twenty banks, the literal's two shapes, the flag
+byte, the access, the carry), a new § The MMU in `M` (c128), the
+commands table's `M` row, the error table's `;!mmu` and `M`'s
+`;?range`, `post_run_cleanup`.  memory_design.md: § The banks (c128)
+(the raw banks, the page pointers under common RAM **(record)**),
+§ Configurations (the far row), § The write guard (c128) (by the byte
+reached; RAM 2–3).  platform_layer.md: § Far memory's c128 table and
+access (the configuration table from `GETCFG`, the raw routine, the
+common-RAM lens), § User transitions (the load state seeded at the
+cold start and `R`).  userland_contract.md § On c128.  debugger.md
+(the seed).  glossary.md (bank address, KERNAL bank, raw bank, load
+state).  README.md: § The C128's banks, the commands table's `M`, the
+guard's paragraph, `;!mmu`.  C8b's passages — disk.md § On c128,
+asm_src.md, the gating table's rows — carry *(planned)*.
+
+*Cost line.*  c64 and m65: **0 B**.  c128, C8a: ~+600–800 B (an
+estimate, nothing measured: `M`'s decode and rows ~250–300 beside the
+m65's `hex_field`, which it shares; the raw routine and its NMI
+repair ~70; the configuration table's fill ~15 and 16 B of BSS; the
+twenty banks in the parser, the printers, the carry and the far
+bodies ~80; the lens ~40; `;!mmu` ~25; the guard by reached byte
+~40; the seed's move 0) — three blocks, each raise its own commit;
+the floor to ~`1.8300`.  Common RAM: unchanged (the raw routine runs
+from the image).  A raw byte ~45 cycles (a far byte ~70); a KERNAL
+bank's byte as a far byte.  Stack: `M` holds no frame across its
+rows; the raw routine pushes one byte (`php`).  C8b: ~+200–300 B
+(a guess).  Test time: the c128 path + ~6 s (43 s of 60 today).
+
+**Facts to record first** (C0's way: a capture, a golden, the model —
+before any code rests on them):
+
+1. **The page pointers under common RAM.**  `c128_mem.json` holds
+   them with common RAM off (P0 and P1 to `1.13` / `1.14`) and P0 with
+   the bottom 1 K on (`1.CF` reads RAM 0's page: common RAM wins).
+   C128Emu's model lets P1's bank through with common RAM on —
+   **unrecorded**, and P0's recording suggests the opposite.  The raw
+   routine is specified with common RAM **off** around its access,
+   which the recordings cover for banks 0 and 1; the capture adds P1
+   with common RAM on and off, to every page class (page 0, 1, 2,
+   `$FF`), read and write, under `$7E`.
+2. **RAM 2 and 3** in `x128`: with its full-banks option (to be
+   found and named) the four banks through `$FF00`'s bits 6–7 and
+   through the page pointers' high bytes; without it the alias.
+3. **An NMI inside the raw window**: where its frame lands and what
+   the KERNAL's entry reads with common RAM off under `$7E`.
+4. (C8b) **The KERNAL's `LOAD` into banks 4–7** — the I/O shown over
+   RAM 0–3, the function ROM over the vectors: whether a load
+   survives an interrupt there.
+
+**Step 2 — CDD Analysis (first pass; the survey of 2026-12-03).**
+
+*Docs against code:* the c128 has two banks (`parse_flat_ptr1`: the
+bank's value 0 or 1; `far_cur`: `$3F` / `$7F` by `rp_flat`'s bit 0;
+`bank_dot` one digit), no `M` (`cmd_map`, `map_row` and `hex_field`
+are the m65's), `seed_c128` at every fresh start (`run_user`), the
+write guard by the command's space (`span_ok`, `bank_bit`), no raw
+access, a CPU address under CSE's own `$D506`.  The delta is C8a
+whole.
+
+*Items for the Go:*
+
+1. **The configuration of a KERNAL bank** comes from a 16-byte table
+   in BSS, filled from `GETCFG` at the cold start — the ROM's values
+   read through the KERNAL's entry, none in the repo; `far_cur` reads
+   it, so a pointer's setup makes no KERNAL call.
+2. **A raw pointer needs a mark**: a `USER` pointer's third byte is a
+   `$FF00` value and every value is one, so raw cannot be coded into
+   it.  Candidates: a bit per `USER` pointer in one BSS byte, or a
+   fourth byte (the c128's zero page is full: `PLATFORM_ZP_ROOM`
+   gives its last seven bytes to the editor).  The far entries branch
+   on it into `raw_lda` / `raw_sta`.
+3. **The raw routine** runs from the image under `$7E` — `php` ·
+   `sei` · `$D506`'s common bits off · the page-1 pointer to the
+   bank and page (high byte, then low) · `lda $0100,y` / `sta` · the
+   pointer and `$D506` back · `plp` — with no stack and no zero-page
+   access inside.  An NMI inside it pushes onto the page accessed;
+   CSE's NMI entry must put both registers back before its first
+   push of its own (item 3 of the facts).
+4. **The lens**: a CPU address inside the program's common RAM
+   (`um_rcr`: bottom, top or both, 1–16 K) is read in RAM 0 — the
+   configuration with bits 6–7 clear; below `$0400` with the
+   program's bottom off, the raw byte of the configuration's bank
+   (pages 0 and 1 stay the swap's image and the stack's page).  One
+   routine gives `M`'s rows the same bounds.
+5. **`M`** shares `hex_field` and the row emitter's frame with the
+   m65's `cmd_map` under a trait of their own (no `.else` on a
+   machine define); its decode is the c128's (seven fixed regions
+   against the m65's sixteen 4 K pages).
+6. **The seed** moves from `run_user` to `R`'s body beside the cold
+   start's `dbg_init` — not into `cse_refresh`, which RUN/STOP+RESTORE
+   runs inside a session too; `;!mmu` beside `;!stk` in `post_run_cleanup`,
+   comparing `reg_cfg`, `um_p0` and `um_rcr` with `c128_premise`.
+7. **The guard by the byte reached**: `bank_bit` grows into "which
+   RAM a write reaches" — a raw bank its own, a configuration its
+   bits 6–7 with common RAM's bytes in RAM 0 —, RAM 2–3 pass, the
+   rows stay a table.  A raw `11.0204` is bank 1's own RAM and free.
+8. **The carry** runs through the bank numbers, `13.ffff` to
+   `0.0000`: no hardware gives a bank past `$13` a meaning.
+
+*Handoff audit (C14):* the consumers of `rp_flat`'s bank — `far_cur`,
+`bank_bit`, `io_addr` / `bank_dot`, `rp_carry`, `hft_rec`'s records,
+`cur_stash`, `store_curaddr`, the `;!range` gates of `j` / `b` / `t` /
+`o`, `info_rows` — are walked in the full analysis before the first
+test; `s` and `l` keep bank 0 and refuse a bank address until C8b.
+
+**Step 3 — TDD Analysis (first pass).**
+
+*Tests* (`tests/c128/`, first, on C128Emu once the facts' model
+stands):
+
+| Test | K | Holds |
+|---|---|---|
+| the twenty banks | K1 | `m 0f.e000` shows the KERNAL ROM, `m 0e.d000` the character ROM, `m 1.0200` RAM 0's page 2 (common RAM), `m 11.0200` RAM 1's own, `m 10.ff00` the RAM beneath the MMU; writes land likewise |
+| the literal's shapes | K1 | `f.e000:m` and `11.0200:m` as rows; `m f.e000` is the label's error, `m 0f.e000` the bank; `14.0000` is `;?expr` |
+| the prompt and the carry | K1 | `@ 0f.e000` → `f.e000:`; `+` from `13.ffff` → `0.0000:` |
+| `M` lists | K1 | the load state's rows and its row `M cr:0e rc:04 d030:fc`; `; map  bank $f` after `M 15` |
+| `M` sets | K1 | `M 15`, `M $13`, `M cr:4e`; a bad field `;?syntax`, `M 20` `;?range`, nothing applied; a resume installs the state |
+| the view follows | K1 | after `M 15` `m $4000` shows BASIC; with `rc:07` (16 K bottom) and RAM 1 `m $2000` shows RAM 0 |
+| starts | K1 | `M cr:4e` · `j` starts under `$4E`; `R` puts the load state back |
+| `;!mmu` | K1 | after a run that returns under another `$FF00`; none after a step, none in the load state |
+| the guard | K2 | `10.0204`, `1.0204`, `$0204` refused, `11.0204` taken; `11.` and `1.` from the source up refused; `13.9000` and `3.9000` taken |
+| RESTORE in a raw scan | K2 | an NMI inside the raw window leaves the page pointer and `$D506` as they were |
+
+*Feasibility:* all on C128Emu once it models the recorded facts
+(RAM 2–3 behind a switch); `x128` for the captures only.
+*Test-only surface:* none foreseen.
+
+**For the operator's Go:** the facts' captures first, then the full
+Step 2 and 3 on them; Step 2's items 1–8 as they stand.
+
 ### Open rulings (the operator's)
 
 1. **The c128 tests' home.**  The suite is at 58 s of 60.  Proposed:
@@ -6547,6 +6743,9 @@ contract loosening, B7's report); C7c's room report.
    `c128_premise.json`.  *Taken 2026-12-02: `$0E`* (under `$00` a
    program could execute only in `$1C00–$3FFF`); BASIC's interrupt
    part stays off for the program too.
+   *Amended 2026-12-03 (C8, ruling 4): `$0E` is the load state CSE
+   sets at its cold start and at `R`; a fresh start no longer seeds
+   it.*
 4. **The stubs' home**: the hole C0 finds, or the twin page.
    *Taken 2026-12-01: BASIC's input buffer, `$0204–$02A1` (C0 found no
    hole; "BASIC is out anyway").*

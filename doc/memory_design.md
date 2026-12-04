@@ -908,7 +908,7 @@ sixteen of them **banks** and speaks only in those numbers
 |---|---|---|
 | 0 | `$3F` | RAM 0, no ROM, no I/O |
 | 1 | `$7F` | RAM 1, no ROM, no I/O |
-| 2, 3 | `$BF`, `$FF` | RAM 2, 3 — alias 0, 1 on a 128 K machine |
+| 2, 3 | `$BF`, `$FF` | RAM 2, 3 — RAM 0, 1 again on a 128 K machine, whose MMU decodes one bank bit |
 | 4–7 | `$16` … | internal function ROM in both halves over RAM 0–3 |
 | 8–11 | `$2A` … | external function ROM in both halves over RAM 0–3 |
 | 12 | `$06` | internal function ROM low half + KERNAL + I/O, RAM 0 |
@@ -929,7 +929,17 @@ Common RAM (`$D506`): 1 K at the bottom by default, `$0000–$03FF`
 always bank 0's.  The page-0 and page-1 pointers (`$D507–$D50A`)
 put the CPU's zero page and stack at a page of either bank; a pointer's
 high byte (the bank) waits for its low byte to be written; the page it
-names, seen in that bank, shows physical page 0 or 1 in turn.
+names, seen in that bank, shows physical page 0 or 1 in turn.  Under
+common RAM's bottom the page-0 pointer's bank is RAM 0 whatever its
+high byte (`c128_mem.json`); the page-1 pointer's there **(record)**.
+
+CSE's REPL names twenty banks
+([repl.md § Banks (c128)](modules/repl.md#banks-c128)): `$0`–`$f` the
+KERNAL's, through their `$FF00` values, and `$10`–`$13` the **raw
+banks**, RAM 0–3's physical bytes around the MMU — reached through
+the page-1 pointer with common RAM off, where no ROM, no I/O, no
+common RAM, neither the MMU's `$FF00–$FF04` nor the CPU port lies over
+them ([platform_layer.md § Far memory](platform_layer.md#far-memory)).
 
 The KERNAL's model, in one sentence: **code in bank 15's 16 K, data
 anywhere, every crossing through common RAM, in units of bank
@@ -1015,8 +1025,9 @@ numbers** — its entries are
 | **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the empty external socket `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside the KCALL trampoline |
 | **A cell** (bank 0) | `$3F` | RAM 0 | one instruction in a cell routine: the VIC's screen at `0.0400` |
 | **The interrupt's** (bank 15) | `$00` | the KERNAL's own machine | the mirrored entry to `$FF33`, the BRK / NMI stubs' first instruction |
-| **User** | the program's | at a fresh start `$0E` — BASIC out, RAM 0 to `$BFFF`, the KERNAL and I/O (ruling 3; `RUN` leaves `$00`, `c128_premise.json`) —, afterwards whatever the program set | user code runs |
-| **Far** | the pointer's: the program's (a CPU address), `$3F` / `$7F` (a bank address) | what the program's CPU sees, or a bank's RAM whole | one instruction in a far routine (C3b, [platform_layer.md § Far memory](platform_layer.md#far-memory)) |
+| **User** | the program's | the load state's `$0E` — BASIC out, RAM 0 to `$BFFF`, the KERNAL and I/O (ruling 3; `RUN` leaves `$00`, `c128_premise.json`) — from CSE's cold start and `R`, until the program or `M` sets another | user code runs |
+| **Far** | the pointer's: the program's (a CPU address; RAM 0 where its common RAM lies), a KERNAL bank's `GETCFG` value (`0.`–`f.`) | what the program's CPU sees, or what the KERNAL's bank shows | one instruction in a far routine (C3b, C8a, [platform_layer.md § Far memory](platform_layer.md#far-memory)) |
+| **Raw** | `$7E` (CSE's own), with `$D506`'s common RAM off and the page-1 pointer at the page | page 1 is the raw bank's page | one instruction in the raw routine (C8a) |
 | **The screen save** | `$7F`, with `$D506` = `$05` | common RAM's bottom 4 K (bank 0's `$0000–$0FFF`: the VIC's screen at `0.0400`); RAM 1 above it, the I/O out (`1.D000`: the save) | `copy_1000`'s copy (C4, [platform_layer.md § Screen save](platform_layer.md#screen-save)) |
 | *(planned)* **CSE, the ROM installation** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
 
@@ -1128,14 +1139,23 @@ never refused and a write is refused only where it would stop CSE:
 
 | Refused for every write | Why |
 |---|---|
-| `$0204–$024D` in either bank, `0.` / `1.` or a CPU address — common RAM's routines | every KERNAL call, cell, far access and break runs through them |
-| bank 0's `$FF05–$FF44` and `$FFFA–$FFFF`, `0.` or a CPU address — the KERNAL's interrupt page and the vectors in RAM 0 | an interrupt under `$3F` (every 40-column cell, every bank-0 access) enters them |
-| `$D505–$D50A`, a CPU address while the program's configuration shows the I/O (`reg_cfg` bit 0 clear) — the MMU's mode, RAM configuration and page pointers | a write takes CSE's common RAM, zero page or stack away, or the CPU (`$D505`: the Z80, C64 mode); `$D500–$D504` and `$FF00–$FF04` are not refused — CSE writes `$FF00` back after every access and never uses the preconfiguration registers |
-| bank 1 from the source's bottom (`clip_base`) to `$FFFF` | the source text, the clipboard, CSE's state and image, the mirrored top page |
+| RAM 0's `$0204–$024D` — common RAM's routines: a raw `10.` address, and a CPU address or a KERNAL bank wherever common RAM's bottom shows them (in every bank while it is on) | every KERNAL call, cell, far access and break runs through them |
+| RAM 0's `$FF05–$FF44` and `$FFFA–$FFFF` — the KERNAL's interrupt page and the vectors in RAM 0 | an interrupt under `$3F` (every 40-column cell, every RAM-0 access) enters them |
+| `$D505–$D50A`, a CPU address or a KERNAL bank that shows the I/O (the configuration's bit 0 clear) — the MMU's mode, RAM configuration and page pointers | a write takes CSE's common RAM, zero page or stack away, or the CPU (`$D505`: the Z80, C64 mode); `$D500–$D504` and `$FF00–$FF04` are not refused — CSE writes `$FF00` back after every access and never uses the preconfiguration registers |
+| RAM 1 from the source's bottom (`clip_base`) to `$FFFF` | the source text, the clipboard, CSE's state and image, the mirrored top page |
 
-Which bank a write reaches: a bank address's own; a CPU address the
-RAM under the program's configuration (`reg_cfg` bit 6: bank 1, else
-bank 0 — a write under a ROM reaches that RAM).  Every write checks
+**Never refused: RAM 2 and RAM 3** — a raw `12.` / `13.` address, and
+a configuration with bit 7 set outside common RAM.  On a 128 K
+machine they are RAM 0 and RAM 1 again, and a write there reaches what
+the machine makes it reach, CSE included: CSE does not probe the RAM
+and delivers what the CPU delivers (the operator, 2026-12-03).
+
+The guard judges **the RAM a write reaches**, not the form that names
+it: a raw bank its own (`11.0204` is RAM 1's page 2, free); a CPU
+address and a KERNAL bank the RAM their configuration selects (bits
+6–7; a write under a ROM reaches that RAM), and RAM 0 where common RAM
+lies — CSE's own bottom 1 K for a KERNAL bank, the program's
+(`um_rcr`) for a CPU address.  Every write checks
 its run's overlap with each row (repl.s `span_ok`, the rows a table):
 `m` and `.`'s bytes their run of up to 16 (one past `$FFFF` checked to
 `$FFFF`: what wraps lands below every row), `f` and `T` their whole run

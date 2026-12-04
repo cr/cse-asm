@@ -662,8 +662,8 @@ natively or through the cells' routines).  The configuration byte:
 
 | Macro | c128 |
 |---|---|
-| `FAR_USER name` | the program's view: `reg_cfg` (its captured `$FF00`; the run premise's `$0E` before a run, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does |
-| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128)): a bank address `B.AAAA` (`rp_flat` `$80` \| the bank) its RAM — `$3F` for bank 0, `$7F` for bank 1 —, a CPU address `FAR_USER` |
+| `FAR_USER name` | the program's view: `reg_cfg` (its `$FF00`: the load state's `$0E`, a break's capture or `M`'s, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does —, with bits 6–7 clear where the program's common RAM (`um_rcr`) covers the pointer's address: RAM 0, as its CPU reads there (the lens) |
+| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128), `rp_flat` `$80` \| the bank): a KERNAL bank `0.`–`f.` its configuration from `cfg_tbl` — the KERNAL's sixteen `$FF00` values, read through `GETCFG` at the cold start into BSS —; a raw bank `10.`–`13.` the pointer's raw mark and its RAM bank; a CPU address `FAR_USER` |
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
 **Access.**  `FAR_LDA name` / `FAR_STA name` on a `USER` pointer call
@@ -680,6 +680,20 @@ configuration but takes a bank number of GETCFG's table, not a `$FF00`
 value): a screen cell's entry writes `$3F` as its configuration.  The
 X-keeping entry is required — the breakpoint loops, `_emit_byte` and
 `_asm_emit` and the step engine hold X across their accesses.
+
+**The raw access (C8a).**  A pointer marked raw goes through
+`raw_lda` / `raw_sta`, which run from CSE's image under `$7E` and
+reach the byte through the MMU's page-1 pointer: `php` · `sei` ·
+`$D506`'s common RAM off · the page-1 pointer to the raw bank and the
+pointer's page (high byte, then low) · `lda $0100,y` or `sta` · the
+pointer and `$D506` back · `plp` — no stack and no zero-page access
+inside, A, X and Y as the far routines keep them (~45 cycles a byte).
+Page 1 is then the page itself: no configuration, no common RAM, no
+ROM, no I/O, not the MMU's `$FF00–$FF04`, not the CPU port
+(`c128_mem.json`: the pointer with common RAM off; RAM 2 and 3 through
+the pointer's high byte **(record)**).  An NMI inside the window
+pushes its frame onto the page accessed; CSE's NMI entry puts both
+registers back before its first push **(record)**.
 
 Since C3b the sites that are the MEGA65's lens and flat breakpoints
 (`bp_to_flat`, `LDP`'s `@ld`, `peek_user`'s lens) test
@@ -845,7 +859,11 @@ lengths, the strings packed from `$100A`).  The page-1 pointer and the
 preconfiguration registers `$D501–$D504` are not in it: CSE never
 writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
 `$0A04` (BASIC's interrupt part) stays off for the program too
-(ruling 3).
+(ruling 3).  Its **load state** — `c128_premise`: `$FF00` `$0E`, the
+page-0 pointer at physical page 0, `$D506` `$04`, `$D030` `$FC` — is
+seeded at CSE's cold start and at `R` (`seed_c128`), and by nothing
+else: a fresh start runs in the bank state as it stands, a break's
+capture or `M`'s edit ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)).
 
 - **User → CSE.**  A BRK or an NMI enters the KERNAL's interrupt
   entry in the program's configuration — the ROM's, or the copy of its
@@ -893,10 +911,12 @@ writes them.  `$0314` stays live as on c64 (`PLATFORM_IRQ_LIVE`);
   — the C64's one-instruction window, grown to the exit's ten.
   `brk_stub` (`brk` + its signature) is in common RAM: a program's
   top-level `RTS` lands on it in the program's configuration.
-- **Fresh start** (`j`, `g`): `reg_cfg` = `$0E` (ruling 3: BASIC
+- **Fresh start** (`j`, `g`): the bank state as it stands — the load
+  state's `reg_cfg` = `$0E` (ruling 3: BASIC
   out, RAM 0 to `$BFFF`, the KERNAL and I/O), the page-0 pointer
   physical page 0, `um_rcr` = `$04`, `um_d030` = `$FC`
-  (`c128_premise.json`), the CPU port's seeds as C2's; the function
+  (`c128_premise.json`) from the cold start and `R`, or what a run or
+  `M` left since (C8a) —, the CPU port's seeds as C2's; the function
   keys keep the lengths last captured (KERNAL state: the program's own
   definitions, or BASIC's).
 - **No configuration limit.**  Every configuration resumes, a RAM-1
