@@ -67,7 +67,6 @@ ed_save_lines = disk_seq_lines
         .importzp ed_cur_line, ed_mark1, ed_top_line  ; zp.s: the page's tail
 .endif
         .import scr_lo, scr_hi
-        .importzp disk_ptr
 .ifdef PLATFORM_C128
         .import vdc_move                ; cse_io.s: the VDC's block copy (C6)
 .endif
@@ -2806,20 +2805,15 @@ SEG_XCODE
 ; ── File I/O ─────────────────────────────────────────────────
 
 ; ── ed_save_source — save source as SEQ file ──────────────────
-; Input: A/X = name pointer
+; Input: disk.s's fs_key = the name and its unit (the REPL's `s`)
 ; Returns: A = 0 on success, nonzero on error; X = 0, Z set from A
 .proc ed_save_source
-        ; Store name for disk_save_seq
-        sta disk_ptr
-        stx disk_ptr+1
-
         ; The sequential reader from the start (ed_ensure_init first):
         ; ed_read_byte is the read callback — the text before the gap,
         ; then after it, A = X = $FF at the end
         jsr ed_read_rewind
 
-        ; Call disk_save_seq(name, ed_read_byte)
-        ; name in disk_ptr (stored above), read_fn in A/X
+        ; Call disk_save_seq(ed_read_byte), the name in fs_key
         lda #<ed_read_byte
         ldx #>ed_read_byte
         jsr disk_save_seq      ; A = error, X = 0 (Z is X's: test A)
@@ -2845,16 +2839,12 @@ SEG_XCODE
 .endproc
 
 ; ── ed_load_source — load SEQ file into buffer ────────────────
-; Input: A/X = name pointer
+; Input: disk.s's fs_key = the name and its unit (the REPL's `l`)
 ; Returns: A = 0 success, 1 disk error / empty file, 2 too large;
 ;          X = 0, Z set from A.
 ;
 ; No line-width enforcement — lines are stored as-is.
 .proc ed_load_source
-        ; Store name for disk_load_seq
-        sta disk_ptr
-        stx disk_ptr+1
-
         ; Reset buffer
         jsr ed_init
 

@@ -866,7 +866,11 @@ last-used project, updated whenever the user supplies a quoted name;
 3. Copy the result to `cur_project_name`: at most 16 characters, a
    unit prefix included (14 after `9:`, 13 after `10:`).  A longer
    stem is `;?too long` and the command does nothing — no name
-   stored, no disk I/O.
+   stored, no disk I/O (`get_filename` measures the name after step 1,
+   so a name whose 17th character is a dropped trailing dot is refused
+   too).  A 16-character stem's derived PRG name is 17 characters,
+   which the drive cuts to the stem: its `s` is `;?fail` with `64,
+   file type mismatch` (TODO § Bugs).
 
 This prevents dot or suffix accumulation across consecutive saves.
 
@@ -923,9 +927,11 @@ buffer of its own:
 - PRG (derived): `cur_project_name` + `.`, the dot appended in
   `fs_key` after the parse.
 
-The command's row names the file as the command resolved it, its
-prefix as given: `; load "9:proj."...`.  The drive status row after
-it is the unit's that was used.
+The command's row names the file as the command resolved it, with
+`N:` before the name when its unit is not the current drive's:
+`; load "9:proj."...` (and `; load "proj."...` for `l "8:proj"` with
+drive 8 current).  The drive status row after it is the unit's that
+was used.
 
 **Save PRG end-address semantics** (save only).  Inclusive end,
 matching the `AAAA-BBBB` display convention used everywhere else:

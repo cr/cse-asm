@@ -8,7 +8,8 @@
 |------|------|
 | [`src/asm_src.s`](../../src/asm_src.s) | implementation |
 | [`tests/unit/test_asm_src.py`](../../tests/unit/test_asm_src.py) | test contract |
-| [`tests/integration/test_m65_asm_src.py`](../../tests/integration/test_m65_asm_src.py) | test contract — on the m65 PRG: a far backward and a forward branch pass-stable in a source; the banks (flat `.org`, the gate, flat labels, the same-bank rule, `.dd`, the segment and save lines) |
+| [`tests/integration/test_m65_asm_src.py`](../../tests/integration/test_m65_asm_src.py) | test contract — on the m65 PRG: a far backward and a forward branch pass-stable in a source; the banks (flat `.org`, the gate, flat labels, the same-bank rule, `.dd`, the segment and save lines); `.inc` from IEC unit 10 |
+| [`tests/integration/test_asm_inc.py`](../../tests/integration/test_asm_inc.py) | test contract — `.inc` on the C64 PRG with virtual 1541s: the lines in place across the files, the rows, each file's numbering, the refusals (`nest`, `dup inc`, `fail`, the name's), the unit prefix in `.inc`, `l`, `s` and the save line, a warm start inside an included file |
 
 Its test bundle's stub, [`dev/asm_src_test_stub.s`](../../dev/asm_src_test_stub.s),
 is owned by [build_system.md](../build_system.md).
@@ -106,7 +107,7 @@ the error and warning lines are specified in
 scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `is_ident`; on m65 also `expr_eval32`, `expr_bank`), symtab (`fold_char_a`, `sym_define`, `sym_clear`,
 `sym_stamp`, `sym_fwd`), gap_buffer (`define_ws_syms`, `ed_read_line`,
-`ed_read_rewind`, `ed_read_byte`, `ed_src`; on m65 `clip_base`), disk
+`ed_read_rewind`, `ed_src`, `ed_src_text`; on m65 `clip_base`), disk
 (`fs_name`, `fs_open`, `fs_getc`, `fs_close`, `fs_key`, `fl_buf`), log (`log_open`, `log_open_puts`, `log_close`, `log_info`, `seg_line`,
 `puts_imm`; on m65 also `info_bank`), mem (c64 `kernal_bank_out`,
 `kernal_bank_in`; on m65 `far_write_ok`, the emit gate), cse_io (`io_is_blank`, `pet_to_scr`, `io_puts`,
@@ -213,9 +214,9 @@ through `expr_eval32`.  `asm_assemble` zeroes `asm_pc`'s bank bytes and
 ([§ Error and warning lines](#error-and-warning-lines)) through
 `_log_msg` (Y = the tag, A/X = the message — the truncation warning's
 `;!N:` line enters it too): for the print it sets `$01` bit 1 directly
-on the c64 (`BANK_FORCE_IN` — `kernal_bank_in` is a no-op while
-`kernal_out` = 1) and clears it again afterwards (`BANK_FORCE_OUT`;
-both empty on m65).  Returns normally, so it may be reached by `jsr` or
+on the c64 (`KIN`, `jsr _kin` — `kernal_bank_in` is a no-op while
+`kernal_out` = 1) and clears it again afterwards (`KOUT`, `_kout`; both
+macros empty on m65 and c128).  Returns normally, so it may be reached by `jsr` or
 as a tail `jmp`.
 **Clobbers:** A, X, Y and what `log_open`, `io_putdec`, `io_puts`,
 `log_close` clobber.
@@ -227,10 +228,12 @@ call — `emit_error`'s `rts` returns to the handler's caller) or by
 `jsr` (returns to the handler).  `_bad_insn_err` (`bad insn`),
 `_exp_quot_err` (`exp "`), `_exp_name_err` (`exp id`),
 `_too_long_err` (`too long`), `_fwd_ref_err` (`fwd ref`),
-`_dup_sym_err` (`dup sym`), `_sym_full_err` (`sym full`) and, for
-`.inc`, `_nest_err` (`nest`), `_dup_inc_err` (`dup inc`) and
-`_fail_err` (`fail`, strings.s's `str_fail`, the REPL's `;?fail`
-text) are the same shape.
+`_dup_sym_err` (`dup sym`) and `_sym_full_err` (`sym full`) are the
+same shape.  `.inc`'s `nest` and `dup inc` load their message in
+`d_inc` itself, and `_fail_err` (`fail`, strings.s's `str_fail`, the
+REPL's `;?fail` text) follows them there, shared with `do_pass` —
+next to `d_inc`, as `d_const`'s branches need the shared tails in
+reach.
 
 `_sym_def` — the user symbols' `sym_define` (labels and `.const`, by
 `jmp`): C=1 is `_sym_full_err`, a duplicate (`sym_fwd` = 0: the name
@@ -331,8 +334,9 @@ the batch, `asm_line`'s and symtab's `kernal_bank_out`/`kernal_bank_in`
 calls are no-ops, so each line costs only a flag check — not a full
 `$01` write.  The one exception is an included file: its stream calls
 the KERNAL, so `d_inc`'s `fs_open`, the end's `fs_close` and each of
-its lines' reads run with `$01` set directly (`BANK_FORCE_IN` /
-`BANK_FORCE_OUT`, A kept across the read), as the prints below
+its lines' reads run with `$01` set directly (`KIN` / `KOUT`: `_kin`
+and `_kout`, A, X, Y and C kept, one routine pair for every site), as
+the prints below
 ([§ `.inc`](#inc); [disk.md § On the C64 inside a
 pass](disk.md#on-the-c64-inside-a-pass)).  This makes `asm_line` the single shared bank-aware entry
 point for both `asm_src` and the REPL `.` command (see
@@ -356,7 +360,7 @@ jsr kernal_bank_in       ; real bank-in (flag=0, fires)
 
 **Screen output during assembly:** `emit_error`, the truncation
 warning (both `_log_msg`) and `_seg_log_close` bank the KERNAL in
-through `$01` directly (`BANK_FORCE_IN` / `BANK_FORCE_OUT`) around
+through `$01` directly (`KIN` / `KOUT`) around
 their output,
 because screen output calls `io_sync` → KERNAL PLOT at `$FFF0`.  No
 SEI is needed (the RAM IRQ vector handles an IRQ while banked out —
@@ -481,8 +485,9 @@ gap buffer.  `d_inc` (`SEG_XCODE` with the module: resident on the
 c64, `XHIGH` on the c128) runs on both passes, each check in this
 order, each refusal skipping the file:
 
-1. **The operand**: a quoted name, NUL-terminated in place at its
-   closing quote, `expr_ptr` past it (the line-end check follows).
+1. **The operand**: a quoted name (`_qscan`, the string scan `.bas`
+   shares), NUL-terminated in place at its closing quote, `expr_ptr`
+   past it (the line-end check follows).
    No opening quote, or none closing it: `exp "`.  `""`: `bad val`.
 2. **Nesting**: in an included file (`_in_inc` ≠ 0) `nest` — the
    included file's line.  One level: the stream on LFN 2 is in use.
@@ -498,26 +503,32 @@ order, each refusal skipping the file:
    while it is empty), so `.inc` of the file being edited is `dup inc`.
 5. **The open**: `fs_open` (`r`, `s`); C=1 — no device on the unit —:
    `fail`, and no status row (`fl_buf` is empty: no drive answered).
-6. **The switch**: `_main_line` := `_line_num`, `_line_num` := 0,
-   `ed_src` := `fs_getc`, `_in_inc` := 1.
+6. **The switch**: `_main_line` := `_line_num`, `ed_src` :=
+   `fs_getc`, `_in_inc` := 1.  `_line_num` restarts only with the
+   file's first line (below), so the `.inc` line's own end check —
+   `.inc "lib" junk` is `bad val` — reports the `.inc` line, the file
+   included all the same, as any directive's line is laid out as far as
+   it was read.
 
 `do_pass` reads every line through `ed_read_line`, the source being
 whichever `ed_src` holds.  While `_in_inc` ≠ 0, on the c64, the read
-is bracketed with `BANK_FORCE_IN` / `BANK_FORCE_OUT` (§ KERNAL
-banking).  The first line an included file yields on pass 1 prints
-`; file NAME` (`log_open_puts` of `str_tag_file`, `file ` — the
-`; org` row's tag column — then `fs_key`'s name, `log_close`) and sets
-`_in_inc` := 2.  At the stream's end (`ed_read_line`'s EOF) `do_pass`
-calls `fs_close` (bracketed), sets `_line_num` := `_main_line`,
-`ed_src` := `ed_read_byte`; on pass 1, when `_in_inc` was 2, prints
+is bracketed with `KIN` / `KOUT` (§ KERNAL banking).  The first line
+an included file yields sets `_line_num` := 0 (it then counts as 1)
+and `_in_inc` := 2, and on pass 1 prints `; file NAME` (`_row`:
+`log_open_puts` of `str_tag_file`, `file ` — the `; org` row's tag
+column — then `fs_key`'s name, `log_close`).  At the stream's end
+(`ed_read_line`'s EOF) `do_pass` calls `fs_close` (bracketed), sets
+`_line_num` := `_main_line`, `ed_src` := `ed_read_byte` (gap_buffer.s's
+`ed_src_text`); on pass 1, when `_in_inc` was 2, prints
 `; file STEM` — `cur_project_name`, or `out` while it is empty, the
 save line's name; `_in_inc` := 0.  When `fs_close` returned A ≠ 0 —
 a read error, or a status other than `0x`: a missing file shows here
 as `62,file not found` — the `.inc` line has `fail` and the status
 row.  Then the editor source goes on from the line after the `.inc`.
 
-A missing file thus prints no `; file` row: no line came from it.  An
-empty file prints none either, and no error.  Line numbers are the
+A missing file thus prints no `; file` row: no line came from it.  A
+file with no byte at all is `fail` too — the stream's first read ends
+in an error, as `l` of it fails —, and prints no row.  Line numbers are the
 included file's own between the two rows (`;?3: undef` is line 3 of
 the file named by the last `; file` row) — no row carries a file tag.
 Each pass starts with `_in_inc` = 0.  A warm start inside an included

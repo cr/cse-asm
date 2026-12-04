@@ -26,11 +26,19 @@ def emu(cse_prg):
     e.load_prg(prg, map_path)
     e.init_cse()
     e.memory[e.sym("cur_device")] = 8
-    for i, c in enumerate(b"FOO\0"):
-        e.memory[NAME + i] = c
-    e.write_word(e.sym("disk_ptr"), NAME)
+    _set_name(e, b"FOO")
     e.memory[RTS_STUB] = 0x60
     return e
+
+
+def _set_name(e, name):
+    """The name through fs_name into fs_key (disk.md § fs_name): rp_ptr2
+    at a NUL-terminated copy.  Returns C."""
+    for i, c in enumerate(name + b"\0"):
+        e.memory[NAME + i] = c
+    e.write_word(e.sym("rp_ptr2"), NAME)
+    e.jsr(e.sym("fs_name"))
+    return e.carry
 
 
 def _save_prg(e):
@@ -108,9 +116,7 @@ def drv(emu):
 
 
 def _name(e, name):
-    for i, c in enumerate(name + b"\0"):
-        e.memory[NAME + i] = c
-    e.write_word(e.sym("disk_ptr"), NAME)
+    _set_name(e, name)
 
 
 def _fl_buf(e):
@@ -351,3 +357,92 @@ def test_a_disk_call_leaves_the_users_free_cells(drv):
     assert (e.a, e.x, e.memory[DST_IDX]) == (0, 0, 3)     # each call succeeded
     e.jsr(e.sym("list_directory"), a=8, max_cycles=5_000_000)
     assert [e.memory[a] for a in FREE] == [a ^ 0x5A for a in FREE]
+
+
+# ── the stream layer (disk.md § The stream layer) ────────────────────
+
+def _key(e):
+    k, out = e.sym("fs_key"), bytearray()
+    while e.memory[k + len(out)] or len(out) < 2:
+        out.append(e.memory[k + len(out)])
+    return bytes(out)
+
+
+class TestFsName:
+    """disk.md § fs_name: a leading N: (4-30) is the unit, anything else
+    the name as written on cur_device; over 16 characters C=1."""
+
+    @pytest.mark.parametrize("name,unit,rest", [
+        (b"LIB", 8, b"LIB"), (b"9:LIB", 9, b"LIB"), (b"4:X", 4, b"X"),
+        (b"30:X", 30, b"X"), (b"10:A", 10, b"A"),
+        (b"0:LIB", 8, b"0:LIB"), (b"1:LIB", 8, b"1:LIB"),
+        (b"3:LIB", 8, b"3:LIB"), (b"31:LIB", 8, b"31:LIB"),
+        (b"123:X", 8, b"123:X"), (b"9:", 8, b"9:"), (b"A:B", 8, b"A:B"),
+    ])
+    def test_the_unit_and_the_name(self, emu, name, unit, rest):
+        assert not _set_name(emu, name)
+        assert _key(emu) == b"\x22" + bytes([unit]) + rest
+        assert emu.memory[emu.sym("cur_device")] == 8
+
+    @pytest.mark.parametrize("name,carry", [
+        (b"A" * 16, 0), (b"A" * 17, 1), (b"9:" + b"A" * 16, 0),
+        (b"9:" + b"A" * 17, 1)])
+    def test_16_characters_after_the_prefix(self, emu, name, carry):
+        assert bool(_set_name(emu, name)) == bool(carry)
+
+
+class TestStream:
+    """fs_open / fs_getc / fs_put / fs_close on a drive."""
+
+    def _getc(self, e):
+        e.jsr(e.sym("fs_getc"))
+        return e.a, e.x
+
+    def test_a_file_byte_by_byte_then_the_end(self, drv):
+        e, d = drv
+        d.put("FOO", b"A\rB", type="SEQ")
+        e.jsr(e.sym("fs_open"), a=ord("R"), x=ord("S"))
+        assert not e.carry
+        got = [self._getc(e) for _ in range(5)]
+        assert got == [(0x41, 0), (0x0D, 0), (0x42, 0), (0xFF, 0xFF), (0xFF, 0xFF)]
+        assert e.read_word(e.sym("disk_seq_bytes")) == 3
+        assert e.read_word(e.sym("disk_seq_lines")) == 2
+        e.jsr(e.sym("fs_close"))
+        assert (e.a, e.x) == (0, 0) and e.memory[LDTND] == 0
+
+    def test_a_missing_file_hands_on_no_byte(self, drv):
+        e, d = drv
+        _set_name(e, b"NOSUCH")
+        e.jsr(e.sym("fs_open"), a=ord("R"), x=ord("S"))
+        assert not e.carry
+        assert self._getc(e) == (0xFF, 0xFF)
+        assert e.read_word(e.sym("disk_seq_bytes")) == 0
+        e.jsr(e.sym("fs_close"))
+        assert (e.a, e.x) == (1, 0) and _fl_buf(e).startswith(b"62,")
+        assert e.memory[LDTND] == 0
+
+    def test_a_written_stream(self, drv):
+        e, d = drv
+        e.jsr(e.sym("fs_open"), a=ord("W"), x=ord("S"))
+        for b in b"XY":
+            e.jsr(e.sym("fs_put"), a=b)
+        e.jsr(e.sym("fs_close"))
+        assert (e.a, e.x) == (0, 0)
+        assert d.find("FOO").type == "SEQ" and d.get("FOO") == b"XY"
+
+    def test_no_device_fails_the_open_and_leaves_no_file(self, emu):
+        emu.jsr(emu.sym("fs_open"), a=ord("R"), x=ord("S"))
+        assert emu.carry and (emu.a, emu.x) == (1, 0)
+        assert emu.memory[LDTND] == 0
+
+    def test_the_unit_is_the_keys(self, drv):
+        """Every open and the status read go to fs_key's unit."""
+        e, d8 = drv
+        d9 = e.attach_drive(9)
+        d9.put("FOO", b"Z", type="SEQ")
+        _set_name(e, b"9:FOO")
+        e.jsr(e.sym("fs_open"), a=ord("R"), x=ord("S"))
+        assert self._getc(e) == (0x5A, 0)
+        e.jsr(e.sym("fs_close"))
+        assert e.a == 0 and _fl_buf(e).startswith(b"00,")
+        assert d8.status.startswith("73,")          # unit 8 never asked

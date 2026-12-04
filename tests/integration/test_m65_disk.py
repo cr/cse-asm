@@ -83,13 +83,12 @@ def drv(cse_m65_prg, m65_snapshot):
 
 
 def name(s, text):
-    """A filename where CSE keeps its names, in its own view (bank 3:
-    SETBNK's filename bank), and disk_ptr at it."""
-    buf = s.cell("disk_name_buf")
-    for k, c in enumerate(text + b"\0"):
-        s.e.memory[buf + k] = c
-    p = s.cell("disk_ptr")
-    s.e.memory[p], s.e.memory[p + 1] = buf & 0xFF, buf >> 8
+    """A filename where CSE keeps its names: disk.s's fs_key, in CSE's
+    own view (bank 3: SETBNK's filename bank) — `"`, the unit, the name
+    (disk.md § fs_key; the m65's fs_name runs in TestIncOnM65)."""
+    key = s.cell("fs_key")
+    for k, c in enumerate(b"\x22" + bytes([UNIT]) + text + b"\0"):
+        s.e.memory[key + k] = c
 
 
 def fl_buf(s):

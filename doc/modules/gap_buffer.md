@@ -308,11 +308,12 @@ clobbers.
 **The byte source** is a routine with `ed_read_byte`'s contract (A =
 the byte, X = 0; A = X = `$FF` at the end, and on every call after
 it), reached through the vector `ed_src` (`jmp (ed_src)`).
-`ed_read_rewind` sets it to `ed_read_byte`, so every reader of the
+`ed_read_rewind` sets it to `ed_read_byte` through `ed_src_text`
+(exported, clobbers A), so every reader of the
 text — the assembler's passes, `warn_long_lines` — gets the gap
 buffer without a word; the assembler points it at disk.s's `fs_getc`
-for the length of an included file and back at `ed_read_byte` at the
-file's end ([asm_src.md § `.inc`](asm_src.md#inc)).  One line loop for
+for the length of an included file and back through `ed_src_text` at
+the file's end ([asm_src.md § `.inc`](asm_src.md#inc)).  One line loop for
 both: the same CR, NUL and truncation rules, the same `;!N:
 truncated`.  gap_buffer.s imports neither the assembler nor disk.s:
 the source is its caller's choice (an L3 module called by an L4 one,

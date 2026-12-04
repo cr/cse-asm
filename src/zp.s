@@ -187,9 +187,15 @@ main_key:       .res 1          ; main_loop: the key it dispatches
         FAR_PTR _io_tmp         ; string pointer / putdec dividend
         FAR_PTR _io_scr         ; screen row pointer for io_putc (m65: far, the screen's bank)
 
-; ── disk.s: filename pointer ──────────────────────────────────────────── $31
+; ── disk.s: the m65's directory walk ──────────────────────────────────── $31
+; c64, c128: free since M2's A1 — the filename is disk.s's fs_key; the
+; two bytes stay a hole so no later cell moves (zp.md).
+.ifdef PLATFORM_DIR_BUFFER
         .exportzp disk_ptr
-        FAR_PTR disk_ptr        ; filename pointer for disk functions
+        FAR_PTR disk_ptr        ; m65: list_directory's walk of DIR_BUF
+.else
+        .res 2                  ; free
+.endif
 
 ; ── expr.s: expression parser scratch ─────────────────────────────────── $33
 ; m65: plain scratch, in expr.s's BSS (zp.md § The m65 base page).

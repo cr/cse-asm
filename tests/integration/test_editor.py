@@ -415,9 +415,13 @@ _NAME = 0x3800
 
 
 def _set_name(emu, name=b"SRC"):
+    """The name into disk.s's fs_key, as the REPL's l / s compose it
+    (fs_name: rp_ptr2 at the name; disk.md § fs_key)."""
     for i, c in enumerate(name + b"\0"):
         emu.memory[_NAME + i] = c
     emu.memory[emu.sym("cur_device")] = 8
+    emu.write_word(emu.sym("rp_ptr2"), _NAME)
+    emu.jsr(emu.sym("fs_name"))
 
 
 class TestEdDiskErrors:
@@ -427,7 +431,7 @@ class TestEdDiskErrors:
         insert_text(emu, b"\xa0NOP\r")
         emu.memory[emu.sym("ed_dirty")] = 1
         _set_name(emu)
-        emu.jsr(emu.sym("ed_save_source"), a=_NAME & 0xFF, x=_NAME >> 8)
+        emu.jsr(emu.sym("ed_save_source"))
         assert (emu.a, emu.x) == (1, 0)
         assert emu.memory[emu.sym("ed_dirty")] == 1, "unsaved: still dirty"
         assert read_back(emu) == b"\xa0NOP\r"
@@ -436,7 +440,7 @@ class TestEdDiskErrors:
         emu = make_emu(cse_prg)
         insert_text(emu, b"\xa0NOP\r")
         _set_name(emu)
-        emu.jsr(emu.sym("ed_load_source"), a=_NAME & 0xFF, x=_NAME >> 8)
+        emu.jsr(emu.sym("ed_load_source"))
         assert (emu.a, emu.x) == (1, 0)
         assert not emu.zero, "Z follows A: the REPL branches on it"
         assert read_back(emu) == b"", "a failed load leaves a clean empty buffer"
@@ -457,7 +461,7 @@ class TestEdDiskOnADrive:
         emu, d = self._emu(cse_prg)
         insert_text(emu, self.SRC)
         emu.memory[emu.sym("ed_dirty")] = 1
-        emu.jsr(emu.sym("ed_save_source"), a=_NAME & 0xFF, x=_NAME >> 8)
+        emu.jsr(emu.sym("ed_save_source"))
         assert (emu.a, emu.x) == (0, 0) and emu.zero
         assert d.get("SRC") == self.SRC and d.find("SRC").type == "SEQ"
         assert emu.memory[emu.sym("ed_dirty")] == 0
@@ -469,7 +473,7 @@ class TestEdDiskOnADrive:
         emu, d = self._emu(cse_prg)
         d.put("SRC", b"old", "SEQ")
         insert_text(emu, b"\xa0NOP\r")
-        emu.jsr(emu.sym("ed_save_source"), a=_NAME & 0xFF, x=_NAME >> 8)
+        emu.jsr(emu.sym("ed_save_source"))
         assert emu.a == 0 and d.get("SRC") == b"\xa0NOP\r"
 
     def test_load_fills_the_buffer_cursor_at_the_top_clean(self, cse_prg):
@@ -477,7 +481,7 @@ class TestEdDiskOnADrive:
         d.put("SRC", self.SRC, "SEQ")
         insert_text(emu, b"\xa0OLD\r")
         emu.memory[emu.sym("ed_dirty")] = 1
-        emu.jsr(emu.sym("ed_load_source"), a=_NAME & 0xFF, x=_NAME >> 8)
+        emu.jsr(emu.sym("ed_load_source"))
         assert (emu.a, emu.x) == (0, 0) and emu.zero
         assert read_back(emu) == self.SRC, "the old text is gone"
         assert total_lines(emu) == 3
@@ -495,7 +499,7 @@ class TestEdDiskOnADrive:
         emu, d = self._emu(cse_prg)
         setup(d)
         insert_text(emu, b"\xa0OLD\r")
-        emu.jsr(emu.sym("ed_load_source"), a=_NAME & 0xFF, x=_NAME >> 8)
+        emu.jsr(emu.sym("ed_load_source"))
         assert (emu.a, emu.x) == (1, 0) and not emu.zero
         assert read_back(emu) == b"" and total_lines(emu) == 1
 
@@ -515,7 +519,7 @@ class TestEdDiskOnADrive:
                 e.write_word(e.sym(sym), floor)
             e.remove_trap(e.sym("disk_load_seq"))
         emu.add_trap(emu.sym("disk_load_seq"), full)
-        emu.jsr(emu.sym("ed_load_source"), a=_NAME & 0xFF, x=_NAME >> 8)
+        emu.jsr(emu.sym("ed_load_source"))
         assert (emu.a, emu.x) == (2, 0) and not emu.zero
         assert read_back(emu) == b"", "the partial load is wiped"
         assert total_lines(emu) == 1
@@ -1000,3 +1004,17 @@ class TestRenderCharacters:
         want = [0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x01, 0x41, 0x70, 0x31, 0x20, 0x20]
         row = 0x0400 + 22 * 40
         assert [emu.memory[row + 1 + i] for i in range(len(want))] == [c | 0x80 for c in want]
+
+    def test_a_16_character_stem_with_its_unit_fits_the_bar(self, cse_prg):
+        """editor.md § Screen layout, repl.md § The unit prefix: the
+        longest stem, a two-digit unit included, shows whole in cols
+        1-16; col 17 stays blank and the free field starts at col 19."""
+        emu = make_emu(cse_prg)
+        name = b"10:ABCDEFGHIJKLM"
+        assert len(name) == 16
+        for i, c in enumerate(name + b"\0"):
+            emu.memory[emu.sym("cur_project_name") + i] = c
+        emu.jsr(emu.sym("ed_render_status"))
+        row = emu.screen_text(22)
+        assert row[1:17] == "10:abcdefghijklm" and row[17] == " ", repr(row)
+        assert row[19:24] == "free:", repr(row)

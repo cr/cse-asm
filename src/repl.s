@@ -147,6 +147,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import floppy_read_status, fl_buf
         .import list_directory
         .import disk_load_prg, disk_save_prg
+        .import fs_name, fs_key         ; disk.s: the name and its unit
 .ifdef PLATFORM_DISK_ACC
         .import callback                ; disk.s: `s`'s byte routine
 .endif
@@ -196,6 +197,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_init, str_asm, str_go
         .import str_color, str_cpu
         .import str_asm_ing, str_load_pfx, str_save_pfx, str_dots
+        .import s_too_long              ; strings.s: `l` / `s`'s ;?too long
         .import s_save_default
         .import str_errors, str_dashes, str_colon_sp, str_pct
         .import str_main
@@ -230,7 +232,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
 ; ── Imports: runtime ZP ────────────────────────────────────
         .importzp rp_ptr, rp_ptr2, rp_tmp, rp_tmp2
         .importzp asm_pc, asm_out
-        .importzp disk_ptr, _io_tmp
+        .importzp _io_tmp
 
 ; ── Constants ──────────────────────────────────────────────
 FILENAME_MAX  = 16
@@ -328,7 +330,6 @@ CUR_LEN = 3 + BANK_W            ; cur_addr and its space, in a row
 CUR_LEN = 2
 .endif
 block_size:     .res 2          ; block size for I/O (init by main.s)
-disk_name_buf:     .res FILENAME_MAX + 2   ; composed disk name (stem + optional ".")
 _verbatim_type:    .res 1          ; 0 / 's' / 'p' from strip_and_classify
 _arg_count:        .res 1          ; 0, 1, or 2 — numeric args in last parse
 
@@ -5286,10 +5287,7 @@ inc_ptr1:
         sta cur_project_name,y
         beq @strip              ; copy hit NUL → start trailing-dot strip
         iny
-        cpy #FILENAME_MAX
-        bcc @cp
-        lda #0
-        sta cur_project_name,y ; force NUL at max
+        bne @cp                 ; (get_filename bounds it: <= 16)
 @strip: ; back up over any trailing dots, replacing with NUL
 @sl:    dey
         bmi @done               ; string was entirely dots (or empty)
@@ -5378,6 +5376,12 @@ inc_ptr1:
         ; quoted name present; rp_ptr2 → typed name in line_buf
         jsr strip_and_classify   ; returns A = 0/'s'/'p'; truncates suffix
         sta _verbatim_type
+        ldy #$FF                ; at most 16 characters, a unit prefix
+@len:   iny                     ;   included (repl.md § Project-name
+        lda (rp_ptr2),y         ;   and filename semantics)
+        bne @len
+        cpy #FILENAME_MAX + 1
+        bcs @too_long
         ; the stem into cur_project_name, so a bare reuse works next time
         jsr copy_stem_to_project
         lda _verbatim_type
@@ -5405,6 +5409,14 @@ inc_ptr1:
         lda #>cur_project_name
         sta rp_ptr2+1
         rts
+@too_long:                      ; ;?too long: nothing stored, nothing
+        pla                     ;   done — past parse_ls_args and the
+        pla                     ;   command (cmd_load / cmd_write, the
+        pla                     ;   dispatch's handlers): log_err's rts
+        pla                     ;   is the dispatch's
+        lda #<s_too_long
+        ldx #>s_too_long
+        jmp log_err
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
@@ -5550,7 +5562,7 @@ disk_done:
 ;       args=0 → start=cur_addr, end=0
 ;       args=1 → start=cur_addr, end=arg1
 ;       args=2 → start=arg1, end=arg2
-;     rp_next_lo = ptr to the "name for DOS" (verbatim typed name or
+;     rp_ptr2 = ptr to the "name for DOS" (verbatim typed name or
 ;       cur_project_name stem, per get_filename).
 ;     _arg_count = 0, 1, or 2.
 ;     _verbatim_type = 0 / 's' / 'p' (set by get_filename).
@@ -5676,63 +5688,53 @@ parse_ls_args:
 @term:  rts
 
 ; ═══════════════════════════════════════════════════════════
-; compose_disk_name — build the CBM DOS filename into disk_name_buf.
+; compose_disk_name — the CBM DOS filename into disk.s's fs_key.
 ;
 ;   In:  A = mode (1 PRG, 2 SEQ — as returned by parse_ls_args).
 ;        _verbatim_type: 0 (derive) or 's'/'p' (verbatim, no derive).
 ;        rp_ptr2 = source name pointer (set by parse_ls_args via
 ;          get_filename; try_expr + skip_sp_ptr1 don't touch it).
-;   Out: disk_name_buf filled with NUL-terminated name.  For PRG
-;        derived, a `.` is appended.  Otherwise the source name is
-;        copied verbatim.  rp_next_lo points at disk_name_buf.
-;        A is preserved (returns mode unchanged for caller).
+;   Out: fs_key = '"', the unit, the name (fs_name: a N: prefix is the
+;        unit); for PRG derived a `.` appended.  A is preserved.
 ;   Clobbers: X, Y
 ; ═══════════════════════════════════════════════════════════
 .proc compose_disk_name
         pha                     ; keep mode on stack across body
-        ldy #0
-@cp:    lda (rp_ptr2),y
-        sta disk_name_buf,y
-        beq @end
-        iny
-        cpy #FILENAME_MAX
-        bcc @cp
-        lda #0
-        sta disk_name_buf,y
-@end:   ; Y = NUL index; peek mode without consuming
+        jsr fs_name             ; (get_filename bounded the stem: C = 0)
         pla
-        pha                     ; (stack still holds mode for final pla)
+        pha
         lsr                     ; 1 → 0 (PRG), 2 → 1 (SEQ)
         bne @finish             ; SEQ → done
-        ; PRG: if non-verbatim, append '.'
-        lda _verbatim_type
-        bne @finish
+        lda _verbatim_type      ; PRG: if non-verbatim, append '.'
+        bne @finish             ;   (X = the name's length, fs_name's)
         lda #'.'
-        sta disk_name_buf,y
-        iny
+        sta fs_key+2,x
         lda #0
-        sta disk_name_buf,y
+        sta fs_key+3,x
 @finish:
-        ; publish the composed buffer as the DOS-facing name pointer
-        lda #<disk_name_buf
-        sta rp_next_lo
-        lda #>disk_name_buf
-        sta rp_next_lo+1
         pla                     ; restore mode for caller
         rts
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
 ; print_op_name — print "; verb "name"..." log line (stays open).
-;   In: A/X = verb string ptr.  Uses rp_next_lo for name.
+;   In: A/X = verb string ptr.  The name is fs_key's, "N:" before it
+;   when its unit is not cur_device (repl.md § The unit prefix).
 ; ═══════════════════════════════════════════════════════════
 print_op_name:
         ldy #LOG_INFO
         jsr log_open_puts
         lda #$22
         jsr io_putc
-        lda rp_next_lo
-        ldx rp_next_lo+1
+        lda fs_key+1            ; a unit not the current drive's: its
+        cmp cur_device          ;   prefix, "N:"
+        beq @name
+        ldx #0
+        jsr io_putdec
+        lda #':'
+        jsr io_putc
+@name:  lda #<(fs_key+2)
+        ldx #>(fs_key+2)
         jsr io_puts
         lda #$22
         jsr io_putc
@@ -5748,8 +5750,7 @@ print_op_name:
 ;       0 args → start=cur_addr, end=0
 ;       1 arg  → start=cur_addr, end=arg1
 ;       2 args → start=arg1,     end=arg2
-;     rp_next_lo = name ptr (either verbatim line_buf or
-;                  cur_project_name, depending on _verbatim_type).
+;     fs_key = the name and its unit (compose_disk_name).
 ;     A on return = 2 SEQ / 1 PRG.
 ;
 ;   Load interpretation:
@@ -5784,8 +5785,6 @@ print_op_name:
         ldx #>str_load_pfx
         jsr print_op_name
 
-        lda rp_next_lo
-        ldx rp_next_lo+1
         jsr ed_load_source     ; A=error: 0=ok, 1=disk/empty, 2=too large
         beq seq_ok_done         ; A already reflects status (Z)
         cmp #2
@@ -5807,10 +5806,6 @@ print_op_name:
 
         ; PRG: target address = rp_cnt (end slot from parse_ls_args).
         ; rp_cnt==0 → let disk_load_prg use the PRG header address.
-        lda rp_next_lo
-        sta disk_ptr
-        lda rp_next_lo+1
-        sta disk_ptr+1
         lda rp_cnt
         ldx rp_cnt+1
         jsr disk_load_prg       ; A/X = end addr (0/0 on error)
@@ -5887,8 +5882,6 @@ prg_ok_done:
 
         ; ── SEQ save ──
         jsr ed_ensure_init
-        lda rp_next_lo
-        ldx rp_next_lo+1
         jsr ed_save_source     ; A=error
         beq seq_ok_done
         jmp io_err_save         ; tail-jumps to disk_done
@@ -5944,10 +5937,6 @@ prg_ok_done:
         lda rp_addr+1
         sta rp_ptr2+1
 .endif
-        lda rp_next_lo
-        sta disk_ptr
-        lda rp_next_lo+1
-        sta disk_ptr+1
         lda rp_addr
         sta _io_tmp             ; start addr lo
         lda rp_addr+1
@@ -5989,10 +5978,6 @@ load_prg_acc:
         lda #<str_load_pfx
         ldx #>str_load_pfx
         jsr print_op_name
-        lda rp_next_lo
-        sta disk_ptr
-        lda rp_next_lo+1
-        sta disk_ptr+1
         lda #2
         sta ld_hdr              ; the header's two bytes first
         lda #0

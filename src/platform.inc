@@ -1087,7 +1087,9 @@ FAR_SIZE        = 3                 ; a USER pointer: lo, hi, its $FF00 (FAR_PTR
         FAR_HOMES _io_tmp,    CSE                       ; `s` reads through sv_byte (C8b)
   .endif
         FAR_HOMES _io_scr,    SCREEN
-        FAR_HOMES disk_ptr,   CSE
+.ifdef PLATFORM_DIR_BUFFER
+        FAR_HOMES disk_ptr,   CSE                       ; m65: the directory walk
+.endif
         FAR_HOMES gap_lo,     SRC
         FAR_HOMES gap_hi,     SRC
         FAR_HOMES buf_base,   SRC

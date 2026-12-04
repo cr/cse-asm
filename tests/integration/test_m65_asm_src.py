@@ -230,3 +230,18 @@ def test_a_name_defined_twice_is_dup_sym(s):
     8-byte entries), a label then a 32-bit constant of the same name."""
     assert assemble(s, "\t.org $2000\rmain:\tnop\r.const main 4.2000\r") == 1
     assert ";?3: dup sym" in rows(s)
+
+
+def test_inc_reads_a_file_from_another_unit(s):
+    """asm_src.md § `.inc`, disk.md § fs_name on the m65: `.inc
+    "10:lib"` with the current drive 8 reads unit 10 (an IEC unit:
+    M65Emu's virtual drive), a label of the file used before it, the
+    focus rows; cur_device stays."""
+    d = s.e.attach_drive(10)
+    d.put("LIB", b"SUB:\xa0LDA #$5A\r\xa0RTS\r", type="SEQ")
+    s.e.memory[s.cell("cur_device")] = 8
+    assert assemble(s, '\t.org $3000\r\tjsr sub\r.inc "10:lib"\r\trts\r') == 0
+    assert fpeek(s, 0, 0x3000, 7) == [0x20, 0x03, 0x30, 0xA9, 0x5A, 0x60, 0x60]
+    r = rows(s)
+    assert r[r.index("; file lib") + 1] == "; file out", r
+    assert s.v("cur_device") == 8

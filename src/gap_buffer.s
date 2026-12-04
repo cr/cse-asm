@@ -45,6 +45,7 @@
         .export gb_clip_copy, gb_delete, gb_clip_put, gb_clip_drop, gb_rev
         .export cb_len
         .export ed_read_rewind, ed_read_byte, ed_read_line
+        .export ed_src, ed_src_text     ; the line loop's byte source (asm_src: .inc)
         .export check_buf_end
         .export define_ws_syms, update_workend
 
@@ -89,6 +90,13 @@ save_ptr = read_ptr
 ; ── BSS ──────────────────────────────────────────────────────────────
 .segment "BSS"
 
+; ed_src first, on an even address: `jmp (ed_src)` must not read its
+; vector across a page, which the NMOS CPUs take from the page's own
+; start ($xxFF, $xx00) — disk.s's callback rule
+        .align 2
+ed_src:         .res 2          ; ed_read_line's byte source (ed_read_byte's
+                                ;   contract): the rewind's ed_read_byte, or
+                                ;   asm_src's fs_getc for an included file
 .ifdef PLATFORM_CELLS_IN_BSS
 ed_total_lines: .res 2          ; total line count in buffer (c64, c128: zp.s)
 clip_base:      .res 2          ; the clipboard's start: [clip_base, buf_base),
@@ -633,6 +641,7 @@ SEG_XCODE
 ; ── ed_read_rewind — reset read pointer to start ──────────────
 .proc ed_read_rewind
         jsr ed_ensure_init
+        jsr ed_src_text         ; the line loop reads the text
         lda buf_base
         sta read_ptr
         lda buf_base+1
@@ -640,6 +649,15 @@ SEG_XCODE
         FAR_BANK read_ptr, BANK_SRC
         rts
 .endproc
+
+; ── ed_src_text — ed_src := ed_read_byte: the line loop reads the text
+; (the rewind's; asm_src's at an included file's end).  Clobbers A.
+ed_src_text:
+        lda #<ed_read_byte
+        sta ed_src
+        lda #>ed_read_byte
+        sta ed_src+1
+        rts
 
 ; ══════════════════════════════════════════════════════════
 ; ══════════════════════════════════════════════════════════
@@ -676,7 +694,9 @@ SEG_XCODE
 
 ; ══════════════════════════════════════════════════════════
 ; ══════════════════════════════════════════════════════════
-; ed_read_line — copy the next line (up to CR or EOF) into A/X.
+; ed_read_line — copy the next line (up to CR or EOF) into A/X, the
+; bytes from ed_src (ed_read_byte's contract: the text after a rewind,
+; an included file's fs_getc while asm_src points it there).
 ; The buffer is LINE_MAX + 1 bytes: at most LINE_MAX characters, then
 ; the NUL.  Returns: A = length (0–LINE_MAX), X = 0 when the line fit
 ;          whole, X = LINE_MAX (non-zero, positive) when characters
@@ -689,9 +709,9 @@ SEG_XCODE
         sta ed_tmp              ; len = 0
         sta ed_tmp+1            ; dropped = 0
 @loop:
-        jsr ed_read_byte
+        jsr @src                ; ed_src: the text's or a file's byte
         inx                     ; X = $FF: EOF (else X = 0)
-        beq @eof_check          ; got EOF from read_byte
+        beq @eof_check          ; got EOF from the source
         ; Got a byte in A
         cmp #$0D
         beq @eol                ; end of line
@@ -719,6 +739,7 @@ SEG_XCODE
         lda #$FF
         tax                     ; -1
         rts
+@src:   jmp (ed_src)
 .endproc
 
 ; ══════════════════════════════════════════════════════════

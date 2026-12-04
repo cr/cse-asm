@@ -60,6 +60,7 @@ directives:
 .res n [, fill]   n fill bytes
 .align n          pad to a multiple
 .bas ["text"]     basic sys stub
+.inc "name"       a source file here
 
 expressions:
 $ff  42  %101     hex dec bin

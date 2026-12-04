@@ -164,6 +164,36 @@ class TestEdReadLine:
             assert _read_one_line(cpu, mem, gb_syms)[1] is True
             assert _word(mem, gb_syms.read_ptr) == stable
 
+    # A byte source with ed_read_byte's contract: the bytes of _SRC_BUF
+    # (_SRC_LEN of them), then A = X = $FF on every call.
+    _SRC_FN, _SRC_BUF, _SRC_IDX, _SRC_LEN = 0x3300, 0x3200, 0x31F0, 0x31F1
+    _SRC_CODE = [0xAC, 0xF0, 0x31, 0xCC, 0xF1, 0x31, 0xB0, 0x09,
+                 0xB9, 0x00, 0x32, 0xEE, 0xF0, 0x31, 0xA2, 0x00, 0x60,
+                 0xA9, 0xFF, 0xAA, 0x60]
+
+    def test_another_byte_source_through_ed_src(self, gb_syms):
+        """gap_buffer.md § ed_read_line: the loop reads whatever ed_src
+        holds — the same CR, NUL and truncation rules — and the rewind
+        points it back at the gap buffer."""
+        cpu, mem = make_cpu(gb_syms)
+        _insert_text(cpu, mem, gb_syms, b"GAP\r")
+        _jsr(cpu, mem, gb_syms.ed_read_rewind)
+        assert _word(mem, gb_syms.ed_src) == gb_syms.ed_read_byte
+        text = b"ONE\r" + bytes(0x41 + i % 26 for i in range(45)) + b"\rTWO"
+        mem[self._SRC_FN:self._SRC_FN + len(self._SRC_CODE)] = self._SRC_CODE
+        mem[self._SRC_BUF:self._SRC_BUF + len(text)] = text
+        mem[self._SRC_IDX], mem[self._SRC_LEN] = 0, len(text)
+        mem[gb_syms.ed_src] = self._SRC_FN & 0xFF
+        mem[gb_syms.ed_src + 1] = self._SRC_FN >> 8
+        assert _read_one_line(cpu, mem, gb_syms) == (b"ONE", False) and cpu.x == 0
+        line, eof = _read_one_line(cpu, mem, gb_syms)
+        assert line == text[4:43] and cpu.x != 0           # truncated at 39
+        assert _read_one_line(cpu, mem, gb_syms) == (b"TWO", False)
+        assert _read_one_line(cpu, mem, gb_syms) == (b"", True)
+        _jsr(cpu, mem, gb_syms.ed_read_rewind)
+        assert _word(mem, gb_syms.ed_src) == gb_syms.ed_read_byte
+        assert _read_one_line(cpu, mem, gb_syms) == (b"GAP", False)
+
 
 # ── gb_backspace — delete the byte before the gap ─────────────
 

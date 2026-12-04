@@ -3206,7 +3206,8 @@ v1.2 feature work again, on `dev`, nothing pushed.
 4. The c128's packed area has 62 B: W6's `CODE` must fit, or the
    I/O-block review's first item lands first (C7c ruling 1).
 
-*Done: Steps 1–3 below (2026-12-04); next the operator's Go.*
+*Done: Steps 1–3 below (2026-12-04); the operator's Go the same day;
+Steps 4–7 landed ([§ M2 — A1: the record](#m2--a1-the-record-2026-12-04)).*
 
 ### M2 — A1: the delta (2026-12-04, awaiting the operator's Go)
 
@@ -3429,6 +3430,73 @@ decided.
 findings 3 (the c128's fallback), 4 (resident on the C64), 5 (the
 16-character stem, after its probe) and 6 (the two behaviour
 changes); Step 3's tests.
+
+### M2 — A1: the record (2026-12-04)
+
+The operator's Go (2026-12-04): *"Ensure that there is enough space in
+the status bar, fields moved if necessary.  Continue as suggested."* —
+the Step 2 and Step 3 recommendations taken as written.
+
+**The status bar.**  The name field is cols 1–16 on every platform
+(col 17 blank, the quote-mode `q` at 18, the right fields from col 19,
+on m65 and c128 anchored to the right edge): a 16-character stem with
+its prefix — `10:abcdefghijklm` — shows whole; no field moved.  Pinned
+by test_editor.py `test_a_16_character_stem_with_its_unit_fits_the_bar`.
+
+**Landed** (2440078b the budgets, then the feature commit): `.inc` in
+asm_src.s (`d_inc`, `_qscan` shared with `.bas`, the project key, the
+rows, `KIN` / `KOUT` on the c64); W6 in disk.s (`fs_key`, `fs_name` in
+`XCODE`, `fs_open` / `fs_getc` / `fs_put` / `fs_close`, every transfer a
+loop over them, `$`'s name in RAM, every open and status read on
+`fs_key`'s unit); D2 in repl.s (`;?too long` past 16 characters, the
+name composed into `fs_key`, `disk_name_buf` gone, the row's `N:`);
+gap_buffer.s's `ed_src` / `ed_src_text`; editor.s's load and save
+taking `fs_key`; zp.s's `disk_ptr` the m65's alone (the C64's `$31–$32`,
+the c128's `$37–$38` free); strings `nest`, `dup inc`, `file `
+(`str_dname` gone); help.txt's `.inc` line (m65).
+
+**Sizes** (release, against 9f4c623f): 6510 19 638 → 20 115 (+477),
+6502 19 371 → 19 848 (+477), m65 29 046 → 29 516 (+470, 37 of them the
+help line), c128 22 411 → 22 812 (+401; the packed area 33 B left, the
+floor `1.8000` kept — Step 2's fallback not needed).  Budgets 79 / 78 /
+116 / 90; the C64 floor `$8F00` → `$8D00` (13 pages of reserve left).
+Estimate +240–340, stated +350–550 (C28): inside the stated band;
+trimmed 60 B before landing.  Per module (6510): asm_src +332 code,
++7 RODATA, +3 BSS; disk +127, +20 BSS; strings +19; gap_buffer +17,
++2 BSS; repl −17, −18 BSS; editor −8.
+
+**Found on the way** (each fixed in the cycle, each a test):
+- the PRG header read re-read the drive's status after the stream had
+  read it, so a missing file's `62` became `00` (test_repl_disk.py's
+  `test_load_prg_missing_fails_with_the_drive_status` caught it):
+  `disk_load_prg` returns before the `LOAD` with the stream's status;
+- the line number switched in `d_inc`, before the `.inc` line's own
+  end check (`;?0: bad val`): the file's numbering now starts at its
+  first line;
+- a file with no byte is a read error on the drive's model, as `l` of
+  it is: `.inc` of it is `fail` (docs corrected from "no error").
+
+**Finding 5's fact** — on `x128`'s true-drive 1571: the 17-character
+derived name meets the source and is refused (`64, file type
+mismatch`), the source intact; filed under § Bugs — both platforms.
+
+**Tests**: test_asm_inc.py (new, 25: T1–T3, T7), test_disk.py's stream
+layer (T4), test_gap_buffer.py's byte source (T5), the asm_src stub's
+exports (T6), test_m65_asm_src.py's `.inc "10:lib"` (T8),
+test_c128_disk.py's `.inc` (T10), the status bar's.  T9 became a probe
+(`dev/probe_long_prg_name.py`): the virtual 1541 keeps any name whole
+and cannot show the DOS's cut.  Main suite 1 677 passed in ~65 s of 70;
+tests/c128 294 in ~66 s of 75; Tier X 54 in ~50 s of 60.
+
+**Step 5**: asm_src.md, disk.md, gap_buffer.md, repl.md,
+assembler_syntax.md, strings.md, build_system.md to the code as it
+landed (`fs_name` takes `rp_ptr2` and returns the length, the
+line-number switch at the first line, `KIN` / `KOUT`, the empty file,
+the row's `N:` rule); the audits clean.
+
+**Open, for the operator:** the 16-character stem bug's fix (above);
+the hardware walk gains `.inc` from the MEGA65's internal drive and a
+C64 / C128 second drive.
 
 ### The assembler (the focus)
 
@@ -9372,6 +9440,19 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   `inc` before the hygiene.
 
 ### Bugs — both platforms
+
+- [ ] **Behavioural — a 16-character project cannot save its binary**
+  (M2's A1, Step 2 finding 5; recorded 2026-12-04 on `x128`'s
+  true-drive 1571, `dev/probe_long_prg_name.py`).  A stem of 16
+  characters derives a 17-character PRG name (`stem.`); the drive takes
+  the first 16 — the source's own name — and `@:` refuses to replace a
+  file of another type: `s "abcdefghijklmnop" $3000 $300f` is `;?fail`,
+  `; 64, file type mismatch,00,00`, the source intact (the
+  hypothesis that the source is overwritten: refuted).  All three
+  platforms (one name path).  The fix: a stem of at most 15 characters
+  (`;?too long` past it; a unit prefix's 14 becomes 13), `fs_key` 19 B
+  — the operator's call (repl.md § Project-name and filename
+  semantics).
 
 - [ ] **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
   2026-12-02; filed on the operator's word with C5's Go).  *The

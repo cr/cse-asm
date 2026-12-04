@@ -312,3 +312,18 @@ def test_restore_during_a_seq_load_closes_the_file(emu, drive):
     emu.run_steps(50_000)                               # main_loop polls, no key
     assert not any("asm" in emu.screen_text(r) or ";?" in emu.screen_text(r)
                    for r in range(25))
+
+
+# ── M2's A1: `.inc` (asm_src.md § `.inc`) ──────────────────────────
+
+def test_inc_assembles_a_files_lines_in_place(emu, drive):
+    """The XCODE handler through the CODE stream: a label of the file
+    used before it, the focus rows, the bytes in bank 0, no file open."""
+    drive.put("LIB", b"SUB:\xa0LDA #$5A\r\xa0RTS\r", "SEQ")
+    drive.put("PROJ", b"\xa0.ORG $3000\r\xa0JSR SUB\r.INC \"LIB\"\r\xa0RTS\r", "SEQ")
+    run(emu, 'l "proj"')
+    out = run(emu, "a")
+    assert out[out.index("; file lib") + 1] == "; file proj", out
+    assert "; ok" in out, out
+    assert bank(emu, 0, 0x3000, 7) == bytes([0x20, 0x03, 0x30, 0xA9, 0x5A, 0x60, 0x60])
+    assert emu.memory.phys[LDTND] == 0

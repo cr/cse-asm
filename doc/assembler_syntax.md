@@ -566,8 +566,8 @@ not a unit but the DOS's drive number, passed on with the name.
   not seen; two names that differ only in shifted letters are one
   name to the check (it compares as labels do, [§ Labels](#labels)),
   though CBM DOS tells them apart.
-- **A file that cannot be read** — no drive, no such file, a read
-  error — is `;?N: fail` on the `.inc` line, followed by the drive's
+- **A file that cannot be read** — no drive, no such file, an empty
+  file, a read error — is `;?N: fail` on the `.inc` line, followed by the drive's
   status row as `l` prints it (`; 62,file not found,00,00`; none when
   no drive answers); the file is skipped and the assembly goes on, as
   after any error.

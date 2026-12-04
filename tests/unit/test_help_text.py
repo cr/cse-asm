@@ -113,7 +113,7 @@ def test_every_repl_command_has_its_line():
 def test_every_directive_has_its_line():
     dirs = doc_directives()
     assert {".org", ".const", ".cpu", ".db", ".dw", ".dd", ".str", ".scr",
-            ".res", ".align", ".bas"} <= dirs
+            ".res", ".align", ".bas", ".inc"} <= dirs
     listed = {line.split()[0] for line in sections()["directives"]}
     assert dirs - listed == set()
 

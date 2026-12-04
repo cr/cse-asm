@@ -18,7 +18,9 @@ no file left open, the status read that must not hang.  With a
 virtual 1541 on the bus
 ([testing.md § Virtual IEC drives](../testing.md#virtual-iec-drives))
 every export runs its transfer through the KERNAL for real:
-`disk_load_prg` (header and given address, file not found),
+the stream layer (`fs_name`'s prefixes and its bound, `fs_getc`'s
+bytes, end and missing file, `fs_put`, `fs_close`'s rule, the unit of
+the open and of the status), `disk_load_prg` (header and given address, file not found),
 `disk_save_prg` (header + payload, `@:` replace), `disk_load_seq` /
 `disk_save_seq` (bytes, line and byte counts, missing and empty
 files), `floppy_read_status`, `list_directory`
@@ -68,15 +70,17 @@ name, appended after it); read by `fs_open`, `disk_load_prg`'s
 row; left as it is by every transfer.
 
 #### fs_name
-**In:** A/X = a NUL-terminated name in CSE's view.
-**Out:** C = 0: `fs_key` = `"`, the unit, the name after its prefix,
-NUL — the unit is the prefix's when the name begins with one or two
+**In:** `rp_ptr2` (zp.s) = a NUL-terminated name in CSE's view.
+**Out:** C = 0, X = the name's length: `fs_key` = `"`, the unit, the
+name after its prefix, NUL — the unit is the prefix's when the name
+begins with one or two
 decimal digits of a value 4–30 and a `:` (`9:lib`, `10:lib`), else
 `cur_device`, which the prefix leaves untouched.  Anything else is
 the name as written: `0:lib` and `1:lib` stay a DOS drive's form, a
-`:` after another number stays part of the name.  C = 1: the name
-after its prefix is longer than 16 characters; `fs_key` then holds
-its first 16 and nothing is opened by the caller.
+`:` after another number stays part of the name, and so does a
+prefix with no name after it (`9:` is the name `9:`).  C = 1: the name
+after its prefix is longer than 16 characters; `fs_key` is then no
+name to open, and the caller opens nothing.
 **Clobbers:** A, X, Y.
 
 KERNAL-free (`SEG_XCODE`: `XCODE` on the c128, `CODE` on the c64 and
@@ -172,10 +176,10 @@ returns at once, nothing opened.
 
 ### list_directory
 **In:** `cur_device` = the device
-**Out:** `fs_key` = `"$"` on `cur_device` (`fs_name` from `str_dname`:
-the one name of the family read from read-only data becomes RAM's
-like every other, W6), so the REPL's status read after it is that
-device's; the directory printed, one screen line per entry (each
+**Out:** `fs_key` = `"$"` on `cur_device`, written there directly (the
+one name of the family once read from read-only data is RAM's like
+every other, W6), so the REPL's status read after it is that device's;
+the directory printed, one screen line per entry (each
 cleared to the end of the row, then `newline`):
 - header: `; ` then the disk name and id, from the first `"` on, in
   reverse video (RVS codes dropped, shifted spaces as spaces);
@@ -230,7 +234,9 @@ name `SETNAM`'d from `fs_key`, to a known address:
   stream — `fs_open` (`r`, `p`), two `fs_getc`, a third that must
   bring a byte, `fs_close` (SA=1 would load there too, but leave the
   start unknown to the caller).  A file with nothing after its header
-  is an error — `LOAD` would wait for data forever.
+  is an error — `LOAD` would wait for data forever —, and so is a
+  missing one: either returns A = X = 0 before the `LOAD`, LFN 1 never
+  opened, `fl_buf` the stream's status (`62,file not found`).
 
 (The c128's `disk_load_prg` is a loop over the stream, § On c128.)
 
@@ -446,9 +452,9 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
 (io_putc, io_putdec, io_getc, io_kbhit, _io_scr), strings
-(str_dname, str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf,
+(str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf,
 str_free_suf),
-zp (disk_ptr (m65), _io_tmp, cur_device),
+zp (disk_ptr (m65), _io_tmp, cur_device, rp_ptr2),
 KERNAL (the file I/O calls, § Design).
 
 ## Design

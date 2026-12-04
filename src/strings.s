@@ -82,10 +82,10 @@
         .export s_err_sep, s_bad_val, s_exp_name, s_sym_full, s_dup_sym
         .export s_exp_quot, s_bad_insn, s_a_shadow, s_fwd_ref
         .export s_save_s, s_save_q_sp, s_save_default, s_trunc
-        .export s_too_long
+        .export s_too_long, s_nest, s_dup_inc, str_tag_file
 
         ; ── disk strings ──
-        .export str_dname, str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf
+        .export str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf
 
         ; ── expr strings + dispatch tables ──
         .export err_overflow
@@ -243,7 +243,6 @@ str_tag_prg:    .byte "prg", 0
 
 ; ── disk strings ────────────────────────────────────────────
 
-str_dname       = str_dashes            ; "$" is prefix of "$----"
 str_dir_l       = str_lines             ; "l ": an entry's load command
 str_dir_brk:    .byte "break", 0
 str_semi_sp:    .byte "; ", 0           ; a "; " row's start (the directory's)
@@ -275,6 +274,9 @@ s_save_q_sp:    .byte $22, " $", 0
 s_save_default: .byte "out", 0
 s_trunc:        .byte ": truncated", 0
 s_too_long:     .byte "too long", 0
+s_nest:         .byte "nest", 0          ; .inc in an included file
+s_dup_inc:      .byte "dup inc", 0       ; a file included twice
+str_tag_file:   .byte "file ", 0         ; `; file NAME` (the org row's column)
 
 ; ── expr error strings + dispatch tables ────────────────────
 

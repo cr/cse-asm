@@ -18,14 +18,18 @@
 .endif
         .export disk_load_seq, disk_save_seq
         .export disk_seq_bytes, disk_seq_lines
+        .export fs_key, fs_name, fs_open, fs_getc, fs_put, fs_close
 
         .import puts_imm, log_open, log_close   ; log.s
         .import io_putc, io_putdec
         .import io_getc, io_kbhit
         .import newline
         .importzp cur_device                    ; zp.s
-        .importzp disk_ptr
-        .import str_dname, str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf
+        .importzp rp_ptr2                       ; zp.s: fs_name's name
+.ifdef PLATFORM_DIR_BUFFER
+        .importzp disk_ptr                      ; m65: the directory walk
+.endif
+        .import str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf
         .import str_free_suf
 
 CH_STOP = 3
@@ -43,22 +47,83 @@ callback:        .res 2     ; function pointer for SEQ I/O
 disk_seq_bytes: .res 2
 disk_seq_lines: .res 2
 fl_buf:          .res 32
-open_buf:        .res 28    ; filename build buffer
-eof_flag:        .res 1     ; READST EOF flag for SEQ read loop
+fs_key:          .res 20    ; '"', the unit, the name (<= 17), NUL (disk.md § fs_key)
+open_buf:        .res 28    ; fs_open's open string
+eof_flag:        .res 1     ; the last READST of a read (fs_getc)
+
+; ═════════════════════════════════════════════════════════
+; fs_name — the name at rp_ptr2 (NUL-terminated, CSE's view) into
+; fs_key: '"', the unit, the name after its prefix, NUL.  A leading
+; one- or two-digit N (4-30) and ':' with a name after it is the unit;
+; else the unit is cur_device and the name is as written (0: / 1: the
+; DOS's drive).  Out: C = 0 and X = the name's length; C = 1 when the
+; name is over 16 characters.  KERNAL-free (disk.md § fs_name).
+; Clobbers A, X, Y.
+; ═════════════════════════════════════════════════════════
+        SEG_XCODE
+fs_name:
+        lda #$22                ; '"': no label begins so
+        sta fs_key
+        ldy #0
+        jsr @digit
+        bcs @asis               ; no digit first
+        tax                     ; the first digit
+        iny
+        jsr @digit
+        bcs @colon              ; one digit: X the value
+        cpx #4
+        bcs @asis               ; 40 and up
+        adc @tens,x             ; (C = 0)
+        tax
+        iny
+@colon: lda (rp_ptr2),y         ; then ':' and a name after it
+        cmp #':'
+        bne @asis
+        cpx #4
+        bcc @asis
+        cpx #31
+        bcs @asis
+        iny
+        lda (rp_ptr2),y
+        bne @unit
+@asis:  ldy #0
+        ldx cur_device
+@unit:  stx fs_key+1
+        ldx #0
+@cp:    lda (rp_ptr2),y
+        sta fs_key+2,x
+        beq @ok
+        iny
+        inx
+        cpx #17
+        bcc @cp
+        rts                     ; C = 1: over 16 characters
+@ok:    clc
+        rts
+@digit: lda (rp_ptr2),y         ; C = 0: A = a decimal digit's value
+        eor #$30
+        cmp #10
+        rts
+@tens:  .byte 0, 10, 20, 30
 
         .segment "CODE"
 
 ; ═════════════════════════════════════════════════════════
-; _disk_open_name — the CBM open string in open_buf, from the name at
-; disk_ptr, then opened on LFN 2 / SA 2 (falls into _disk_open_buf).
-;   In:  A = mode ('r'/'w'), X = type ('s' or 'p'); disk_ptr = the
-;        NUL-terminated name (CSE's view).
+; fs_open — the stream on LFN 2 / SA 2: the open string from fs_key's
+; name in open_buf, opened on fs_key's unit, the channel redirected.
+;   In:  A = mode ('r'/'w'), X = type ('s' or 'p').
 ;   Write mode prepends "@:" (save-with-replace).  Appends
 ;   ",<type>,<mode>" — only ",<mode>" if the name already ends with
-;   ",s" / ",p", nothing if it ends with ",r" / ",w".  NUL-terminated.
-;   Out, Clobbers: as _disk_open_buf.
+;   ",s" / ",p", nothing if it ends with ",r" / ",w".
+;   Out: C = 0: open, CHKIN 2 ('r') or CHKOUT 2 ('w'); the counters
+;        cleared (disk_seq_bytes 0, disk_seq_lines 1: N CRs are N + 1
+;        lines), eof_flag 0.
+;        C = 1 on an OPEN error: LFN 2 closed again — the KERNAL keeps
+;        the file-table entry when the device fails, so a later OPEN 2
+;        would be refused —, the status in fl_buf, A = 1, X = 0.
+;   Clobbers: A, X, Y, open_buf.
 ; ═════════════════════════════════════════════════════════
-.proc _disk_open_name
+.proc fs_open
         sta @mode
         stx @type
         ldx #0
@@ -70,7 +135,7 @@ eof_flag:        .res 1     ; READST EOF flag for SEQ read loop
         sta open_buf+1
         ldx #2
 @copy:  ldy #0
-@cp:    lda (disk_ptr),y
+@cp:    lda fs_key+2,y
         beq @suffix
         sta open_buf,x
         inx
@@ -112,30 +177,7 @@ eof_flag:        .res 1     ; READST EOF flag for SEQ read loop
         sta open_buf,x
         inx
 
-@done:  lda #0
-        sta open_buf,x          ; NUL terminate (for debug)
-        txa                     ; A = total length
-        ; fall through to _disk_open_buf
-
-        .segment "BSS"      ; CODE stays read-only
-@mode:  .res 1
-@type:  .res 1
-        .segment "CODE"
-.endproc
-
-; ═════════════════════════════════════════════════════════
-; _disk_open_buf — SETNAM(open_buf) + SETLFS(2,cur_device,2) + OPEN.
-; The SEQ load / save and the PRG save open the file built in open_buf
-; on LFN 2 / SA 2 (through _disk_open_name).
-;   In:  A = name length.
-;   Out: C = 0: open; the transfer counters cleared (disk_seq_bytes
-;        0, disk_seq_lines 1: N CRs are N + 1 lines).
-;        C = 1 on OPEN error; LFN 2 is then closed again — the
-;        KERNAL keeps the file-table entry when the device fails
-;        (device not present), so a later OPEN 2 would be refused.
-; Clobbers: A, X, Y.
-; ═════════════════════════════════════════════════════════
-.proc _disk_open_buf
+@done:  txa                     ; A = the length
         ldx #<open_buf
         ldy #>open_buf
         KCALL SETNAM
@@ -147,16 +189,89 @@ eof_flag:        .res 1     ; READST EOF flag for SEQ read loop
         sta disk_seq_bytes
         sta disk_seq_bytes+1
         sta disk_seq_lines+1
-        lda #1
-        sta disk_seq_lines
-        rts                     ; C = 0
-@fail:  jsr _close2
-        sec
+        sta eof_flag
+        ldx #1
+        stx disk_seq_lines
+        inx                     ; LFN 2
+        lda @mode
+        cmp #'w'
+        beq @out
+        KCALL CHKIN
+        clc
         rts
+@out:   KCALL CHKOUT
+        clc
+        rts
+@fail:  jsr _close2
+        jmp _disk_fail          ; C = 1, A = 1, X = 0
+
+        .segment "BSS"      ; CODE stays read-only
+@mode:  .res 1
+@type:  .res 1
+        .segment "CODE"
 .endproc
 
 ; ═════════════════════════════════════════════════════════
-; _open_lfn — SETLFS A, cur_device, Y, the banks (m65), OPEN.
+; fs_getc — the stream's next byte: A = the byte, X = 0; A = X = $FF at
+; the end of the file or after a read error (the byte that came with
+; the error is not the file's), and on every call after.  A returned
+; byte is counted (_seq_count).  eof_flag = the last READST, read at
+; once after CHRIN.  Clobbers A, X, Y.
+; fs_put — A to the stream (CHROUT), counted.  Clobbers A, X, Y.
+; ═════════════════════════════════════════════════════════
+fs_getc:
+        lda eof_flag            ; the last byte came with EOI or an
+        bne @end                ;   error: the end
+        KCALL CHRIN
+        pha
+        KCALL READST
+        sta eof_flag
+        and #$83                ; an error bit: no byte
+        bne @err
+        pla
+        jsr _seq_count
+        ldx #0
+        rts
+@err:   pla
+@end:   lda #$FF
+        tax
+        rts
+
+fs_put:
+        jsr _seq_count
+        KJMP  CHROUT
+
+; ═════════════════════════════════════════════════════════
+; fs_close — the end of every LFN 2 transfer: CLRCHN, CLOSE 2, then
+; the drive's status into fl_buf (the drive may refuse a file it
+; accepted at OPEN: write protect, disk full, a missing file).
+;   Out: A = 0, X = 0, Z = 1 when the status code is 0x and no read
+;        ended in an error; else A = 1, X = 0, Z = 0.
+; _disk_fail — a failed OPEN's end: the status into fl_buf, A = 1,
+; X = 0, Z = 0, C = 1.  _fail_ret — just the return values.
+; ═════════════════════════════════════════════════════════
+fs_close:
+        KCALL CLRCHN
+        jsr _close2
+        jsr floppy_read_status
+        lda eof_flag
+        and #$83                ; a read ended in an error
+        bne _fail_ret
+        tax
+        lda fl_buf
+        eor #'0'                ; "0x,..." → 0
+        bne _fail_ret
+        rts
+_disk_fail:
+        jsr floppy_read_status
+_fail_ret:
+        ldx #0
+        lda #1
+        sec
+        rts
+
+; ═════════════════════════════════════════════════════════
+; _open_lfn — SETLFS A, fs_key's unit, Y, the banks (m65, c128), OPEN.
 ;   Out: C = 1 on an OPEN error.  Clobbers A, X, Y.
 ; _setlfs — the same without the OPEN (the PRG LOAD).
 ; _close2 — CLOSE 2.  Clobbers A, X, Y.
@@ -165,7 +280,7 @@ _open_lfn:
         jsr _setlfs
         KJMP  OPEN
 _setlfs:
-        ldx cur_device
+        ldx fs_key+1            ; the unit (fs_name: the prefix's or cur_device)
 .ifdef PLATFORM_BANKS
         KCALL SETLFS
         PLAT_SETBNK , rts       ; the data the user's, the name CSE's
@@ -207,7 +322,7 @@ _close2:
 .ifdef PLATFORM_ST_CELL
         jsr _probe
 .else
-        lda cur_device
+        lda fs_key+1            ; the unit of the last name
         KCALL LISTEN
         KCALL UNLSN
         KCALL READST
@@ -256,7 +371,7 @@ _close2:
 _probe:
         lda #0
         sta ST
-        lda cur_device
+        lda fs_key+1            ; the unit of the last name
         KCALL LISTEN
         KCALL UNLSN
         lda ST
@@ -287,10 +402,17 @@ _probe:
 DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .endif
 .proc list_directory
-        ; SETNAM "$"
-        lda #1
-        ldx #<str_dname
-        ldy #>str_dname
+        ; fs_key := "$" on cur_device: the name from RAM (W6), and the
+        ; REPL's status read after the listing that device's
+        ldx cur_device
+        stx fs_key+1
+        lda #'$'
+        sta fs_key+2
+        lda #0
+        sta fs_key+3
+        lda #1                  ; SETNAM "$"
+        ldx #<(fs_key+2)
+        ldy #>(fs_key+2)
         KCALL SETNAM
 
 .ifndef PLATFORM_DIR_BUFFER
@@ -615,59 +737,52 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 
 ; ═════════════════════════════════════════════════════════
 ; disk_load_prg
-;   A/X = addr (0: the file's own header address), disk_ptr = name
-;   Returns end address in A/X (0 on error), _io_tmp = start address
+;   A/X = addr (0: the file's own header address), fs_key = the name
+;   and the unit.  Returns end address in A/X (0 on error), _io_tmp =
+;   start address.
 ;
-;   With addr = 0 the header is read first (OPEN 2 + two CHRINs on
-;   the same name), so the start is known; then KERNAL LOAD with
-;   SA=0 puts the file there.  A file with no byte after its header
-;   is an error (LOAD would wait for data forever).
+;   With addr = 0 the header is read first on the stream (two
+;   fs_getc, a third that must bring a byte), so the start is known;
+;   then KERNAL LOAD with SA=0 puts the file there.  A file with no
+;   byte after its header is an error (LOAD would wait for data
+;   forever).
 ; ═════════════════════════════════════════════════════════
 .ifndef PLATFORM_DISK_ACC
 .proc disk_load_prg
         sta _io_tmp             ; save addr lo
         stx _io_tmp+1           ; save addr hi
-
-        ; SETNAM disk_ptr's name (kept for both the header OPEN and
-        ; the LOAD)
-        ldy #0
-@len:   lda (disk_ptr),y
-        beq :+
-        iny
-        bne @len
-:       tya                     ; A = length
-        ldx disk_ptr
-        ldy disk_ptr+1
-        KCALL SETNAM
-
-        lda _io_tmp
         ora _io_tmp+1
         bne @set_lfs
-        ; No address: read the header.  OPEN 2,dev,2,name
-        lda #2
-        tay
-        jsr _open_lfn
-        bcs @hdr_close          ; device not present
-        ldx #2
-        KCALL CHKIN
-        KCALL CHRIN
+        ; No address: the header on the stream
+        lda #'r'
+        ldx #'p'
+        jsr fs_open
+        bcs @hdr_err            ; device not present
+        jsr fs_getc
         sta _io_tmp
-        KCALL CHRIN
+        jsr fs_getc
         sta _io_tmp+1
-        KCALL READST            ; 0 = more data follows
+        jsr fs_getc             ; X = 0: a byte after the header
+        txa
         pha
-        KCALL CLRCHN
-        pla                     ; Z from READST
-        clc
-@hdr_close:
-        php                     ; Z=0 / C=1: no usable header
-        jsr _close2
-        plp
-        bcs @error
-        bne @error
+        jsr fs_close            ; (the drive's word into fl_buf)
+        pla
+        beq @set_lfs
+@hdr_err:
+        lda #0                  ; no LOAD, LFN 1 never opened: end = 0,
+        tax                     ;   fl_buf the stream's status
+        rts
 
 @set_lfs:
-        ; SETLFS 1,dev,0 — load to the X/Y address
+        ; SETNAM the name, SETLFS 1,unit,0 — load to the X/Y address
+        ldy #$FF
+@len:   iny
+        lda fs_key+2,y
+        bne @len
+        tya                     ; A = length
+        ldx #<(fs_key+2)
+        ldy #>(fs_key+2)
+        KCALL SETNAM
         lda #1
         ldy #0
         jsr _setlfs
@@ -694,49 +809,34 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .endif
 .ifdef PLATFORM_DISK_ACC
 ; ═════════════════════════════════════════════════════════
-; disk_load_prg (c128, C8b) — the PRG "<name>,p,r" on LFN 2 / SA 2,
-; every byte, its header's two first, handed to the byte routine A/X
-; (repl.s ld_byte: C=1 stops the load) until READST says the end.
-; disk_ptr = the name.  Out: A = 0 the file read or stopped, 1 the
-; drive failed (a read error bit before a byte is handed on); X = 0;
-; fl_buf the drive's status.
+; disk_load_prg (c128, C8b) — the PRG "<name>,p,r" on the stream, every
+; byte, its header's two first, handed to the byte routine A/X
+; (repl.s ld_byte: C=1 stops the load) until fs_getc ends.  fs_key =
+; the name.  Out: A = 0 the file read or stopped, 1 the drive failed
+; (fs_close: a read error or a status other than 0x); X = 0; fl_buf
+; the drive's status.
 ; ═════════════════════════════════════════════════════════
 .proc disk_load_prg
         sta callback
         stx callback+1
         lda #'r'
         ldx #'p'
-        jsr _disk_open_name
-        bcc :+
-        jmp _disk_fail          ; (_disk_open_buf closed LFN 2)
-:       ldx #2
-        KCALL CHKIN
-@read:  KCALL CHRIN
-        pha
-        KCALL READST
-        sta eof_flag
-        and #$83                ; a read error: the byte is not the file's
-        bne @fail
-        pla
+        jsr fs_open
+        bcs @r                  ; A = 1, X = 0
+@read:  jsr fs_getc
+        inx
+        beq @end                ; the end, or a read error
         jsr _callback           ; C=1: the routine stops the load
-        bcs @end
-        bit eof_flag            ; the last byte (bit 6)?
-        bvc @read
-@end:   jsr _close2_status      ; the drive's word into fl_buf
-        lda #0
-        tax
-        rts
-@fail:  pla
-        jsr _close2_status
-        jmp _fail_ret
+        bcc @read
+@end:   jmp fs_close
+@r:     rts
 .endproc
 .endif
 
 ; ═════════════════════════════════════════════════════════
 ; _seq_open — the SEQ entries' start: the callback (A/X) saved, then
-; "<name>,s,<mode>" opened on LFN 2 (_disk_open_name).
-;   In:  A/X = callback, Y = mode ('r'/'w').  Out: C = 1 on an OPEN
-;        error (LFN 2 closed again).  Clobbers A, X, Y.
+; "<name>,s,<mode>" opened (fs_open).
+;   In:  A/X = callback, Y = mode ('r'/'w').  Out: as fs_open.
 ; _callback — call it with A as its argument.
 ; _seq_count — count the byte in A: disk_seq_bytes + 1, and
 ;        disk_seq_lines + 1 for a CR.  Keeps A, X, Y.
@@ -746,7 +846,7 @@ _seq_open:
         stx callback+1
         tya
         ldx #'s'
-        jmp _disk_open_name
+        jmp fs_open
 
 _callback:
         jmp (callback)
@@ -763,155 +863,84 @@ _seq_count:
 @r:     rts
 
 ; ═════════════════════════════════════════════════════════
-; disk_load_seq(name, insert_fn)
-;   A/X = insert_fn, disk_ptr = name (ZP, set by caller)
-;   Returns A = 0 on success, A = 1 on error or empty file; X = 0
+; disk_load_seq(insert_fn) — fs_key = the name
+;   A/X = insert_fn: each byte of the file in A
+;   Returns A = 0 on success, A = 1 on an open or read error, a status
+;   other than 0x, or an empty file; X = 0
 ; ═════════════════════════════════════════════════════════
 .proc disk_load_seq
-        ; Open "<name>,s,r" on LFN 2/SA 2; the counters cleared.
         ldy #'r'
         jsr _seq_open
-        bcs _disk_fail          ; (_disk_open_buf closed LFN 2)
-
-        ; CHKIN 2 — no drive error check here; opening channel 15
-        ; between OPEN and CHKIN disrupts the serial bus channel.
-        ; Errors are caught by READST during the read loop.
-        ldx #2
-        KCALL CHKIN
-
-@read:
-        KCALL CHRIN
-        pha                     ; save byte
-
-        ; Check KERNAL status IMMEDIATELY after CHRIN,
-        ; before the callback (which may clobber $90).
-        KCALL READST
-        sta eof_flag            ; save full READST
-
-        ; Count the byte (A kept), then callback(byte)
-        pla                     ; byte → A
-        jsr _seq_count
+        bcs @r                  ; A = 1, X = 0
+@read:  jsr fs_getc
+        inx
+        beq @end
         jsr _callback
-
-        bit eof_flag            ; EOF (bit 6)?
-        bvc @read
-
-        jsr _close2_status      ; the drive's word into fl_buf
-
-        ; Check for read errors (timeout/device not present).
-        ; For non-existent files the drive returns a garbage byte
-        ; with READST error bits set — catch that here.
-        lda eof_flag
-        and #$83                ; bits 0,1,7 = error indicators
-        bne _fail_ret
-
-        ; Check if anything was read: an empty file is an error
-        lda disk_seq_bytes
+        jmp @read
+@end:   jsr fs_close            ; A = 1: an error
+        bne @r
+        lda disk_seq_bytes      ; an empty file is an error
         ora disk_seq_bytes+1
-        beq _fail_ret
-
-        lda #0                  ; success
-        tax
-        rts
+        cmp #1                  ; C = 1: a byte came
+        lda #0                  ; success (X = 0)
+        bcs @r
+        lda #1                  ; empty: A = 1
+@r:     rts
 .endproc
 
 ; ═════════════════════════════════════════════════════════
-; _close2_status — end of a transfer on LFN 2: CLRCHN, CLOSE 2,
-; then the drive's status into fl_buf (the drive may refuse a file
-; it accepted at OPEN: write protect, disk full).
-;   Out: A = 0, Z = 1 if the status code is 0x (no error);
-;        else A = 1, Z = 0.  X = 0.  fl_buf = the status.
-; _disk_fail — a failed OPEN's end: the status into fl_buf, A = 1,
-; Z = 0, X = 0.  _fail_ret — just the return values.
-; ═════════════════════════════════════════════════════════
-_close2_status:
-        KCALL CLRCHN
-        jsr _close2
-        jsr floppy_read_status
-        ldx #0
-        lda fl_buf
-        eor #'0'                ; "0x,..." → 0
-        bne _fail_ret
-        rts
-_disk_fail:
-        jsr floppy_read_status
-_fail_ret:
-        ldx #0
-        lda #1
-        rts
-
-; ═════════════════════════════════════════════════════════
-; disk_save_seq(name, read_fn)
-;   A/X = read_fn, disk_ptr = name (ZP, set by caller)
-;   read_fn returns byte in A with X = 0, or X = $FF for EOF
+; disk_save_seq(read_fn) — fs_key = the name
+;   A/X = read_fn: returns byte in A with X = 0, or X = $FF for EOF
 ;   Returns A = 0 on success, A = 1 if the OPEN failed or the drive
 ;   refused the file; X = 0
 ; ═════════════════════════════════════════════════════════
 .proc disk_save_seq
-        ; Open "@:<name>,s,w" on LFN 2/SA 2; the counters cleared.
         ldy #'w'
         jsr _seq_open
-        bcs _disk_fail          ; (_disk_open_buf closed LFN 2)
-
-        ; CHKOUT 2
-        ldx #2
-        KCALL CHKOUT
-
-@write:
-        ; Call read_fn — returns int: 0-255 = byte (A=lo, X=0),
-        ; -1 = EOF (A=$FF, X=$FF).  Check X for hi byte.
-        jsr _callback
+        bcs @r                  ; A = 1, X = 0
+@write: jsr _callback
         cpx #$FF
-        beq _close2_status      ; EOF: A = 0 unless the drive refused
-
-        jsr _seq_count          ; count it (A kept)
-        KCALL CHROUT            ; write it
+        beq @end                ; EOF: A = 0 unless the drive refused
+        jsr fs_put
         jmp @write
+@end:   jmp fs_close
+@r:     rts
 .endproc
 
 ; ═════════════════════════════════════════════════════════
 ; disk_save_prg
-;   A/X = size
-;   disk_ptr = filename ptr (ZP, set by caller)
+;   A/X = size; fs_key = the name and the unit
 ;   _io_tmp  = start address (ZP, set by caller)
 ;   Returns A=0 on success, A=1 on error
 ;
-;   Uses OPEN+CHKOUT+CHROUT+CLOSE like disk_save_seq, with a
-;   ",p,w" suffix so DOS creates a PRG file.  Prepends "@:" for
-;   save-with-replace.  Writes the 2-byte load address header
-;   (little-endian) manually, then the payload.
+;   The stream with ",p,w" (fs_open: "@:" save-with-replace), the
+;   2-byte load address header (little-endian), then the payload.
 ; ═════════════════════════════════════════════════════════
 .proc disk_save_prg
         sta @size_lo
         stx @size_hi
-
-        ; Open "@:<name>,p,w" on LFN 2/SA 2
         lda #'w'
         ldx #'p'
-        jsr _disk_open_name
-        bcs _disk_fail          ; (_disk_open_buf closed LFN 2): fl_buf = status
-
-        ldx #2
-        KCALL CHKOUT
-
-        ; Write 2-byte load address header
+        jsr fs_open
+        bcs @r                  ; A = 1, X = 0: fl_buf = status
         lda _io_tmp
-        KCALL CHROUT
+        jsr fs_put
         lda _io_tmp+1
-        KCALL CHROUT
+        jsr fs_put
 
         ; Write payload: size bytes from _io_tmp (a user address; c128:
         ; from the byte routine in callback, repl.s sv_byte, C8b)
 .ifndef PLATFORM_DISK_ACC
         FAR_USER _io_tmp
-        ldy #0
-        beq @test               ; always
-@lp:    FAR_LDA _io_tmp
-.else
+.endif
         jmp @test
+.ifndef PLATFORM_DISK_ACC
+@lp:    ldy #0
+        FAR_LDA _io_tmp
+.else
 @lp:    jsr _callback           ; A = the next byte
 .endif
-        KCALL CHROUT
+        jsr fs_put
 .ifndef PLATFORM_DISK_ACC
         ; advance _io_tmp
         inc _io_tmp
@@ -927,8 +956,8 @@ _fail_ret:
 @test:  lda @size_lo
         ora @size_hi
         bne @lp
-        jmp _close2_status      ; A = 0 unless the drive refused
-
+        jmp fs_close            ; A = 0 unless the drive refused
+@r:     rts
 
         .segment "BSS"      ; CODE stays read-only
 @size_lo: .res 1

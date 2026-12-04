@@ -87,8 +87,11 @@ are `"cse v" + VERSION_STRING + " by cr"`.  See
 
 `s_err_sep`, `s_bad_val`, `s_exp_name`, `s_sym_full`,
 `s_exp_quot`, `s_bad_insn`, `s_fwd_ref`, `s_save_s`,
-`s_save_q_sp`, `s_save_default`, `s_trunc`, `s_too_long`, plus
-`str_tag_org`, `str_cpu_err`, `str_range` and `err_overflow`.
+`s_save_q_sp`, `s_save_default`, `s_trunc`, `s_too_long` (also the
+REPL's `;?too long`), `.inc`'s `s_nest` and `s_dup_inc`, plus
+`str_tag_org`, `str_tag_file` (`"file "`, the `; file` row's tag, its
+name at the `; org` row's column), `str_cpu_err`, `str_range`,
+`str_fail` and `err_overflow`.
 
 #### addr_mode group
 
@@ -100,7 +103,7 @@ are `"cse v" + VERSION_STRING + " by cr"`.  See
 
 #### disk group
 
-`str_dname`, `str_dir_brk`, `str_dir_l` (`"l "`, an entry's load
+`str_dir_brk`, `str_dir_l` (`"l "`, an entry's load
 command), `str_semi_sp` (`"; "`, a row's start:
 the header and `; N blocks`), `str_blk_suf` (`" blocks"`).  The last
 line's `" free"` is the log group's `str_free_suf`, its `.` a
@@ -133,7 +136,6 @@ or suffix/prefix substrings:
 | `str_dir_l` | `str_lines` | duplicate `"l "` |
 | `str_full` | `s_sym_full + 4` | suffix — `"full"` within `"sym full"` |
 | `str_tag_src` | `str_del_src + 4` | suffix — `"src"` within `"del src"` |
-| `str_dname` | `str_dashes` | prefix — `"$"` within `"$----"` |
 
 **Depends on:** nothing (pure RODATA leaf — no callable routines,
 no ZP, no BSS).  It `.include`s the build's `version.inc`.
@@ -201,7 +203,5 @@ semantic role.
 - `s_exp_quot` also contains an embedded `$22` (the error shows the
   expected quote character).
 - Suffix and prefix aliases (`str_dots`, `str_full`, `str_tag_src`,
-  `str_tag_cse`, `str_dname`) depend on the host string's layout —
+  `str_tag_cse`) depend on the host string's layout —
   changing the host string content will silently break the alias.
-- `str_dname` is the whole `"$----"`; its user (disk.s's `SETNAM`)
-  passes a length of 1.

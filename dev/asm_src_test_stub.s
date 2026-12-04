@@ -41,6 +41,13 @@
         .export define_ws_syms          ; no-op stub (real impl in editor.s,
                                         ; not linked into the asm_src bundle)
         .export __BORDER_RUN__    : absolute = $4000
+        ; .inc's (asm_src.md § .inc): disk.s, the gap buffer's byte
+        ; source and log.s's rows are not linked — the file never
+        ; opens here (fs_open: no device); .inc is tested on the PRG
+        ; (test_asm_inc.py)
+        .export ed_src, ed_src_text
+        .export fs_name, fs_open, fs_getc, fs_close, fs_key, fl_buf
+        .export log_open_puts, log_info
 
         .import asm_assemble
         .importzp clip_base             ; zp.s: the workspace's bound (gap_buffer.s
@@ -61,6 +68,9 @@ _test_src_buf:  .res 2048   ; source: NUL-terminated lines, $FF = EOF
 _bank_witness:  .res 1      ; OR of $01 at every ed_read_line call
                             ; (placed last so test_src_buf offset is unchanged)
 _warn_witness:  .res 1      ; count of log_open(LOG_WARN) calls
+ed_src:         .res 2      ; (written by .inc only)
+fs_key:         .res 20
+fl_buf:         .res 1      ; an empty status
 
 ; ── CODE ──────────────────────────────────────────────────────────────────────
 .segment "CODE"
@@ -170,6 +180,28 @@ log_close:
 log_warn:
 seg_line:
 define_ws_syms:
+log_open_puts:
+log_info:
+        rts
+
+; .inc's disk side: every name fits (fs_name), no device answers
+; (fs_open: C = 1), every byte source is at its end.
+fs_name:
+        clc
+        rts
+fs_open:
+        lda #1
+        ldx #0
+        sec
+        rts
+fs_getc:
+        lda #$FF
+        tax
+        rts
+fs_close:
+        lda #0
+        tax
+ed_src_text:
         rts
 
 ; log_open — record LOG_WARN ('!') opens for the truncation test.
