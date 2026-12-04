@@ -730,23 +730,24 @@ RAM 1's own byte; `b 1.2000` the RAM the KERNAL's bank 1 shows there
 (a KERNAL bank that shows ROM or I/O at the address: `;?range`);
 `b $2000` the RAM the current view shows there — at rest bank 0's,
 RAM 0; at a break the stopped program's state, so in a RAM-1 program
-RAM 1 (§ `j` / `g`, *the view*).  The slot keeps the byte's RAM as the
-configuration that reaches it, `$3F` / `$7F` / `$BF` / `$FF`
+RAM 1 (§ `j` / `g`, *the view*).  The slot keeps the byte's RAM, 0–3
 ([breakpoints.md § Table layout](breakpoints.md#table-layout)), fixed
-when the breakpoint is set: **no MMU state the program installs
-between a patch and its restore can move the restore** (the
-operator's requirement, 2026-12-04) — the patch and the restore reach
-that RAM under that configuration, whatever `$FF00`, `$D506` or the
-page pointers hold.  The list shows every slot in the raw form
+when the breakpoint is set, and the patch and the restore reach it
+through the raw window — that RAM's own byte, around the MMU, no
+configuration involved
+([platform_layer.md § Far memory](../platform_layer.md#far-memory)):
+**no MMU state the program installs between a patch and its restore
+can move the restore** (the operator's requirement, 2026-12-04),
+whatever `$FF00`, `$D506` or the page pointers hold.  The list shows every slot in the raw form
 (`; bp 1: 11.2000`, `10.3000` in RAM 0 too — the slot is physical).
 A target is what the write guard takes, by the RAM it is
 ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)):
 RAM 0 below `workstart` (`b $1300`) and beneath the ROMs included,
-RAM 1 below the source text, RAM 2 and 3; not common RAM's routines,
-the interrupt page and vectors, the source, the clipboard and CSE —
-and not a byte the patch cannot reach: RAM 1–3's bottom 1 K (common
-RAM shows RAM 0 there under every configuration the patch can use)
-and `$FF00–$FF04` (the MMU's in every configuration): `;?range`.
+RAM 1 below the source text, RAM 2 and 3, RAM 1–3's own bottom 1 K
+(hit when the program runs there with common RAM off), the RAM
+beneath `$FF00–$FF04` (taken, never hit: the CPU sees the MMU there in
+every configuration); not common RAM's routines, the interrupt page
+and vectors, the source, the clipboard and CSE: `;?range`.
 
 A break's hit test reads the break's PC through the state the break
 captured (`reg_cfg`, `um_rcr`): the RAM the CPU fetched the BRK from,

@@ -1183,14 +1183,15 @@ a step's BRK) is a RAM byte — RAM 0–3 and an address (C8c,
 [debugger.md § `b`](modules/debugger.md#b)) — and takes what a write
 takes there, by the RAM it is: RAM 0 from `$0002` up beneath every
 ROM (a breakpoint under BASIC's or the KERNAL's ROM is hit once the
-program switches it out), RAM 1 below the source, RAM 2 and 3; not
-the rows below; and not the bytes the patch cannot reach — RAM 1–3's
-bottom 1 K, `$FF00–$FF04`.  `brk_stub` (common RAM) is a step's one
-exemption.  The slot keeps the byte's configuration (`$3F` | the RAM
-in bits 7–6), fixed when it is set: the patch and the restore run
-under it, whatever `$FF00`, `$D506` and the page pointers the program
-has at either moment, so the byte saved is the byte put back and no
-MMU state can move a restore (the operator's requirement, 2026-12-04).
+program switches it out), RAM 1 below the source, RAM 2 and 3, each
+RAM's own bottom 1 K and the RAM beneath `$FF00–$FF04`; not the rows
+below.  `brk_stub` (common RAM) is a step's one exemption.  The slot
+keeps the byte's RAM, fixed when it is set, and the patch and the
+restore go through the raw window (C8a's `raw_acc`: the RAM's own
+byte, common RAM off, no configuration): whatever `$FF00`, `$D506`
+and the page pointers the program has at either moment, the byte
+saved is the byte put back and no MMU state can move a restore (the
+operator's requirement, 2026-12-04).
 A step's target is the RAM the program's state fetches the next PC
 from (`reg_cfg`, `um_rcr`: common RAM's RAM 0, else the RAM bits 7–6
 name where the configuration shows RAM); a next PC under a ROM or in

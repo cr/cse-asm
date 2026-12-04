@@ -50,7 +50,10 @@ editor renders streams instead (`row_at` / `row_sta`, below).
 cse_io.s owns the far routines on c128: `far_sta` and `far_lda` in its
 `COMMON` segment (common RAM) — and there `rawc`, the raw window's body
 for RAM 1 and 3 (exported with its patched operands `rawc_v`,
-`rawc_ph`, `rawc_pl` to repl.s's `raw_acc`) —, and in its `CODE` one entry per
+`rawc_ph`, `rawc_pl` to `raw_acc`) — and, since C8c, the raw window's
+entry `raw_acc` and its image body `rawi` in `CODE`, exported to
+repl.s (`acc_space`) and breakpoints.s (the patch, a layer below the
+REPL) —, and in its `CODE` one entry per
 pointer — `scr_sta_<ptr>` / `scr_lda_<ptr>` for a screen pointer
 (`SCR_STA` / `SCR_LDA`), `far_sta_<ptr>` / `far_lda_<ptr>` for a far
 pointer (`FAR_STA` / `FAR_LDA` on a `USER` pointer) —, which writes
@@ -167,8 +170,10 @@ Allocated in zp.s ([zp.md](zp.md)).
 | `scr_height`, `scr_last_row`, `scr_ed_rows`, `scr_ed_last`, `scr_bank` | 1 each | m65, c128: the geometry ([§ io_geometry](#io_geometry-m65)) | **Exported** — screen.s, help.s, main.s and repl.s by name; every module through platform.inc's operand defines (`HEIGHT`, `LAST_ROW`, `ED_ROWS`, `ED_LAST`). |
 | `scr_size` | 2 | m65 only (`PLATFORM_DMA`: `rows_from`'s): width × height | **Exported** — as above. |
 | `scr_lo`, `scr_hi` | `SCREEN_HEIGHT_MAX` each: 50 on m65 (80 × 50), 25 on c128 | m65, c128: the row tables, a row each of the tallest mode, filled by `io_geometry` (RODATA on c64, below) | **Exported** — as on c64. |
+| `raw_page`, `raw_idx`, `raw_y` | 3 | c128 (C8c, from repl.s): one byte's access — its page and offset (`acc_space`, the breakpoints' patch), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) | **Exported** — repl.s (`acc_space`), breakpoints.s (the patch) |
+| `raw_p1` | 2 | c128 (C8c, from repl.s): the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; `rawc` takes the pointer patched in) | **Exported** — main.s's NMI repair |
 
-**BSS (6 bytes; 113 on m65; 62 on c128, with the far routines' `f_xs`):** the table above.
+**BSS (6 bytes; 113 on m65; 67 on c128, with the far routines' `f_xs` and, since C8c, the raw window's five cells):** the table above.
 
 ### KERNAL Locations Used
 

@@ -234,7 +234,8 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 ### Memory
 
 **BSS (91 bytes; 178 on m65):** on c128 the rows marked c128 beside
-them (27 bytes, C8a and C8b); on m65 the rows below marked m65
+them (22 bytes, C8a and C8b; the raw window's five cells moved to
+cse_io.s with it, C8c); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -247,8 +248,6 @@ them (27 bytes, C8a and C8b); on m65 the rows below marked m65
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
 | `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, read through `GETCFG` by main.s's cold start (exported) |
-| `raw_page`, `raw_idx`, `raw_y` | 3 | c128: one byte's access — its page and offset (`acc_space`), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) |
-| `raw_p1` | 2 | c128: the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; cse_io.s's `rawc` takes the pointer patched in) |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
 | `cnt_flat` | 1 | c128: `s` / `l`'s `rp_cnt`'s space (`parse_ls_args`: its arguments through `addr_arg`, C8b) |
 | `ld_hdr`, `ld_stop`, `ld_page` | 3 | c128: a PRG `l` (`ld_byte`, `ld_guard`) — the header's bytes to come (0 the data, `$FF` past `$FFFF`), why it stopped (1 the guard, 2 the user's no), the page the guard cleared |
@@ -1534,7 +1533,7 @@ effective address: a CPU address takes the program's configuration
 (`reg_cfg`), with RAM 0 where the program's common RAM covers the
 address; a KERNAL bank the bank's configuration from CSE's copy of the
 KERNAL's table (`cfg_tbl`, read through `GETCFG` at the cold start); a
-raw bank goes through `raw_acc` and its two bodies, `rawi` and `rawc`
+raw bank goes through cse_io.s's `raw_acc` and its two bodies, `rawi` and `rawc`
 ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
 A RESTORE alone inside a raw access returns into it, as everywhere,
 and leaves seven bytes of the page accessed overwritten by the

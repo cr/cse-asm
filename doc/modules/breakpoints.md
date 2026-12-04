@@ -31,14 +31,14 @@ in a higher stratum.
 its physical byte whatever the map when it is hit:
 
 **c128 (C8c):** a slot holds a **RAM byte** the same way — the
-address and the configuration that reaches its RAM, `$3F` | the RAM
-(0–3) in bits 7–6: a far pointer's three bytes as the c128's `rp_ptr`
-carries them ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
+address and its RAM, 0–3, reached through the raw window
+([platform_layer.md § Far memory](../platform_layer.md#far-memory)):
+the RAM's own byte, around the MMU.
 
 | Offset | c64 (4 bytes) | c128 (5 bytes) | m65 (6 bytes) |
 |---|---|---|---|
 | +0, +1 | address lo, hi | address lo, hi | the flat address's offset lo, hi |
-| +2 | saved byte | the configuration (`$3F` / `$7F` / `$BF` / `$FF`) | its bank |
+| +2 | saved byte | its RAM (0–3) | its bank |
 | +3 | flags | saved byte | its megabyte (0) |
 | +4 | — | flags | saved byte |
 | +5 | — | — | flags |
@@ -183,9 +183,10 @@ whatever `b` and the step gate admit: user memory in banks 0, 1, 4
 or 5, or `brk_stub` ([debugger.md § `b`](debugger.md#b)).
 
 **On c128** (both routines, C8c): a slot holds a RAM byte, its
-address and the configuration that reaches it; each slot's turn loads
-all three into `rp_ptr` (`SLOT_PTR`, as m65's) and the read and the
-write go through `far_lda_rp_ptr` / `far_sta_rp_ptr`, X (the slot
+address and its RAM; each slot's turn reads or writes that byte
+through the raw window (cse_io.s's `raw_acc`: common RAM off, the
+page-1 pointer at the page, a configuration of another bank than the
+RAM's — no configuration of the program's, no lens), X (the slot
 offset) kept.  No state of the program's is consulted: its `$FF00`,
 `$D506` and page pointers change between a patch and the next unpatch
 as they like (a bank switch, a ROM call, a break in the KERNAL), and
@@ -216,9 +217,9 @@ byte (address, configuration)
 **Out, Clobbers:** as `dbg_bp_set` / `dbg_bp_find`, which translate
 their CPU address A/X through the program's bank state (`FAR_USER`)
 into `rp_ptr` and fall into these; on c128 the callers translate
-first (debugger.s's `ram_at`: the RAM the program's state shows at
-the address, C=1 for ROM or I/O — the state is debugger.s's, a layer
-above) and call these.  Caller: `repl.s::cmd_brk` calls
+first (debugger.s's `ram_at`: the address and the RAM the program's
+state shows there, C=1 for ROM or I/O — the state is debugger.s's, a
+layer above) and call these.  Caller: `repl.s::cmd_brk` calls
 `dbg_bp_set_flat` for a flat literal (`b H.AAAA`).  `dbg_bp_find_flat`
 is internal (not exported): `dbg_bp_set_flat` runs it first.
 
@@ -254,7 +255,8 @@ reads and writes.
 
 **Depends on:** `zp` (for `rp_ptr`); on m65 also `mem` (`far_user`,
 through `FAR_USER`: a CPU address's flat address); on c128 cse_io's
-far entries (its callers translate through debugger.s's `ram_at`).  Nothing else.
+raw window, `raw_acc` (its callers translate through debugger.s's
+`ram_at`).  Nothing else.
 This is what makes the module bundle-testable at Tier U with a
 minimal stub (c64), and on m65 with `mem` and no stub.
 

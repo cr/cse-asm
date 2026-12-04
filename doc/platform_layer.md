@@ -688,8 +688,9 @@ value): a screen cell's entry writes `$3F` as its configuration.  The
 X-keeping entry is required — the breakpoint loops, `_emit_byte` and
 `_asm_emit` and the step engine hold X across their accesses.
 
-**The raw access (C8a).**  A raw bank's byte goes through repl.s's
-`raw_acc` into one of two bodies, `rawi` and `rawc`, which reach it
+**The raw access (C8a).**  A raw bank's byte goes through cse_io.s's
+`raw_acc` (repl.s's until C8c, which moved it below the breakpoints'
+patch) into one of two bodies, `rawi` and `rawc`, which reach it
 through the MMU's page-1 pointer: `php` · `sei` · `$D506`'s common RAM off (`lsr` of CSE's
 `$04`) · the page-1 pointer to the raw bank and the pointer's page
 (high byte, then low) · `lda $0100,y`, after a `sta` when V says a
