@@ -4101,84 +4101,64 @@ moves — no tenant in M2's code; they join the filed ZP compaction with
 the earlier holes, priced there.  `cur_project_name`'s 17th byte (stems
 are 15 since dd4126ac) likewise.
 
-### M3 — files, data: the plan and A3's design (2026-12-04, for the operator's rulings)
+### M3 — files, data: the plan (2026-12-04, for the operator's rulings)
 
-*M2 closed (A1 with D2 and W6, L1, A7; Code review 7).  M3's items, in
-the milestones' order: A3 `.incbin`, A5 `.org "file,…"`, A4 a REPL
-binary-to-source import, A2(b) `.const` libraries — all on M2's stream
-layer (disk.md § The stream layer), one CDD cycle each, A3 first.*
+*The operator (2026-12-04): "Look up the TODO notes from the other
+session regarding multi file assembly — `.out`, `.bin` etc.  That
+overrides the old plan."*  M3 is **[§ Multi-file assembly —
+`.out`](#multi-file-assembly--out-a5-with-a3-and-a2b-the-design-2026-12-04-for-the-operators-rulings-v12s-m3-or-v13)**:
+source streams in (`.inc`), bytes stream out (`.out`), only the symbols
+in memory — A5 in that shape, with A3 (`.incbin`, the discussion's
+`.bin`) in the same cycle; then A4, then A2(b) (the symbol table as
+`.const` lines) as that section places it.  Its ruling 6 ("v1.2's M3 or
+v1.3") is answered by the operator's word: M3.  *A first draft here —
+A3 alone, A5 after — is superseded; what it found that the `.out`
+design leaves open is below.*
 
-**The question under all four: one stream or two.**  W6's layer is one
-stream, LFN 2 / SA 2, and `.inc` holds it for an included file's
-length.  So today a library file could not carry its own data
-(`.incbin` inside an `.inc`), and A5 could not write a segment to disk
-while the source it assembles comes from an `.inc` — the two cases
-M3's libraries (A2(b)) are about.  The KERNAL allows ten open files
-and a 1541 about three data files at once (the 1571 and 1581 as many or
-more; CBDOS's number to record on xmega65 at Step 1); the serial bus
-has one talker or listener at a time, so a second stream costs a
-`CHKIN` / `CHKOUT` switch where the two meet (per directive for
-`.incbin` in an `.inc`; per line for A5 writing while `.inc` reads), not
-per byte.  *(mine)* Recommended: **a second stream now, with A3** —
-`fs_open` / `fs_getc` / `fs_put` / `fs_close` take the stream (LFN 2 or
-3, X or a cell), `.inc` keeps the first, `.incbin` and later A5's output
-take the second; ~25–40 B in the layer, all four builds; the c128's
-packed area holds it (37 B).
+**What the survey adds to the `.out` design's open list**
+*(read in the code, 2026-12-04)*:
 
-**A3 — `.incbin`: what the code has** (a survey, 2026-12-04): `.inc`'s
-cold/resident split (Code review 7), `_qscan` and `fs_name` for the
-name, `.res`'s strict evaluation for a count that sizes pass 0
-(`_eval_strict`, `;?N: fwd ref` vocal on pass 0), `_emit_byte` the one
-gate for every byte (the write guard, the c128's `asm_cb`, the m65's flat
-segments), `_inc_getc` the C64's banked byte source.
+1. **An error is known only while the file is written.**  CSE's sizing
+   pass is silent (asm_src.md § `emit_error`: "on pass 0 nothing");
+   errors are counted on the emitting pass, the one that writes the
+   bytes.  So the design's ruling 5 ("no file written after a pass-1
+   error") needs a mechanism: (a) **the file scratched at the job's end
+   when the emitting pass counted an error** (`S:` on the command
+   channel, the code `floppy_read_status`'s channel already opens) —
+   *recommended*, simplest, but the replaced good file is gone with it
+   (`s`'s `@:` replace semantics); (b) written under a temporary name and
+   renamed on success (`S:` then `R:`; the old file survives a broken
+   build; the temporary name costs a character of the 15); (c) a third
+   pass, the sizing pass made vocal, the file opened only after it (the
+   whole source and its includes read three times).
+2. **Three streams, not one.**  The design's worst case — an `.incbin`
+   inside an included file while `.out` writes — holds three files on
+   the drive: `.inc` (LFN 2, today's stream), `.incbin` and `.out`.  The
+   layer takes the stream as a parameter (`fs_open` … `fs_close` on an
+   LFN, ~25–40 B); the drives' limit is the design's first probe (a
+   1541 about three data files; the 1571, the 1581 and CBDOS to
+   record).  The bus has one talker or listener at a time: the input
+   is re-`CHKIN`ed per line, the output `CHKOUT`ed per line's bytes —
+   a line's bytes, not a byte, per switch.
+3. **A3's details**, which the `.out` design leaves to A3: (a) the
+   name by `l`'s rules — a bare `name` the binary `name.`, `,p` /
+   `,s` as written, a PRG's two header bytes skipped (the design's
+   point 8 keeps that default) — *recommended*; (b) `.incbin "name"
+   [, skip [, count]]`, the values as `.res`'s (defined above, `fwd
+   ref` vocal on the sizing pass), `count` a maximum, a shorter file no
+   error — *recommended*; (c) no repeat check (data may be included
+   twice on purpose).
+4. **Placement** as `.inc`'s since Code review 7: the parse cold, the
+   KERNAL half (open, the byte loops, close) resident — on the C64 136 B
+   below `$D000` before the floor page moves.
 
-**A3 — the design** *(mine)*:
-
-1. **`.incbin "name" [, skip [, count]]`** — the file's bytes emitted at
-   the program counter, read once a pass (pass 0 counts them: the size
-   is the file's, so a pass-0 read is the layout's only source).
-2. **The name** by `l`'s rules: a bare name is the project's binary,
-   the derived PRG `name.`, its two load-address bytes skipped; `,p`
-   the PRG named as written, its header skipped too; `,s` a SEQ file,
-   every byte.  `9:` and `fs_name` as `.inc`'s.
-3. **`skip` and `count`**: expressions as `.res`'s — defined above
-   them (`;?N: fwd ref` on pass 0, the directive abandoned), `skip`
-   bytes after the header dropped, then at most `count` bytes.
-4. **A file shorter** than its skip, or than its count: what there is,
-   emitted; no error (*count* is a maximum).
-5. **Refusals**: `exp "`, `bad val`, `too long` for the name as
-   `.inc`'s; `fail` and the drive's status row for a file that cannot
-   be read; `range` per line as `.db`'s, through `_emit_byte`.  No
-   repeat check: data may be included twice on purpose.
-6. **Placement** as `.inc`'s: the parse cold, the open, the byte loop
-   and the close resident (they call the KERNAL); no row (`; file` marks
-   a change of source lines, which `.incbin` is not).
-
-**For the operator's rulings:**
-
-1. **Streams**: (a) a second stream with A3 — *recommended*; (b) one
-   stream, `.incbin` refused inside an included file (`;?N: nest`) until
-   A5 needs the second.
-2. **The name**: (a) `l`'s rules — bare `name` is the binary `name.`,
-   `,p` / `,s` as written, a PRG's header skipped — *recommended*;
-   (b) the name as written, any type, the header kept unless `skip` says
-   so.
-3. **`count` past the file's end**: (a) a maximum, no error —
-   *recommended*; (b) `;?N: bad val`.
-4. **The help and README**: `.incbin "n" [,s [,c]]` with a short text
-   in the popup and the README's directive list — *recommended*.
-
-*Cost line* *(C28's ratio ~1.6; C29: the glue as items)*: the second
-stream in the layer 25–40 B; `_dir_names`' `incbin` and its dispatch
-9 B; the operand (`_qscan`, `fs_name`, the `,p` / `,s` / derived rule:
-the REPL's `compose_disk_name` reused or its rule shared) 30–45 B; `skip`
-and `count` (two optional `.res`-style values) 25–35 B; the byte loop
-(skip, count, `_emit_byte`) and the close and its `fail` 35–50 B; the
-help line ~35 B (m65) — **~125–180 B estimated a build, ~200–290 B
-stated**; the C64's resident part (the open, the loop, the close; the
-second stream) ~70–100 of its 136 B below `$D000`.  Test time: main suite
-~+2 s (virtual-drive tests: a SEQ and a PRG, skip / count, a short file,
-inside an `.inc`, the gate), c128 and m65 one each ~+1 s, Tier X 0.
+**For the operator's rulings:** the `.out` design's rulings 1–5 (its
+recommendations: `.out "name"` / bare `.out`; the file only, no memory
+copy; out-of-order segments `;?N: range`; A3 in the same cycle; no file
+after an error) and the three above — 1(a) scratch on error, 2 three
+streams with the drives probed first, 3(a)–(c).  Then the cycle's
+probe (three files on each drive, on the true-drive models and CBDOS)
+and its Step 1; the cost line at Step 1, with the glue counted (C29).
 
 ### The assembler (the focus)
 
