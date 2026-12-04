@@ -1,6 +1,6 @@
 {
  "recorded": "2026-12-04",
- "commit": "542ac22a",
+ "commit": "ff80ce99",
  "builds": {
   "c64-6510": {
    "prg": 19638,
@@ -101,17 +101,17 @@
    }
   },
   "c128-6510": {
-   "prg": 22166,
+   "prg": 22411,
    "modules": {
     "addr_mode": 378,
     "asm_err": 18,
     "asm_line": 316,
     "asm_src": 1866,
-    "breakpoints": 253,
-    "cse_io": 769,
+    "breakpoints": 313,
+    "cse_io": 859,
     "dasm": 366,
     "dasm_tables": 614,
-    "debugger": 615,
+    "debugger": 757,
     "disk": 959,
     "editor": 3857,
     "expr": 1108,
@@ -119,14 +119,14 @@
     "kc_thunks": 121,
     "loader": 135,
     "log": 283,
-    "main": 1053,
+    "main": 1050,
     "mem": 27,
     "mn7": 33,
     "mn7_tables": 411,
     "mn_asm_tables": 87,
     "mn_modes": 44,
     "opcode_lookup": 40,
-    "repl": 6919,
+    "repl": 6875,
     "screen": 298,
     "strings": 509,
     "symtab": 272
