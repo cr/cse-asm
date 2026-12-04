@@ -3050,6 +3050,120 @@ covers the real ROM in xmega65); the README screenshots that show the
 C64's map (`img/splash.png`, `img/info.png`: `0800-8cff`) and the m65's
 (`img/m65-info.png`: no `names` row) — retake with shoot.py.
 
+### M2 — A1, `.inc` (with W6 and D2): the design (2026-12-04, for the operator's rulings)
+
+M2's first cycle: A1 with the two pieces that land with it — W6 (one
+file-stream layer in disk.s) and D2 (the unit prefix).  The operator's
+standing words for M2: *"Optimize aggressively.  Re-use and adapt
+existing infrastructure, don't duplicate."*  Inputs ruled already:
+line numbers are the included file's own, with a row at every focus
+switch; manual `l` / `s` round trips; one nesting level; a repeat
+caught by the symbol table (§ C7c's rulings).
+
+**What the code has** (a survey, 2026-12-04):
+- The pass loop (`do_pass`, asm_src.s) reads every line through
+  `ed_read_line(_line_buf)` (gap_buffer.s, `XCODE`): A = length, X = 0
+  or `LINE_MAX` (truncated), A = X = `$FF` at the end.  `_line_num` is
+  16 bits, reset per pass.  Two passes; pass 1 prints and counts.
+- Directives by a name table (`_dir_names`, 11 names) and an RTS
+  dispatch; messages are NUL strings in strings.s with a 6-byte tail
+  stub each into `emit_error`; `str_fail` exists ("fail").
+- disk.s is all `CODE` (every `KCALL` of the file family).  Reading is
+  whole-file with a callback (`disk_load_seq`: CHKIN, CHRIN / READST
+  loop, close) — **nothing can read a file a line at a time**.  LFN 2
+  for files, 14 for the status channel, 3 the directory.  The name
+  buffer `disk_name_buf` (18 B) is repl.s's.
+- asm_src.s, the gap buffer's reader and symtab.s are `SEG_XCODE`:
+  `CODE` on c64 / m65, `XCODE` on c128.  An `XCODE` routine may call a
+  `CODE` routine that calls the KERNAL (`ed_load_source` →
+  `disk_load_seq` does today).
+- On the C64 the assembler holds the KERNAL banked out for both passes
+  (the symbol table is under it); a print inside a pass brackets
+  itself with `BANK_FORCE_IN` / `OUT` (`_log_msg`).
+- symtab stores any byte but NUL, folded; only asm_src's grammar keeps
+  `"` out of names.
+
+**The design** *(mine)*:
+
+1. **`.inc "name"`** — the twelfth directive.  The name as `l` takes
+   it (a SEQ file; `,s` / `,p` suffixes as `l`'s), at most 16
+   characters, D2's `N:` prefix allowed.  On both passes:
+   - the key `"`, unit, name (a unit byte 4–30, never NUL or folded)
+     is defined in the symbol table — found from this pass: `;?N: dup
+     inc`, the file skipped on both passes;
+   - in an included file: `;?N: nest`, skipped;
+   - else the file is opened; if it cannot be: `;?N: fail` and the
+     drive's status row (`; 62,file not found,00,00`, as `l` prints
+     it), skipped; the assembly goes on, as after any error;
+   - else the source of lines switches to the file: `_line_num` is
+     saved and restarts at 0; at the file's end it is closed, the
+     main line number restored, the source switched back.
+   - Each pass seeds the key of the project's own name (`"`,
+     `cur_device`, `cur_project_name`) first: `.inc` of the file being
+     edited is `dup inc` for one call.
+   - On pass 1 the switches print **`; file lib`** entering and **`;
+     file proj`** returning (the project's name, `out` if none) —
+     the `; org` row's shape (`seg_line`, tag padded to column 7).
+2. **One line loop, two byte sources.**  `ed_read_line`'s loop (copy
+   to CR, NUL, truncate at `LINE_MAX`) takes its byte source as a
+   parameter: the gap buffer's `ed_read_byte` or the stream's
+   `fs_getc` — the same contract, the same truncation warning, no
+   second loop.
+3. **W6 — the stream layer** (disk.s, `CODE`: it alone holds the file
+   family's `KCALL`s): `fs_open` (name, mode, unit; LFN 2; SETBNK on
+   banked machines; C=1 failed, the status in `fl_buf`), `fs_getc`
+   (CHRIN + READST: A the byte, C=1 at the end or an error), `fs_put`,
+   `fs_close` (CLRCHN, CLOSE, the status; A=0 ok).  `disk_load_seq`,
+   `disk_save_seq`, `disk_save_prg` and the c128's `disk_load_prg`
+   become loops over them — one open, one close, one name path.  The
+   name buffer moves to disk.s as `fs_key` (`"`, unit, 16 + NUL: 19 B)
+   — `.inc`'s symbol key and the open's name are the same bytes.  On
+   the C64 inside a pass the stream's reads bracket themselves with
+   `BANK_FORCE_IN` / `OUT` per line, as `_log_msg`.  The input stays
+   redirected (CHKIN) for the include's length; the assembler's
+   output is CHROUT to the screen, which a redirected input does not
+   disturb (Step 2 checks every print path for a CLRCHN).
+4. **D2 — the unit prefix, parsed once**: a leading `N:` (4–30) on
+   any name the stream opens selects the unit for that open,
+   `cur_device` untouched; `l`, `s` and `.inc` get it from the one
+   parse (`XCODE` where the c128 needs it: it is KERNAL-free).
+
+**For the operator's rulings:**
+
+1. **A prefixed project name** (`l "9:proj"`), then a bare `s`:
+   (a) the prefix is part of the project's stem — `cur_project_name`
+   holds `9:proj`, the status bar shows it, a bare `s` / `l` go back
+   to unit 9; 0 B, and a prefixed name is at most 14 characters
+   (`;?too long` past that) — *recommended*; (b) the unit remembered
+   in a byte of its own (16-character names on any unit; ~10 B, a
+   byte of BSS, invisible in the status bar); (c) the prefix for that
+   one call only, a bare `s` to `cur_device`.
+2. **The focus rows**: `; file lib` / `; file proj` as above —
+   *recommended*; or `; inc  lib` / `; end  lib`.
+3. **A file that cannot be opened or read**: `;?N: fail` and the
+   drive's status row, the file skipped, the assembly going on —
+   *recommended*.
+4. **W6's scope**: `l`, `s` and the PRG paths onto the layer in this
+   cycle (one implementation, as W6 is filed) — *recommended*; or the
+   layer for `.inc` alone first.
+5. **D2 in this cycle** for `l` and `s` too (the parse is at the
+   open: one place) — *recommended*.
+
+*Cost line* *(mine, calibrated by C28: the port's milestones ran
+30–60 % over)*: W6 −20…+40 B; `fs_getc` and the parameterised line
+loop ~+30; D2's parse ~+30; `.inc` (the handler, the key and its seed,
+the source switch, the rows, three messages) ~+220–280 — **~+300–380
+estimated, +400–550 B a build stated**.  Where: the C64's resident
+room before the line (3.9 K); the m65's window; the c128 — `.inc` and
+the parse in `XCODE` (1 018 B), the stream layer in the packed area,
+**which must stay within its 62 B** (ruling 1 of C7c: the floor stays
+at `1.8000`); if W6's `CODE` grows past that, the I/O-block review's
+first item moves first.  Budgets: each build crosses one or two
+blocks (6510 74 B to the next, 6502 85, m65 138, c128 117) — the
+raises in their own commit first.  Test time: the main suite ~+5 s
+(a virtual drive per `.inc` test; 70 s budget, 60 s now); the c128
+path ~+2 s, Tier X 0.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
