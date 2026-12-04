@@ -289,10 +289,11 @@ _setlfs:
 .endif
 ; ═════════════════════════════════════════════════════════
 ; disk_abort — the end of a transfer a warm start abandons (main.s
-; refresh_body: RUN/STOP+RESTORE or a kernel fault during l, s or $):
-; the default channels back, CSE's files closed — 14 (status), 3
-; (the c64's listing), 2 (SEQ), falling into _close2.  A CLOSE of a file not
-; open does nothing.  Clobbers A, X, Y.
+; refresh_body: RUN/STOP+RESTORE or a kernel fault during l, s, $ or an
+; assembly reading an included file): the default channels back, CSE's
+; files closed — 14 (status), 3 (the c64's and the c128's listing), 2
+; (the stream), falling into _close2.  A CLOSE of a file not open does
+; nothing.  Clobbers A, X, Y.
 ; ═════════════════════════════════════════════════════════
 disk_abort:
         KCALL CLRCHN
