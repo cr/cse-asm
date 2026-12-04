@@ -1464,8 +1464,8 @@ map_fields:
 ; cmd_map — `M` (repl.md § The MMU in `M` (c128)): `M N`, N = $0-$13,
 ; sets bank N's state — a KERNAL bank's $FF00 value over common RAM's
 ; bottom 1 K, a raw bank's all-RAM value with common RAM off —; fields
-; `cr:XX` `rc:XX` `d030:XX` set $FF00, $D506, $D030 (checked, then
-; applied, as the m65's); then `; map  bank $N` when the state is a
+; `cr:XX` `rc:XX` `d030:XX` set $FF00, $D506, $D030 (the whole line
+; parsed into a copy first: a bad field applies nothing, as the m65's); then `; map  bank $N` when the state is a
 ; bank's, one row per stretch of 1 K pages that maps alike, and the
 ; editable row `M cr:XX rc:XX d030:XX`.
 ; ───────────────────────────────────────────────────────────
@@ -1505,21 +1505,19 @@ cmd_map:
         ora rp_tmp
         sta um_rcr
         jmp @list
-@flds:  lda rp_ptr
-        sta rp_addr
-        lda rp_ptr+1
-        sta rp_addr+1
-        lda #0
-        sta rp_save2            ; pass 1: check only
+@flds:  ldx #4                  ; the fields into a copy of the bank state's
+:       lda reg_cfg,x           ;   block, taken back whole when the line holds
+        sta zp_stage_buf,x
+        dex
+        bpl :-
         jsr map_fields
         bcc :+
         jmp _syntax_err
-:       lda rp_addr
-        sta rp_ptr
-        lda rp_addr+1
-        sta rp_ptr+1
-        inc rp_save2            ; pass 2: apply
-        jsr map_fields
+:       ldx #4
+:       lda zp_stage_buf,x
+        sta reg_cfg,x
+        dex
+        bpl :-
 @list:  jsr map_bank            ; "; map  bank $N", when the state is one
         lda #0
         sta raw_page
@@ -1567,8 +1565,8 @@ cmd_map:
         bpl @fld
         jmp nl_clear
 
-; map_fields — one pass over `M`'s fields (rp_save2: 0 check, 1 apply).
-; C=1 a field is malformed.
+; map_fields — `M`'s fields into cmd_map's copy of the bank state
+; (zp_stage_buf).  C=1 a field is malformed.
 map_fields:
 @next:  jsr skip_peek_ptr1
         beq @ok
@@ -1594,12 +1592,10 @@ map_fields:
 @val:   ldx #2
         jsr hex_field
         bcs @err
-        lda rp_save2
-        beq @next
         ldx rp_save
         ldy map_f_cell,x
         lda hex_acc
-        sta reg_cfg,y
+        sta zp_stage_buf,y
         jmp @next
 @ok:    clc
         rts
