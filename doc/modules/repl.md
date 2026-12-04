@@ -12,6 +12,7 @@
 | [`tests/emulator/test_m65_flat.py`](../../tests/emulator/test_m65_flat.py) | test contract (Tier X) — the banks session, the newest ROM: flat addresses typed in xmega65: `@ 4.2000`, `m` and `.` into bank 4, `d`, a refused write into bank 3; the monitor through a remapped map (mem.md), flat breakpoints (debugger.md), the rows' colour RAM (hilite.md); the bytes and every screen M65Emu's |
 | [`tests/integration/test_m65_repl.py`](../../tests/integration/test_m65_repl.py) | test contract — Tier I on the m65 PRG: the cold start, the REPL and the debugger typed |
 | [`tests/integration/test_repl_disk.py`](../../tests/integration/test_repl_disk.py) | test contract — Tier I disk-command paths (`l`, `s`, `$`) routed through `exec_line`, on C64Emu with a virtual 1541 |
+| [`tests/integration/test_repl_edit.py`](../../tests/integration/test_repl_edit.py) | test contract — `e [LINE]` through `run_line` on C64Emu: the line centred and clamped, bare `e` at a failed assembly's first error and forgotten after an entry, the REPL's row and prompt ([§ `e`](#e--edit-at-line)) |
 
 **Test coverage** — also in Tier X ([`tests/emulator/test_m65_d81.py`](../../tests/emulator/test_m65_d81.py), owned by disk.md): the D81 session, each ROM: `j 4.2000` of a program poked into bank 4: the KERNAL's map record holds the far map from the first instruction, a CBDOS call returns into bank 4, `r` shows `ml:e400`.
 Further REPL contracts live with the subsystem they exercise:
