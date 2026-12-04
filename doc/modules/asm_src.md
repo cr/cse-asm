@@ -499,8 +499,13 @@ only reader outside the segment logger.
 assembles a file's lines where the line stands — the same symbol
 table, program counter, `.cpu` and label scope, as if typed there —
 read from disk line by line on both passes; the text never enters the
-gap buffer.  `d_inc` (`SEG_XCODE` with the module: resident on the
-c64, `XHIGH` on the c128) runs on both passes, each check in this
+gap buffer.  `.inc` is two halves: `d_inc`, KERNAL-free and cold
+(`KCODE`: a directive runs inside a pass, where the c64's KERNAL is out),
+does checks 1–4 with `_file_key` and `_seed_key`, then leaves by `jmp` for
+`_inc_open` (`SEG_XCODE` with the module: resident on the c64, `XHIGH`
+on the c128), which opens the file through the KERNAL — `KIN`,
+`fs_open`, `KOUT` — and switches (5–6); the cold half never resumes after
+the KERNAL is switched in.  Both run on both passes, each check in this
 order, each refusal skipping the file:
 
 1. **The operand**: a quoted name (`_qscan`, the string scan `.bas`

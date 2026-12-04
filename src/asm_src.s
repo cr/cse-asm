@@ -749,12 +749,14 @@ _log_rts:
 .endproc
 
 ; ── .inc "name" (asm_src.md § .inc) ────────────────────────────────────────
-; The operand's name NUL-terminated in place at its closing quote; in an
-; included file `nest`; the name through fs_name (`too long`), its
-; quoted key defined (`sym full`, a repeat `dup inc`); the stream
-; opened (no device: `fail`).  Then the line source switches to the
-; file: do_pass reads it through the gap buffer's line loop (ed_src).
-; Each refusal skips the file; expr_ptr is left past the closing quote.
+; Its KERNAL-free half, cold (KCODE: a directive runs inside a pass, the
+; c64's KERNAL out, as d_brk): the operand's name NUL-terminated in place
+; at its closing quote; in an included file `nest`; the name through
+; fs_name (`too long`), its quoted key defined (`sym full`, a repeat
+; `dup inc`).  Then _inc_open — resident, by jmp: it opens the file
+; through the KERNAL, so the cold half never resumes after it.  Each
+; refusal skips the file; expr_ptr is left past the closing quote.
+        .segment "KCODE"
 d_inc:
         jsr _qscan
         bne @quot               ; no opening quote
@@ -781,36 +783,69 @@ d_inc:
         bcs @full
         lda sym_fwd             ; 0: this pass defined it already
         beq @dup
-        KIN
-        lda #'r'
-        ldx #'s'
-        jsr fs_open
-        KOUT                   ; (C kept)
-        bcs _fail_err           ; no device on the unit
-        lda _line_num           ; the switch: the including line's number
-        sta _main_line          ;   kept (the file's own numbering starts
-        lda _line_num+1         ;   at its first line: do_pass, so this
-        sta _main_line+1        ;   line's end check is still its own)
-        lda #<fs_getc           ; its lines through the gap buffer's loop
-        sta ed_src
-        lda #>fs_getc
-        sta ed_src+1
-        inc _in_inc             ; 1: no line read yet
-        rts
+        jmp _inc_open           ; the KERNAL's half
 @quot:  jmp _exp_quot_err
 @empty: jmp _bad_val_err
 @long:  jmp _too_long_err
 @full:  jmp _sym_full_err
 @nest:  lda #<s_nest            ; nest: an .inc in an included file
         ldx #>s_nest
-        bne _inc_err
+        bne @err
 @dup:   lda #<s_dup_inc         ; dup inc: a file included twice
         ldx #>s_dup_inc
-        bne _inc_err
+@err:   jmp emit_error
+
+; _file_key — sym_define of the quoted file key in fs_key (symtab.md
+; § Quoted file keys): C=1 the table full, sym_fwd = 0 a repeat.  Cold
+; (d_inc's, _seed_key's: both inside the pass's KERNAL-out batch).
+_file_key:
+        lda #<fs_key
+        sta sym_name
+        lda #>fs_key
+        sta sym_name+1
+        jmp sym_define
+
+; _seed_key — the project's own key (cur_project_name through fs_name;
+; nothing while it is empty), before a pass's first line: `.inc` of
+; the file being edited is `dup inc`.  Cold: asm_assemble's pass loop
+; holds the c64's KERNAL out, so a plain jsr reaches it.
+_seed_key:
+        lda cur_project_name
+        beq @r
+        lda #<cur_project_name
+        sta rp_ptr2
+        lda #>cur_project_name
+        sta rp_ptr2+1
+        jsr fs_name
+        jmp _file_key           ; (its outcome unused)
+@r:     rts
+        SEG_XCODE
+
+; _inc_open — .inc's KERNAL half (d_inc's tail): the stream opened with
+; the KERNAL banked in (no device: `fail`), then the switch — the
+; including line's number kept (the file's own numbering starts at its
+; first line: do_pass, so this line's end check is still its own), the
+; line source the file's (ed_src), _in_inc 1: no line read yet.
+_inc_open:
+        KIN
+        lda #'r'
+        ldx #'s'
+        jsr fs_open
+        KOUT                   ; (C kept)
+        bcs _fail_err           ; no device on the unit
+        lda _line_num
+        sta _main_line
+        lda _line_num+1
+        sta _main_line+1
+        lda #<fs_getc           ; its lines through the gap buffer's loop
+        sta ed_src
+        lda #>fs_getc
+        sta ed_src+1
+        inc _in_inc
+        rts
 _fail_err:                      ; fail: an included file not read (also
         lda #<str_fail          ;   do_pass's, at the file's end)
         ldx #>str_fail
-_inc_err:
         jmp emit_error
 
 ; _qscan — a quoted string at expr_ptr (.bas, .inc): Z = 0 when the
@@ -826,28 +861,6 @@ _qscan: ldy #0
         cmp #'"'
         bne @l
 @r:     rts
-
-; _file_key — sym_define of the quoted file key in fs_key (symtab.md
-; § Quoted file keys): C=1 the table full, sym_fwd = 0 a repeat.
-_file_key:
-        lda #<fs_key
-        sta sym_name
-        lda #>fs_key
-        sta sym_name+1
-        jmp sym_define
-
-; _seed_key — the project's own key (cur_project_name through fs_name;
-; nothing while it is empty), before a pass's first line: `.inc` of
-; the file being edited is `dup inc`.
-_seed_key:
-        lda cur_project_name
-        beq _row_rts
-        lda #<cur_project_name
-        sta rp_ptr2
-        lda #>cur_project_name
-        sta rp_ptr2+1
-        jsr fs_name
-        jmp _file_key           ; (its outcome unused)
 
 ; _row_file / _row_proj — `; file NAME` (the included file's name,
 ; fs_key's) and `; file STEM` (the project's, `out` if none) on pass
