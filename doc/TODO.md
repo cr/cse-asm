@@ -8217,7 +8217,7 @@ An error, not a silent skip: the main source lists each file once,
 which is what a reader of it wants, and an accidental repeat is
 reported where it is made.
 
-### C7d — the close: the delta (2026-12-04, awaiting the operator's Go)
+### C7d — the close: the delta (2026-12-04)
 
 C7's item 4 (§ C7 — the delta): the port's close.  C7a–C7c and C8
 (a–c, with Code reviews 5 and 6) are landed; C7c's rulings name one
@@ -8309,6 +8309,36 @@ housekeeping (6) each need the operator's word as written.
 testing other than the c128 v2.0 core on the mega65, for what it is
 worth.  We can't gate it any further.  Else go as written."*  `main`
 stays at v1.1.1.
+
+### C7d — the record (2026-12-04)
+
+**Landed** on `c128` (0dcd4a8d the delta; ff80ce99 the guard, the
+hardware walk, the follow-ups, the CDD Log's entry; 862fd333 the size
+baseline; this record).
+- **The guard**: `test_no_image_writes` (tests/c128/test_c128_monitor.py),
+  1.5 s.  Its first run failed on a write into `CODE` at `1.A71A` —
+  the harness's: `insert_text` leaves PC at `jsr()`'s sentinel
+  (`$0002`), so the next typed line ran page 0's bytes as code
+  (`ROR $A658,X`).  The test restores PC; the harness bug is filed
+  (§ Test gaps, with the seven tests that pass by luck) and amendment
+  C27 drawn from it.  The failure is the test's non-vacuity, shown.
+- **The size baseline** from a clean scratch build at ff80ce99:
+  19 638 / 19 371 / 29 046 / 22 411 B.
+- **The hardware walk's list** (below): no gate — only the MEGA65's
+  C128 core is at hand (the operator).
+- **The follow-ups** filed under § v1.2 › Milestones: the I/O-block
+  review, the c128's 512-symbol question, the suite's budget back
+  toward 60 s.
+- **The CDD Log's port entry**, amendments C27 and C28.
+- **Tests**: tests/c128 293 in 62.6 s (75); the main suite and Tier X
+  unchanged (no product code, no main-suite test changed).
+- **The merge**: `dev` fast-forwarded to `c128`; `main` stays at
+  v1.1.1 until v1.2.  Nothing pushed.
+- **Housekeeping**: Code review 4's agent worktrees and branches
+  removed, stale scratch worktrees pruned.
+
+**The port is closed.**  v1.2 resumes at M2 on `dev`.
+
 
 ### C128 — the hardware walk
 
