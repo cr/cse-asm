@@ -2358,6 +2358,34 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 - [ ] **The main suite back toward 60 s** once the v1.2 features
   stand: what to keep and what to drop (C7c ruling 5's cleanup).
 
+**The c128 port, filed after its close:**
+- [ ] **`C` in the active display's own colours; 2 MHz with the VDC**
+  (the operator, 2026-12-04: *"C should expose raw vdc values in vdc
+  mode and raw vic values in vic mode.  Also 2mhz in vdc mode."*).
+  Today `C` takes and shows VIC colours (0–F) in both displays, and
+  in 80 columns the VDC shows them through `vdc_colour`'s mapping
+  ([screen.md § Theme System](modules/screen.md#theme-system), *On
+  c128*): orange and brown, grey and light grey land on one VDC colour,
+  and dark cyan and light purple cannot be had.  Wanted: in 80 columns
+  `C` takes and shows the VDC's own RGBI values (0–F: the background,
+  register 26; the text, the attributes' colour), in 40 columns the
+  VIC's as today.  To design at Step 1: one theme per display or the
+  VIC theme with the VDC's values beside it; what ESC X does to the
+  colours on the switch; the border (the VDC has none: `C`'s border
+  digit in 80 columns refused, ignored or the VIC's); the `; color:`
+  row in each display; the build's `-DTHEME_*` flags and the themes'
+  names (CLOUDY's VDC form); `vdc_colour` / `vdc_second` kept for the
+  themes or gone.  *2 MHz:* CSE itself already runs at 2 MHz while the
+  VDC shows and 1 MHz while the VIC does (`set_speed`, `$D030` bit 0,
+  [platform_layer.md § Display](platform_layer.md#display)); a fresh
+  `j` / `g` gives the program the run premise's `$FC` (1 MHz) in either
+  display, and a break keeps the program's `$D030` apart from CSE's.
+  Step 1 asks which is meant — the program started at 2 MHz with the
+  VDC, `C` (or `r`) showing and setting the speed, or a speed seen on
+  hardware that the docs do not match.  Cost *(mine)*: ~40–100 B,
+  `cmd_color`'s c128 body; on the c128 the packed area has 35 B, so it
+  lands in `XHIGH` (639 B) or after the I/O-block review.
+
 ### Aligned with the C128 and the cartridges
 
 The C128 and cartridge architecture evolves in the background
