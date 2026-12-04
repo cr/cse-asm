@@ -3048,8 +3048,10 @@ without an object format.
   line numbers are the included file's own, and the assembler logs a
   row at every switch of file focus (no file tag on each row); an
   included file is edited by manual `l` / `s` round trips; a repeated
-  or circular inclusion is detected cheaply and is an error (the
-  proposal is in C7c's rulings).*  The file's
+  or circular inclusion is detected cheaply and is an error — one
+  nesting level (`;?N: nest`), a repeat caught by the symbol table
+  under a quoted, unit-qualified name (`;?N: dup inc`), the design
+  accepted in C7c's rulings.*  The file's
   lines are assembled in the current context — same symbol table,
   same program counter, same `.cpu` — as if typed at that point, read
   from disk line by line on both passes (CBM DOS has no seek: a
@@ -8158,8 +8160,8 @@ CDD Log, the size baseline, the hardware walk's list, the merge
 
 **Repeated and circular inclusion** (the operator: *"Let's try to
 detect them very cheaply and err out on them.  Investigate established
-ways to deal with those."*) — *my investigation and proposal, for
-A1's Step 1:*
+ways to deal with those."*) — the investigation and the design,
+**accepted by the operator 2026-12-04** as A1's Step-1 input:
 
 The established ways:
 
