@@ -138,9 +138,6 @@ userland, [main.md § main_loop_top](main.md#main_loop_top)).
 on c64, on m65 `reg_sp − STACK_FLOOR` (`$28`, the bytes above the
 KERNAL's page-1 cells; 0 for an SP among them), N that headroom
 (`kernel_stack_budget` — [userland_contract.md § Kernel stack budget](../userland_contract.md#kernel-stack-budget));
-on c128, when the program has returned (`DBG_RTS`), `;!mmu`
-(LOG_WARN) by its start's rule and, after `g`'s kind of start, the
-view the start found put back ([§ The MMU in `M`](#the-mmu-in-m-c128));
 then, if a step was running, `;!range` (LOG_WARN) when the BRK
 handler refused a chained step (`step_state` bit 7: its BRK would
 land outside the workspace; the session stays at the instruction it
@@ -148,7 +145,12 @@ would have run) and `step_cleanup`; then the break panel
 (`show_break_result`, [debugger.md § Break panel](debugger.md#break-panel)); after a
 clean exit (`; rts`) the `pc:` field shows `cur_addr` at exit time;
 `cur_addr` = `brk_pc`.  After a step that ended the session
-(`DBG_RTS`) `last_cmd` = 0, so RETURN does not repeat the step.
+(`DBG_RTS`) `last_cmd` = 0, so RETURN does not repeat the step.  On
+c128 and m65, when the program has returned (`DBG_RTS`), last,
+`prog_over`: `;!mmu` (LOG_WARN) by its start's rule, below the panel
+whose `r` row shows the state it warns of, then `run_over` (after
+`g`'s kind of start the view the start found put back;
+[§ The MMU in `M`](#the-mmu-in-m-c128)).
 **Clobbers:** A, X, Y and the REPL's ZP scratch.
 
 ### step_targets_check

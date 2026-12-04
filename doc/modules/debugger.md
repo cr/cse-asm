@@ -797,9 +797,11 @@ with — for either the state's copy the start took last (`um_found`,
 `found_take`: `g`'s after its seed, `j`'s after a bank's set);
 `g`'s view waits in `um_view` (`view_take`) for `run_over`.  On c128 a
 changed `$FF00` alone does not count after `g`: `SYS`'s own return
-repairs it (`post_run_cleanup` copies the start's `$FF00` over the
-program's before the compare; `run_over` puts the view back over
-both).  A break is never warned about.
+repairs it (repl.s's `prog_over`, after the panel, takes the
+program's `$FF00` into `um_found` before the compare; `run_over` then
+puts the view back from `um_view`).  The warning is the program's
+end's last row, below the panel's `r` row.  A break is never warned
+about.
 
 ### `r`
 

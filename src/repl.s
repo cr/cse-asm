@@ -6186,6 +6186,26 @@ mmu_warn:
         beq mmu_r
 .endif
 .ifdef PLATFORM_VIEW
+; prog_over — the program is over (its RTS; post_run_cleanup, after the
+; panel): `;!mmu` when it handed its memory state back changed —
+; against what its start began with (um_found); after `g` on c128 not
+; for $FF00 alone, which `SYS`'s own return repairs —, then run_over
+; (`g`'s view back, the kind cleared).  Never at a break (debugger.md
+; § `j` / `g`).  Clobbers A, X, Y.
+prog_over:
+        lda run_kind
+        beq @over
+  .ifdef PLATFORM_C128
+        bpl @cmp                ; `g`'s: the program's $FF00 is the start's
+        lda reg_cfg             ;   for the compare
+        sta um_found
+@cmp:
+  .endif
+        jsr found_off
+        beq @over
+        jsr mmu_say
+@over:  jmp run_over
+
 ; mmu_say — `;!mmu`; Z=0.  Clobbers A, X, Y.
 mmu_say:
         ldy #LOG_WARN
@@ -7121,27 +7141,6 @@ kernel_stack_budget = 64
         jsr io_putdec
         jsr log_close
 @stk_ok:
-.ifdef PLATFORM_VIEW
-        ; The program is over (its RTS): `;!mmu` when it handed its memory
-        ; state back changed — against what the start began with; after
-        ; `g` on c128 a changed $FF00 alone does not count, `SYS` repairs
-        ; it.  Never at a break.  (The view back after the panel: @over.)
-        lda dbg_reason
-        cmp #DBG_RTS
-        bne @mmu_ok
-        lda run_kind
-        beq @mmu_ok
-  .ifdef PLATFORM_C128
-        bpl :+                  ; `g`'s: the start's $FF00 (run_over puts
-        lda um_found            ;   the view back)
-        sta reg_cfg
-:
-  .endif
-        jsr found_off
-        beq @mmu_ok
-        jsr mmu_say
-@mmu_ok:
-.endif
         lda step_state
         beq @not_step
 
@@ -7181,7 +7180,7 @@ kernel_stack_budget = 64
         lda dbg_reason
         cmp #DBG_RTS
         bne @ret
-@over:  jmp run_over            ; the program is over: `g`'s view back
+@over:  jmp prog_over           ; the program is over (its RTS)
 .endif
 .ifdef PLATFORM_C64
         jmp show_break_result
