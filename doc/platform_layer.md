@@ -662,8 +662,8 @@ natively or through the cells' routines).  The configuration byte:
 
 | Macro | c128 |
 |---|---|
-| `FAR_USER name` | the program's view: `reg_cfg` (its `$FF00`: the load state's `$0E`, a break's capture or `M`'s, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does —, with bits 6–7 clear where the program's common RAM (`um_rcr`) covers the pointer's address: RAM 0, as its CPU reads there (the lens) |
-| `FAR_CUR name`, `FAR_CUR_W name` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128), `rp_flat` `$80` \| the bank): a KERNAL bank `0.`–`f.` its configuration from `cfg_tbl` — the KERNAL's sixteen `$FF00` values, read through `GETCFG` at the cold start into BSS —; a raw bank `10.`–`13.` the pointer's raw mark and its RAM bank; a CPU address `FAR_USER` |
+| `FAR_USER name` | the program's view: `reg_cfg` (its `$FF00`: the load state's `$0E`, a break's capture or `M`'s, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does (the breakpoint patch, the step engine's `peek_user`, `s`'s read) |
+| the REPL's accessors, `zp_peek` / `zp_poke` on `rp_ptr2` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128), `rp_flat` `$80` \| the bank), decided per byte with the effective address they form anyway (`FAR_CUR` has no c128 body): a KERNAL bank `0.`–`f.` its configuration from `cfg_tbl` — the KERNAL's sixteen `$FF00` values, read through `GETCFG` at the cold start into BSS —; a raw bank `10.`–`13.` the raw access below; a CPU address `reg_cfg`, with bits 6–7 clear where the program's common RAM (`um_rcr`) covers the address — RAM 0, as its CPU reads there (the lens) — and, below `$0400` with the program's bottom off, the raw byte of the configuration's bank |
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
 **Access.**  `FAR_LDA name` / `FAR_STA name` on a `USER` pointer call
@@ -681,8 +681,8 @@ value): a screen cell's entry writes `$3F` as its configuration.  The
 X-keeping entry is required — the breakpoint loops, `_emit_byte` and
 `_asm_emit` and the step engine hold X across their accesses.
 
-**The raw access (C8a).**  A pointer marked raw goes through
-`raw_lda` / `raw_sta`, which reach the byte through the MMU's page-1
+**The raw access (C8a).**  A raw bank's byte goes through
+`raw_lda` / `raw_sta`, which reach it through the MMU's page-1
 pointer: `php` · `sei` · `$D506`'s common RAM off · the page-1 pointer
 to the raw bank and the pointer's page (high byte, then low) ·
 `lda $0100,y` or `sta` · the pointer and `$D506` back · `plp` — no
@@ -704,9 +704,13 @@ common RAM on the pointer could not leave RAM 0 at all
 (`c128_mem.json`, *P1 -> 1.14, common 1K bottom*).  An NMI inside the
 window enters the KERNAL's interrupt page of the window's bank, pushes
 its frame onto the page accessed — seven bytes of it are the frame
-from then on — and returns into the window with the pointer and
-`$D506` as they were (`c128_irq.json`, *nmi … in the raw window*); a
-RUN/STOP+RESTORE, which does not return, puts both back first.
+from then on — and a handler that leaves both registers alone returns
+into the window (`c128_irq.json`, *nmi … in the raw window*).  CSE's
+does not: `c_nmi_stub` puts common RAM back before `c_entry`, which
+moves page 1 off the frame, so the kernel-mode handler, finding the
+window open (`raw_open`), puts the pointer back and takes the warm
+start — **a RESTORE inside a raw access ends the command**, as
+RUN/STOP+RESTORE does.
 
 Since C3b the sites that are the MEGA65's lens and flat breakpoints
 (`bp_to_flat`, `LDP`'s `@ld`, `peek_user`'s lens) test

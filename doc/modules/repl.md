@@ -1510,13 +1510,17 @@ number and borrow from it, `13.ffff` on to `0.0000` and back (a CPU
 address wraps within 64 K); a bank-address `m` row in 40 columns shows
 its bytes without the ASCII column, as on m65.
 
-**The access.**  A CPU address's far pointer takes the program's
-configuration (`reg_cfg`), with RAM 0 where the program's common RAM
-covers the address; a KERNAL bank's takes the bank's configuration
-from CSE's copy of the KERNAL's table (`cfg_tbl`, read through
-`GETCFG` at the cold start); a raw bank's is marked raw and goes
-through `raw_lda` / `raw_sta`
+**The access.**  Every byte a command reads or writes in its space
+goes through `zp_peek` / `zp_poke`, which decide per byte, with the
+effective address: a CPU address takes the program's configuration
+(`reg_cfg`), with RAM 0 where the program's common RAM covers the
+address; a KERNAL bank the bank's configuration from CSE's copy of the
+KERNAL's table (`cfg_tbl`, read through `GETCFG` at the cold start); a
+raw bank goes through `raw_lda` / `raw_sta`
 ([platform_layer.md § Far memory](../platform_layer.md#far-memory)).
+A RESTORE alone inside a raw access ends the command, as
+RUN/STOP+RESTORE does, and leaves seven bytes of the page accessed
+overwritten by the interrupt's frame.
 
 **Writing a bank address** — the m65's rule.  At a line's start the
 prefix is recognised by its shape: hex digits, a dot, four hex digits,
@@ -1556,9 +1560,10 @@ evaluator is the C64's:
   either form: a 16-bit address the MMU's view, a bank address its
   bank.
 
-In every space the user's zero page `$00–$8F` is the swap's image
-(§ User-ZP view) — `10.0000–10.008f` too, whose RAM holds CSE's own
-cells while CSE runs.  A write the
+At a CPU address, in a KERNAL bank and in raw `10.` the user's zero
+page `$00–$8F` is the swap's image (§ User-ZP view) — RAM 0's page 0
+holds CSE's own cells while CSE runs; raw `11.`–`13.` show their own
+page 0.  A write the
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
 nothing written; reads are never refused.  A write run — `m`'s and
