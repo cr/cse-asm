@@ -23,7 +23,9 @@ under `$7F`, a breakpoint under BASIC's ROM); C8c: a breakpoint in RAM 1
 by either address form, its restore through every MMU state, steps in a
 RAM-1 configuration armed there, the guard deciding where one goes.  S4:
 the guard keeps bank 0's interrupt page and vectors and the MMU's
-`$D505–$D50A` (a CPU address under an I/O configuration).
+`$D505–$D50A` (a CPU address under an I/O configuration).  C7d: no
+session writes a byte of the image (memory_design.md § The image
+(c128)).
 
 CSE's letters are typed as ASCII capitals (PETSCII $41-$5A, lower case
 on its screen).
@@ -526,3 +528,60 @@ def test_steps_in_a_ram_1_program(at_prompt):
     assert not any(r.startswith(";!range") for r in screen(emu))
     type_line(emu, "T")
     assert emu.read_word(emu.sym("brk_pc")) == 0x2003
+
+
+# ── No session writes the image (memory_design.md § The image (c128)) ──
+
+IMAGE = ("CODE", "RODATA", "KDATA", "KCODE", "XCODE")
+
+
+def test_no_image_writes(at_prompt, c128_debug_prg):
+    """memory_design.md § Design Principles: no self-modifying code — on
+    the c128 the ROM installation's precondition.  A session of `?`,
+    `m`, `.`, `a` with a bank `.org`, the editor's round trip, `s` and
+    `l` to a drive, a breakpoint in RAM 1 hit and continued and `M 15`
+    writes no byte of the image's segments (RAM 1, the map's run
+    ranges)."""
+    import re
+    emu = at_prompt
+    phys = emu.memory.phys
+    segs = re.findall(r"^(\w+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})",
+                      c128_debug_prg[1].read_text(), re.M)
+    spans = [(n, 0x10000 + int(a, 16), 0x10000 + int(b, 16) + 1)
+             for n, a, b in segs if n in IMAGE]
+    assert sorted(n for n, _, _ in spans) == sorted(IMAGE)
+
+    def image():
+        return [bytes(phys[a:b]) for _, a, b in spans]
+
+    before = image()
+    drive = emu.attach_drive(8)
+    type_line(emu, "? ($1234+5)*3")
+    type_line(emu, "M $3000")
+    type_line(emu, ". LDA #$01")
+    pc = emu.cpu.pc                                          # main_loop's key wait
+    emu.insert_text(b" .ORG 0.4000\r LDA #$42\r .ORG $3010\r NOP\r")
+    emu.cpu.pc = pc                                          # not jsr()'s sentinel, $0002
+    type_line(emu, "A")
+    assert any(r.startswith("; ok") for r in screen(emu)), screen(emu)
+    assert phys[0x4000:0x4002] == b"\xA9\x42" and phys[0x3010] == 0xEA
+    for keys in (b"\x03", b"\x11X\x14", b"\x03"):            # the editor and back
+        emu.inject_keys(keys)
+        idle(emu)
+    assert phys[emu.sym("state")] == 1                       # the REPL again (page 0)
+    type_line(emu, 'S "DEMO" $3000 $3004', max_steps=30_000_000)
+    saved = drive.get("DEMO.")
+    assert saved[:2] == b"\x00\x30", screen(emu)
+    emu.memory.load(0, 0x3000, bytes(5))
+    type_line(emu, 'L "DEMO" $3000', max_steps=30_000_000)   # the PRG, back in RAM 0
+    assert phys[0x3000:0x3005] == saved[2:], screen(emu)
+    emu.memory.load(1, 0x2000, bytes([0xA9, 0x01, 0xEA, 0x60]))   # lda #1; nop; rts
+    type_line(emu, "B 11.2002")
+    type_line(emu, "J 1.2000")
+    assert any(r.startswith("; brk 1") for r in screen(emu)), screen(emu)
+    type_line(emu, "C")
+    assert phys[0x12002] == 0xEA
+    type_line(emu, "\xcd 15")
+    for (name, a, b), old, new in zip(spans, before, image()):
+        diff = [f"1.{a - 0x10000 + i:04X}" for i in range(b - a) if old[i] != new[i]]
+        assert diff == [], f"{name} written at {diff[:8]}"

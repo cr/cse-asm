@@ -34,6 +34,85 @@ is per-session, the project's working state recap.
 
 ---
 
+## C128 — the port, closed (C0–C8, 2026-12-01 … 2026-12-04)
+
+*The closing entry over the port's per-milestone entries below (C0 to
+C8c, Code reviews 4–6).  Record:
+[TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01),
+C7d's delta and record.*
+
+### What worked
+
+- **Facts recorded before designs.**  Every milestone that met the
+  machine first recorded it on `x128` (the run premise, the MMU's page
+  pointers, the interrupt frames, the raw window's NMI) and held
+  C128Emu to the recordings; with ConfigTear on from the first run,
+  the emulator refused the wrong code rather than running it.
+- **Byte identity as the port's gate.**  The c64 and m65 PRGs stayed
+  byte-identical through every c128 change unless a commit said why,
+  checked against a clean build of the base — four platforms from one
+  source without a regression on the two that shipped.
+- **The m65's shape first.**  Bank addresses, flat breakpoints,
+  80 columns and the two states all came from the m65's answers; the
+  c128 then fed back a simpler model to all three (`g` everyday, `j`
+  raw — C8b's ruling).
+- **A code review after each feature milestone.**  C7b and Code
+  reviews 4–6 took 1 445 B off the c128 (−694, −627, −81, −43):
+  ~3.9 K of features landed for a net +2 492 B, the floor from
+  `1.8900` down to the `1.8000` line and not past it.
+- **The operator's model questions before code** — "few and natural
+  rules"; "why range err on the bottom 1k?" — reshaped three deltas
+  before a line moved, each to a smaller design.
+- **A guard test that found its first write on its first run**
+  (C7d): the harness's, not the product's — but found.
+
+### What didn't
+
+- **The cost line, every feature milestone.**  C3c +130 B over; C8a
+  +1 098 against 650–850; C8b's m65 +221 against 70–100; test time
+  over its line at C3a, C8a and C8b.  Estimates were made from
+  mnemonics and from the code's own size, not from the strings,
+  tables and state each item drags along.
+- **Test time outran its budgets.**  The c128 path went 60 → 75 s
+  (C8b), the main suite 60 → 70 s (C7c's ruling); the C128 tests'
+  sweeps are the emulated CPU's own time.
+- **The harness's own contracts went untested.**  A helper read
+  state through the CPU's view (C4), ConfigTear compared the wrong
+  operand bytes (the port's review), and `insert_text` leaves PC at
+  `jsr()`'s sentinel so that typing after it runs page 0's bytes as
+  code (C7d) — each found by a product test that happened to trip it.
+- **Wrong readings written up.**  Two readings of an operator's
+  sentence went into Step 1 and came out again (C8b), and an address
+  form was documented that the parser does not take.
+- **Checkout slips.**  `make clean` in the main checkout (C3c),
+  `.DS_Store` committed twice (C5, C7b), a `sed` rewriting a budget
+  line (C4) — each caught, each a rule now (C19, C11 and the exact-text
+  edits).
+- **No hardware.**  The port ends with a hardware walk that gates
+  nothing: only the MEGA65's C128 core is at hand.
+
+### Suggested amendments
+
+- *(Tier B, C27)* A harness helper leaves the machine as it found it
+  — PC, stack and configuration after a `jsr()`-style call — and each
+  harness has a contract test for its helpers.
+- *(Tier C, C28)* A port's cost line is calibrated: each milestone's
+  Step 1 states the previous milestones' estimate-to-actual ratio and
+  scales its own by it, strings, tables and kept state counted.
+
+### Closing summary
+
+184 commits on `c128` (16ae322e … C7d), C0 to C8 with Code reviews
+4–6; c128 19 919 B at its first boot (C2, floor `1.8900`) to
+22 411 B (88 blocks, floor at the `1.8000` line); c64 19 638 /
+19 371 B, m65 29 046 B, each byte-identical to its last ruled change.
+C7c's room report and rulings hand v1.2 its M2 on all three, the
+c128's I/O-block review and its 512-symbol question; the hardware
+walk's list is information, not a gate.  `dev` fast-forwards to
+`c128`; `main` stays at v1.1.1 until v1.2.
+
+---
+
 ## C128 C8c — breakpoints and steps outside RAM 0 (2026-12-04)
 
 *A breakpoint as a RAM byte on the c128, mirroring the m65's flat

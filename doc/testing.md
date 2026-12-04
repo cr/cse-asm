@@ -1278,7 +1278,11 @@ breakpoint in RAM 1 by either address form, its
 restore through every MMU state the program installs, steps in a RAM-1
 program; a bank address is a literal
 (`1.2000+4` is `;?expr`) and a row's advance carries between the banks
-(`1.fff8` then `m`: the prompt `0.0000:`, `-` `1.fff0:`).  The
+(`1.fff8` then `m`: the prompt `0.0000:`, `-` `1.fff0:`); and no
+session writes the image (C7d, `test_no_image_writes`: `CODE`,
+`RODATA`, `KDATA`, `KCODE`, `XCODE` unchanged across the monitor, `a`
+with a bank `.org`, the editor, `s` / `l`, a RAM-1 breakpoint and
+`M 15` — the C64's `test_no_self_modifying_code` on the c128).  The
 editor (C4, `test_c128_source_editor.py`, a third `Ed` of the shared
 matrices, `C128Ed`, keys through `main_loop`): the layout — the status
 bar reversed on row 22, the context strip on rows 23–24 the REPL rows

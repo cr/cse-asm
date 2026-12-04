@@ -2345,6 +2345,19 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 
+**Follow-ups from C7c's rulings** (2026-12-04, filed at C7d):
+- [ ] **The c128's room: the I/O-block review.**  I/O-free,
+  KERNAL-free code out of the packed area into `1.D3E8–1.DFFF`
+  (`$FF00` bit 0, `$7E` ↔ `$7F`), raising the floor above the
+  `1.8000` line for the file family's KERNAL-calling code; the
+  function-ROM fact (`$6A` ↔ `$6B` on bank 9) recorded on `x128`
+  first ([§ C7c](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)).
+- [ ] **The c128's 512-symbol question**: where a 512-slot table and
+  its heap would go on the c128 (RAM 1 past the screen save, the I/O
+  block); the c128's help popup waits on it (C7c ruling 3).
+- [ ] **The main suite back toward 60 s** once the v1.2 features
+  stand: what to keep and what to drop (C7c ruling 5's cleanup).
+
 ### Aligned with the C128 and the cartridges
 
 The C128 and cartridge architecture evolves in the background
@@ -8253,7 +8266,9 @@ C8c changed the c128 (22 166 → 22 411 B), so it is re-recorded.
    probe plus the editor's round trip, every byte compared.
 2. **The size baseline** re-recorded from a clean build in a scratch
    worktree at C7d's commit (`make size-baseline`: the four builds).
-3. **The hardware walk's list** as below, and the follow-ups filed.
+3. **The hardware walk's list** as below (no gate: the operator,
+   2026-12-04 — only the MEGA65's C128 core is at hand), and the
+   follow-ups filed.
 4. **The CDD Log's port entry.**
 5. **The merge** (the operator's word): `dev` fast-forwards to `c128`
    (`dev` is its ancestor: 183 commits).  **`main` stays at v1.1.1**
@@ -8290,11 +8305,21 @@ shown to fail it (not kept).  *Budget:* ≈ 1 s on the c128 path.
 **For the operator's Go:** items 1–7 — the merge (5) and the
 housekeeping (6) each need the operator's word as written.
 
+**Go: the operator, 2026-12-04** — *"We cannot do c128 hardware
+testing other than the c128 v2.0 core on the mega65, for what it is
+worth.  We can't gate it any further.  Else go as written."*  `main`
+stays at v1.1.1.
+
 ### C128 — the hardware walk
 
-What the emulators cannot show, for a real C128 (and `x128` by hand,
-Tier M, where marked).  Gathered from C0–C8's *Deferred* and *Open*
-lines; each is a check of a documented behaviour, not a known bug.
+What the emulators cannot show (`x128` by hand, Tier M, where
+marked).  Gathered from C0–C8's *Deferred* and *Open* lines; each is a
+check of a documented behaviour, not a known bug.  **No C128 hardware
+is at hand** (the operator, 2026-12-04): the one machine is the
+MEGA65's C128 core (v2.0), for what it is worth — a check there is
+the core's answer, not a real C128's.  **The list gates nothing**: it
+is information for whoever has the hardware, and the core's answers
+are recorded as the core's.
 
 - [ ] **The keys the monitor cannot press** (C0, C6; Tier M on
   `x128` first): TAB, HELP, ESC and its sequences (ESC X / 4 / 8),
@@ -9046,6 +9071,23 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   code's (one flat repaint).
 
 ### Test gaps
+
+- [ ] **`insert_text` leaves PC at `jsr()`'s sentinel** (found by C7d's
+  `test_no_image_writes`, 2026-12-04).  `emu_base.insert_text` calls
+  `ed_ensure_init` and `gb_insert` through `jsr()`, whose run stops at
+  the sentinel (`$0002` on C128Emu and M65Emu, `$DFF0` on C64Emu) and
+  leaves PC there.  A test that then types (`type_line`, `s.type`)
+  first runs whatever the sentinel's bytes decode to until something
+  lands in CSE's key loop: on C128Emu page 0's bytes, one of them
+  `ROR $A658,X` with X = `$C2` — a write into CSE's `CODE` at
+  `1.A71A`, which the new test caught (the test restores PC itself).
+  The tests pass by luck: c128 `test_c128_disk.py` (1),
+  `test_c128_mmu.py` (3), `test_c128_monitor.py`
+  (`test_a_writes_its_code_into_bank_0`); `test_repl.py` (2),
+  `test_repl_disk.py` (2), `test_kernel_transition.py` (1) to check.
+  Fix: `insert_text` (or `jsr()` itself, as a real JSR does) puts PC
+  back where it found it — one place in tests/emu_base.py, then the
+  three paths' suites.
 
 - [ ] **C128Emu's ConfigTear guard checks the wrong bytes** (the C128
   port's code review, 2026-12-03).  The rebuild fires inside the
@@ -9986,7 +10028,22 @@ shape; *project-specific* items belong to CSE alone.
   item dropped from M0 left −193 B (C64) and −314 B (c128, its twin
   holes) to Code review 4's Z1.
 
+- [ ] **C27 — a harness helper leaves the machine as it found it**
+  (the C128 port's C7d, 2026-12-04; [CDD Log](cdd_log.md)):
+  testing.md § Framework — a helper that runs product code
+  (`insert_text`, `init_cse`, the editor drivers) restores PC, the
+  stack and the configuration it borrowed, as a real `JSR` returns to
+  its caller, and each harness has a contract test for its helpers.
+  Evidence: `insert_text` left PC at `jsr()`'s sentinel; typing after
+  it ran page 0's bytes as code and wrote CSE's `CODE` (§ Test gaps).
+
 ### Tier C — project-specific
+
+- [ ] **C28 — a port's cost line is calibrated** (the C128 port's
+  close, 2026-12-04; [CDD Log](cdd_log.md)): a milestone's Step 1
+  states the previous milestones' estimate-to-actual ratio and scales
+  its own estimate by it, counting strings, tables and kept state.
+  Evidence: C3c, C8a and C8b over their lines by 30–60 %.
 
 - [ ] **C25 — a port reviews each milestone's bodies before the
   next** (the C128 port's C7b, 2026-12-03; [CDD Log](cdd_log.md)):
