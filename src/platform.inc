@@ -1010,6 +1010,30 @@ IU_TRANSIT      = $40
   .endif
 .endmacro
 
+; Read-only data that only KERNAL-free code reads and that is never
+; handed to the KERNAL: RODATA, on the c128 beside that code in XCODE —
+; its packed area below 1.C000 is the tight one (TODO § M3).
+.macro SEG_XDATA
+  .ifdef PLATFORM_XCODE
+        .segment "XCODE"
+  .else
+        .segment "RODATA"
+  .endif
+.endmacro
+
+; Cold code that runs only inside an assembly pass: KCODE where the
+; KERNAL is banked (c64: the pass holds it out, so a plain jsr or the
+; directive dispatch reaches it), the KERNAL-free hot segment elsewhere
+; (the c128's KHIGH is nearly full).  Such code calls resident routines
+; that bracket the KERNAL themselves, never KIN itself.
+.macro SEG_PASS
+  .ifdef PLATFORM_KERNAL_BANKED
+        .segment "KCODE"
+  .else
+        SEG_XCODE
+  .endif
+.endmacro
+
 ; KERNAL_BANK out / in — kernal_bank_out / _in (mem.s): the KERNAL out
 ; of the way of CSE's data under it and back, kernal_out's batch
 ; honoured; clobbers A.  m65, c128: empty — nothing of CSE's is under

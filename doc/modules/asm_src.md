@@ -57,7 +57,7 @@ caller's again (`.cpu` never leaks).  The KERNAL is banked in
 
 ### The CPU set
 
-`cpu_names` (RODATA) lists the build's CPU set
+`cpu_names` (RODATA; on the c128 `XCODE`, with the directive tables after it — `SEG_XDATA`: read-only data only KERNAL-free code reads leaves the c128's packed area) lists the build's CPU set
 ([build_system.md § Builds and CPU sets](../build_system.md#builds-and-cpu-sets)):
 per member its `asm_cpu` value, its name and a NUL, `$FF` at the
 end — selected by the build's `CPU_<top>` define.  `cpu_lookup`

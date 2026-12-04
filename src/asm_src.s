@@ -490,8 +490,9 @@ _fill:
 ; ── The build's CPU set (build_system.md § Builds and CPU sets) ────────────
 ; Each member: its asm_cpu value, its name, NUL; $FF ends the list.
 ; `.cpu` and the REPL's `u` accept exactly these names.  The directive
-; names follow in the same format (name_lookup).
-.segment "RODATA"
+; names follow in the same format (name_lookup).  SEG_XDATA: RODATA; on
+; the c128 XCODE (read by name_lookup and the dispatch, by repl.s's `u`).
+SEG_XDATA
 cpu_names:
         .byte 0, "6502", 0
 .ifdef CPU_6510
