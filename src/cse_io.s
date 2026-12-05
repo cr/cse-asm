@@ -913,8 +913,19 @@ io_kbd_flush:
 ; at 10 after it; user code that wants its own SID setup
 ; reinitializes.
 ;
+; c64: the I/O banked in around the SID writes (the KERNAL in with it,
+; io_sync's bracket): a caller may run cold, at $34, where $D400 is the
+; RAM behind the I/O — the name heap (the editor's find prompt; Code
+; review 9, E1).
+;
 ; Clobbers: A, X.  Preserves Y.
 .proc io_blip
+.ifdef PLATFORM_KERNAL_BANKED
+        lda CPU_PORT
+        pha
+        ora #$02
+        sta CPU_PORT
+.endif
         lda #$00
         sta SID_V1_FREQ_LO
         lda #$80                ; freq hi → ~2200 Hz
@@ -939,5 +950,9 @@ io_kbd_flush:
 .endif
         lda #$00                ; gate=0
         sta SID_V1_CTRL
+.ifdef PLATFORM_KERNAL_BANKED
+        pla
+        sta CPU_PORT
+.endif
         rts
 .endproc

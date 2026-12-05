@@ -46,3 +46,21 @@ def test_the_names_lie_in_the_ram_under_the_io(emu):
     assert bytes(emu.memory[0x3000:0x3004]) == b"\xEA\x4C\x00\x30"
     assert list(emu._mem.io[at:at + HEAP]) == io
     assert emu.memory[0x01] == 0x36
+
+
+def test_a_refused_prompt_key_blips_the_sid_not_the_heap(cse_prg):
+    """symtab.md § Name heap, cse_io.md § io_blip: the editor's find
+    prompt runs cold, at $34 (the I/O out); a refused key's blip
+    banks the I/O in for its SID writes, so the RAM behind the SID —
+    the name heap — keeps its bytes (Code review 9, E1)."""
+    from test_kernel_transition import Session
+    s = Session(cse_prg)
+    ram, io = s.e._mem.ram, s.e._mem.io
+    for a in range(0xD400, 0xD419):
+        ram[a] = 0x55
+    s.keys(b"\x03\xbb")                     # the editor, C=+F
+    assert s.v("ed_prompt") == 1
+    s.keys(b"Q")                            # no match in an empty text: refused
+    assert set(ram[0xD400:0xD419]) == {0x55}, "the blip wrote the heap"
+    assert io[0x418] == 10, "no blip on the SID"
+    assert s.e.memory[0x01] & 0x07 == 0x06

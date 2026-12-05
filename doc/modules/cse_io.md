@@ -426,11 +426,16 @@ prints with CHROUT).
 **Out:** a short triangle pulse on SID voice 1 — gate on, a wait of
 about 1 ms, gate off; SID volume ($D418) left at 10.  The wait is a
 `ldx #200` / `dex` / `bne` loop, about 1000 cycles on the C64; on m65
-80 rounds of it, ~0.8–1.2 ms at 40 MHz (2–3 cycles a turn).
+80 rounds of it, ~0.8–1.2 ms at 40 MHz (2–3 cycles a turn).  On the
+c64 the processor port is saved, the I/O (and the KERNAL with it)
+banked in around the SID writes, and the port put back: a caller may
+run cold, at `$34`, where `$D400` is RAM — the name heap (Code review
+9, E1).
 **Clobbers:** A, X.  Preserves Y.
 
 Audible feedback for refused input.  Callers: the editor
-(`ed_handle_key`), the REPL key handling in main.s (line cap,
+(`ed_handle_key`, and the find / go-to prompt's `ed_prompt_key`, cold
+on the c64), the REPL key handling in main.s (line cap,
 backspace into the left wall, cursor at a screen edge) and the m65
 HELP popup (help.s: scrolling past the first or last line).  Every call
 writes the frequency, the volume and the gate; the volume byte stays

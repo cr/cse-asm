@@ -8,7 +8,7 @@
 |------|------|
 | [`src/symtab.s`](../../src/symtab.s) | implementation |
 | [`tests/unit/test_symtab.py`](../../tests/unit/test_symtab.py) | test contract |
-| [`tests/integration/test_symtab_heap.py`](../../tests/integration/test_symtab_heap.py) | test contract — on the C64 PRG: the names in the RAM under the I/O, the I/O's registers there untouched |
+| [`tests/integration/test_symtab_heap.py`](../../tests/integration/test_symtab_heap.py) | test contract — on the C64 PRG: the names in the RAM under the I/O, the I/O's registers there untouched; a refused key in the editor's find prompt (cold code, `io_blip`) leaves the RAM behind the SID as it was |
 
 ## Interface
 
