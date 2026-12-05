@@ -557,29 +557,22 @@ _ex_tmp_val:
         bpl :-
         bmi _ex_class           ; always
 
-; the bitwise operators
-_ex_and:
+; _ex_bits — the bitwise operators, one loop: Y = OP_AND, OP_OR or
+; OP_XOR (the dispatch's index) picks the instruction at every byte
+_ex_bits:
         ldx #EX_BYTES-1
-:       lda _ex_tmp,x
-        and expr_val,x
-        sta expr_val,x
+@byte:  lda _ex_tmp,x
+        cpy #OP_OR
+        beq @or
+        bcs @xor
+        and expr_val,x          ; OP_AND
+        bcc @st                 ; always (C=0 from the cpy)
+@or:    ora expr_val,x
+        bcs @st                 ; always (C=1 from the cpy)
+@xor:   eor expr_val,x
+@st:    sta expr_val,x
         dex
-        bpl :-
-        bmi _ex_class           ; always
-_ex_or: ldx #EX_BYTES-1
-:       lda _ex_tmp,x
-        ora expr_val,x
-        sta expr_val,x
-        dex
-        bpl :-
-        bmi _ex_class           ; always
-_ex_xor:
-        ldx #EX_BYTES-1
-:       lda _ex_tmp,x
-        eor expr_val,x
-        sta expr_val,x
-        dex
-        bpl :-
+        bpl @byte
         ; fall through
 ; _ex_class — OR the class of expr_val into expr_wide: ABS above $FF
 ; (m65: FAR above $FFFF).  C=0.
@@ -637,11 +630,11 @@ _ex_zero:
 
 .segment "RODATA"
 _ex_op_lo:
-        .byte <(_ex_and-1), <(_ex_or-1), <(_ex_xor-1)
+        .byte <(_ex_bits-1), <(_ex_bits-1), <(_ex_bits-1)
         .byte <(_ex_ops::add-1), <(_ex_ops::sub-1), <(_ex_ops::mul-1)
         .byte <(_ex_ops::div-1), <(_ex_ops::shl-1), <(_ex_ops::shr-1)
 _ex_op_hi:
-        .byte >(_ex_and-1), >(_ex_or-1), >(_ex_xor-1)
+        .byte >(_ex_bits-1), >(_ex_bits-1), >(_ex_bits-1)
         .byte >(_ex_ops::add-1), >(_ex_ops::sub-1), >(_ex_ops::mul-1)
         .byte >(_ex_ops::div-1), >(_ex_ops::shl-1), >(_ex_ops::shr-1)
 SEG_XCODE
@@ -816,32 +809,28 @@ _ex_ovfl:
         sec
         rts
 
-; ── ! (complement / NOT) ──────────────────────────────
+; ── ! (complement / NOT): $FF.. - the value; - (negate / unary
+;    minus): 0 - the value — both through the binary `-` ────────
 @complement:
         jsr parse_factor_adv
         bcs @ret                ; error: keep C=1 and the code in A
-        ldx #EX_BYTES-1
-:       lda expr_val,x
-        eor #$FF
-        sta expr_val,x
-        dex
-        bpl :-
-        jmp _ex_class
-
-; ── - (negate / unary minus): 0 - the value ──────────
+        lda #$FF
+        bne @unary              ; always
 @negate:
         jsr parse_factor_adv
         bcs @ret                ; error: keep C=1 and the code in A
-        ldx #0
-        sec
-:       lda #0
-        sbc expr_val,x
-        sta expr_val,x
-        inx
-        txa
-        eor #EX_BYTES
-        bne :-
-        jmp _ex_class
+        lda #0
+@unary:                         ; _ex_tmp := A in every byte (the left
+.ifdef PLATFORM_WIDE            ;   operand), then _ex_tmp - expr_val
+        ldx #EX_BYTES-1
+:       sta _ex_tmp,x
+        dex
+        bpl :-
+.else
+        sta _ex_tmp
+        sta _ex_tmp+1
+.endif
+        jmp _ex_ops::sub
 
         ; a label: a letter (a shifted one $C1-$DA folded in place, as
         ; in the rest of the name; a `.name` local arrives scoped)

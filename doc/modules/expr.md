@@ -168,11 +168,17 @@ The c64 keeps a pending left operand on the hardware stack (4 bytes:
 width, value, operator — 8 a pending operator with `_ex_binop`'s and
 `_ex_right`'s return addresses), m65 on its operand stack
 ([§ 32-bit values](#32-bit-values-m65)).
+The three bitwise operators are one loop (`_ex_bits`): the operator's
+index, still in Y from the dispatch, picks `and`, `ora` or `eor` at
+every byte.
 
 The literal parsers share `_ex_zero` (value and digit count 0),
 `_ex_lit_done` (no digit: `exp val`; else the value's class) and the
-overflow tail.  `*`, `!`, `-` and the decimal and binary literals take
-their width from `_ex_class` too.
+overflow tail.  The unary `-` and `!` run through the binary `-`:
+`_ex_tmp` is set to 0 (negate) or all ones (NOT), then `_ex_tmp` −
+the operand — two's complement and the one's complement.  `*`, `!`,
+`-` and the decimal and binary literals take their width from
+`_ex_class` too.
 
 ### 32-bit values (m65)
 
