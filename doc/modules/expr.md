@@ -175,7 +175,9 @@ width, value, operator — 8 a pending operator with `_ex_binop`'s and
 ([§ 32-bit values](#32-bit-values-m65)).
 The three bitwise operators are one loop (`_ex_bits`): the operator's
 index, still in Y from the dispatch, picks `and`, `ora` or `eor` at
-every byte.
+every byte.  The operators lie around `_ex_class`: `/`, `<<`, `>>` and
+the bitwise ones fall or branch into it from above, `+`, `-` and `*`
+(each loop ending with Z = 1) branch back to it from below.
 
 The literal parsers share `_ex_zero` (value and digit count 0),
 `_ex_lit_done` (no digit: `exp val`; else the value's class) and the

@@ -453,39 +453,47 @@ _ex_right:
 
 .endproc
 
-; The operators: _ex_tmp (left) op expr_val (right) → expr_val, then
-; the result's class into expr_wide (_ex_class: C=0).
-.proc _ex_ops
-add:    jsr _ex_add
-        jmp _ex_class
-sub:    ldx #0
-        sec
-:       lda _ex_tmp,x
-        sbc expr_val,x
+; _ex_add — expr_val += _ex_tmp; C = the carry out, Z = 1.  Clobbers
+; A, X.
+_ex_add:
+        ldx #0
+        clc
+:       lda expr_val,x
+        adc _ex_tmp,x
         sta expr_val,x
         inx
-        txa                     ; (no compare: C is the borrow)
+        txa
         eor #EX_BYTES
         bne :-
-        jmp _ex_class
+        rts
 
-; ── multiply: shift-and-add; the result wraps ──
-mul:    ldx #EX_BYTES-1
-:       lda expr_val,x
-        sta _mul_tmp,x          ; the right operand, shifted right
+; _ex_count — the shift count expr_val, capped at EX_BYTES*8 (as many
+; shifts clear every bit): X = it, Z = no shift.
+_ex_count:
+        ldx expr_val
+        EX_HIGH expr_val
+        bne @all
+        cpx #EX_BYTES*8
+        bcc @r
+@all:   ldx #EX_BYTES*8
+@r:     txa
+        rts
+
+; _ex_zero — expr_val := 0, _ex_digits := 0.  Clobbers A, X.
+_ex_zero:
         lda #0
-        sta expr_val,x          ; the product
+        sta _ex_digits
+        ldx #EX_BYTES-1
+:       sta expr_val,x
         dex
         bpl :-
-        ldy #EX_BYTES*8
-@ml:    EX_LSR _mul_tmp
-        bcc :+
-        jsr _ex_add             ; + the left operand, shifted left
-:       EX_ASL _ex_tmp
-        dey
-        bne @ml
-        jmp _ex_class
+        rts
 
+; The operators: _ex_tmp (left) op expr_val (right) → expr_val, then
+; the result's class into expr_wide (_ex_class: C=0).  Laid out around
+; _ex_class: / << >> and the bitwise ones fall or branch into it from
+; above, + - * branch back to it from below.
+.proc _ex_ops
 ; ── divide: unsigned, shift-and-subtract; the remainder never needs
 ;    one more bit (it stays below the divisor) ──
 div:    lda expr_val
@@ -584,49 +592,47 @@ _ex_class:
 @r:     clc
         rts
 
-; _ex_add — expr_val += _ex_tmp; C = the carry out.  Clobbers A, X.
-_ex_add:
-        ldx #0
-        clc
-:       lda expr_val,x
-        adc _ex_tmp,x
+; + - *: each loop ends with Z = 1, a branch back to _ex_class.
+.proc _ex_arith
+add:    jsr _ex_add             ; (Z = 1)
+        beq _ex_class           ; always
+sub:    ldx #0
+        sec
+:       lda _ex_tmp,x
+        sbc expr_val,x
         sta expr_val,x
         inx
-        txa
+        txa                     ; (no compare: C is the borrow)
         eor #EX_BYTES
         bne :-
-        rts
+        beq _ex_class           ; always
 
-; _ex_count — the shift count expr_val, capped at EX_BYTES*8 (as many
-; shifts clear every bit): X = it, Z = no shift.
-_ex_count:
-        ldx expr_val
-        EX_HIGH expr_val
-        bne @all
-        cpx #EX_BYTES*8
-        bcc @r
-@all:   ldx #EX_BYTES*8
-@r:     txa
-        rts
-
-; _ex_zero — expr_val := 0, _ex_digits := 0.  Clobbers A, X.
-_ex_zero:
+; ── multiply: shift-and-add; the result wraps ──
+mul:    ldx #EX_BYTES-1
+:       lda expr_val,x
+        sta _mul_tmp,x          ; the right operand, shifted right
         lda #0
-        sta _ex_digits
-        ldx #EX_BYTES-1
-:       sta expr_val,x
+        sta expr_val,x          ; the product
         dex
         bpl :-
-        rts
+        ldy #EX_BYTES*8
+@ml:    EX_LSR _mul_tmp
+        bcc :+
+        jsr _ex_add             ; + the left operand, shifted left
+:       EX_ASL _ex_tmp
+        dey
+        bne @ml
+        beq _ex_class           ; always
+.endproc
 
 .segment "RODATA"
 _ex_op_lo:
         .byte <(_ex_bits-1), <(_ex_bits-1), <(_ex_bits-1)
-        .byte <(_ex_ops::add-1), <(_ex_ops::sub-1), <(_ex_ops::mul-1)
+        .byte <(_ex_arith::add-1), <(_ex_arith::sub-1), <(_ex_arith::mul-1)
         .byte <(_ex_ops::div-1), <(_ex_ops::shl-1), <(_ex_ops::shr-1)
 _ex_op_hi:
         .byte >(_ex_bits-1), >(_ex_bits-1), >(_ex_bits-1)
-        .byte >(_ex_ops::add-1), >(_ex_ops::sub-1), >(_ex_ops::mul-1)
+        .byte >(_ex_arith::add-1), >(_ex_arith::sub-1), >(_ex_arith::mul-1)
         .byte >(_ex_ops::div-1), >(_ex_ops::shl-1), >(_ex_ops::shr-1)
 _ex_mul_ch:                     ; parse_mul's operators, OP_MUL .. OP_SHR
         .byte '*', '/', '<', '>'
@@ -635,13 +641,11 @@ SEG_XCODE
 ; _ex_lit_done — a literal's end: no digit is exp val; else its class
 _ex_lit_done:
         lda _ex_digits
-        bne _ex_class_j
+        bne _ex_class
 _ex_expected:
         lda #ERR_EXPECTED
         sec
         rts
-_ex_class_j:
-        jmp _ex_class
 
 .ifndef PLATFORM_WIDE
 _ex_ovfl_adv:                   ; the c64 takes the offending digit
@@ -825,7 +829,7 @@ _ex_ovfl:
         sta _ex_tmp
         sta _ex_tmp+1
 .endif
-        jmp _ex_ops::sub
+        jmp _ex_arith::sub
 
         ; a label: a letter (a shifted one $C1-$DA folded in place, as
         ; in the rest of the name; a `.name` local arrives scoped)
