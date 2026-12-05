@@ -328,6 +328,21 @@ class TestListDirectory:
         assert len(rows) == 7 and rows[-1] == "; 659 blocks free."
         assert e.memory[0xC6] == 0
 
+    def test_the_listing_is_the_stream_on_lfn_2(self, drv):
+        """disk.md § list_directory: the listing opens LFN 2 with SA 0
+        and reads through fs_getc — every byte CHRIN brings counted
+        (disk_seq_bytes, its CRs in disk_seq_lines)."""
+        e, d = drv
+        d.put("FOO", b"x")
+        at_chkin, chrin = [], [0]
+        e.add_trap(0xFFC6, lambda e: at_chkin.append(          # CHKIN
+            (e.x, e.memory[0x0259], e.memory[0x026D])))        # LAT, SAT
+        e.add_trap(0xFFCF, lambda e: chrin.__setitem__(0, chrin[0] + 1))
+        self._list(e)
+        assert at_chkin and at_chkin[0] == (2, 2, 0x60)        # LFN 2, SA 0
+        assert e.read_word(e.sym("disk_seq_bytes")) == chrin[0] > 0
+        assert e.memory[LDTND] == 0
+
     def test_no_drive_lists_nothing(self, emu):
         emu.set_cursor(2, 0)
         _list_dir(emu, 8)

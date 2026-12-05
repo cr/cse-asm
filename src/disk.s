@@ -308,18 +308,14 @@ _setlfs:
 ; disk_abort — the end of a transfer a warm start abandons (main.s
 ; refresh_body: RUN/STOP+RESTORE or a kernel fault during l, s, $ or an
 ; assembly reading an included file): the default channels back, CSE's
-; files closed — 14 (status), 3 (the c64's and the c128's listing), 2
-; (the stream), falling into _close2.  A CLOSE of a file not open does
+; files closed — 14 (status), 2 (the stream; the c64's and the c128's
+; listing too), falling into _close2.  A CLOSE of a file not open does
 ; nothing.  Clobbers A, X, Y.
 ; ═════════════════════════════════════════════════════════
 disk_abort:
         KCALL CLRCHN
         lda #14
         KCALL CLOSE
-.ifndef PLATFORM_DIR_BUFFER
-        lda #DIR_LFN            ; (the m65's listing LOADs: no file)
-        KCALL CLOSE
-.endif
 _close2:
         lda #2
         KJMP  CLOSE
@@ -398,6 +394,7 @@ _probe:
         KCALL LISTEN
         KCALL UNLSN
         lda ST
+_probe_rts:
         rts
 .endif
 
@@ -408,8 +405,10 @@ _probe:
 ;       cur_device, so its status read after the listing is that
 ;       device's).
 ;
-; c64: streams the listing — OPEN "$" (SA 0) on DIR_LFN, CHKIN, CHRIN
-; — and prints each entry as it arrives: no buffer, so nothing of the
+; c64: streams the listing — OPEN "$" (SA 0) on LFN 2, the stream's
+; (no transfer runs beside it), CHKIN, then fs_getc, which counts the
+; bytes (disk_seq_bytes / _lines: no reader after a listing) — and
+; prints each entry as it arrives: no buffer, so nothing of the
 ; user's memory is written (the workspace from $0801 and the source
 ; text above it stay; disk.md § list_directory).  The device is probed
 ; first (LISTEN / UNLSN): CHKIN on a missing one hangs in the KERNAL.
@@ -425,24 +424,21 @@ _probe:
 ;   l "test,s"; 1 blocks
 ;   ; 520 blocks free.
 ; ═════════════════════════════════════════════════════════
-.ifndef PLATFORM_DIR_BUFFER
-DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
-.endif
 .proc list_directory
         KCALL SETNAM            ; the caller's name: "$", "$:pattern"
 
 .ifndef PLATFORM_DIR_BUFFER
         jsr _probe              ; probe: CHKIN on a missing device hangs
-        jmi @err                ; device not present: nothing printed
-        lda #DIR_LFN            ; SETLFS DIR_LFN,device,0 — the listing
+        bmi _probe_rts          ; device not present: nothing printed
+        lda #2                  ; SETLFS 2,device,0 — the listing
         ldy #0
         jsr _open_lfn           ;   and OPEN
         jcs @close
-        ldx #DIR_LFN
+        ldx #2
         KCALL CHKIN
         jcs @close
         lda #0
-        sta @eof
+        sta eof_flag            ; fs_getc's: no end read yet
         jsr @rd                 ; the load address: skipped
         jsr @rd
 .else
@@ -650,7 +646,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         cmp #CH_STOP
         beq @user_stop
 .ifndef PLATFORM_DIR_BUFFER
-        ldx #DIR_LFN            ; any other key is dropped: on with the
+        ldx #2                  ; any other key is dropped: on with the
         KCALL CHKIN             ; listing (the drive resumes on TALK)
 .endif
         jmp @entry
@@ -662,29 +658,22 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 @done:
 .ifndef PLATFORM_DIR_BUFFER
         KCALL CLRCHN
-@close: lda #DIR_LFN            ; no file left open (an OPEN or CHKIN
-        KCALL CLOSE             ; error too: the KERNAL keeps the entry)
+@close: jmp _close2             ; no file left open (an OPEN or CHKIN
+                                ;   error too: the KERNAL keeps the entry)
+.else
+@err:   rts
 .endif
-@err:
-        rts
 
 ; Helper: A := the listing's next byte (Z from it).  At its end (or a
 ; read error) it does not return: its return address is dropped and
 ; @done ends the listing — every call is from list_directory's own
 ; level.  Clobbers X, Y.
 .ifndef PLATFORM_DIR_BUFFER
-@rd:    lda @eof                ; the last byte came with EOI (or an
-        bne @rd_end             ; error): the end
-        KCALL CHRIN
-        pha
-        KCALL READST
-        sta @eof
-        and #$BF                ; an error bit (not EOI): no byte
-        bne @rd_err
-        pla
+@rd:    jsr fs_getc             ; A = the byte, X = 0; X = $FF: the end
+        inx
+        beq @rd_end
+        tay                     ; Z from the byte
         rts
-@rd_err:
-        pla
 .else
 @rd:    lda disk_ptr+1          ; the end of the loaded data?
         cmp @end_hi
@@ -737,9 +726,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 @is_first:       .res 1
 @blocks:         .res 2
 @textlen:        .res 1
-.ifndef PLATFORM_DIR_BUFFER
-@eof:            .res 1         ; READST after the last CHRIN
-.else
+.ifdef PLATFORM_DIR_BUFFER
 @end_lo:         .res 1
 @end_hi:         .res 1
 .endif

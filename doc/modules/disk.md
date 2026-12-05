@@ -128,6 +128,9 @@ the file's and is not returned — and on every call after that.  A
 byte returned is counted (`disk_seq_bytes` + 1, `disk_seq_lines` + 1
 for a CR); `eof_flag` holds the last `READST`.
 **Clobbers:** A, X, Y.
+The reader of every stream and, on the c64 and the c128, of
+`list_directory`'s listing (which clears `eof_flag` itself: it opens
+no stream).
 
 `ed_read_byte`'s contract ([gap_buffer.md § ed_read_byte](gap_buffer.md#ed_read_byte)),
 so the gap buffer's line loop reads a file as it reads the text
@@ -230,10 +233,14 @@ the user's memory**.
 
 On c64 the listing **streams**: the device is probed (LISTEN /
 UNLSN, `floppy_read_status`'s probe, one routine, `_probe` — CHKIN on
-a missing device hangs in the KERNAL), then SETLFS + OPEN of the name on LFN 3 with SA 0 (through `_open_lfn`),
+a missing device hangs in the KERNAL), then SETLFS + OPEN of the name on LFN 2 with SA 0 (through `_open_lfn`;
+the stream's file number: no transfer runs beside a listing),
 CHKIN, and the
-BASIC-style lines are read byte by byte (CHRIN, READST after each)
-and printed as they arrive; a key between entries is read with the
+BASIC-style lines are read byte by byte through `fs_getc` (CHRIN,
+READST after each; its error bits, `$83`; `eof_flag` cleared first)
+and printed as they arrive — counted as a stream's bytes are, so
+`disk_seq_bytes` / `disk_seq_lines` hold the listing's afterwards,
+which no reader reads; a key between entries is read with the
 channel cleared (CLRCHN), then CHKIN resumes the listing.  No buffer:
 the workspace from `$0801` and the source text above it stay
 untouched, whatever the directory's size.  The channel path is what
@@ -339,9 +346,8 @@ The callback returns a byte in A with X = 0, or X = $FF for the end
 **In:** none (the KERNAL mapped)
 **Out:** the KERNAL's default channels back (`CLRCHN`: the keyboard in,
 the screen out) and CSE's files closed: LFN 2 (the stream: `l` / `s`,
-the assembler's included file), 14 (the status channel) and on the
-c64 and the c128 3 (`$`'s listing; the
-m65's listing is a `LOAD`, no file).  A `CLOSE` of a
+the assembler's included file; on the c64 and the c128 `$`'s listing
+too — the m65's is a `LOAD`, no file) and 14 (the status channel).  A `CLOSE` of a
 file that is not open does nothing, so with no transfer under way the
 call touches neither the bus nor the file table.
 **Clobbers:** A, X, Y
@@ -467,7 +473,7 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   `disk_save_prg`'s payload from `callback` (exported; repl.s's
   `sv_byte`).  A stop ends the rows with `;?range` and the drive's
   status; a no with the status alone; nothing landed, no `; prg` row.
-- **The listing streams** (the c64's body: LFN 3, `CHRIN`): bank 0's
+- **The listing streams** (the c64's body: LFN 2, `fs_getc`): bank 0's
   program region and the source in bank 1 stay untouched.
 - **The KERNAL's messages** stay off: `RUN` leaves `$9D` at `$00`
   (`c128_premise.json`), so `LOAD` prints no `SEARCHING FOR` and
@@ -494,19 +500,19 @@ unit of a name without a prefix).  No
 ZP of its own: the user's free `$FB`–`$FE` stay untouched
 ([userland_contract.md § 3](../userland_contract.md#3-memory-regions)).
 
-**BSS (99 bytes; 100 on m65):**
+**BSS (98 bytes; 100 on m65):**
 
 | Variable | Size | Purpose |
 |----------|------|---------|
 | `callback` | 2 | SEQ I/O function pointer (first, 2-aligned — § Caveats) |
-| `disk_seq_bytes` | 2 | Bytes transferred (the stream's last transfer; exported; editor.s's `ed_save_bytes` is this cell, and repl.s's `i` writes it) |
+| `disk_seq_bytes` | 2 | Bytes transferred (the stream's last transfer or the c64's and c128's last listing; exported; editor.s's `ed_save_bytes` is this cell, and repl.s's `i` writes it) |
 | `disk_seq_lines` | 2 | Lines transferred (likewise; editor.s's `ed_save_lines`) |
 | `eof_flag` | 1 | The last `READST` of a read: `fs_getc`'s end and error state; after the counters, which `fs_open` clears with it in one run (asserted) |
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
 | `fs_key` | 19 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
 | `open_buf` | 28 | The open string `fs_open` builds |
 | `fs_type` | 1 | `fs_open`: the file's type (`s` / `p` / `u`; `r` / `w` for a name that ends so) — the name's own suffix, else the caller's; `disk_save_prg` writes the load address for `p` alone |
-| proc-local `@` scratch | 12 (m65 13) | `fs_open` 1 (the mode), `list_directory` 9 (m65 10: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
+| proc-local `@` scratch | 11 (m65 13) | `fs_open` 1 (the mode), `list_directory` 8 (m65 10: the loaded data's end), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
 (io_putc, io_putdec, io_getc, io_kbhit, _io_scr), strings
