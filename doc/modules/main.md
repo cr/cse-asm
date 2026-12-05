@@ -547,7 +547,8 @@ resident rest — page `$08` and steps 12–14.
     `$0900` up (through `rp_ptr`, which ends at the runtime's page),
     then `_main` page `$08` — the BASIC stub, the loader and
     `cold_steps` themselves.
-12. **Global state, I/O, screen** — `hw_reinit_body`, the recover
+12. **Global state, I/O, screen** — on m65 first `pal_own` (CSE's
+    palette bank 2, the boot colours' copy: screen.md § pal_own); then `hw_reinit_body`, the recover
     path's body (idempotent: it runs steps 4 and `dbg_init` again,
     then the REPL's globals, `io_init`, `theme_init`, `restore_colors`,
     `set_charset`), then `reset_screen`.  The character set comes

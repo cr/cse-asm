@@ -35,8 +35,8 @@ import re
 from emu_base import EmuBase, KeyMatrix, register
 
 from .devices import (CIA1Ports, CIA2InterruptControl, DMAController,
-                      Hypervisor, IECPort, KeyboardQueue, RasterLine,
-                      VICHotRegisters, VICInterruptLatch)
+                      Hypervisor, IECPort, KeyboardQueue, PaletteBanks,
+                      RasterLine, VICHotRegisters, VICInterruptLatch)
 from .memory import COLOUR, M65Memory
 from .mpu45gs02 import MPU45GS02
 
@@ -178,6 +178,9 @@ class M65Emu(EmuBase):
         mem.attach(self.cia1, 0xC00, 0xC01)
         mem.attach(self.cia2_icr, 0xD0D)
         mem.attach(IECPort(mem), 0xD00)
+        self.palette = PaletteBanks()
+        mem.attach(self.palette, 0x070)
+        mem.attach(self.palette, 0x100, 0x3FF)
         mem.attach(self.vic_irq, 0x019)
         mem.attach(RasterLine(mem, functools.partial(getattr, self, "_steps")), 0x012)
         self.vic_hot = VICHotRegisters(mem)

@@ -252,8 +252,9 @@ positions `$D048–$D04F` among it, even when a program turned HOTREG
 off — then the derived ones, among them the character pointer
 `$D068–$D06A` (written, not left to the re-derivation, which takes the
 legacy VIC bank from `$DD00`) and the palette bank select
-`$D070` = `$FF` (text, bitmaps, sprites and the CPU's view in bank 3,
-as BASIC 65 leaves them; banks 0–2 are black after a boot); sprites
+`$D070` = `$AA` (`PAL_CSE`: text, bitmaps, sprites and the CPU's view
+in bank 2, CSE's own — the recording's `$FF`, bank 3 as BASIC 65
+leaves it, is the bank a program edits; M5); sprites
 off; then `$D054`, apart from the table and read-modify-write: the
 recorded `$40` (VFAST on; 16-bit characters, full colour, sprite H640
 and the alpha compositor off), but its bits 3 (SMTH, the horizontal
@@ -370,9 +371,18 @@ foreground of 16–31 goes into the colour RAM the same way (class 0 and
 is the colour code of its low four bits (`BSOUT` knows sixteen; a
 program's output in the second sixteen sets its own attribute).  No
 other attribute bit is ever set.  The accents are indices into palette
-bank 3 (`vic_reset`'s `$D070`): they look as the table says while bank
-3 holds the ROM's values (or the boot stub's `PALETTE COLOR`); a
-program that rewrites bank 3 recolours them until it puts them back.
+bank 2 (`vic_reset`'s `$D070`), CSE's own: `pal_own` copies bank 3 —
+the ROM's values, or the boot stub's `PALETTE COLOR` — into it at the
+cold start (main.s step 12), so they look as the table says, and a
+program that rewrites bank 3 (or the palette the KERNAL shows) leaves
+them alone (M5; the palette reads back per bank and the banks are
+apart, `m65_machine.json`).
+
+### pal_own (m65)
+**In:** none.  **Out:** palette bank 2 (`$D100–$D3FF` with the CPU's
+edit bank 2) = bank 3, all 256 colours; `$D070` = `PAL_CSE` (`$AA`),
+CSE's display.  The cold start's, once, before `hw_reinit_body` (which
+writes no `vic_reset` table).  **Clobbers:** A, X, Y.
 
 ### newline
 **In:** none (uses `IO_CY`)

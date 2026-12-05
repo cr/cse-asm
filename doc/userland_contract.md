@@ -201,8 +201,8 @@ The four tiers, for a program run under CSE on the MEGA65
   colours (`$D020`, `$D021`) and the palette bank select (`$D070`: the
   palette the text, the bitmaps and the sprites take, and the one the
   CPU sees at `$D100–$D3FF`) — likewise, so `c`, `t` and `o` continue
-  in the program's colours (CSE shows its theme in palette bank 3
-  meanwhile); the **audio DMA's control** (`$D711`), likewise, and
+  in the program's colours (CSE shows its theme in palette bank 2,
+  its own copy of the boot colours, meanwhile); the **audio DMA's control** (`$D711`), likewise, and
   paused while CSE has the machine — its enable (`AUDEN`, bit 7)
   cleared at the break, so a looped sample does not drone on at the
   prompt, and the program's `$D711` written back by every resume (a
@@ -242,7 +242,7 @@ The four tiers, for a program run under CSE on the MEGA65
   the VIC-IV text-mode registers CSE writes back on every return
   (`vic_reset`: the register set the KERNAL leaves for the current
   mode, HOTREG on first, the character pointer written, the palette
-  bank select `$D070` = `$FF` while CSE runs (the program's comes back,
+  bank select `$D070` = `$AA` while CSE runs (the program's comes back,
   above), sprites off — a program's text or bitmap mode, its screen,
   character-set and colour-RAM pointers, its row and column counts,
   its attributes (`$D031`), `$D054` but for the user's smoothing and
@@ -276,20 +276,19 @@ The four tiers, for a program run under CSE on the MEGA65
   lost, the program's next one reaches its handler (recorded in
   xmega65, a CIA2 timer at 1 kHz, 2026-11-28; without the read the
   program's NMIs stopped for good after its first break).
-- **Untouched:** the palette RAM (`$D100–$D3FF`,
-  all four banks): CSE never writes it, so a program's colours survive
-  a break; but CSE's screen is drawn in bank 3, the bank a program
-  writes when it leaves `$D070` alone (and BASIC 65's `PALETTE
-  COLOR`), so a program that changes bank 3 shows the REPL — the theme
-  and the highlighting's colours 16–31 — in its colours until it puts
-  them back (one that fades every entry to black leaves the REPL black
-  on black; `C` picks other indices); banks 0–2 are black after a boot
-  (recorded, both ROMs); the VIC-II colour registers
+- **Untouched:** the palette RAM's banks 0, 1 and 3 (`$D100–$D3FF`):
+  a program's colours survive a break.  **Clobbered:** bank 2, which
+  CSE takes for itself — the cold start copies bank 3's colours (the
+  boot colours, or the boot stub's `PALETTE COLOR`) into it and draws
+  its screen there (`$D070` = `$AA` while CSE runs), so a program that
+  changes bank 3 — the bank it writes when it leaves `$D070` alone, and
+  BASIC 65's `PALETTE COLOR` — leaves the REPL in CSE's colours (M5);
+  banks 0–2 are black after a boot (recorded, both ROMs), so a program
+  that uses bank 2 finds CSE's copy there, not black.  **Untouched:** the VIC-II colour registers
   `$D022–$D02E`, `$D06F` (PAL / NTSC), `$D072–$D07A`, `$D07C`, the
   sprite positions, the legacy VIC bank in `$DD00` (CSE writes its
   pointers outright, so the bank does not move its screen); the CIAs'
-  registers; the audio DMA (a sample a
-  program started plays on at the prompt), the math unit, the UART
+  registers; the math unit, the UART
   and the RTC; everything above `$D02F` that this list does not name;
   bank 1, banks 4–5 (but for the 80 × 50 screen at
   `4.0800–4.179F`) and the Attic RAM.

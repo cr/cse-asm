@@ -79,6 +79,9 @@
         .import _io_scr_setup           ; cse_io.s: the cursor row's pointer
         .importzp _io_scr
         .import reset_screen, restore_colors, newline, theme_init
+.ifdef PLATFORM_M65
+        .import pal_own                 ; screen.s: CSE's palette bank (M5)
+.endif
         .import pg_vec                  ; screen.s: the page stop's RUN/STOP exit
 .ifdef PLATFORM_NOSCROLL
         .import pg_poll                 ; screen.s: NO SCROLL, the paging's switch
@@ -434,6 +437,9 @@ _main:                          ; In: A = Y = 0
         ;       screen.  The charset before the clear: on c128 $0E sets
         ;       the editor's attribute $F1 bit 7 (the lower-case set),
         ;       which the VDC's clear copies into every cell (C7a) ──
+.ifdef PLATFORM_M65
+        jsr pal_own             ; CSE's palette bank 2: the boot colours'
+.endif                          ;   copy, before vic_reset selects it
         jsr hw_reinit_body
         jsr reset_screen
 

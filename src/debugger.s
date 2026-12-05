@@ -312,6 +312,8 @@ C128_PREMISE_LEN = * - c128_premise
 BANK_STATE_SIZE = 6 + ZP_SAVE_LEN + 1
 seed_bank_state:
         jsr bank_state_swap     ; CSE's record and $D030 (the cold start's)
+        lda #PAL_PREMISE        ; the palette selects the premise's, bank 3
+        sta um_vic + 2          ;   (the boot colours), not CSE's own bank 2
         ldx #BANK_STATE_SIZE + 5 - 1    ; and the record: the user map;
 @s:     lda bank_premise,x              ;   SYSFLAGS 0
         jsr st_put

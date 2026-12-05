@@ -26,6 +26,9 @@
         .export screen_mode_set
         .import io_geometry, vdc_put, vdc_blocks, vdc_fill
 .endif
+.ifdef PLATFORM_M65
+        .export pal_own                 ; main.s: the cold start's (M5)
+.endif
 .ifdef PLATFORM_DMA
         .export screen_mode_set, screen_save, screen_restore
         .export screen_stash, screen_unstash
@@ -186,7 +189,9 @@ VDC_LAY = * - vdc_lay_v
 ; $D05D (HOTREG on, so a program's HOTREG off cannot stop the
 ; re-derivation), then the hot registers ($D011 $D016 $D018 $D031, which
 ; re-derive the rest), then the derived ones, among them $D070 (CSE's
-; text in palette bank 3; banks 0-2 are black after a boot) and, last,
+; own: every select bank 2, the copy of the boot colours pal_own makes
+; at the cold start — not the recording's bank 3, which a program
+; edits; M5) and, last,
 ; the character pointer $D068-$D06A (the re-derivation takes the VIC bank
 ; from $DD00, which a program may have moved).  $D054 is not in the table:
 ; vic_reset writes it after, read-modify-write (the user's SMTH, PALEMU kept).
@@ -196,13 +201,13 @@ vic_regs:
         .byte $11, $16, $18, $31, $5D
 VIC_SET = * - vic_regs
 vic_sets:                       ; 80 x 25, 80 x 50, 40 x 25
-        .byte $00, $18, $00, $FF, $E1, $50, $00, $78, $01, $50, $50
+        .byte $00, $18, $00, PAL_CSE, $E1, $50, $00, $78, $01, $50, $50
         .byte $00, $08, $00, $00, $00, $00, $18
         .byte $1B, $C9, $24, $E0, $C0
-        .byte $00, $18, $00, $FF, $E1, $50, $00, $78, $00, $50, $50
+        .byte $00, $18, $00, PAL_CSE, $E1, $50, $00, $78, $00, $50, $50
         .byte $00, $08, $04, $00, $00, $00, $31     ; $D05B $00: the hardware's
         .byte $1B, $C9, $24, $E8, $C0
-        .byte $00, $18, $00, $FF, $E1, $28, $00, $78, $01, $50, $28
+        .byte $00, $18, $00, PAL_CSE, $E1, $28, $00, $78, $01, $50, $28
         .byte $00, $08, $00, $00, $00, $00, $18
         .byte $1B, $C8, $24, $60, $C0
 .endif
@@ -667,6 +672,39 @@ _col_dst:
 ; this routine only handles the mode registers.
 ; Clobbers: A.
 ; ═════════════════════════════════════════════════════════
+.ifdef PLATFORM_M65
+; ═════════════════════════════════════════════════════════
+; pal_own — CSE's palette bank (M5): the boot colours, bank 3 (which the
+; KERNAL shows and a program edits), copied into bank 2, which CSE's
+; display selects (vic_reset: PAL_CSE) — so a program's palette edits
+; leave the REPL's colours alone.  The palette reads back per bank and
+; the banks are apart (m65_machine.json).  The cold start's, once
+; (main.s step 12; the cold start writes no vic_reset table): $D070 left
+; PAL_CSE.  Clobbers A, X, Y.
+; ═════════════════════════════════════════════════════════
+pal_own:
+        ldx #0
+@c:     ldy #PAL_PREMISE        ; read bank 3
+        sty PAL_SEL
+        lda $D300,x             ; blue, green kept on the stack
+        pha
+        lda $D200,x
+        pha
+        lda $D100,x             ; red
+        ldy #PAL_EDIT2          ; write bank 2
+        sty PAL_SEL
+        sta $D100,x
+        pla
+        sta $D200,x
+        pla
+        sta $D300,x
+        inx
+        bne @c
+        lda #PAL_CSE            ; CSE's display: every select bank 2
+        sta PAL_SEL
+        rts
+.endif
+
 .proc vic_reset
 .ifdef PLATFORM_C64
         lda #$1B

@@ -1135,9 +1135,10 @@ SELECTION = (0xD020, 0xD021, 0xD070)    # border, background, palette banks
 
 def test_a_programs_display_selection_survives_a_break(emu):
     """userland_contract.md § 2 On m65: border, background and $D070 are
-    captured with the bank state; CSE shows its theme and bank 3
-    meanwhile; `c` gives the program its own back; `g`'s fresh start
-    gets what the screen shows (the theme, $FF)."""
+    captured with the bank state; CSE shows its theme and its own palette
+    bank 2 ($AA) meanwhile; `c` gives the program its own back; `g`'s
+    fresh start gets the theme and the premise's $FF (bank 3, the boot
+    colours)."""
     ready(emu)
     m = emu.memory
     mine = (0x02, 0x05, 0x1B)
@@ -1151,7 +1152,7 @@ def test_a_programs_display_selection_survives_a_break(emu):
     user_code(emu, code + readback + [0x60], at=CODE)
     run_user(emu, CODE, stop="main_loop_top")
     assert m[emu.cell("dbg_reason")] == DBG_BRK
-    cses = (m[emu.cell("theme_border")], m[emu.cell("theme_bg")], 0xFF)
+    cses = (m[emu.cell("theme_border")], m[emu.cell("theme_bg")], 0xAA)
     assert tuple(m[r] for r in SELECTION) == cses
     emu.write_word(emu.cell("brk_pc"), word(emu, "brk_pc") + 2)
     resume(emu, stop="main_loop_top")
@@ -1161,7 +1162,7 @@ def test_a_programs_display_selection_survives_a_break(emu):
     emu.jsr(emu.sym("seed_bank_state"), b=CSE_BP)    # `g`'s start state: the REPL seeds
     emu.cpu.sp = 0x100 | STACK_TOP
     run_user(emu, CODE, stop="main_loop_top")
-    assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == cses
+    assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == cses[:2] + (0xFF,)
 
 
 AUD_CTRL = 0xD711                       # the audio DMA's control: bit 7 AUDEN

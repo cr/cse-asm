@@ -386,6 +386,12 @@ counter: `RDTIM` reads the CIA1 TOD clock (`$DC08`–`$DC0B`), which,
 like the CIA timers and raster timing, is not modelled — `C64Emu`
 models none of them either.
 
+- **The palette banks** (`$D070`, `$D100`–`$D3FF`; M5).  Four banks
+  of 256 colours (red, green, blue), the CPU's view chosen by `$D070`
+  bits 7–6, `$D070` itself plain storage — as recorded
+  (`m65_machine.json`: the palette reads back per bank, the banks are
+  apart).  A snapshot's palette is the bank its `$D070` shows; the
+  others start black, as after a boot.
 - **The DMA controller** (`$D700`–`$D70F`).  A job list is read from
   the flat address `$D700`/`$D701`/`$D702` (bits 0–22; writing `$D702`
   clears the megabyte) and `$D704` (the megabyte) give; `$D70E` sets

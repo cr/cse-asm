@@ -464,3 +464,31 @@ class Hypervisor(Device):
                 self.mem[cpu.y << 8 | k] = b & 0xFF
         else:
             raise HypervisorNotModelled(f"trap ${v:02X} through $D{off:03X}")
+
+
+class PaletteBanks(Device):
+    """The VIC-IV's four palette banks at $D100-$D3FF (red, green, blue:
+    256 each), the CPU's view chosen by $D070 bits 7-6 (MAPEDPAL); $D070
+    itself is plain storage here.  As recorded (m65_machine.json): the
+    palette reads back per bank and the banks are apart.  A snapshot's
+    $D100-$D3FF is the bank its $D070 shows; the others start black."""
+
+    def __init__(self):
+        self.d070 = 0
+        self.banks = [bytearray(0x300) for _ in range(4)]
+
+    def load(self, io):
+        self.d070 = io[0x070]
+        self.banks = [bytearray(0x300) for _ in range(4)]
+        self.banks[self.d070 >> 6][:] = io[0x100:0x400]
+
+    def read(self, off):
+        if off == 0x070:
+            return self.d070
+        return self.banks[self.d070 >> 6][off - 0x100]
+
+    def write(self, off, v):
+        if off == 0x070:
+            self.d070 = v
+        else:
+            self.banks[self.d070 >> 6][off - 0x100] = v

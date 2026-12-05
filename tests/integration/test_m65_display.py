@@ -104,12 +104,16 @@ def vic(emu, regs):
 # (a text row $D05B + 1 raster lines a character line; with xemu's 1 a
 # MEGA65 showed 25 of the 50 rows, operator 2026-11-28); xemu ignores it.
 HARDWARE = {"80x50": {"D05B": 0x00}}
+# CSE's own choice over the recording: every palette select bank 2, the
+# copy of the boot colours CSE keeps for itself (M5, screen.md § vic_reset)
+CSE_OWN = {"D070": 0xAA}
 
 
 def recorded_vic(emu, name):
     for rom in EDITOR["roms"]:
         if rom["rom"] == emu.rom:
-            return {**rom["vic_modes"][name], **HARDWARE.get(name, {})}
+            want = {**rom["vic_modes"][name], **HARDWARE.get(name, {})}
+            return {**want, **{k: v for k, v in CSE_OWN.items() if k in want}}
     pytest.skip(f"no editor recording for {emu.rom}")
 
 
@@ -146,7 +150,7 @@ def test_vic_reset_writes_the_modes_set_and_keeps_the_screen(emu_each, name):
     call(emu, "vic_reset")
     want = recorded_vic(emu, name)
     assert vic(emu, want) == want
-    assert m[0xD070] == 0xFF                             # every palette select bank 3
+    assert m[0xD070] == 0xAA                             # every palette select bank 2: CSE's
     assert m[0xD015] == 0
     assert m[0xD069] == 0x18                             # lower/upper-case set
     assert screen(emu, name) == before
@@ -340,3 +344,17 @@ def test_the_screen_saves_carry_the_colour(emu, save, restore):
     call(emu, restore)
     _, width, height, _ = MODES[name]
     assert colours(emu, name) == bytes(pattern(k) for k in range(width * height))
+
+
+def test_cse_keeps_a_palette_bank_of_its_own(cse_m65_prg, m65_snapshot):
+    """screen.md § vic_reset (M5): the cold start copies the boot colours
+    (palette bank 3, which the KERNAL shows and a program edits) into
+    bank 2, and CSE shows its text from bank 2 ($D070 $AA): a program's
+    palette edits of bank 3 leave the REPL's colours alone.  The palette
+    reads back per bank and the banks are apart (m65_machine.json)."""
+    from test_m65_repl import M65Session
+    s = M65Session(cse_m65_prg, m65_snapshot)
+    pal = s.e.palette
+    assert s.e.memory[0xD070] == 0xAA
+    assert pal.banks[2] == pal.banks[3]
+    assert any(pal.banks[3]), "the boot colours missing"

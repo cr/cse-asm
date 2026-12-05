@@ -290,6 +290,12 @@ VIC4_KEY1       = $53               ;   any other pair the VIC-II's)
 D030_SEED       = $64               ; the run premise's
 AUD_CTRL        = $D711             ; the audio DMA's control: bit 7 AUDEN (M5)
 VIC3_CTRL_B     = $D031             ; VIC-III control B: bit 6 FAST (a hot register)
+PAL_SEL         = $D070             ; the palette banks: 7-6 the CPU's (MAPEDPAL),
+                                    ;   5-4 bitmap, 3-2 sprites, 1-0 text
+PAL_PREMISE     = $FF               ; every select bank 3: the boot colours, a
+                                    ;   fresh start's (the KERNAL's, recorded)
+PAL_CSE         = $AA               ; every select bank 2: CSE's own copy (M5)
+PAL_EDIT2       = $BF               ; the CPU's bank 2, the rest bank 3 (pal_own)
 CIA2_ICR        = $DD0D             ; interrupt control: a read clears the
                                     ;   flags and lets go of /NMI
 ZP_SAVE_LEN     = 2                 ; the user-ZP view's image: the CPU
