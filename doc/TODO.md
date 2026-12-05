@@ -4693,6 +4693,77 @@ tests/c128 299 in 65 s, Tier X 55; the debug builds link.
   gate (the 6510's cold room: 14 B; resident 142 B) — the cleanup this
   cycle's page stands on.
 
+### M3 — A2(b) (the `.const` file): the design (2026-12-05, for the operator's rulings)
+
+A2(b) as filed and as the `.out` design places it (its point 9): a
+library — the engine of the operator's example — is a job of its own,
+and what its clients need of it, the addresses of its entries, is
+written to disk as a source file of `.const name value` lines that a
+client `.inc`s.  It replaces the definitions file kept by hand.
+
+**What the code gives** *(read 2026-12-05)*:
+- Every label and constant goes through one tail, asm_src's
+  `_sym_def`, with its name in main memory (`sym_name`) and its final
+  value (`sym_val`, the width in `sym_wide`) on the emitting pass.
+- The table itself has no walker: nothing lists symbols today.  Its
+  layout is the platform's (six arrays on the c64 and the c128, 8-byte
+  entries on the m65) and its names are under the KERNAL (c64), under
+  the I/O (c128, since yesterday) or far (m65).
+- A hex literal's digit count is its width (`$fb` zero page, `$00fb`
+  absolute): a value written with two or four digits comes back as
+  the symbol it was.
+- A `.const` line of the longest name is 36 columns (`.const `, 23
+  characters, ` $hhhh`): inside the C64's 39.
+- The room on the C64: 142 B (6510) / 128 B (6502) resident, 14 B /
+  295 B cold; two floor pages went in two days.
+
+**Ruling 1 — what selects the symbols.**
+- **(a) A region, as `.out`'s** *(recommended)*: `.sym "edefs"` — the
+  labels and constants defined from here on are written to that file —
+  until a bare `.sym` (or the next one, or the source's end).  One
+  directive; the jump table or the constants block is bracketed where
+  it stands.
+- (b) `.export name, name` lines and a file named once: the list is
+  kept by hand beside the definitions, three names a 39-column line.
+- (c) A REPL command that dumps every global after `a`: no selection —
+  a client's 256 slots take the library's whole table.
+
+**Ruling 2 — how the file is written.**
+- **(a) As the lines assemble** *(recommended)*: on the emitting pass
+  each global defined in the region writes its line to the open file
+  at once.  No table walk, no mark, nothing in symtab; the lines stand
+  in source order.  The price is the one stream (LFN 2): `.inc`,
+  `.bin` and an `.out` file's close inside a region are `;?N: nest`
+  (a region is a jump table or a block of constants — it holds none of
+  them), and the file is on the disk once its region closed, whatever
+  comes after (see ruling 4).  ~150–190 B.
+- (b) At the region's end from the table: a mark bit in the entry, a
+  walker in symtab (three layouts, three ways to the names), the lines
+  in hash order.  Any line may stand inside a region.  ~250–300 B.
+
+**The other rulings asked:**
+
+3. **What a line is**: `.const name $hh` for a zero-page-wide value,
+   `$hhhh` otherwise (m65: eight digits above `$ffff`) — the width
+   comes back with the digit count.  Global labels and constants;
+   local labels (`.loop`) never.
+4. **Errors** (with 2a): no file is opened once the job has an error;
+   a region that reported one itself, or an error after it, leaves
+   the file on the disk as far as it was written *(the `.out` rule —
+   no file with an error — needs 2b's deferred write)*.  A name used
+   twice in a job, or one the job read or wrote: `;?N: dup out`.
+5. **The name**: `.sym` *(recommended; free, three letters like `.inc`
+   `.out` `.bin`)*; the file a SEQ, named as written, a unit prefix as
+   everywhere — `.inc "edefs"` reads it.
+6. **The row**: `; sym  name` when a region closes (the `; file` row's
+   shape), `;?N: fail` and the status row when the drive refused.
+7. **The room.**  Either shape is past what the C64 has: (2a) ~150–190
+   B against 142 / 128 resident and 14 B cold on the 6510.  *Recommended:
+   the Code Review round first* — it is M3's gate work anyway (M3's
+   code and the cold halves), and A2(b) then lands in what it wins,
+   without a third page (`$8A00`).  The other way: the page now, the
+   round after, as with `D`.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
