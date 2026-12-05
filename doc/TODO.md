@@ -5212,7 +5212,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
 58.
 
 **Follow-ups:**
-- [ ] **A review round before the next C64 or c128 code** (Code review 9, [the delta](#code-review-9--the-whole-code-base-the-delta-2026-12-05-awaiting-the-operators-go)): 26 / 12 B
+- [ ] **A review round before the next C64 or c128 code** (Code review 9, [the delta](#code-review-9--the-whole-code-base-the-delta-2026-12-05-go-given)): 26 / 12 B
   resident on the C64, 60 B over three pockets on the c128.  The
   status bar's drawing is resident on the C64 (`SEG_XCODE`); the
   editor's render path is a candidate for its cold half.
@@ -5220,7 +5220,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
-### Code review 9 — the whole code base: the delta (2026-12-05, awaiting the operator's Go)
+### Code review 9 — the whole code base: the delta (2026-12-05; Go given)
 
 *The operator, 2026-12-05: "OK, finish M4.  Before moving code around,
 activate the cse code review skill and review the entire code base."*
@@ -5358,6 +5358,10 @@ cold, a later round makes the render path cold-only, no dual stub).
 4. **The three behaviour changes** (S7, S8, G9) accepted.
 5. **Cold reserve on the C64**: ~100 B kept for L4, the rest of the
    cold room turned into pages.
+
+**The operator's answer (2026-12-05):** "Go, all rounds" — the five
+rulings as recommended.  The uncommitted work is set aside (the patch
+kept in the session's scratchpad, re-applied to L5 after the round).
 
 ### The assembler (the focus)
 
