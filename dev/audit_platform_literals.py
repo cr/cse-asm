@@ -391,9 +391,16 @@ def stack_top_count(src=SRC):
 
 # ── the raw-byte audit (platform_layer.md § Raw-byte instructions) ──
 
-_EXEC_SEGMENTS = {None, "CODE", "LOADER", "BORDER", "XCODE"}   # BORDER: the m65's resident stub
+_EXEC_SEGMENTS = {None, "CODE", "LOADER", "BORDER", "XCODE", "KCODE"}   # BORDER: the m65's resident stub
 _SEG_DIRECTIVES = {".code": "CODE", ".rodata": "RODATA", ".data": "DATA",
                    ".bss": "BSS", ".zeropage": "ZEROPAGE"}
+# platform.inc's segment macros, by what they select on the c64 (the
+# build where it matters most): code that runs with the KERNAL out, and
+# read-only data
+_SEG_MACROS = {"seg_xcode": "XCODE", "seg_border": "BORDER",
+               "seg_xcold": "KCODE", "seg_pass": "KCODE",
+               "seg_xdata": "RODATA", "seg_xdata_k": "KDATA",
+               "seg_cold_data": "KDATA"}
 _DATA = {".byte", ".byt", ".word", ".addr", ".dbyt", ".dword", ".faraddr",
          ".res", ".asciiz", ".lobytes", ".hibytes", ".bankbytes", ".incbin"}
 _TRANSFERS = {"rts": "stop", "rti": "stop", "jmp": "stop", "brk": "sig"}
@@ -449,8 +456,8 @@ def raw_byte_sites(path):
             seg, prev = rest.strip('"'), None
         elif word in _SEG_DIRECTIVES:
             seg, prev = _SEG_DIRECTIVES[word], None
-        elif word in ("seg_xcode", "seg_border"):
-            seg, prev = word[4:].upper(), None
+        elif word in _SEG_MACROS:
+            seg, prev = _SEG_MACROS[word], None
         elif word in (".macro", ".mac"):
             saved, seg, prev = seg, None, None
             defining = rest.split()[0].lower() if rest else None
@@ -604,8 +611,8 @@ def kernal_free_sites(path, family=None):
             seg = rest.strip('"')
         elif low in _SEG_DIRECTIVES:
             seg = _SEG_DIRECTIVES[low]
-        elif word.upper() in ("SEG_BORDER", "SEG_XCODE"):
-            seg = word.upper()[4:]
+        elif low in _SEG_MACROS:
+            seg = _SEG_MACROS[low]
         elif seg in KERNAL_FREE_SEGMENTS and word.upper() in family:
             out.append((n, raw.strip()))
     return out

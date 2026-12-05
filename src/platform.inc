@@ -1040,28 +1040,49 @@ IU_TRANSIT      = $40
   .endif
 .endmacro
 
-; As SEG_XDATA, but on the c128 in its other high region (KDATA, in
-; KHIGH): a table moved there when XHIGH is full.  Read by code that
-; runs in the c128's own state, where both regions are plain RAM 1.
+; As SEG_XDATA, but in KDATA on the c128 (its other high region, KHIGH:
+; a table moved there when XHIGH is full) and on the c64 (cold, under
+; the KERNAL): read only by code that runs with the KERNAL out — on the
+; c128 its own state, where both regions are plain RAM 1.
 .macro SEG_XDATA_K
-  .ifdef PLATFORM_XCODE
+  .if .defined(PLATFORM_XCODE) .or .defined(PLATFORM_KERNAL_BANKED)
         .segment "KDATA"
   .else
         .segment "RODATA"
   .endif
 .endmacro
 
-; Cold code that runs only inside an assembly pass: KCODE where the
-; KERNAL is banked (c64: the pass holds it out, so a plain jsr or the
-; directive dispatch reaches it), the KERNAL-free hot segment elsewhere
-; (the c128's KHIGH is nearly full).  Such code calls resident routines
-; that bracket the KERNAL themselves, never KIN itself.
-.macro SEG_PASS
+; Read-only data that only code running with the KERNAL out reads (a
+; table behind a KERNAL_BANK bracket, or cold code's own): KDATA where
+; the KERNAL is banked (c64: cold, under the KERNAL), RODATA elsewhere.
+.macro SEG_COLD_DATA
+  .ifdef PLATFORM_KERNAL_BANKED
+        .segment "KDATA"
+  .else
+        .segment "RODATA"
+  .endif
+.endmacro
+
+; KERNAL-free code that is entered only with the KERNAL out — inside an
+; assembly pass, or behind a KERNAL_BANK bracket: KCODE where the KERNAL
+; is banked (c64: a plain jsr from code that holds it out reaches it),
+; the KERNAL-free hot segment elsewhere (the c128's KHIGH is nearly
+; full).  Such code calls resident routines that bracket the KERNAL
+; themselves, never KIN itself, and writes no I/O register: at $01 =
+; $34 the c64's I/O is out too, and $D000-$DFFF is RAM (C35).
+.macro SEG_XCOLD
   .ifdef PLATFORM_KERNAL_BANKED
         .segment "KCODE"
   .else
         SEG_XCODE
   .endif
+.endmacro
+
+; Cold code that runs only inside an assembly pass (c64: the pass
+; holds the KERNAL out, so a plain jsr or the directive dispatch
+; reaches it): SEG_XCOLD.
+.macro SEG_PASS
+        SEG_XCOLD
 .endmacro
 
 ; KBD_IN / KBD_BACK — around a key read that may come while a file is

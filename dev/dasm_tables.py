@@ -251,6 +251,8 @@ def write(models, out):
          ';   dasm_q_map (MEGA_SUPPORT): 2 bits per opcode, its Q form (0 none, 1, 2:',
          ';              ZPIZ written ($nn))',
          '',
+         '        .include "platform.inc"   ; SEG_COLD_DATA',
+         '',
          '        .export dasm_mne_str, dasm_mode_len, dasm_mode_fmt',
          '        .export dasm_cpu_map_lo, dasm_cpu_map_hi',
          '']
@@ -264,7 +266,9 @@ def write(models, out):
          '']
     for m in models:
         # m65: every table in KDATA, the data window (D-P4-6)
-        seg = '.segment "KDATA"' if m.cpu_set in MT.M65_SETS else '.segment "RODATA"'
+        # elsewhere SEG_COLD_DATA (platform.inc): KDATA where the KERNAL is
+        # banked (c64: read only behind dasm_insn's bank-out), else RODATA
+        seg = '.segment "KDATA"' if m.cpu_set in MT.M65_SETS else 'SEG_COLD_DATA'
         t += [f'.ifdef {m.define}', f'; ── CPU set {m.cpu_set} ' + '─' * 40, seg]
         t += ['dasm_cpu_map_lo:', f'        .byte   ' + ','.join(f'<_dasm_map_{i}' for i in m.cpu_map)]
         t += ['dasm_cpu_map_hi:', f'        .byte   ' + ','.join(f'>_dasm_map_{i}' for i in m.cpu_map)]

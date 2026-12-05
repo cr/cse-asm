@@ -7,7 +7,7 @@
 | File | Role |
 |------|------|
 | [`src/dasm.s`](../../src/dasm.s) | implementation — entry, prefix peel, map decode, operand formatter |
-| [`src/dasm_tables.s`](../../src/dasm_tables.s) | generated — one block per CPU set: the map blocks, the per-`asm_cpu` view tables (`dasm_cpu_map_lo/hi`; `dasm_view_bm` where a view is a subset bitmap), `dasm_mode_len` and `dasm_mode_fmt` (one byte per mode) in RODATA; the packed mnemonic strings (the set's names only) in KDATA; on `MEGA_SUPPORT` also the Q map, and on m65 every table of the block in KDATA instead (§ Design).  Produced by [`dev/dasm_tables.py`](../../dev/dasm_tables.py); back-link-exempt (generated) |
+| [`src/dasm_tables.s`](../../src/dasm_tables.s) | generated — one block per CPU set: the map blocks, the per-`asm_cpu` view tables (`dasm_cpu_map_lo/hi`; `dasm_view_bm` where a view is a subset bitmap), `dasm_mode_len` and `dasm_mode_fmt` (one byte per mode) through `SEG_COLD_DATA` — KDATA on the c64 (cold: read only behind `dasm_insn`'s bank-out), RODATA on the c128; the packed mnemonic strings (the set's names only) in KDATA; on `MEGA_SUPPORT` also the Q map, and on m65 every table of the block in KDATA instead (§ Design).  Produced by [`dev/dasm_tables.py`](../../dev/dasm_tables.py); back-link-exempt (generated) |
 | [`src/dasm_mne_idx.s`](../../src/dasm_mne_idx.s) | generated, `.include`d by `dasm.s` — one block per CPU set: `MNE_UNK` (= 0), `DASM_BUF_LEN` (`dasm_buf`'s size), and only where the set needs them the decoder's switches `DASM_SUBSET_CPU` (the `asm_cpu` whose view is the subset bitmap), `DASM_SUBSET_RENAME_OP` / `DASM_SUBSET_RENAME_MNE` (an opcode the subset view names apart from its map: the m65's `$EA`, `NOP`), `MNE_DIGIT_LO/HI` (on `MEGA_SUPPORT` also `DASM_BYTE_MODES`, `MNE_QSFX_*`, `MNE_QNAME_*`).  Produced by [`dev/dasm_tables.py`](../../dev/dasm_tables.py); back-link-exempt (generated) |
 | [`tests/unit/test_dasm.py`](../../tests/unit/test_dasm.py) | test contract — the instruction-set sweep: every opcode at every `asm_cpu` of each C64 set and the CMOS mode lists as the `dev/instruction_set.py` oracle, and each listed row assembles from its listing to its bytes (the round trip); a branch's offset sign, the banking on every exit, no write into CODE; `dasm_buf`'s size per set the oracle's longest listing |
 | [`tests/unit/test_dasm_m65.py`](../../tests/unit/test_dasm_m65.py) | test contract — the m65 set on its bundles (M65Emu): every opcode at `asm_cpu` 0 / 3 / 4 and every prefixed row at 4 listed and assembled again (the sweep and the round trip), no peel below |
@@ -68,7 +68,8 @@ mapped out by accident.
 far, bit 2 a Q-map-2 form (its `ZPIZ` printed `($nn)`); the length
 adds 2 for Q, 1 for far.
 
-**RODATA (17 bytes; 29 on m65):**
+**Read-only data (17 bytes; 29 on m65)** — `SEG_COLD_DATA`: KDATA on
+the c64, RODATA on m65 and c128:
 `_sfx_str` (11; m65 17) and `_sfx_off` (6; m65 8) — the operand
 suffixes (§ Design, *Mode formatting*); on m65 `_dasm_paren` (4) —
 `( ) [ ]` for `_dasm_open` / `_dasm_close`.  The bit mask of an
@@ -99,7 +100,8 @@ linked), `cpu_set.inc` (`MODE_*`, `ASM_CPU_*`, `INSN_MAX` —
 ## Design
 
 **Opcode map.**  Every opcode fact comes from the generated tables;
-the decoder holds none.  A **map block** (RODATA; on m65 KDATA, as
+the decoder holds none.  A **map block** (KDATA on the c64, behind
+`dasm_insn`'s bank-out; RODATA on the c128; on m65 KDATA, as
 every table of the m65 block — the data window keeps the code window
 for code, and both are mapped whenever CSE runs) holds one CPU view:
 256 B of mnemonic indexes (`MNE_UNK` = 0 where the CPU defines no
@@ -209,7 +211,7 @@ would read back as a label), 7 = branch target (REL), 8 = ZPREL,
 7 = `,sp),y`.  A far prefix prints `[` / `]` in place of `(` / `)`; a
 Q-map value 2 prints `ZPIZ` as `($nn)`.  The `$` is printed once for
 every operand type but 6 (a branch's is its target's; ZPREL prints a
-second before the target).  The suffixes are one RODATA table of
+second before the target).  The suffixes are one read-only table of
 NUL-terminated strings, the shorter ones inside the longer (`,y` in
 `),y`, `)` in `,x)`, `),y` in `,sp),y`), indexed by `_sfx_off[suffix]`
 (0: the NUL alone; 6 is code, its `)` the far-aware close).  The

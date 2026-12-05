@@ -11,12 +11,14 @@
 ;   dasm_q_map (MEGA_SUPPORT): 2 bits per opcode, its Q form (0 none, 1, 2:
 ;              ZPIZ written ($nn))
 
+        .include "platform.inc"   ; SEG_COLD_DATA
+
         .export dasm_mne_str, dasm_mode_len, dasm_mode_fmt
         .export dasm_cpu_map_lo, dasm_cpu_map_hi
 
 .ifdef CPU_6502
 ; ── CPU set 6502 ────────────────────────────────────────
-.segment "RODATA"
+SEG_COLD_DATA
 dasm_cpu_map_lo:
         .byte   <_dasm_map_0,<_dasm_map_0,<_dasm_map_0
 dasm_cpu_map_hi:
@@ -114,7 +116,7 @@ dasm_mne_str:
 
 .ifdef CPU_6510
 ; ── CPU set 6510 ────────────────────────────────────────
-.segment "RODATA"
+SEG_COLD_DATA
 dasm_cpu_map_lo:
         .byte   <_dasm_map_0,<_dasm_map_0,<_dasm_map_0
 dasm_cpu_map_hi:
@@ -243,7 +245,7 @@ dasm_mne_str:
 
 .ifdef CPU_65C02
 ; ── CPU set 65c02 ────────────────────────────────────────
-.segment "RODATA"
+SEG_COLD_DATA
 dasm_cpu_map_lo:
         .byte   <_dasm_map_0,<_dasm_map_0,<_dasm_map_0
 dasm_cpu_map_hi:

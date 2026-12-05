@@ -782,12 +782,21 @@ Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65
   KERNAL-free code reads and that is never handed to the KERNAL:
   `RODATA`, on the c128 `XCODE` (asm_src's CPU and directive tables,
   100 B out of its packed area), with `SEG_XDATA_K` for a table that
-  goes to the c128's other high region instead (`KDATA` in KHIGH: the
-  directive dispatch's two address tables, 28 B, since XHIGH filled
-  up, 2026-12-05) — and `SEG_PASS` — cold code that runs
-  only inside an assembly pass: `KCODE` on the c64 (the pass holds the
-  KERNAL out, so a plain `jsr` or the directive dispatch reaches it),
-  `SEG_XCODE` on m65 and c128.  `KCODE` has meant
+  goes to `KDATA` instead — on the c128 its other high region (KHIGH:
+  the directive dispatch's two address tables, 28 B, since XHIGH
+  filled up, 2026-12-05), on the c64 the cold area (Code review 9) —;
+  `SEG_COLD_DATA` — read-only data that only code running with the
+  KERNAL out reads: `KDATA` on the c64 (the disassembler's tables and
+  operand suffixes, Code review 9), `RODATA` elsewhere —; and
+  `SEG_XCOLD` — KERNAL-free code entered only with the KERNAL out
+  (inside a pass, or behind a `KERNAL_BANK` bracket): `KCODE` on the
+  c64 (a plain `jsr` from code that holds the KERNAL out reaches it),
+  `SEG_XCODE` on m65 and c128 — with `SEG_PASS`, cold code that runs
+  only inside an assembly pass, its alias.  Code there writes no I/O
+  register either: at `$01` = `$34` the c64's I/O is out and
+  `$D000–$DFFF` is RAM, the name heap among it (C35).  The platform
+  audit (`dev/audit_platform_literals.py`) reads the macros as the
+  segments they select on the c64.  `KCODE` has meant
   "cold *and* KERNAL-free"; on the C128 most hot code is KERNAL-free
   too, so the constraint is the class and the frequency a packing
   preference inside it.

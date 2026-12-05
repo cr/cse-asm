@@ -617,7 +617,7 @@ _dasm_open:
 .endproc
 
 
-.segment "RODATA"
+SEG_COLD_DATA                   ; (read by the decoder, the KERNAL out)
 
 ; The operand suffixes (format byte low nybble 0-5, m65 also 7; 6 is
 ; @paren_z's), NUL-terminated, the shorter ones inside the longer:
