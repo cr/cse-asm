@@ -3922,7 +3922,8 @@ brk_at_cur:
 ; on c128 after the write guard took the instruction's every byte
 ; (run_n_ok), so a malformed one is `;?syntax` first and a refused one
 ; `;?range` (a pop-trick escape: cmd_dot's frame is dropped).
-;   Returns nbytes in A (0: refused, asm_err_code set).
+;   Returns nbytes in A (0: refused, asm_err_code set), Z from it
+;   (asm_line's too).
 ; ═══════════════════════════════════════════════════════════
 .proc dot_assemble
         lda #1
@@ -4098,10 +4099,10 @@ brk_at_cur:
         ldy #0
         sty expr_bank           ; the bank does not outlive `.`
         sty expr_bank+1
-.else
-        jsr dot_assemble
-.endif
         cmp #0
+.else
+        jsr dot_assemble        ; Z from A
+.endif
         bne @show               ; success → show result
 .ifdef MEGA_SUPPORT
         sta asm_rel16           ; A = 0: a refusal before asm_line ran
