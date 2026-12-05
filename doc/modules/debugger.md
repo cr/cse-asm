@@ -47,7 +47,8 @@ the ZP exchange buffer seeded: `userland_zp_buf` `[$00] = $2F`,
 `[$01] = $36` (c64; m65 § below); the font record seeded with the run
 premise's (`seed_port`, `g`'s start state too: c64 `um_font` = `$15`,
 the DDR seed `$2F` — VIC bank 0's bits —, 0: the upper-case/graphics
-set, the SHIFT+C= switch free; c128 `font_premise`'s `$14`, 0, 0).
+set, the SHIFT+C= switch free; c128 `font_premise`'s `$14`, 0, 0,
+`%11`: VIC bank 0 too).
 The breakpoint table is not touched.
 **Clobbers:** A, X (m65: and Y, `seed_bank_state`'s)
 
@@ -273,7 +274,8 @@ what the last run or `M` left (§ `j` / `g`).
 **On c128** (C3a): as c64 — `sei`, `in_userland := $40`,
 `patch_all` —, then the c128's swap back (`c128_swap`: `$D030`, the
 font selection — VM1 with common RAM's bottom widened to 4 K, LOCKS'
-and COLOR's bit 7 —, the function keys' lengths), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
+and COLOR's bit 7, `$DD00`'s VIC bank bits —, the function keys'
+lengths), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
 pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`,
 `reg_x`, `reg_y` and `reg_cfg` pushed (the KERNAL's frame above the
 RTI frame), `$D506` := `um_rcr` from the image, which no `$D506`
@@ -425,7 +427,7 @@ bank state cells are § dbg_init's).
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
 | `um_vic` | 6 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070` and `$D068–$D06A` (`vic_sel`'s order), captured with the bank state |
-| `um_font` | 3 (c64, c128) | no (debug labels: tests) | the program's font selection, swapped with the live one at every transition (CSE's while the program runs): c64 `$D018`, `$DD00` (bits 1–0 used), `$0291` (`font_swap`); c128 VM1 `$0A2C`, LOCKS `$F7` and COLOR `$F1` (bit 7 of the last two; `c128_swap`) |
+| `um_font` | `FONT_LEN`: 3 (c64), 4 (c128) | no (debug labels: tests) | the program's font selection, swapped with the live one at every transition (CSE's while the program runs): c64 `$D018`, `$DD00` (bits 1–0 used), `$0291` (`font_swap`); c128 VM1 `$0A2C`, LOCKS `$F7` and COLOR `$F1` (bit 7 of these two), `$DD00` (bits 1–0 used; `c128_swap`) |
 | `um_spd` | 2 (m65 only) | no (debug labels: tests) | the program's `$D031` and `$D054` (bit 6 of each: FAST, VFAST), captured at a break, put back by every resume (M5) |
 | `um_aud` | 1 (m65 only) | no (debug labels: tests) | the program's `$D711` (the audio DMA's control), captured at a break with its `AUDEN` then cleared, written back by every resume (M5) |
 | `um_vec` | 6 (m65 only) | no (debug labels: tests) | the program's `IIRQ`, `IBRK` and `INMI` (`0.0314–0319`), captured with the bank state |

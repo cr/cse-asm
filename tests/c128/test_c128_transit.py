@@ -244,6 +244,27 @@ def test_a_programs_font_survives_a_break_in_either_display(either):
     assert font(emu) == (0x18, 0x80, 0x80)
 
 
+# A program that moves the VIC to bank 1 ($DD00 bits 1-0 = %10), then
+# BRKs; AFTER_B is where `c` resumes.
+BANK = asm([0xAD, 0x00, 0xDD], [0x29, 0xFC], [0x09, 0x02], sta(0xDD00), [0x00, 0x00])
+AFTER_B = ORG + len(BANK)
+BANK += asm(0xEA, [0x4C, AFTER_B & 0xFF, AFTER_B >> 8])
+
+
+def test_a_programs_vic_bank_survives_a_break(at_prompt):
+    """userland_contract.md § 3 On c128, the font selection: the VIC
+    bank bits of $DD00 (bits 1-0) are captured at a break — CSE's bank 0
+    in place while it runs, so the REPL it draws at 0.0400 shows — and
+    `c` gives the program its bank back; the other bits are the CIA's."""
+    emu = at_prompt
+    run(emu, BANK, BANK15)
+    idle(emu)
+    assert emu.memory.io[0xD00] & 3 == 3, "the VIC not in bank 0 at the prompt"
+    emu.inject_keys(b"C\r")
+    emu.run_until(AFTER_B, max_cycles=3_000_000)
+    assert emu.memory.io[0xD00] & 3 == 2
+
+
 def test_q_gives_basic_its_character_set_back(either):
     """main.md § Exit path (the operator's NIT, 2026-12-05): `Q` leaves
     the C128 in BASIC's upper-case/graphics set with the SHIFT+C= switch

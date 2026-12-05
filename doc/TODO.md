@@ -11659,8 +11659,17 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   `$0E` and `theme_apply`'s colour code predate the port — check
   whether its quote flag is swapped.  Desired: ESC O first.
 
-- [ ] **Behavioural — the c128 `vic_reset` keeps the program's VIC
-  bank.**  The c64 body forces `$DD00` to VIC bank 0; the c128 body
+- [x] **Behavioural — the c128 `vic_reset` keeps the program's VIC
+  bank** — **fixed 2026-12-05** with the font selection: `c128_swap`
+  swaps `$DD00`'s VIC bank bits (the whole byte kept, bits 1–0 given
+  back, as the c64's `font_swap`), so CSE draws in bank 0 at the break
+  and `c` gives the program its bank back; the `g` premise bank 0.
+  GRAPHM (`$D8`) and the VDC's registers 25 and 28 stay the
+  contract's (userland_contract.md § On c128: not written back).
+  Test: test_c128_transit.py `test_a_programs_vic_bank_survives_a_break`
+  (failed before: bank 1 at the prompt).  c128 23 947 → 23 966 (+19).
+  The original entry: **Behavioural — the c128 `vic_reset` keeps the
+  program's VIC bank.**  The c64 body forces `$DD00` to VIC bank 0; the c128 body
   trusts the editor's IRQ, which restores `$D011/$D016/$D018` from its
   shadows but neither `$DD00` nor GRAPHM (`$D8`).  A program's
   `lda #$94 / sta $DD00 / brk` in 40 columns: the REPL draws into

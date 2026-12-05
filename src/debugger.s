@@ -178,11 +178,18 @@ um_fkeys:       .res KEYS_MAX
 irq_rcr:        .res 1          ; main.s's stubs' read of $D506 (c_entry:
 .endif                          ;   take_break, the NMI's returns)
 .ifdef PLATFORM_ZP_SWAP
-um_font:        .res 3          ; the program's font selection, swapped with
+  .ifdef PLATFORM_C64
+FONT_LEN = 3
+  .endif
+  .ifdef PLATFORM_C128
+FONT_LEN = 4
+  .endif
+um_font:        .res FONT_LEN   ; the program's font selection, swapped with
                                 ;   the live one at every transition (c64
                                 ;   font_swap: $D018, $DD00's VIC bank bits,
                                 ;   $0291; c128 c128_swap: VM1, LOCKS bit 7,
-                                ;   COLOR bit 7) — CSE's while the program runs
+                                ;   COLOR bit 7, $DD00's VIC bank bits) —
+                                ;   CSE's while the program runs
 .endif
 .ifdef PLATFORM_VIEW
 ; The view a `g` start found (um_view: given back at the program's end)
@@ -289,9 +296,10 @@ seed_port:
         lda #PORT_SEED
         sta userland_zp_buf + CPU_PORT
   .ifdef PLATFORM_C128
-        ldx #2                  ; the font selection BASIC's SYS finds: the
+        ldx #FONT_LEN - 1       ; the font selection BASIC's SYS finds: the
 @f:     lda font_premise,x      ;   upper-case/graphics set, the SHIFT+C=
-        sta um_font,x           ;   switch free, the 80 columns' standard set
+        sta um_font,x           ;   switch free, the 80 columns' standard
+                                ;   set, VIC bank 0
         dex
         bpl @f
   .endif
@@ -324,7 +332,7 @@ C128_PREMISE_LEN = * - c128_premise
 .ifdef PLATFORM_C128
 .segment "RODATA"
 font_premise:                   ; um_font's order: VM1, LOCKS, COLOR (bit 7
-        .byte $14, 0, 0         ;   of the last two)
+        .byte $14, 0, 0, %11    ;   of these two), $DD00 (bits 1-0: bank 0)
 font_zp: .byte LOCKS, COLOR     ; c128_swap's bit 7 cells, um_font + 1's order
 .segment "CODE"
 .endif
@@ -728,6 +736,13 @@ c128_swap:
         sta 0,x
         dey
         bpl @b
+        lda CIA2_PRA            ; the VIC bank: the whole byte kept, bits
+        tax                     ;   1-0 given back (as the c64's font_swap)
+        eor um_font + 3
+        and #%11111100
+        eor um_font + 3
+        sta CIA2_PRA
+        stx um_font + 3
 fkey_swap:
         lda #RCR_CSE + 2        ; common RAM's bottom 8 K
         sta MMU_RCR

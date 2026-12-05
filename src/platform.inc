@@ -445,6 +445,7 @@ VM1             = $0A2C             ; the 40 columns' $D018, which the editor's
                                     ;   set ($0E / $8E: c128_case.json)
 COLOR           = $F1               ; the print attribute: bit 7 the VDC's
                                     ;   alternate (lower-case) set in 80 columns
+CIA2_PRA        = $DD00             ; bits 1-0: the VIC bank, inverted (%11 = bank 0)
 BASIC_IRQ       = $0A04             ; bit 0: the KERNAL's IRQ calls BASIC's part
 BASIC_WARM_VEC  = $0A00             ; BASIC 7's warm start (record)
 KEYS_MAX        = 10                ; PFKEY's keys

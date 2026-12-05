@@ -558,7 +558,8 @@ register, `$D030`, the function keys' lengths, the font selection
 (the 40-column shadow VM1 `$0A2C`, which the editor's interrupt
 copies to `$D018`; the SHIFT+C= lock, LOCKS `$F7` bit 7; the
 80-column alternate-set bit of the print attribute `$F1`, bit 7:
-`c128_case.json`) — is captured at every break and installed at
+`c128_case.json`; the VIC bank bits of `$DD00`, bank 0 while CSE
+draws at `0.0400`) — is captured at every break and installed at
 every resume (a `g` start begins in BASIC's upper-case/graphics set,
 the lock off; `j` in what the last run left); the page-1 pointer and the
 preconfiguration registers CSE never writes

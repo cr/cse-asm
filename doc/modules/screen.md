@@ -277,7 +277,9 @@ X, Y, `sj_tmp`, and what `CHROUT` clobbers — it tail-calls `CHROUT`)
 
 The program's font selection is not lost: the break captured it
 before (c64 `font_swap`: `$D018`, the VIC bank bits, `$0291`; c128
-`c128_swap`: VM1, LOCKS and COLOR bit 7; m65 `bank_state_swap`:
+`c128_swap`: VM1, LOCKS and COLOR bit 7, `$DD00`'s VIC bank bits
+— CSE's bank 0 in place at the break, where the editor's interrupt
+restores `$D011/$D016/$D018` but not the bank; m65 `bank_state_swap`:
 the character pointer `$D068–$D06A`), and the resume gives it back
 ([userland_contract.md § 2](../userland_contract.md#2-state-contract)).
 
