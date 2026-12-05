@@ -199,6 +199,8 @@ um_vec:         .res 6          ; its IIRQ, IBRK and INMI (0.0314-0319)
 um_vic:         .res 3          ; its $D020 $D021 $D070 (vic_sel)
 um_aud:         .res 1          ; its $D711: the audio DMA, paused while CSE
                                 ;   has the machine (bank_state_swap)
+um_spd:         .res 2          ; its $D031 and $D054: bit 6 of each, FAST and
+                                ;   VFAST, the speed PLAT_TO_USER puts back
 .endif
 
 ; ── CODE ───────────────────────────────────────────────────────────────
@@ -678,7 +680,8 @@ fkey_swap:
 ; (um_d030; the premise's, before the kernel uses the interface ROM);
 ; the display's selection ($D020 $D021 $D070, um_vic) before the
 ; hygiene writes CSE's; the audio DMA's control ($D711, um_aud), its
-; AUDEN cleared; SYSFLAGS (um_sysflags).  CSE's SYSFLAGS bits come with the hygiene.  At every break, and
+; AUDEN cleared; the speed bits ($D031, $D054: um_spd); SYSFLAGS
+; (um_sysflags).  CSE's SYSFLAGS bits come with the hygiene.  At every break, and
 ; first in seed_bank_state (the cold start's).  Clobbers: A, X, Y.
 bank_state_swap:
         ldx #5                  ; the vectors 6 bytes, the record 4
@@ -708,6 +711,10 @@ bank_state_swap:
         sta um_aud              ;   (AUDEN off: a looped sample does not
         and #$7F                ;   drone on at the prompt; it reads back,
         sta AUD_CTRL            ;   m65_machine.json)
+        lda VIC3_CTRL_B         ; the speed bits (FAST, VFAST: bit 6 of each)
+        sta um_spd              ;   before vic_reset sets CSE's
+        lda VIC4_CTRL_C
+        sta um_spd + 1
         M45_EOM                 ; the break's hold ends here (the stub's MAP
                                 ;   opened it): CSE's vectors, record and
                                 ;   $D030 are in place; the KERNAL call

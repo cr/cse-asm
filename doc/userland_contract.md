@@ -207,7 +207,15 @@ The four tiers, for a program run under CSE on the MEGA65
   cleared at the break, so a looped sample does not drone on at the
   prompt, and the program's `$D711` written back by every resume (a
   fresh `g` starts with it off: the break's paused value is the
-  premise's); the **interrupt vectors** `IIRQ`, `IBRK` and `INMI`
+  premise's); the **CPU speed bits** — `$D031` bit 6 (FAST) and `$D054`
+  bit 6 (VFAST), likewise, CSE running at 40 MHz meanwhile: `$D054`'s
+  bit merged back at every resume, `$D031`'s only when it differs from
+  CSE's (a `$D031` write re-derives the display, recorded: so a program
+  that runs with FAST off resumes in a re-derived text mode — in 80 × 50
+  on a real MEGA65 that shows 25 of its 50 rows until the program sets
+  its own display or the next break); a speed set with `POKE 0,64` /
+  `POKE 0,65` shows in no register CSE can read (`m65_machine.json`)
+  and is left as it is; the **interrupt vectors** `IIRQ`, `IBRK` and `INMI`
   (`$0314–$0319`), likewise: while CSE has the machine the KERNAL's
   own IRQ handler and CSE's BRK and NMI entries are in place, so a
   program's IRQ or NMI code does not run behind the debugger's back,
@@ -242,8 +250,7 @@ The four tiers, for a program run under CSE on the MEGA65
   writes `$D053`'s shadow mask: the configuration's and the freezer's
   display settings), and the border and text
   positions the hot registers re-derive do not survive a break: `c`
-  resumes the program in CSE's text mode) and with them the CPU speed
-  (`$D031` FAST, `$D054` VFAST: a program resumes at 40 MHz); the
+  resumes the program in CSE's text mode); the
   KERNAL screen editor's modes and window (`ESC O`, `HOME HOME`: quote and insert
   mode off, the full screen) and the keys typed while the program
   ran; the KERNAL's base page `$90–$FA`, which its IRQ and the calls

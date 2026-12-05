@@ -1194,6 +1194,36 @@ def test_the_audio_dma_is_paused_while_cse_has_the_machine(emu):
     assert m.read_flat(0x1700) & 0x80 == 0
 
 
+@pytest.mark.parametrize("d031,d054", [(0x40, 0x00), (0x00, 0x00), (0x40, 0x40)],
+                         ids=["vfast-off", "both-off", "both-on"])
+def test_a_programs_speed_bits_survive_a_break(emu, d031, d054):
+    """userland_contract.md § 2 On m65 (M5): the program's speed bits —
+    $D031 bit 6 (FAST), $D054 bit 6 (VFAST); they read back,
+    m65_machine.json — are captured at a break (CSE runs at its own
+    meanwhile) and put back by `c`: $D054's alone always, $D031's only
+    when it differs (a $D031 write re-derives the display)."""
+    ready(emu)
+    m = emu.memory
+    code = []
+    for reg, bit in ((0xD031, d031), (0xD054, d054)):  # LDA reg · AND #$BF · ORA #bit · STA reg
+        code += [0xAD, reg & 0xFF, reg >> 8, 0x29, 0xBF, 0x09, bit, 0x8D, reg & 0xFF, reg >> 8]
+    code += [0x00, 0x42]                                # BRK
+    readback = []
+    for k, reg in enumerate((0xD031, 0xD054)):          # LDA reg · STA $1700+k
+        readback += [0xAD, reg & 0xFF, reg >> 8, 0x8D, k, 0x17]
+    user_code(emu, code + readback + [0x60], at=CODE)
+    run_user(emu, CODE, stop="main_loop_top")
+    assert m[emu.cell("dbg_reason")] == DBG_BRK
+    assert (m[0xD031] & 0x40, m[0xD054] & 0x40) == (0x40, 0x40), "CSE not at its speed"
+    emu.write_word(emu.cell("brk_pc"), word(emu, "brk_pc") + 2)
+    d031_writes = m.io_log["W $D031"]
+    resume(emu, stop="main_loop_top")
+    assert m[emu.cell("dbg_reason")] == DBG_RTS
+    assert (m.read_flat(0x1700) & 0x40, m.read_flat(0x1701) & 0x40) == (d031, d054)
+    if d031:                                            # FAST as CSE's: no $D031 write
+        assert m.io_log["W $D031"] - d031_writes <= 1   # (the next break's vic_reset)
+
+
 # ── the stack page and E (userland_contract.md § 4, On m65) ─────────
 
 E_FLAG = 0x20                            # P bit 5 on the 45GS02

@@ -133,7 +133,9 @@ place); the display's selection — `$D020`, `$D021`, `$D070`
 (`um_vic`) — before the hygiene's `vic_reset` and `theme_apply`
 write CSE's; the audio DMA's control `$D711` (`um_aud`), then its
 `AUDEN` (bit 7) cleared — the DMA paused while CSE has the machine (M5;
-the enable reads back, `m65_machine.json`); then `EOM`, which ends the hold the stub's `MAP`s opened
+the enable reads back, `m65_machine.json`); the speed registers
+`$D031` and `$D054` (`um_spd`: their bit 6, FAST and VFAST), before
+`vic_reset` writes CSE's; then `EOM`, which ends the hold the stub's `MAP`s opened
 ([platform_layer.md § User transitions](../platform_layer.md#user-transitions), *The entry hold*); last the
 program's `SYSFLAGS` (`um_sysflags`), a KERNAL call that could not run
 inside the hold
@@ -235,7 +237,9 @@ has pushed the mode on the kernel's stack):
    stub_user`, which installs the user's map and restores them;
    before it, inside its `MAP` hold, `$D030`, the border, the
    background and `$D070` (`um_vic`), the audio DMA's `$D711`
-   (`um_aud`), the CPU port, the
+   (`um_aud`), the speed — `$D054`'s VFAST merged back, `$D031`'s
+   FAST only when it differs (`um_spd`; a `$D031` write re-derives the
+   display) —, the CPU port, the
    KERNAL's map record (`um_kmap`) and `IIRQ`, `IBRK` and `INMI`
    (`um_vec`) are the user's again — the vectors inside the hold, so no IRQ finds
    the program's handler under CSE's map — and `E` is cleared (`cle`)
@@ -389,8 +393,8 @@ program's bank state (`step_bp_arm`,
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (10 bytes; 55 on m65):** the m65 adds `um_kmap`,
-`um_sysflags`, `um_vic`, `um_aud`, `um_vec`, `run_bank`, and with the c128 the
+**State** — **BSS (10 bytes; 57 on m65):** the m65 adds `um_kmap`,
+`um_sysflags`, `um_vic`, `um_aud`, `um_spd`, `um_vec`, `run_bank`, and with the c128 the
 view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's
 bank state cells are § dbg_init's).
 
@@ -405,6 +409,7 @@ bank state cells are § dbg_init's).
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
 | `um_vic` | 3 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070`, captured with the bank state |
+| `um_spd` | 2 (m65 only) | no (debug labels: tests) | the program's `$D031` and `$D054` (bit 6 of each: FAST, VFAST), captured at a break, put back by every resume (M5) |
 | `um_aud` | 1 (m65 only) | no (debug labels: tests) | the program's `$D711` (the audio DMA's control), captured at a break with its `AUDEN` then cleared, written back by every resume (M5) |
 | `um_vec` | 6 (m65 only) | no (debug labels: tests) | the program's `IIRQ`, `IBRK` and `INMI` (`0.0314–0319`), captured with the bank state |
 | `run_bank` | 1 (m65 only) | yes (repl.s) | a seeded start's bank: 0 for a CPU start, else the far start's (1, 4 or 5); read by `seed_bank_state` and `far_map` (§ run_user); in the step-state block, so `dbg_init` zeroes it |

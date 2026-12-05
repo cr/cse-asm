@@ -289,6 +289,7 @@ VIC4_KEY0       = $47               ;   VIC-IV's $47 $53 (VIC-III $A5 $96,
 VIC4_KEY1       = $53               ;   any other pair the VIC-II's)
 D030_SEED       = $64               ; the run premise's
 AUD_CTRL        = $D711             ; the audio DMA's control: bit 7 AUDEN (M5)
+VIC3_CTRL_B     = $D031             ; VIC-III control B: bit 6 FAST (a hot register)
 CIA2_ICR        = $DD0D             ; interrupt control: a read clears the
                                     ;   flags and lets go of /NMI
 ZP_SAVE_LEN     = 2                 ; the user-ZP view's image: the CPU
@@ -615,6 +616,18 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         bpl :-
         lda um_aud                  ; the audio DMA as the program left it
         sta AUD_CTRL
+        lda VIC4_CTRL_C             ; its speed: VFAST ($D054 bit 6) merged
+        eor um_spd + 1              ;   in; FAST ($D031 bit 6) only when it
+        and #$40                    ;   differs — a $D031 write re-derives
+        eor VIC4_CTRL_C             ;   the display (m65_machine.json)
+        sta VIC4_CTRL_C
+        lda VIC3_CTRL_B
+        eor um_spd
+        and #$40
+        beq :+
+        eor VIC3_CTRL_B
+        sta VIC3_CTRL_B
+:
         lda userland_zp_buf + CPU_DDR
         sta a:CPU_DDR
         lda userland_zp_buf + CPU_PORT
