@@ -12181,6 +12181,18 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   has 33 B and the 6502 30 B before their next block — a raise is
   likely, in its own commit.  A miss past 50 % comes back to the
   operator.
+  **Measured first (2026-12-05, the operator's A; xmega65, ROM 920421,
+  40 MHz, a D81 by c1541; a 45GS02 probe, CIA2's chained timers and the
+  frame counter `$D7FA` agreeing):** the KERNAL's `LOAD` (SETBNK 4,
+  SA 0) 16 KB in 3 931 µs, 32 KB in 6 510 µs; OPEN + CHKIN + CHRIN +
+  READST a byte, as `fs_getc` reads, 16 KB in 321 771 µs (82×), 32 KB
+  in 653 795 µs (100×); with `$90` for READST 639 455 µs (98×); with
+  ~345 cycles a byte of loop beside it 463 381 µs (118×): CHRIN's own
+  channel costs ~780 cycles a byte at 40 MHz, `LOAD` copies blocks out
+  of the drive's buffer.  (xemu may not model a floppy's sector timing;
+  D81 images, the usual case, are what was measured.)  Past the
+  delta's 3× gate: **the m65's half of A stopped** before any code;
+  the ruling goes back to the operator.
 
 - [x] **Behavioural — a name defined twice in a source is no error**
   — **fixed 2026-11-30**: `sym_define` reports a name already defined
