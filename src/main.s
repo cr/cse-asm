@@ -283,9 +283,18 @@ FK_F2 = * - fk_keys + 1
 .segment "CODE"
 
 ; ═════════════════════════════════════════════════════════════
-; Layer 1: _main (cold init)
+; Layer 1: _main (cold init).  c64: steps 1-10 and the bulk of 11 are
+; cold_steps, in the LOADER segment: the loader jumps to them after its
+; copies, they jump to _main, which clears the loader's page with the
+; rest (main.md § Layer 1).  m65, c128: _main is step 1.
 ; ═════════════════════════════════════════════════════════════
-.proc _main
+.ifdef PLATFORM_LOADER_STEPS
+        .segment "LOADER"
+        .export cold_steps
+cold_steps:
+.else
+_main:
+.endif
         ; ── 1. Keyboard / charset-switch setup ──
 .ifdef PLATFORM_C64
         lda #$80                ; every key repeats (bit 7 set: the
@@ -392,12 +401,14 @@ FK_F2 = * - fk_keys + 1
         sta DMA_LIST_HI
         lda #<prog_fill_job
         sta DMA_START_ENH
-.elseif .not .defined(PLATFORM_APART)
-        ; by pages, up to the runtime's (the border's code first)
+.endif
+.ifdef PLATFORM_LOADER_STEPS
+        ; by pages from the one above this code's, up to the runtime's
+        ; (the border's code first); _main then clears this page
         ldx #>__BORDER_RUN__    ; X = its page
         ldy #<WORKSTART         ; (0: page-aligned)
         sty rp_ptr
-        lda #>WORKSTART
+        lda #(>WORKSTART) + 1
         sta rp_ptr+1
         tya
 @work:  sta (rp_ptr),y
@@ -406,7 +417,16 @@ FK_F2 = * - fk_keys + 1
         inc rp_ptr+1
         cpx rp_ptr+1
         bne @work
+        jmp _main               ; A = Y = 0
         .assert <WORKSTART = 0, error, "the workspace fill goes by pages"
+        .import __LOADER_RUN__, __LOADER_SIZE__
+        .assert __LOADER_RUN__ + __LOADER_SIZE__ <= WORKSTART + $100, error, "c64: the loader outgrows the page _main clears"
+
+        .segment "CODE"
+_main:                          ; In: A = Y = 0
+@page:  sta WORKSTART,y         ; the loader's page, the BASIC line's
+        iny
+        bne @page
 .endif
 
         ; ── 12. Global state, I/O, theme, charset: the recover path's
@@ -442,7 +462,6 @@ FK_F2 = * - fk_keys + 1
         ;       drawn; the prompt is drawn by main_loop_top's first
         ;       `jsr show_prompt`.
         jmp main_loop_top
-.endproc
 
 ; ═════════════════════════════════════════════════════════════
 ; Layer 3: Reason-named warmstart entry points.

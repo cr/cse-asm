@@ -16,7 +16,9 @@
 `main.s` at `$0801`; `loader_entry` is the first byte of the LOADER
 segment at `$080D`).  Registers, stack and `$01` are whatever BASIC
 left.
-**Out:** does not return.  Tail-jumps to `_main` after relocation:
+**Out:** does not return.  Tail-jumps to main.s's `cold_steps` (cold
+init's one-time steps, the rest of the LOADER segment,
+[main.md § cold_steps](main.md#cold_steps)) after relocation:
 BORDER + CODE + RODATA at their runtime addresses, BSS zeroed, KDATA and
 KCODE at their runtime addresses under the KERNAL.  `$01` is unchanged.
 **Clobbers:** A, X, Y; SP (reset to `STACK_TOP`); ZP `$02–$05` (`ptr1`,
@@ -81,7 +83,8 @@ count; `$06` / `$07` are where `SYS` leaves A and X); `$0100–$013D`
 (the job loop, the copier and the entry); BASIC's input buffer; `$0A04` bit 0.
 
 **State:** none — the loader runs once and is overwritten.
-**Depends on:** main (`_main`) — the loader's final `jmp` target after
+**Depends on:** main (c64: `cold_steps`; m65, c128: `_main`) — the
+loader's final `jmp` target after
 relocation is complete (on m65: the address it writes into the
 stub's cold target; on c128 also `c_exit_irq`, the exit stub's
 operand); on m65 also mem (the `BORDER` segment's image,
@@ -113,7 +116,7 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
 - **c64.**  Tier I, `test_loader.py`: the unrelocated PRG of the 6510
   build (the loader and the Python relocation are the same code for
   both builds) is put in memory and the real `loader_entry` runs up to its
-  `jmp _main`; every relocated segment must equal what
+  `jmp cold_steps`; every relocated segment must equal what
   `EmuBase._relocate_segments()` (the Python relocation every other
   Tier I test loads through) produces, and the BSS must be zeroed.
   Unit-tier isolation would need synthesised linker symbols and is
@@ -139,7 +142,10 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
 The loader is a discardable bootstrap stage that runs once at PRG
 startup and is never re-entered.  Its memory is reclaimed as user
 workspace after `_main` takes over (cold init fills the workspace
-from `$0800` with `$00`).
+from `$0800` with `$00`).  On the c64 the LOADER segment carries
+cold init's one-time steps too (main.s's `cold_steps`, linked after
+loader.o's part): they run once, from memory the fill clears, and
+cost no resident byte.
 
 Sequence (LOADER segment, load = run = $080D):
 
@@ -157,7 +163,11 @@ Sequence (LOADER segment, load = run = $080D):
    the KERNAL (two link-time asserts pin it).  Pure stores under the
    KERNAL reach the RAM beneath it whatever `$01` says, so the copy
    needs no banking.
-5. `jmp _main` — control transfers to the runtime image.
+5. `jmp cold_steps` — cold init's steps 1–10 and the workspace fill
+   from `$0900` ([main.md § Layer 1](main.md#layer-1-_main-cold-init-one-time-setup)),
+   which call the runtime image and end in `jmp _main`.  The segment
+   ends below `$0900` (asserted at link time in main.s): `_main`
+   clears page `$08` last.
 
 Only BSS is zeroed.  The rest of the banked RAM under the KERNAL
 (KBSS: the symbol table and name heap, `main.s`'s `COLD_ZP` snapshot,
@@ -230,9 +240,9 @@ this document.
 - The loader runs in its own address space ($080D–$08xx; `$200D`+ on
   m65) and **must not call any code outside the LOADER segment** —
   the KERNAL's jump table excepted — until the relocation is
-  complete.  After `jmp _main`, the LOADER memory becomes
-  user workspace.
-- `_main` snapshots `$01–$7F` (c128 `$01–$8F`) for the exit to BASIC
+  complete (c64: `cold_steps`, after step 4, calls the runtime image).
+  After `jmp _main`, the LOADER memory becomes user workspace.
+- Cold init (c64: `cold_steps`) snapshots `$01–$7F` (c128 `$01–$8F`) for the exit to BASIC
   after the loader ran, so the BASIC-side values of `$02–$05` (c128
   `$02–$07`) are the loader's leftovers, not BASIC's.
 - Only assembled with `.setcpu "6502"` — never use illegal or CMOS

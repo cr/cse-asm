@@ -33,6 +33,8 @@ PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under the I/O by the CPU
 PLATFORM_HEAP_UNDER_IO  = 1     ; the symbol-name heap under the I/O, beside the screen
                                 ;   save: in view whenever the KERNAL is out ($01 = $34,
                                 ;   all RAM — symtab.md § Name heap)
+PLATFORM_LOADER_STEPS   = 1     ; cold init's one-time steps in the loader, which the
+                                ;   workspace fill then clears (main.md § Layer 1)
 .endif
 .ifdef PLATFORM_M65
 PLATFORM_BASE_PAGE      = 1     ; CSE's cells on a page of its own (B)

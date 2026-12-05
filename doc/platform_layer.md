@@ -129,6 +129,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_KCALL_THUNK` | a KERNAL call goes through a thunk (`kc_<entry>`) | — | ✓ | ✓ |
 | `PLATFORM_XCODE` | the KERNAL-free hot code has a segment of its own: `SEG_XCODE` is `XCODE` ([build_system.md § Segments by visibility](build_system.md#segments-by-visibility)) | — | — | ✓ |
 | `PLATFORM_BORDER` | code that runs under the program's configuration lives in the `BORDER` segment | ✓ | — | — *(that code is common RAM's: the stubs and the resume, [§ User transitions](#user-transitions))* |
+| `PLATFORM_LOADER_STEPS` | cold init's one-time steps (1–10, the workspace fill from `$0900`) are `cold_steps` in the `LOADER` segment, which the fill then clears: the loader lies in the workspace ([main.md § Layer 1](modules/main.md#layer-1-_main-cold-init-one-time-setup)) | ✓ | — *(the loader runs in the `$2000` window the CSE map replaces)* | — *(the loader runs in bank 0, `_main` in bank 1)* |
 | `PLATFORM_IRQ_LIVE` | the program's IRQ vector stays live across a resume (interrupts held off before it) | ✓ | — | ✓ |
 | `PLATFORM_SYM_512` | 512 symbol slots of 8 bytes by pointer, the name heap under the monitor ROM | — | ✓ | — |
 | `PLATFORM_DIR_BUFFER` | the directory is loaded into a far buffer, not streamed | — | ✓ | — |

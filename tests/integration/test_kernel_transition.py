@@ -104,8 +104,10 @@ def _scr(ch):
 
 
 class Session:
-    """Real cold init, then commands typed on the prompt row and
-    executed by RETURN through main_loop — the path a user takes.
+    """Real cold init (from `cold_steps`: the PRG relocated by
+    load_prg(), the loader's own copies done), then commands typed on
+    the prompt row and executed by RETURN through main_loop — the path
+    a user takes.
     `idle()` runs until main_loop polls an empty keyboard buffer.
     The cold init runs once per build; each session is a copy of that
     booted, idle machine."""
@@ -119,7 +121,7 @@ class Session:
             e = self.e = C64Emu()
             e.load_prg(prg, map_path)
             self.WAIT = _local_after(map_path, "main_loop", "@wait")
-            e.run_until(e.sym("main_loop_top"), start_at=e.sym("_main"),
+            e.run_until(e.sym("main_loop_top"), start_at=e.sym("cold_steps"),
                         max_cycles=3_000_000)
             self.idle()
             Session._booted[key] = (e, self.WAIT)
@@ -218,7 +220,7 @@ VIC_LEFT = {0xD011: 0x00, 0xD016: 0x00, 0xD018: 0x00, 0xD015: 0xFF,
 
 
 def _boot(cse_prg, planted):
-    """Cold init from `_main`, watching the fault path; `planted`: what
+    """Cold init from `cold_steps`, watching the fault path; `planted`: what
     BASIC leaves in zero page after RUN ($A5 and CHRGET at $73-$8A),
     and the VIC as VIC_LEFT."""
     e = C64Emu()
@@ -232,7 +234,7 @@ def _boot(cse_prg, planted):
             e.memory[r] = v
     hits = e.run_until_with_watch(
         e.sym("main_loop_top"), [e.sym("cse_brk_handler"), e.sym("cse_recover")],
-        start_at=e.sym("_main"), max_cycles=2_000_000)
+        start_at=e.sym("cold_steps"), max_cycles=2_000_000)
     return e, hits
 
 
@@ -1451,7 +1453,7 @@ class TestExitToBasic:
     def test_q_yes_restores_and_enters_basic(self, session):
         s, e = session, session.e
         # A real SYS from BASIC snapshots $01 = $37 (BASIC in); C64Emu
-        # starts _main at $36, which would send `jmp ($A002)` into the
+        # starts cold_steps at $36, which would send `jmp ($A002)` into the
         # RAM under BASIC (CSE's own CODE: layout-dependent garbage).
         cold_zp = e.sym("COLD_ZP")
         e.memory.ram[cold_zp] = 0x37

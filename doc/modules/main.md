@@ -36,8 +36,9 @@ of the booted machine.  Its
 virtual drive's traps serve a `main_loop` that saves (F2).
 [`tests/integration/test_step_rom.py`](../../tests/integration/test_step_rom.py)
 covers the step-into-KERNAL fallback.  Every C64Emu integration test
-also boots the production PRG through the loader → `_main` →
-`main_loop` path.  Unit-tier isolation is not productive: the
+also boots the production PRG through the `cold_steps` → `_main` →
+`main_loop` path (`load_prg()` stands in for the loader's copies,
+`test_loader.py` holds the two equal).  Unit-tier isolation is not productive: the
 synthesised state needed to drive the dispatcher in isolation
 (vector table, banking config, BRK frame, ZP flags) is essentially
 the integration-tier setup minus the work that makes it observable.
@@ -62,18 +63,32 @@ entry, an **On c128** paragraph the c128's (since C2 the kernel side,
 since C3 the user side).
 
 ### _main
-**In:** jumped to by `loader.s` after relocation (BSS zero, KDATA in
-place); SP = `STACK_TOP`.
-**Out:** does not return — runs the cold-init sequence (§ Layer 1)
-and `jmp main_loop_top`.
+**In:** jumped to by `cold_steps` (below), A = Y = 0; SP = `STACK_TOP`.
+**Out:** does not return — clears the workspace's first page (the
+BASIC line's and the loader's, `$0800–$08FF`), runs the rest of the
+cold-init sequence (§ Layer 1, steps 12–14) and `jmp main_loop_top`.
 **Clobbers:** everything.
 
-**On m65:** reached from the resident stub's cold entry under the CSE
+### cold_steps
+**In:** jumped to by `loader.s` after relocation (BSS zero, KDATA and
+KCODE in place); SP = `STACK_TOP`.
+**Out:** does not return — runs § Layer 1's steps 1–10 and step 11's
+fill from `$0900`, then `jmp _main`.  c64 only: it lies in the
+`LOADER` segment, after the loader's own code (`$080D–$08xx`, link
+order: loader.o before main.o; asserted to end below `$0900`), so it
+runs once and the page it lies in is `_main`'s to clear — no resident
+byte for the one-time steps.
+**Clobbers:** everything.
+
+**On m65:** `_main` is the whole sequence, steps 1–14 (no
+`cold_steps`: the m65 and the c128 have no `PLATFORM_LOADER_STEPS`).
+Reached from the resident stub's cold entry under the CSE
 map, after the loader's install ([loader.md](loader.md)); SP = `STACK_TOP`,
 `B = CSE_BP`, interrupts off.  Same sequence, with the per-step
 differences of § Layer 1.
 
-**On c128:** jumped to under `$7E` after the loader's install
+**On c128:** `_main`, steps 1–14 as on m65, jumped to under `$7E`
+after the loader's install
 ([loader.md](loader.md)); SP = `STACK_TOP`, interrupts off.  The
 sequence with the c128's steps: the cold-ZP snapshot of `$01–$8F`
 and the zeroing of `$02–$8F`, as on the c64 (BASIC 7's page 0, the
@@ -98,7 +113,7 @@ Afterwards a BRK and an NMI reach the handlers whatever the memory
 configuration.
 **Clobbers:** A, X
 
-Called by `_main` (step 4, before any bank-out) and by
+Called by cold init (step 4, before any bank-out) and by
 `hw_reinit_body`.  One loop over one 8-byte table writes two runs,
 $FFFF down to $FFFA and, for the low four, $0319 down to $0316 (the
 table's first two words serve both: `INMI` and the NMI shadow are the
@@ -365,7 +380,7 @@ Callers: `cse_recover`, `cse_end_debug`, `repl.s`'s `R`, and on m65 `take_break_
 
 ### cse_stop
 RUN/STOP at a page stop ([screen.md § Paging](screen.md#paging)),
-reached through `pg_vec`, which `_main` sets: SP := `reg_sp`, as
+reached through `pg_vec`, which cold init sets: SP := `reg_sp`, as
 `cse_refresh`; `abandon` — `refresh_body`'s first half: the state, the
 KERNAL in, the dispatch's and the key chain's flags, an assembly's CPU
 (`asm_abort`), a transfer's channel and file (`disk_abort`) —; a fresh
@@ -454,8 +469,8 @@ m65 zp.s's BSS — `esc_armed` alone in CSE's base page.
 
 | Cell | c64 | Purpose |
 |---|---|---|
-| `warm_guard` | `$0F` | `cse_recover` re-entry guard; 0 from cold init (`_main` step 2, as all of CSE's ZP). |
-| `stop_cooldown` | `$13` | RUN/STOP edge filter (§ Keyboard), also set by repl.s's `hygiene_after_userland`; 0 from cold init (`_main` step 2, as all of CSE's ZP). |
+| `warm_guard` | `$0F` | `cse_recover` re-entry guard; 0 from cold init (step 2, as all of CSE's ZP). |
+| `stop_cooldown` | `$13` | RUN/STOP edge filter (§ Keyboard), also set by repl.s's `hygiene_after_userland`; 0 from cold init (step 2, as all of CSE's ZP). |
 | `main_key` | `$2C` | the key `main_loop` is dispatching. |
 | `run_user_pending` | `$36` | `MODE_NONE` (0) / `MODE_JUMP` (1) / `MODE_RESUME` (2), from `src/run_state.inc`: set by repl.s's `j`/`g`/`c`/`t`/`o`, dispatched by `main_loop` after `exec_line` returns; 0 from `hw_reinit_body`. |
 | `esc_armed` | — | (m65, base page; c128, page 0) the REPL's last key was ESC: a following 4, 5 or 8 (c128: X, 4 or 8) switches the screen mode. |
@@ -490,9 +505,13 @@ disk (`disk_abort`), strings, zp; on m65 expr (`expr_reset`) and help (`help_pop
 
 #### Layer 1: `_main` (cold init, one-time setup)
 
-Runs once after `loader.s` jumps to `_main`.  Sequence is
+Runs once after `loader.s`'s jump.  Sequence is
 ordered by dependency: each step's prerequisites are satisfied
-by earlier steps, with no hidden cross-subsystem reach-ins.
+by earlier steps, with no hidden cross-subsystem reach-ins.  On the
+c64 (`PLATFORM_LOADER_STEPS`) steps 1–10 and step 11's fill from
+`$0900` are `cold_steps`, in the `LOADER` segment: they run once from
+the loader's memory, which step 11 then clears, and `_main` is the
+resident rest — page `$08` and steps 12–14.
 
 1. **Keyboard / charset-switch setup.**  `KEY_REPEAT` = $80 (every
    key repeats; with bit 7 set the KERNAL ignores bit 6); `$0291` =
@@ -524,8 +543,10 @@ by earlier steps, with no hidden cross-subsystem reach-ins.
     (`__ZP_LAST__` = `ZP_FILL_END` = `$80`, asserted at link time), so
     there is nothing to fill and the user's `$80` is never written.
 11. **Workspace fill** — `$00` from `$0800` up to the page of
-    `__BORDER_RUN__` (the runtime start), by pages (this also wipes the
-    BASIC stub and the loader).
+    `__BORDER_RUN__` (the runtime start), by pages: `cold_steps` from
+    `$0900` up (through `rp_ptr`, which ends at the runtime's page),
+    then `_main` page `$08` — the BASIC stub, the loader and
+    `cold_steps` themselves.
 12. **Global state, I/O, screen** — `hw_reinit_body`, the recover
     path's body (idempotent: it runs steps 4 and `dbg_init` again,
     then the REPL's globals, `io_init`, `theme_init`, `restore_colors`,
@@ -683,7 +704,7 @@ that returns):
 
 | Entry | SP |
 |---|---|
-| `_main` | `STACK_TOP` (loader's reset; balanced `jsr`s) |
+| `_main` | `STACK_TOP` (loader's reset; balanced `jsr`s — in `cold_steps` too) |
 | `handler_finalize` (end of every userland break) | `reg_sp` — the user's SP at the break |
 | `cse_refresh` | `reg_sp` (`STACK_TOP` without a session) |
 | `cse_recover` | `STACK_TOP` |
@@ -949,7 +970,7 @@ Handled by `ed_handle_key`.  See [editor.md](editor.md).
 ## Caveats
 
 - **Cold-init sequence prerequisite.**  `sym_clear` (step 6) must run
-  before any code that can call `sym_define` — in `_main` that is
+  before any code that can call `sym_define` — in cold init that is
   `define_ws_syms` (step 8).  Before `sym_clear`, `_st_heap` is
   BSS-zero and a `sym_define` would copy its name through `$0000`,
   over the CPU port and CSE's ZP.  The same constraint applies to any

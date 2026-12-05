@@ -256,9 +256,11 @@ address ($080D).  It copies BORDER+CODE+RODATA from their LOADIMG
 position to their RUNTIME position, zeros BSS, copies KDATA and
 KCODE (the cold code) under the KERNAL as one block (KCODE follows
 KDATA in LOADIMG and in KHIGH, asserted at link time), then `jmp
-_main`.  After the
-jump, the loader's memory ($0800–LOADER_END) becomes part of the
-workspace.
+cold_steps`: cold init's one-time steps, main.s's part of the LOADER
+segment ([main.md § Layer 1](modules/main.md#layer-1-_main-cold-init-one-time-setup)),
+which end in `jmp _main`.  `_main` clears the loader's memory
+($0800–LOADER_END, below `$0900` by a link-time assert) as part of
+the workspace.
 
 **Copy direction: top-down.**  The loader uses a reverse-direction
 memcpy (highest byte first) for the CODE+RODATA and KDATA+KCODE

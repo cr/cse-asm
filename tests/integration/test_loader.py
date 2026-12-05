@@ -7,8 +7,9 @@ Contract source: [loader.md § Design](../../doc/modules/loader.md#design).
 Every other Tier I test loads the PRG through `EmuBase.load_prg()`,
 whose `_relocate_segments()` copies each segment in Python, "as the
 loader does".  This test holds the two to each other: it puts the
-unrelocated PRG in memory, runs the real `loader_entry` up to the
-`jmp _main`, and compares every relocated segment with what
+unrelocated PRG in memory, runs the real `loader_entry` up to its
+`jmp cold_steps` (cold init's one-time steps, main.s's part of the
+LOADER segment), and compares every relocated segment with what
 `_relocate_segments()` produces — and checks the BSS is zeroed.  The
 loader and `_relocate_segments()` are the same code for both C64
 builds: the 6510 build stands for both.
@@ -37,7 +38,7 @@ def test_loader_entry_matches_python_relocation(cse_prg):
     emu._load_symbols(map_path)                      # symbols only, no copy
     bss, bss_size = emu.sym("__BSS_RUN__"), emu.sym("__BSS_SIZE__")
     emu._ram[bss:bss + bss_size] = [0xA5] * bss_size  # stale RAM
-    emu.run_until(emu.sym("_main"), start_at=emu.sym("loader_entry"),
+    emu.run_until(emu.sym("cold_steps"), start_at=emu.sym("loader_entry"),
                   max_cycles=2_000_000)
 
     for name, run, size in _segments(emu):

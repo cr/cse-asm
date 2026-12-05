@@ -554,7 +554,7 @@ holds:
 - `init_cse(editor=False)`: cse's cold-init routines by symbol
   (`theme_init`, `restore_colors`, `setup_interrupts`, `bp_init`,
   `dbg_init`, `sym_clear`; `ed_ensure_init` with `editor`) — the
-  order `_main` runs them in;
+  order cold init runs them in;
 - `insert_text(data)`: the editor's gap buffer seeded at the cursor
   through `ed_ensure_init` and `gb_insert` per byte, as typed keys do;
   the count `gb_insert` refused.
@@ -2857,7 +2857,8 @@ command's output is read back from screen RAM.
 **A typed session** (`Session` in
 `tests/integration/test_kernel_transition.py`).  For behaviour that
 depends on the real cold init and the main loop — the debug session,
-RESTORE, warm starts — `Session(cse_prg)` runs `_main` to
+RESTORE, warm starts — `Session(cse_prg)` runs `cold_steps` (cold
+init from its first step, the loader's copies `load_prg()`'s) to
 `main_loop_top` and idles; `s.type("j $3000")` writes the command after
 the prompt, queues RETURN and runs until the main loop polls an empty
 keyboard buffer again; `s.start(cmd)` queues without running (to

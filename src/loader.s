@@ -4,9 +4,10 @@
 ; Runs once at startup from the LOADER segment ($080D).
 ; Copies CODE+RODATA from their load position to the runtime
 ; position in high memory, zeros BSS, copies KDATA + KCODE (the cold
-; code) as one block to $EF93+ under the KERNAL, then jumps to _main
-; (now at its runtime address).
-; After the jump, the loader's memory is reclaimed as workspace.
+; code) as one block under the KERNAL, then jumps to main.s's
+; cold_steps (cold init's one-time steps, in this segment too), which
+; end in _main (now at its runtime address).
+; _main reclaims the loader's memory as workspace.
 ;
 ; Copy direction: **top-down** (backward memcpy — highest byte
 ; first).  CSE always has dst > src for both copies (CODE+RODATA,
@@ -23,7 +24,7 @@
 .ifdef PLATFORM_C64
 
 ; ── Imports ──────────────────────────────────────────────────
-        .import _main
+        .import cold_steps              ; main.s: in this segment, after this file's part
 
         .import __BORDER_LOAD__, __BORDER_RUN__, __BORDER_SIZE__
         .import __CODE_SIZE__, __RODATA_SIZE__
@@ -67,7 +68,7 @@ loader_entry:
         lda #<__BSS_SIZE__
         jsr zero_pages
 
-        ; ── 4. Copy KDATA + KCODE to $EF93+, one block ───────
+        ; ── 4. Copy KDATA + KCODE under the KERNAL, one block ─
         ; Pure writer: stores under KERNAL pass through to RAM
         ; regardless of $01 bit 1, so no banking is needed.
         .assert __KDATA_LOAD__ + __KDATA_SIZE__ = __KCODE_LOAD__, error, "KCODE loads right after KDATA"
@@ -84,8 +85,8 @@ loader_entry:
         lda #<(__KDATA_SIZE__ + __KCODE_SIZE__)
         jsr copy_pages_back
 
-        ; ── 5. Jump to _main (now at runtime address) ────────
-        jmp _main
+        ; ── 5. Cold init's one-time steps (main.s), then _main ──
+        jmp cold_steps
 
 ; ── copy_pages_back — backward copy A + X*256 bytes ──────────
 ; Copies from (ptr1 .. ptr1+size-1) to (ptr2 .. ptr2+size-1)
