@@ -31,7 +31,7 @@ UI / debugger / assembler chrome strings consumed by repl.s:
 `str_rts`, `str_at`, `str_nmi`, `str_dbg`, `str_bp_clr`,
 `str_deleted`, `str_syntax`, `str_bad_val`, `str_full`, `str_cmd`,
 `str_range`, `str_fail`, `str_too_big`, `str_expr`, `str_no_ctx`,
-`str_r_pc`, `str_a`, `str_x`, `str_y`, `str_s`, `str_z`†, `str_b`†,
+`str_r_pc`,
 `str_lines`, `str_bytes`, `str_long`,
 `str_ok`, `str_blk_eq`,
 `str_color`§, `str_cpu`, `str_cpu_err`, `str_stk_warn`,
@@ -45,8 +45,7 @@ UI / debugger / assembler chrome strings consumed by repl.s:
 `str_base`†, `str_code`†, `str_data`†, `str_tag_ext`†,
 `s_save_default` (also asm_src).
 
-† m65 only (`emit_reg`'s
-`z:` / `b:`, the m65 `i` rows); ‡ c64 only (the C64 `i` rows; `str_tag_cpu`
+† m65 only (the m65 `i` rows); ‡ c64 only (the C64 `i` rows; `str_tag_cpu`
 reaches m65 through its alias `str_cpu_err` only); § not on m65
 (`show_theme_colors`, without `PLATFORM_THEMES`: the m65's `C` prints
 its themes); ¶ c64 and m65 (the `i` rows of free RAM below CSE; the
@@ -150,7 +149,8 @@ One module holds the user-facing strings, so duplicates are visible
 and the corpus is easy to audit and optimise — but for the strings
 kept beside the cold or KDATA code that alone uses them: the m65 `M` /
 `r` map labels (`str_ml` … `str_k_io`, repl.s's KDATA), `C`'s
-`c_names` and `r`'s `reg_labels` (repl.s), log.s's `str_bank_size`,
+`c_names` and `r`'s `reg_labels` (repl.s; also `emit_reg`'s field
+labels, `put_reg`), log.s's `str_bank_size`,
 help.s's window labels (screen codes) and loader.s's ROM-version
 message.  Duplicate strings are
 stored once via aliases; short strings that are suffixes of longer

@@ -100,10 +100,7 @@
         .importzp dbg_reason
         .import dbg_bp_hit
         .import brk_pc, brk_stub
-        .import reg_a, reg_x, reg_y, reg_sp, reg_p
-.ifdef CPU_45GS02
-        .import reg_z, reg_b, str_z, str_b
-.endif
+        .import reg_a, reg_sp, reg_p
 .ifdef PLATFORM_ZP_SWAP
         .import userland_zp_buf
 .else
@@ -202,7 +199,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_syntax, str_cpu_err, str_bad_val, str_full, str_cmd
         .import str_range, str_fail, str_too_big
         .import str_expr, str_no_ctx
-        .import str_r_pc, str_a, str_x, str_y, str_s
+        .import str_r_pc
         .import str_lines, str_bytes, str_long
         .import str_unsaved, str_ok, str_blk_eq
         .import str_del_src, str_quit, str_load
@@ -391,8 +388,10 @@ reg_labels:      .byte "axysp"      ; reg_a + index; 'p' is pc:
 .ifdef CPU_45GS02
                  .byte "zb"         ; m65: reg_z, reg_b (asm_line.s order)
 REG_LABEL_LAST = 6
+REG_ROW = 3                         ; emit_reg: a x y, then (80 columns) z b, s
 .else
 REG_LABEL_LAST = 4
+REG_ROW = 4                         ; emit_reg: a x y s
 .endif
 
 ; ── The rows of `i` (repl.md § `i`): one table per platform
@@ -3376,24 +3375,17 @@ mem_row:
         lda brk_pc
         ldx brk_pc+1
         jsr io_puthex4
-        puts str_a
-        lda reg_a
-        jsr io_puthex2
-        puts str_x
-        lda reg_x
-        jsr io_puthex2
-        puts str_y
-        lda reg_y
-        jsr io_puthex2
+        ldx #0
+@reg:   jsr put_reg             ; " a:xx x:xx y:xx s:xx" (X = the next)
+        cpx #REG_ROW
+        bcc @reg
 .ifdef CPU_45GS02
         bit scr_width           ; V = bit 6: 80 ($50) set, 40 ($28) clear
         bvc :+                  ; 40 columns: z and b on a row of their own
         jsr @zb
-:
+        ldx #3
+:       jsr put_reg             ; " s:xx"
 .endif
-        puts str_s
-        lda reg_sp
-        jsr io_puthex2
         lda #' '
         jsr io_putc
 
@@ -3427,14 +3419,29 @@ mem_row:
 .endif
         jmp io_clear_eol
 .ifdef CPU_45GS02
-@zb:    puts str_z              ; " z:xx b:xx"
-        lda reg_z
-        jsr io_puthex2
-        puts str_b
-        lda reg_b
-        jmp io_puthex2
+@zb:    ldx #5                  ; " z:xx b:xx"
+        jsr put_reg
+        jmp put_reg
 .endif
 .endproc
+
+; put_reg — " L:XX": register X's label (reg_labels) and its byte
+; (reg_a + X, asm_line.s's order); returns X + 1.  Clobbers A, Y, rp_tmp.
+put_reg:
+        stx rp_tmp
+        lda #' '
+        jsr io_putc
+        ldx rp_tmp
+        lda reg_labels,x
+        jsr io_putc
+        lda #':'
+        jsr io_putc
+        ldx rp_tmp
+        lda reg_a,x
+        jsr io_puthex2
+        ldx rp_tmp
+        inx
+        rts
 
 ; ═══════════════════════════════════════════════════════════
 ; show_break_result — status msg header + regs + disasm

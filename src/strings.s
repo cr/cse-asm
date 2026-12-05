@@ -31,10 +31,7 @@
         .export str_syntax, str_bad_val, str_full, str_cmd
         .export str_range, str_fail, str_too_big
         .export str_expr, str_no_ctx
-        .export str_r_pc, str_a, str_x, str_y, str_s
-.ifdef CPU_45GS02
-        .export str_z, str_b
-.endif
+        .export str_r_pc
         .export str_lines, str_bytes, str_long
         .export str_unsaved, str_ok, str_blk_eq
         .export str_del_src, str_quit, str_load
@@ -140,14 +137,6 @@ str_expr:       .byte "expr ", 0         ; prefix for expr_error_str text
 str_no_ctx:   .byte "no ctx", 0
 
 str_r_pc:       .byte "r pc:", 0
-str_a:          .byte " a:", 0
-str_x:          .byte " x:", 0
-str_y:          .byte " y:", 0
-str_s:          .byte " s:", 0
-.ifdef CPU_45GS02
-str_z:          .byte " z:", 0
-str_b:          .byte " b:", 0
-.endif
 str_lines:      .byte "l ", 0
 str_bytes:      .byte "b", 0
 str_long:       .byte "long L", 0

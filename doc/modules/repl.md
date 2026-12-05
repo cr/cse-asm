@@ -278,7 +278,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 
 **Depends on:** asm_src (`asm_assemble`, `seg_print_save`,
 `cpu_names`, `cpu_lookup`, `asm_set_cpu`; m65 `asm_def_bank`), asm_line (`asm_line`,
-`reg_a`/`reg_x`/`reg_y`/`reg_sp`/`reg_p`; m65 `reg_z`, `reg_b`,
+`reg_a`/`reg_sp`/`reg_p`; m65
 `asm_rel16`), asm_err (`asm_err_code`), dasm
 (`dasm_insn_pre`, `_dasm_in`, `dasm_buf`), expr (`expr_eval`,
 `expr_error_str`; m65 `expr_eval32`, `expr_bank`, `last_err`), symtab
@@ -2001,7 +2001,10 @@ paths; each starts at column 0 and ends with `io_clear_eol`.
   fields and a second row `r z:xx b:xx ml:xxxx mh:xxxx`
   ([debugger.md § `r`](debugger.md#r)).  The break panel is a row
   taller in m65's 40 columns, and `cmd_step`'s re-print moves up by
-  the panel's height, not by 3.
+  the panel's height, not by 3.  Each ` L:xx` field is `put_reg`
+  (X = the register's index: its label in `reg_labels`, the byte at
+  `reg_a` + X, asm_line.s's order — the order `r`'s fields parse by;
+  returns X + 1).
 
 ## Caveats
 
