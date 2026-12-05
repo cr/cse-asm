@@ -25,6 +25,10 @@ full speed to it.
   7-6) 3 and 2; then a marker written into bank 2's red and both banks
   read again — whether the palette reads back per bank, and the banks
   are apart, so CSE could copy one into a bank of its own.
+- The character set: `$D018` and the character pointer (`$D068–$D06A`)
+  as booted, after `$0E` (lower case) and `$8E` (upper case) through
+  `CHROUT` — which registers the case switch changes, so a break can
+  capture a program's set and a `g` start give it the boot's.
 - The hot registers: a derived register (`$D058`, LINESTEP's low byte)
   set to a marker, then `$D031` written with its own value with HOTREG
   (`$D05D` bit 7) on, and again with it off — whether a `$D031` write
@@ -130,6 +134,13 @@ def code():
     read(0xD101, "colour 1 red, edit bank 3, after bank 2's write")
     out += imm(0xBF) + sta(0xD070) + lda(SAVE + 5) + sta(0xD101)
     out += lda(SAVE + 4) + sta(0xD070)
+    # the character set
+    for reg in (0xD018, 0xD068, 0xD069, 0xD06A):
+        read(reg, "as booted")
+    for code, what in ((0x0E, "lower case"), (0x8E, "upper case")):
+        out += imm(code) + [0x20, 0xD2, 0xFF]                   # JSR CHROUT
+        for reg in (0xD018, 0xD068, 0xD069, 0xD06A):
+            read(reg, f"after CHROUT ${code:02X} ({what})")
     # the hot registers
     out += lda(0xD058) + sta(SAVE + 6) + lda(0xD05D) + sta(SAVE + 7)
     read(0xD058, "as booted")

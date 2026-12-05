@@ -177,6 +177,13 @@ um_d030:        .res 1
 um_fkeys:       .res KEYS_MAX
 irq_rcr:        .res 1          ; main.s's stubs' read of $D506 (c_entry:
 .endif                          ;   take_break, the NMI's returns)
+.ifdef PLATFORM_ZP_SWAP
+um_font:        .res 3          ; the program's font selection, swapped with
+                                ;   the live one at every transition (c64
+                                ;   font_swap: $D018, $DD00's VIC bank bits,
+                                ;   $0291; c128 c128_swap: VM1, LOCKS bit 7,
+                                ;   COLOR bit 7) — CSE's while the program runs
+.endif
 .ifdef PLATFORM_VIEW
 ; The view a `g` start found (um_view: given back at the program's end)
 ; and the state a start began in (um_found: `;!mmu`'s compare) — the
@@ -196,7 +203,8 @@ um_view:        .res VIEW_LEN
 um_kmap:        .res 4          ; the program's KERNAL map record and
 um_sysflags:    .res 1          ;   its SYSFLAGS: its bank state
 um_vec:         .res 6          ; its IIRQ, IBRK and INMI (0.0314-0319)
-um_vic:         .res 3          ; its $D020 $D021 $D070 (vic_sel)
+um_vic:         .res 6          ; its $D020 $D021 $D070 and its character
+                                ;   pointer $D068-$D06A (vic_sel)
 um_aud:         .res 1          ; its $D711: the audio DMA, paused while CSE
                                 ;   has the machine (bank_state_swap)
 um_spd:         .res 2          ; its $D031 and $D054: bit 6 of each, FAST and
@@ -270,8 +278,23 @@ dbg_init:
 seed_port:
         lda #DDR_SEED
         sta userland_zp_buf + CPU_DDR
+  .ifdef PLATFORM_C64
+        sta um_font + 1         ; the font selection BASIC's SYS finds: VIC
+        .assert DDR_SEED & 3 = 3, error, "seed_port: the DDR seed is VIC bank 0's bits"
+        lda #$15                ;   bank 0 (the DDR seed's bits 1-0 are %11),
+        sta um_font             ;   the upper-case/graphics set, the
+        lda #0                  ;   SHIFT+C= switch free
+        sta um_font + 2
+  .endif
         lda #PORT_SEED
         sta userland_zp_buf + CPU_PORT
+  .ifdef PLATFORM_C128
+        ldx #2                  ; the font selection BASIC's SYS finds: the
+@f:     lda font_premise,x      ;   upper-case/graphics set, the SHIFT+C=
+        sta um_font,x           ;   switch free, the 80 columns' standard set
+        dex
+        bpl @f
+  .endif
   .ifdef PLATFORM_C128
 ; seed_c128 — the rest state (C8b; debugger.md § `j` / `g`): $FF00
 ; $3F, the KERNAL's bank 0, the page-0 pointer physical page 0, common
@@ -298,6 +321,13 @@ c128_premise:                   ; reg_cfg, um_p0 (page, bank), um_rcr, um_d030
 C128_PREMISE_LEN = * - c128_premise
 .segment "CODE"
 .endif
+.ifdef PLATFORM_C128
+.segment "RODATA"
+font_premise:                   ; um_font's order: VM1, LOCKS, COLOR (bit 7
+        .byte $14, 0, 0         ;   of the last two)
+font_zp: .byte LOCKS, COLOR     ; c128_swap's bit 7 cells, um_font + 1's order
+.segment "CODE"
+.endif
 
 
 .ifdef PLATFORM_BANK_STATE
@@ -314,6 +344,9 @@ seed_bank_state:
         jsr bank_state_swap     ; CSE's record and $D030 (the cold start's)
         lda #PAL_PREMISE        ; the palette selects the premise's, bank 3
         sta um_vic + 2          ;   (the boot colours), not CSE's own bank 2
+        lda um_vic + 4          ; the boot's upper-case/graphics set: CSE's
+        and #$F7                ;   character pointer $0800 lower
+        sta um_vic + 4          ;   (m65_machine.json: $0E / $8E)
         ldx #BANK_STATE_SIZE + 5 - 1    ; and the record: the user map;
 @s:     lda bank_premise,x              ;   SYSFLAGS 0
         jsr st_put
@@ -368,7 +401,10 @@ kmap_cse_rec:
         .byte MAP_CSE_A, MAP_CSE_X, MAP_CSE_Y, MAP_CSE_Z
 vic_sel:                        ; the display's selection, um_vic's order
         .byte $20, $21, $70     ;   (VIC_BASE offsets: border, background,
-                                ;   palette banks)
+        .byte $68, $69, $6A     ;   palette banks; the character pointer —
+VIC_SEL_LEN = * - vic_sel       ;   not $D018, a hot register: its write
+                                ;   would re-derive the screen pointer too,
+                                ;   which 80 x 50 keeps in bank 4)
 .segment "CODE"
 
 .endif
@@ -634,7 +670,29 @@ save_userland_state:
         ; stub captured the port and the map; the rest of the bank
         ; state is the kernel's to swap (bank_state_swap, below).
 .ifdef PLATFORM_C64
-        jmp zp_exchange             ; tail call
+        jsr zp_exchange             ; then the program's font selection
+        ; fall into font_swap
+; font_swap (c64) — the font selection: $D018, $DD00's VIC bank bits
+; (bits 1-0; the serial lines kept) and the SHIFT+C= lock $0291, the
+; live ones with um_font's — at a break after zp_exchange, at a resume
+; before it (the kernel's port: the I/O in).  Clobbers A, X.
+font_swap:
+        ldx um_font
+        lda VIC_MEMCTL
+        sta um_font
+        stx VIC_MEMCTL
+        ldx um_font + 2
+        lda CHARSET_LOCK
+        sta um_font + 2
+        stx CHARSET_LOCK
+        lda CIA2_PRA            ; the whole byte kept, bits 1-0 alone
+        tax                     ;   given back: ((live ^ um) & $FC) ^ um
+        eor um_font + 1
+        and #%11111100
+        eor um_font + 1
+        sta CIA2_PRA
+        stx um_font + 1
+        rts
 .endif
 .ifdef PLATFORM_C128
         jsr zp_exchange             ; then CSE's $D030 and keys' lengths
@@ -651,6 +709,25 @@ c128_swap:
         lda CLK_D030
         sta um_d030
         stx CLK_D030
+        inc MMU_RCR             ; common RAM's bottom 4 K: VM1
+        ldx um_font             ; the font selection: VM1 (the 40 columns'
+        lda VM1                 ;   $D018), LOCKS' and COLOR's bit 7 (the
+        sta um_font             ;   SHIFT+C= lock, the 80 columns' set)
+        stx VM1
+        dec MMU_RCR
+        ldy #1
+@b:     ldx font_zp,y
+        lda 0,x
+        eor um_font + 1,y
+        and #$80
+        pha
+        eor um_font + 1,y
+        sta um_font + 1,y
+        pla
+        eor 0,x
+        sta 0,x
+        dey
+        bpl @b
 fkey_swap:
         lda #RCR_CSE + 2        ; common RAM's bottom 8 K
         sta MMU_RCR
@@ -703,7 +780,7 @@ bank_state_swap:
         sta um_d030
         lda #D030_SEED
         sta D030_ROMBANK
-        ldx #2                  ; the display's selection
+        ldx #VIC_SEL_LEN - 1    ; the display's selection
 @v:     ldy vic_sel,x
         lda VIC_BASE,y
         sta um_vic,x
@@ -780,7 +857,10 @@ _rtu_body:                      ;   start's state is the REPL's to set:
                                 ;   cse_refresh with the breakpoints patched
         jsr patch_all
 .ifdef PLATFORM_C128
-        jsr c128_swap           ; the program's $D030 and keys' lengths
+        jsr c128_swap           ; the program's $D030, keys' lengths, font
+.endif
+.ifdef PLATFORM_C64
+        jsr font_swap           ; the program's font selection
 .endif
 .ifdef PLATFORM_BANK_STATE
         lda um_sysflags         ; the program's SYSFLAGS back, here:
@@ -1275,14 +1355,14 @@ peek_far:
 ; the resume installs; else C=0, the pointer as it was (debugger.md
 ; § swap_image).  Clobbers: A, Y.
 .segment "RODATA"
-SI_RUNS = 5
-si_bank: .byte 0, 0, BANK_IO, BANK_IO, BANK_IO     ; the pointer's bank
-si_mb:   .byte 0, 0, MB_IO, MB_IO, MB_IO           ;   and megabyte
-si_hi:   .byte $01, $03, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI
-si_lo:   .byte $1C, $14, $20, $70, $30   ; 0.011C 0.0314 $D020 $D070 $D030
-si_n:    .byte 4, 6, 2, 1, 1
-si_img:  .byte <um_kmap, <um_vec, <um_vic, <(um_vic + 2), <BP_ABS(um_d030)
-si_imh:  .byte >um_kmap, >um_vec, >um_vic, >(um_vic + 2), >BP_ABS(um_d030)
+SI_RUNS = 6
+si_bank: .byte 0, 0, BANK_IO, BANK_IO, BANK_IO, BANK_IO    ; the pointer's bank
+si_mb:   .byte 0, 0, MB_IO, MB_IO, MB_IO, MB_IO            ;   and megabyte
+si_hi:   .byte $01, $03, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI
+si_lo:   .byte $1C, $14, $20, $70, $30, $68   ; 0.011C 0.0314 $D020 $D070 $D030 $D068
+si_n:    .byte 4, 6, 2, 1, 1, 3
+si_img:  .byte <um_kmap, <um_vec, <um_vic, <(um_vic + 2), <BP_ABS(um_d030), <(um_vic + 3)
+si_imh:  .byte >um_kmap, >um_vec, >um_vic, >(um_vic + 2), >BP_ABS(um_d030), >(um_vic + 3)
 .segment "CODE"
 swap_image:
         ldy #SI_RUNS - 1

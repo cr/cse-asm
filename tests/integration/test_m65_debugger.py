@@ -1165,6 +1165,45 @@ def test_a_programs_display_selection_survives_a_break(emu):
     assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == cses[:2] + (0xFF,)
 
 
+FONT = (0xD068, 0xD069, 0xD06A)         # the character pointer
+
+
+def test_a_programs_character_set_survives_a_break(emu):
+    """userland_contract.md § 2 On m65: the program's character set —
+    the character pointer $D068-$D06A, wherever a $D018 write or its own
+    store put it — is captured with the display's selection; CSE shows
+    its own set meanwhile (vic_reset); `c` gives the program its pointer
+    back, without a $D018 write (a hot register: it would re-derive the
+    screen pointer too); `g`'s fresh start gets the boot's
+    upper-case/graphics set, CSE's pointer $0800 lower (m65_machine.json)."""
+    ready(emu)
+    m = emu.memory
+    mine = (0x00, 0x30, 0x00)                           # a font of its own at $3000
+    code = []
+    for reg, v in zip(FONT, mine):                      # LDA #v · STA reg
+        code += [0xA9, v, 0x8D, reg & 0xFF, reg >> 8]
+    code += [0x00, 0x42]                                # BRK
+    readback = []
+    for k, reg in enumerate(FONT):                      # LDA reg · STA $1700+k
+        readback += [0xAD, reg & 0xFF, reg >> 8, 0x8D, k, 0x17]
+    user_code(emu, code + readback + [0x60], at=CODE)
+    run_user(emu, CODE, stop="main_loop_top")
+    assert m[emu.cell("dbg_reason")] == DBG_BRK
+    cses = tuple(m[r] for r in FONT)                    # vic_reset's lower-case set
+    assert cses[1] & 0x08 and cses != mine, "CSE's set not in place at the break"
+    emu.write_word(emu.cell("brk_pc"), word(emu, "brk_pc") + 2)
+    d018_writes = m.io_log["W $D018"]
+    resume(emu, stop="main_loop_top")
+    assert m[emu.cell("dbg_reason")] == DBG_RTS
+    assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == mine
+    assert m.io_log["W $D018"] - d018_writes <= 1       # (the next break's vic_reset)
+    user_code(emu, readback + [0x60], at=CODE)          # `g`'s fresh start
+    emu.jsr(emu.sym("seed_bank_state"), b=CSE_BP)
+    emu.cpu.sp = 0x100 | STACK_TOP
+    run_user(emu, CODE, stop="main_loop_top")
+    assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == (cses[0], cses[1] & 0xF7, cses[2])
+
+
 AUD_CTRL = 0xD711                       # the audio DMA's control: bit 7 AUDEN
 
 

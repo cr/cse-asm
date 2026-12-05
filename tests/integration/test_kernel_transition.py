@@ -324,6 +324,48 @@ def test_user_pushes_survive_a_break_and_a_resume(session):
     assert (e.memory[0x3100], e.memory[0x3101]) == (0xCD, 0xAB)
 
 
+def _font_reads(at):
+    """LDA $D018 · STA at · LDA $DD00 · STA at+1 · LDA $0291 · STA at+2."""
+    out = []
+    for k, reg in enumerate((0xD018, 0xDD00, 0x0291)):
+        out += [0xAD, reg & 0xFF, reg >> 8, 0x8D, (at + k) & 0xFF, (at + k) >> 8]
+    return out
+
+
+def test_a_programs_font_selection_survives_a_break(session):
+    """userland_contract.md § 2, Preserved: the program's character set.
+    `g` starts it as BASIC's SYS does — the upper-case/graphics set
+    ($D018 $15), VIC bank 0, the SHIFT+C= lock ($0291) off; at the break
+    CSE shows its own ($16, bank 0, locked); `c` gives the program its
+    $D018, VIC bank and lock back."""
+    s, e = session, session.e
+    m = e.memory
+    prog = _font_reads(0x3100)
+    prog += [0xA9, 0x1C, 0x8D, 0x18, 0xD0]              # LDA #$1C · STA $D018
+    prog += [0xAD, 0x00, 0xDD, 0x29, 0xFC, 0x09, 0x02,  # LDA $DD00 · AND #$FC ·
+             0x8D, 0x00, 0xDD]                          #   ORA #2 · STA $DD00 (bank 1)
+    prog += [0xA9, 0x80, 0x8D, 0x91, 0x02]              # LDA #$80 · STA $0291
+    bp = 0x3000 + len(prog)
+    prog += [0xEA]                                      # NOP (the breakpoint)
+    prog += _font_reads(0x3103) + [0x60]
+    for i, b in enumerate(prog):
+        m[0x3000 + i] = b
+    s.type(f"b ${bp:04x}")
+    row = 0x0400 + m[0xD6] * 40                         # no `main`: g runs at the
+    for i, ch in enumerate("3000:"):                    #   prompt's address
+        m[row + i] = _scr(ch)
+    s.type("g")
+    assert s.v("dbg_reason") == DBG_BRK
+    assert (m[0x3100] & 0xFE, m[0x3101] & 3, m[0x3102]) == (0x14, 3, 0), \
+        "g's start is not BASIC's character set"
+    assert (m[0xD018] & 0xFE, m[0xDD00] & 3, m[0x0291]) == (0x16, 3, 0x80), \
+        "CSE's own set not in place at the break"
+    s.type("c")
+    assert s.v("dbg_reason") == DBG_RTS
+    assert (m[0x3103] & 0xFE, m[0x3104] & 3, m[0x3105]) == (0x1C, 2, 0x80)
+    assert (m[0xD018] & 0xFE, m[0xDD00] & 3, m[0x0291]) == (0x16, 3, 0x80)
+
+
 def test_the_users_zero_page_survives_a_break_and_a_resume(session):
     """userland_contract.md § 2, Preserved: ZP $00-$7F; zp.md § What the
     handlers read.  The program fills $02-$7F with a pattern that puts

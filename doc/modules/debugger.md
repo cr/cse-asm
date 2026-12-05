@@ -44,8 +44,11 @@ matrix, and the stepping machinery as a whole.
 `reg_a`, `reg_x`, `reg_y` = 0, `reg_p` = 0 (m65 `$20`: `E` set);
 `dbg_reason = DBG_NONE`; `reg_sp = STACK_TOP`; the CPU-port bytes of
 the ZP exchange buffer seeded: `userland_zp_buf` `[$00] = $2F`,
-`[$01] = $36` (c64; m65 § below).  The breakpoint table
-is not touched.
+`[$01] = $36` (c64; m65 § below); the font record seeded with the run
+premise's (`seed_port`, `g`'s start state too: c64 `um_font` = `$15`,
+the DDR seed `$2F` — VIC bank 0's bits —, 0: the upper-case/graphics
+set, the SHIFT+C= switch free; c128 `font_premise`'s `$14`, 0, 0).
+The breakpoint table is not touched.
 **Clobbers:** A, X (m65: and Y, `seed_bank_state`'s)
 
 Called by `_main` at cold init and by `hw_reinit_body`
@@ -105,7 +108,11 @@ captured; `dbg_bp_hit` = `$FF` (no slot: the BRK handler's lookup
 sets one); `reg_sp` = SP + 8 = the user's SP
 before the interrupt; c64: `zp_exchange` — `userland_zp_buf` = the
 user's ZP, live ZP = the kernel's, as the resume's exchange left it in
-the buffer (`$00 = $2F`, `$01 = $36`).  The stack is only read.
+the buffer (`$00 = $2F`, `$01 = $36`) —, then `font_swap` (the I/O in
+now): the program's `$D018`, `$DD00` and `$0291` into `um_font`, the
+copy's `$D018`, VIC bank bits and lock live (`$DD00`'s other bits
+kept), which the hygiene's `vic_reset` then sets to CSE's anyway — a
+step chain, which runs no hygiene, gets them back at the resume.  The stack is only read.
 **Clobbers:** A, X, Y (m65: and what `SYSFLAGS` clobbers, through
 `bank_state_swap`)
 
@@ -129,8 +136,9 @@ cold start's from `vec_buf` in their place: the KERNAL's IRQ handler,
 CSE's BRK and NMI entries) and, for the loop's last four bytes, the
 KERNAL's map record `0.011C–011F` (`um_kmap`, the CSE map written in
 its place); then `$D030` (`um_d030`, the premise's `$64` in its
-place); the display's selection — `$D020`, `$D021`, `$D070`
-(`um_vic`) — before the hygiene's `vic_reset` and `theme_apply`
+place); the display's selection — `$D020`, `$D021`, `$D070` and the
+character pointer `$D068–$D06A` (`um_vic`, in `vic_sel`'s order; not
+`$D018`, a hot register) — before the hygiene's `vic_reset` and `theme_apply`
 write CSE's; the audio DMA's control `$D711` (`um_aud`), then its
 `AUDEN` (bit 7) cleared — the DMA paused while CSE has the machine (M5;
 the enable reads back, `m65_machine.json`); the speed registers
@@ -201,7 +209,10 @@ the far start's `MAP` X in `um_map` and `um_kmap` (§ run_user).
 `um_vec` and `um_vic` keep what `bank_state_swap` captured: the
 cold start's vectors (CSE has the machine), the screen's border and
 background (CSE's theme) and `$D070` = `$FF` (every return's
-`vic_reset`) — what `RUN` would leave.
+`vic_reset`) — what `RUN` would leave —, but for the character
+pointer: CSE's with `$D069`'s bit 3 clear, `$0800` lower, the boot's
+upper-case/graphics set (`$0E` / `$8E` move it so:
+`m65_machine.json`).
 **Clobbers:** A, X, Y (and what the KERNAL's `SYSFLAGS` call clobbers)
 
 Callers: `dbg_init` (falls into it), `run_user` (`MODE_JUMP`), on m65 `main.s::take_break_off` (the `;!stk 0` / `;!map` session end, through `seed_bank_state`), and
@@ -219,7 +230,9 @@ has pushed the mode on the kernel's stack):
    the step chain arrives with I set already); on both `in_userland :=
    $40` (the transition: an NMI is ignored until step 7's `asl`, on m65
    until its hold, [main.md § NMI dispatch](main.md#nmi-dispatch)); `patch_all` — `$00` into
-   every enabled breakpoint and step slot.
+   every enabled breakpoint and step slot; c64: `font_swap` — the
+   program's font selection live, CSE's in `um_font` (the kernel's
+   port still: the I/O in).
 2. c64: `zp_exchange` — live ZP becomes the user's, the kernel's
    waits in `userland_zp_buf` for the next break.
 3. The mode pulled, then SP := `reg_sp`.
@@ -235,8 +248,9 @@ has pushed the mode on the kernel's stack):
    `rti`, from which `c` enters the program; on m65
    `reg_a`, `reg_x`, `reg_y`, `reg_z`, `reg_b` pushed and `jmp
    stub_user`, which installs the user's map and restores them;
-   before it, inside its `MAP` hold, `$D030`, the border, the
-   background and `$D070` (`um_vic`), the audio DMA's `$D711`
+   before it, inside its `MAP` hold, `$D030`, the character pointer,
+   `$D070`, the background and the border (`um_vic`, last to first;
+   no hot register), the audio DMA's `$D711`
    (`um_aud`), the speed — `$D054`'s VFAST merged back, `$D031`'s
    FAST only when it differs (`um_spd`; a `$D031` write re-derives the
    display) —, the CPU port, the
@@ -257,8 +271,9 @@ seed_bank_state) and begin as a `RUN` does, a plain `j` begins in
 what the last run or `M` left (§ `j` / `g`).
 
 **On c128** (C3a): as c64 — `sei`, `in_userland := $40`,
-`patch_all` —, then the c128's swap back (the function keys' lengths,
-`$D030`), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
+`patch_all` —, then the c128's swap back (`c128_swap`: `$D030`, the
+font selection — VM1 with common RAM's bottom widened to 4 K, LOCKS'
+and COLOR's bit 7 —, the function keys' lengths), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
 pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`,
 `reg_x`, `reg_y` and `reg_cfg` pushed (the KERNAL's frame above the
 RTI frame), `$D506` := `um_rcr` from the image, which no `$D506`
@@ -393,7 +408,8 @@ program's bank state (`step_bp_arm`,
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (10 bytes; 57 on m65):** the m65 adds `um_kmap`,
+**State** — **BSS (13 bytes; 60 on m65):** the c64 and the c128 add
+`um_font`; the m65 adds `um_kmap`,
 `um_sysflags`, `um_vic`, `um_aud`, `um_spd`, `um_vec`, `run_bank`, and with the c128 the
 view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's
 bank state cells are § dbg_init's).
@@ -408,7 +424,8 @@ bank state cells are § dbg_init's).
 | `step_next_hi` | 2 | yes (repl.s) | `step_next_pc` result, second stop |
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
-| `um_vic` | 3 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070`, captured with the bank state |
+| `um_vic` | 6 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070` and `$D068–$D06A` (`vic_sel`'s order), captured with the bank state |
+| `um_font` | 3 (c64, c128) | no (debug labels: tests) | the program's font selection, swapped with the live one at every transition (CSE's while the program runs): c64 `$D018`, `$DD00` (bits 1–0 used), `$0291` (`font_swap`); c128 VM1 `$0A2C`, LOCKS `$F7` and COLOR `$F1` (bit 7 of the last two; `c128_swap`) |
 | `um_spd` | 2 (m65 only) | no (debug labels: tests) | the program's `$D031` and `$D054` (bit 6 of each: FAST, VFAST), captured at a break, put back by every resume (M5) |
 | `um_aud` | 1 (m65 only) | no (debug labels: tests) | the program's `$D711` (the audio DMA's control), captured at a break with its `AUDEN` then cleared, written back by every resume (M5) |
 | `um_vec` | 6 (m65 only) | no (debug labels: tests) | the program's `IIRQ`, `IBRK` and `INMI` (`0.0314–0319`), captured with the bank state |

@@ -272,6 +272,12 @@ program's `$D070` is not lost: `bank_state_swap` took it before
 **Clobbers:** A (c128: A, X, Y, and what `CHROUT` clobbers; m65: A,
 X, Y, `sj_tmp`, and what `CHROUT` clobbers — it tail-calls `CHROUT`)
 
+The program's font selection is not lost: the break captured it
+before (c64 `font_swap`: `$D018`, the VIC bank bits, `$0291`; c128
+`c128_swap`: VM1, LOCKS and COLOR bit 7; m65 `bank_state_swap`:
+the character pointer `$D068–$D06A`), and the resume gives it back
+([userland_contract.md § 2](../userland_contract.md#2-state-contract)).
+
 Called on every userland → kernel transition (via
 `hygiene_after_userland` in repl.s), so user code that flipped VIC
 into bitmap/multicolor/extended-color mode, blanked the display,

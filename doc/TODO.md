@@ -13157,7 +13157,38 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Debugger
 
-- [ ] **The run premise's character set: upper case / graphics** (the
+- [x] **Done 2026-12-05**, with the operator's second word ("if font
+  bank selection wasn't part of capturing userland state, then it must
+  be added"): the program's **font selection is userland state** on
+  all three — captured at every break, given back at every resume
+  (also inside a step chain, which runs no hygiene), and `g` (the
+  start state) begins in BASIC's set; `j` begins in what the last run
+  left.  Recorded first: `c128_case.json` (`dev/capture_c128_case.py`:
+  `$0E` / `$8E` flip VM1 `$0A2C` bit 1 in 40 columns and COLOR `$F1`
+  bit 7 in 80, `$0B` / `$0C` LOCKS `$F7` bit 7) and
+  `m65_machine.json`'s new reads (`$0E` / `$8E` flip `$D018` bit 1,
+  the pointer `$D069` `$18` / `$10` re-derived from it).  c64 `font_swap`
+  (`$D018`, `$DD00`'s bank bits — the whole byte kept, bits 1–0 given
+  back —, `$0291`) after `zp_exchange` at the break, before it at the
+  resume; c128 in `c128_swap` (VM1 under a 4 K common bottom, LOCKS'
+  and COLOR's bit 7); m65 `vic_sel` / `um_vic` 3 → 6 (the character
+  pointer `$D068–$D06A` alone: a first cut also wrote `$D018` back,
+  and its hot re-derivation moved 80 × 50's screen pointer out of bank
+  4 — test_m65_repl's 80 × 50 output test caught it) and a
+  `swap_image` run (`m` shows the program's copy).  Premises: c64
+  `$15` / bank 0 / 0 in `seed_port`, c128 `$14` / 0 / 0, m65 CSE's
+  pointer with `$D069` bit 3 clear in `seed_bank_state`.  Sizes: 6510 20 932 → 20 991 (+59, 1 B
+  under its 82 blocks), 6502 20 679 → 20 738 (+59: budget 81 → 82,
+  c8c9f178), m65 31 434 → 31 452 (+18), c128 23 845 → 23 906 (+61).
+  Tests: test_kernel_transition.py
+  `test_a_programs_font_selection_survives_a_break` (failed before:
+  `g` gave `$16` / `$80`), test_m65_debugger.py
+  `test_a_programs_character_set_survives_a_break`,
+  test_c128_transit.py `test_a_fresh_start_by_g_has_basics_font_*` and
+  `test_a_programs_font_survives_a_break_*` (40 and 80 columns).
+  Open: the hardware walk (a program's own font across a break on
+  each machine).  The original entry:
+  **The run premise's character set: upper case / graphics** (the
   operator, 2026-12-05: "when setting up userspace to sys state before
   running, also make the charset uppercase").  Today a program starts
   in CSE's own set, lower / upper case: the C64's `vic_reset` writes

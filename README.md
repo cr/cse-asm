@@ -1403,7 +1403,10 @@ are doing.  The full table with the reasons:
   and use no cell in `$00`–`$7f`.
 - **The screen** is CSE's between runs: CSE restores its colours,
   character set and cursor on return, so a picture your program
-  drew does not survive a break.  If your program cleared or
+  drew does not survive a break.  Your program's choice of character
+  set does: the font it selected (and the C64's VIC bank) comes back
+  when it resumes (`c`, `t`, `o`), and `g` starts it in the upper
+  case / graphics set with SHIFT+C= free, as `SYS` from BASIC does.  If your program cleared or
   repainted the screen, `x` clears it and RUN/STOP+RESTORE redraws it.
 
 **On the C128, `g` starts a program as `SYS` does** — bank 15:

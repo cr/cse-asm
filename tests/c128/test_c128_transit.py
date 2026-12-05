@@ -203,6 +203,47 @@ def test_a_programs_keys_survive_a_break_in_either_display(either):
     assert emu.memory.phys[KEYS:KEYS + 10] == b"\x03" + BOOTED_KEYS[1:]
 
 
+VM1, LOCKS, COLOR = 0x0A2C, 0xF7, 0xF1               # c128_case.json
+
+
+def font(emu):
+    """The font selection: VM1 (the 40 columns' $D018), the SHIFT+C=
+    lock (LOCKS bit 7), the 80 columns' set (COLOR bit 7)."""
+    p = emu.memory.phys
+    return p[VM1], p[LOCKS] & 0x80, p[COLOR] & 0x80
+
+
+# A program that picks a font of its own, locks the switch and prints in
+# the alternate set, then BRKs; AFTER_F is where `c` resumes.
+FONT = asm(lda(0x18), sta(VM1), lda(0x80), [0x85, LOCKS],
+           [0xA5, COLOR], [0x09, 0x80], [0x85, COLOR], [0x00, 0x00])
+AFTER_F = ORG + len(FONT)
+FONT += asm(0xEA, [0x4C, AFTER_F & 0xFF, AFTER_F >> 8])
+
+
+def test_a_fresh_start_by_g_has_basics_font_in_either_display(either):
+    """userland_contract.md § 3 On c128: `g` starts as BASIC's SYS does —
+    the upper-case/graphics set (VM1 $14), the SHIFT+C= switch free, the
+    80 columns' standard set."""
+    emu = either
+    run(emu, asm(0xEA, [0x4C, ORG & 0xFF, ORG >> 8]), b"@ $2000\rG\r")
+    emu.run_until(ORG, max_cycles=3_000_000)
+    assert font(emu) == (0x14, 0, 0)
+
+
+def test_a_programs_font_survives_a_break_in_either_display(either):
+    """The program's font selection is captured at the break — CSE's own
+    (the lower-case set, the switch locked) in place while CSE runs — and
+    `c` gives it back."""
+    emu = either
+    run(emu, FONT, BANK15)
+    idle(emu)
+    assert font(emu)[1] == 0x80 and font(emu) != (0x18, 0x80, 0x80)
+    emu.inject_keys(b"C\r")
+    emu.run_until(AFTER_F, max_cycles=3_000_000)
+    assert font(emu) == (0x18, 0x80, 0x80)
+
+
 def test_q_gives_basic_its_function_keys_back(either):
     emu = either
     assert emu.memory.phys[KEYS:KEYS + 10] == bytes(10)

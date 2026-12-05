@@ -112,6 +112,15 @@ User code's view of CPU and memory state, by tier:
   kernel→userland transition (§ 3).
 - **ZP `$80–$FF`**, except the KERNAL cells listed under *Clobbered*.
   The C64's free cells `$FB–$FE` are never written.
+- **The program's character set** — its font selection: `$D018` (the
+  screen and character-set pointers), the VIC bank bits of `$DD00`
+  (bits 1–0) and the KERNAL's SHIFT+C= lock `$0291` — captured at
+  every break and installed again by every resume (`font_swap`), so
+  `c`, `t` and `o` continue in the program's own font while CSE shows
+  its lower/upper-case set meanwhile.  A `g` start begins as BASIC's
+  `SYS` does: the upper-case/graphics set (`$D018` = `$15`), VIC bank
+  0, the lock off; a `j` start in what the last run left
+  ([debugger.md § `j` / `g`](modules/debugger.md#j--g)).
 - **The user's stack** — every byte above the user's SP (§ 4).
 - **The user's own memory** outside the kernel's regions: the
   workspace below the source text, the free fragments of pages 2
@@ -132,8 +141,9 @@ User code's view of CPU and memory state, by tier:
   read-modify-write, so the serial and RS-232 lines in bits 2–7 keep
   their levels).  `$DD02` is left as the program set it: a bank bit
   it made an input reads high through the CIA's pull-up, bank 0 as
-  well.  A program resumed with `c` therefore runs in bank 0, as it
-  runs in CSE's `$D018`.  Border, background (`$D020`/`$D021`), colour RAM and the KERNAL
+  well.  The program's `$D018` and VIC bank were captured first and
+  come back with the resume (*Preserved*, the character set); its
+  `$D011` and `$D016` do not: `c` resumes it in text mode.  Border, background (`$D020`/`$D021`), colour RAM and the KERNAL
   text colour (`$0286`) are set to the CSE theme.
 - **KERNAL cells CSE writes**:
   - `$C6` (keyboard-buffer count) — zeroed before a run, so the
@@ -148,9 +158,10 @@ User code's view of CPU and memory state, by tier:
     (`kernal_screen_reset`, screen.s).
   - `$90` (`ST`, the I/O status) — zeroed by disk.s before its
     `LISTEN`/`UNLSN` drive probe, so the probe's status reads fresh.
-  - `$0291` — set to $80 (the SHIFT+C= charset toggle stays locked);
-    `$028A` — set to $80 at cold init (all keys repeat).  `Q` sets both
-    back to the KERNAL's 0.
+  - `$0291` — set to $80 while CSE has the machine (the SHIFT+C=
+    charset toggle stays locked; the program's own comes back with
+    every resume, *Preserved*); `$028A` — set to $80 at cold init (all
+    keys repeat).  `Q` sets both back to the KERNAL's 0.
   - Whatever the KERNAL routines CSE calls write in their own work
     areas: `PLOT` for the cursor, the disk routines for `l`, `s`, `$`.
 - **SID**: the three voice control registers (`$D404`, `$D40B`,
@@ -202,7 +213,15 @@ The four tiers, for a program run under CSE on the MEGA65
   palette the text, the bitmaps and the sprites take, and the one the
   CPU sees at `$D100–$D3FF`) — likewise, so `c`, `t` and `o` continue
   in the program's colours (CSE shows its theme in palette bank 2,
-  its own copy of the boot colours, meanwhile); the **audio DMA's control** (`$D711`), likewise, and
+  its own copy of the boot colours, meanwhile); its **character set**
+  — the character pointer `$D068–$D06A`, wherever a `$D018` write (the
+  KERNAL's `$0E` / `$8E` among them) or a store of its own put it —
+  likewise, so a font of its own at any address survives; `$D018`
+  itself is not written back (a hot register: its write would
+  re-derive the screen pointer too, which 80 × 50 keeps in bank 4),
+  so a program that later writes another hot register re-derives the
+  pointer from CSE's `$D018`, the lower-case set; a `g` start begins
+  in the boot's upper-case/graphics set (CSE's pointer `$0800` lower); the **audio DMA's control** (`$D711`), likewise, and
   paused while CSE has the machine — its enable (`AUDEN`, bit 7)
   cleared at the break, so a looped sample does not drone on at the
   prompt, and the program's `$D711` written back by every resume (a
@@ -243,8 +262,8 @@ The four tiers, for a program run under CSE on the MEGA65
   (`vic_reset`: the register set the KERNAL leaves for the current
   mode, HOTREG on first, the character pointer written, the palette
   bank select `$D070` = `$AA` while CSE runs (the program's comes back,
-  above), sprites off — a program's text or bitmap mode, its screen,
-  character-set and colour-RAM pointers, its row and column counts,
+  above, as its character set does), sprites off — a program's text or
+  bitmap mode, its screen and colour-RAM pointers, its row and column counts,
   its attributes (`$D031`), `$D054` but for the user's smoothing and
   CRT emulation (bits 3 and 5, which every break keeps, as it never
   writes `$D053`'s shadow mask: the configuration's and the freezer's
@@ -535,8 +554,13 @@ names (`j 0f.2000`: bank 15); what the program leaves stays, and
 ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)).
 Its machine is state, not convention: what CSE
 changes of it — `$FF00`, the page-0 pointer, the RAM configuration
-register, `$D030`, the function keys' lengths — is captured at every
-break and installed at every resume; the page-1 pointer and the
+register, `$D030`, the function keys' lengths, the font selection
+(the 40-column shadow VM1 `$0A2C`, which the editor's interrupt
+copies to `$D018`; the SHIFT+C= lock, LOCKS `$F7` bit 7; the
+80-column alternate-set bit of the print attribute `$F1`, bit 7:
+`c128_case.json`) — is captured at every break and installed at
+every resume (a `g` start begins in BASIC's upper-case/graphics set,
+the lock off; `j` in what the last run left); the page-1 pointer and the
 preconfiguration registers CSE never writes
 ([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
 As on the C64 its zero page `$00–$8F` is swapped with CSE's at every
@@ -1063,8 +1087,10 @@ their output integrates with REPL display.
 
 When user code is `j`/`g`/`c`/`t`/`o`-launched, it can rely on:
 
-1. The screen is in text mode with the lower/upper-case charset,
-   CSE's theme colours (on m65 at `g`'s start; a resume gives the
+1. The screen is in text mode, at a `g` start in the
+   upper-case/graphics set with the SHIFT+C= switch free, as BASIC's
+   `SYS` finds it, at a resume in the program's own font selection
+   (§ 2: the character set), with CSE's theme colours (on m65 at `g`'s start; a resume gives the
    program's border, background and palette bank back, § 2 On m65),
    and the IRQ running (at the jiffy rate, unless the program changed
    CIA 1's timer or, on c64, `$0314`: § 2, § 5.2).

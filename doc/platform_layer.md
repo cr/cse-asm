@@ -766,7 +766,9 @@ program's banking as it is to its registers: a break captures the
 **bank state** — the `MAP` setting (both halves' offsets, selection
 masks and megabytes), the CPU port (`$00`, `$01`) and `$D030` — and
 the resume installs exactly that state again; with it travel the
-display's selection (`$D020`, `$D021`, `$D070`), the audio DMA's
+display's selection (`$D020`, `$D021`, `$D070`) and the character
+pointer (`$D068–$D06A`: the font; `$D018`, a hot register, is not
+written back), the audio DMA's
 control (`$D711`, paused while CSE has the machine), the speed bits
 (`$D031` FAST, `$D054` VFAST) and the interrupt
 vectors `IIRQ`, `IBRK` and `INMI`, which CSE replaces by the cold

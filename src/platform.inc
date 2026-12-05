@@ -440,6 +440,11 @@ LOCKS           = $F7               ; bit 7 the charset switch, bit 6 the pause
                                     ;   (NO SCROLL, CTRL+S) locked
 PAUSE           = $0A21             ; the editor's pause: nonzero, its output waits
 MODE_80         = $D7               ; bit 7: the VDC is the active display
+VM1             = $0A2C             ; the 40 columns' $D018, which the editor's
+                                    ;   interrupt writes: bit 1 the lower-case
+                                    ;   set ($0E / $8E: c128_case.json)
+COLOR           = $F1               ; the print attribute: bit 7 the VDC's
+                                    ;   alternate (lower-case) set in 80 columns
 BASIC_IRQ       = $0A04             ; bit 0: the KERNAL's IRQ calls BASIC's part
 BASIC_WARM_VEC  = $0A00             ; BASIC 7's warm start (record)
 KEYS_MAX        = 10                ; PFKEY's keys
@@ -614,7 +619,8 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         sta in_userland
         lda um_d030
         sta D030_ROMBANK
-        ldx #2                      ; the display's selection
+        ldx #VIC_SEL_LEN - 1        ; the display's selection, the font's
+                                    ;   pointer in it (no hot register)
 :       ldy vic_sel,x
         lda um_vic,x
         sta VIC_BASE,y

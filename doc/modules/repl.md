@@ -1459,8 +1459,8 @@ and the live cells hold CSE's.  In CPU space `m`, `.` (poke), `h`,
 `f` and `T` read and write the copy — the value the program had, the
 value the next resume installs — through `swap_image`
 ([debugger.md § swap_image](debugger.md#swap_image-m65)), where the
-translation reaches the cell: `$D020`, `$D021`, `$D030` and `$D070`
-where the program's port shows the I/O (`LENS_IO`); `0314–0319`
+translation reaches the cell: `$D020`, `$D021`, `$D030`,
+`$D068–$D06A` and `$D070` where the program's port shows the I/O (`LENS_IO`); `0314–0319`
 (`IIRQ`, `IBRK`, `INMI`) and `011C–011F` (the KERNAL's map record) where it
 shows bank 0's RAM — at the cell's own address or through a `MAP`ped
 alias in another block: `swap_image` matches the translated address,
