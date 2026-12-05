@@ -5700,7 +5700,15 @@ reading on the way was taken with other suites running beside it, not
 the suite's own time).  Tier X m65 47.
 
 **Follow-ups:**
-- [ ] `M`'s compaction (above; −100 to −200 B expected).
+- [x] `M`'s compaction — **done 2026-12-05**, −48 B (31 452 → 31 404;
+  the estimate's −100 to −200 B was high: the install rows and the
+  strings stay): the block enables by a low-mask table (`m_lm`: bits
+  first..last in one `eor`, −15), the listing's and `M flat`'s page
+  pointer through one `m_page` (−11), cmd_map's second restore of
+  `rp_ptr` gone (−10), each half's megabyte cell index once and the
+  unmap branch falling through (−9), the megabyte by one 16-bit shift
+  (−5).  Behaviour unchanged: test_m65_repl.py's `M` and map tests
+  (31) as they were.
 - [x] The main suite's time — **not over** (2026-12-05): 67 s of 70 on
   a quiet machine.  Where it goes (`--durations=0`, by file):
   `test_kernel_transition` 10.5 s, `test_m65_repl` 9.5, `test_editor`

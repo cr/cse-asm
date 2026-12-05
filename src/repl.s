@@ -1311,28 +1311,14 @@ cmd_map:
         sta rp_ptr+1
         bcc :+
         jmp m_encode            ; not the fields: an address (M5)
-:       lda rp_addr
-        sta rp_ptr
-        lda rp_addr+1
-        sta rp_ptr+1
-        inc rp_save2            ; pass 2: apply
+:       inc rp_save2            ; pass 2: apply
         jsr map_fields
 @list:
 cmd_map_list:                   ; (m_encode's tail)
         lda #0                  ; log_open moves past the command row
         sta map_start
-@pg:    tax                     ; A = the page
-        asl
-        asl
-        asl
-        asl
-        sta lens_ptr+1
-        lda #0
-        sta lens_ptr
-        txa
-        pha
-        ldx #lens_ptr
-        jsr far_user
+@pg:    pha                     ; A = the page
+        jsr m_page
         pla
         tax
         cpx map_start
@@ -1515,68 +1501,68 @@ m_range:
         sbc #0
         and #$0F
         sta m_top
-        lda rp_bank+1           ; the megabyte: bits 20-27
-        asl
-        asl
-        asl
-        asl
-        sta m_mb
-        lda rp_bank
-        lsr
-        lsr
-        lsr
-        lsr
-        ora m_mb
+        lda rp_bank             ; the megabyte: bits 20-27, (rp_bank+1 :
+        ldx #4                  ;   rp_bank) >> 4
+:       lsr rp_bank+1
+        ror a
+        dex
+        bne :-
         sta m_mb
 @eoi:   ldy #0
         jsr _require_eoi_or_err
-        lda #0                  ; the masks: each block's enable
-        sta m_mask
-        sta m_mask+2
-        lda m_s+1               ; the first block: the high byte / 32
+        lda m_e                 ; the blocks: the high byte / 32, the last
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sta map_end
+        tax
+        lda m_s+1               ;   and the first
         lsr
         lsr
         lsr
         lsr
         lsr
         tay
-        lda m_e
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        sta map_end             ; the last
         cpy map_end
-        beq @blk
-        bcc @blk
-        jmp m_range             ; the end below the start
-@blk:   tya                     ; block Y: bit 4 + (Y mod 4) of its half
-        and #3
-        tax
-        lda #$10
-:       dex
-        bmi :+
-        asl
-        bne :-                  ; (always)
-:       ldx #0
-        cpy #4
+        beq :+
         bcc :+
-        ldx #2
-:       ora m_mask,x
-        sta m_mask,x
-        iny
-        cpy map_end
-        beq @blk
-        bcc @blk
+        jmp m_range             ; the end below the start
+:       lda m_lm + 1,x          ; the enables: blocks first..last as bits
+        eor m_lm,y              ;   (low masks: below last + 1, not below
+        pha                     ;   first); bits 0-3 the low half's 4-7
+        asl
+        asl
+        asl
+        asl
+        sta m_mask
+        pla
+        and #$F0
+        sta m_mask+2
         lda #0                  ; pass 1: check; pass 2: apply
         sta rp_save2
 @pass:  ldx #0
-@half:  lda m_mask,x
+@half:  txa                     ; Y: the half's megabyte cell
+        lsr
+        tay
+        lda m_mask,x
         beq @next
         bit m_unmap
-        bmi @unmap
-        eor #$FF                ; the half's other blocks
+        bpl @map
+        lda rp_save2            ; unmap (pass 2 alone)
+        beq @next
+        lda m_mask,x            ; the blocks' enables cleared
+        eor #$FF
+        and um_map,x
+        sta um_map,x
+        and #$F0
+        bne @next               ; others stay: the offset theirs
+        sta um_map,x            ; none left: the offset and megabyte 0
+        sta um_map+1,x
+        sta BP_ABS(um_map+4),y
+        beq @next               ; (always)
+@map:   eor #$FF                ; the half's other blocks
         and um_map,x
         and #$F0
         beq @set                ; none: the half is free
@@ -1587,9 +1573,6 @@ m_range:
         lda um_map+1,x
         cmp m_mid
         bne m_offset
-        txa
-        lsr
-        tay
         lda BP_ABS(um_map+4),y  ; (abs,y: the base page's absolute address)
         cmp m_mb
         bne m_offset
@@ -1602,26 +1585,7 @@ m_range:
         sta um_map,x
         lda m_mid
         sta um_map+1,x
-        txa
-        lsr
-        tay
         lda m_mb
-        sta BP_ABS(um_map+4),y
-        jmp @next
-@unmap: lda rp_save2
-        beq @next
-        lda m_mask,x            ; the blocks' enables cleared
-        eor #$FF
-        and um_map,x
-        sta um_map,x
-        and #$F0
-        bne @next               ; others stay: the offset theirs
-        sta um_map,x            ; none left: the offset and megabyte 0
-        sta um_map+1,x
-        txa
-        lsr
-        tay
-        lda #0
         sta BP_ABS(um_map+4),y
 @next:  inx
         inx
@@ -1637,6 +1601,19 @@ m_offset:
         ldx #>str_offset
         jmp log_err
 
+; m_page — lens_ptr := page A's CPU address (A × $1000), translated by
+; far_user as the program's map shows it (the listing's, m_find's).
+; Clobbers A, X, Y.
+m_page: asl
+        asl
+        asl
+        asl
+        sta lens_ptr+1
+        lda #0
+        sta lens_ptr
+        ldx #lens_ptr
+        jmp far_user
+
 ; m_find — `M flat`: the CPU addresses the program's map shows it at,
 ; a `; cpu  AAAA` row each, or `;?unmapped` (the pages through far_user,
 ; as the listing reads them).
@@ -1647,15 +1624,7 @@ m_find:
         sta map_kind            ; the rows printed
         sta map_start
 @pg:    lda map_start
-        asl
-        asl
-        asl
-        asl
-        sta lens_ptr+1
-        lda #0
-        sta lens_ptr
-        ldx #lens_ptr
-        jsr far_user
+        jsr m_page
         lda lens_ptr+3          ; the page's flat bits 24-31, 16-23, 12-15
         cmp rp_bank+1
         bne @no
@@ -2222,6 +2191,7 @@ m_eom:          .byte "eom"
 m_dot:          .byte ". "
 m_imm:          .byte " #$"
 m_src:          .byte 1, 0, 3, 2, 4, $FF, 5, $FF ; um_map's A X Y Z; the megabytes
+m_lm:           .byte 0, 1, 3, 7, 15, 31, 63, 127, 255     ; `M`'s low masks: bits below N
 str_offset:     .byte "offset", 0
 str_unmapped:   .byte "unmapped", 0
 str_m_cpu:      .byte "cpu  ", 0
