@@ -187,7 +187,7 @@ address and its RAM; each slot's turn reads or writes that byte
 through the raw window (cse_io.s's `raw_acc`: common RAM off, the
 page-1 pointer at the page, a configuration of another bank than the
 RAM's — no configuration of the program's, no lens), X (the slot
-offset) kept (`slot_acc`, the `SLOT_LDA` / `SLOT_STA` macros under the
+offset) kept (`slot_acc` and its store entry `slot_sta`, the `SLOT_LDA` / `SLOT_STA` macros under the
 trait `PLATFORM_BP_RAW`).  No state of the program's is consulted: its `$FF00`,
 `$D506` and page pointers change between a patch and the next unpatch
 as they like (a bank switch, a ROM call, a break in the KERNAL), and

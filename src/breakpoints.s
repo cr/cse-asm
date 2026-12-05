@@ -128,17 +128,15 @@ dbg_bp_hit:    .res 1          ; slot# of breakpoint hit ($FF = none)
 .endmacro
 
 ; SLOT_LDA / SLOT_STA (c128) — slot X's byte into A / from A, X kept,
-; through the raw window (slot_acc, C8c): its RAM's own byte, no
-; configuration — no MMU state moves it.  c64 and m65 through rp_ptr
+; through the raw window (slot_acc / slot_sta, C8c): its RAM's own byte,
+; no configuration — no MMU state moves it.  c64 and m65 through rp_ptr
 ; (slot_ptr, FAR_LDA / FAR_STA in the loops).
 .macro SLOT_LDA
         clv
         jsr slot_acc
 .endmacro
 .macro SLOT_STA
-        sta rawc_v + 1          ; a raw store's byte
-        bit raw_rts             ; V set: a store
-        jsr slot_acc
+        jsr slot_sta
 .endmacro
 
 ; SLOT_EQ_X: Z = 1 when slot X's address is rp_ptr's (m65: all four
@@ -394,7 +392,11 @@ slot_ptr:
 .ifdef PLATFORM_BP_RAW
 ; ── slot_acc — slot X's byte through the raw window (cse_io.s raw_acc:
 ; its RAM's own byte, common RAM off, no configuration; C8c): V clear a
-; load (A the byte), V set a store (its byte in rawc_v).  X kept.
+; load (A the byte), V set a store (its byte in rawc_v); slot_sta — the
+; store of A.  X kept.
+slot_sta:
+        sta rawc_v + 1          ; a raw store's byte
+        bit raw_rts             ; V set: a store
 slot_acc:
         stx bp_tmp
         lda bp_table,x

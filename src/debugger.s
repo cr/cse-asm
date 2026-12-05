@@ -383,13 +383,11 @@ in_common:
         bcc @r                  ; below the bottom's end
 @top:   lda um_rcr
         and #$08
-        beq @out
+        beq ram_no              ; not in it: C = 1
         lda raw_page
         eor #$FF                ; as far from the top as the bottom's test
         cmp common_pg,x         ;   is from the bottom
 @r:     rts
-@out:   sec
-        rts
 common_pg:
         .byte $04, $10, $20, $40        ; 1, 4, 8, 16 K in pages
 
@@ -417,7 +415,7 @@ ram_cfg:
         bne @q
         lda rp_ptr
         cmp #5
-        bcc @no                 ; $FF00-$FF04: the MMU's in every configuration
+        bcc ram_no              ; $FF00-$FF04: the MMU's in every configuration
         lda rp_ptr+1
 @q:     ldx #4                  ; $D000-$DFFF: the I/O's row (bit 0)
         and #$F0
@@ -432,7 +430,7 @@ ram_cfg:
 @m:     tya                     ; the bits that say RAM, as zeros: bit 1
         eor #$3F                ;   ($4000-), bits 2-3 ($8000-), bits 4-5
         and ram_mask,x          ;   ($C000-), bit 0 too at $D000 (I/O)
-        bne @no
+        bne ram_no
         tya
         asl                     ; bits 7-6: the RAM
         rol
@@ -441,7 +439,7 @@ ram_cfg:
         sta rp_ptr+2
         clc
         rts
-@no:    sec
+ram_no: sec                     ; (in_common's C = 1 too)
         rts
 ram_mask:
         .byte $00, $02, $0C, $30, $31
@@ -1345,13 +1343,10 @@ arm_step_bp:
         beq @r                  ; 0: the slot stays un-armed
         tya                     ; the slot, across ram_at_view
         pha
+        ldy step_next_lo,x
         lda step_next_lo+1,x
-        pha
-        lda step_next_lo,x
-        tay
-        pla
         tax
-        tya
+        tya                     ; A / X = the next PC
         jsr ram_at_view
         pla
         tay
