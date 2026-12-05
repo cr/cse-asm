@@ -1725,7 +1725,8 @@ BASIC_REM = $8F
 ; ── _name_ok ───────────────────────────────────────────────────────────────
 ; C=0 iff (sym_name) is a valid label: a letter then letters/digits
 ; (global), or '.' then one or more letters/digits (local).  The name is
-; already folded to $41-$5A.  Clobbers A, Y.
+; already folded to $41-$5A (fold_block), so is_ident's letters are
+; these; its '.' is refused past the first.  Clobbers A, Y.
 .proc _name_ok
         ldy #0
         lda (sym_name),y
@@ -1733,28 +1734,20 @@ BASIC_REM = $8F
         bne @glob
         iny                     ; local: the part after the dot
         lda (sym_name),y
-        bne @lp                 ; "." alone → bad
-        beq @bad
-@glob:  cmp #$41
-        bcc @bad                ; must start with a letter
-        cmp #$5B
-        bcs @bad
+        bne @lp
+        rts                     ; "." alone: bad (C=1 from the cmp)
+@glob:  cmp #$41                ; a global starts with a letter (not a
+        bcc @bad                ;   digit, not the NUL)
 @lp:    lda (sym_name),y
-        beq @good
-        cmp #$30
-        bcc @bad
-        cmp #$3A
-        bcc @next               ; digit
-        cmp #$41
-        bcc @bad
-        cmp #$5B
-        bcs @bad                ; not a letter
-@next:  iny
+        beq @r                  ; the end: good (C=0 from is_ident)
+        cmp #'.'
+        beq @r                  ; a dot inside: bad (C=1 from the cmp)
+        jsr is_ident
+        bcs @r                  ; not a letter or digit: bad
+        iny
         bne @lp
 @bad:   sec
-        rts
-@good:  clc
-        rts
+@r:     rts
 .endproc
 
 ; ── define_label ───────────────────────────────────────────────────────────

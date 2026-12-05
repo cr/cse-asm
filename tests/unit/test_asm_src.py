@@ -214,6 +214,8 @@ ERROR_TESTS = [
     ("label with underscore", ".org $c000\na_b: nop"),
     ("label starting with a digit", ".org $c000\n5x: nop"),
     ("global label with a dot", ".org $c000\na.b: nop"),
+    ("local label with a second dot", ".org $c000\n.a.b: nop"),
+    ("local label of a dot alone", ".org $c000\n.: nop"),
     ("lone colon", ".org $c000\n:\n rts"),      # `exp id`, not an endless re-scan
     (".db value > 255", ".org $c000\n.db 256"),
     (".db value < -128", ".org $c000\n.db -129"),

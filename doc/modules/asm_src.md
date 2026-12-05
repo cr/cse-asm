@@ -420,7 +420,8 @@ after a `.const` name) is not restored.
 
 1. **Label loop.**  A word whose last character is `:` is a label:
    the name is folded (`fold_block`), NUL-terminated in place,
-   checked against the label grammar (`_name_ok`) and defined
+   checked against the label grammar (`_name_ok`: expr's `is_ident`
+   for the letters and digits, a `.` only first) and defined
    (`define_label`); then the next word is examined, so several
    labels may precede the statement.  A `:` with no name is `exp id`
    and ends the line.
