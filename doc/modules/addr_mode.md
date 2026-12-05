@@ -232,8 +232,9 @@ the same ABS size — and the operand gets the real value
 A form whose operand is zero-page only has no wide variant.  Where
 the shape after the expression says so — `(e),y`, the `e,rel` of
 BBR/BBS, and on m65 `(e),z`, `(e,sp),y`, `[e]` and `[e],z` —
-`_au_fwd_narrow` takes a wide value that came from a forward reference
-(`expr_fwd`) narrow: always on pass 0 (the stand-in), on pass 1 when
+`_au_fwd_narrow` (inline at the indirect family's site in a set
+without the digit zones, where that is the only such form) takes a
+wide value that came from a forward reference (`expr_fwd`) narrow: always on pass 0 (the stand-in), on pass 1 when
 it fits a byte, so both passes size the form alike; a value above
 `$FF` stays wide and is `;?N: bad insn`.  `(e,x)` and the CMOS `(e)`
 are not decided by their shape — wide they are `jmp ($nnnn,x)` /

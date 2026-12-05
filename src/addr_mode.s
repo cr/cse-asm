@@ -158,25 +158,24 @@ _au_check_end:
 _au_syn: jmp asm_syntax_error
 
 ; ─── _au_fwd_narrow ───────────────────────────────────────────────────────────
-; A = _au_read_val's width (0 narrow / 1 wide).  For a zero-page-only form:
-; a wide value that came from a forward reference (expr_fwd: pass 0's
-; stand-in, or a pass-1 read of a symbol defined later) is narrow — on
-; pass 0 always, on pass 1 when it fits a byte — so both passes size the
-; form alike.  Out: A = the width, Z from it.  X, Y kept.
+; For a zero-page-only form, after _au_read_val gave a wide value: one
+; that came from a forward reference (expr_fwd: pass 0's stand-in, or a
+; pass-1 read of a symbol defined later) is narrow — on pass 0 always,
+; on pass 1 when it fits a byte — so both passes size the form alike.
+; Out: Z = 1 narrow, Z = 0 wide.  Clobbers A; X, Y kept.  A set without
+; the digit zones has one such form, the indirect family's: the rule is
+; inline there.
+.ifdef HAS_ZONE_D
 _au_fwd_narrow:
-        cmp #0
-        beq @r
         lda expr_fwd
-        beq @wide
+        beq @wide               ; not a forward reference
         lda asm_pass
-        beq @narrow
-        lda asm_opr+1
-        bne @wide
-@narrow:
-        lda #0
-        rts
-@wide:  lda #1
+        beq @r                  ; pass 0: narrow
+        lda asm_opr+1           ; pass 1: narrow when it fits a byte
 @r:     rts
+@wide:  lda #1                  ; Z = 0
+        rts
+.endif
 
 ; ─── _au_ind_zp_shape ─────────────────────────────────────────────────────────
 ; After an indirect operand's expression: is the shape zero-page-only —
@@ -375,8 +374,7 @@ mode_parse:
 .ifdef HAS_ZONE_D
         cpx #MODE_ZPY
         beq @zprel              ; narrow
-        lda #1                  ; wide: a forward zero-page byte is narrow
-        jsr _au_fwd_narrow
+        jsr _au_fwd_narrow      ; wide: a forward zero-page byte is narrow
         bne @syn
 @zprel: lda asm_opr
         sta asm_tmp2
@@ -388,9 +386,10 @@ mode_parse:
         ; ── Far: '[' — [$nn] → ZPI, [$nn],Z → ZPIZ, _au_far = 1 ──────────────
 @far:   jsr _au_next_ws         ; past '['
         jsr _au_read_val
+        beq :+                  ; narrow
         jsr _au_fwd_narrow      ; a forward pointer: narrow
         bne @syn                ; narrow only
-        inc _au_far
+:       inc _au_far
         jsr asm_skip_ws
         cmp #SC_RBRK
         bne @syn
@@ -410,9 +409,17 @@ mode_parse:
         beq @ind_1b             ; narrow → 1-byte indirect
         jsr _au_ind_zp_shape    ; wide: a zero-page-only shape takes a
         bcc @ind_abs            ;   forward pointer narrow
-        lda #1
+.ifdef HAS_ZONE_D
         jsr _au_fwd_narrow
         beq @ind_1b
+.else
+        lda expr_fwd            ; _au_fwd_narrow's rule, inline
+        beq @ind_abs            ; not a forward reference
+        lda asm_pass
+        beq @ind_1b             ; pass 0: narrow
+        lda asm_opr+1
+        beq @ind_1b             ; pass 1: narrow when it fits a byte
+.endif
 
 @ind_abs:
         ; 2-byte: ($nnnn) or ($nnnn,X)  (asm_opr already set)
