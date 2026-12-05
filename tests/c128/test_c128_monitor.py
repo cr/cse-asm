@@ -31,6 +31,8 @@ CSE's letters are typed as ASCII capitals (PETSCII $41-$5A, lower case
 on its screen).
 """
 
+import re
+
 from conftest import idle, screen, type_line
 
 BANK0 = bytes(range(0x10, 0x20))          # distinct patterns at $2000
@@ -160,14 +162,49 @@ def test_a_program_in_bank_0_breaks_steps_and_continues(at_prompt):
     assert emu.cpu.x == 0x04
 
 
-def test_i_shows_both_banks(at_prompt):
+BANK0_MAP = [("cpu", 0x0000, 0x0001, "port"), ("zp", 0x0002, 0x008F, "free"),
+             ("sys", 0x0090, 0x00FF, "kernal"), ("stk", 0x0100, 0x01FF, "stack"),
+             ("cse", 0x0200, 0x02A1, "common"), ("sys", 0x02A2, 0x03FF, "kernal"),
+             ("scr", 0x0400, 0x07FF, "scr"), ("low", 0x0800, 0x09FF, "free"),
+             ("sys", 0x0A00, 0x0AFF, "kernal"), ("low", 0x0B00, 0x0FFF, "free"),
+             ("sys", 0x1000, 0x10FF, "keys"), ("low", 0x1100, 0x1BFF, "free"),
+             ("work", 0x1C00, 0xFEFF, "free"), ("sys", 0xFF00, 0xFFFF, "kernal")]
+ROW = re.compile(r"^; (\w+) +([0-9a-f]+)\.([0-9a-f]{4})-([0-9a-f]{4}) +(?:\d+b )?(\w+)$")
+
+
+def info_rows(emu):
+    """`i`'s rows as (tag, bank, lo, hi, kind, row), kind `free` for a
+    free row (its size dropped)."""
+    out = []
+    start = max(r for r in range(25) if emu.screen_text(r).rstrip().endswith(":i"))
+    for r in range(start + 1, 25):                         # (not the splash's above)
+        m = ROW.match(emu.screen_text(r).rstrip())
+        if m:
+            tag, bank, lo, hi, kind = m.groups()
+            out.append((tag, int(bank, 16), int(lo, 16), int(hi, 16), kind, r))
+    return out
+
+
+def test_i_shows_bank_0_whole_and_bank_1(at_prompt):
+    """repl.md § `i` On c128 (the operator, 2026-12-05): bank 0 whole in
+    the C64's manner — CSE declares its common-RAM routines, the KERNAL's
+    pages are `sys`, BASIC's areas free for programs —, the rows covering
+    0.0000-0.FFFF without gap or overlap; then bank 1's free RAM up to
+    the source and CSE from its floor; every free row's addresses
+    inverted (screen codes with bit 7), no other row's."""
     emu = at_prompt
     type_line(emu, "I")
-    rows = screen(emu)
-    assert any(r.startswith("; zp   0.0002-008f") for r in rows)
-    assert any(r.startswith("; work 0.1c00-feff") for r in rows)
-    assert any(r.startswith("; ext  1.0400-") for r in rows)
-    assert any(r.startswith("; cse  1.") and r.split()[2].endswith("-ffff") for r in rows)
+    rows = info_rows(emu)
+    bank0 = [(t, lo, hi, k) for t, b, lo, hi, k, _ in rows if b == 0]
+    assert bank0 == BANK0_MAP
+    bank1 = [(t, lo, hi, k) for t, b, lo, hi, k, _ in rows if b == 1]
+    floor = emu.sym("__KBSS_RUN__")
+    assert bank1 == [("ext", 0x0400, floor - 1, "free"), ("cse", floor, 0xFFFF, "code")]
+    scr = emu.memory.phys
+    for tag, bank, lo, hi, kind, r in rows:
+        cells = scr[0x0400 + r * 40 + 7:0x0400 + r * 40 + 16]     # "b.aaaa-bbbb"
+        assert all(c & 0x80 for c in cells) == (kind == "free"), (tag, lo)
+        assert any(c & 0x80 for c in cells) == (kind == "free"), (tag, lo)
 
 
 def test_the_write_guard_and_the_limits(at_prompt):

@@ -1293,13 +1293,18 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
 ### The C128's memory
 
     ; zp   0.0002-008f   142b free
+    ; low  0.0800-09ff   512b free
+    ; low  0.0b00-0fff  1280b free
+    ; low  0.1100-1bff  2816b free
     ; work 0.1c00-feff 58112b free
-    ; ext  1.0400-84ff 33024b free
+    ; ext  1.0400-86ff 33536b free
 
 | Region | Address | Use |
 |--------|---------|-----|
 | Your zero page | `$02`–`$8f` | Your variables (CSE keeps its own apart, as on the C64) |
-| KERNAL and BASIC | `$0090`–`$1bff` | The KERNAL's and BASIC's pages; `$0204`–`$027B` (BASIC's input buffer) holds CSE's way in and out |
+| KERNAL | `$0090`–`$01ff`, `$02a2`–`$03ff`, `$0a00`–`$0aff`, `$1000`–`$10ff` (the function keys), `$ff00`–`$ffff` | The KERNAL's, which CSE uses for the screen, the keys and the disk |
+| CSE's way in and out | `$0200`–`$02a1` | BASIC's input buffer: CSE's routines in common RAM |
+| BASIC's low memory | `$0800`–`$09ff`, `$0b00`–`$0fff`, `$1100`–`$1bff` | Yours: BASIC does not run while CSE or your program has the machine (write `$1100`–`$12ff` and BASIC finds your bytes after `Q`) |
 | Workspace | `0.1c00`–`0.feff` | Your programs and data |
 | Bank 1 | `1.0400` up to your source text | Yours too |
 | Source text | below CSE, bank 1 | The editor's source and its clipboard |

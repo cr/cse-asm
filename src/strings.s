@@ -56,9 +56,7 @@
         .export str_tag_cpu
         .export str_tag_work, str_tag_src
         .export str_tag_zp
-.if .defined(PLATFORM_C64) .or .defined(PLATFORM_M65)
-        .export str_tag_low             ; i's "low" rows (the c128 has none)
-.endif
+        .export str_tag_low             ; i's "low" rows
 .ifdef PLATFORM_C64
         .export str_ioport, str_stack, str_kernal, str_screen
         .export str_tag_stk, str_tag_sys
@@ -103,10 +101,25 @@ str_map_warn:   .byte "map", 0
         .assert str_map_warn > str_stk_0 && str_map_warn - str_stk_0 < 256, error, "take_break: str_map_warn follows str_stk_0"
 .endif
 .ifdef PLATFORM_C128
-; i's c128 rows (repl.s info_map): bank 1's free RAM, CSE's part of it
+; i's c128 rows (repl.s info_map): bank 0 whole, bank 1's free RAM,
+; CSE's part of it — in KHIGH (only CSE's printing reads them; the
+; table is in XHIGH)
         .export str_tag_ext, str_code
+        .export str_ioport, str_stack, str_kernal, str_screen, str_common, str_keys
+        .export str_tag_stk, str_tag_sys, str_tag_scr
+        SEG_XDATA_K
 str_tag_ext:    .byte "ext", 0
 str_code:       .byte "code", 0
+str_ioport:     .byte "port", 0
+str_stack:      .byte "stack", 0
+str_kernal:     .byte "kernal", 0
+str_screen:     .byte "scr", 0
+str_tag_scr     = str_screen            ; both "scr"
+str_common:     .byte "common", 0
+str_keys:       .byte "keys", 0
+str_tag_stk:    .byte "stk", 0
+str_tag_sys:    .byte "sys", 0
+.segment "RODATA"
 .endif
 .ifndef CPU_45GS02
 str_flag_ch:        .byte "nv-bdizc"
@@ -205,9 +218,7 @@ str_tag_sys:    .byte "sys", 0
 .endif
 str_tag_work:   .byte "work", 0
 str_tag_src     = str_del_src + 4        ; "src" is suffix of "del src"
-.if .defined(PLATFORM_C64) .or .defined(PLATFORM_M65)
 str_tag_low:    .byte "low", 0
-.endif
 .ifdef PLATFORM_C64
 str_banked:     .byte "banked", 0
 .endif

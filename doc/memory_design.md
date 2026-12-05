@@ -1113,8 +1113,11 @@ addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
       0.0100–0.01FF  the stack, shared (the C64's stack contract)
       0.0200–0.03FF  the KERNAL's and BASIC's; CSE's common-RAM routines in BASIC's input
                      buffer, $0204–$02A1 (§ Common RAM)
-      0.0400–0.1BFF  the KERNAL's and BASIC's low memory, as the run premise leaves it;
-                     the 40-column screen at 0.0400
+      0.0400–0.07FF  the 40-column screen
+      0.0800–0.1BFF  BASIC's low memory — free for programs (BASIC does not run under
+                     CSE): its run-time stack 0.0800–09FF, the tape and RS-232 buffers and
+                     its sprites 0.0B00–0FFF, its pages and free area 0.1100–1BFF —
+                     but for the KERNAL's 0.0A00–0AFF and the function keys 0.1000–10FF
       0.1C00–0.FEFF  the user's program (workstart = $1C00, BASIC 7's text start)
       0.FF05–0.FFFF  RAM beneath the KERNAL: the KERNAL's copy of its interrupt page
                      (0.FF05–0.FF44) and the vectors (0.FFFA–0.FFFF), which an interrupt

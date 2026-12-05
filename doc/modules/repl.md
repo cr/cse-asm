@@ -1228,6 +1228,16 @@ the C64:
     ; ext  4.0000-ffff 65536b free
     ; ext  5.0000-ffff 65536b free
 
+On c128 the splash's are all six free rows (`SPLASH_INFO` 6, main.md
+§ Layer 1 step 13: it ends one blank row above the prompt):
+
+    ; zp   0.0002-008f   142b free
+    ; low  0.0800-09ff   512b free
+    ; low  0.0b00-0fff  1280b free
+    ; low  0.1100-1bff  2816b free
+    ; work 0.1c00-feff 58112b free
+    ; ext  1.0400-XXXX NNNNNb free
+
 ### `B` — Block size (uppercase)
 
 `B` sets the 16-bit block size used by `m`, `d`, `+`/`-` and a bare
@@ -1364,10 +1374,40 @@ the ROM's banks are not listed; the `zp` rows are the program's part
 of base page 0 ([userland_contract.md § 3 On m65: memory regions](../userland_contract.md#on-m65-memory-regions)).  Tests: `tests/integration/test_m65_repl.py`.
 
 **On c128** ([platform_layer.md § Info map](../platform_layer.md#info-map)):
-the m65's row shape (9 bytes, with the bank) — `zp` `0.0002–0.008F`
-(swapped), `work` `0.1C00–0.FEFF`, `ext` `1.0400` up to the source
-(computed), the shared `src` row (bank 1), `cse` `1.floor–1.FFFF`; the
-splash shows the free rows.
+the m65's row shape (9 bytes, with the bank), bank 0 whole in the
+C64's manner, then bank 1 (the operator, 2026-12-05):
+
+    ; cpu  0.0000-0001 port
+    ; zp   0.0002-008f   142b free       the user's, swapped
+    ; sys  0.0090-00ff kernal
+    ; stk  0.0100-01ff stack
+    ; cse  0.0200-02a1 common            BASIC's input buffer: CSE's routines
+    ; sys  0.02a2-03ff kernal
+    ; scr  0.0400-07ff scr
+    ; low  0.0800-09ff   512b free       BASIC's run-time stack
+    ; sys  0.0a00-0aff kernal
+    ; low  0.0b00-0fff  1280b free       tape, RS-232, BASIC's sprites
+    ; sys  0.1000-10ff keys              the function keys
+    ; low  0.1100-1bff  2816b free       BASIC's pages, its free area
+    ; work 0.1c00-feff 58112b free       the program region
+    ; sys  0.ff00-ffff kernal            the MMU, the interrupt page
+    ; ext  1.0400-XXXX NNNNNb free       up to the source
+    ; src  1.XXXX-XXXX Nl NNb            the source text (only when loaded)
+    ; cse  1.XXXX-ffff code              CSE: its state, image, mirror
+
+CSE declares what it holds while it has the machine — `cse` its
+common-RAM routines (BASIC's whole input buffer: they take
+`$0204–$027B`), `1.floor–1.FFFF` —, `sys` the KERNAL's pages it
+prints, loads and reads keys through (the function keys' page among
+them: their lengths travel with the program), and `free` the regions
+only BASIC uses, which does not run while CSE or a program it started
+has the machine: its run-time stack, the tape and RS-232 buffers and
+its sprite area (the KERNAL touches them only for tape, a boot or an
+open RS-232 channel), its pages `$1100–$12FF` and its free area
+`$1300–$1BFF`.  A program that writes `$1100–$12FF` leaves BASIC
+pointers it finds after `Q`, as a C64 program over BASIC's area does.
+The rows from `cpu` to `ext` are the table's head; the splash prints
+its free rows.
 
 ### Banks (m65)
 

@@ -11819,7 +11819,29 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   C64's ends on row 22, one blank row above it.  The start row from
   the splash's own height, on every platform, would put it in the
   same place everywhere.
-- [ ] **`i` with more detail** (the operator, 2026-12-05).  The c128's
+- [x] **`i` with more detail** — **done 2026-12-05** on the operator's
+  word ("CSE needs to declare its ZP and other LOWMEM allocations and
+  declare the other bigger, consecutive BASIC/EDITOR/MON regions free
+  for userland"; "stick to the convention of inverting the free
+  addresses and putting all the free segments into the splash"): bank
+  0 whole in fourteen rows — `cpu`, `zp` (free, swapped), `sys`
+  (kernal), `stk`, `cse 0.0200-02a1 common`, `sys`, `scr`, `low
+  0.0800-09ff`, `sys 0.0a00-0aff`, `low 0.0b00-0fff`, `sys
+  0.1000-10ff keys`, `low 0.1100-1bff`, `work`, `sys 0.ff00-ffff` —
+  then `ext` and CSE's row; the splash all six free rows
+  (`SPLASH_INFO` 6, from row 13).  The table in XHIGH, its new strings
+  in KHIGH (the packed area untouched: its slack 98 → 140 B).  c128
+  23 972 → 24 126 B (+154: budget 94 → 95, 6b43daef); XHIGH 48 B and
+  KHIGH 21 B left.  Tests: test_c128_monitor.py
+  `test_i_shows_bank_0_whole_and_bank_1` (the rows, bank 0 covered
+  without gap, the free rows' addresses inverted and no other's) and
+  test_c128_repl.py `test_the_splash_ends_one_row_above_the_prompt`
+  (six free rows, not inverted, from row 13; both failed before).
+  Owners from documented use (the C128's memory map), not a recording:
+  an x128 check that the KERNAL leaves the `low` rows untouched while
+  CSE runs is open.  **Next**: the review round the operator asked
+  for (the budget back to 94).  The original entry: **`i` with more
+  detail** (the operator, 2026-12-05).  The c128's
   map is the m65's shape over two banks with five rows (`zp`, `work`,
   `ext`, the source, CSE's part of bank 1 in one row); the C64's has
   thirteen (cpu port, zp, KERNAL pages, stack, low, screen, work,

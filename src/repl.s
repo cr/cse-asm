@@ -229,6 +229,8 @@ ERR_RANGE = 7                   ; expr.s's rc 7
 .endif
 .ifdef PLATFORM_C128
         .import str_tag_ext, str_code, info_bank        ; strings.s, log.s
+        .import str_ioport, str_stack, str_kernal, str_screen, str_common, str_keys
+        .import str_tag_cpu, str_tag_stk, str_tag_sys, str_tag_scr   ; i's bank-0 rows
         .import __KBSS_RUN__, __COMMON_RUN__, __COMMON_SIZE__   ; i, the guard
         .import reg_cfg, um_rcr                         ; debugger.s: the program's $FF00, $D506
         .import seed_c128, c128_premise                 ; debugger.s: `R`, `a`, the gate
@@ -469,13 +471,41 @@ INFO_END = * - info_map
 .endif
 .ifdef PLATFORM_C128
 ; c128: the m65's row shape over two banks (platform_layer.md § Info
-; map): bank 0's free rows and bank 1's up to the source; then
-; cmd_info_cold's source row; then CSE's part of bank 1.
+; map): bank 0 whole in the C64's manner — CSE's common-RAM routines,
+; the KERNAL's pages, BASIC's areas free (BASIC does not run under CSE)
+; — and bank 1's free RAM up to the source; then cmd_info_cold's
+; source row; then CSE's part of bank 1.  XHIGH: only CSE's printing
+; reads the table (the packed area is the tight one).
 INFO_ROW        = 9
+        SEG_XDATA
 info_map:
-        .addr str_tag_zp,   $0002,   $008F,   0         ; the user's, swapped
+        .addr str_tag_cpu,  $0000,   $0001,   str_ioport
         .byte SPC_FLAT | 0                              ; (info_bank: a space, C8b)
+        .addr str_tag_zp,   $0002,   $008F,   0         ; the user's, swapped
+        .byte SPC_FLAT | 0
+        .addr str_tag_sys,  $0090,   $00FF,   str_kernal
+        .byte SPC_FLAT | 0
+        .addr str_tag_stk,  $0100,   $01FF,   str_stack
+        .byte SPC_FLAT | 0
+        .addr str_tag_cse,  $0200,   $02A1,   str_common ; BASIC's input buffer
+        .byte SPC_FLAT | 0                              ;   (__COMMON_RUN__ in it)
+        .addr str_tag_sys,  $02A2,   $03FF,   str_kernal
+        .byte SPC_FLAT | 0
+        .addr str_tag_scr,  $0400,   $07FF,   str_screen
+        .byte SPC_FLAT | 0
+        .addr str_tag_low,  $0800,   $09FF,   0         ; BASIC's run-time stack
+        .byte SPC_FLAT | 0
+        .addr str_tag_sys,  $0A00,   $0AFF,   str_kernal
+        .byte SPC_FLAT | 0
+        .addr str_tag_low,  $0B00,   $0FFF,   0         ; tape, RS-232, sprites
+        .byte SPC_FLAT | 0
+        .addr str_tag_sys,  $1000,   $10FF,   str_keys  ; the function keys
+        .byte SPC_FLAT | 0
+        .addr str_tag_low,  $1100,   PROG_LO - 1, 0     ; BASIC's pages, its free area
+        .byte SPC_FLAT | 0
         .addr str_tag_work, PROG_LO, PROG_HI, 0         ; the program region
+        .byte SPC_FLAT | 0
+        .addr str_tag_sys,  PROG_HI + 1, $FFFF, str_kernal ; the MMU, the interrupt page
         .byte SPC_FLAT | 0
         .addr str_tag_ext,  BUF_FLOOR, 0,     0         ; up to the source
         .byte SPC_FLAT | 1                              ;   (and its row's bank)
@@ -483,6 +513,9 @@ INFO_HEAD = * - info_map
         .addr str_tag_cse,  __KBSS_RUN__, $FFFF, str_code ; its state, image, mirror
         .byte SPC_FLAT | 1
 INFO_END = * - info_map
+        .assert __COMMON_RUN__ >= $0200 && __COMMON_RUN__ + __COMMON_SIZE__ <= $02A2, error, "i: CSE's common-RAM routines inside the cse row"
+        .assert PROG_LO = $1C00 && PROG_HI = $FEFF, error, "i: the c128's bank-0 rows meet the program region"
+.segment "RODATA"
 .endif
 
 ; ── CODE ───────────────────────────────────────────────────
