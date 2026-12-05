@@ -1408,14 +1408,14 @@ def test_f3_turns_quote_mode_on_and_off(s):
     assert any([_cell_at(s, k, c) & 0x7F for c in range(4)]    # & $7F: the cursor
                == [0x00, 0x1B, 0x1D, 0x70] for k in range(status)), \
         "no row shows @[] and the C=+A graphic"
-    assert _cell_at(s, status, 18) == 0xA0
+    assert _cell_at(s, status, 20) == 0xA0
     s.keys(F3)
-    assert s.v("ed_quote") != 0 and _cell_at(s, status, 18) == 0x91
+    assert s.v("ed_quote") != 0 and _cell_at(s, status, 20) == 0x91
     s.keys(b"\xa1\xb0\xad")                 # MEGA+K, MEGA+A, MEGA+Z
     r, c = s.v("io_cy"), s.v("io_cx")
     assert [_cell_at(s, r, c - k) for k in (3, 2, 1)] == [0x61, 0x70, 0x6D]
     s.keys(F3)
-    assert s.v("ed_quote") == 0 and _cell_at(s, status, 18) == 0xA0
+    assert s.v("ed_quote") == 0 and _cell_at(s, status, 20) == 0xA0
 
 
 def test_m_address_is_the_shared_expression(s):

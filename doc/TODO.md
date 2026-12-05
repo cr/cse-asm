@@ -5146,8 +5146,8 @@ in 72 s (of 75), Tier X 58.
 The editor's status bar names its workspace field `w:` in 40 columns
 (cols 22–23; cols 19–21 blank) and `work:` in 80 — `free:` before.
 The operator's ruling, to make room in the 40-column bar for the
-current unit before the name (`8:name`), which is **not built yet**:
-measured first, below.  editor.s: `st_free` holds the label; where
+current unit before the name (`8:name`) — built next, the record
+below.  editor.s: `st_free` holds the label; where
 the width is the mode's (m65, c128) the table is `work:` and 40
 columns draw its `w` alone.  Sizes: 6510 21 374 → 21 371 (−3), 6502
 21 107 → 21 104 (−3), m65 31 079 → 31 101 (+22), c128 24 132 → 24 152
@@ -5155,6 +5155,66 @@ columns draw its `w` alone.  Sizes: 6510 21 374 → 21 371 (−3), 6502
 (test_editor.py, test_m65_source_editor.py in every mode,
 test_c128_source_editor.py in 40 and 80 columns).  The README's
 screenshots still show `free:` (retake with `shoot.py` at the release).
+
+### The unit in the status bar and in `$`'s text (the operator, 2026-12-05): the record
+
+**The rulings**: "Build the prefix.  And establishing the unit number
+up prominently like that now merits its acceptance as part of file
+names everywhere, including `$` which always sets the default device
+on ok operations."
+
+**Landed** on all four builds:
+- **The status bar** starts with the unit a bare `s` goes to: a name
+  with its own unit prefix as typed (`9:proj`), any other — the empty
+  one too — behind the current device and a colon (`8:proj`).  The
+  name's field is cols 1–19, the quote-mode `q` moved from col 18 to
+  col 20, the prompt field blanks to col 19.  The longest case
+  (`10:` and 15 characters) is 18 cells: nothing is cut.
+- **`$ "9:text"`**: the unit prefix every file name takes, in `$`'s
+  text too — before a command (`$ "9:s:old"`) and before a listing's
+  name (`$ "9:$:a*"`).  The order is the prefix, DEV, the current
+  device.
+- **`$` sets the current device when a drive answers** on that unit,
+  whichever way it was given.  *Read of "ok operations", mine:* a
+  drive answered — not "the drive's answer is `00`": a scratch
+  answers `01`, a reset `73`, and a drive with no disk is still the
+  drive meant.  Say so if the status code should decide.
+- **Changed by it**: `$ 4` on a unit where nothing answers no longer
+  switches to it (it did, and left the prompt on a dead unit); and a
+  listing on such a unit now prints `;?fail` before the empty status
+  row, as a command does (it printed the empty row alone) — one tail
+  for both, 8 B less.
+- One parse: disk.s's `fs_unit` is `fs_name`'s prefix parse made
+  callable (X the unit, Y the prefix's length, nothing written); `$`
+  and the status bar use it, so `0:name` is the DOS's drive there
+  too (`8:0:name`).
+
+**Sizes** (release, against 3d2ec890): 6510 21 371 → 21 436 (+65),
+6502 21 104 → 21 169 (+65), m65 31 101 → 31 174 (+73), c128 24 152 →
+24 220 (+68).  The prototype's +47 was the bar alone; `fs_unit`'s
+split is 4 B and `$`'s prefix and rule 14 B.  Budgets unchanged
+(84 / 83 / 122 / 95), floors unchanged (`$9100`, `1.8700`).
+**Room left**: the C64's resident 32 B (6510) / 18 B (6502), cold
+639 / 920 B; the m65 58 B under its block; the c128's three pockets
+35 B (packed), 27 B (KHIGH), 4 B (XHIGH) — XHIGH overflowed by 24 B,
+so the directive dispatch's address tables (28 B) went to KHIGH
+(`SEG_XDATA_K`, platform.inc).
+
+**Tests**: `TestDirDevice` (the unit's order, the device kept when
+nothing answers), the prefix forms of `TestDirPattern` and
+`TestDosCommand`, the bar's unit (test_editor.py, five names), the
+`q` at col 20 (C64, m65), the prompt field to col 19; the c128's and
+the m65's bar and a prefixed listing on the c128.  Main suite 1 796
+in 68 s (of 70), tests/c128 304 in 71 s (of 75), Tier X 58.
+
+**Follow-ups:**
+- [ ] **A review round before the next C64 or c128 code**: 32 / 18 B
+  resident on the C64, 66 B over three pockets on the c128.  The
+  status bar's drawing is resident on the C64 (`SEG_XCODE`); the
+  editor's render path is a candidate for its cold half.
+- [ ] The README's screenshots: the bar's `8:` and `w:` (retake with
+  `shoot.py` at the release).
+- [ ] The hardware walk: `$ "9:…"` with two real drives.
 
 ### The assembler (the focus)
 

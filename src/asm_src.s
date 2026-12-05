@@ -544,6 +544,7 @@ _dir_names:
         .byte 14, "dd", 0       ; 32-bit words (assembler_syntax.md)
 .endif
         .byte $FF
+SEG_XDATA_K                     ; (c128: KHIGH — XHIGH is full)
 _dir_lo:
         .lobytes emit_align-1, d_bas-1, set_cpu-1, d_const-1, d_db-1
         .lobytes d_dw-1, d_org-1, emit_reserve-1, d_str-1, d_scr-1, d_inc-1

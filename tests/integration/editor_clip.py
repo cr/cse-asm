@@ -291,6 +291,6 @@ def check(ed, case):
         assert shown == want, f"{case.name}: row {r}"
     kind, typed = case.prompt or (0, b"")
     assert ed.cell("ed_prompt") == kind, f"{case.name}: ed_prompt"
-    if case.prompt:                              # the field: cols 1-17, reversed
-        field = screen_line(KEYWORD[kind] + typed, 17)
-        assert ed.status()[1:18] == [c | 0x80 for c in field], f"{case.name}: the field"
+    if case.prompt:                              # the field: cols 1-19, reversed
+        field = screen_line(KEYWORD[kind] + typed, 19)
+        assert ed.status()[1:20] == [c | 0x80 for c in field], f"{case.name}: the field"

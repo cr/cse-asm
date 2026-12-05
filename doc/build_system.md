@@ -779,7 +779,10 @@ Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65
   Two siblings since M3: `SEG_XDATA` — read-only data that only
   KERNAL-free code reads and that is never handed to the KERNAL:
   `RODATA`, on the c128 `XCODE` (asm_src's CPU and directive tables,
-  100 B out of its packed area) — and `SEG_PASS` — cold code that runs
+  100 B out of its packed area), with `SEG_XDATA_K` for a table that
+  goes to the c128's other high region instead (`KDATA` in KHIGH: the
+  directive dispatch's two address tables, 28 B, since XHIGH filled
+  up, 2026-12-05) — and `SEG_PASS` — cold code that runs
   only inside an assembly pass: `KCODE` on the c64 (the pass holds the
   KERNAL out, so a plain `jsr` or the directive dispatch reaches it),
   `SEG_XCODE` on m65 and c128.  `KCODE` has meant

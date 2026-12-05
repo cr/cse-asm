@@ -53,6 +53,8 @@
 ed_save_bytes = disk_seq_bytes
 ed_save_lines = disk_seq_lines
         .importzp state, ed_dirty                     ; zp.s
+        .importzp rp_ptr2                             ; zp.s: fs_unit's text
+        .import fs_unit                               ; disk.s: the status bar's unit
 .ifndef PLATFORM_CELLS_IN_BSS
         .importzp cur_project_name, ed_prompt         ; zp.s
         .importzp ed_quote                            ; zp.s (F3)
@@ -747,15 +749,44 @@ _line_back:                     ; ed_scr back to its line's start
 @clean:
 
         lda ed_quote            ; F3: quote mode — an inverted `q`
-        beq @keys_on            ;   in col 18 (editor.md § Screen
+        beq @keys_on            ;   in col 20 (editor.md § Screen
         lda #$11 | $80          ;   layout)
-        ldy #18
+        ldy #20
         SCR_STA ed_scr
 @keys_on:
 
-        ; Filename (cols 1-17)
-        lda cur_project_name
-        beq @no_name
+        ; The unit and the name (cols 1-19).  A name that carries a
+        ; unit prefix shows it; before any other the current device
+        ; and a colon (fs_unit: every file name's parse).
+        lda #<cur_project_name
+        sta rp_ptr2
+        lda #>cur_project_name
+        sta rp_ptr2+1
+        jsr fs_unit             ; X = the unit, Y = the prefix's length
+        cpy #1                  ; C = 1: the name's own
+        ldy #1                  ; the screen column
+        bcs @named
+        txa                     ; 4-30: the tens, the ones, the colon
+        ldx #$B0
+@tens:  cmp #10
+        bcc @ones
+        sbc #10
+        inx
+        bne @tens               ; (always)
+@ones:  pha
+        cpx #$B0
+        beq :+
+        txa
+        SCR_STA ed_scr
+        iny
+:       pla
+        ora #$B0
+        SCR_STA ed_scr
+        iny
+        lda #$BA
+        SCR_STA ed_scr
+        iny
+@named:
         ; Find length of cur_project_name.  X indexes the filename so
         ; on c64 the ZP cur_project_name resolves to zp,X (2 B; LDA
         ; cur_project_name,Y would force abs,Y); m65: BSS, abs,X.
@@ -777,12 +808,11 @@ _line_back:                     ; ed_scr back to its line's start
         bne @fn_copy
         stx @fn_len             ; stripped 2 chars
 @fn_copy:
-        ldx #0                  ; filename index
-        ldy #1                  ; screen col = 1
+        ldx #0                  ; filename index (Y: the screen column)
 @fn_loop:
         cpx @fn_len
         bcs @no_name
-        cpy #18
+        cpy #20
         bcs @no_name
         lda cur_project_name,x
         jsr pet_to_scr          ; as typed, as the rows (keeps X, Y)
@@ -2166,7 +2196,7 @@ _view_mid:
 .endproc
 
 ; ── _pr_draw — the prompt field: its keyword and the text typed after
-; it, cols 1-17 of the status bar, reversed.  Clobbers A, X, Y, ed_scr.
+; it, cols 1-19 of the status bar, reversed.  Clobbers A, X, Y, ed_scr.
 .proc _pr_draw
         ldx ED_STATUS_ROW
         jsr _ed_scr_row
@@ -2191,8 +2221,8 @@ _view_mid:
         inx
         iny
         bne @tx                 ; (always)
-@pad:   lda #$A0                ; to col 17: reversed blanks
-@pl:    cpy #18
+@pad:   lda #$A0                ; to col 19: reversed blanks (the
+@pl:    cpy #20                 ;   unit's and the name's cells)
         bcs @r
         SCR_STA ed_scr
         iny

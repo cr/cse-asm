@@ -147,10 +147,10 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .importzp sym_name, sym_val
 
 ;── Imports: disk I/O ──────────────────────────────────────
-        .import floppy_read_status, floppy_cmd, fl_buf
+        .import floppy_cmd, fl_buf
         .import list_directory
         .import disk_load_prg, disk_save_prg
-        .import fs_name, fs_key         ; disk.s: the name and its unit
+        .import fs_name, fs_unit, fs_key ; disk.s: the name and its unit
 .ifdef PLATFORM_DISK_ACC
         .import callback                ; disk.s: `s`'s byte routine
 .endif
@@ -6986,11 +6986,12 @@ cmd_info_full:                  ; `i`: C=0, the full map
 
 @h_dir: ; $ [DEV] ["text"] — the directory, or a DOS command (repl.md
         ; § Directory listing).  DEV the expression every argument is
-        ; (an error, printed, does nothing): 4-30 sets cur_device, any
-        ; other value keeps it.  A text that begins with `$` is the
-        ; listing's name, any other a command for the drive.  An open
-        ; quote and text after the arguments are `;?syntax`, before
-        ; anything is set or sent.
+        ; (an error, printed, does nothing).  A text that begins with
+        ; `$` is the listing's name, any other a command for the drive.
+        ; The unit: the text's own prefix (fs_unit), DEV in 4-30, the
+        ; current device — and the current device from then on when a
+        ; drive answers.  An open quote and text after the arguments
+        ; are `;?syntax`, before anything is sent.
         lda #$FF
         sta expr_val+1          ; no DEV: the device kept
         jsr parse_filename      ; rp_ptr2 = a text
@@ -7009,17 +7010,25 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta rp_ptr2+1
 @d_txt: ldy #0
         jsr _require_eoi_or_err ; (pops this handler on text after it)
-        lda expr_val+1
-        bne @d_cur              ; 256 and up: kept
+        jsr fs_unit             ; X = the text's unit, Y = its prefix
+        tya
+        beq @d_exp
+        clc                     ; a prefix: the text is what follows it
+        adc rp_ptr2
+        sta rp_ptr2
+        bcc @d_u
+        inc rp_ptr2+1
+        bne @d_u                ; (always)
+@d_exp: lda expr_val+1          ; none: DEV, 4-30, before the current one
+        bne @d_u                ; 256 and up
         lda expr_val
         cmp #4
-        bcc @d_cur
+        bcc @d_u
         cmp #31
-        bcs @d_cur
-        sta cur_device
-@d_cur: lda cur_device          ; the unit of the listing, the command
-        sta fs_key+1            ;   and the status read
-        jsr newline
+        bcs @d_u
+        tax
+@d_u:   stx fs_key+1            ; the unit of the listing, the command
+        jsr newline             ;   and the status read
         ldy #0
         lda (rp_ptr2),y
         cmp #'$'
@@ -7034,12 +7043,14 @@ cmd_info_full:                  ; `i`: C=0, the full map
         plp
         bne @d_cmd
         jsr list_directory      ; (every row ends at column 0)
-        jsr floppy_read_status  ; the drive status into fl_buf: its row
-@d_ok:  jmp disk_done
+        lda #0                  ; then the status alone: no command
 @d_cmd: jsr floppy_cmd          ; sent; the drive's answer in fl_buf
         lda fl_buf
         bne @d_ok
-        jmp io_err_load         ; no drive answers: `;?fail`
+        jmp io_err_load         ; no drive answers: `;?fail`, the
+@d_ok:  lda fs_key+1            ;   current device kept; else the unit
+        sta cur_device          ;   is the current device now
+        jmp disk_done
 @d_syn: jmp _syntax_err
 @h_x:   ; x — clear screen
         jsr reset_screen

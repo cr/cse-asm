@@ -1584,16 +1584,16 @@ class TestFunctionKeys:
         s, e = session, session.e
         status = 0x0400 + 40 * 22
         s.keys(b"\x03")
-        assert e.memory[status + 18] == 0xA0
+        assert e.memory[status + 20] == 0xA0
         s.keys(F3)
         assert s.v("ed_quote") != 0
-        assert e.memory[status + 18] == 0x91, "no inverted q marker"
+        assert e.memory[status + 20] == 0x91, "no inverted q marker"
         s.keys(b"\xa1\xb0")                 # C=+K (a command), C=+A
         row = 0x0400 + 40 * e.memory[0xD6]
         col = e.memory[0xD3]
         assert list(e.memory[row + col - 2:row + col]) == [0x61, 0x70]
         s.keys(F3)
-        assert s.v("ed_quote") == 0 and e.memory[status + 18] == 0xA0
+        assert s.v("ed_quote") == 0 and e.memory[status + 20] == 0xA0
         before = bytes(e.memory[row:row + 40])
         s.keys(b"\xb0")                     # C=+A: ignored again
         assert bytes(e.memory[row:row + 40]) == before

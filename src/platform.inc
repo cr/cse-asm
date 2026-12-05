@@ -1038,6 +1038,17 @@ IU_TRANSIT      = $40
   .endif
 .endmacro
 
+; As SEG_XDATA, but on the c128 in its other high region (KDATA, in
+; KHIGH): a table moved there when XHIGH is full.  Read by code that
+; runs in the c128's own state, where both regions are plain RAM 1.
+.macro SEG_XDATA_K
+  .ifdef PLATFORM_XCODE
+        .segment "KDATA"
+  .else
+        .segment "RODATA"
+  .endif
+.endmacro
+
 ; Cold code that runs only inside an assembly pass: KCODE where the
 ; KERNAL is banked (c64: the pass holds it out, so a plain jsr or the
 ; directive dispatch reaches it), the KERNAL-free hot segment elsewhere

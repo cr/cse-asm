@@ -88,9 +88,10 @@ editor cursor.  A refused key blips (`io_blip`) and changes nothing.
 ### ed_render_status
 **In:** none
 **Out:** the status bar rebuilt in full (§ Screen layout): the dirty
-flag, the project name, col 18's quote-mode `q`, the work field
-(`w:` / `work:`) and the position.  main.s calls it for F3 in the editor.
-**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`.
+flag, the unit and the project name, col 20's quote-mode `q`, the
+work field (`w:` / `work:`) and the position.  main.s calls it for F3 in the editor.
+**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `rp_ptr2` (the name handed
+to `fs_unit`: the REPL's pointer, not live while the editor draws).
 
 ### ed_new
 **In:** none
@@ -281,11 +282,12 @@ gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len,
 check_buf_end, update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
 io_blip, io_is_tab, pet_to_scr, scr_lo, scr_hi), mem (c64:
 cold_enter, cold_leave), disk (disk_save_seq, disk_load_seq,
-disk_seq_bytes, disk_seq_lines), screen (m65: screen_save,
+disk_seq_bytes, disk_seq_lines, fs_unit: the status bar's unit), screen (m65: screen_save,
 screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:
 hl_row),
 zp (cur_project_name, state, ed_dirty, ed_prompt,
-ed_quote, ed_undo, cb_s, cb_line, cb_t; c64 and c128
+ed_quote, ed_undo, cb_s, cb_line, cb_t, rp_ptr2 — `fs_unit`'s text,
+clobbered by `ed_render_status`; c64 and c128
 clip_base, ed_total_lines; c128 ed_cur_line, ed_mark1, ed_top_line;
 and the editor ZP above).
 
@@ -310,19 +312,27 @@ Rows 23–24  Context strip: the 2 REPL rows above the prompt
 The status bar (40 columns, all reversed):
 
 ```
-*filename             w:0800-HHHH LLLL,CC
-0  1-16            22-23 24-27 29-32 33-36 37 38-39
+*8:filename           w:0800-HHHH LLLL,CC
+0  1-19            22-23 24-27 29-32 33-36 37 38-39
 ```
 
-Col 18 shows an inverted `q` (`$91`, flush with the reversed bar)
+Col 20 shows an inverted `q` (`$91`, flush with the reversed bar)
 while *quote mode* is on (`ed_quote` ≠ 0, F3): the C= letters type
-graphics.  It is the bar's one free cell — the name and the
-prompt field end at col 17 — and the same column on m65.  Drawn by
+graphics.  The name and the prompt field end at col 19, col 21 is
+blank — the same columns on m65.  Drawn by
 `ed_render_status`; F3 in the editor rebuilds the bar.
 
 - Col 0: dirty flag (`*` if modified, space if clean)
-- Cols 1–16: project name (`cur_project_name`, a trailing `,x` type
-  suffix stripped), each byte through `pet_to_scr` as the rows'
+- Cols 1–19: **the unit and the project name**.  The unit is the one
+  a bare `s` or `l` goes to: a name that carries a unit prefix
+  (`9:proj`, repl.md § The unit prefix) is shown as it is; before any
+  other name — an empty one too — the current device and a colon are
+  drawn (`8:proj`, `10:proj`), so the bar always says which drive.
+  The parse is disk.s's `fs_unit`, the one every file name goes
+  through (`0:name` is the DOS's drive, not a unit: `8:0:name`).
+  The longest case is a two-digit unit and the 15-character stem, 18
+  cells.  The name is `cur_project_name`, a trailing `,x` type
+  suffix stripped, each byte through `pet_to_scr` as the rows'
   (below): `[ £ ] ↑ ←`, a shifted letter and a graphic as typed
 - Cols 19–21: blank
 - Cols 22–23: the label `w:` — the workspace that is left (`work:` in
@@ -348,9 +358,9 @@ Cols 22–28 (`w:`, `workstart`, `-`) are a constant field, one
 table (`st_free`) copied by `ed_render_status`.
 
 **The prompt field.**  While a prompt is open,
-cols 1–17 (the project name's) show its keyword and the text typed
-after it, reversed: `find:` and up to 12 characters, `goto:` and up
-to 5 digits (cols 1–5, then 6–17).  The other fields stay; when the
+cols 1–19 (the unit's and the project name's) show its keyword and
+the text typed after it, reversed, the rest blank: `find:` and up to
+12 characters, `goto:` and up to 5 digits (cols 1–5, then 6–17).  The other fields stay; when the
 prompt ends the bar is rebuilt (`ed_render_status`), the project name
 back.  The same columns on m65.
 
@@ -623,8 +633,9 @@ Row  H−3       Status bar
 Rows H−2, H−1  Context strip: the 2 REPL rows above the prompt
 ```
 
-The status bar keeps the c64 fields and their order.  Cols 0–18 (the
-dirty flag, the project name, at most 16 characters) are as on c64;
+The status bar keeps the c64 fields and their order.  Cols 0–20 (the
+dirty flag, the unit and the project name, the quote-mode `q`) are as
+on c64;
 the work field and the position field are anchored to the right
 edge — in 80 columns `work:aaaa-bbbb` at W − 21 … W − 8, in 40 the
 c64's `w:aaaa-bbbb` at cols 22 … 32 (the label is the one thing the

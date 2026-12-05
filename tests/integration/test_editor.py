@@ -1004,8 +1004,27 @@ class TestRenderCharacters:
             emu.memory[emu.sym("cur_project_name") + i] = c
         emu.jsr(emu.sym("ed_render_status"))
         want = [0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x01, 0x41, 0x70, 0x31, 0x20, 0x20]
-        row = 0x0400 + 22 * 40
-        assert [emu.memory[row + 1 + i] for i in range(len(want))] == [c | 0x80 for c in want]
+        row = 0x0400 + 22 * 40      # cols 1-2: the unit, `8:`
+        assert [emu.memory[row + 3 + i] for i in range(len(want))] == [c | 0x80 for c in want]
+
+    def test_the_current_unit_stands_before_a_name_without_one(self, cse_prg):
+        """editor.md § Screen layout: the unit a bare `s` goes to — the
+        current device before a name that carries no unit prefix
+        (fs_unit's rule: `0:` is the DOS's drive), the empty name too;
+        the longest case, a two-digit unit and 15 characters, ends at
+        col 18, and the quote-mode `q` stands at col 20."""
+        emu = make_emu(cse_prg)
+        emu.memory[emu.sym("ed_quote")] = 1
+        for dev, name, want in [(8, b"PROJ", "8:proj"), (8, b"", "8:"),
+                                (9, b"0:FOO", "9:0:foo"), (30, b"A,S", "30:a"),
+                                (10, b"ABCDEFGHIJKLMNO", "10:abcdefghijklmno")]:
+            emu.memory[emu.sym("cur_device")] = dev
+            for i, c in enumerate(name + b"\0"):
+                emu.memory[emu.sym("cur_project_name") + i] = c
+            emu.jsr(emu.sym("ed_render_status"))
+            row = emu.screen_text(22)
+            assert row[1:20] == want.ljust(19), (dev, name, row)
+            assert row[20:24] == "q w:", (dev, name, row)
 
     def test_the_longest_stem_with_its_unit_fits_the_bar(self, cse_prg):
         """editor.md § Screen layout, repl.md § The unit prefix: the

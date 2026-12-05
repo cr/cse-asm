@@ -293,7 +293,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 (`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
 `ed_total_lines`, `clip_base`), disk
 (`list_directory`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
-`floppy_read_status`, `floppy_cmd`, `fl_buf`, `fs_name`, `fs_key`), mem (c64
+`floppy_cmd`, `fl_buf`, `fs_name`, `fs_unit`, `fs_key`), mem (c64
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
 `free_line`, `info_line*`, `puts_imm`; m65 `info_bank`), cse_io
@@ -885,8 +885,8 @@ This prevents dot or suffix accumulation across consecutive saves.
 
 **The unit prefix** (TODO § D2).  A name beginning with a unit number
 4–30 and a `:` — `l "9:lib"`, `s "10:demo" $2000` — goes to that unit
-for this command; `cur_device` is not changed (`$ 9` changes it for
-good).  The prefix is part of the stem: after `l "9:proj"`,
+for this command; `cur_device` is not changed (`$ 9` and `$ "9:…"`
+change it for good: § Directory listing).  The prefix is part of the stem: after `l "9:proj"`,
 `cur_project_name` holds `9:proj`, the editor's status bar shows it,
 and a bare `s` or `l` goes back to unit 9 — as does the assembler's
 save line, `AAAA:s "9:proj" $BBBB` ([asm_src.md §
@@ -1238,15 +1238,28 @@ an expression (bare digits are decimal):
 `$ [DEV] ["text"]`.  `$` lists the directory of the current device,
 followed by the drive status row.  An optional device after `$` is an
 expression like every other argument's (`try_expr`, as `B`'s: `$ 9`,
-`$ 8+1`): a value in 4–30 sets `cur_device` permanently first, any
-other value keeps the current device; an expression error
-(`$ nosuch`) is its `;?expr` row and lists nothing; text after the
-arguments is `;?syntax` (`_require_eoi_or_err`), and so is a quote
-left open — neither sends anything, and `cur_device` stays as it was.
+`$ 8+1`); an expression error (`$ nosuch`) is its `;?expr` row and
+does nothing; text after the arguments is `;?syntax`
+(`_require_eoi_or_err`), and so is a quote left open — neither sends
+anything.
+
+**The unit.**  The operation goes to, in this order: the unit prefix
+of the quoted text (`$ "9:s:old"`, `$ "9:$"` — the prefix every file
+name takes, § The unit prefix; `fs_unit`), DEV when it is in 4–30
+(`$ 9`), the current device.  **When a drive answers, that unit
+becomes the current device** (`cur_device`), whatever the drive's
+answer says — unlike `l`, `s` and the assembler's file names, whose
+prefix holds for the one name: `$` is the command that sets the
+default drive (the operator's ruling, 2026-12-05), and the editor's
+status bar shows it ([editor.md § Screen layout](editor.md#screen-layout)).
+When no drive answers, the rows are `;?fail` and the empty status
+row, and the current device stays as it was — a mistyped unit does
+not strand the prompt on a drive that is not there.  A DEV outside
+4–30 is ignored (`$ 3`, `$ 260`: the current device).
 
 A quoted text after `$` (after DEV, when there is one) goes to the
-drive as written — it is read where it was typed, in `line_buf`, so
-it is as long as the row holds:
+drive as written, its unit prefix taken off — it is read where it was
+typed, in `line_buf`, so it is as long as the row holds:
 
 - **A text that begins with `$`** is the listing's name in place of
   the plain `$`: `$ "$:a*"` lists the files that match, `$ "$0"`
@@ -1257,17 +1270,14 @@ it is as long as the row holds:
   SD2IEC or a CMD drive `$ "cd:name"`.  Nothing is listed; the one
   row printed is the drive's answer (`; 01, files scratched,01,00`),
   an error's like any other (`; 62, file not found,00,00`) — the
-  drive judges, CSE adds nothing.  When no drive answers the rows are
-  `;?fail` and the empty status row.  There is no question before a
+  drive judges, CSE adds nothing.  There is no question before a
   scratch or a format (the operator's ruling, 2026-12-05: as `s`
   replaces a file without one), and RETURN on an empty row does not
   repeat `$`.  A command that takes long (a format) holds the prompt
   until the drive answers; RUN/STOP+RESTORE ends the wait
   (`disk_abort`).
 
-The unit is DEV's, outside the quotes: a `9:` inside them is not a
-unit prefix here (the DOS's own `0:` stands there).  Tests:
-`TestDirDevice`, `TestDirPattern`, `TestDosCommand`
+Tests: `TestDirDevice`, `TestDirPattern`, `TestDosCommand`
 (`tests/integration/test_repl_disk.py`).
 
 ### Tab width (build-time constant)

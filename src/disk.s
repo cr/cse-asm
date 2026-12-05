@@ -19,7 +19,7 @@
 .endif
         .export disk_load_seq, disk_save_seq
         .export disk_seq_bytes, disk_seq_lines
-        .export fs_key, fs_name, fs_open, fs_getc, fs_put, fs_close
+        .export fs_key, fs_name, fs_unit, fs_open, fs_getc, fs_put, fs_close
 
         .import puts_imm, log_open, log_close   ; log.s
         .import io_putc, io_putdec
@@ -68,6 +68,25 @@ fs_type:         .res 1     ; fs_open: the file's type ('s' / 'p' / 'u': the
 fs_name:
         lda #$22                ; '"': no label begins so
         sta fs_key
+        jsr fs_unit
+        stx fs_key+1
+        ldx #0
+@cp:    lda (rp_ptr2),y
+        sta fs_key+2,x
+        beq @ok
+        iny
+        inx
+        cpx #17
+        bcc @cp
+        rts                     ; C = 1: over 16 characters
+@ok:    clc
+        rts
+
+; fs_unit — fs_name's parse alone: X = the unit of the text at rp_ptr2
+; (its prefix's, else cur_device), Y = the prefix's length (0: none).
+; Nothing written.  Clobbers A.  (The REPL's `$`, the editor's status
+; bar.)
+fs_unit:
         ldy #0
         jsr @digit
         bcs @asis               ; no digit first
@@ -92,18 +111,7 @@ fs_name:
         bne @unit
 @asis:  ldy #0
         ldx cur_device
-@unit:  stx fs_key+1
-        ldx #0
-@cp:    lda (rp_ptr2),y
-        sta fs_key+2,x
-        beq @ok
-        iny
-        inx
-        cpx #17
-        bcc @cp
-        rts                     ; C = 1: over 16 characters
-@ok:    clc
-        rts
+@unit:  rts
 @digit: lda (rp_ptr2),y         ; C = 0: A = a decimal digit's value
         eor #$30
         cmp #10

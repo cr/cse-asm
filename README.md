@@ -563,7 +563,7 @@ How a run, a break and a step behave: [Debugging](#debugging).
 | `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9 |
 | `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
 | `D` | `D "sprites"` / `D "table,s"` / `D "9:sprites"` | A file's bytes into the source as `.db` rows, eight a row, before the cursor's line; a PRG's load address is left out |
-| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30) also becomes the current drive (default 8).  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
+| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when a drive answers there.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
 
 The names and the address arguments: [Files and disks](#files-and-disks).
 
@@ -705,9 +705,11 @@ can't collide in the directory.
 - Bare `s` or `l` (no string) reuses the last project name (default `out`).
 - A **unit prefix** picks the drive for one name: `l "9:lib"` loads
   `lib` from unit 9 while the current drive stays as it is (`$ 9`
-  changes it).  The prefix belongs to the project name: after
-  `l "9:proj"` the status bar shows `9:proj` and a bare `s` saves back
-  to unit 9.  A project name is at most 15 characters, a prefix
+  and `$ "9:…"` change it).  Every quoted name takes it — `l`, `s`,
+  `D`, `$`, and the assembler's `.inc`, `.out` and `.bin`.  The
+  prefix belongs to the project name: after `l "9:proj"` the status
+  bar shows `9:proj` and a bare `s` saves back to unit 9; a name
+  without one is shown with the current drive in front (`8:proj`).  A project name is at most 15 characters, a prefix
   included (the binary's name adds a `.`, and a drive keeps 16); a
   longer one is `;?too long`.  (`0:` and `1:` are the
   drive's own drive numbers, not units.)
@@ -724,7 +726,10 @@ columns on the C64, 79 on the C128 and the MEGA65).  Loading source over unsaved
 edits asks `;!load? y/n` first.
 
 **Drives.**  `$` lists the current drive and shows its status; `$ 9`
-switches to device 9 first.  On the C64 and the C128 these are the
+(or `$ "9:$"`) lists device 9 and makes it the current drive — when a
+drive answers there; if none does, CSE says `;?fail` and stays where
+it was.  The editor's status bar shows the current drive in front of
+the project name.  On the C64 and the C128 these are the
 IEC drives (a 1571 on the C128 loads fast).  On
 the MEGA65 units 8 and 9 are usually the internal drive or a mounted
 D81, the others IEC drives.  A directory listing does not touch your
@@ -743,8 +748,9 @@ The text goes to the drive as you typed it — scratch (`s:`), rename
 (`v`), and on an SD2IEC or a CMD drive the directories (`cd:name`) —
 and the row printed is the drive's answer.  CSE does not ask before a
 scratch or a format.  A text that begins with `$` is a listing by
-pattern.  The drive is the one in front of the quotes (`$ 9 "i"`), or
-the current one.
+pattern.  The drive is the unit prefix inside the quotes
+(`$ "9:i"`), else the one in front of them (`$ 9 "i"`), else the
+current one — and becomes the current one when it answers.
 
 ## Editor
 
@@ -804,7 +810,7 @@ last column and cannot be extended.  The assembler reads the first
 `;!N: truncated` about the rest.
 
 **The status bar** shows `*` when there are unsaved changes, the
-project name, the free workspace (`w:0800-XXXX` on the C64, where
+drive and the project name (`8:proj`), the free workspace (`w:0800-XXXX` on the C64, where
 `XXXX` is `workend`, the byte below your source text and clipboard,
 and moves down as they grow; `w:1c00-feff` on the C128,
 `w:2000-bfff` on the MEGA65 — spelled `work:` in 80 columns) and the

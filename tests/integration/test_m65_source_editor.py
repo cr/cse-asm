@@ -155,7 +155,7 @@ def test_layout_status_bar_and_context_rows(s, name):
     label = "work:" if width == 80 else "   w:"      # 40 columns: the short label
     assert text[width - 21:width - 7] == label + "2000-bfff"
     assert text[width - 7:] == "   1,09"            # line 1, the seeded tab's col 9
-    assert text[:width - 21].strip() == ""
+    assert text[:width - 21].strip() == "8:"        # no name yet: the current unit
     assert [s.row(height - 2), s.row(height - 1)] == above
     assert s.v("io_cy") == 0 and s.v("io_cx") == 8   # the cursor after the seed tab
 

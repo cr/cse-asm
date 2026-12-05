@@ -103,7 +103,7 @@ def source(emu):
 # ── without a drive ────────────────────────────────────────────────
 
 @pytest.mark.parametrize("line,want", [
-    ("$", [";"]),
+    ("$", [";?fail", ";"]),
     ('s "pp" $3000 $300f', ['; save "pp."...', ";?fail", ";"]),
     ('l "pp" $4000', ['; load "pp."...', ";?fail", ";"]),
     ('l "src"', ['; load "src"...', ";?fail", ";"])],
@@ -137,10 +137,10 @@ def test_a_dos_command_and_a_listing_by_pattern(emu, drive):
         drive.put(n, b"x")
     assert run(emu, '$ "s:old"') == ["; 01, files scratched,01,00"]
     assert drive.names() == [b"AXE", b"KEEP"]
-    assert run(emu, '$ "$:a*"') == ['; "cse test        " 01 2a',
-                                    'l "axe,p"; 1 blocks',
-                                    "; 662 blocks free.",
-                                    OK]
+    assert run(emu, '$ "8:$:a*"') == ['; "cse test        " 01 2a',   # its unit prefix
+                                      'l "axe,p"; 1 blocks',
+                                      "; 662 blocks free.",
+                                      OK]
     assert emu.memory.phys[LDTND] == 0
 
 

@@ -313,19 +313,27 @@ class TestUnterminatedQuote:
 # ── $ ───────────────────────────────────────────────────────────────
 
 class TestDirDevice:
-    """repl.md § `$`: `$ N` with an expression N in 4-30 selects device N
-    (cur_device) before listing; other values, and an expression error,
-    keep the current one."""
+    """repl.md § Directory listing, The unit: the text's prefix, DEV in
+    4-30, the current device — and the unit becomes the current device
+    when a drive answers there."""
 
-    @pytest.mark.parametrize("cmd,dev", [("$", 8), ("$ 4", 4), ("$ 30", 30),
-                                         ("$ 3", 8), ("$ 31", 8),
-                                         ("$ 260", 8),       # not 4: no byte wrap
-                                         ("$ 4+5", 9),       # the expression evaluator
-                                         ("$ nosuch", 8)])
-    def test_device_parse(self, emu, cmd, dev):
-        emu.attach_drive(9)
+    @pytest.mark.parametrize("cmd,dev,fails", [
+        ("$", 8, False), ("$ 9", 9, False), ("$ 11", 11, False),
+        ("$ 3", 8, False), ("$ 31", 8, False),      # outside 4-30: the current one
+        ("$ 260", 8, False),                        # not 4: no byte wrap
+        ("$ 4", 8, True), ("$ 30", 8, True),        # inside: asked, no drive, kept
+        ("$ 4+5", 9, False),                        # the expression evaluator
+        ("$ nosuch", 8, False),
+        ('$ "9:$"', 9, False),                      # the prefix every name takes
+        ('$ 9 "11:$"', 11, False),                  # the prefix before DEV
+        ('$ "12:$"', 8, True)])
+    def test_device_parse(self, emu, cmd, dev, fails):
+        """The virtual drives answer as 8-11."""
+        for unit in (9, 11):
+            emu.attach_drive(unit)
         run(emu, cmd)
         assert emu.memory[emu.sym("cur_device")] == dev
+        assert (";?fail" in rows(emu)) == fails
 
     def test_lists_the_selected_drive_then_its_status(self, emu):
         emu.drive(8).put("EIGHT", b"x")
@@ -336,9 +344,10 @@ class TestDirDevice:
                              "; 663 blocks free.",
                              "; 00, ok,00,00"]
 
-    def test_device_with_no_drive_lists_nothing(self, emu):
+    def test_device_with_no_drive_fails_and_keeps_the_current_one(self, emu):
         run(emu, "$ 10")
-        assert rows(emu) == [";"]
+        assert rows(emu) == [";?fail", ";"]
+        assert emu.memory[emu.sym("cur_device")] == 8
 
     def test_text_after_the_device_is_a_syntax_error_and_keeps_it(self, emu):
         emu.attach_drive(9)
@@ -362,10 +371,11 @@ class TestDirPattern:
                              "; 661 blocks free.",
                              "; 00, ok,00,00"]
 
-    def test_on_the_device_in_front_of_it(self, emu):
+    @pytest.mark.parametrize("cmd", ['$ 9 "$:n*"', '$ "9:$:n*"'])
+    def test_on_the_device_in_front_of_it_or_in_its_prefix(self, emu, cmd):
         emu.drive(8).put("NOPE", b"x")
         emu.attach_drive(9).put("NINE", b"x", "SEQ")
-        run(emu, '$ 9 "$:n*"')
+        run(emu, cmd)
         assert rows(emu)[1:3] == ['l "nine,s"; 1 blocks', "; 663 blocks free."]
         assert emu.memory[emu.sym("cur_device")] == 9
 
@@ -402,18 +412,21 @@ class TestDosCommand:
         assert d.names() == [b"NEW"]
         assert rows(emu, SCREEN_ROW + 2) == ["; 62,file not found,00,00"]
 
-    def test_the_device_in_front_of_it_becomes_the_current_one(self, emu):
+    @pytest.mark.parametrize("cmd", ['$ 9 "s:same"', '$ "9:s:same"'])
+    def test_its_unit_becomes_the_current_one(self, emu, cmd):
         emu.drive(8).put("SAME", b"x")
         nine = emu.attach_drive(9)
         nine.put("SAME", b"x")
-        run(emu, '$ 9 "s:same"')
+        run(emu, cmd)
         assert nine.names() == [] and emu.drive(8).names() == [b"SAME"]
         assert emu.memory[emu.sym("cur_device")] == 9
         assert rows(emu) == ["; 01, files scratched,01,00"]
 
-    def test_no_drive_fails(self, emu):
-        run(emu, '$ 10 "i"')
+    @pytest.mark.parametrize("cmd", ['$ 10 "i"', '$ "10:i"'])
+    def test_no_drive_fails_and_keeps_the_current_one(self, emu, cmd):
+        run(emu, cmd)
         assert rows(emu) == [";?fail", ";"]
+        assert emu.memory[emu.sym("cur_device")] == 8
 
     @pytest.mark.parametrize("cmd", ['$ "s:old', '$ "s:old" junk',
                                      '$ 9 "s:old" junk'])

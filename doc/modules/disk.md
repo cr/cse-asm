@@ -89,6 +89,15 @@ KERNAL-free (`SEG_XCODE`: `XCODE` on the c128, `CODE` on the c64 and
 the m65): the REPL's `l` / `s` and the assembler's `.inc` and its
 project key parse the prefix through this one routine.
 
+#### fs_unit
+**In:** `rp_ptr2` = a NUL-terminated text.
+**Out:** X = the text's unit by `fs_name`'s rule — its prefix's, else
+`cur_device` —, Y = the prefix's length (2 or 3; 0: none).  Nothing
+written: it is `fs_name`'s parse alone, which `fs_name` calls.  The
+REPL's `$` takes a text's unit with it (the text is not a name: no
+bound, no copy), the editor's status bar the project name's.
+**Clobbers:** A.
+
 #### fs_open
 **In:** A = mode (`r` / `w`), X = type (`s` / `p`); `fs_key` = the
 name and the unit.
@@ -165,8 +174,8 @@ path calls `CLRCHN` or `GETIN` (TODO § M2, Step 2).  RUN/STOP+RESTORE
 mid-file ends it through `disk_abort`.
 
 ### floppy_read_status, floppy_cmd
-**In:** `fs_key`'s unit (the last `fs_name`'s; `$` sets it to
-`cur_device`).  `floppy_cmd`: A = a DOS command's length, X / Y → its
+**In:** `fs_key`'s unit (the last `fs_name`'s; `$` sets it to the
+unit of its operation).  `floppy_cmd`: A = a DOS command's length, X / Y → its
 text (CSE's own memory, where the KERNAL reads a name: the REPL's
 `line_buf`).
 **Out:** the drive's command-channel status line in `fl_buf`: at most
@@ -192,8 +201,9 @@ returns at once, nothing opened.
 or `$` and what the DOS takes after it: `$:a*`, `$0`) — the REPL's
 `dir_name` or the text typed in `line_buf`.  The length is exact: a
 drive takes every byte after the `$` as the pattern;
-`fs_key`'s unit = the device (the REPL sets it to `cur_device`, so
-its status read after the listing is that device's)
+`fs_key`'s unit = the device (the REPL sets it: the text's prefix,
+DEV or `cur_device`; its status read after the listing is that
+device's)
 **Out:** the directory printed, one screen line per entry (each
 cleared to the end of the row, then `newline`):
 - header: `; ` then the disk name and id, from the first `"` on, in
@@ -516,8 +526,9 @@ SAVE is never called (PRG save writes through CHROUT).
 
 **The unit** is `fs_key`'s: the name's `N:` prefix (4–30), else
 `cur_device`, a cross-module byte in zp.s (default 8, set by the
-REPL's `$` command with a unit number), which a prefix leaves alone
-(TODO § D2).  `fs_name` parses it once for every caller.
+REPL's `$` command — the unit of its operation, when a drive
+answered), which a file name's prefix leaves alone
+(TODO § D2).  `fs_name` parses it once for every caller (`fs_unit`).
 
 **One open, one close, one name path.**  `fs_open` builds the CBM DOS
 open string from `fs_key` and opens it on LFN 2 / SA 2; `fs_close`
@@ -562,9 +573,9 @@ it is read, so this is the only read: `fs_close` checks the code there
 (a drive can accept the OPEN and still refuse the file — write
 protect, disk full, a missing file — which ST does not show), the
 REPL prints `fl_buf` after `l` / `s` without reading again, the
-assembler after a failed `.inc`; `$` prints `floppy_read_status`'s
-line, `$ "command"` `floppy_cmd`'s — the drive's answer to the
-command.
+assembler after a failed `.inc`; `$` prints `floppy_cmd`'s line —
+the drive's answer to a command, or, called with the length 0 after a
+listing, the status alone (what `floppy_read_status` is).
 
 ## Caveats
 
