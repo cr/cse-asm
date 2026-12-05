@@ -53,7 +53,7 @@
         .export dbg_bp_set_flat, step_bp_arm
 .endif
 .ifdef PLATFORM_FLAT
-        .export dbg_step_find, bp_slot_put
+        .export dbg_step_find, bp_slot_put, slot_offset
 .endif
 .ifdef PLATFORM_BP_RAW
         .import raw_acc, raw_rts, rawc_v, raw_page, raw_idx     ; cse_io.s: the raw window
@@ -61,7 +61,7 @@
 
         .importzp rp_ptr
 .ifdef PLATFORM_FLAT
-        .importzp bp_tmp        ; zp.s: dbg_bp_del: slot × 2 (c128 the slot; slot_acc: X)
+        .importzp bp_tmp        ; zp.s: slot_offset's (slot_acc's X on c128)
 .endif
 
 PATCHED     = $80                       ; flags bit 7: $00 is in memory
@@ -233,23 +233,14 @@ dbg_bp_del:
         ldx #$FF
         stx dbg_bp_hit
 @keep:
-.ifdef PLATFORM_WIDE
-        asl
-        sta bp_tmp
-        asl
-        adc bp_tmp              ; slot × 6 (C=0: slot < 8)
-.endif
-.ifdef PLATFORM_C128
-        sta bp_tmp
-        asl
-        asl
-        adc bp_tmp              ; slot × 5 (C=0: slot < 8)
+.ifdef PLATFORM_FLAT
+        jsr slot_offset
 .endif
 .ifdef PLATFORM_C64
         asl
         asl                     ; slot × 4
-.endif
         tax
+.endif
         lda #0
         ldy #SLOT_SIZE
 @z:     sta bp_table,x
@@ -258,6 +249,26 @@ dbg_bp_del:
         bne @z
         clc
         rts
+
+.ifdef PLATFORM_FLAT
+; ── slot_offset — X = A := slot A's offset in bp_table, A × SLOT_SIZE
+; (6, c128 5; A < 8: C=0).  Clobbers bp_tmp.  dbg_bp_del's and repl.s's
+; (cmd_step: the hit slot's flags).
+slot_offset:
+  .ifdef PLATFORM_WIDE
+        asl
+        sta bp_tmp
+        asl
+  .endif
+  .ifdef PLATFORM_C128
+        sta bp_tmp
+        asl
+        asl
+  .endif
+        adc bp_tmp
+        tax
+        rts
+.endif
 
 ; ── dbg_bp_clear / bp_init ──────────────────────────────────────────
 ; dbg_bp_clear: delete all user-visible breakpoints (slots 0–7); the

@@ -241,7 +241,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (74 bytes; 151 on c128, 171 on m65):** on c128 the rows marked
+**BSS (74 bytes; 150 on c128, 170 on m65):** on c128 the rows marked
 c128 beside them (C8a and C8b; the raw window's five cells moved to
 cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m65
 (41 bytes) and the wider `line_buf`,
@@ -261,7 +261,6 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 | `cnt_flat` | 1 | c128: `s` / `l`'s `rp_cnt`'s space (`parse_ls_args`: its arguments through `addr_arg`, C8b) |
 | `ld_hdr`, `ld_stop`, `ld_page` | 3 | c128: a PRG `l` (`ld_byte`, `ld_guard`) — the header's bytes to come (0 the data, `$FF` past `$FFFF`), why it stopped (1 the guard, 2 the user's no), the page the guard cleared |
 | `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
-| `fl_y` | 1 | m65: `slot_offset`'s scratch |
 | `ta_flat`, `ta_mode` | 1 + 1 | m65: bit 7 = the next `try_expr` reads an address (`try_addr_or_err`); this call's copy |
 | `last_cmd` | 1 | Repeatable command byte |
 | `cur_save` | 2 | `j` / `g`: `cur_addr` before the start, restored on a cancel or refusal (`cur_stash`) |
@@ -290,7 +289,7 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 `expr_error_str`; m65 `expr_eval32`, `expr_bank`, `last_err`), symtab
 (`sym_lookup`), hilite (m65 `hl_row`, `hl_comment`, `hl_string`), breakpoints (`dbg_bp_set`, `dbg_bp_del`,
 `dbg_bp_clear`, `dbg_step_clear`, `bp_table`, `dbg_bp_hit`; m65
-`dbg_bp_set_flat`), debugger (`brk_pc`, `brk_stub`, `step_next_pc`,
+`dbg_bp_set_flat`; m65 and c128 `slot_offset`), debugger (`brk_pc`, `brk_stub`, `step_next_pc`,
 `arm_step_bp`, `step_state`, `step_remaining`, `step_next_lo`,
 `step_next_hi`; m65 `run_bank`, `seed_bank_state`, `swap_image`,
 `peek_far`), main

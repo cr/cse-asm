@@ -127,7 +127,10 @@ nothing (C=1 only when all eight slots are in use).
 **Out:** C=0 success; C=1 invalid slot (A=$FF)
 **Clobbers:** A, X, Y; on m65 and c128 also `bp_tmp`.
 
-Zero all `SLOT_SIZE` bytes of the indexed slot (4 / 6).  If the slot
+Zero all `SLOT_SIZE` bytes of the indexed slot (4 / 5 / 6; m65, c128:
+its offset through `slot_offset`, X = A := the slot × `SLOT_SIZE`,
+`bp_tmp` its scratch — exported, repl.s's `b` list and `t` / `o`'s hit
+slot use it too).  If the slot
 is the one `dbg_bp_hit` names, `dbg_bp_hit` becomes `$FF`: the hit
 breakpoint is gone, so `c` must not delete whatever is set in that
 slot later.
@@ -263,7 +266,7 @@ c64; on c128 `bp_table` (50), `dbg_bp_hit` (1); on m65 `bp_table` (60),
 by the c64 BRK handler in `main.s`) and `dbg_bp_hit`.
 
 **ZP:** none owned; `rp_ptr` is the scratch for the address-indirect
-reads and writes; on c128 and m65 zp.s's `bp_tmp` (1: `dbg_bp_del`'s
+reads and writes; on c128 and m65 zp.s's `bp_tmp` (1: `slot_offset`'s
 slot, on m65 slot × 2; c128 `slot_acc`'s X), in the bytes `_dasm_ptr`'s
 far tail took before Code review 9 ([zp.md](zp.md)).
 

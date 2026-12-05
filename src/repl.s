@@ -100,6 +100,9 @@
 .ifdef PLATFORM_WIDE
         .import dbg_bp_set_flat         ; breakpoints.s: a flat slot
 .endif
+.ifdef PLATFORM_FLAT
+        .import slot_offset             ; breakpoints.s: X = A := slot × SLOT_SIZE
+.endif
         .importzp dbg_reason
         .import dbg_bp_hit
         .import brk_pc, brk_stub
@@ -338,9 +341,6 @@ map_run:        .res 1          ;   and its key: the kind, the RAM bank << 4
 .endif
 .ifdef PLATFORM_WIDE
 fl_acc = hex_acc                ; put_flat_axy, list_slot_flat: an offset
-.endif
-.ifdef PLATFORM_FLAT
-fl_y:           .res 1          ; slot_offset's scratch
 .endif
 .ifdef PLATFORM_WIDE
 ta_flat:        .res 1          ; bit 7: the next try_expr reads an address
@@ -1100,14 +1100,6 @@ start_bank:
 
 ; ───────────────────────────────────────────────────────────
 ; Breakpoints (debugger.md § b, breakpoints.md).
-; slot_offset — A := slot A × SLOT_SIZE (6).  Clobbers nothing else.
-slot_offset:
-        asl
-        sta fl_y
-        asl
-        adc fl_y                ; C=0: slot < 8
-        rts
-
 ; bp_cpu_ok — bp_range_check's m65 body: the CPU address A/X through
 ; the program's bank state into lens_ptr, then bp_flat_ok.
 bp_cpu_ok:
@@ -1180,13 +1172,6 @@ list_slot_flat:
 ; ───────────────────────────────────────────────────────────
 ; Breakpoints on c128 (C8c; debugger.md § b, breakpoints.md): a slot is
 ; a RAM byte — the address and its RAM, 0-3.
-; slot_offset — A := slot A × SLOT_SIZE (5).  Clobbers nothing else.
-slot_offset:
-        sta fl_y
-        asl
-        asl
-        adc fl_y                ; C=0: slot < 8
-        rts
 
 ; bp_addr — `b`'s argument (rp_addr, rp_flat) into rp_ptr: the address
 ; and its RAM — a CPU address the RAM the view shows there (ram_at_view),
@@ -1200,12 +1185,16 @@ bp_addr:
         ldx rp_addr+1
         stx rp_ptr+1
         lda rp_flat
-        bmi @bank
+        bmi bp_bank
         lda rp_ptr
+; bp_view — the CPU address A/X: the RAM the view shows there, then
+; bp_ok (bp_range_check_step's too).
+bp_view:
         jsr ram_at_view
         bcc bp_ok
         rts
-@bank:  and #$1F
+bp_bank:                        ; a bank address
+        and #$1F
         cmp #$10
         bcc @kern
         and #3                  ; a raw bank: its RAM
@@ -2869,10 +2858,7 @@ addr_arg:
         ; c128: the RAM the program's state fetches it from, by the
         ; write guard (C8c; memory_design.md § The write guard (c128));
         ; ROM or the I/O there: refused
-        jsr ram_at_view
-        bcs @r
-        jmp bp_ok
-@r:     rts
+        jmp bp_view
 .endif
 .endproc
 
@@ -5082,12 +5068,12 @@ cmd_step_into:
         cmp #$FF
         beq @no_disable
 .ifdef PLATFORM_FLAT
-        jsr slot_offset         ; slot × SLOT_SIZE
+        jsr slot_offset         ; X = slot × SLOT_SIZE
 .else
         asl
         asl                     ; slot × 4
-.endif
         tax
+.endif
         stx rp_dis_bp
         lda #0
         sta bp_table+BP_FLAGS,x ; disable flag
@@ -5312,13 +5298,11 @@ set_run_mode:
         ldx rp_save
         txa
 .ifdef PLATFORM_WIDE
-        jsr slot_offset
-        tax
+        jsr slot_offset         ; X = the slot's offset
         jsr list_slot_flat      ; C=1 empty
         bcc @slot_done
 .elseif .defined(PLATFORM_BP_RAW)
         jsr slot_offset         ; c128: the RAM byte, the raw form
-        tax
         lda bp_table,x
         sta rp_ptr
         ora bp_table+1,x
@@ -6480,9 +6464,9 @@ sv_byte:
 .endif
 
 .ifdef PLATFORM_C128
-; mmu_off — Z=1 when the view is the rest state (reg_cfg, um_p0,
-; um_rcr against c128_premise).  Clobbers A, X.
-; mmu_warn — `;!mmu` when it is not; Z as mmu_off's.  Clobbers A, X, Y.
+; mmu_warn — Z=1 when the view is the rest state (reg_cfg, um_p0,
+; um_rcr against c128_premise), else `;!mmu` (mmu_say), Z=0.  Clobbers
+; A, X, Y.
 ; mmu_gate — `s` / `l`'s question: at a 16-bit address (rp_flat) off
 ; the rest state mmu_warn, then query_user with the stem A/X; returns
 ; to go on (a bank address, the rest state, a yes); a no ends the
@@ -6507,9 +6491,15 @@ mmu_gate:
         pla
 @r:     rts
 mmu_warn:
-        jsr mmu_off
-        beq mmu_r
-.endif                          ; (mmu_warn falls into mmu_say)
+        ldx #3
+@c:     lda reg_cfg,x
+        cmp c128_premise,x
+        bne mmu_say             ; off the rest state
+        dex
+        bpl @c
+        inx                     ; Z=1
+        rts
+.endif
 .ifdef PLATFORM_VIEW
 ; mmu_say — `;!mmu`; Z=0.  Clobbers A, X, Y.
 mmu_say:
@@ -6539,17 +6529,6 @@ prog_over:
         beq @over
         jsr mmu_say
 @over:  jmp run_over
-.endif
-.ifdef PLATFORM_C128
-mmu_off:
-        ldx #3
-@c:     lda reg_cfg,x
-        cmp c128_premise,x
-        bne @r
-        dex
-        bpl @c
-        inx                     ; Z=1
-@r:     rts
 .endif
 
 .ifdef PLATFORM_ASM_CB

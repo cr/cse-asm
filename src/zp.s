@@ -234,7 +234,7 @@ cb_line:        .res 2          ; $3F editor.s: _to_line's target / the line
 _dasm_ptr:      .res 2          ; the instruction's PC (branch targets)
 .ifdef PLATFORM_FLAT                    ; (where _dasm_ptr's far bytes were:
         .exportzp bp_tmp                ;   no cell after it moves)
-bp_tmp:         .res 1          ; breakpoints.s: dbg_bp_del's slot × 2 (c128 the
+bp_tmp:         .res 1          ; breakpoints.s: slot_offset's slot × 2 (c128 the
 .endif                          ;   slot), slot_acc's X (c128)
 .ifdef MEGA_SUPPORT
         .exportzp _dasm_pfx
