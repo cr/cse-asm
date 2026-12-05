@@ -109,13 +109,13 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export scr_sta__io_scr, scr_sta_ed_scr, scr_sta_ed_tmp
         .export scr_lda__io_scr, scr_lda_ed_tmp
         .export far_sta_rp_ptr, far_sta_rp_ptr2
-        .export far_lda_rp_ptr, far_lda_rp_ptr2, far_lda__dasm_ptr
+        .export far_lda_rp_ptr, far_lda_rp_ptr2
         .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
         .export row_at, row_sta         ; SCR_ROW_AT / SCR_ROW_STA
         .export rawc_v                  ; repl.s zp_poke: a raw store's byte
         .export raw_acc, raw_rts, raw_page, raw_idx     ; the raw window: repl.s,
         .export raw_p1                  ;   breakpoints.s; main.s's NMI repair
-        .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc, _dasm_ptr
+        .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc
 
 .segment "BSS"
 f_xs:   .res 1                  ; the entries' X while they index the pointer
@@ -396,8 +396,7 @@ user_sta:                               ;   accessors since C8b)
         ldx f_xs
         jmp far_sta
         LDA_ENTRY "far_lda_", rp_ptr, user_lda
-        LDA_ENTRY "far_lda_", rp_ptr2, user_lda
-        LDA_ENTRY "far_lda_", _dasm_ptr
+        LDA_ENTRY "far_lda_", rp_ptr2
 user_lda:
         sta fl_op + 1
         stx f_xs

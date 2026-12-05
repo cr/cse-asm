@@ -125,7 +125,7 @@ nothing (C=1 only when all eight slots are in use).
 ### dbg_bp_del
 **In:** A = slot number (0–7)
 **Out:** C=0 success; C=1 invalid slot (A=$FF)
-**Clobbers:** A, X, Y; on m65 also `bp_tmp`.
+**Clobbers:** A, X, Y; on m65 and c128 also `bp_tmp`.
 
 Zero all `SLOT_SIZE` bytes of the indexed slot (4 / 6).  If the slot
 is the one `dbg_bp_hit` names, `dbg_bp_hit` becomes `$FF`: the hit
@@ -245,15 +245,16 @@ Caller: `debugger.s::arm_step_bp`.
 
 ### Memory
 
-**BSS (41 bytes; 52 on c128, 62 on m65):** `bp_table` (40), `dbg_bp_hit` (1) on
-c64; on c128 `bp_table` (50), `dbg_bp_hit` (1), `bp_tmp` (1: `dbg_bp_del`'s
-slot, `slot_acc`'s X); on m65 `bp_table` (60), `dbg_bp_hit` (1), `bp_tmp` (1, `dbg_bp_del`'s
-slot × 2).  Exported: `bp_table` (read by `repl.s`'s `b` listing),
+**BSS (41 bytes; 51 on c128, 61 on m65):** `bp_table` (40), `dbg_bp_hit` (1) on
+c64; on c128 `bp_table` (50), `dbg_bp_hit` (1); on m65 `bp_table` (60),
+`dbg_bp_hit` (1).  Exported: `bp_table` (read by `repl.s`'s `b` listing),
 `step_bp` (the alias; written by `debugger.s::arm_step_bp`, compared
 by the c64 BRK handler in `main.s`) and `dbg_bp_hit`.
 
 **ZP:** none owned; `rp_ptr` is the scratch for the address-indirect
-reads and writes.
+reads and writes; on c128 and m65 zp.s's `bp_tmp` (1: `dbg_bp_del`'s
+slot, on m65 slot × 2; c128 `slot_acc`'s X), in the bytes `_dasm_ptr`'s
+far tail took before Code review 9 ([zp.md](zp.md)).
 
 **Depends on:** `zp` (for `rp_ptr`); on m65 also `mem` (`far_user`,
 through `FAR_USER`: a CPU address's flat address); on c128 cse_io's

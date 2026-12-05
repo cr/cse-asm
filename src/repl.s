@@ -79,7 +79,7 @@
 
 ; ── Imports: assembler / disassembler ──────────────────────
         .import asm_line, asm_err_code
-        .import dasm_insn_pre, _dasm_in, dasm_buf
+        .import dasm_insn, dasm_buf
         .importzp _dasm_ptr
         .include "cpu_set.inc"  ; INSN_MAX (hex pairs / columns), MODE_*,
                                 ; the set's HAS_ZONE_D
@@ -3167,18 +3167,15 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ;   width check shares.
 .macro DOT_DASM
         jsr zp_stage_prep_addr
-        ; dasm_insn_pre owns its KERNAL banking — we hand it the
-        ; (possibly staged) bytes and the real PC for branch targets.
-        ldy #INSN_MAX - 1
-:       FAR_LDA rp_ptr2
-        sta _dasm_in,y
-        dey
-        bpl :-
+        ; dasm_insn owns its KERNAL banking — we hand it the (possibly
+        ; staged) bytes at rp_ptr2, the real PC for branch targets and
+        ; the CPU `u` set.
         lda rp_addr
         sta _dasm_ptr
         lda rp_addr+1
         sta _dasm_ptr+1
-        jsr dasm_insn_pre
+        ldx asm_cpu
+        jsr dasm_insn
 .endmacro
 
 .ifdef MEGA_SUPPORT

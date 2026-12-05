@@ -10,7 +10,7 @@ falls through to the RAM under KERNAL — typically all $00 ($FF
 near reset) — so every instruction comes out as "BRK" or "...".
 
 Fix (commit landing this test): dasm_insn snapshots 3 bytes from
-the user's address into a local buffer BEFORE banking out, using
+the user's address (rp_ptr2) into a local buffer BEFORE banking out, using
 whatever bank state the caller had in force.  At the REPL prompt
 that's KERNAL-in (so `d $E000` sees ROM); inside an asm_assemble
 batch that's KERNAL-out (so user RAM under KERNAL is what the
@@ -32,8 +32,11 @@ def _emu(cse_prg):
 
 
 def _disassemble(emu, addr):
-    """Run dasm_insn at `addr`, return (length, mnemonic-string)."""
-    emu.jsr(emu.sym("dasm_insn"), a=addr & 0xFF, x=addr >> 8)
+    """Run dasm_insn at `addr` (rp_ptr2 and _dasm_ptr, X = asm_cpu:
+    dasm.md § Interface), return (length, mnemonic-string)."""
+    for ptr in ("rp_ptr2", "_dasm_ptr"):
+        emu.write_word(emu.sym(ptr), addr)
+    emu.jsr(emu.sym("dasm_insn"), x=emu.memory[emu.sym("asm_cpu")])
     length = emu.a
     buf = emu.sym("dasm_buf")
     out = []

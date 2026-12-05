@@ -94,11 +94,11 @@
         .import oplen_tbl       ; the 6510 view's lengths (this build's
                                 ;   views list no illegal opcode)
 .else
-        .import dasm_insn, _dasm_in     ; the step CPU's length, base opcode
+        .import dasm_insn, _dasm_in     ; the step CPU's length, the bytes
   .ifdef MEGA_SUPPORT
-        .import _dasm_pfx               ;   and prefixes
+        .importzp _dasm_pfx             ;   and prefixes
   .endif
-        .importzp asm_cpu       ; saved, set to the step CPU and restored
+        .importzp _dasm_ptr     ; dasm_insn's PC
         .include "cpu_set.inc"  ; ASM_CPU_*
   .ifdef MEGA_SUPPORT
 STEP_CPU = ASM_CPU_45GS02       ; the CPU that runs the program (D-P4-3)
@@ -838,14 +838,23 @@ brk_stub:
 ; Step-chain helpers (shared between cmd_step seed and handler chain).
 ; ═══════════════════════════════════════════════════════════════════════
 
-; LDP — A := the byte at rp_ptr2 + Y (step_next_pc's operand reads):
-; c64 FAR_LDA's `lda (rp_ptr2),y`, m65 a call of its local @ld (one
-; FAR_LDA body for the routine's sites).
+; LDP — A := the instruction's byte + Y (step_next_pc's operand reads):
+; c64 `lda (rp_ptr2),y` (2 bytes), m65 and c128 the disassembler's copy
+; of them (_dasm_in: no far access).  LDP_AT the byte + off: the copy's
+; byte itself where there is one (all but the 6502 build).
 .macro LDP
-  .ifdef PLATFORM_WIDE
-        jsr @ld
+  .ifdef PLATFORM_FAR
+        lda _dasm_in,y
   .else
         FAR_LDA rp_ptr2
+  .endif
+.endmacro
+.macro LDP_AT off
+  .ifdef CPU_6502
+        ldy #off
+        LDP
+  .else
+        lda _dasm_in + off
   .endif
 .endmacro
 
@@ -870,11 +879,10 @@ brk_stub:
 ;   RTS (m65 also RTN #n) / RTI:  the return address on the user stack
 ;   BRK:           both slots left 0 (caller stops)
 ;
-; In:  brk_pc, step_state, reg_sp, reg_x, asm_cpu (but on the 6502
-;      build saved, set to STEP_CPU for the disassembler, restored).
+; In:  brk_pc, step_state, reg_sp, reg_x.
 ; Out: step_next_lo, step_next_hi.
 ; Clobbers: A, X, Y, rp_ptr, rp_ptr2; but on the 6502 build also what
-;      dasm_insn clobbers.
+;      dasm_insn clobbers (_dasm_ptr, _dasm_in, dasm_buf, its ZP).
 ;
 .proc step_next_pc
         ldx #3                  ; both slots 0 (step_next_hi follows
@@ -886,8 +894,14 @@ brk_stub:
 
         lda brk_pc
         sta rp_ptr2
+.ifndef CPU_6502
+        sta _dasm_ptr           ; (the decoder's PC)
+.endif
         lda brk_pc+1
         sta rp_ptr2+1
+.ifndef CPU_6502
+        sta _dasm_ptr+1
+.endif
         FAR_USER rp_ptr2        ; brk_pc is a user address
 
 .ifdef CPU_6502
@@ -897,17 +911,11 @@ brk_stub:
         ; The CPU that runs the program steps it, whatever `u` lists
         ; (D-P4-3): its length, prefixes included, and its base opcode
         ; from the disassembler's view of that CPU (dasm.md § Prefix
-        ; peel).  A prefixed instruction is linear.
-        lda asm_cpu
-        pha
-        lda #STEP_CPU
-        sta asm_cpu
-        lda brk_pc
-        ldx brk_pc+1
+        ; peel).  A prefixed instruction is linear.  The operands are
+        ; read from the disassembler's copy (_dasm_in, LDP).
+        ldx #STEP_CPU
         jsr dasm_insn           ; A = the length
         tax                     ; X = the length, kept to @linear
-        pla
-        sta asm_cpu
   .ifdef MEGA_SUPPORT
         lda #$EA                ; prefixed: linear, as NOP is (Z clear)
         ldy _dasm_pfx
@@ -991,8 +999,7 @@ brk_stub:
         beq @jsr_over
         ; INTO: step into only if target is RAM (<$E000).  KERNAL ROM
         ; can't be BRK-patched.
-        ldy #2
-        LDP
+        LDP_AT 2
         cmp #ROM_BASE_HI
         bcc @jmp_abs            ; into: the target, as JMP abs
 .endif
@@ -1153,25 +1160,29 @@ brk_stub:
 @rel16_x:
         lda #2
         jsr @add_x
-        ldy #1
-        LDP
+        lda _dasm_in+1
         clc
         adc step_next_lo,x
         sta step_next_lo,x
-        iny
-        LDP
+        lda _dasm_in+2
         adc step_next_lo+1,x
         sta step_next_lo+1,x
         rts
 .endif
 
-; @word — A / X := the operand word at rp_ptr2 + 1 (lo / hi).
-@word:  ldy #2
+; @word — A / X := the operand word at + 1 (lo / hi).
+@word:
+.ifdef CPU_6502
+        ldy #2
         LDP
         tax
-        dey                     ; falls into @ld: the low byte
-; @ld — LDP's m65 body: the byte at rp_ptr2 + Y.
-@ld:    FAR_LDA rp_ptr2, rts
+        dey
+        LDP
+.else
+        ldx _dasm_in+2
+        lda _dasm_in+1
+.endif
+        rts
 
 .ifdef MEGA_SUPPORT
 .segment "RODATA"

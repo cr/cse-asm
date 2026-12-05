@@ -231,7 +231,15 @@ cb_line:        .res 2          ; $3F editor.s: _to_line's target / the line
 
 ; ── dasm.s: disassembler scratch ──────────────────────────────────────── $41
         .exportzp _dasm_ptr, _dasm_mne, _dasm_wptr, _dasm_midx, _dasm_mode
-        FAR_PTR _dasm_ptr       ; instruction address
+_dasm_ptr:      .res 2          ; the instruction's PC (branch targets)
+.ifdef PLATFORM_FLAT                    ; (where _dasm_ptr's far bytes were:
+        .exportzp bp_tmp                ;   no cell after it moves)
+bp_tmp:         .res 1          ; breakpoints.s: dbg_bp_del's slot × 2 (c128 the
+.endif                          ;   slot), slot_acc's X (c128)
+.ifdef MEGA_SUPPORT
+        .exportzp _dasm_pfx
+_dasm_pfx:      .res 1          ; dasm.s: the peeled prefixes (dasm.md § Prefix peel)
+.endif
 .ifndef PLATFORM_CELLS_IN_BSS
 asm_pass:       .res 1          ; $43 asm_err.s: 0 = pass 0, 1 = pass 1 (was _dasm_opc's)
 .endif

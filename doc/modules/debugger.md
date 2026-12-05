@@ -302,14 +302,17 @@ was at — the `j` target, or the last break's address).
 ### step_next_pc
 **In:** `brk_pc` (the instruction about to run), `step_state`
 (STEP_INTO / STEP_OVER); `reg_sp` (RTS/RTI), `userland_zp_buf`
-(vectors in $00–$7F); on m65 also `reg_x` (JMP / JSR (abs,X)); on the
-6510 and m65 builds `asm_cpu` (saved, set to the CPU that runs the
-program — the 6510, the 45GS02 — for the disassembler, and restored).
+(vectors in $00–$7F); on m65 also `reg_x` (JMP / JSR (abs,X)).  On
+the 6510, m65 and c128 builds the disassembler decodes the instruction
+in the view of the CPU that runs the program — the 6510, the 45GS02 —
+(`dasm_insn`, X = that view, `asm_cpu` untouched), and the operands are
+read from its copy, `_dasm_in` (c64: a branch's offset through
+`rp_ptr2`, as on the 6502 build).
 **Out:** `step_next_lo` = where the step stops, `step_next_hi` = a
 second stop for a branch under STEP_INTO; 0 = none (both 0 for BRK).
-**Clobbers:** A, X, Y, `rp_ptr`, `rp_ptr2`; on the 6510
-and m65 builds also what `dasm_insn` clobbers (the `_dasm_*` ZP,
-`_dasm_in`, `dasm_buf`); on m65 also Z (`FAR_LDA`), `lens_ptr` and
+**Clobbers:** A, X, Y, `rp_ptr`, `rp_ptr2`; on the 6510, m65
+and c128 builds also `_dasm_ptr` and what `dasm_insn` clobbers (the
+`_dasm_*` ZP, `_dasm_in`, `dasm_buf`); on m65 also Z (`FAR_LDA`), `lens_ptr` and
 `rp_tmp` (`peek_user` → `peek_far`)
 
 The table is § Next-PC.  It reads the instruction and its vectors
@@ -324,9 +327,9 @@ through `swap_image` — a vector at a swapped cell (`JMP ($0314)`):
 the program's, which the resume installs, not CSE's.  On c128 the
 c64's: `$00–$8F` from the image, every other byte through
 `FAR_USER rp_ptr` — the `JMP (ind)` vector's pointer is set with it as
-well — and the disassembler's `_dasm_ptr` with `FAR_USER` too; X held
-across a read (a branch's slot, a word's high byte) survives the far
-entry.  Callers: `repl.s::cmd_step` (first step)
+well — and the instruction's `rp_ptr2`, which `dasm_insn` reads, with
+`FAR_USER` too; `_dasm_ptr` is the plain CPU address (branch
+targets).  Callers: `repl.s::cmd_step` (first step)
 and `cse_brk_handler` (each chained step).
 
 ### bank_state_swap (m65)
@@ -417,8 +420,8 @@ mem.s's (c64; on m65 zp.s's base-page cells `$06–$07`).
 breakpoints (`patch_all`, `step_bp`, `dbg_step_clear`, `dbg_bp_hit`;
 `step_bp_arm` on m65), cse_io (c128: `raw_page`, `in_common`'s and
 `ram_at_view`'s page), oplen_tbl (the 6502 build) or dasm (the 6510 and m65 builds:
-`dasm_insn`, `_dasm_in`; `_dasm_pfx` on m65), zp (`rp_ptr`, `rp_ptr2`, `lens_ptr` and `rp_tmp` on m65,
-`in_userland`, `dbg_reason`; `asm_cpu` but on the 6502 build; on m65
+`dasm_insn`, `_dasm_in`), zp (`rp_ptr`, `rp_ptr2`, `lens_ptr` and `rp_tmp` on m65,
+`in_userland`, `dbg_reason`; `_dasm_ptr` but on the 6502 build, `_dasm_pfx` on m65; on m65
 `userland_zp_buf`, `um_map`, `um_d030`, `vec_buf`); `.include`s `bp.inc`, and
 `cpu_set.inc` but on the 6502 build (`ASM_CPU_6510`, `ASM_CPU_45GS02`)
 and `run_state.inc` (`MODE_JUMP`, `MODE_RESUME`)
@@ -579,7 +582,7 @@ leaves a disabled slot behind.
 
 | Instruction at `brk_pc` | `step_next_lo` | `step_next_hi` |
 |---|---|---|
-| linear | `PC + length`, the 6510's lengths whatever `asm_cpu` holds: on the 6510 build the disassembler's (`dasm_insn` at `asm_cpu` = 1), on the 6502 build `oplen_tbl` (its views list no illegal opcode) | — |
+| linear | `PC + length`, the 6510's lengths whatever `asm_cpu` holds: on the 6510 build the disassembler's (`dasm_insn` in the view X = 1), on the 6502 build `oplen_tbl` (its views list no illegal opcode) | — |
 | conditional branch, `t` | taken target | `PC + 2` |
 | conditional branch, `o` | `PC + 2` | — |
 | `JMP abs` | operand | — |
@@ -619,7 +622,7 @@ the matching rows above; the others apply unchanged:
 | Instruction at `brk_pc` | `step_next_lo` | `step_next_hi` |
 |---|---|---|
 | prefixed (`$42 $42` Q, `$EA` far, as [dasm.md § Prefix peel](dasm.md#prefix-peel) defines them) | the base opcode's row, its length plus the prefixes' (3–5 bytes) | as the base row |
-| linear | `PC + length` (the disassembler's 45GS02 length, `dasm_insn` at `asm_cpu` = 4) | — |
+| linear | `PC + length` (the disassembler's 45GS02 length, `dasm_insn` in the view X = 4) | — |
 | 16-bit conditional branch (`$13` `$33` … `$F3`), `t` | `PC + 3` | taken target (`PC + 2` + 16-bit offset) |
 | 16-bit conditional branch, `o` | `PC + 3` | — |
 | `BBR` / `BBS` (`$xF`), `t` | `PC + 3` | taken target (`PC + 3` + offset) |

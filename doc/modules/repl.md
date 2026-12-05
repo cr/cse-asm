@@ -279,7 +279,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 `cpu_names`, `cpu_lookup`, `asm_set_cpu`; m65 `asm_def_bank`), asm_line (`asm_line`,
 `reg_a`/`reg_sp`/`reg_p`; m65
 `asm_rel16`), asm_err (`asm_err_code`), dasm
-(`dasm_insn_pre`, `_dasm_in`, `dasm_buf`), expr (`expr_eval`,
+(`dasm_insn`, `dasm_buf`), expr (`expr_eval`,
 `expr_error_str`; m65 `expr_eval32`, `expr_bank`, `last_err`), symtab
 (`sym_lookup`), hilite (m65 `hl_row`, `hl_comment`, `hl_string`), breakpoints (`dbg_bp_set`, `dbg_bp_del`,
 `dbg_bp_clear`, `dbg_step_clear`, `bp_table`, `dbg_bp_hit`; m65
@@ -703,8 +703,8 @@ access (`FAR_LDA` / `FAR_STA rp_ptr2`, its configuration from
 `FAR_CUR`).  `zp_stage_prep` fills
 `zp_stage_buf` (`MEM_ROW_MAX` bytes) from `(rp_ptr2)` through it,
 every row (c64), then points `rp_ptr2` at the buffer, so `emit_dot`
-(which copies the staged bytes into `_dasm_in` and enters
-`dasm_insn_pre` with the real PC, so branch targets stay right),
+(which hands `dasm_insn` the staged bytes at `rp_ptr2` with the real
+PC in `_dasm_ptr`, so branch targets stay right),
 `emit_hex_cols` and `cmd_dot`'s compare loop read the view
 uniformly.  `zp_poke` (A = byte, `rp_ptr2` + Y = address) mirrors it
 for single-byte writes.  All three assume the save range lies in

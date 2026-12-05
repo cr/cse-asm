@@ -492,7 +492,7 @@ is `BANK_PUSH` · `BANK_IN_A` … `BANK_POP`):
 | Platform | `KERNAL_BANK out` / `KERNAL_BANK in` |
 |---|---|
 | c64 | `jsr kernal_bank_out` / `jsr kernal_bank_in`: `$01` bit 1 cleared / set; an IRQ in between is carried by the [IRQ early entry](#irq-early-entry) |
-| m65 | empty, and mem.s has no such routines: nothing of CSE's is under the KERNAL; the data window is mapped at all times.  `kernal_out` stays — its writers (asm_src.s, main.s's `refresh_body`) are platform-neutral — and means nothing.  `expr_eval` is the evaluator itself, `dasm_insn_pre` the decoder |
+| m65 | empty, and mem.s has no such routines: nothing of CSE's is under the KERNAL; the data window is mapped at all times.  `kernal_out` stays — its writers (asm_src.s, main.s's `refresh_body`) are platform-neutral — and means nothing.  `expr_eval` is the evaluator itself, `dasm_insn` the copy falling into the decoder |
 | c128 | empty, as on m65: nothing of CSE's is under a ROM it has mapped ([memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode)) |
 
 **c128.**  There is no bank-out regime: CSE's configuration (`$7E`,
@@ -546,7 +546,7 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
   such a pointer and leave it alone for every other: there it is the
   loader's 0 for the whole session.  A pointer that serves user memory and CSE scratch
   alike carries whichever bank it was set to.  The pointers' banks:
-  the user-memory pointers (`rp_ptr`, `rp_ptr2`, `_dasm_ptr`,
+  the user-memory pointers (`rp_ptr`, `rp_ptr2`,
   `asm_out`, `asm_pc`); the screen, string and source pointers
   (`ed_scr`, `_io_tmp`, `gap_lo`, `gap_hi`, `buf_base`, `ed_top_ptr`,
   `read_ptr`, `ed_tmp`, and `_io_scr`, far because the
@@ -659,11 +659,13 @@ far access: page 1 is bank 0, visible in both maps.  What user memory is per pla
 where the source text lives,
 [memory_design.md § Source Code Storage](memory_design.md#source-code-storage).
 
-**c128** (C3b).  The far pointers are the three whose homes include
-`USER` — `rp_ptr`, `rp_ptr2`, `_dasm_ptr`; since C8b `asm_pc` and
+**c128** (C3b).  The far pointers are the two whose homes include
+`USER` — `rp_ptr`, `rp_ptr2`; since C8b `asm_pc` and
 `_io_tmp` are `CSE`'s, two bytes (the assembler and `s` go through
 the REPL's accessors; their rows are per platform since Code review
-6), so cse_io.s builds entries for those three only
+6), and since Code review 9 `_dasm_ptr` is no far pointer (the
+disassembler reads its bytes at `rp_ptr2`), so cse_io.s builds entries
+for those two only
 (`asm_out`'s row is `CSE` alone on c128: `.` assembles into
 `rp_hexbuf`; a pointer may have a row per platform, one-way `.ifdef`
 bodies, and the far-home check takes their union): `FAR_PTR` reserves them 3 bytes (lo, hi, the `$FF00` value

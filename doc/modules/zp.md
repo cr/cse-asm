@@ -47,7 +47,7 @@ every module that `.importzp`s at least one of the block's variables
 | $36 | main | `run_user_pending` (1) — `MODE_*` (`run_state.inc`, [main.md § Owned files](main.md#owned-files); m65: zp.s's BSS) | main, repl |
 | $37–$3E | symtab | `_st_hash` (1), `_st_idx` (1), editor's `cb_s` (2, $39–$3A: where `_st_ptr` was until the c64 table became arrays; m65 `_st_ptr` there, `cb_s` the page's tail), `_st_nptr` (2), `_st_heap` (2) | symtab; `cb_s` editor |
 | $3F–$40 | editor | `cb_line` (2) — the clipboard's `_to_line` target / the line count before a paste (m65: the page's tail) | editor |
-| $41–$48 | dasm | `_dasm_ptr` (2), asm_err's `asm_pass` (1, $43: where `_dasm_opc` was; [asm_err.md § asm_pass](asm_err.md#asm_pass); m65 the page's tail), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1) | dasm; `_dasm_ptr` and `_dasm_mode` also repl; `asm_pass` addr_mode, asm_src, repl |
+| $41–$48 | dasm | `_dasm_ptr` (2), asm_err's `asm_pass` (1, $43: where `_dasm_opc` was; [asm_err.md § asm_pass](asm_err.md#asm_pass); m65 the page's tail), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1); on c128 and m65 breakpoints' `bp_tmp` (1) after `_dasm_ptr`, on m65 also `_dasm_pfx` (1) | dasm; `_dasm_ptr` also repl and debugger, `_dasm_mode` repl; `asm_pass` addr_mode, asm_src, repl; `bp_tmp` breakpoints; `_dasm_pfx` dasm, debugger |
 | $49–$56 | editor / gap buffer | `gap_lo` (2), `gap_hi` (2), `buf_base` (2), `ed_top_ptr` (2), `read_ptr` (2), `ed_tmp` (2), `ed_scr` (2) | editor, gap_buffer |
 | $57 | editor | `ed_cur_col` (1) — the cursor's visual column, read and written on every editor key (26 sites, so ZP on c64); m65 editor.s's BSS | editor |
 | $58–$5D | **cross-module flags** | `state` (1), `warm_cont` (1), `kernal_out` (1), `ed_dirty` (1), `dbg_reason` (1), `cur_device` (1); `in_userland` is BSS on c64 and c128 | see [Cross-module flags](#cross-module-flags) |
@@ -90,12 +90,14 @@ above keep their order there, and the far pointers among them widen:
   (2 on c64, so the c64 addresses above do not move).  They are the
   pointers that may reach memory outside the kernel's 16-bit view
   ([platform_layer.md § Far memory](../platform_layer.md#far-memory)):
-  `rp_ptr`, `rp_ptr2`, `asm_pc`, `asm_out`, `_dasm_ptr`, `disk_ptr` (m65 only),
+  `rp_ptr`, `rp_ptr2`, `asm_pc`, `asm_out`, `disk_ptr` (m65 only),
   `_io_tmp`, `gap_lo`, `gap_hi`, `buf_base`, `ed_top_ptr`, `read_ptr`
   (and its alias `save_ptr`), `ed_tmp`, `ed_scr`, and the screen
   pointer `_io_scr` (the 80 × 50 screen is in bank 4), and symtab's
-  `_st_nptr` (the name heap is under the monitor ROM) — 16 pointers,
-  32 bytes more than on c64.  `scr_src` is not on the m65 base page:
+  `_st_nptr` (the name heap is under the monitor ROM) — 15 pointers,
+  30 bytes more than on c64.  `_dasm_ptr` is a plain CPU address (the
+  disassembler reads its bytes at `rp_ptr2`); its two bytes more hold
+  `bp_tmp` and `_dasm_pfx` (§ The m65 base page).  `scr_src` is not on the m65 base page:
   only the c64 `newline` scroll uses it.
 - **Their homes** — what each may point at
   ([platform_layer.md § Far memory](../platform_layer.md#far-memory),
@@ -108,7 +110,6 @@ above keep their order there, and the far pointers among them widen:
   | `rp_ptr2` | `USER`, `CSE` |
   | `asm_pc` | `USER`; on c128 `CSE` (written through `asm_cb` since C8b: never dereferenced) |
   | `asm_out` | `USER`, `CSE`; on c128 `CSE` alone (`.` assembles into `rp_hexbuf`) |
-  | `_dasm_ptr` | `USER` |
   | `_io_tmp` | `USER`, `CSE`; on c128 `CSE` alone (`s` reads through `sv_byte` since C8b) |
   | `_io_scr` | `SCREEN` |
   | `disk_ptr` | `CSE` |
@@ -142,7 +143,8 @@ above keep their order there, and the far pointers among them widen:
     `bp_to_flat`; a slot's own flat address, all four bytes, for the
     breakpoint table's targets (`patch_all`, `unpatch_all`:
     [breakpoints.md § unpatch_all](breakpoints.md#unpatch_all)).
-  - `rp_ptr2` — a user address (`FAR_USER`) in `step_next_pc`; the
+  - `rp_ptr2` — a user address (`FAR_USER`) in `step_next_pc` (the
+    bytes `dasm_insn` decodes); the
     command's address (`FAR_CUR`, [repl.md § Banks](repl.md#banks-m65))
     in `at_rp` (for `zp_stage_prep_addr`, `cmd_dot`, `cmd_mem` and
     `h` / `f` / `T`); bank 3
@@ -157,9 +159,6 @@ above keep their order there, and the far pointers among them widen:
     `dot_assemble`; bank 3 for the assembler's `_insn_out` and
     `_asm_sink` (`_asm_emit`, `process_line`).  (c128: CSE's buffers
     only, `rp_hexbuf` for `.` — a plain pointer, its stores plain.)
-  - `_dasm_ptr` — a user address (`FAR_USER`) in `dasm_insn` (the step
-    engine's decode); the REPL's `d` stages the bytes itself and
-    enters at `dasm_insn_pre`, which reads nothing through it.
   - `asm_pc` — the current origin, a flat address: `asm_assemble`
     gives it the default segment's bank, a flat `.org` its own, and
     the assembly's end clears bytes 2 and 3 (no bank outlives it).
@@ -173,12 +172,13 @@ The KERNAL needs nothing of CSE's base page
 The m65 base page is CSE's own (`0.1F00–0.1F9F`, the resident stub
 above it): it is shared with no one, so its layout is not the C64's.
 Beside the C64's cells (but `scr_src` and `kernal_out`, c64 only:
-the m65 scrolls by DMA and has no KERNAL to bank) it holds the 16 far
-pointers of 4 bytes (32 bytes more than on c64), a 4-byte `expr_val` and `sym_val` (4 more:
+the m65 scrolls by DMA and has no KERNAL to bank) it holds the 15 far
+pointers of 4 bytes (30 bytes more than on c64), a 4-byte `expr_val` and `sym_val` (4 more:
 32-bit values, [expr.md § 32-bit values](expr.md#32-bit-values-m65)),
 symtab's `_st_ptr` (2, where the c64 has `cb_s`) and a
 two-byte `_st_idx` (512 slots, [symtab.md](symtab.md)), and 31 bytes
-of its own, and less the C64's `clip_base` and `ed_total_lines`
+of its own, and breakpoints' `bp_tmp` and dasm's `_dasm_pfx` (BSS
+cells elsewhere), and less the C64's `clip_base` and `ed_total_lines`
 (gap_buffer.s's BSS); its last byte is `$9F`, right below the stub (`$A0`;
 the bound is m65_cse.cfg's).  In order:
 
@@ -234,6 +234,10 @@ the bound is m65_cse.cfg's).  In order:
     `ed_undo` by editor and gap_buffer; `stop_cooldown` and
     `run_user_pending` by main and repl; `warm_guard` and `main_key`
     by main).
+  - **`bp_tmp` and `_dasm_pfx` follow `_dasm_ptr`**, a plain
+    two-byte address: they take the two bytes a far `_dasm_ptr` took
+    until Code review 9, so no later cell moved.  (c128: `bp_tmp`
+    alone, in its third byte.)
   - **`in_userland` is a base-page cell** where the C64 has
     `ed_cur_col` (editor.s's BSS on m65): the resident stub reads it
     under the user map, from bank 0 (§ Cross-module flags).
@@ -274,12 +278,13 @@ everything below the KERNAL's `$90`; the operator, 2026-12-02, after
 the page-0 pointer's facts, [platform_layer.md § Base page](../platform_layer.md#base-page)),
 less `kernal_out`, the `$01` regime's cell
 (`PLATFORM_KERNAL_BANKED`), and with a third byte after each of the
-three far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`,
-`_dasm_ptr`: the configuration their
+two far pointers whose homes include `USER` — `rp_ptr`, `rp_ptr2`:
+the configuration their
 access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-memory);
 `asm_out` is CSE's alone on c128, two bytes, and since C8b `asm_pc`
 and `_io_tmp` too: the assembler writes through `asm_cb`, `s` reads
-through `sv_byte`).
+through `sv_byte`) — and breakpoints' `bp_tmp` after `_dasm_ptr`
+(`$49`, where its far byte was until Code review 9).
 So the cells after them sit up to three higher than the C64's (the
 C64's hole cells too: `clip_base` `$27`, `ed_total_lines` `$2E`,
 `cb_s` `$3F`, `cb_line` `$45`, `asm_pass` `$4A`, `cb_t` `$80`) and the

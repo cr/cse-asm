@@ -3,12 +3,12 @@
 ; Owner: doc/modules/dasm.md
 ;
 ; Interface:
-;   dasm_insn (A/X = addr lo/hi)
+;   dasm_insn (rp_ptr2 → the bytes, _dasm_ptr = their PC, X = the view)
 ;     Output: NUL-terminated PETSCII string in dasm_buf
 ;     Returns instruction length in A (1 to INSN_MAX: 3, m65 5)
 ;
-; CPU view: asm_cpu (build_system.md § Builds and CPU sets) selects one of
-; the build's CPU views.  Every opcode fact comes from the generated
+; CPU view: X, an asm_cpu value (build_system.md § Builds and CPU sets),
+; selects one of the build's CPU views.  Every opcode fact comes from the generated
 ; dasm_tables.s (one block per CPU set); this file holds none:
 ;
 ;   dasm_cpu_map_lo/hi[asm_cpu]  → the view's map block:
@@ -29,13 +29,10 @@
                                     ; DASM_BYTE_MODES, MNE_QSFX_*, MNE_QNAME_*
         .include "cpu_set.inc"      ; MODE_*, ASM_CPU_*, INSN_MAX
 
-        .export dasm_insn, dasm_insn_pre, _dasm_in
-.ifdef MEGA_SUPPORT
-        .export _dasm_pfx               ; the debugger's step reads it
-.endif
+        .export dasm_insn, _dasm_in
         .export dasm_buf
 
-        .importzp asm_cpu
+        .importzp rp_ptr2
         .import dasm_mne_str, dasm_mode_len, dasm_mode_fmt
         .import dasm_cpu_map_lo, dasm_cpu_map_hi
 .ifdef DASM_SUBSET_CPU
@@ -54,26 +51,28 @@ PFX_ASZPI = %00000100           ;            ZPIZ printed ($nn): a Q-map 2 form
 
 ; ── ZP usage ─────────────────────────────────────────────
 .importzp _dasm_ptr, _dasm_mne, _dasm_wptr, _dasm_midx, _dasm_mode
+.ifdef MEGA_SUPPORT
+.importzp _dasm_pfx             ; the peeled prefixes (PFX_*), dasm.md § Prefix peel;
+.endif                          ;   the debugger's step reads it
 
 ; ── BSS ──────────────────────────────────────────────────
 .segment "BSS"
 dasm_buf:      .res 24         ; output buffer (NUL-terminated PETSCII)
-_dasm_in:      .res INSN_MAX ; input snapshot (the longest insn) read from
-                               ; the user's address with the caller's bank
-                               ; state still in force, so KERNAL ROM at
-                               ; $E000+ is captured BEFORE dasm_insn banks
-                               ; out for its internal table reads.  See the
-                               ; rationale in dasm_insn's docstring.
-.ifdef MEGA_SUPPORT
-_dasm_pfx:     .res 1          ; the peeled prefixes (PFX_*), dasm.md § Prefix peel
-.endif
+_dasm_in:      .res INSN_MAX ; input snapshot (the longest insn) read at
+                               ; rp_ptr2 with the caller's bank state still
+                               ; in force, so KERNAL ROM at $E000+ is
+                               ; captured BEFORE dasm_insn banks out for its
+                               ; internal table reads (dasm_insn's docstring);
+                               ; the step's operands too (debugger.s)
 
 ; ── CODE ─────────────────────────────────────────────────
 SEG_XCODE
 
 ; ════════════════════════════════════════════════════════════
 ; Entry point: dasm_insn
-;   A = addr lo, X = addr hi
+;   In:  rp_ptr2 → the instruction's bytes as the user sees them (the
+;        caller translated it: FAR_USER, the REPL's staged view), Y free;
+;        _dasm_ptr = their PC (branch targets); X = the CPU view.
 ;   Returns length in A.  dasm_buf filled with PETSCII + NUL.
 ;
 ; dasm_insn owns its own KERNAL banking — callers don't manage
@@ -83,7 +82,7 @@ SEG_XCODE
 ; costs only the flag check on each call from inside the batch.
 ;
 ; KERNAL-ROM read fix: snapshot the longest instruction's bytes
-; (INSN_MAX) from the user's address into _dasm_in BEFORE banking out — otherwise
+; (INSN_MAX) at rp_ptr2 into _dasm_in BEFORE banking out — otherwise
 ; disassembly of `$E000+` would read the RAM under KERNAL (mostly
 ; $00 / $FF) and produce a stream of "brk" / "..." instead of the
 ; real KERNAL instructions.  The snapshot uses whatever bank state
@@ -91,72 +90,48 @@ SEG_XCODE
 ; (so `d $E000` gets ROM); inside an asm_assemble batch that's
 ; KERNAL-out (so user RAM under KERNAL is what the user wrote).
 ; Either way, the user's "current view" of memory is what gets
-; disassembled.
+; disassembled.  The step (debugger.s step_next_pc) reads its
+; operands from the snapshot too.
 ;
 ; The decoder has one exit (finish); its length survives the
-; bank_in through pha / pla.
+; bank_in through pha / pla.  X (the view) survives the copy and
+; the bank_out.
 ; ════════════════════════════════════════════════════════════
 .proc dasm_insn
-        sta _dasm_ptr
-        stx _dasm_ptr+1
-.ifdef MEGA_SUPPORT
-        pha                     ; FAR_USER may rewrite the offset (the
-        txa                     ; I/O row): keep the user address
-        pha
-        FAR_USER _dasm_ptr
-.endif
-.ifdef PLATFORM_C128
-        FAR_USER _dasm_ptr      ; the program's configuration
-.endif
-        ; Snapshot the bytes from the user address while the caller's
-        ; bank state is still in force.
         ldy #INSN_MAX - 1
-@cp:    FAR_LDA _dasm_ptr
+@cp:    FAR_LDA rp_ptr2
         sta _dasm_in,y
         dey
         bpl @cp
-.ifdef MEGA_SUPPORT
-        pla                     ; _dasm_ptr = the user address again:
-        sta _dasm_ptr+1         ; format_operand's branch targets
-        pla
-        sta _dasm_ptr
-.endif
-; dasm_insn_pre — entry for a caller that has filled _dasm_in (INSN_MAX B)
-; and _dasm_ptr (the bytes' real PC, for branch targets) itself:
-; the REPL's user-ZP staged view.  A label only, so the decoder's
-; layout and cycle counts are unchanged.
 .ifdef PLATFORM_KERNAL_BANKED
-::dasm_insn_pre:
         KERNAL_BANK out
         jsr dasm_decode         ; A = length on return
         pha                     ; save length before bank_in clobbers A
         KERNAL_BANK in
         pla
         rts
-.else
-::dasm_insn_pre:                ; nothing to bank: the decoder itself
-.endif
+.endif                          ; else nothing to bank: the decoder itself
 .endproc
 
 ; ── dasm_decode — map lookup, runs with KERNAL banked out ────
-; Returns the instruction length in A (via finish).
+; X = the CPU view.  Returns the instruction length in A (via finish).
 .proc dasm_decode
         lda #0
         sta _dasm_wptr          ; reset buffer write position
+.ifdef MEGA_SUPPORT
+        sta _dasm_pfx
+.endif
 
         ; The view's map block → _dasm_mne (free until print_mne).
-        ldx asm_cpu
         lda dasm_cpu_map_lo,x
         sta _dasm_mne
         lda dasm_cpu_map_hi,x
         sta _dasm_mne+1
 .ifdef MEGA_SUPPORT
-        lda #0
-        sta _dasm_pfx
         cpx #ASM_CPU_45GS02     ; peel its prefixes
         bne :+
         jsr _dasm_peel
-        ldx asm_cpu
+        ldx #ASM_CPU_45GS02     ; (the peel clobbers X)
 :
 .endif
         ldy _dasm_in            ; the opcode (after the peel)

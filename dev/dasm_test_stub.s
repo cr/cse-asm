@@ -6,7 +6,8 @@
 ;   asm_cpu      CPU mode (set by Python before call, from zp.s)
 ;
 ; Entry: JSR dasm_test_entry
-;   Calls dasm_insn with addr = $0B00 (A=lo, X=hi).
+;   Calls dasm_insn with rp_ptr2 = _dasm_ptr = $0B00 (m65: flat 0.0B00)
+;   and X = asm_cpu (dasm.md § Interface).
 ;   Returns instruction length in A.
 ;   Result string at dasm_buf (NUL-terminated PETSCII).
 ;
@@ -19,12 +20,21 @@
         .export __BORDER_RUN__    : absolute = $4000
 
         .import dasm_insn
+        .importzp rp_ptr2, _dasm_ptr, asm_cpu
 
         .segment "CODE"
 
 .proc dasm_test_entry
         lda #$00
-        ldx #$0B
-        jsr dasm_insn
-        rts
+        sta rp_ptr2
+        sta _dasm_ptr
+.ifdef PLATFORM_M65
+        sta rp_ptr2+2           ; bank 0, megabyte 0
+        sta rp_ptr2+3
+.endif
+        lda #$0B
+        sta rp_ptr2+1
+        sta _dasm_ptr+1
+        ldx asm_cpu
+        jmp dasm_insn
 .endproc

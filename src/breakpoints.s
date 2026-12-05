@@ -60,6 +60,9 @@
 .endif
 
         .importzp rp_ptr
+.ifdef PLATFORM_FLAT
+        .importzp bp_tmp        ; zp.s: dbg_bp_del: slot × 2 (c128 the slot; slot_acc: X)
+.endif
 
 BP_SLOTS    = 8
 STEP_SLOTS  = 2
@@ -79,9 +82,6 @@ bp_table:      .res (BP_SLOTS + STEP_SLOTS) * SLOT_SIZE
 step_bp       = bp_table + BP_SLOTS * SLOT_SIZE
 
 dbg_bp_hit:    .res 1          ; slot# of breakpoint hit ($FF = none)
-.ifdef PLATFORM_FLAT
-bp_tmp:        .res 1          ; dbg_bp_del: slot × 2 (c128 the slot; slot_acc: X)
-.endif
 
 ; ── the slot walks (SLOT_SIZE bytes a slot) ─────────────────────────
 .macro NEXT_SLOT_X

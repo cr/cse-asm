@@ -1190,7 +1190,6 @@ FAR_SIZE        = 3                 ; a USER pointer: lo, hi, its $FF00 (FAR_PTR
   .ifdef PLATFORM_C128
         FAR_HOMES asm_out,    CSE                       ; `.` assembles into rp_hexbuf
   .endif
-        FAR_HOMES _dasm_ptr,  USER
   .ifdef PLATFORM_C64
         FAR_HOMES _io_tmp,    USER, CSE
   .endif
