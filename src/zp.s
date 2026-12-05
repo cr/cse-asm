@@ -175,7 +175,8 @@ asm_ptr         = expr_ptr      ; pointer to argument string
 .ifndef PLATFORM_CELLS_IN_BSS
 ed_total_lines: .res 2          ; $28 gap_buffer.s: the buffer's line count (was asm_ptr's)
 .endif
-asm_opr:        .res 2          ; output operand bytes (lo, hi)
+asm_opr         = expr_val      ; the operand's bytes (lo, hi): the value itself
+        .res 2                  ; free: asm_opr's until it became expr_val's alias
 
 ; ── main.s: the key being dispatched ─────────────────────────────────── $2C
 .ifndef PLATFORM_CELLS_IN_BSS

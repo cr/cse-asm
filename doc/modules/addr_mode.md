@@ -20,7 +20,8 @@ rule; KERNAL banked out (it calls `expr_eval_nb`).
 **Out:** X = mode index (0–15 on C64 builds; 0–19 on the m65 build —
 [opcode_lookup.md § Mode constants](opcode_lookup.md#mode-constants)),
 `asm_opr[0..1]` = operand bytes
-(little-endian; for ZPREL `asm_opr` is the second value, the branch
+(little-endian; `asm_opr` is `expr_val`'s alias, zp.s — the
+evaluator leaves the value where asm_line reads it; for ZPREL `asm_opr` is the second value, the branch
 target, both bytes, and `asm_tmp2` the first, the zero-page byte);
 `asm_ptr` advanced past the consumed text; on `MEGA_SUPPORT` also
 `_au_far` (BSS).
@@ -37,8 +38,8 @@ position-pinning witness.
 `jmp asm_expr_error` for an expression error (except an undefined
 symbol on pass 0, § Forward-reference handling) — neither returns
 ([asm_err.md](asm_err.md)).
-**Clobbers:** A, X, Y; `asm_opr`, `asm_tmp2` (ZPREL, in a set with
-the digit zones), `_au_far` (m65), `expr_val`, `expr_wide`
+**Clobbers:** A, X, Y; `asm_opr` (= `expr_val`), `asm_tmp2` (ZPREL,
+in a set with the digit zones), `_au_far` (m65), `expr_wide`
 and everything `expr_eval_nb` clobbers ([expr.md](expr.md)); on the
 pass-1 shadow path also `sym_name` and what `sym_lookup` / `log_warn`
 clobber.
@@ -79,8 +80,8 @@ mask.
 
 ### Memory
 
-**ZP:** none of its own; it uses `asm_ptr` (= `expr_ptr`), `asm_opr`,
-`asm_tmp2` (where `HAS_ZONE_D`), `expr_val`, `expr_wide`, `asm_pc`,
+**ZP:** none of its own; it uses `asm_ptr` (= `expr_ptr`), `asm_opr`
+(= `expr_val`), `asm_tmp2` (where `HAS_ZONE_D`), `expr_wide`, `asm_pc`,
 `sym_name` ([zp.md](zp.md)).
 
 **RODATA (2 bytes):** `_str_A` — `"A"`, the `sym_lookup` probe for the
