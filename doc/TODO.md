@@ -12134,6 +12134,53 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   or the header read gives (a block count over-estimates by up to 253
   bytes).  Own CDD cycle after C5, all three platforms (tests on
   C64Emu, M65Emu and C128Emu with the virtual drive).
+  **The delta (2026-12-05, for the operator's ruling — item 1):**
+  *Design (recommended, A):* the C128's fix on all three — one path.
+  `disk_load_prg` is `disk_read_prg` everywhere (the stream, each byte
+  to `ld_byte`, which places it through `zp_poke` as `m` writes: the
+  C64's user zero page into its image, the m65's bytes through the
+  CPU's lens, flat addresses in their bank); `ld_guard` per platform,
+  once per page and byte by byte in a page a row touches — c128
+  `span_ok` (as today), m65 `cur_write_ok` (`far_write_ok`: CSE's page
+  `0.1F00–1FFF`, banks 2–3, the ROM banks), C64 `clip_base` /
+  `__BORDER_RUN__` (from `clip_base` up the source and the clipboard:
+  `k`'s question, `;!del src? y/n`, as the c128 asks; from the runtime
+  up — CSE's image, the I/O, the RAM under the KERNAL — `;?range`);
+  `load_prg_acc`'s tail shared (the row of what landed, `;?range` when
+  the guard stopped it, the drive's status).  The KERNAL-`LOAD` path
+  (disk.s's `disk_load_prg` body, `cmd_load`'s `.else`) goes: one
+  implementation where there are two.
+  *Alternative (B):* keep the KERNAL's `LOAD`, check before it: the
+  start from the header, the end estimated from the directory's block
+  count (`$0:name`'s first entry; up to 253 B high) — refuses up to
+  253 B short of CSE, needs a directory read per load, and two paths.
+  *Behaviour changes (A):* a load over CSE stops with the row of what
+  landed and `;?range` (today: CSE overwritten); over the C64's source
+  it asks; a C64 load into `$00–$7F` lands in the program's zero-page
+  image (today: CSE's live zero page); the m65's `l` to a flat address
+  goes through the lens as the c128's.  *Speed:* the bus dominates on a
+  stock drive (~400 B/s; the loop adds ~150 cycles a byte, < 10 %);
+  JiffyDOS speeds `CHRIN` as it speeds `LOAD`; a cartridge fast loader
+  that hooks only `ILOAD` (`$0330`) no longer speeds `l`; the m65's
+  CBDOS stream against its `LOAD`: to measure on xmega65 first.
+  *Tests first:* C64 (C64Emu, the virtual drive): a PRG whose end
+  crosses the runtime — the row, `;?range`, CSE's first bytes intact,
+  the next `l` works; a PRG into the source — `;!del src? y/n`, `n`
+  stops with the source kept, `y` deletes it and completes; a PRG at
+  `$0002` — the image, not the live zero page.  m65 (M65Emu): a PRG at
+  `0.1E00` spanning `0.1F00` — `;?range`, CSE's page intact; a flat
+  load into bank 4.  The existing `l` tests on both that pin the
+  KERNAL's `LOAD` trap: to the stream's calls (listed at Step 3).
+  *Docs:* disk.md (`disk_load_prg`), repl.md § `l`, memory_design.md
+  § the write guards (the C64's `l` guarded), userland_contract.md
+  § 3, README's `l` row.
+  *Cost line:* ld_byte / ld_guard / the shared tail in, the LOAD path
+  out: ≈ +0 to +60 B per C64 build, ≈ ±20 B on the m65, ≈ −10 B on the
+  c128 (the `.ifdef`s go); resident on the C64 (the byte routine runs
+  under `CHRIN`, the KERNAL in: 117 / 91 B of resident room); the 6510
+  has 33 B and the 6502 30 B before their next block — a raise is
+  likely, in its own commit.  A miss past 50 % comes back to the
+  operator.
 
 - [x] **Behavioural — a name defined twice in a source is no error**
   — **fixed 2026-11-30**: `sym_define` reports a name already defined
