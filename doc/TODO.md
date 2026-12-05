@@ -12151,8 +12151,9 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   `del src?` no and yes, a missing file, the one-block 252-byte bound,
   the `0:name` directory form — failed before its `N:` handling), the
   c128's byte-loop tests replaced, `test_c128_d71.py`'s load address
-  moved below the source.  Main suite 1 842 in 73–77 s — **past its
-  70 s** (measured alone: 77 s): the next item.  The original entry:
+  moved below the source.  Main suite 1 842: 67.0 s measured alone
+  (load ~4; the 73–77 s readings on the way ran beside emulators and
+  the c128 tier) — 3 s under its 70 s.  The original entry:
   **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
   2026-12-02; filed on the operator's word with C5's Go).  *The
   C128's half fixed by C8b (2026-12-04): its load is a byte loop under
