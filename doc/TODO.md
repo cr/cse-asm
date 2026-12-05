@@ -12399,6 +12399,55 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   operator's call: the doc's (rows keep their highlighting) or the
   code's (one flat repaint).
 
+### Item 4 — the TODO's own state: the delta (2026-12-05, for the operator's Go)
+
+The operator's pick ("Do 1+4+5+6"), item 4: the open entries that are
+done, unconfirmed or test gaps.  Three parts, each its own commits.
+No product bytes unless Part B confirms a bug (then filed, fixed in
+its own loop).
+
+**Part A — entries already done** (doc only): § Planned › REPL's `e`
+with a line number (M2's `e N`), § Output's paging (M4's L2), § Ideas'
+`$` by glob (M4's L3's pattern) and `.inc` (M2), § Ideas › The machine
+state's *rest of the hardware state* (M5; the personality left
+documented), *a c64 round trip of the display registers* narrowed to
+what is left (`$D011`, `$D016`, `$D015`, `$0286`: the font selection
+round-trips `$D018` and the VIC bank since 2026-12-05) — each closed
+or narrowed with the commit that did it; a sweep of § Planned and
+§ Ideas for more of the kind (listed in the commit).
+
+**Part B — the review's hypotheses** (§ Latent, ten, 2026-12-03):
+each reproduced on C128Emu / M65Emu / x128 — or refuted — before
+anything is filed: c128 `Q` and `0.1C00`; a function-key expansion
+across a break; `T` between a CPU and a bank address smearing; c128
+`dest_ok` across `0.FFFF`; `irq_rcr` and an NMI before `take_break`;
+`peek_user` and a moved P0; the c128 suite's unbounded `type_line` /
+`idle`; C128Emu's boot cache key; dev/shoot.py's c128 glyphs; the m65
+mode switch through `BSOUT` before a break.  A confirmed one becomes a
+bug entry with its scenario (the fix its own loop); a refuted one is
+closed with the evidence.  Probes stay in the scratch area, not the
+suite.
+
+**Part C — the test gaps:** fix C128Emu's ConfigTear guard (it checks
+the store's operand and the next opcode, never the next operand: K5,
+a harness that can pass vacuously) with a guard test whose banks
+differ in an operand alone; re-run the M65Emu jiffy-clock case
+(70 000 steps) and close or keep its entry; the two S4 probes — the
+c64's RESTORE-alone path and a CIA2 NMI from RS-232 (C64Emu), the
+m65's map with block 7 unmapped and `$D030`'s ROM at `$E000` (Tier
+X) — reproduced and filed or closed; the Phase V pointer checked
+(closed if its list is closed).  Deferred to the suite's cleanup at
+v1.2's close (they cost suite time): the KERNAL-revision boots
+(901227-01 / -02) and *Tests-as-corpus — what is left*.
+
+**Not in item 4:** the README's contents (the operator: later); § Ideas'
+features (they wait for a release's planning).
+
+**Cost line:** Parts A and B docs only (B's probes outside the repo);
+Part C test code (the ConfigTear fix ~10 lines, its test ~0.2 s), no
+product bytes.  A Part-B bug that needs code comes back as its own
+delta.
+
 ### Test gaps
 
 - [x] *(fixed 2026-12-04, the operator: "Fix it now" — `init_cse()` and
