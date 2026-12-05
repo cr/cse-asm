@@ -13627,7 +13627,7 @@ shape; *project-specific* items belong to CSE alone.
   open a fresh prompt line.  Useful for breaking out of a repeated
   `t`/`RETURN` stepping rhythm without having to type a cancel.
 
-- [ ] `e` command: open editor at decimal line number (`e 42`).
+- [x] **Done 2026-12-04 (M2's L1, `e N`: § M2 — L1: the record).**  `e` command: open editor at decimal line number (`e 42`).
   Centers the target line on screen as much as possible.  Ties
   into assembler error line numbers — assemble, see error at
   line 42, type `e 42` to jump straight there.  Inside the editor
@@ -13781,7 +13781,7 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Output
 
-- [ ] Paging for commands that produce more than ~23 lines of
+- [x] **Done 2026-12-05 (M4's L2, ab4846a3: a stop after a screenful, NO SCROLL its switch).**  Paging for commands that produce more than ~23 lines of
   output (`d`, `m`, `$`, assembler messages).  Pause with
   "more" prompt, any key continues, RUN/STOP aborts.  The rows of
   `d`, `m` and `$` end in `newline` (screen.s), not `log_line`;
@@ -14198,7 +14198,7 @@ CSE would be a ready test case.
   with four digits; ~85 B.  One anywhere the program maps needs the
   stub to leave the program's stack before its `MAP`: more than CSE's
   page holds.  No known need.
-- [ ] **The rest of the hardware state** (the hardware-state analysis,
+- [x] **Done 2026-12-05 (M5: the speed bits, the audio DMA paused, CSE's own palette bank; the I/O personality left documented by the operator's ruling — § M5's record).**  **The rest of the hardware state** (the hardware-state analysis,
   2026-11-27), each its own cycle in a later block: the CPU speed bits
   (`$D031` FAST, `$D054` VFAST) put back at the resume, ~35 B; the
   program's I/O personality (`$D02F`'s knock) put back, ~20 B; the
@@ -14215,7 +14215,7 @@ CSE would be a ready test case.
   cannot be restored (write-only); the one option is `io_blip` not
   writing `$D418` (the blip at the program's volume, silent when the
   program muted the SID), −5 B.  Not wanted now.
-- [ ] **A c64 round trip of the display registers** (the review,
+- [ ] *(narrowed 2026-12-05: the font selection — `$D018` and `$DD00`'s VIC bank bits, with `$0291` — round-trips since 64b5c874; left: `$D011`, `$D016`, `$D015`, `$0286`)* **A c64 round trip of the display registers** (the review,
   2026-11-28): the c64 build round-trips nothing but `$00–$7F`; the 7
   VIC bytes `vic_reset` writes, `$DD00`'s bank bits, `$0286` and
   `$D015` could be captured in `take_break` and reinstalled in
@@ -14246,7 +14246,7 @@ CSE would be a ready test case.
   `$1B`, typed on the C64 since v1.1 Phase G; on m65 F9–F14 arrive
   as CTRL+P, V, Y, U, W and Z (§ M65 › Keys).
 
-- [ ] F-key bindings for F4–F8 in both REPL and editor (F1–F3 are
+- [ ] *(v1.3 on the m65, the operator, 2026-12-05: § v1.2 › m65 only)* F-key bindings for F4–F8 in both REPL and editor (F1–F3 are
   v1.1 Phase D's: assemble and run, assemble-save-run, quote mode
   (Phase G); find and go to line are C=+F / C=+G).  Candidates:
   help, repeat last command, toggle hex/dec, disassemble at PC.
@@ -14277,7 +14277,7 @@ CSE would be a ready test case.
   line's bound, the guard's exception, the gap buffer's growth rule
   against a program placed above it.
 
-- [ ] **Editor undo / redo** (C=+Z / C=+Y; one level for the block
+- [ ] *(the m65's undo journal with redo: v1.3, the operator, 2026-12-05)* **Editor undo / redo** (C=+Z / C=+Y; one level for the block
   operations is v1.1 Phase F, done; the journal and redo remain).
   Analysis of 2026-11-24: one level (the last cut, paste, swap or
   move) ~150 B — measured in Phase F: KCODE 227 B + 7 B resident on
@@ -14285,7 +14285,7 @@ CSE would be a ready test case.
   redo ~500 B plus the journal's RAM — on the m65 in the source bank;
   on the C64 it would need RAM the userland contract gives to the
   user (`$D3E8–$DFFF`) or KHIGH room.
-- [ ] **Fuller (less abbreviated) messages on the m65** — declined
+- [ ] *(declined, kept as an idea: the operator's 2026-11-25 ruling stands — the m65's room goes to features; its window is 45 B from its 123rd block on 2026-12-05)* **Fuller (less abbreviated) messages on the m65** — declined
   for now (operator, 2026-11-25): the ~4 K of headroom in CSE's
   window (`3.2000–3.9EFF`, ~4.1 K free after the v1.1 code review and
   Phase H) is kept for new features.
@@ -14303,18 +14303,18 @@ CSE would be a ready test case.
   workspace lost; the status line, the save gate and `a` would all
   need a notion of the current file); the multi-file workflow comes
   from `.inc` and `e N` (§ v1.2 — roadmap, A1 and L1) instead.
-- [ ] `$` command: filter directory listing by filename glob.
+- [x] **Done 2026-12-05 (M4's L3, 125b228e: `$ "pattern"`, the drive's own match).**  `$` command: filter directory listing by filename glob.
 - [ ] `d` command: show ASCII alongside disassembly (like `m`).
 - [ ] `.` command: show help when mnemonic given without operand.
 - [ ] Color command `C`: show color preview swatches.
 - [ ] Disk I/O: timeout handling for unresponsive drives.
 - [ ] REU support for large source files (C64Emu has no REU: § Roadmap
   › R5).
-- [ ] Macro support: .macro/.endmacro.
-- [ ] Conditional assembly: .if/.else/.endif.
-- [ ] Include files: .inc.
+- [ ] Macro support: .macro/.endmacro.  *(Not in v1.2: § v1.2 › The assembler.)*
+- [ ] Conditional assembly: .if/.else/.endif.  *(A6: the next major version, the operator, 2026-12-05 — 5a4bc6a9.)*
+- [x] **Done 2026-12-04 (M2's A1, 655a42e6).**  Include files: .inc.
 
-- [ ] `.brk [n]` directive: emit a 2-byte BRK instruction (BRK
+- [x] **Done 2026-12-04 (M2's A7, a5e228e5).**  `.brk [n]` directive: emit a 2-byte BRK instruction (BRK
   opcode + signature byte).  Optional `n` is the signature byte
   (default 0).  Replaces the verbose `brk; .db $XX` pattern that
   the lazy-debug user-BRK workflow currently requires (see
