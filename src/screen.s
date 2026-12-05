@@ -774,7 +774,13 @@ charset:                        ; (set_charset: main.s's c128 one)
         lda #$0E                ; lower/upper case, then the
         KCALL CHROUT            ;   C= + SHIFT switch locked
         lda #$0B
-        KJMP CHROUT
+        KCALL CHROUT
+        inc MMU_RCR             ; common RAM's bottom 4 K: VM1 into $D018
+        lda VM1                 ;   now — the editor's interrupt copies it
+        sta $D018               ;   at its next frame, and the cold start
+        dec MMU_RCR             ;   runs with interrupts off (its splash
+        rts                     ;   showed in the upper-case set till then)
+        .assert RCR_CSE & 3 = 0, error, "charset: inc $D506 widens common RAM's bottom from 1 K to 4 K"
 .endif
 .endproc
 .ifdef PLATFORM_KERNAL_CHARSET

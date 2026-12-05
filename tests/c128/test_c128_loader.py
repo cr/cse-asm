@@ -61,3 +61,18 @@ def test_the_loader_leaves_the_sys_cells_as_basic_left_them(c128_prg):
     assert at_sys[:3] == bytes([0x0F, ENTRY >> 8, ENTRY & 0xFF])   # bank 15, $1C0D (high first)
     emu.run_until(emu.sym("_main"), max_cycles=2_000_000)
     assert bytes(emu.memory.phys[SYS_CELLS]) == at_sys
+
+
+def test_the_splash_is_drawn_in_cses_set(c128_prg):
+    """The cold start's charset ($0E through CHROUT) reaches the VIC
+    before the splash's first row: the KERNAL's $0E writes VM1 alone,
+    which its interrupt copies to $D018 at the next frame — and the cold
+    start runs with interrupts off, so the splash showed in the
+    upper-case/graphics set until then (the operator's NIT, 2026-12-05)."""
+    emu = booted()
+    emu.place_prg(*c128_prg)
+    emu.write_word(TEXT_TOP, ENTRY)
+    emu.inject_keys(b"RUN\r")
+    emu.run_until(emu.sym("log_info"), max_cycles=20_000_000)    # the splash's first row
+    assert emu.memory.phys[0x0A2C] & 0x02, "VM1 not the lower-case set"
+    assert emu.memory.io[0x018] == emu.memory.phys[0x0A2C]

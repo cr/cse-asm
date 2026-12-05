@@ -41,9 +41,12 @@ the program left active, which a program may switch); one colour, as on c64 —
 filled: I/O, which CSE's `$7E` shows) with the text colour sent first, as a
 colour code through `BSOUT` (`pet_colour`, the m65's table) instead of
 `CHRCOLOR`.  `vic_reset` falls into `set_charset` (`$0E`, `$0B`
-through `BSOUT`): the VIC is the editor's, kept from its shadows by
-its interrupt, and its colours are `restore_colors`', which every
-caller runs next.
+through `BSOUT`, then VM1 `$0A2C` copied into `$D018` at once, under
+a 4 K common bottom: the editor's interrupt would copy it at its next
+frame, and the cold start runs with interrupts off — its splash
+showed in the upper-case set until then): the VIC is the editor's,
+kept from its shadows by its interrupt, and its colours are
+`restore_colors`', which every caller runs next.
 **In 80 columns** (C6) the same entries reach the VDC: the cells
 through cse_io's VDC body, the geometry from `SCRORG` with the screen
 at the VDC's `$0000`, the clear, the scroll and the erase the KERNAL

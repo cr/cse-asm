@@ -11795,8 +11795,17 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   restores the state the loader was called in.  Test first
   (test_c128_loader.py, C128Emu): through the loader to the prompt,
   `COLD_ZP`'s `$02–$07` are the bytes they held at the `SYS`.
-- [ ] **NIT — the cold start shows upper case, then flips to lower
-  case** (the operator, 2026-12-05).  The splash's rows appear in
+- [x] **NIT — the cold start shows upper case, then flips to lower
+  case** — **fixed 2026-12-05**: `$0E` through CHROUT writes VM1
+  alone, which the editor's interrupt copies to `$D018` at its next
+  frame — and the cold start runs with interrupts off, so the splash
+  was drawn in the upper-case set (C128Emu: VM1 `$16`, `$D018` `$14`
+  at the splash).  `vic_reset`'s c128 charset tail copies VM1 into
+  `$D018` at once (under a 4 K common bottom).  The C64 writes
+  `$D018` itself and the m65's `$0E` does (`m65_machine.json`): c128
+  only.  Test: test_c128_loader.py `test_the_splash_is_drawn_in_cses_set`
+  (failed before: `$14` against VM1's `$16`).  c128 23 906 → 23 919
+  (+13).  The original entry (the operator, 2026-12-05).  The splash's rows appear in
   BASIC's upper case / graphics set and the set switches to lower /
   upper case afterwards: it looks strange.  Desired: the character set
   switched before the first row is printed.  Check the C64 and the
