@@ -11757,9 +11757,19 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   KHIGH, the RAM under the I/O — the names and the screen save —,
   XHIGH).  A design for the operator: which rows, and whether the
   splash shows the same subset as on the C64.
-- [ ] **Severe — after `Q`, the next `SYS` runs the program with I and
-  D set, and BASIC comes back in decimal mode** (the operator,
-  2026-12-05; found on x128 the same day).  The loader keeps its
+- [x] **Severe — after `Q`, the next `SYS` runs the program with I and
+  D set, and BASIC comes back in decimal mode** — **fixed 2026-12-05**:
+  the loader pushes `$02–$07` at its entry and pulls them after the
+  last job, so `_main`'s snapshot holds `SYS`'s bytes (`$0F`, `$1C`,
+  `$0D`, P, A, X — the address high byte first).  Test:
+  test_c128_loader.py
+  `test_the_loader_leaves_the_sys_cells_as_basic_left_them` (failed
+  before: the copier's `88 0c 1d 7c 02 00` at `_main`); on x128 the
+  scenario below answers `PRINT 1+1` with ` 2`, and `$02–$08` after
+  `Q` read `0f 1c 0d 00 00 00 00`.  c128 23 828 → 23 845 B (+17, the
+  loader's: nothing resident); c64 and m65 byte-identical.  The
+  original entry (the operator,
+  2026-12-05; found on x128 the same day):  The loader keeps its
   copier's state in `$02–$07` (`cp_y`, `ptr1`, `ptr2`, `cp_n`,
   loader.s) — BASIC 7's `SYS` cells: `$02` the bank, `$03/$04` the
   address, `$05` the status register, `$06–$08` A, X, Y.  `_main`'s
@@ -11917,6 +11927,20 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   only warns); the warning should not be lost.
 
 ### Bugs — C64
+
+- [ ] **After `Q`, BASIC's conversion vectors `$03–$05` hold the
+  loader's pointers** (found 2026-12-05 beside the c128's `SYS`-cells
+  bug, by reading; not yet shown on an emulator).  The C64 loader
+  borrows `$02–$05` as `ptr1`/`ptr2` (loader.s); `cold_steps`'
+  snapshot is taken after it, and `Q`'s exit restores the snapshot and
+  warm-starts BASIC, which does not set them again (the cold start's
+  INITCZ does).  `$03/$04` are ADRAY1 (float to integer, `$B1AA`),
+  `$05/$06` ADRAY2 (integer to float, `$B391`): a program that calls
+  through them after `Q` jumps to the loader's last copy pointers.
+  Desired: as the c128's fix — the loader keeps `$02–$05` on the
+  stack and puts them back before `cold_steps` (+~15 B of the
+  loader; the 6510 is 60 B under its 82 blocks, the 6502 57).  Test
+  first (test_loader.py: `$02–$05` at `cold_steps` as at the entry).
 
 - [x] **Behavioural — `.res nosuch, 1` is two errors, not one** —
   **fixed 2026-11-29**: `_vocal_fwd_err`'s pass-1 path marks the

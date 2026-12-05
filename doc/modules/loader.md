@@ -74,13 +74,18 @@ CSE's common-RAM routines (`COMMON`) into BASIC's input buffer
 ([memory_design.md § Common RAM (c128)](../memory_design.md#common-ram-c128));
 then `$0A04` read, kept in the exit stub's operand (`c_exit_irq`,
 main.s) and its bit 0 cleared — BASIC's interrupt part off while CSE
-runs (in page 1 too: the loop ends there); SP at `STACK_TOP`,
-interrupts off; control in `_main` under `$7E`, entered from page 1
-(`lda #$7E` · `sta $FF00` · `jmp _main`, after the copier).
-**Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; zero page
-`$02–$07` (the job: Y's start, the copier's pointers and the page
-count; `$06` / `$07` are where `SYS` leaves A and X); `$0100–$013D`
-(the job loop, the copier and the entry); BASIC's input buffer; `$0A04` bit 0.
+runs (in page 1 too: the loop ends there); zero page `$02–$07` back
+as the `SYS` left them (pushed at the entry, pulled after the last
+job: BASIC 7's `SYS` cells — the bank, the address, the status
+register, A and X —, which `_main`'s snapshot keeps for `Q`); SP at
+`STACK_TOP`, interrupts off; control in `_main` under `$7E`, entered
+from page 1 (`lda #$7E` · `sta $FF00` · `jmp _main`, after the
+copier).
+**Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; `$0100–$0146`
+(the job loop, the copier and the entry); `$01F1–$01F6` (the six
+pushed bytes); BASIC's input buffer; `$0A04` bit 0.  Zero page
+`$02–$07` holds the job while the loader runs (Y's start, the
+copier's pointers and the page count) and is put back before `_main`.
 
 **State:** none — the loader runs once and is overwritten.
 **Depends on:** main (c64: `cold_steps`; m65, c128: `_main`) — the
@@ -125,7 +130,9 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
   release PRG placed where `LOAD` puts it in the booted C128Emu, `RUN`
   typed — the real path —, the loader runs to `_main`; bank 1, the
   mirrored interrupt page and common RAM must equal
-  `C128Emu.install_prg()`'s, and `ConfigTear` stays silent.
+  `C128Emu.install_prg()`'s, and `ConfigTear` stays silent.  At
+  `_main`, zero page `$02–$07` holds the bytes BASIC's `SYS` left
+  there at the loader's entry (what `Q` restores).
 - **m65.**  The same test file on the m65 PRG, on the newest ROM's
   snapshot entered with its run premise (the loader is CSE code, the
   same on every ROM): the whole of chip RAM and the registers equal to
@@ -243,8 +250,11 @@ this document.
   complete (c64: `cold_steps`, after step 4, calls the runtime image).
   After `jmp _main`, the LOADER memory becomes user workspace.
 - Cold init (c64: `cold_steps`) snapshots `$01–$7F` (c128 `$01–$8F`) for the exit to BASIC
-  after the loader ran, so the BASIC-side values of `$02–$05` (c128
-  `$02–$07`) are the loader's leftovers, not BASIC's.
+  after the loader ran.  On c128 the loader puts `$02–$07` back first
+  (BASIC 7's `SYS` cells: a `$05` left by the copier gave the next
+  `SYS` after `Q` a status register with D and I set).  On the C64
+  the values of `$02–$05` are still the loader's leftovers, not
+  BASIC's.
 - Only assembled with `.setcpu "6502"` — never use illegal or CMOS
   opcodes here.  The loader runs on every CSE target regardless of
   build profile.  The m65 body's 45GS02-only instructions come from

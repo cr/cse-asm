@@ -10,7 +10,8 @@ real loader run to `_main` with the ConfigTear guard on: bank 1, the
 mirrored interrupt page, common RAM, `$0A04` and the KERNAL's message
 flag `$9D` (what RUN leaves, c128_premise.json) are what `install_prg()`
 makes, the mirror is the ROM's page, and `_main` is entered under `$7E`
-with SP at STACK_TOP.
+with SP at STACK_TOP; and `$02–$07` (BASIC 7's SYS cells, which `_main`
+snapshots for `Q`) are back as the SYS left them.
 """
 
 from c128emu.harness import booted
@@ -42,3 +43,21 @@ def test_the_loader_installs_what_install_prg_makes(c128_prg):
     kernal = bytes(got._kernal_byte(a) for a in range(0xFF05, 0x10000))
     assert gm.phys[RAM_BANK_SIZE + 0xFF05:2 * RAM_BANK_SIZE] == kernal
     assert (gm.cr, got.cpu.sp, got.cpu.p & got.cpu.INTERRUPT) == (0x7E, 0xF6, got.cpu.INTERRUPT)
+
+
+SYS_CELLS = slice(0x02, 0x08)           # BASIC 7's SYS: bank, address, P, A, X
+
+
+def test_the_loader_leaves_the_sys_cells_as_basic_left_them(c128_prg):
+    """`$02–$07` at `_main` (its snapshot, what `Q` restores) are the
+    bytes BASIC's `SYS` left at the loader's entry — not the copier's
+    job, whose `$05` gave the next `SYS` after `Q` D and I set."""
+    emu = booted()
+    emu.place_prg(*c128_prg)
+    emu.write_word(TEXT_TOP, ENTRY)
+    emu.inject_keys(b"RUN\r")
+    emu.run_until(ENTRY, max_cycles=2_000_000)
+    at_sys = bytes(emu.memory.phys[SYS_CELLS])
+    assert at_sys[:3] == bytes([0x0F, ENTRY >> 8, ENTRY & 0xFF])   # bank 15, $1C0D (high first)
+    emu.run_until(emu.sym("_main"), max_cycles=2_000_000)
+    assert bytes(emu.memory.phys[SYS_CELLS]) == at_sys

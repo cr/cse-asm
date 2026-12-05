@@ -363,6 +363,11 @@ loader_entry:
         sei
         ldx #STACK_TOP
         txs
+        ldx #cp_n - cp_y        ; $02-$07 are BASIC 7's SYS cells (the
+@sv:    lda cp_y,x              ;   bank, the address, P, A, X): kept
+        pha                     ;   on the stack while the job uses them,
+        dex                     ;   $07 first, so _main's snapshot holds
+        bpl @sv                 ;   them for Q
         lda #CFG_LOADER         ; BASIC out: the image and this code are
         sta MMU_CR              ;   RAM 0, the ROM's page above the MMU
         ldx #XFER_LEN - 1       ;   the KERNAL's
@@ -419,6 +424,12 @@ cp_rd:  lda ptr1                ; the fills' read; then lda (ptr1),y
         bne cp
         txa
         bpl job
+        inx                     ; X = 0 (the jobs end at $FF): the SYS
+@rs:    pla                     ;   cells back, $02 first
+        sta cp_y,x
+        inx
+        cpx #cp_n - cp_y + 1
+        bne @rs
         lda BASIC_IRQ           ; BASIC's interrupt part off while CSE
         sta c_exit_irq + 1      ;   runs; the exit stub puts it back
         and #$FE
