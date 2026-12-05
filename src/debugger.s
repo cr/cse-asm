@@ -703,26 +703,22 @@ font_swap:
         jsr zp_exchange             ; then CSE's $D030, font and keys' lengths
         jmp c128_swap
         SEG_XCODE                   ; (KERNAL-free: XHIGH, out of the packed area)
-; c128_swap — swap $D030 and the function keys' ten lengths (bank 0's
-; PKYBUF) with um_d030 / um_fkeys; fkey_swap the lengths alone (the cold
-; start, Q).  Common RAM's bottom widened to 8 K around the copy, so
-; bank 0's $1000 is in view under CSE's $7E (c128_mem.json); an NMI
-; inside is copy_1000's case (C4).  Not through the screen cells'
-; entries: in 80 columns they reach the VDC (C7b).  Entered with
-; RCR_CSE.  Clobbers A, X, Y.
+; c128_swap — swap $D030, the font selection (um_font) and the function
+; keys' ten lengths (bank 0's PKYBUF) with um_d030 / um_font / um_fkeys;
+; fkey_swap the lengths alone (the cold start, Q).  Common RAM's bottom
+; widened around VM1 (4 K) and the lengths (8 K: one window, VM1 the
+; last before the copy), so bank 0's $0A2C and $1000 are in view under
+; CSE's $7E (c128_mem.json); an NMI inside is copy_1000's case (C4).
+; Not through the screen cells' entries: in 80 columns they reach the
+; VDC (C7b).  Entered with RCR_CSE.  Clobbers A, X, Y.
 c128_swap:
         ldx um_d030
         lda CLK_D030
         sta um_d030
         stx CLK_D030
-        inc MMU_RCR             ; common RAM's bottom 4 K: VM1
-        ldx um_font             ; the font selection: VM1 (the 40 columns'
-        lda VM1                 ;   $D018), LOCKS' and COLOR's bit 7 (the
-        sta um_font             ;   SHIFT+C= lock, the 80 columns' set)
-        stx VM1
-        dec MMU_RCR
-        ldy #1
-@b:     ldx font_zp,y
+        ldy #1                  ; the font selection: LOCKS' and COLOR's
+@b:     ldx font_zp,y           ;   bit 7 (the SHIFT+C= lock, the 80
+                                ;   columns' set)
         lda 0,x
         eor um_font + 1,y
         and #$80
@@ -741,6 +737,11 @@ c128_swap:
         eor um_font + 3
         sta CIA2_PRA
         stx um_font + 3
+        inc MMU_RCR             ; common RAM's bottom 4 K: VM1 (the 40
+        ldx um_font             ;   columns' $D018)
+        lda VM1
+        sta um_font
+        stx VM1                 ; (fkey_swap widens it to 8 K, then closes)
 fkey_swap:
         lda #RCR_CSE + 2        ; common RAM's bottom 8 K
         sta MMU_RCR
