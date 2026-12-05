@@ -974,7 +974,9 @@ day (`PLATFORM_HEAP_UNDER_IO`: 2 304 B out of `KBSS`) the floor is
 `1.8900`, the ratchet raised with it — nine pages for the features to
 come, each of which lowers it again in its own budget commit; M3's A4
 (2026-12-05: `D`, a file as data rows) 94 blocks, the floor `1.8800`
-(the C64 builds 83 and 82, m65 121).  The
+(the C64 builds 83 and 82, m65 121); M4's L2 (2026-12-05: paging, NO
+SCROLL) 95 blocks, the floor `1.8700` (the C64 builds 84 and 83, m65
+122; the C64's floor holds).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
