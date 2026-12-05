@@ -2340,10 +2340,11 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M1** ✓ | Symbols — **closed 2026-12-01** ([the record](#m1--the-record-closed-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
-| **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) **2026-12-05** ([the record](#m3--a4-d-the-record-2026-12-05)); open: A2(b) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
+| **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) **2026-12-05** ([the record](#m3--a4-d-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05); open: the gate (the review round) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
+| | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)) | deferred by the operator, 2026-12-05 |
 
 **Follow-ups from C7c's rulings** (2026-12-04, filed at C7d):
 - [ ] **The c128's room: the I/O-block review.**  *(2026-12-05: the
@@ -4695,6 +4696,12 @@ tests/c128 299 in 65 s, Tier X 55; the debug builds link.
 
 ### M3 — A2(b) (the `.const` file): the design (2026-12-05, for the operator's rulings)
 
+**The operator's ruling (2026-12-05): "Defer to next major version."**
+A2(b) leaves v1.2: nothing below is ruled or built.  The design stays
+as the starting point for that version — the region directive, the
+two ways to write the file, the room it needs.  With it M3's features
+are done (A5, A3, A4); what is left of M3 is its gate.
+
 A2(b) as filed and as the `.out` design places it (its point 9): a
 library — the engine of the operator's example — is a job of its own,
 and what its clients need of it, the addresses of its entries, is
@@ -4793,7 +4800,9 @@ without an object format.
   Needs A8.  *The design ruled and its Steps 1–3 written 2026-12-04:
   [§ M2 — A1: the delta](#m2--a1-the-delta-2026-12-04-awaiting-the-operators-go).*
 
-- [ ] **A2. Separate contexts and exports — libraries.**  A1 alone
+- [ ] **A2. Separate contexts and exports — libraries.**  *(b) deferred
+  to the next major version (the operator, 2026-12-05); its design:
+  [§ M3 — A2(b)](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings).*  A1 alone
   pours every label of an included file into the 256 slots and
   clashes on names.  Two shapes, the operator's call:
   (a) *scoped include* — the included file assembles in its own
