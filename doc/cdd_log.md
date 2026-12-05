@@ -34,6 +34,59 @@ is per-session, the project's working state recap.
 
 ---
 
+## v1.2 M3, L2 and Code review 8 — the room (2026-12-05)
+
+`.out` and `.bin`, the c128's name heap under the I/O, `D`, paging —
+then a review round whose point was room, not bytes.  A2(b) and A6
+left for the next major version by the operator.
+
+### What worked
+
+- **Asking the banking question of data and of code.**  The C64's
+  name heap needed no instruction to live under the I/O (CSE's
+  KERNAL-out is all RAM), and asm_src's body needed none to live under
+  the KERNAL (a pass holds it out).  2 304 B of cold room and 1 679 B of
+  resident room came from two placements; the floor went from `$8B00`
+  to `$9100`.
+- **Probing before designing a key.**  The C128's NO SCROLL already
+  froze CSE through the KERNAL's own pause, and LINE FEED typed a
+  character: both found on the ROM in C128Emu before a line of the
+  paging was written, and both changed its design.
+- **Designs put to the operator as two shapes with their room cost.**
+  A4 became `D`, A2(b) and A6 were deferred, the paging's `>` came
+  back as the operator's idea — each ruling in one message.
+- **The harness's guards.**  The KCODE guard and the KERNAL-free audit
+  let 1 679 B move under the KERNAL in one commit; the one failure was
+  the harness's own (the drive traps), and it was loud.
+
+### What didn't
+
+- **Two floor pages were spent before anyone asked where the code
+  could lie.**  M3's and L2's cost lines counted bytes; the deltas
+  said "the floor is likely to move" and it did, twice, for code that
+  was cold-eligible or displaced by a reservation in the wrong place.
+- **The c128 got its heap moved a day before the C64**, by the same
+  author, without the question being asked of the C64 (C33).
+- **Round C's estimate was a guess** (−40 to −80 B) and none of its
+  sketched items paid; C30 says to measure first, and the delta marked
+  nothing as a guess.
+- **Suite time**: tests/c128 ran 73 s of its 75 after the paging; the
+  main suite 64–69 s of 70.
+
+### Suggested amendments
+
+C32 (the cost line's placement class), C33 (a new RAM area re-places
+the old reservations), C34 (a trap knows what is mapped) — filed in
+[TODO § CDD amendments pending](TODO.md#cdd-amendments-pending).
+
+### Closing summary
+
+M3 closed with its three features on all four builds and its gate
+run; M4's paging landed.  The C64 ends the day with a larger
+workspace than it began (floor `$9100`), 146 B / 132 B resident and
+639 B / 920 B cold in reserve; the c128's floor is `1.8700`.  Nothing
+is pushed.
+
 ## v1.2 M2 — files, core, and Code review 7 (2026-12-04)
 
 *M2's three cycles — A1 (`.inc`, with W6's stream layer and D2's unit

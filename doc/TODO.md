@@ -4836,7 +4836,7 @@ Tier X 55.
 - [ ] **The review round is due now**: the C64 has 16 B / 2 B resident
   and 14 B / 295 B cold; tests/c128 runs 73 s of its 75.
 
-### Code review 8 — the C64's room: the delta (2026-12-05, awaiting the operator's Go)
+### Code review 8 — the C64's room: the delta (2026-12-05; Go given, done: the record below)
 
 *The operator, 2026-12-05: "Yes, review round."*  The trigger is room,
 not a size trend: after M3 and L2 the 6510 has 16 B resident and 14 B
@@ -4911,6 +4911,62 @@ line by line: with A they are no longer what is short.
    to CSE on the C64 (792 B stay the user's).
 2. **B's floor**: all six pages back (`$9100`, ~180 B resident
    reserve), or a page or two kept as reserve for M4's remaining items.
+
+### Code review 8: the record (2026-12-05)
+
+*The operator: "Go, all rounds" — with it ruling 1 (the RAM behind the
+I/O up to `$DCE7` is CSE's on the C64) and ruling 2 (all six pages).*
+
+| Round | Commit | 6510 | 6502 | m65 | c128 | What it gave |
+|---|---|---|---|---|---|---|
+| A — the C64's name heap under the I/O | 92ad4b40 | 0 | 0 | 0 | 0 | cold room 14 → 2 318 B (6510), 295 → 2 599 B (6502) |
+| B — asm_src's pass body cold | bca5f824 | +13 | +13 | +7 | +7 | resident −1 679 B: **the floor `$8B00` → `$9100`** |
+| C — bytes in the new code | — | | | | | none landed (below) |
+
+**Sizes**: 6510 21 309 → 21 322, 6502 21 042 → 21 055, m65 31 010 →
+31 017, c128 24 073 → 24 080 (the two save stubs, `_seg_row`'s call,
+the tails' one `jmp`).  Budgets unchanged (84 / 83 / 122 / 95).  **The
+C64**: floor `$9100` (the workspace 35 072 B: 1 536 B more than this
+morning, 512 B more than before M3), 146 B (6510) / 132 B (6502)
+resident and 639 B / 920 B cold left.  The c128's floor `1.8700`,
+unchanged.
+
+**Behaviour**: none moved.  One contract change, the operator's: of
+the RAM behind the C64's I/O `$D000–$DCE7` is CSE's — the names
+(`$D000–$D8FF`: a program that writes there loses its labels until the
+next `a`) and the screen save (`$D900–$DCE7`) —, `$DCE8–$DFFF` the
+user's (README, userland_contract.md).
+
+**Round C, measured and refused** (each sketched and counted, C30):
+the shared key definition for `d_inc` and `d_out` — the message as a
+parameter through `_fname` costs what the two copies cost (+3 B); a
+table for `_fname`'s four refusal tails +4 B against `pla / pla / jmp`;
+one swap routine for the two key copies +6 B.  Left, each 2–4 B and a
+changed stack shape or scope for it: `pg_stop`'s key on the stack
+instead of `pg_key`, `cmd_data`'s `too long` tail shared with
+`get_filename`'s.  The estimate (−40 to −80 B) was a guess and was
+marked as one.
+
+**Found on the way**: C64Emu's virtual-drive traps fired at the
+KERNAL's serial routines' addresses with the KERNAL banked out — the
+cold code lies across them now (`d_out`'s copy loop sat on `LISTEN`,
+thirteen `.out` tests lost their files).  `_iec_trap_live` follows
+HIRAM there, as C128Emu's did for the same reason.
+
+**Verified**: `verify.sh 76285abe..HEAD` — both commits clean-built,
+every PRG within its budget, the floor read from the clean map; the
+main suite 1 773 in 64 s, tests/c128 303 in 71 s, Tier X 55; no `KIN` /
+`KOUT` in the pass's segment (a script over the source; the
+KERNAL-free audit covers the call macros).  Tier X has no C64
+machine: the C64's new layout is proven on C64Emu with the real ROM,
+and belongs on the hardware walk.
+
+**Deferred, verified as candidates**: expr.s, asm_line.s, addr_mode.s
+and opcode_lookup.s (1 810 B resident on the C64) run KERNAL-free but
+are entered by the REPL with the KERNAL in — an entry stub each, and
+~1 200 B more cold room than there is; the cold halves of repl.s and
+editor.s, unread this round.  Size baseline reset (`make
+size-baseline`); the CDD Log has the round's entry.
 
 ### The assembler (the focus)
 
@@ -11983,6 +12039,27 @@ shape; *project-specific* items belong to CSE alone.
   only after a sketch of it is assembled and counted; a guess is marked
   as one.  Evidence: C1's byte-row view (−10…−15 in the delta) measured
   ~+15 against the code it would replace.
+
+- [ ] **C32 — the cost line asks where a routine may lie** (Code
+  review 8, 2026-12-05; [CDD Log](cdd_log.md)): README § The CDD
+  Method, Step 2's cost line — beside the bytes, each new routine's
+  *placement class*: which banking state it runs in, and so which
+  segment it may take (resident, cold, the pass's).  Evidence: M3 and
+  L2 took two floor pages for code that Code review 8 moved under the
+  KERNAL without changing an instruction.
+- [ ] **C33 — a new RAM area re-places the old reservations**
+  (Code review 8; [CDD Log](cdd_log.md)): build_system.md § Segments
+  by visibility — when a region opens (`IOBSS` under the I/O, v1.2's
+  W4), every reservation is asked again where it belongs, not only
+  the one the region was opened for.  Evidence: the C64's name heap
+  stayed under the KERNAL for a week beside 3 096 unused bytes it
+  could reach without an instruction.
+- [ ] **C34 — an emulator's trap knows what is mapped** (Code review
+  8; [CDD Log](cdd_log.md)): testing.md § Virtual IEC drives — a trap
+  on a ROM address is conditional on the ROM being in view on every
+  machine model from the start.  Evidence: C64Emu's default was "always
+  live"; the cold code grew across the serial routines and thirteen
+  tests failed on a correct product.
 
 - [ ] **C31 — the doc audit after `git add`** (M2's L1, 2026-12-04;
   [CDD Log](cdd_log.md)): the ownership audit reads tracked files, so
