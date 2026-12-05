@@ -879,6 +879,20 @@ def test_the_write_guard_refuses_cse_and_the_rom_banks(s, cmd):
     assert [fpeek(s, *g) for g in GUARDED] == before
 
 
+def test_dot_checks_the_whole_instruction(s):
+    """memory_design.md § The write guard: `.` with a mnemonic checks
+    every byte the instruction writes, not only its first — a `jmp` at
+    0.1EFE whose last byte would land in CSE's page 0.1F00 is refused
+    whole (;?range, nothing written); a two-byte one there is not."""
+    fpoke(s, 0, 0x1EFE, [0x00, 0x00])
+    cse = fpeek(s, 0, 0x1F00)
+    s.line("1efe:. jmp $1000")
+    s.find(r"^;\?range$")
+    assert fpeek(s, 0, 0x1EFE, 2) == [0x00, 0x00] and fpeek(s, 0, 0x1F00) == cse
+    s.line("1efe:. lda #$5a")
+    assert fpeek(s, 0, 0x1EFE, 2) == [0xA9, 0x5A]
+
+
 @pytest.mark.parametrize("cmd,bank,addr", [("1600:m 5a", 0, 0x1600),   # low memory
                                            ("0.0002:m 5a", 0, 0x0002),  # the base page
                                            ("0.ff00:m 5a", 0, 0xFF00),  # the shared top page

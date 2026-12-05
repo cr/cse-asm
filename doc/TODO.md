@@ -11632,9 +11632,17 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   break CSE) says refuse, or record why not.  Desired: decided in the
   cycle's Step 1 (memory_design.md § The write guard (c128)).
 
-- [ ] *(c128 fixed 2026-12-03: Code review 4's A13 assembles into
-  `rp_hexbuf` and checks the run at its real length, ffa3c382; m65
-  open)* **Behavioural — `.` with a mnemonic checks only the
+- [x] *(c128 fixed 2026-12-03: Code review 4's A13 assembles into
+  `rp_hexbuf` and checks the run at its real length, ffa3c382; **m65
+  fixed 2026-12-05** the same way: `dot_assemble`'s buffered path is
+  the three platforms' one — m65's `asm_out` CSE's bank, `run_n_ok`
+  (repl.s's m65 `run_write_ok` gains the entry: n − 1 in A), the bytes
+  through `zp_poke` / `lens_poke`, each translated on its own, which
+  also ends repl.md's "`.` across a 4 K page edge" caveat and cmd_dot's
+  m65 first-byte check.  Test: test_m65_repl.py
+  `test_dot_checks_the_whole_instruction` (`1efe:. jmp $1000` into
+  CSE's page; failed before: written).  m65 31 407 → 31 443 (+36))*
+  **Behavioural — `.` with a mnemonic checks only the
   instruction's first byte.**  `cmd_dot` (repl.s, `PLATFORM_FAR`)
   calls `cur_write_ok` on `rp_addr`; `asm_line` then writes 2–3 bytes
   through `asm_out` unchecked.  memory_design.md § The write guard

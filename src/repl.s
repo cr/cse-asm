@@ -796,14 +796,18 @@ cur_write_ok:
 ; run_write_ok — cur_write_ok for a run of rp_cnt bytes (1-16) from
 ; rp_addr: its first and its last byte (a flat run carrying into the
 ; next bank, a CPU run wrapping at $FFFF) — a run crosses at most one
-; bank or 4 K page edge.  C=1: refuse the whole run.  Clobbers A, X.
+; bank or 4 K page edge.  run_n_ok: the run's n - 1 in A (`.`'s
+; instruction, dot_assemble).  C=1: refuse the whole run.  Clobbers A, X.
 run_write_ok:
+        ldx rp_cnt              ; n - 1
+        dex
+        txa
+run_n_ok:
+        pha
         jsr cur_write_ok        ; the first byte
+        pla
         bcs @r
-        lda rp_cnt              ; (C=0) n - 1
-        sbc #0
-        clc
-        adc rp_addr
+        adc rp_addr             ; (C=0)
         sta lens_ptr
         lda rp_addr+1
         adc #0
@@ -3893,21 +3897,11 @@ brk_at_cur:
         sta asm_pass
         lda rp_addr
         sta asm_pc
-.ifdef PLATFORM_M65
-        sta asm_out
-.endif
 .ifdef PLATFORM_C64
         sta asm_out
 .endif
         lda rp_addr+1
         sta asm_pc+1
-.ifdef PLATFORM_M65
-        sta asm_out+1
-        FAR_CUR_W asm_out       ; `.` writes straight into user memory
-        lda rp_ptr
-        ldx rp_ptr+1
-        jmp asm_line            ; tail call
-.endif
 .ifdef PLATFORM_C64
         sta asm_out+1
         bne @direct             ; above the user's zero page
@@ -3915,24 +3909,29 @@ brk_at_cur:
         cmp #ZP_SAVE_LO + ZP_SAVE_LEN
         bcs @direct
 .endif
-.ifdef PLATFORM_ZP_SWAP
+        ; into rp_hexbuf, then written as `m` writes (c64: the user's
+        ; zero page image; c128, m65: the instruction's every byte
+        ; checked first, its space's writes)
         lda #<rp_hexbuf
         sta asm_out
         lda #>rp_hexbuf
         sta asm_out+1
+.ifdef PLATFORM_M65
+        FAR_BANK asm_out, BANK_CSE
+.endif
         lda rp_ptr
         ldx rp_ptr+1
         jsr asm_line            ; A = the length (0: refused)
         tax                     ; Z by the length (asm_line's flags not used)
         beq @r
-  .ifdef PLATFORM_C128
+.ifdef PLATFORM_FAR
         pha
         dex
         txa                     ; n - 1
         jsr run_n_ok            ; the instruction's every byte
         pla
         bcs @range
-  .endif
+.endif
         sta rp_tmp2
         jsr at_rp               ; rp_ptr2 := rp_addr, its space; Y = 0
 @cp:    lda rp_hexbuf,y
@@ -3942,11 +3941,10 @@ brk_at_cur:
         bne @cp
         lda rp_tmp2
 @r:     rts
-  .ifdef PLATFORM_C128
+.ifdef PLATFORM_FAR
 @range: pla                     ; cmd_dot's frame: back to its caller
         pla
         jmp _range_err
-  .endif
 .endif
 .ifdef PLATFORM_C64
 @direct:
@@ -4058,12 +4056,6 @@ brk_at_cur:
         bne :+
         lda #$80
         sta asm_rel16
-:
-.endif
-.ifdef PLATFORM_M65
-        jsr cur_write_ok        ; not into the ROM banks (repl.md § Banks;
-        bcc :+                  ;   the first byte: c128's dot_assemble
-        jmp dot_range           ;   checks the instruction's every byte)
 :
 .endif
 .ifdef PLATFORM_WIDE

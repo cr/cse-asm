@@ -613,18 +613,18 @@ instruction that starts in the save range (`$00–$7F`) is assembled
 into `rp_hexbuf` and its bytes written through `zp_poke`, so they land
 in the user's image (and live from `$80` on), as
 [userland_contract.md § 3](../userland_contract.md#3-memory-regions)
-states.  On m65 `asm_out` goes through the CPU's lens (`FAR_CUR_W`),
-which reaches the user's own zero page; the write guard checks the
-instruction's first byte before it is assembled (`cur_write_ok`).
-On c128 every instruction is assembled into `rp_hexbuf` first: the
+states.  On m65 and c128 every instruction is assembled into
+`rp_hexbuf` first (m65: `asm_out` CSE's bank): the
 write guard then takes its real length (`run_n_ok`,
 [memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)),
-and `zp_poke` writes its bytes (the user's image below `$90`, the
-command's space above) — so a malformed instruction at a guarded
+and `zp_poke` writes its bytes (c128: the user's image below `$90`,
+the command's space above; m65: each byte through the CPU's lens, the
+port image at `$00` / `$01`) — so a malformed instruction at a guarded
 address is `;?syntax`, and one whose later bytes reach a guarded row
-(`$FF03` to the interrupt page, `$0203` into common RAM's routines,
-`$FFFE` past `$FFFF` into the vectors) is `;?range`, nothing written.
-`asm_out` points only at CSE's buffers there, a plain pointer.
+(c128: `$FF03` to the interrupt page, `$0203` into common RAM's
+routines, `$FFFE` past `$FFFF` into the vectors; m65: `1efe:. jmp`
+into CSE's page) is `;?range`, nothing written.
+`asm_out` points only at CSE's buffers there.
 
 #### `.` command input-shape matrix
 
@@ -1534,10 +1534,11 @@ write to a page whose ROM the program sees goes to the RAM beneath,
 as the CPU's would: `m c000 00` writes `0.C000` (the RAM under the
 interface ROM), and the row it prints shows the ROM still.  The write
 guard applies to the translated address (`m e000 00`, the KERNAL
-through `MAP`, is `;?range`).  `.`'s assembly writes through
-`asm_out`, translated once for its first byte: an instruction across
-a page edge is written where its first byte translates (a caveat,
-§ Caveats).
+through `MAP`, is `;?range`).  `.`'s assembly is staged in
+`rp_hexbuf`, its every byte checked (`run_n_ok`: the first and the
+last) and written through `zp_poke` as the pokes are — each byte
+translated on its own (`lens_poke`), the port image at `$00` /
+`$01`.
 
 #### The map in `r` and `M`
 
@@ -2046,11 +2047,6 @@ paths; each starts at column 0 and ends with `io_clear_eol`.
 
 - `exec_line` modifies `cur_addr` as a side effect of the `AAAA:`
   prefix.
-- **m65, `.` across a 4 K page edge:** in CPU space `.`'s assembly
-  writes through `asm_out`, translated once for the instruction's
-  first byte; an instruction whose bytes cross a page edge is written
-  where that first byte translates (`m` and the `.` pokes translate
-  every byte, § Banks).
 - **Expression arguments:** `@`, `j`, `m`, `d`, `+`, `-`, `b`, `s`,
   `l`, `t`, `o`, `B`, `$`, `h`, `f`, `T`, `?` take full expressions (`$hex`, decimal,
   `%binary`, symbols, operators).  Bare digits are decimal — hex needs
