@@ -89,6 +89,8 @@ PLATFORM_DISK_ACC       = 1     ; a PRG's bytes through the monitor's accessors,
 PLATFORM_ASM_CB         = 1     ; the assembler's bytes through the REPL's routine (asm_cb):
                                 ;   bank 0 or a `.org`'s bank, the write guard (C8b; asm_src.md)
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by the CPU (C4)
+PLATFORM_HEAP_UNDER_IO  = 1     ; the symbol-name heap under bank 1's I/O, beside the screen
+                                ;   save: HEAP_IN / HEAP_OUT (symtab.md § Name heap)
 PLATFORM_ESC_MODES      = 1     ; ESC X / 4 / 8: the display switched at the prompt (C6)
 .endif
 
@@ -1031,6 +1033,22 @@ IU_TRANSIT      = $40
         .segment "KCODE"
   .else
         SEG_XCODE
+  .endif
+.endmacro
+
+; HEAP_IN / HEAP_OUT — around symtab.s's two heap loops: where the
+; name heap lies under the I/O (PLATFORM_HEAP_UNDER_IO, the c128) the
+; I/O out and in again — $FF00 $7E <-> $7F, RAM 1 everywhere, as
+; copy_1000's second step; an interrupt in the window returns to the
+; $FF00 it interrupted.  Nothing elsewhere.  Clobber N, Z (c128).
+.macro HEAP_IN
+  .ifdef PLATFORM_HEAP_UNDER_IO
+        inc MMU_CR
+  .endif
+.endmacro
+.macro HEAP_OUT
+  .ifdef PLATFORM_HEAP_UNDER_IO
+        dec MMU_CR
   .endif
 .endmacro
 

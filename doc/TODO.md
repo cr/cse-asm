@@ -2346,7 +2346,10 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | Stretch | D3, A2(a) | after the file family |
 
 **Follow-ups from C7c's rulings** (2026-12-04, filed at C7d):
-- [ ] **The c128's room: the I/O-block review.**  I/O-free,
+- [ ] **The c128's room: the I/O-block review.**  *(2026-12-05: the
+  name heap took 2 304 B of the block and gave the packed area nine
+  pages — [the record](#the-c128s-name-heap-under-the-io-the-record-2026-12-05);
+  792 B are left there.)*  I/O-free,
   KERNAL-free code out of the packed area into `1.D3E8–1.DFFF`
   (`$FF00` bit 0, `$7E` ↔ `$7F`), raising the floor above the
   `1.8000` line for the file family's KERNAL-calling code; the
@@ -4443,14 +4446,8 @@ T8 the stub's `disk_save_prg` / `out_line`.  Main suite 1 742 in ~65 s
 debug builds link.
 
 **Follow-ups:**
-- [ ] **The c128's symbol-name heap under the I/O** — the operator's
-  "heap next" (2026-12-04), the next cycle: `sym_heap` (2 304 B of the
-  packed area's `KBSS`) into `1.D3E8–1.DFFF` beside the screen save
-  (3 096 B free there), symtab's two heap sites bracketed as
-  `copy_1000` brackets its copy (`$FF00` bit 0).  It frees 2 304 B of
-  the packed area and leaves 792 B under the I/O; it meets the
-  512-symbol question (C7c ruling 3) there.  Until it lands the c128
-  takes no more code.
+- [x] **The c128's symbol-name heap under the I/O** — the operator's
+  "heap next" (2026-12-04).  **Done 2026-12-05**, the record below.
 - [ ] **The 6510's cold room: 34 B.**  The next cold byte there costs
   a resident one; a Code Review round over the cold code (repl.s's
   cold half, editor.s) is the way back — it joins the next gate.
@@ -4459,6 +4456,56 @@ debug builds link.
   library's own `.bin`.
 - [ ] The hardware walk: an `.out` job and a `.bin` on a real drive
   (1541 / 1571 / the MEGA65's), with the release.
+
+### The c128's name heap under the I/O: the record (2026-12-05)
+
+*The operator, asked how `.out` and `.bin` fit the c128 (2026-12-04):
+"Tables now, heap next" — the design put to that question, taken as
+this cycle's Go.*
+
+**The delta** (symtab.md § Name heap, memory_design.md § Memory Map —
+c128, platform_layer.md's trait row): the c128's `sym_heap` (2 304 B)
+out of the packed area's `KBSS` into `IOBSS`, the RAM under bank 1's
+I/O that holds the REPL screen save; the table stays.  Step 2: only
+symtab.s reads or writes a name — `sym_probe`'s compare and
+`sym_define`'s copy — through `_st_nptr`, a plain pointer on the
+c128; every name it compares with or copies from (`sym_name`) lies in
+RAM 1 outside `$D000–$DFFF` or in common RAM; the code is `XCODE`; and
+`copy_1000` already runs with `$FF00` = `$7F` and the interrupts on
+(the IRQ's exit restores the `$FF00` it interrupted).  So the two
+loops go inside `inc` / `dec` `$FF00` and nothing else changes.
+
+**Landed**: `PLATFORM_HEAP_UNDER_IO` (the c128's trait) and `HEAP_IN`
+/ `HEAP_OUT` in platform.inc — empty on the c64 and the m65, whose
+PRGs are byte-identical to before —; symtab.s's segment switch and
+the two brackets, each around its whole loop, both ways out of the
+compare closed.  c128: 23 602 → 23 617 B (+15, `XCODE`), `KBSS` 3 983
+→ 1 679 B, **the floor `1.8000` → `1.8900`** and the ratchet with it
+(`FLOOR` in test_c128_size.py): nine pages back — the source text's
+until a feature's budget commit takes them.  `XHIGH` has 53 B, `KHIGH`
+71 B: the next c128 code goes to the packed area (`CODE`), which is
+what the pages are for.
+
+**The linker's order, not the plan's**: the heap lies *first* in
+`IOBSS` (`1.D000–1.D8FF`: symtab links before the editor) and the
+screen save after it (`1.D900–1.DCE7`), 792 B free above.  Nothing
+depends on either address, so the docs state the order as the
+linker's and the tests take both from the map (test_c128_source_editor.py's
+`SAVE` constant became `save_at`).
+
+**Tests**: tests/c128/test_c128_mmu.py `test_the_name_heap_lies_under_the_io`
+(red first: a label stored in RAM 1 under the I/O and found again, the
+I/O's own registers at those addresses unchanged); Tier X
+test_c128_d71.py `test_an_assembly_keeps_its_names_under_the_io` — an
+`a` on x128 with the real MMU and its interrupts.  tests/c128 298 in
+66 s (of 75), Tier X 55.
+
+**What it decides for later**: the I/O block is the names' now — 792 B
+are left there, so a 512-slot table (C7c ruling 3) would go to the
+packed area, which has the room again, and its larger heap would need
+the block whole (the screen save elsewhere) or stay at 2 304 B.  The
+"I/O-block review" follow-up (code under the I/O) is answered for the
+block's larger part: data went there, with a two-instruction bracket.
 
 ### The assembler (the focus)
 

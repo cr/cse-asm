@@ -105,6 +105,9 @@ def run(tmp_path_factory):
         vc.resume()
         time.sleep(2)
         out["src"] = typed(vc, 's "src"')
+        out["asm"] = typed(vc, "a")                        # its names: under the I/O
+        out["iobss"] = vc.read(0xD000, 0x0D00, bank="ram01")   # RAM 1 under the I/O
+        out["code"] = vc.read(0x1C00, 2, bank="ram00")
         out["dir2"] = typed(vc, "$")                       # the drive done writing
         clip = vc.read(label("clip_base"), 2, bank="ram00")   # CSE's page 0
         clip = clip[0] | clip[1] << 8
@@ -191,6 +194,16 @@ def test_the_source_saved_from_the_editor(run):
     assert run["src_file"] == b"\xa0 LDA #1\r\xa0"    # each line's seeded tab
     assert run["dir2"] == listing(run["after"]) + [OK]
     assert 'l "src,s"; 1 blocks' in run["dir2"]
+
+
+def test_an_assembly_keeps_its_names_under_the_io(run):
+    """symtab.md § Name heap on x128: both heap sites inside the I/O-out
+    window, with the real MMU and its interrupts — the built-in names
+    stored (the copy) and found again on the second pass (the compare),
+    the line assembled, the screen and the drive alive after it."""
+    assert "; ok" in run["asm"], run["asm"]
+    assert b"WORKSTART\x00WORKEND\x00" in run["iobss"]
+    assert run["code"] == b"\xa9\x01"
 
 
 def test_a_load_into_the_source_asks_on_the_1571_and_goes_on(run):

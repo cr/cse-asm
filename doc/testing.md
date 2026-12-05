@@ -1297,7 +1297,7 @@ with a bank `.org`, the editor, `s` / `l`, a RAM-1 breakpoint and
 editor (C4, `test_c128_source_editor.py`, a third `Ed` of the shared
 matrices, `C128Ed`, keys through `main_loop`): the layout — the status
 bar reversed on row 22, the context strip on rows 23–24 the REPL rows
-above its cursor —; the REPL screen saved to `1.D000` and restored
+above its cursor —; the REPL screen saved to `IOBSS` (under bank 1's I/O) and restored
 cell for cell with the cursor, `$FF00` `$7E` and `$D506` `$04` after;
 an IRQ and an NMI (RESTORE alone) at every instruction of
 `copy_1000`'s bracket and of one pass of its loops come back to the

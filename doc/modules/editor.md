@@ -437,7 +437,8 @@ text ≈ 58 000 cycles at 1 MHz (144 000 through the entries) —, not the
 KERNAL's window and `ESC V` / `ESC W`, which would cost bytes for a
 few milliseconds.  The
 screen save is the c64's (`PLATFORM_SAVE_UNDER_IO`): `REPL_SCREEN` is
-1 000 bytes of `IOBSS` at `1.D000`, under bank 1's I/O, written and
+1 000 bytes of `IOBSS`, under bank 1's I/O (`1.D900`, after the name
+heap: the linker's place), written and
 read by `copy_1000` with common RAM's bottom widened to 4 K (bank 0's
 screen at `0.0400` in view) and `$FF00` = `$7F` (bank 1's RAM under the
 I/O in view) — one bracket for the whole copy, not a far access per

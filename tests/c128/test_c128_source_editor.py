@@ -43,7 +43,15 @@ from conftest import type_line                       # noqa: E402
 STOP = 0x03
 ST_REPL, ST_EDIT = 1, 2
 CFG_CSE, RCR_CSE = 0x7E, 0x04
-SCREEN, SAVE = 0x0400, 0x1D000                       # 0.0400; 1.D000, physical
+SCREEN = 0x0400                                      # 0.0400, physical
+
+
+def save_at(emu):
+    """The REPL screen save in bank 1, physical: IOBSS, the linker's
+    place for it under the I/O (the name heap lies there too)."""
+    at = emu.sym("REPL_SCREEN")
+    assert 0xD000 <= at and at + 1000 <= 0xE000
+    return 0x10000 + at
 BANK1 = 0x10000
 
 
@@ -159,8 +167,8 @@ def test_layout_status_bar_and_context_rows(at_prompt):
 
 
 def test_the_repl_screen_is_saved_and_restored(at_prompt):
-    """platform_layer.md § Screen save (c128): the save in IOBSS at
-    1.D000, the strip from the screen, every cell and the cursor back;
+    """platform_layer.md § Screen save (c128): the save in IOBSS under
+    bank 1's I/O, the strip from the screen, every cell and the cursor back;
     CSE's $FF00 and $D506 after either switch."""
     emu = at_prompt
     cy, cx = 12, 5
@@ -170,7 +178,7 @@ def test_the_repl_screen_is_saved_and_restored(at_prompt):
     ed.press(bytes([STOP]))
     assert ed.cell("state") == ST_EDIT
     phys = emu.memory.phys
-    saved = bytes(phys[SAVE:SAVE + 1000])
+    saved = bytes(phys[save_at(emu):save_at(emu) + 1000])
     at = cy * 40 + cx                                # the cursor's cell: hidden for the save
     assert saved[:at] == chars[:at] and saved[at + 1:] == chars[at + 1:]
     assert ed.row(23) + ed.row(24) == list(chars[(cy - 2) * 40:cy * 40])
@@ -188,7 +196,7 @@ def _save(emu):
         emu.write_word(emu.sym(name), val)
     emu.jsr(emu.sym("copy_1000"), max_cycles=40_000)
     m = emu.memory
-    return bytes(m.phys[SAVE:SAVE + 1000]), m.cr, m.rcr
+    return bytes(m.phys[save_at(emu):save_at(emu) + 1000]), m.cr, m.rcr
 
 
 @pytest.mark.parametrize("kind", ["irq", "nmi"])

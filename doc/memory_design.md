@@ -1042,7 +1042,8 @@ numbers** — its entries are
 | **User** | the program's | the start state's `$00` at `g` — bank 15, as `RUN` leaves it (`c128_premise.json`) —, at `j` the state as it stands or its bank's; at rest CSE holds the rest state's `$3F`, bank 0, for its 16-bit addresses ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)) | user code runs |
 | **Far** | the pointer's: the program's (a CPU address; RAM 0 where its common RAM lies), a KERNAL bank's `GETCFG` value (`0.`–`f.`) | what the program's CPU sees, or what the KERNAL's bank shows | one instruction in a far routine (C3b, C8a, [platform_layer.md § Far memory](platform_layer.md#far-memory)) |
 | **Raw** | `$7E` (CSE's own) for RAM 0 and 2, `$3E` (RAM 0 with I/O) for RAM 1 and 3 — never the target's bank —, with `$D506`'s common RAM off and the page-1 pointer at the page | page 1 is the raw bank's page | one instruction in the raw routine (C8a) |
-| **The screen save** | `$7F`, with `$D506` = `$05` | common RAM's bottom 4 K (bank 0's `$0000–$0FFF`: the VIC's screen at `0.0400`); RAM 1 above it, the I/O out (`1.D000`: the save) | `copy_1000`'s copy (C4, [platform_layer.md § Screen save](platform_layer.md#screen-save)) |
+| **The name heap** | `$7F` | common RAM; RAM 1 above it, the I/O out (`1.D000`: the heap) | symtab's name compare and copy, `HEAP_IN` / `HEAP_OUT` ([symtab.md § Name heap](modules/symtab.md#name-heap)) |
+| **The screen save** | `$7F`, with `$D506` = `$05` | common RAM's bottom 4 K (bank 0's `$0000–$0FFF`: the VIC's screen at `0.0400`); RAM 1 above it, the I/O out (`1.D900`: the save) | `copy_1000`'s copy (C4, [platform_layer.md § Screen save](platform_layer.md#screen-save)) |
 | *(planned)* **CSE, the ROM installation** (bank 9) | `$6A` | common RAM; RAM 1 `$0400–$7FFF`; the image at `$8000–$CFFF` and `$E000–$FFFF`; I/O | kernel code runs |
 
 ### The image (c128)
@@ -1054,8 +1055,10 @@ The RAM installation places them in bank 1:
                    page $FF05–$FF44, the jump table, the vectors; 1.FF00–1.FF04 the MMU
     1.E000–1.FEFF  XCODE — the KERNAL-free hot code: assembler, disassembler, expressions,
                    symbols, editor, gap buffer (7 093 B since C6, to 1.FBB4)
-    1.D000–1.DFFF  under the I/O: IOBSS — the REPL screen save, 1.D000–1.D3E7 (C4) —
-                   and FDATA (the c128 build has none yet)
+    1.D000–1.DFFF  under the I/O: IOBSS — the symbol-name heap, 1.D000–1.D8FF
+                   (2 304 B), and the REPL screen save, 1.D900–1.DCE7 (C4), in
+                   the linker's order; 792 B free above them — and FDATA (the
+                   c128 build has none yet)
     1.C000–1.CFFF  KDATA and KCODE (3 889 B since C3c, to 1.CF30)
     floor–1.BFFF   KBSS, CODE, RODATA, BSS — packed up to $C000 (the layout pass)
 
@@ -1077,7 +1080,9 @@ Code review 5 (−81 B) at **`1.8400`**, 21 498 B; C8b's `s`, `l` and
 the assembler through the MMU and the two states (+711 B) at
 **`1.8100`**, 22 209 B; Code review 6 (−43 B), 22 166 B; C8c's
 breakpoints and steps outside RAM 0 (+245 B) at **`1.8000`**, 22 411
-B — the line.
+B — the line, where M2 and M3's `.out` / `.bin` kept it (23 602 B).
+The name heap's move under the I/O (2026-12-04: KBSS 3 983 → 1 679 B
+for 15 B of `XCODE`) puts the floor at **`1.8900`**, 23 617 B.
 
 No session writes the image — `CODE`, `RODATA`, `KDATA`, `KCODE`,
 `XCODE` (`test_no_image_writes`, tests/c128): the ROM installation's

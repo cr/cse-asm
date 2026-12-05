@@ -325,6 +325,36 @@ def test_org_takes_a_bank_for_its_segment(at_prompt):
     assert any(r.startswith('3000:s "') and r.rstrip().endswith("$3011") for r in rows_)
 
 
+def test_the_name_heap_lies_under_the_io(at_prompt):
+    """symtab.md § Name heap, on the c128: the names are stored in the
+    RAM under bank 1's I/O (IOBSS, with the REPL screen save) — a label
+    defined and found again through it (the jump's operand), the I/O's
+    own registers at those addresses as they were."""
+    emu = at_prompt
+    mem, phys = emu.memory, emu.memory.phys
+    heap, save = emu.sym("sym_heap"), emu.sym("REPL_SCREEN")
+    assert 0xD000 <= heap and heap + 2304 <= 0xE000
+    assert save + 1000 <= heap or heap + 2304 <= save      # apart from the screen save
+    at = heap - 0xD000
+
+    def io():
+        """The I/O's registers where the first names would land — but
+        the VIC's own moving ones (the raster, the light pen, the
+        interrupt and collision latches)."""
+        moving = (0x11, 0x12, 0x13, 0x14, 0x19, 0x1E, 0x1F)
+        return [mem.io_read(a) for a in range(at, at + 0x58)
+                if not (a < 0x400 and a & 0x3F in moving)]
+
+    before = io()
+    emu.insert_text(b" .ORG $3000\rLOOP: NOP\r JMP LOOP\r")
+    type_line(emu, "X")
+    type_line(emu, "A")
+    assert any(r == "; ok" for r in screen(emu))
+    assert b"LOOP\x00" in bytes(phys[0x10000 + heap:0x10000 + heap + 64])
+    assert phys[0x3000:0x3004] == b"\xEA\x4C\x00\x30"
+    assert io() == before
+
+
 def test_the_assembler_keeps_out_of_the_source(at_prompt):
     """An `.org` at the source's own address in RAM 1 is `;?N: range`:
     the guard's RAM-1 row, the source unchanged."""

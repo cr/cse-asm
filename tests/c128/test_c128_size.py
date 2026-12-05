@@ -15,7 +15,7 @@ import re
 
 BLOCK = 256
 BUDGET = 93                     # blocks (M3: .out and .bin)
-FLOOR = 0x8000                  # the floor this budget leaves (C8c, M2's A1): at the line
+FLOOR = 0x8900                  # the floor this budget leaves (the name heap under the I/O: nine pages won)
 LINE = 0x8000
 
 

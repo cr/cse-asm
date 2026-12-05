@@ -115,6 +115,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor — the REPL's; the source editor's row scrolls are `_copy_row`'s on every platform ([editor.md § Mode switching](modules/editor.md#mode-switching)); the return from a program reads the active display's geometry and speed again (`kernal_screen_reset`: the KERNAL's editor owns which display shows) | — | *(ruling 7)* | ✓ |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
 | `PLATFORM_SAVE_UNDER_IO` | the editor's REPL screen save is RAM under the I/O, copied by the CPU with the I/O switched out: `copy_1000`, `REPL_SCREEN` in `IOBSS` ([§ Screen save](#screen-save)) | ✓ | — | ✓ (C4, 40 columns) |
+| `PLATFORM_HEAP_UNDER_IO` | the symbol-name heap is RAM under the I/O (`IOBSS`), reached by plain pointers inside `HEAP_IN` / `HEAP_OUT` — `$FF00` `$7E` ↔ `$7F`; the macros assemble to nothing elsewhere ([symtab.md § Name heap](modules/symtab.md#name-heap)) | — | — | ✓ |
 | `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |
 | `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3: the `USER` pointers) |
 | `PLATFORM_FLAT` | flat addresses `B.AAAA`: the two address spaces of the REPL — the current and the command address with their space (`cur_flat` / `cur_bank`, `rp_flat` / `rp_bank`; c128: the flag `$80` \| the bank, no bank word), the prefix on rows and in the prompt (m65 `put_bank`, the c128's in `io_addr`; `parse_flat_ptr1`), the carry of `+` / `-` into the bank, the spaces in `h` / `f` / `T`'s records ([repl.md § Banks](modules/repl.md#banks-m65)) | — | ✓ (28 bits) | ✓ (C3c: the two banks; the literal read by shape, not an expression factor — ruling 2) |
@@ -1331,11 +1332,12 @@ colour at `HELP_COLOUR` (`2.E000`) (`screen_stash` / `screen_unstash`),
 in the REPL and in the editor alike.
 
 **c128** (since C4).  40 columns: the c64's save
-(`PLATFORM_SAVE_UNDER_IO`) — `REPL_SCREEN` is 1 000 bytes of `IOBSS`
-at `1.D000`, under bank 1's I/O, written and read by `copy_1000`
+(`PLATFORM_SAVE_UNDER_IO`) — `REPL_SCREEN` is 1 000 bytes of `IOBSS`,
+under bank 1's I/O (the linker's place: `1.D900`, after the name
+heap), written and read by `copy_1000`
 inside one bracket: `$D506` from `$04` to `$05` (common RAM's bottom
 1 K → 4 K, so `$0400–$07E7` is bank 0's: the VIC's screen), then
-`$FF00` from `$7E` to `$7F` (RAM 1 everywhere, the I/O out: `1.D000`
+`$FF00` from `$7E` to `$7F` (RAM 1 everywhere, the I/O out: the save
 in view); after the copy the two back in reverse order, `inc` / `dec`
 each (`c128_mem.json`, *common 4K bottom, RAM 1*).  An interrupt inside
 the bracket comes back to it: the IRQ through the mirror and

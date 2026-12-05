@@ -39,7 +39,7 @@
 | [`dev/capture_c128_mem.py`](../dev/capture_c128_mem.py), [`_premise`](../dev/capture_c128_premise.py), [`_irq`](../dev/capture_c128_irq.py), [`_editor`](../dev/capture_c128_editor.py), [`_far`](../dev/capture_c128_far.py), [`_vdc`](../dev/capture_c128_vdc.py), [`_kcall`](../dev/capture_c128_kcall.py), [`_boot`](../dev/capture_c128_boot.py), [`_pause`](../dev/capture_c128_pause.py) | implementation — record `c128_*.json` in `x128`, refusing a ROM other than `rom/`'s (run by hand); `_pause` prints C8b's fact (a paused fast-serial `CHRIN` transfer goes on) and writes no golden |
 | [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 75 s budget — 60 s until C8b, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), 80 columns (`test_c128_vdc_display.py`), the transitions (`test_c128_transit.py`), the monitor and the debugger (`test_c128_monitor.py`), the source editor (`test_c128_source_editor.py`), the disk on a virtual 1541 (`test_c128_disk.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/emulator/test_c128_boot.py`](../tests/emulator/test_c128_boot.py) | test contract (Tier X on x128) — x128 boots `rom/`'s pinned C128 ROMs, and a typed BASIC program leaves the same screen on x128 and on C128Emu; the c128 release PRG, `RUN` on both, shows the same splash and prompt |
-| [`tests/emulator/test_c128_d71.py`](../tests/emulator/test_c128_d71.py) | test contract (Tier X on x128) — the c128 D71 (`make disk PLATFORM=c128`) on a true-drive 1571: `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)) |
+| [`tests/emulator/test_c128_d71.py`](../tests/emulator/test_c128_d71.py) | test contract (Tier X on x128) — the c128 D71 (`make disk PLATFORM=c128`) on a true-drive 1571: `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)); an `a` there — its names under the I/O with the real MMU and interrupts |
 | [`tests/xmega65.py`](../tests/xmega65.py) | implementation — the xmega65 driver (headless start on a cloned SD image, optionally with a given ROM on it and a PRG it runs or a D81 it autoloads; uartmon commands; typing through the `ADDKEY` driver, `addkeys()`, and one key until it is taken, `type_key()`; a breakpoint hit in a given base page, `run_to_page()`; the mounted D81 read back, `mounted_d81()`; why Tier X cannot run here, `missing()`) for Tier X and the M65Emu recordings |
 | [`tests/unit/test_xmega65.py`](../tests/unit/test_xmega65.py) | test contract — the driver's `run_to`: the registers at the hit |
 | [`dev/capture_m65_golden.py`](../dev/capture_m65_golden.py) | implementation — records `m65_cpu.json` in xmega65 |
@@ -798,7 +798,9 @@ Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65
   The class is the platform's: the REPL screen save is `IOBSS` on the
   c64 and the c128 (under the I/O) and `KBSS` on the m65 (the data window shows it,
   though screen.s copies it by DMA); the name heap is `KBSS` on the
-  c64 and the c128 and `IOBSS` on the m65 (under the monitor ROM, far).
+  c64 and `IOBSS` on the m65 (under the monitor ROM, far) and on the
+  c128 (under bank 1's I/O beside the screen save, inside `HEAP_IN` /
+  `HEAP_OUT`: [symtab.md § Name heap](modules/symtab.md#name-heap)).
 
 **Placement.**  One linker config per build maps the classes to its
 places; a class a build does not constrain shares the area of the
@@ -967,7 +969,10 @@ the floor `1.8000` — at the line, no lower; for M2's A1 (2026-12-04:
 29 B left; A7 (`.brk`) the same, 23 B left; for M3's `.out` and `.bin`
 (2026-12-04) 93 blocks, the floor still `1.8000` (41 B of the packed
 area left, asm_src's tables in `XCODE` since; the C64 builds 82 and
-81, m65 119).  The
+81, m65 119); and since the name heap's move under the I/O the same
+day (`PLATFORM_HEAP_UNDER_IO`: 2 304 B out of `KBSS`) the floor is
+`1.8900`, the ratchet raised with it — nine pages for the features to
+come, each of which lowers it again in its own budget commit.  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×

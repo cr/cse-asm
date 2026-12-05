@@ -85,6 +85,11 @@ sym_scope:    .res SYM_SLOTS
 ; high byte is never 0
 .segment "IOBSS"
 .endif
+.ifdef PLATFORM_HEAP_UNDER_IO
+; ── IOBSS (c128): the name heap under bank 1's I/O, beside the REPL
+; screen save — read and written inside HEAP_IN / HEAP_OUT
+.segment "IOBSS"
+.endif
 sym_heap:     .res SYM_HEAP_SIZE
 sym_heap_end:                   ; (exclusive)
         .assert >sym_heap <> 0, error, "sym_define: a new name's sym_fwd is the heap's page"
@@ -235,21 +240,25 @@ fold_char_a:
         sta _st_nptr
         ST_LDA 4, sym_nhi
         sta _st_nptr+1
-        ldy #0                  ; the stored name is folded: fold ours
+        HEAP_IN                 ; (c128: the heap in view — closed on
+        ldy #0                  ;   both ways out of the loop)
+                                ; the stored name is folded: fold ours
 @cmp:   lda (sym_name),y
         jsr fold_char_a
         FAR_CMP _st_nptr
-        bne @next               ; they differ
+        bne @differ             ; they differ
         tax
         beq @found              ; both ended
         iny
         bne @cmp                ; (256 equal bytes: equal)
-@found:
+@found: HEAP_OUT
 .ifndef PLATFORM_SYM_512
         ldx _st_idx             ; X = the slot again
 .endif
         clc
         rts
+@differ:
+        HEAP_OUT
 @next:  inc _st_idx             ; the next slot, wrapping at the table's end
 .ifdef PLATFORM_SYM_512
         bne :+
@@ -317,6 +326,7 @@ fold_char_a:
         stx _st_heap
         pla
         sta _st_heap+1
+        HEAP_IN                 ; (c128: the heap in view)
         ldy #0
 @copy:  lda (sym_name),y
         jsr fold_char_a
@@ -326,6 +336,7 @@ fold_char_a:
         iny
         bne @copy
 @copied:
+        HEAP_OUT
 .ifndef PLATFORM_SYM_512
         ldx _st_idx             ; X = the slot again
 .endif

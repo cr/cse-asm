@@ -88,8 +88,10 @@ wrap test compares.
 visibility](../build_system.md#segments-by-visibility)): the table —
 c64 six arrays of 256 bytes (1536 B), m65 512 entries of 8 bytes
 (4096 B, page-aligned) — and on c64 the name heap (2304 B).
-**IOBSS** (m65): the name heap, 7936 B, `3.0100–3.1FFF` under the
-monitor ROM.  The linker places both; their places are owned by
+**IOBSS**: the name heap on the m65 — 7936 B, `3.0100–3.1FFF` under
+the monitor ROM — and on the c128 — 2304 B under bank 1's I/O, with
+the REPL screen save (`1.D000–1.D8FF`, the save after it: the linker's
+order).  The linker places both; their places are owned by
 [memory_design.md](../memory_design.md) (§ Banked layout on c64,
 § Memory Map — m65).
 
@@ -304,6 +306,20 @@ compared and written through `_st_nptr` as a far pointer (`FAR_CMP` /
 `sym_clear` (`FAR_BANK _st_nptr, BANK_CSE`: nothing else writes it);
 on the c64 those macros are `(zp),y`.  A name is read only after its
 slot's hash byte matched, and written once a define.
+
+**On the c128** (`PLATFORM_HEAP_UNDER_IO`) the table stays in the
+packed area's KBSS and the heap is IOBSS, the RAM under bank 1's I/O
+that holds the REPL screen save too — 2 304 B the packed area does not
+pay.
+The two heap sites, `sym_probe`'s name compare and `sym_define`'s
+copy, run inside `HEAP_IN` / `HEAP_OUT` (platform.inc: `inc` / `dec`
+of `$FF00`, `$7E` ↔ `$7F` — RAM 1 with the I/O out, `copy_1000`'s
+second step), each around its whole loop, every exit closed.  The
+pointers are plain `(zp),y`: the name read through `sym_name` lies in
+RAM 1 outside `$D000–$DFFF` or in common RAM, in view either way, and
+the code is `XCODE`.  An interrupt in the window returns to the
+`$FF00` it interrupted (`$FF33`), as in `copy_1000`'s.  On the c64 and
+the m65 the two macros assemble to nothing.
 `sym_clear` resets the heap pointer to the heap's first byte.
 
 The table and the heap persist after an assembly until the next one
