@@ -33,10 +33,13 @@
         .import __KCODE_LOAD__, __KCODE_RUN__, __KCODE_SIZE__
 
 ; ── ZP (borrowed — only used during loader, before _main) ────
-; Same addresses as zp.s's rp_ptr/rp_ptr2, but the
-; loader runs before _main so there is no conflict.
-ptr1     = $02                  ; 2 bytes — source pointer
-ptr2     = $04                  ; 2 bytes — destination pointer
+; BASIC's INDEX temporaries, which BASIC sets before every use:
+; cold_steps' snapshot (what Q restores) takes the loader's last
+; pointers there harmlessly.  Not $02-$05: $03-$05 are BASIC's
+; conversion vectors (ADRAY1, ADRAY2's low byte), which the warm start
+; after Q does not set again.
+ptr1     = $22                  ; 2 bytes — source pointer
+ptr2     = $24                  ; 2 bytes — destination pointer
 
 ; ── LOADER segment (discardable, load = run = $080D) ─────────
 .segment "LOADER"

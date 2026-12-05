@@ -11928,9 +11928,16 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
 ### Bugs — C64
 
-- [ ] **After `Q`, BASIC's conversion vectors `$03–$05` hold the
-  loader's pointers** (found 2026-12-05 beside the c128's `SYS`-cells
-  bug, by reading; not yet shown on an emulator).  The C64 loader
+- [x] **After `Q`, BASIC's conversion vectors `$03–$05` hold the
+  loader's pointers** — **fixed 2026-12-05**: the loader's `ptr1` /
+  `ptr2` move to `$22–$25`, BASIC's INDEX temporaries (set before
+  every use, so the snapshot's copy is harmless) — no bytes: the
+  push/pull of the desired state below needed 18 B and the loader's
+  page (`_main` clears `$0800–$08FF`) had 15.  Test: test_loader.py
+  `test_the_loader_leaves_basics_conversion_vectors` (failed before:
+  `da 40 a6 e6` at `cold_steps`).  6510 20 932, 6502 20 679 (+0
+  each).  The original entry (found 2026-12-05 beside the c128's
+  `SYS`-cells bug, by reading):  The C64 loader
   borrows `$02–$05` as `ptr1`/`ptr2` (loader.s); `cold_steps`'
   snapshot is taken after it, and `Q`'s exit restores the snapshot and
   warm-starts BASIC, which does not set them again (the cold start's

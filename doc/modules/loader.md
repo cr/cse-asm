@@ -7,7 +7,7 @@
 | File | Role |
 |------|------|
 | [`src/loader.s`](../../src/loader.s) | implementation |
-| [`tests/integration/test_loader.py`](../../tests/integration/test_loader.py) | test contract — c64 (the 6510 build): `loader_entry` on the unrelocated PRG equals `EmuBase._relocate_segments()`, BSS zeroed; m65 (the newest ROM): the install equal to `M65Emu.install_prg()`, BSS cleared, banks 2-3 writable, the gate's refusals |
+| [`tests/integration/test_loader.py`](../../tests/integration/test_loader.py) | test contract — c64 (the 6510 build): `loader_entry` on the unrelocated PRG equals `EmuBase._relocate_segments()`, BSS zeroed, `$02–$05` as BASIC left them; m65 (the newest ROM): the install equal to `M65Emu.install_prg()`, BSS cleared, banks 2-3 writable, the gate's refusals |
 
 ## Interface
 
@@ -21,9 +21,9 @@ init's one-time steps, the rest of the LOADER segment,
 [main.md § cold_steps](main.md#cold_steps)) after relocation:
 BORDER + CODE + RODATA at their runtime addresses, BSS zeroed, KDATA and
 KCODE at their runtime addresses under the KERNAL.  `$01` is unchanged.
-**Clobbers:** A, X, Y; SP (reset to `STACK_TOP`); ZP `$02–$05` (`ptr1`,
-`ptr2`); the LOADER segment's own memory once `_main` reclaims it as
-workspace.
+**Clobbers:** A, X, Y; SP (reset to `STACK_TOP`); ZP `$22–$25` (`ptr1`,
+`ptr2`: BASIC's INDEX temporaries); the LOADER segment's own memory
+once `_main` reclaims it as workspace.
 
 `loader_entry` is not exported: it is reached by its fixed address,
 not by name.
@@ -123,7 +123,9 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
   both builds) is put in memory and the real `loader_entry` runs up to its
   `jmp cold_steps`; every relocated segment must equal what
   `EmuBase._relocate_segments()` (the Python relocation every other
-  Tier I test loads through) produces, and the BSS must be zeroed.
+  Tier I test loads through) produces, and the BSS must be zeroed;
+  `$02–$05`, seeded with BASIC's bytes, are the same at `cold_steps`
+  (the loader's pointers live in `$22–$25`).
   Unit-tier isolation would need synthesised linker symbols and is
   not productive ([testing.md § Principle 9](../testing.md), Pattern A).
 - **c128.**  `tests/c128/test_c128_loader.py` (the c128 path): the
@@ -188,10 +190,12 @@ and KCODE load below their run, under the KERNAL).  Backward
 copy is always safe under this layout.  See
 [build_system.md § The ld65 load/run split](../build_system.md#the-ld65-loadrun-split).
 
-**ZP usage.**  The loader borrows `$02–$05` as two 16-bit pointers
-(`ptr1` = source, `ptr2` = destination).  Same addresses as
-`zp.s`'s `rp_ptr` / `rp_ptr2`, but the loader runs strictly before
-`_main` so there is no temporal conflict.
+**ZP usage.**  The loader borrows `$22–$25` as two 16-bit pointers
+(`ptr1` = source, `ptr2` = destination): BASIC's INDEX temporaries,
+which BASIC sets before every use, so the copies' last pointers in
+`cold_steps`' snapshot (what `Q` restores) are harmless there.  Not
+`$02–$05`: `$03/$04` is ADRAY1 and `$05` ADRAY2's low byte, BASIC's
+conversion vectors, which its warm start after `Q` does not set again.
 
 **The m65 sequence** (LOADER at `$200D`, load = run, inside the PRG
 image in bank 0):
@@ -250,11 +254,12 @@ this document.
   complete (c64: `cold_steps`, after step 4, calls the runtime image).
   After `jmp _main`, the LOADER memory becomes user workspace.
 - Cold init (c64: `cold_steps`) snapshots `$01–$7F` (c128 `$01–$8F`) for the exit to BASIC
-  after the loader ran.  On c128 the loader puts `$02–$07` back first
-  (BASIC 7's `SYS` cells: a `$05` left by the copier gave the next
-  `SYS` after `Q` a status register with D and I set).  On the C64
-  the values of `$02–$05` are still the loader's leftovers, not
-  BASIC's.
+  after the loader ran, so what the loader leaves in zero page must
+  be harmless to BASIC: on the C64 its pointers live in BASIC's
+  scratch `$22–$25` (not `$02–$05`, BASIC's ADRAY vectors at
+  `$03–$05`); on c128 it puts `$02–$07` back before `_main` (BASIC 7's
+  `SYS` cells: a `$05` left by the copier gave the next `SYS` after
+  `Q` a status register with D and I set).
 - Only assembled with `.setcpu "6502"` — never use illegal or CMOS
   opcodes here.  The loader runs on every CSE target regardless of
   build profile.  The m65 body's 45GS02-only instructions come from

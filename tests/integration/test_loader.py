@@ -10,7 +10,9 @@ loader does".  This test holds the two to each other: it puts the
 unrelocated PRG in memory, runs the real `loader_entry` up to its
 `jmp cold_steps` (cold init's one-time steps, main.s's part of the
 LOADER segment), and compares every relocated segment with what
-`_relocate_segments()` produces — and checks the BSS is zeroed.  The
+`_relocate_segments()` produces — and checks the BSS is zeroed, and
+that the zero page it borrows (`$02–$05`, BASIC's conversion vectors)
+is back as BASIC left it.  The
 loader and `_relocate_segments()` are the same code for both C64
 builds: the 6510 build stands for both.
 """
@@ -47,6 +49,24 @@ def test_loader_entry_matches_python_relocation(cse_prg):
             f"{name} at ${run:04X} differs from _relocate_segments()"
     assert not any(emu._ram[bss:bss + bss_size]), "BSS not zeroed"
     assert emu.sp == 0xFF
+
+
+ADRAY = bytes([0x00, 0xAA, 0xB1, 0x91])  # $02-$05 after BASIC's cold start
+
+
+def test_the_loader_leaves_basics_conversion_vectors(cse_prg):
+    """`$02–$05` at `cold_steps` (its snapshot, what `Q` restores) are
+    BASIC's bytes — ADRAY1 at `$03/$04`, ADRAY2's low byte at `$05` —,
+    not the copies' last pointers."""
+    prg_path, map_path = cse_prg
+    emu = C64Emu()
+    load_addr, payload = emu._read_prg(prg_path)
+    emu._ram[load_addr:load_addr + len(payload)] = payload
+    emu._load_symbols(map_path)
+    emu._ram[0x02:0x06] = ADRAY
+    emu.run_until(emu.sym("cold_steps"), start_at=emu.sym("loader_entry"),
+                  max_cycles=2_000_000)
+    assert bytes(emu._ram[0x02:0x06]) == ADRAY
 
 
 # ── m65: the gate and the install (T8 of TODO § M65 slice 2, P0) ────
