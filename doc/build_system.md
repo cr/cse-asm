@@ -972,7 +972,9 @@ area left, asm_src's tables in `XCODE` since; the C64 builds 82 and
 81, m65 119); and since the name heap's move under the I/O the same
 day (`PLATFORM_HEAP_UNDER_IO`: 2 304 B out of `KBSS`) the floor is
 `1.8900`, the ratchet raised with it — nine pages for the features to
-come, each of which lowers it again in its own budget commit.  The
+come, each of which lowers it again in its own budget commit; M3's A4
+(2026-12-05: `D`, a file as data rows) 94 blocks, the floor `1.8800`
+(the C64 builds 83 and 82, m65 121).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
@@ -993,16 +995,16 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$8C00` on both C64 builds (since M3's `.out` and
-  `.bin`, 2026-12-04; `$8D00` from M2's A1 the same day, `$8F00` from
-  Code review 4, 2026-12-03).  It is a ratchet too: a
+  above a floor, `$8B00` on both C64 builds (since M3's A4, `D`,
+  2026-12-05; `$8C00` from M3's `.out` and `.bin` and `$8D00` from M2's
+  A1, both 2026-12-04; `$8F00` from Code review 4, 2026-12-03).  It is a ratchet too: a
   won page raises the floor at the round's close, as *Shrink*;
   lowering it is a decision of its own, in a commit of its own, as a
   budget raise is — and never below `RUNTIME_FLOOR_MIN`, `$8000`: the
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (12, with the floor at `$8C00`); a feature that lowers the
+  reserve (11, with the floor at `$8B00`); a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %

@@ -14,8 +14,8 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 93                     # blocks (M3: .out and .bin)
-FLOOR = 0x8900                  # the floor this budget leaves (the name heap under the I/O: nine pages won)
+BUDGET = 94                     # blocks (M3's A4: D)
+FLOOR = 0x8800                  # the floor this budget leaves (the name heap under the I/O won nine pages; D took one)
 LINE = 0x8000
 
 
