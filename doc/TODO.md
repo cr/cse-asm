@@ -2341,7 +2341,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** ✓ | Files, data — **closed 2026-12-05**: A5 (`.out`) and A3 (`.bin`) ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) ([the record](#m3--a4-d-the-record-2026-12-05)), the gate ([Code review 8](#code-review-8-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
-| **M4** | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)), Code review 9 ([the record](#code-review-9-the-record-2026-12-05)), L5 (CLR keeps the row's prompt) **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)); open: L4 | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
+| **M4** ✓ | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)), Code review 9 ([the record](#code-review-9-the-record-2026-12-05)), L5 (CLR keeps the row's prompt) **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)), L4's ROM note **done 2026-12-05** ([the record](#m4--l4-the-rom-note-the-record-2026-12-05)); **closed** — the run time and the fast trace deferred to the next version | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
@@ -5475,7 +5475,7 @@ flat prompt) and the c128 (a banked prompt, the current address
 another — fails on the old code, checked).  Docs: main.md § REPL mode
 keys, README's key table, help.txt's `shift+clr` line.
 
-### M4 — L4 (the debugger's notes, run time, fast trace): the design (2026-12-05, for the operator's rulings)
+### M4 — L4 (the debugger's notes, run time, fast trace): the design (2026-12-05, ruled)
 
 L4 as filed ([below](#the-loop-around-it); the details in § Planned ›
 Debugger): three independent pieces.
@@ -5542,6 +5542,39 @@ Debugger): three independent pieces.
 385 B cold; the c128 238 B packed; the m65 126 B under its block.
 Items 1 and 2 fit everywhere without a review; item 3 too, but it
 takes the C64's reserve down to ~110 / 85 B.
+
+**The operator's rulings (2026-12-05):** "1: GO, 2: Defer to next
+version, 3: Defer to next version."  The run time and the fast trace
+chain stay in § Planned › Debugger for the next version, with this
+design's facts (the C64's jiffy clock 60 Hz on both standards; `t 100`
+0.88 s, 66 % the zero-page exchange).
+
+### M4 — L4 (the ROM note): the record (2026-12-05)
+
+As ruled (item 1): `t` on a call into ROM — `JSR`, on the m65 also
+`BSR`, `JSR (ind)`, `JSR (abs,X)`, the target at or above
+`ROM_BASE_HI` — still steps over it, and now says so: `step_next_pc`
+sets `step_rom`'s bit 7 (`@rom_over`: a `ror` of its C = 1, the C64's
+fall-through and the m65's `bcs`), `post_run_cleanup` prints `;!rom`
+(LOG_WARN, `_rom_warn`, after a `;!range`) before the panel, once per
+command — the bit is sticky over a chain — and `step_cleanup` clears
+it.  `o` sets nothing.  On the c128 a `j`-started program runs in the
+raw state, where `$FFE1` is RAM: `t` goes into it, as before; under
+`g`'s everyday state the KERNAL is mapped and the note shows.
+
+**Sizes** (against 85399fe1): 6510 20 905 → 20 932 (+27), 6502 20 652
+→ 20 679 (+27), m65 30 601 → 30 628 (+27), c128 23 801 → 23 828 (+27)
+— within the design's 25–35 B.  Budgets and floors unchanged; the C64's
+resident room 149 / 125 B, the c128's packed area 108 B.
+
+**Tests**: `TestRomNote` (C64: `t` over a ROM call once and clean
+after, `o` silent, a chain once, a RAM call silent), the m65's
+`test_a_t_over_a_rom_call_sets_the_notes_bit` (the four JSR forms, `o`,
+RAM), the c128's `test_t_over_a_rom_call_says_so` (under `g`).
+
+**M4 closes** with it: L2 (paging), L3 (`$ "text"`), L5 (CLR), L4's
+note; A6, the run time and the fast trace chain deferred to the next
+version by the operator.
 
 ### The assembler (the focus)
 
@@ -5769,12 +5802,16 @@ without an object format.
   [the record](#m4--l3--text-the-record-2026-12-05)): `$ [DEV] "text"`,
   quoted, no question before a scratch; a text that begins with `$`
   lists by pattern.
-- [ ] **L4. The debugger** (§ Planned › Debugger): the note when `t`
+- [x] **L4. The debugger** — **the ROM note done 2026-12-05**
+  ([the record](#m4--l4-the-rom-note-the-record-2026-12-05)); the run
+  time and the fast trace chain **deferred to the next version** by
+  the operator (§ Planned › Debugger keeps both, with the design's
+  measurements).  As filed: the note when `t`
   steps over a ROM `JSR`; the run time on the `j` / `g` exit panel
   (the jiffy clock, PAL / NTSC from `$02A6`); the fast trace chain on
   the C64 (no ZP swap between the steps of `t 100`, ~7 K cycles a
   step).  **Designed 2026-12-05**, the rulings asked:
-  [the design](#m4--l4-the-debuggers-notes-run-time-fast-trace-the-design-2026-12-05-for-the-operators-rulings).
+  [the design](#m4--l4-the-debuggers-notes-run-time-fast-trace-the-design-2026-12-05-ruled).
 - [x] **L5. CLR keeps the row's own prompt** (operator, 2026-11-30) — **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)).
   Today CLR makes the cursor's row an empty prompt of the *current*
   address — `show_prompt`'s `AAAA:` from col 0 (main.md § REPL mode
@@ -12921,13 +12958,15 @@ shape; *project-specific* items belong to CSE alone.
   it.  Docs: userland_contract.md § 2 and § 7, platform_layer.md's
   user transitions, the README's run section.
 
-- [ ] `t` into a `JSR` whose target is ROM (`$E000+`) steps over it,
+- [x] **Done 2026-12-05 (L4)**: `;!rom`.  `t` into a `JSR` whose target is ROM (`$E000+`) steps over it,
   as designed — a ROM target cannot take the step BRK — but silently.
   Print a note (e.g. `; rom → over`) so the user sees why the step did
   not go in.  The same holds on m65 for `BSR`, `JSR (ind)` and `JSR
   (abs,X)` into ROM (`step_next_pc`, `@rom`).
 
-- [ ] Fast turnaround in the BRK handler for long trace loops.
+- [ ] **The next version** (the operator, 2026-12-05; L4's design has
+  the measurements: `t 100` 0.88 s on the C64, 66 % the zero-page
+  exchange, 2 × 2 880 cycles a step).  Fast turnaround in the BRK handler for long trace loops.
   Today every step iteration runs the full save/restore_userland_zp
   + save/restore_kernel_zp pair — four 128-byte ZP copies per
   break/resume cycle (`save_userland_zp` + `restore_kernel_zp` at the
@@ -12947,7 +12986,11 @@ shape; *project-specific* items belong to CSE alone.
   cycles per step iteration.  C64 only: the m65 swaps 2 bytes
   (`ZP_SAVE_LEN`; CSE has its own base page).
 
-- [ ] Show wall-clock execution time on the `j`/`g` clean-exit
+- [ ] **The next version** (the operator, 2026-12-05; L4's design: the
+  C64's jiffy clock is 60 Hz on PAL and NTSC alike — CIA1's timer
+  `$4025` / `$4295`, read at `$FDDD` — so the `$02A6` note below is
+  wrong for the C64; the c128's and the m65's are raster-driven).
+  Show wall-clock execution time on the `j`/`g` clean-exit
   panel.  Sample KERNAL jiffy clock ($A0/$A1/$A2, the TOD-style
   3-byte counter incremented by the IRQ at 60 Hz on NTSC,
   50 Hz on PAL) at userland entry (in `_rtu_body` just before

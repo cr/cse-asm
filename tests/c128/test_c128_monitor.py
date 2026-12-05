@@ -518,6 +518,25 @@ def test_a_breakpoint_on_ram_1s_bottom_1k(at_prompt):
     assert phys[0x10201] == 0xEA and bytes(phys[0x0200:0x0204]) == common
 
 
+def test_t_over_a_rom_call_says_so(at_prompt):
+    """debugger.md § `t` (L4): `t` on a JSR into ROM (the c128's from
+    $C000, in `g`'s everyday state, where the KERNAL is mapped) steps
+    over it and prints `;!rom` once; `o` does not.  (Under `j`'s raw
+    state $FFE1 is RAM, and `t` goes in.)"""
+    emu = at_prompt
+    emu.memory.load(0, 0x2000, bytes([0x20, 0xE1, 0xFF, 0xEA, 0x20, 0xE1, 0xFF, 0xEA]))
+    type_line(emu, "B $2000")
+    type_line(emu, "@ $2000")
+    type_line(emu, "G")
+    type_line(emu, "T")                                      # jsr $ffe1: over
+    assert emu.read_word(emu.sym("brk_pc")) == 0x2003
+    assert sum(r.startswith(";!rom") for r in screen(emu)) == 1
+    type_line(emu, "T")                                      # nop
+    type_line(emu, "O")                                      # jsr $ffe1 under o
+    assert emu.read_word(emu.sym("brk_pc")) == 0x2007
+    assert sum(r.startswith(";!rom") for r in screen(emu)) == 1
+
+
 def test_steps_in_a_ram_1_program(at_prompt):
     emu = at_prompt
     emu.memory.load(1, 0x2000, bytes([0xA9, 0x01, 0xE8, 0xE8, 0x60]))   # lda #1; inx; inx; rts

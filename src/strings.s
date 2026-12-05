@@ -29,7 +29,7 @@
         .export str_at, str_nmi, str_bp_clr, str_deleted
         .export str_rts, str_dbg
         .export str_syntax, str_bad_val, str_full, str_cmd
-        .export str_range, str_fail, str_too_big
+        .export str_range, str_rom, str_fail, str_too_big
         .export str_expr, str_no_ctx
         .export str_r_pc
         .export str_lines, str_bytes, str_long
@@ -131,6 +131,7 @@ str_bad_val:    .byte "bad val", 0
 str_full        = s_sym_full + 4         ; "full" is suffix of "sym full"
 str_cmd:        .byte "cmd", 0
 str_range:      .byte "range", 0
+str_rom:        .byte "rom", 0           ; `;!rom`: a `t` over a call into ROM
 str_fail:       .byte "fail", 0          ; shared: load + save
 str_too_big:    .byte "too big", 0
 str_expr:       .byte "expr ", 0         ; prefix for expr_error_str text

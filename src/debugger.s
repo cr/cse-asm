@@ -66,7 +66,7 @@
 .endif
         .export step_next_pc
         .export arm_step_bp
-        .export step_state
+        .export step_state, step_rom
         .export step_remaining
         .export step_next_lo, step_next_hi
 
@@ -142,6 +142,8 @@ brk_pc:        .res 2          ; PC where break occurred / resume address
 ; Handler-resident step-chain state.
 step_state:    .res 1          ; STEP_NONE / STEP_INTO / STEP_OVER
 step_remaining: .res 2         ; iterations left after current step (16-bit)
+step_rom:      .res 1          ; bit 7: a `t` stepped over a call into ROM
+                               ;   (step_next_pc; the `;!rom` note, repl.s)
 
 ; step_next_pc output.
 step_next_lo:  .res 2          ; first candidate next-PC (0 = stop)
@@ -863,12 +865,13 @@ brk_stub:
 ;                  takes its high byte from $xx00 on the C64 (NMOS)
 ;   JSR abs (m65 also BSR, JSR (ind), JSR (abs,X)):  STEP_INTO into a
 ;                  RAM target (below ROM_BASE_HI) — the target; else
-;                  brk_pc + 3 (over)
+;                  brk_pc + 3 (over), and STEP_INTO's over a ROM target
+;                  sets step_rom's bit 7 (the `;!rom` note)
 ;   RTS (m65 also RTN #n) / RTI:  the return address on the user stack
 ;   BRK:           both slots left 0 (caller stops)
 ;
 ; In:  brk_pc, step_state; reg_sp (RTS, RTI); m65 reg_x ((abs,X)).
-; Out: step_next_lo, step_next_hi.
+; Out: step_next_lo, step_next_hi; step_rom bit 7 set by a `t` over a ROM call.
 ; Clobbers: A, X, Y, rp_ptr, rp_ptr2; on every build but the 6502 also
 ;      _dasm_ptr and what dasm_insn clobbers (_dasm_in, dasm_buf, the
 ;      _dasm_* ZP); m65 also Z, lens_ptr, rp_tmp (peek_user).
@@ -992,6 +995,8 @@ brk_stub:
         cmp #ROM_BASE_HI
         bcc @jmp_abs            ; into: the target, as JMP abs
 .endif
+@rom_over:                      ; (C = 1) a `t` over a call into ROM:
+        ror step_rom            ;   the `;!rom` note's bit, sticky
 @jsr_over:
         lda #3                  ; step_next_lo = PC + 3
         bne @add                ; (always)
@@ -1011,7 +1016,7 @@ brk_stub:
         jsr @go
         lda step_next_lo+1
         cmp #ROM_BASE_HI
-        bcs @jsr_over
+        bcs @rom_over
         rts
 @go:    lda @step_hi - 4,y      ; RTS dispatch: the handler - 1
         pha

@@ -143,7 +143,9 @@ KERNAL's page-1 cells; 0 for an SP among them), N that headroom
 then, if a step was running, `;!range` (LOG_WARN) when the BRK
 handler refused a chained step (`step_state` bit 7: its BRK would
 land outside the workspace; the session stays at the instruction it
-would have run) and `step_cleanup`; then the break panel
+would have run), `;!rom` (LOG_WARN, `_rom_warn`) when a `t` stepped
+over a call into ROM (`step_rom` bit 7, debugger.md § `t`), and
+`step_cleanup`; then the break panel
 (`show_break_result`, [debugger.md § Break panel](debugger.md#break-panel)); after a
 clean exit (`; rts`) the `pc:` field shows `cur_addr` at exit time;
 `cur_addr` = `brk_pc`.  After a step that ended the session
@@ -482,6 +484,7 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;?fail` | disk load / save failed |
 | `;?too big` | SEQ file larger than the source buffer |
 | `;!range` | a step refused: its BRK would land outside the workspace — by `t`/`o` (`cmd_step`), or a chained step at a break (`post_run_cleanup`) |
+| `;!rom` | a `t` stepped over a call into ROM (`post_run_cleanup`, once per command) |
 | `;!a shadow` | `.` with an explicit accumulator operand (`. asl a`) while a label `a` exists — `mode_parse`'s warning ([asm_line.md § Label-shadow warning](asm_line.md#label-shadow-warning)) |
 | `;!unsaved`, `;!debug` | gate warnings ([§ Gating pattern](#gating-pattern)) |
 | `;!long LNN` | a loaded / saved source line wider than [`LINE_MAX`](../platform_layer.md#display) columns |

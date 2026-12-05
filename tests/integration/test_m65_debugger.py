@@ -997,6 +997,25 @@ def test_jsr_indirect_into_rom_is_stepped_over(emu):
     assert next_pc(emu, [0x23, 0x30, 0x12], x=4) == (A + 3, 0)      # jsr ($1230,x)
 
 
+def test_a_t_over_a_rom_call_sets_the_notes_bit(emu):
+    """debugger.md § `t` (L4): step_rom's bit 7 — the `;!rom` note — is
+    set by `t` over a call into ROM (JSR, JSR (ind), JSR (abs,X), BSR;
+    the m65's ROM from $C000), not by `o`, not by a call into RAM."""
+    ready(emu)
+    m, rom = emu.memory, emu.cell("step_rom")
+    emu.memory.load(0x1234, bytes([0x23, 0xC1]))
+    for code, x, state, note in [
+            ([0x20, 0x00, 0xC0], 0, STEP_INTO, True),        # jsr $c000
+            ([0x22, 0x34, 0x12], 0, STEP_INTO, True),        # jsr ($1234) → $c123
+            ([0x23, 0x30, 0x12], 4, STEP_INTO, True),        # jsr ($1230,x)
+            ([0x20, 0x00, 0xC0], 0, STEP_OVER, False),       # o
+            ([0x20, 0x00, 0x40], 0, STEP_INTO, False),       # jsr $4000: RAM
+            ([0x63, 0x0E, 0x00], 0, STEP_INTO, False)]:      # bsr: RAM
+        m[rom] = 0
+        next_pc(emu, code, state=state, x=x)
+        assert bool(m[rom] & 0x80) == note, (code, state)
+
+
 def test_t_runs_a_q_instruction_and_a_far_branch(emu):
     """`t` on M65Emu lands where the CPU goes: past a 4-byte Q load, then
     a 16-bit branch taken."""

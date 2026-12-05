@@ -30,7 +30,7 @@ UI / debugger / assembler chrome strings consumed by repl.s:
 `str_flag_ch`, `str_bp_pfx`, `str_3sp`, `str_2sp`, `str_brk`,
 `str_rts`, `str_at`, `str_nmi`, `str_dbg`, `str_bp_clr`,
 `str_deleted`, `str_syntax`, `str_bad_val`, `str_full`, `str_cmd`,
-`str_range`, `str_fail`, `str_too_big`, `str_expr`, `str_no_ctx`,
+`str_range`, `str_rom` (`;!rom`, L4), `str_fail`, `str_too_big`, `str_expr`, `str_no_ctx`,
 `str_r_pc`,
 `str_lines`, `str_bytes`, `str_long`,
 `str_ok`, `str_blk_eq`,

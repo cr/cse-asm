@@ -770,6 +770,54 @@ def test_chain_stops_before_out_of_range_target(session):
     assert (s.w("brk_pc"), s.v("dbg_reason")) == (0x3002, DBG_BRK)
 
 
+class TestRomNote:
+    """debugger.md § `t` (L4, 2026-12-05): `t` on a `JSR` into ROM steps
+    over it — a ROM target takes no step BRK — and says so: a `;!rom`
+    row before the panel, once per command (a chain's too), none for
+    `o`, none for a call into RAM; the next step starts clean."""
+
+    PROG = (0x20, 0xE1, 0xFF,              # $3000 JSR $FFE1 (STOP: returns)
+            0xEA,                          # $3003 NOP
+            0x20, 0x10, 0x30,              # $3004 JSR $3010
+            0xEA)                          # $3007 NOP
+    SUB = (0x60,)                          # $3010 RTS
+
+    def _at(self, s):
+        e = s.e
+        e.memory[0x3000:0x3000 + len(self.PROG)] = list(self.PROG)
+        e.memory[0x3010] = 0x60
+        s.type("b $3000")
+        s.type("j $3000")
+        assert s.w("brk_pc") == 0x3000
+
+    @staticmethod
+    def notes(s):
+        return sum(1 for r in s.screen().split("\n") if r.startswith(";!rom"))
+
+    def test_t_over_a_rom_call_says_so_once(self, session):
+        s = session
+        self._at(s)
+        s.type("t")
+        assert s.w("brk_pc") == 0x3003 and self.notes(s) == 1
+        assert s.v("step_rom") & 0x80 == 0, "the note's bit left set"
+        s.type("t")                         # NOP: no note
+        assert s.w("brk_pc") == 0x3004 and self.notes(s) == 1
+        s.type("t")                         # JSR $3010: into RAM, no note
+        assert s.w("brk_pc") == 0x3010 and self.notes(s) == 1
+
+    def test_o_over_a_rom_call_says_nothing(self, session):
+        s = session
+        self._at(s)
+        s.type("o")
+        assert s.w("brk_pc") == 0x3003 and self.notes(s) == 0
+
+    def test_a_chain_says_it_once(self, session):
+        s = session
+        self._at(s)
+        s.type("t 3", max_steps=5_000_000)
+        assert s.w("brk_pc") == 0x3010 and self.notes(s) == 1
+
+
 def test_jmp_zp_vector_from_user_zp(session):
     """debugger.md § Next-PC: JMP ($00xx) reads its vector from the
     user's ZP image, not CSE's live zero page."""

@@ -106,7 +106,7 @@
 .else
         .importzp userland_zp_buf       ; zp.s: the CPU port's image
 .endif
-        .import step_state, step_remaining
+        .import step_state, step_remaining, step_rom
         .import step_next_pc, arm_step_bp
         .import step_next_lo, step_next_hi
 
@@ -197,7 +197,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_at, str_nmi, str_bp_clr, str_deleted
         .import str_rts, str_stk_warn, str_debug, str_qynq, str_dbg
         .import str_syntax, str_cpu_err, str_bad_val, str_full, str_cmd
-        .import str_range, str_fail, str_too_big
+        .import str_range, str_rom, str_fail, str_too_big
         .import str_expr, str_no_ctx
         .import str_r_pc
         .import str_lines, str_bytes, str_long
@@ -2281,6 +2281,11 @@ dot_range:
 .ifdef PLATFORM_C128
 dot_range = _range_err          ; (no REL16 request to drop)
 .endif
+_rom_warn:                      ; `;!rom`: a `t` stepped over a call into
+        lda #<str_rom           ;   ROM (post_run_cleanup)
+        ldx #>str_rom
+        ldy #LOG_WARN
+        jmp log_line
 _range_warn:
         ldy #LOG_WARN
         .byte $2C               ; BIT abs: skips the ldy below
@@ -7300,6 +7305,7 @@ step_cleanup:
         sta step_state
         sta step_remaining
         sta step_remaining+1
+        sta step_rom            ; the `;!rom` note's bit
         jsr dbg_step_clear
         ldx rp_dis_bp
         cpx #$FF
@@ -7371,7 +7377,10 @@ kernel_stack_budget = 64
         bpl @in_range
         jsr _range_warn
 @in_range:
-        jsr step_cleanup
+        bit step_rom            ; a `t` went over a call into ROM:
+        bpl :+                  ;   `;!rom`, once per command
+        jsr _rom_warn
+:       jsr step_cleanup
 
         ; Per spec: every brk emits info+regs+lookahead.  All step
         ; landings — including landings on rts/rti opcodes — go

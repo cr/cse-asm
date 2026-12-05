@@ -647,7 +647,7 @@ stopped program.
   into ROM or into CSE) is refused with `;!range`; the session
   stays, `c` runs on.  Stepping into a `jsr` to the ROM (C64:
   `$e000`–`$ffff`; C128 and MEGA65: `$c000`–`$ffff`) steps over it
-  instead.
+  instead, and says so with `;!rom`.
 - After the program has returned (`; rts`) the session is over:
   `c`, `t` and `o` answer `;?no ctx`; run it again with `j` or `g`.
 
@@ -1457,6 +1457,7 @@ runs nothing, `+ nosuch` moves nowhere.
 | `;!debug` | A debug session is stopped at a break (before the `a` and `g` questions) |
 | `;!<action>? y/n` | Confirm `del src` (`k`; on the C128 also a load about to write into your source text), `quit` (`Q`), `init` (`R`), `load`, `save` (C128), `asm`, `go` (`g`); `y` proceeds, any other key cancels |
 | `;!range` | A step was refused: its next instruction is outside your memory |
+| `;!rom` | `t` stepped over a call into the ROM instead of into it (a ROM routine cannot take a step's breakpoint); once per `t`, also for `t N` |
 | `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
 | `;!mmu` | C128, MEGA65: your program returned and handed its memory state back changed — after `j` anything of it, after `g` on the C128 the RAM configuration (`$d506`) or the zero-page pointer (`SYS` puts `$ff00` right by itself).  C128 also: before `s` or `l` at a 16-bit address while the view is not bank 0, which then ask ([The C128's banks](#the-c128s-banks)).  A warning |
 | `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; the session ends |

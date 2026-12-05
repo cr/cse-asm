@@ -386,7 +386,7 @@ program's bank state (`step_bp_arm`,
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (9 bytes; 53 on m65):** the m65 adds `um_kmap`,
+**State** — **BSS (10 bytes; 54 on m65):** the m65 adds `um_kmap`,
 `um_sysflags`, `um_vic`, `um_vec`, `run_bank`, and with the c128 the
 view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's
 bank state cells are § dbg_init's).
@@ -396,6 +396,7 @@ bank state cells are § dbg_init's).
 | `brk_pc` | 2 | yes (main.s, repl.s) | PC of the last break = resume address (`r pc:`) |
 | `step_state` | 1 | yes (main.s, repl.s) | `STEP_NONE` (0) / `STEP_INTO` (1, `t`) / `STEP_OVER` (2, `o`) |
 | `step_remaining` | 2 | yes (main.s, repl.s) | steps left after the current one (16-bit) |
+| `step_rom` | 1 | yes (repl.s) | bit 7: a `t` stepped over a call into ROM — `step_next_pc` sets it (`ror` of its C = 1), sticky over a chain; `post_run_cleanup` prints `;!rom`, `step_cleanup` clears it (L4) |
 | `step_next_lo` | 2 | yes (repl.s) | `step_next_pc` result, first stop |
 | `step_next_hi` | 2 | yes (repl.s) | `step_next_pc` result, second stop |
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
@@ -561,6 +562,13 @@ REPL's call chain.
    the chain at the instruction it would have run (bit 7 of
    `step_state`), and `post_run_cleanup` prints the panel and
    `;!range`; the session is kept.
+   **A call into ROM** (`JSR`, on m65 also `BSR`, `JSR (ind)`, `JSR
+   (abs,X)`, its target at or above `ROM_BASE_HI`) is stepped over
+   under `t` too — a ROM target takes no step BRK — and `step_next_pc`
+   sets `step_rom`'s bit 7: `post_run_cleanup` prints `;!rom` before
+   the panel, once per command, a chain's too (the bit is sticky until
+   `step_cleanup`); `o` sets nothing.  On c128 under `j`'s raw state
+   the KERNAL is not mapped: `$FFE1` is RAM there, and `t` goes in.
 6. `arm_step_bp`; `step_remaining := N − 1`.
 7. `run_user_pending := MODE_RESUME`, or `MODE_JUMP` right after a
    cold preview.
