@@ -304,20 +304,16 @@ C128_PREMISE_LEN = * - c128_premise
 ; map in the KERNAL's map record, SYSFLAGS 0 — after bank_state_swap
 ; has put CSE's in place (what it captures, the seed overwrites).
 ; um_map, userland_zp_buf and um_d030 are contiguous in CSE's base page
-; (zp.s); um_kmap and um_sysflags in debugger.s's BSS.  Clobbers: A, X, Y.
+; (zp.s); um_kmap and um_sysflags in debugger.s's BSS: one loop through
+; st_put, bank_premise and kmap_user one table.  Clobbers: A, X, Y.
 BANK_STATE_SIZE = 6 + ZP_SAVE_LEN + 1
 seed_bank_state:
         jsr bank_state_swap     ; CSE's record and $D030 (the cold start's)
-        ldx #BANK_STATE_SIZE - 1
-@s:     lda bank_premise,x
-        sta um_map,x
+        ldx #BANK_STATE_SIZE + 5 - 1    ; and the record: the user map;
+@s:     lda bank_premise,x              ;   SYSFLAGS 0
+        jsr st_put
         dex
         bpl @s
-        ldx #4                  ; the record: the user map; SYSFLAGS 0
-@k:     lda kmap_user,x
-        sta um_kmap,x
-        dex
-        bpl @k
 ; far_map — a far start's window into the saved state, the rest of it
 ; as it stands (`j` at a break, debugger.md § `j` / `g`).
 far_map:
@@ -329,6 +325,8 @@ far_map:
 @r:     rts
         .assert userland_zp_buf = um_map + 6 && um_d030 = userland_zp_buf + ZP_SAVE_LEN, error, "the bank state is one block"
         .assert um_sysflags = um_kmap + 4, error, "kmap_user's last byte is um_sysflags'"
+        .assert kmap_user = bank_premise + BANK_STATE_SIZE, error, "seed_bank_state: one table"
+        .assert BANK_STATE_SIZE = 9, error, "st_put: the base page's 9 bytes, then um_kmap"
 
 ; seed_rest — the rest state: the premise's, no far window (`a`, `R`,
 ; a `g` program's end).  Clobbers A, X, Y.
@@ -452,35 +450,27 @@ ram_mask:
 
 .ifdef PLATFORM_VIEW
 ; ── the view (debugger.md § `j` / `g`) ──────────────────────────────
-; found_take — um_found := the program's memory state.  Clobbers A, X.
+; found_take — um_found := the program's memory state; view_take —
+; um_view := it: the view a `g` start found, for the program's end.  One
+; loop, Y the target's index from um_found.  Clobbers A, X, Y.
+        .assert um_view = um_found + VIEW_LEN, error, "view_take: um_view follows um_found"
 found_take:
+        ldy #VIEW_LEN - 1
+        .byte $2C               ; BIT abs: skip view_take's ldy
+view_take:
+        ldy #2 * VIEW_LEN - 1
         ldx #VIEW_LEN - 1
 @t:
   .ifdef PLATFORM_C128
         lda reg_cfg,x
   .endif
   .ifdef PLATFORM_BANK_STATE
-        jsr st_byte
+        jsr st_byte             ; (keeps Y)
   .endif
-        sta um_found,x
+        sta um_found,y
+        dey
         dex
         bpl @t
-        rts
-
-; view_take — um_view := the program's memory state: the view a `g`
-; start found, for the program's end.  Clobbers A, X.
-view_take:
-        ldx #VIEW_LEN - 1
-@k:
-  .ifdef PLATFORM_C128
-        lda reg_cfg,x
-  .endif
-  .ifdef PLATFORM_BANK_STATE
-        jsr st_byte
-  .endif
-        sta um_view,x
-        dex
-        bpl @k
         rts
 
 ; found_off — Z=1 when the state is um_found's: c128 $FF00, the page-0
