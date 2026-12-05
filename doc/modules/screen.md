@@ -173,7 +173,8 @@ only when control returns from user code.
 
 **In:** none
 **Out:** `ESC O` through `BSOUT` (c128: `io_esc`) — the KERNAL
-editor's quote and insert modes off.  `hygiene_after_userland`'s
+editor's quote and insert modes off — then `vic_reset`, into which it
+falls (§ vic_reset).  `hygiene_after_userland`'s
 first after `PLAT_HYGIENE`: the flag is the editor's, above the
 swapped zero page (c128) or in the unswapped base page (m65), so a
 program that prints a `"` and returns leaves it on, and the codes CSE
@@ -423,8 +424,8 @@ columns the c64's copy inside `copy_1000`'s `$D506` bracket (common
 RAM's bottom 4 K: RAM 0's screen in view from RAM 1; interrupt-safe as
 that bracket), the colour RAM untouched (one colour), the KERNAL
 editor's line links (`$035E–$0361`) shifted a row as its `ESC V`
-shifts them — 17 145 cycles a scroll, `ESC V`'s 37 771 (C128Emu,
-2026-12-05); in 80 columns `ESC V` (the VDC's block copy).  Calls
+shifts them (a 4-byte `rol` loop) — 17 206 cycles a scroll, `ESC V`'s
+37 771 (C128Emu, 2026-12-05); in 80 columns `ESC V` (the VDC's block copy).  Calls
 `io_sync` (its tail is `cursor_row`).
 **Clobbers:** A, X, Y, `scr_src`, `_io_scr` (m65: A, X, Y, `_io_scr`,
 `_io_col`, the DMA job), and what `cursor_row` clobbers
@@ -466,7 +467,7 @@ at 0, before the row advances, `pg_stop`:
   own pause — NO SCROLL toggles `PAUSE` (`$0A21`), and the editor
   holds every `BSOUT` while it is set: CSE's scroll, `ESC V`, froze
   with it — is locked (`LOCKS` bit 6) and its flag cleared, at every
-  poll.
+  poll.  `pg_poll` clobbers A and X.
 
 A stop comes at a row's end and nowhere else: the editor never calls
 `newline`, a user program's output is not CSE's.

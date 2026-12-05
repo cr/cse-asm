@@ -772,8 +772,8 @@ _line_back:                     ; ed_scr back to its line's start
         bne @fn_loop            ; Y never wraps here
 @no_name:
 .ifdef PLATFORM_GEOMETRY
-        jsr _ed_status_right    ; the fields below anchored right
-.endif
+        jsr ed_status_pos       ; the position first: its ed_scr anchors the
+.endif                          ;   fields below right (_ed_status_right)
 
         ; the fixed field: w:WWWW- from col 22 (m65, c128: from the
         ; colon, with workend; then the label by the width)
@@ -801,7 +801,11 @@ _line_back:                     ; ed_scr back to its line's start
 .ifndef PLATFORM_APART
         jsr ed_status_free      ; cols 29-32 (ed_scr the status row)
 .endif
+.ifdef PLATFORM_GEOMETRY
+        rts                     ; (the position went first)
+.else
         jmp ed_status_pos       ; tail call
+.endif
 .endproc
 
 ; ── ed_render_range — render screen rows from..to ─────────────
@@ -1407,9 +1411,8 @@ _goto:  lda cb_sl
         bne @below              ; 256 or more rows below
         cpx ED_ROWS
         bcc _view_walk          ; in view: the top kept
-@below: ldx ED_ROWS             ; below: onto the bottom row
-        dex
-        bne @move               ; (always: ED_ROWS > 1)
+@below: ldx ED_LAST             ; below: onto the bottom row
+        bne @move               ; (always: ED_LAST > 0)
 @above: ldx #0                  ; above: onto the top row
 @move:  txa                     ; top = cur - its row (+ ~row + 1)
         eor #$FF
@@ -2593,16 +2596,16 @@ SEG_XCODE
 ; interrupted, the NMI's the $D506 its stub read (irq_rcr).  c128 in 80
 ; columns (C6): the VDC's block copy instead, its screen page $0000 to
 ; its own RAM at VDC_SAVE_HI's $1000 (a save: save_ptr at the screen)
-; or back (a restore).
+; or back (a restore) — told by save_ptr's page, bit 4: clear in the
+; screen's $04, set in REPL_SCREEN's (IOBSS, $D000-$DFFF).
 .proc copy_1000
 .ifdef PLATFORM_C128
+        .assert VDC_SAVE_HI = $10 .and (>SCREEN & $10) = 0, error, "copy_1000: bit 4 of the source page tells a save from a restore"
         bit MODE_80
         bpl @vic
         lda save_ptr+1
-        eor #>SCREEN
-        beq :+                  ; a save: from the screen's $0000
-        lda #VDC_SAVE_HI        ; a restore: from $1000
-:       sta save_ptr+1
+        and #VDC_SAVE_HI        ; a save: from the screen's $0000; a
+        sta save_ptr+1          ;   restore: from $1000
         eor #VDC_SAVE_HI        ; the other one the destination
         sta ed_scr+1
         lda #0                  ; (and A: a block of 256)

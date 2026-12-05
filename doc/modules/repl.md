@@ -188,7 +188,8 @@ state), on both the three SID voice control registers
 before any control code CSE sends: a program may return in quote
 mode (the KERNAL editor's flag is not swapped), and `$0E`, `$0B` and
 the colour code would print as glyphs after its `"`
-([screen.md § quote_off](screen.md#quote_off-m65-c128)); then `vic_reset`, `restore_colors` (m65:
+([screen.md § quote_off](screen.md#quote_off-m65-c128)), which falls into
+`vic_reset` (c64: `vic_reset` alone); then `restore_colors` (m65:
 `theme_apply`, the theme without refilling the colour RAM, so the rows
 on the screen keep their highlighting — screen.md), `stop_cooldown` =
 1 after an NMI break (`dbg_reason` = `DBG_NMI`; on m65 a break that

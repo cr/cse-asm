@@ -266,7 +266,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `advance_to_vcol` | A = target col | — | cursor right toward the target, stopping at CR/EOF or before a char that would overshoot |
 | `_strip_label_tab` / `_strip_leading_tab` | — | — | smart-colon (§ Tab character) |
 | `load_insert` | A = byte | C = 0 (go on) | `ed_load_source` callback: `gb_insert`, sets `_load_overflow` on failure, then drops the rest; C = 0 always: the file is read to its end ([disk.md § disk_load_seq](disk.md#disk_load_seq)) |
-| `copy_1000` (c64, c128) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with the I/O switched out (the REPL screen save is the RAM under the I/O): c64 `$01` = `$34`, the caller's `$01` put back; c128 common RAM's bottom widened to 4 K and `$FF00` = `$7F` (`inc $D506`, `inc $FF00`), so bank 0's screen and bank 1's RAM under the I/O are both in view, then `$7E` and `$04` back; c128 in 80 columns the VDC's block copy instead (its screen page to `$1000` when `save_ptr` is at the screen, else back), the pointers rewritten |
+| `copy_1000` (c64, c128) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with the I/O switched out (the REPL screen save is the RAM under the I/O): c64 `$01` = `$34`, the caller's `$01` put back; c128 common RAM's bottom widened to 4 K and `$FF00` = `$7F` (`inc $D506`, `inc $FF00`), so bank 0's screen and bank 1's RAM under the I/O are both in view, then `$7E` and `$04` back; c128 in 80 columns the VDC's block copy instead (its screen page to `$1000` when `save_ptr` is at the screen, else back — told by bit 4 of `save_ptr`'s page: clear in the screen's `$04`, set in `REPL_SCREEN`'s `$D0–$DF`), the pointers rewritten |
 
 `BUF_END` / `BUF_FLOOR` from platform.inc: the linker's
 `__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65; both
@@ -685,7 +685,9 @@ row (the row and its colours; a quarter of the byte loop's
 instructions in 80 × 50); the one-DMA-job scroll is screen.s's
 `newline`'s, the REPL's.
 The status bar's right fields are written through `_ed_status_right`
-(the row's address + width − 40, so the c64 columns 19–39 serve);
+(the row's address + width − 40, so the c64 columns 19–39 serve) —
+`ed_render_status` draws the position (`ed_status_pos`, which sets it)
+first and the work field after, from its `ed_scr`;
 the work field shows `PROG_LO`–`PROG_HI`, the whole field in `st_free`, and
 has no `ed_status_free`, since it never changes.  Tests:
 `tests/integration/test_m65_source_editor.py`.  A source with lines

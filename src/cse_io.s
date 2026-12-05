@@ -324,7 +324,7 @@ cell_lda:
         jmp far_lda
 @vdc:   jsr vdc_at
         jsr vdc_get
-        jmp vdc_tail
+        bcc vdc_tail            ; (always: vdc_at's C = 0, a screen address)
 
 ; vdc_at — the VDC's update address (registers 18 / 19) := the pointer
 ; whose zero-page address is A, plus Y; X := 31, the data register (the

@@ -708,6 +708,26 @@ pal_own:
         rts
 .endif
 
+.ifdef PLATFORM_KERNAL_CHARSET
+; ═════════════════════════════════════════════════════════
+; quote_off — ESC O: the editor's quote and insert modes off, then
+; vic_reset (falls in).  The hygiene's first (repl.s): a program may
+; return in quote mode — the flag is the KERNAL editor's, above the
+; swapped zero page (c128) or in the unswapped base page (m65) — and
+; the control codes CSE sends after it ($0E, $0B, a colour) would print
+; as glyphs.  An ESC sequence is obeyed in quote mode.  Clobbers A, X, Y.
+; ═════════════════════════════════════════════════════════
+quote_off:
+  .ifdef PLATFORM_KERNAL_TEXT
+        lda #$4F                ; ESC O
+        jsr io_esc
+  .else
+        lda #$1B                ; ESC
+        KCALL CHROUT
+        lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
+        KCALL CHROUT
+  .endif                        ; (on into vic_reset)
+.endif
 .proc vic_reset
 .ifdef PLATFORM_C64
         lda #$1B
@@ -837,10 +857,8 @@ screen_mode_set:
         ; c128: A = 'X' the other display, '4' the VIC's, '8' the VDC's
         cmp #$58                ; 'X'
         beq @swap
-        asl                     ; '4' $34 -> $40, '8' $38 -> $80: the
-        asl                     ;   display wanted, as $D7 bit 7
-        asl
-        asl
+        cmp #$38                ; '8': C = 1, '4': C = 0 — the display
+        ror                     ;   wanted, as $D7 bit 7
         eor MODE_80
         bpl @same               ; shown already: a redraw
 @swap:  KCALL SWAPPER
@@ -944,27 +962,6 @@ screen_mode_set:
 .endif
 .endproc
 
-.ifdef PLATFORM_KERNAL_CHARSET
-; ═════════════════════════════════════════════════════════
-; quote_off — ESC O: the editor's quote and insert modes off.  The
-; hygiene's first (repl.s): a program may return in quote mode — the
-; flag is the KERNAL editor's, above the swapped zero page (c128) or in
-; the unswapped base page (m65) — and the control codes CSE sends after
-; it ($0E, $0B, a colour) would print as glyphs.  An ESC sequence is
-; obeyed in quote mode.  Clobbers A, X, Y.
-; ═════════════════════════════════════════════════════════
-quote_off:
-  .ifdef PLATFORM_KERNAL_TEXT
-        lda #$4F                ; ESC O
-        jmp io_esc
-  .else
-        lda #$1B                ; ESC
-        KCALL CHROUT
-        lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
-        KJMP CHROUT
-  .endif
-.endif
-
 ; ═════════════════════════════════════════════════════════
 ; newline — advance to next row, scroll if at bottom
 ; The scroll, inline (its one caller): screen RAM up one row, the last
@@ -1050,10 +1047,11 @@ NL_H      = SCR_H
         cli                     ; screen done, VIC safe
   .ifdef PLATFORM_KERNAL_TEXT
         dec MMU_RCR             ; the 1 K bottom back
-        asl LINK_BITS+3         ; the editor's link bits a row up, as ESC
-        rol LINK_BITS+2         ;   V moves them (row r: byte r / 8, bit
-        rol LINK_BITS+1         ;   7 - r mod 8; recorded on the ROM)
-        rol LINK_BITS
+        ldx #3                  ; the editor's link bits a row up, as ESC
+        clc                     ;   V moves them (row r: byte r / 8, bit
+@link:  rol LINK_BITS,x         ;   7 - r mod 8; recorded on the ROM):
+        dex                     ;   the 32 bits one left, a 0 in (C was
+        bpl @link               ;   1 from the last row's bcs)
 @scrolled:
   .endif
 .endif
@@ -1130,8 +1128,7 @@ pg_ret:     rts
 pg_cell:
         ldx LAST_ROW
         jsr _io_row_x
-        ldy WIDTH
-        dey
+        ldy LAST_COL
         rts
 
 .ifdef PLATFORM_NOSCROLL
@@ -1139,7 +1136,7 @@ pg_cell:
 ; nonzero) turns the free run on or off; off again, the next row is a
 ; stop.  Polled by newline, the stop's wait and main.s's key wait.
 ; c128: the KERNAL's own pause is locked and off — its editor would
-; hold CSE's scroll (ESC V) while PAUSE is set.  Clobbers A.
+; hold CSE's scroll (ESC V) while PAUSE is set.  Clobbers A, X.
 pg_poll:
   .ifdef PLATFORM_C128
         lda LOCKS
@@ -1152,7 +1149,7 @@ pg_poll:
         cmp pg_up
         beq @r
         sta pg_up
-        cmp #0
+        tax
         bne @r                  ; released, or another key
         lda pg_off
         eor #$80

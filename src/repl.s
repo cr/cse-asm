@@ -4770,7 +4770,7 @@ rp_add_cnt:
 ; user's wrapped CHROUT) makes PLOT compute wrong $D1/$D2 / $D3
 ; on the very next REPL or editor cursor move — that's the rc1 jank.
 ;
-; Clobbers: A, X, Y (via vic_reset + restore_colors +
+; Clobbers: A, X, Y (via quote_off / vic_reset + restore_colors +
 ; kernal_screen_reset + io_sync).
 hygiene_after_userland:
         ; The KERNAL's blink off (the cse_io invariant); the SHIFT+C=
@@ -4780,9 +4780,10 @@ hygiene_after_userland:
         ; — write-only registers, so no read-modify-write of bit 0).
         PLAT_HYGIENE
 .ifdef PLATFORM_KERNAL_CHARSET
-        jsr quote_off           ; ESC O before any control code: a program
-.endif                          ;   may return in quote mode
+        jsr quote_off           ; ESC O before any control code (a program
+.else                           ;   may return in quote mode), then:
         jsr vic_reset           ; CSE's text mode (c64: also $DD00; screen.md)
+.endif
 .ifndef PLATFORM_COLOUR_CELLS
         jsr restore_colors      ; border/bg/fg + color RAM + CHROUT colour
 .else
