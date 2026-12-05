@@ -2342,7 +2342,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** ✓ | Files, data — **closed 2026-12-05**: A5 (`.out`) and A3 (`.bin`) ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) ([the record](#m3--a4-d-the-record-2026-12-05)), the gate ([Code review 8](#code-review-8-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** ✓ | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)), Code review 9 ([the record](#code-review-9-the-record-2026-12-05)), L5 (CLR keeps the row's prompt) **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)), L4's ROM note **done 2026-12-05** ([the record](#m4--l4-the-rom-note-the-record-2026-12-05)); **closed** — the run time and the fast trace deferred to the next version | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
-| **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
+| **M5** | m65 only — **planned 2026-12-05** ([the plan](#m5--the-mega65s-own-items-the-plan-2026-12-05-for-the-operators-rulings)) | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
 
@@ -5575,6 +5575,73 @@ RAM), the c128's `test_t_over_a_rom_call_says_so` (under `g`).
 **M4 closes** with it: L2 (paging), L3 (`$ "text"`), L5 (CLR), L4's
 note; A6, the run time and the fast trace chain deferred to the next
 version by the operator.
+
+### M5 — the MEGA65's own items: the plan (2026-12-05, for the operator's rulings)
+
+*The operator, 2026-12-05: "Start M5."*  Four items, MEGA65 only
+([§ m65 only](#m65-only)), each its own CDD cycle.  **Room**: CSE's
+window `3.2000–3.9EFF` has 3 345 B free (`3.91EF` up), so the gate
+is only the PRG's block budget — 92 B left in block 120; a raise per
+crossing, in its own commit, as development allows.
+
+**1. The function keys F4–F8** (and F9–F14, ALT).  Today F1 assembles
+and runs, F2 assembles, saves and runs (both chains, from the editor
+too), F3 is quote mode, HELP the help popup.  F9–F14 reach `GETIN` as
+CTRL+P, V, Y, U, W and Z — CSE cannot tell them apart — and the ALT
+combinations have no PETSCII.  *Proposed*: the debugger on the keys,
+the way monitors bind them — **F5 `t`, F6 `o`, F7 `c`, F8 `d` at the
+break's PC, F4 `r`** — each typed into a fresh prompt and run as the
+command (F1's chain mechanism, from the editor too); F9–F14 and ALT
+left alone and documented.  ~40–70 B.
+*Rulings*: (a) the bindings (these, or another set: the filed
+candidates were help, repeat the last command, hex/dec, disassemble at
+the PC); (b) MEGA65 only, or the C64 and the C128 too — the same keys
+exist there (F2–F8 shifted), the table is a few bytes, the C64 has
+149 B resident.
+
+**2. The machine state across a break** — four pieces of the
+hardware-state analysis (2026-11-27), each ~16–70 B:
+(a) the **CPU speed** (`$D031` FAST, `$D054` VFAST) put back at the
+resume, ~35 B; (b) the program's **I/O personality** (`$D02F`'s knock)
+put back, ~20 B; (c) the **audio DMA** (`$D711` AUDEN) paused while CSE
+runs and resumed after — a looped sample drones on at the prompt today
+— ~16 B, recorded in xmega65 first (M65Emu has no audio DMA); (d) a
+**palette bank of CSE's own** (the text palette copied to bank 2 at the
+cold start), so a program's palette leaves the REPL readable, ~70 B.
+*Ruling*: which — *recommended: all four*, (c) after its recording.
+
+**3. `M` as a full MAP encoder** (as filed, § m65 only): `M AAAA-BBBB
+F.FFFF` maps a CPU range to a flat address (the range to 8 K blocks,
+the half found, the offset computed, the megabyte selector derived)
+and reprints the map; `M AAAA-BBBB -` unmaps; refusals with their
+reason — `;?offset` when the half already maps at another offset, the
+megabyte past `$FFF00`, the I/O and the ROM bits of `$D030` winning, as
+the decoder shows them; the listing ends with the instruction sequence
+that installs the shown map (`lda / ldx / ldy / ldz / map / eom`, and
+the megabyte `MAP` when set), ready to copy into the editor.
+~150–250 B.  *Rulings*: (a) the grammar as filed; (b) the install
+lines in every listing, or on request (`M ,src`?) — *recommended:
+every listing, they are the point*; (c) the reverse lookup `M
+F.FFFF` → the CPU address it is visible at, or `;?unmapped` —
+*recommended: yes, ~40 B*.
+
+**4. The undo journal with redo** (§ Ideas › Features).  Today C=+Z
+undoes one level: the last cut, paste, swap or move (v1.1 Phase F,
+`UNDO_REC`).  *Proposed*: a journal of the edits — a typing run (keys
+typed without a cursor move between them), a delete run, a RETURN,
+each block operation — one record each, in a far bank (the source
+bank's free part or CSE's reserve `3.C000–3.CFFF`: to settle at Step 1
+by the map), a ring that drops the oldest; **C=+Z undoes, C=+Y (free)
+redoes**; a new edit after an undo drops the redo side; a load, `new`,
+`D` or an assembly that rewrites the text clears it.  ~500 B and the
+journal's RAM.  *Rulings*: (a) the granularity above; (b) the
+journal's size (*recommended: 4 K*, a few hundred steps); (c) MEGA65
+only (the C64 has no RAM for it; the C128's bank 1 could hold one
+later).
+
+**Order recommended**: 2 (small, fidelity), 1, 3, then 4 (the
+largest).  Each starts with its Step 1 delta in the docs; the budget
+raises come as the blocks are crossed.
 
 ### The assembler (the focus)
 
