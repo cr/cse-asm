@@ -2341,7 +2341,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) **2026-12-05** ([the record](#m3--a4-d-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05); open: the gate (the review round) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
-| **M4** | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)) | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
+| **M4** | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)); open: L5, L4 | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
@@ -4968,7 +4968,7 @@ are entered by the REPL with the KERNAL in — an entry stub each, and
 editor.s, unread this round.  Size baseline reset (`make
 size-baseline`); the CDD Log has the round's entry.
 
-### M4 — L3 (DOS commands under `$`): the design (2026-12-05, for the operator's rulings)
+### M4 — L3 (DOS commands under `$`): the design (2026-12-05, ruled)
 
 L3 as filed ([below](#the-loop-around-it)): the drive's command
 channel from the REPL — scratch, rename, initialize, format, and on
@@ -5066,6 +5066,80 @@ scratch on the D81 through CBDOS and on the D71 through the 1571.
 Docs: repl.md § Directory listing (which says "there are no drive
 commands"), disk.md (`floppy_cmd`), README § Drives and the command
 table, help.txt.
+
+**The operator's rulings (2026-12-05):** (1) the quoted form.  (2) No
+question before a scratch or a format: overwriting without a warning
+is the default ("the world has moved on and overwriting happens a lot
+during development").  (3) The unit outside the quotes only, `$ 9
+"cmd"`.  (4) The listing with a pattern is in.
+
+**The delta** (the docs changed first, Step 1; done, the record
+[below](#m4--l3--text-the-record-2026-12-05)):
+- repl.md § Directory listing: `$ [DEV] ["text"]` — a text that begins
+  with `$` is the listing's name (`$ "$:a*"`), any other text a
+  command; DEV becomes the current drive only when the line parses;
+  the command's rows (the drive's answer; `;?fail` when no drive
+  answers); `;?syntax` for an open quote or text after the quote.
+- disk.md: `floppy_cmd` (A / X / Y the text, sent with the `OPEN` of
+  the status read), `list_directory` takes its name the same way;
+  both use `fs_key`'s unit, which the REPL sets to `cur_device`.
+- README § Drives and the command table; help.txt's `$` line.
+- Tests first: `TestDosCommand` and `TestDirPattern`
+  (`test_repl_disk.py`), the m65's unit 10, the c128, Tier X on the
+  D81 (CBDOS) and the D71 (the 1571).
+
+### M4 — L3 (`$ "text"`): the record (2026-12-05)
+
+**Landed** as ruled: `$ [DEV] ["text"]` on all four builds — a text
+that begins with `$` the listing's name, any other a DOS command, the
+drive's answer its row; no question before a scratch or a format; the
+unit outside the quotes.  disk.s: `floppy_cmd` is
+`floppy_read_status` entered after its `lda #0`, the `SETNAM` moved
+to the front; `list_directory` takes its name in A / X / Y and the
+unit from `fs_key` (its own build of `"$"` gone).  repl.s: the `$`
+handler parses a text, DEV, a text, checks the end of the line, and
+only then sets `cur_device`; the text is read where it was typed
+(`line_buf`), so a command is not bound to 16 characters.  The
+pattern listing has no bound either (the design said 16, through
+`fs_name`: not needed).
+
+**A bug the real drives found** (Tier X, before the commit): the
+plain listing's name (`dir_name`, read-only data) had no NUL, so its
+length ran on into the next bytes — and a 1571 and CBDOS take what
+follows the `$` as the pattern: the header and the blocks-free line,
+no file.  The virtual drive listed everything, because it read a
+pattern only after a colon.  Fixed (the NUL), and the model now takes
+text without a colon as the pattern too; with the NUL taken out again
+`TestDirDevice` fails on it (checked).
+
+**CBDOS** (xmega65, both ROMs): a scratch through the command
+channel's `OPEN` is taken and answered `01,files scratched,01,00` (no
+space after the code, as its `00,ok`), and `LOAD` lists by the
+pattern after the `$` (disk.md § On m65).
+
+**Sizes** (release, against 90e96fdd): 6510 21 322 → 21 374 (+52),
+6502 21 055 → 21 107 (+52), m65 31 017 → 31 079 (+62: the help
+line), c128 24 080 → 24 132 (+52).  Estimated ~45 B, stated 60–80.
+Budgets unchanged (84 / 83 / 122 / 95), floors unchanged (`$9100`,
+`1.8700`).  Left: the C64's resident room 94 B (6510) / 80 B (6502),
+cold 639 / 920 B; the c128's packed area 53 B.
+
+**Tests**: `TestDosCommand` (8) and `TestDirPattern` (2) in
+test_repl_disk.py, `$ 9 junk` keeping the device; `floppy_cmd` in
+test_disk.py; one each on the m65's unit 10 and the c128; Tier X: a
+scratch and a pattern listing on the D81 through CBDOS and on the D71
+through the 1571.  Main suite 1 786 in 69 s (of 70), tests/c128 304
+in 72 s (of 75), Tier X 58.
+
+**Follow-ups:**
+- [ ] The virtual drive's messages: a 1541 writes a space after the
+  code's comma (`62, FILE NOT FOUND,00,00`) for every code but 73 and
+  74; the model has it for 00 and (since L3) 01 only.  Six assertions
+  pin the short form (test_disk.py, test_repl_disk.py).
+- [ ] The main suite runs 69 s of its 70: the next test needs room
+  first (the suite's budget, testing.md).
+- [ ] The hardware walk: `$ "…"` on a real 1541 and an SD2IEC
+  (`cd:name`), a format's wait and RUN/STOP+RESTORE out of it.
 
 ### The assembler (the focus)
 
@@ -5288,10 +5362,11 @@ without an object format.
   (§ Planned › Output): the line counter in `newline`, a "more" row,
   RUN/STOP aborts.  Clears the way for the C64's in-app help
   (§ Planned › Help) later.
-- [ ] **L3. DOS commands under `$`** (§ Planned › REPL): `$ s:file`,
-  `$ i`; scratching with a confirmation, or its own letter — the
-  operator's call.  **Designed 2026-12-05**, the rulings asked:
-  [the design](#m4--l3-dos-commands-under--the-design-2026-12-05-for-the-operators-rulings).
+- [x] **L3. DOS commands under `$`** — **done 2026-12-05**
+  ([the design](#m4--l3-dos-commands-under--the-design-2026-12-05-ruled),
+  [the record](#m4--l3--text-the-record-2026-12-05)): `$ [DEV] "text"`,
+  quoted, no question before a scratch; a text that begins with `$`
+  lists by pattern.
 - [ ] **L4. The debugger** (§ Planned › Debugger): the note when `t`
   steps over a ROM `JSR`; the run time on the `j` / `g` exit panel
   (the jiffy clock, PAL / NTSC from `$02A6`); the fast trace chain on
@@ -12296,7 +12371,9 @@ shape; *project-specific* items belong to CSE alone.
   command, or a key chord, that zeroes every SID register
   (`$D400–$D418`, filter and volume too) on demand.
 
-- [ ] Disk command channel: unified under `$`.  `$9` / `$ 9` already
+- [x] Disk command channel: unified under `$` — **done 2026-12-05 as
+  L3** (`$ "s:old"`, no question before a scratch;
+  [the record](#m4--l3--text-the-record-2026-12-05)).  `$9` / `$ 9` already
   select the device (`@h_dir`, 4–30 into `cur_device`); left is
   sending a DOS command string (`$ s:file`, `$ i`, …).  Scratching
   files is one design question with it: a command of its own (`S`,

@@ -24,7 +24,7 @@ e [line]          edit at line
 l ["name"] [a [e]] load; prg with a
 s ["name"] [a [e]] save; prg with a
 D "name"          a file as .db rows
-$ [dev]           directory
+$ [dev] ["cmd"]   directory, dos cmd
 i                 memory map
 ? expr            calculator
 B [n]             block size

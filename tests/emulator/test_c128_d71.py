@@ -20,6 +20,8 @@ KERNAL's buffer (x128's feed), CSE's letters as PETSCII capitals:
   no `;?fail`, and `l` back to another address gives the bytes;
 - a line typed in the editor, `s` of the source: `$` lists it as c1541
   lists the D71 after x128 ends, and c1541 reads it back;
+- `$ "s:t2."` scratches a second file (the 1571's answer the row) and
+  `$ "$:t*"` lists by the pattern;
 - C8b: a PRG `l` into RAM 1 running into the source pauses on the
   1571's fast serial to ask `;!del src? y/n`, and after `y` every byte
   lands, the source deleted.
@@ -109,6 +111,9 @@ def run(tmp_path_factory):
         out["iobss"] = vc.read(0xD000, 0x0D00, bank="ram01")   # RAM 1 under the I/O
         out["code"] = vc.read(0x1C00, 2, bank="ram00")
         out["dir2"] = typed(vc, "$")                       # the drive done writing
+        typed(vc, 's "t2" $3000 $300f')
+        out["scratch"] = typed(vc, '$ "s:t2."')
+        out["pattern"] = typed(vc, '$ "$:t*"')
         clip = vc.read(label("clip_base"), 2, bank="ram00")   # CSE's page 0
         clip = clip[0] | clip[1] << 8
         at = clip - 8                                      # 8 bytes, then the source
@@ -194,6 +199,16 @@ def test_the_source_saved_from_the_editor(run):
     assert run["src_file"] == b"\xa0 LDA #1\r\xa0"    # each line's seeded tab
     assert run["dir2"] == listing(run["after"]) + [OK]
     assert 'l "src,s"; 1 blocks' in run["dir2"]
+
+
+def test_a_dos_command_and_a_listing_by_pattern_on_the_1571(run):
+    """repl.md § Directory listing: `$ "text"` — the 1571's own DOS
+    scratches and answers, and lists by the pattern after the `$`."""
+    assert run["scratch"] == ["; 01, files scratched,01,00"]
+    assert '"t2."' not in run["after"] and '"t1."' in run["after"]
+    assert run["pattern"][0] == listing(run["after"])[0]
+    assert [r for r in run["pattern"] if r.startswith("l ")] == ['l "t1.,p"; 1 blocks']
+    assert run["pattern"][-1] == OK
 
 
 def test_an_assembly_keeps_its_names_under_the_io(run):

@@ -229,6 +229,21 @@ def test_dollar_lists_the_unit(drv_each):
     assert info != s.v("theme_fg") and colours == [[info] * s.width] * 2
 
 
+def test_a_dos_command_and_a_listing_by_pattern(drv):
+    """repl.md § Directory listing: `$ [DEV] "text"` — the text read in
+    line_buf, CSE's own view (SETBNK's filename bank), as the command
+    channel's name and as the listing's."""
+    s, d = drv
+    for n in ("OLD", "AXE", "KEEP"):
+        d.put(n, b"x")
+    s.type('$ 10 "s:old"', max_steps=6_000_000)
+    assert d.names() == [b"AXE", b"KEEP"]
+    s.find(r"^; 01, files scratched,01,00$")
+    assert listing(s, '$ "$:a*"')[:4] == [HEADER, 'l "axe,p"; 1 blocks',
+                                          "; 662 blocks free.", "; 00, ok,00,00"]
+    assert open_files(s) == 0
+
+
 def test_the_header_is_reversed_in_the_screens_bank(drv):
     """80 x 50: the screen in bank 4 (the reversal itself is test_disk's)."""
     s, d = drv

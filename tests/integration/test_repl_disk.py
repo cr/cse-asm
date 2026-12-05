@@ -340,6 +340,94 @@ class TestDirDevice:
         run(emu, "$ 10")
         assert rows(emu) == [";"]
 
+    def test_text_after_the_device_is_a_syntax_error_and_keeps_it(self, emu):
+        emu.attach_drive(9)
+        run(emu, "$ 9 junk")
+        assert rows(emu) == [";?syntax"]
+        assert emu.memory[emu.sym("cur_device")] == 8
+
+
+class TestDirPattern:
+    """repl.md § Directory listing: a quoted text that begins with `$`
+    is the listing's name — the DOS's pattern after it."""
+
+    def test_lists_what_matches_then_the_status(self, emu):
+        d = emu.drive(8)
+        for name in ("ALPHA", "BETA", "AXE"):
+            d.put(name, b"x")
+        run(emu, '$ "$:a*"')
+        assert rows(emu) == ['; "cse test        " 01 2a',
+                             'l "alpha,p"; 1 blocks',
+                             'l "axe,p"; 1 blocks',
+                             "; 661 blocks free.",
+                             "; 00, ok,00,00"]
+
+    def test_on_the_device_in_front_of_it(self, emu):
+        emu.drive(8).put("NOPE", b"x")
+        emu.attach_drive(9).put("NINE", b"x", "SEQ")
+        run(emu, '$ 9 "$:n*"')
+        assert rows(emu)[1:3] == ['l "nine,s"; 1 blocks', "; 663 blocks free."]
+        assert emu.memory[emu.sym("cur_device")] == 9
+
+
+class TestDosCommand:
+    """repl.md § Directory listing: any other quoted text is a DOS
+    command, sent as written on the command channel; the one row is the
+    drive's answer."""
+
+    def test_scratch_goes_without_a_question(self, emu):
+        d = emu.drive(8)
+        d.put("OLD", b"x")
+        d.put("KEEP", b"x")
+        run(emu, '$ "s:old"')
+        assert d.names() == [b"KEEP"]
+        assert rows(emu) == ["; 01, files scratched,01,00"]
+
+    def test_a_command_longer_than_a_file_name(self, emu):
+        d = emu.drive(8)
+        for name in ("ALPHA", "BETA", "GAMMA", "DELTA", "KEEP"):
+            d.put(name, b"x")
+        run(emu, '$ "s:alpha,beta,gamma,delta"')     # 26 characters
+        assert d.names() == [b"KEEP"]
+        assert rows(emu) == ["; 01, files scratched,04,00"]
+
+    def test_rename_and_the_drives_own_judgement_of_an_error(self, emu):
+        d = emu.drive(8)
+        d.put("OLD", b"x")
+        run(emu, '$ "r:new=old"')
+        assert d.names() == [b"NEW"]
+        assert rows(emu) == ["; 00, ok,00,00"]
+        emu.set_cursor(SCREEN_ROW + 2, 0)
+        run(emu, '$ "r:newer=nosuch"')
+        assert d.names() == [b"NEW"]
+        assert rows(emu, SCREEN_ROW + 2) == ["; 62,file not found,00,00"]
+
+    def test_the_device_in_front_of_it_becomes_the_current_one(self, emu):
+        emu.drive(8).put("SAME", b"x")
+        nine = emu.attach_drive(9)
+        nine.put("SAME", b"x")
+        run(emu, '$ 9 "s:same"')
+        assert nine.names() == [] and emu.drive(8).names() == [b"SAME"]
+        assert emu.memory[emu.sym("cur_device")] == 9
+        assert rows(emu) == ["; 01, files scratched,01,00"]
+
+    def test_no_drive_fails(self, emu):
+        run(emu, '$ 10 "i"')
+        assert rows(emu) == [";?fail", ";"]
+
+    @pytest.mark.parametrize("cmd", ['$ "s:old', '$ "s:old" junk',
+                                     '$ 9 "s:old" junk'])
+    def test_a_line_that_does_not_parse_sends_nothing(self, emu, cmd):
+        emu.attach_drive(9).put("OLD", b"x")
+        emu.drive(8).put("OLD", b"x")
+        run(emu, cmd)
+        assert rows(emu) == [";?syntax"]
+        for unit in (8, 9):
+            d = emu.drive(unit)
+            assert d.names() == [b"OLD"]
+            assert d.status.startswith("73,"), "the drive was addressed"
+        assert emu.memory[emu.sym("cur_device")] == 8
+
 
 # ── a bad argument stops `s` / `l` (TODO § Bugs › Both platforms, fixed
 #    2026-11-21) ─────────────────────────────────────────────────────────

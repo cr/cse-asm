@@ -73,3 +73,15 @@ def test_chkin_on_a_device_with_no_drive_hangs_as_on_a_c64(emu):
     assert not emu.carry
     with pytest.raises(TimeoutError):
         emu.jsr(CHKIN, x=15, max_cycles=50_000)
+
+
+def test_text_after_the_dollar_without_a_colon_is_the_pattern():
+    """As a 1571 and CBDOS take it (x128, xmega65): `$0` is drive 0,
+    `$:a*` and `$a*` a pattern — so a name sent too long lists nothing."""
+    d = Drive1541()
+    d.put("AB", b"x")
+    d.put("CD", b"x")
+    for spec, names in [(b"", (b"AB", b"CD")), (b"0", (b"AB", b"CD")),
+                        (b":A*", (b"AB",)), (b"A*", (b"AB",)), (b"\x01", ())]:
+        listing = d.directory(spec)
+        assert tuple(n for n in (b"AB", b"CD") if b'"' + n + b'"' in listing) == names

@@ -11,7 +11,7 @@
 | [`tests/integration/test_m65_theme.py`](../../tests/integration/test_m65_theme.py) | test contract — the m65's `C` with twelve bytes, the user's highlight colours, the defaults table, the boot stub's generator (§ `C`), the palette rule against it ([screen.md § The highlighting palette](screen.md#the-highlighting-palette-m65)) |
 | [`tests/emulator/test_m65_flat.py`](../../tests/emulator/test_m65_flat.py) | test contract (Tier X) — the banks session, the newest ROM: flat addresses typed in xmega65: `@ 4.2000`, `m` and `.` into bank 4, `d`, a refused write into bank 3; the monitor through a remapped map (mem.md), flat breakpoints (debugger.md), the rows' colour RAM (hilite.md); the bytes and every screen M65Emu's |
 | [`tests/integration/test_m65_repl.py`](../../tests/integration/test_m65_repl.py) | test contract — Tier I on the m65 PRG: the cold start, the REPL and the debugger typed |
-| [`tests/integration/test_repl_disk.py`](../../tests/integration/test_repl_disk.py) | test contract — Tier I disk-command paths (`l`, `s`, `$`) routed through `exec_line`, on C64Emu with a virtual 1541 |
+| [`tests/integration/test_repl_disk.py`](../../tests/integration/test_repl_disk.py) | test contract — Tier I disk-command paths (`l`, `s`, `$` and its DOS commands and pattern listings) routed through `exec_line`, on C64Emu with a virtual 1541 |
 | [`tests/integration/test_repl_edit.py`](../../tests/integration/test_repl_edit.py) | test contract — `e [LINE]` through `run_line` on C64Emu: the line centred and clamped, bare `e` at a failed assembly's first error and forgotten after an entry, the REPL's row and prompt ([§ `e`](#e--edit-at-line)) |
 | [`tests/integration/test_repl_data.py`](../../tests/integration/test_repl_data.py) | test contract — `D "name"` through `exec_line` on C64Emu with a virtual 1541: the rows of eight, a PRG's load address left out, the name's type, the rows assembled back; before the cursor's line, the cursor's line and the mark; the REPL's rows and refusals; a full buffer's whole rows |
 
@@ -293,7 +293,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 (`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
 `ed_total_lines`, `clip_base`), disk
 (`list_directory`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
-`floppy_read_status`, `fl_buf`, `fs_name`, `fs_key`), mem (c64
+`floppy_read_status`, `floppy_cmd`, `fl_buf`, `fs_name`, `fs_key`), mem (c64
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
 `free_line`, `info_line*`, `puts_imm`; m65 `info_bank`), cse_io
@@ -847,7 +847,7 @@ nothing else happens — no step, no cold preview (as `j`).
 | `l` | load   | yes       | `l "proj"` / `l "proj" $2000` | Load SEQ by default; PRG when address arguments are present |
 | `s` | save   | yes       | `s "proj"` / `s "proj" $2000` | Save SEQ by default; PRG when address arguments are present |
 | `D` | data   | —         | `D "sprites"`         | A file's bytes into the source as `.db` rows, before the cursor's line ([§ `D`](#d--a-file-as-data-rows)) |
-| `$` | directory | —      | `$`, `$ 9`            | Directory listing; selects a device first.  See [§ Directory listing](#directory-listing). |
+| `$` | directory | —      | `$`, `$ 9`, `$ "s:old"` | Directory listing, or a quoted DOS command; selects a device first.  See [§ Directory listing](#directory-listing). |
 
 ### Project-name and filename semantics (`l` and `s`)
 
@@ -1235,14 +1235,40 @@ an expression (bare digits are decimal):
 
 ### Directory listing
 
-`$` lists the directory of the current device, followed by the drive
-status row.  An optional device after `$` is an expression like every
-other argument's (`try_expr_or_err`, as `B`'s: `$ 9`, `$ 8+1`): a
-value in 4–30 sets `cur_device` permanently first, any other value
-keeps the current device; an expression error (`$ nosuch`) is its
-`;?expr` row and lists nothing; trailing garbage is `;?syntax`
-(§ Single-expression command contract).  There are no drive
-commands.  Tests: `TestDirDevice` (`tests/integration/test_repl_disk.py`).
+`$ [DEV] ["text"]`.  `$` lists the directory of the current device,
+followed by the drive status row.  An optional device after `$` is an
+expression like every other argument's (`try_expr`, as `B`'s: `$ 9`,
+`$ 8+1`): a value in 4–30 sets `cur_device` permanently first, any
+other value keeps the current device; an expression error
+(`$ nosuch`) is its `;?expr` row and lists nothing; text after the
+arguments is `;?syntax` (`_require_eoi_or_err`), and so is a quote
+left open — neither sends anything, and `cur_device` stays as it was.
+
+A quoted text after `$` (after DEV, when there is one) goes to the
+drive as written — it is read where it was typed, in `line_buf`, so
+it is as long as the row holds:
+
+- **A text that begins with `$`** is the listing's name in place of
+  the plain `$`: `$ "$:a*"` lists the files that match, `$ "$0"`
+  drive 0.  The rows and the status row are a listing's.
+- **Any other text is a DOS command**, sent on the drive's command
+  channel (`floppy_cmd`): `$ "s:old"` scratches, `$ "r:new=old"`
+  renames, `$ "n:name,id"` formats, `$ "i"`, `$ "v"`, `$ "uj"`, on an
+  SD2IEC or a CMD drive `$ "cd:name"`.  Nothing is listed; the one
+  row printed is the drive's answer (`; 01, files scratched,01,00`),
+  an error's like any other (`; 62, file not found,00,00`) — the
+  drive judges, CSE adds nothing.  When no drive answers the rows are
+  `;?fail` and the empty status row.  There is no question before a
+  scratch or a format (the operator's ruling, 2026-12-05: as `s`
+  replaces a file without one), and RETURN on an empty row does not
+  repeat `$`.  A command that takes long (a format) holds the prompt
+  until the drive answers; RUN/STOP+RESTORE ends the wait
+  (`disk_abort`).
+
+The unit is DEV's, outside the quotes: a `9:` inside them is not a
+unit prefix here (the DOS's own `0:` stands there).  Tests:
+`TestDirDevice`, `TestDirPattern`, `TestDosCommand`
+(`tests/integration/test_repl_disk.py`).
 
 ### Tab width (build-time constant)
 

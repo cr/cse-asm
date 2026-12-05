@@ -27,6 +27,9 @@ main_loop until it is taken):
 - `s` of a PRG range and `l` back: the bytes equal, the file ("t1.",
   the REPL's PRG name) the header and the bytes; the source saved from
   the editor reads back from the D81 (c1541) as typed;
+- `$ "s:t2."` scratches a second file through CBDOS's command channel
+  (its answer the row; c1541 no longer lists it), and `$ "$:t*"` lists
+  by the pattern;
 - `j 4.2000` starts a program poked into bank 4 as JSRFAR would: its
   first instructions copy the KERNAL's map record to 0.1600 — the far
   map (`00 e4 00 83`); it opens and closes command channel 15 on unit 8
@@ -156,6 +159,9 @@ def run(request, cse_m65_prg):
             xm.write(0x3000, bytes(len(DATA)))
             out["load"] = typed(b'L "T1" 0\r')
             out["loaded"] = xm.read(0x3000, len(DATA))
+            typed(b'S "T2" $301F\r')
+            out["scratch"] = typed(b'$ "S:T2."\r')
+            out["pattern"] = typed(b'$ "$:T*"\r')
             typed(bytes([STOP]) + b"NOP\r" + bytes([STOP]))
             out["src"] = typed(b'S "SRC"\r')
             xm.write(OUT, bytes(5))
@@ -225,6 +231,21 @@ def test_a_prg_saved_and_loaded_back(run):
     assert run["loaded"] == DATA
     assert "; prg  0.3000-301f    32b" in run["save"]
     assert OK in run["load"]
+
+
+def test_a_dos_command_and_a_listing_by_pattern_through_cbdos(run):
+    """repl.md § Directory listing: `$ "text"` on unit 8 — CBDOS takes
+    the scratch from the command channel's OPEN and answers it, and its
+    LOAD lists by the pattern after the `$`."""
+    rows = run["scratch"]
+    k = max(i for i, r in enumerate(rows) if r.endswith('$ "s:t2."'))
+    assert rows[k + 1] == "; 01,files scratched,01,00"
+    assert '"t2."' not in run["after"] and '"t1."' in run["after"]
+    rows = run["pattern"]
+    k = max(i for i, r in enumerate(rows) if r.endswith('$ "$:t*"'))
+    assert rows[k + 1].startswith('; "cse test')
+    assert rows[k + 2] == 'l "t1.,p"; 1 blocks'
+    assert rows[k + 3].endswith("blocks free.") and rows[k + 4] == OK
 
 
 def test_the_source_saved_from_the_editor(run):

@@ -58,6 +58,16 @@ def _load_prg(e):
     e.jsr(e.sym("disk_load_prg"), a=0, x=0x40)
 
 
+def _list_dir(e, dev, name=b"$", max_cycles=2_000_000):
+    """disk.md § list_directory: A / X / Y the listing's name, fs_key's
+    unit the device."""
+    for i, c in enumerate(name):
+        e.memory[NAME + i] = c
+    e.memory[e.sym("fs_key") + 1] = dev
+    e.jsr(e.sym("list_directory"), a=len(name), x=NAME & 0xFF, y=NAME >> 8,
+          max_cycles=max_cycles)
+
+
 @pytest.mark.parametrize("call,err_ax", [(_save_prg, (1, 0)), (_save_seq, (1, 0)),
                                          (_load_seq, (1, 0)), (_load_prg, (0, 0))],
                          ids=["save_prg", "save_seq", "load_seq", "load_prg"])
@@ -251,14 +261,24 @@ class TestFloppyStatus:
         assert _fl_buf(e) == b"00, OK,00,00"
         assert e.memory[LDTND] == 0
 
+    def test_cmd_sends_the_text_and_reads_the_answer(self, drv):
+        """disk.md § floppy_cmd: A / X / Y the command, the OPEN's name."""
+        e, d = drv
+        d.put("OLD", b"x")
+        d.put("KEEP", b"x")
+        for i, c in enumerate(b"S:OLD"):
+            e.memory[NAME + i] = c
+        e.jsr(e.sym("floppy_cmd"), a=5, x=NAME & 0xFF, y=NAME >> 8)
+        assert _fl_buf(e) == b"01, FILES SCRATCHED,01,00"
+        assert d.names() == [b"KEEP"] and e.memory[LDTND] == 0
+
 
 class TestListDirectory:
 
-    def _list(self, e, dev=8):
-        """disk.md § list_directory: the device is cur_device's."""
+    def _list(self, e, dev=8, name=b"$"):
+        """disk.md § list_directory: the device is fs_key's unit."""
         e.set_cursor(2, 0)
-        e.memory[e.sym("cur_device")] = dev
-        e.jsr(e.sym("list_directory"), a=8, max_cycles=2_000_000)
+        _list_dir(e, dev, name)
         return [e.screen_text(r) for r in range(2, 25) if e.screen_text(r)]
 
     def test_header_files_and_blocks_free(self, drv):
@@ -310,7 +330,7 @@ class TestListDirectory:
 
     def test_no_drive_lists_nothing(self, emu):
         emu.set_cursor(2, 0)
-        emu.jsr(emu.sym("list_directory"), a=8)
+        _list_dir(emu, 8)
         assert all(not emu.screen_text(r) for r in range(2, 25))
         assert emu.memory[LDTND] == 0                 # no file left open
 
@@ -371,7 +391,7 @@ def test_a_disk_call_leaves_the_users_free_cells(drv):
     e.jsr(e.sym("disk_save_seq"), a=SAVE_FN & 0xFF, x=SAVE_FN >> 8)
     e.jsr(e.sym("disk_load_seq"), a=LOAD_FN & 0xFF, x=LOAD_FN >> 8)
     assert (e.a, e.x, e.memory[DST_IDX]) == (0, 0, 3)     # each call succeeded
-    e.jsr(e.sym("list_directory"), a=8, max_cycles=5_000_000)
+    _list_dir(e, 8, max_cycles=5_000_000)
     assert [e.memory[a] for a in FREE] == [a ^ 0x5A for a in FREE]
 
 

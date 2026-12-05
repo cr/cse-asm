@@ -147,7 +147,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .importzp sym_name, sym_val
 
 ;── Imports: disk I/O ──────────────────────────────────────
-        .import floppy_read_status, fl_buf
+        .import floppy_read_status, floppy_cmd, fl_buf
         .import list_directory
         .import disk_load_prg, disk_save_prg
         .import fs_name, fs_key         ; disk.s: the name and its unit
@@ -6984,27 +6984,63 @@ cmd_info_full:                  ; `i`: C=0, the full map
         inx
         bne @u_ent              ; always (the table ends before X wraps)
 
-@h_dir: ; $ — directory; an optional device, the expression every
-        ; argument is (try_expr_or_err: trailing garbage is `;?syntax`,
-        ; an error, printed, lists nothing); 4-30 sets cur_device, any
-        ; other value keeps it (repl.md § Directory listing)
-        jsr try_expr_or_err
-        bcs @dev                ; a value
-        beq @dir_go             ; none: the current device
-        rts                     ; an error, printed: nothing listed
-@dev:   lda expr_val+1
-        bne @dir_go             ; 256 and up: kept
+@h_dir: ; $ [DEV] ["text"] — the directory, or a DOS command (repl.md
+        ; § Directory listing).  DEV the expression every argument is
+        ; (an error, printed, does nothing): 4-30 sets cur_device, any
+        ; other value keeps it.  A text that begins with `$` is the
+        ; listing's name, any other a command for the drive.  An open
+        ; quote and text after the arguments are `;?syntax`, before
+        ; anything is set or sent.
+        lda #$FF
+        sta expr_val+1          ; no DEV: the device kept
+        jsr parse_filename      ; rp_ptr2 = a text
+        bcs @d_syn
+        bne @d_txt              ; a text, no DEV
+        jsr try_expr
+        bcs @d_dev              ; a value
+        beq @d_all              ; nothing: the plain listing
+        rts                     ; an error, printed
+@d_dev: jsr parse_filename
+        bcs @d_syn
+        bne @d_txt
+@d_all: lda #<dir_name          ; the plain `$`
+        sta rp_ptr2
+        lda #>dir_name
+        sta rp_ptr2+1
+@d_txt: ldy #0
+        jsr _require_eoi_or_err ; (pops this handler on text after it)
+        lda expr_val+1
+        bne @d_cur              ; 256 and up: kept
         lda expr_val
         cmp #4
-        bcc @dir_go
+        bcc @d_cur
         cmp #31
-        bcs @dir_go
+        bcs @d_cur
         sta cur_device
-@dir_go:
+@d_cur: lda cur_device          ; the unit of the listing, the command
+        sta fs_key+1            ;   and the status read
         jsr newline
-        jsr list_directory      ; cur_device's (every row ends at column 0)
+        ldy #0
+        lda (rp_ptr2),y
+        cmp #'$'
+        php                     ; Z: a listing
+        dey
+:       iny                     ; the text's length
+        lda (rp_ptr2),y
+        bne :-
+        tya
+        ldx rp_ptr2
+        ldy rp_ptr2+1
+        plp
+        bne @d_cmd
+        jsr list_directory      ; (every row ends at column 0)
         jsr floppy_read_status  ; the drive status into fl_buf: its row
-        jmp disk_done
+@d_ok:  jmp disk_done
+@d_cmd: jsr floppy_cmd          ; sent; the drive's answer in fl_buf
+        lda fl_buf
+        bne @d_ok
+        jmp io_err_load         ; no drive answers: `;?fail`
+@d_syn: jmp _syntax_err
 @h_x:   ; x — clear screen
         jsr reset_screen
         jmp io_clear_eol
@@ -7230,6 +7266,8 @@ dat_undo:
 dat_pfx:                        ; a row's start: the tab, `.db `
         .byte $A0, $2E, $44, $42, $20
         .assert * - dat_pfx = DAT_PFX, error, "dat_pfx: DAT_PFX characters"
+dir_name:                       ; `$`'s plain listing: its name, its NUL
+        .byte $24, 0            ;   (resident: the KERNAL reads it)
         .segment "BSS"
 dat_n:          .res 1          ; D: the open row's characters; $80: full
 dat_val:        .res 1          ; D: the byte dat_byte writes

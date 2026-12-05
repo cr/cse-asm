@@ -23,7 +23,7 @@ bytes, end and missing file, `fs_put`, `fs_close`'s rule, the unit of
 the open and of the status), `disk_load_prg` (header and given address, file not found),
 `disk_save_prg` (header + payload, `@:` replace), `disk_load_seq` /
 `disk_save_seq` (bytes, line and byte counts, missing and empty
-files), `floppy_read_status`, `list_directory`
+files), `floppy_read_status`, `floppy_cmd`, `list_directory`
 (header, entries, blocks free, other devices, STOP, the workspace
 kept).  The REPL
 commands over them (`l`, `s`, `$`) are tested in
@@ -67,8 +67,9 @@ file ([symtab.md § Quoted file keys](symtab.md#quoted-file-keys)):
 no label can begin with `"` and the unit byte is never NUL and never
 folded.  Written by `fs_name` (and by repl.s's `.` for a derived PRG
 name, appended after it); read by `fs_open`, `disk_load_prg`'s
-`LOAD`, `floppy_read_status` (the unit) and the assembler's `; file`
-row; left as it is by every transfer.
+`LOAD`, `floppy_read_status` / `floppy_cmd` and `list_directory` (the unit,
+which the REPL's `$` writes there: `cur_device`) and the assembler's
+`; file` row; left as it is by every transfer.
 
 #### fs_name
 **In:** `rp_ptr2` (zp.s) = a NUL-terminated name in CSE's view.
@@ -163,12 +164,19 @@ the output channel, which `CHKIN` leaves at the screen, and no print
 path calls `CLRCHN` or `GETIN` (TODO § M2, Step 2).  RUN/STOP+RESTORE
 mid-file ends it through `disk_abort`.
 
-### floppy_read_status
-**In:** `fs_key`'s unit (the last `fs_name`'s)
+### floppy_read_status, floppy_cmd
+**In:** `fs_key`'s unit (the last `fs_name`'s; `$` sets it to
+`cur_device`).  `floppy_cmd`: A = a DOS command's length, X / Y → its
+text (CSE's own memory, where the KERNAL reads a name: the REPL's
+`line_buf`).
 **Out:** the drive's command-channel status line in `fl_buf`: at most
 30 characters, its ending CR dropped, NUL-terminated.  Uses LFN 14 /
 SA 15 and closes it.  `fl_buf` empty, nothing opened, when no drive
-answers.
+answers.  `floppy_cmd` is the same routine entered after its `lda #0`:
+the text is the `OPEN`'s name, which an `OPEN` on the command channel
+sends as a command, so the line read is the drive's answer to it
+(the REPL's `$ "text"`, repl.md § Directory listing).  The name is
+set first (`SETNAM`): the probe leaves it alone.
 **Clobbers:** A, X, Y
 
 The unit is probed first (`LISTEN` + `UNLSN`, then `ST` bit 7 —
@@ -180,11 +188,13 @@ turnaround — a stock C64 hangs there.  With no drive the routine
 returns at once, nothing opened.
 
 ### list_directory
-**In:** `cur_device` = the device
-**Out:** `fs_key` = `"$"` on `cur_device`, written there directly (the
-one name of the family once read from read-only data is RAM's like
-every other, W6), so the REPL's status read after it is that device's;
-the directory printed, one screen line per entry (each
+**In:** A = the length of the listing's name, X / Y → the name (`$`,
+or `$` and what the DOS takes after it: `$:a*`, `$0`) — the REPL's
+`dir_name` or the text typed in `line_buf`.  The length is exact: a
+drive takes every byte after the `$` as the pattern;
+`fs_key`'s unit = the device (the REPL sets it to `cur_device`, so
+its status read after the listing is that device's)
+**Out:** the directory printed, one screen line per entry (each
 cleared to the end of the row, then `newline`):
 - header: `; ` then the disk name and id, from the first `"` on, in
   reverse video (RVS codes dropped, shifted spaces as spaces);
@@ -210,7 +220,7 @@ the user's memory**.
 
 On c64 the listing **streams**: the device is probed (LISTEN /
 UNLSN, `floppy_read_status`'s probe, one routine, `_probe` — CHKIN on
-a missing device hangs in the KERNAL), then SETLFS + OPEN `"$"` on LFN 3 with SA 0 (through `_open_lfn`),
+a missing device hangs in the KERNAL), then SETLFS + OPEN of the name on LFN 3 with SA 0 (through `_open_lfn`),
 CHKIN, and the
 BASIC-style lines are read byte by byte (CHRIN, READST after each)
 and printed as they arrive; a key between entries is read with the
@@ -357,6 +367,12 @@ jump table ([platform_layer.md § Constants](../platform_layer.md#constants),
   `READSS`, bit 7 = device not present; the C64 body clears `ST`
   first, which the m65 body cannot and need not do — `LISTEN` starts
   a new operation, and `READSS` reports it.
+- **Commands and patterns on CBDOS** (xmega65, both ROMs): a command
+  sent as the command channel's `OPEN` name is run and answered
+  (`$ "s:name"`: `01,files scratched,01,00`, no space after the code,
+  as its `00,ok`), and `LOAD` of `$:pattern` lists by the pattern.
+  Other commands are CBDOS's own business — CSE sends the text as
+  typed.
 - **The filename** is `fs_key`'s, in CSE's BSS, read absolutely: no
   bank is set for it.  `disk_ptr` is the directory walk's pointer
   alone (`DIR_BANK`), an m65 cell (zp.md).
@@ -494,7 +510,7 @@ KERNAL (the file I/O calls, § Design).
 All file I/O uses direct KERNAL calls: SETLFS, SETNAM, OPEN, CLOSE,
 CHKIN, CHKOUT, CHRIN, CHROUT, LOAD, READST, CLRCHN, LISTEN and UNLSN
 (the device probe), and on m65 and c128 SETBNK — in the stream layer
-(§ The stream layer), `_probe`, `floppy_read_status`,
+(§ The stream layer), `_probe`, `floppy_read_status` / `floppy_cmd`,
 `list_directory` and the c64's and m65's PRG `LOAD`, nowhere else.
 SAVE is never called (PRG save writes through CHROUT).
 
@@ -547,7 +563,8 @@ it is read, so this is the only read: `fs_close` checks the code there
 protect, disk full, a missing file — which ST does not show), the
 REPL prints `fl_buf` after `l` / `s` without reading again, the
 assembler after a failed `.inc`; `$` prints `floppy_read_status`'s
-line.
+line, `$ "command"` `floppy_cmd`'s — the drive's answer to the
+command.
 
 ## Caveats
 

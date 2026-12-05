@@ -10,7 +10,7 @@
         .include "log.inc"
 .include "macros.inc"
 
-        .export floppy_read_status, fl_buf
+        .export floppy_read_status, floppy_cmd, fl_buf
         .export list_directory, disk_abort
         .export disk_load_prg, disk_save_prg
         .export disk_read_prg, fs_type  ; repl.s: `D`'s read
@@ -318,8 +318,15 @@ _close2:
 
 ; ═════════════════════════════════════════════════════════
 ; floppy_read_status — read drive error channel into fl_buf
+; floppy_cmd — the same after a DOS command: A = its length, X / Y →
+;   its text (CSE's own memory, where the KERNAL reads a name).  The
+;   text is the OPEN's name, which an OPEN
+;   on the command channel sends as a command (disk.md).
 ; ═════════════════════════════════════════════════════════
-.proc floppy_read_status
+floppy_read_status:
+        lda #0                  ; no command: an empty name sends nothing
+.proc floppy_cmd
+        KCALL SETNAM            ; first: the probe leaves the name alone
         ; Probe the drive first: OPEN with an empty name sends nothing,
         ; and CHKIN on a missing device hangs in the KERNAL's talk
         ; turnaround (TKSA waits for a talker to pull CLK).
@@ -339,9 +346,7 @@ _close2:
 .endif
         bmi @done               ; device not present
 
-        ; OPEN 14,8,15,""
-        lda #0
-        KCALL SETNAM            ; empty filename
+        ; OPEN 14,8,15,"" (or the command)
         lda #14                 ; lfn
         ldy #15                 ; secondary (command channel)
         jsr _open_lfn
@@ -389,7 +394,11 @@ _probe:
 .endif
 
 ; ═════════════════════════════════════════════════════════
-; list_directory — the directory listing of cur_device
+; list_directory — the directory listing of fs_key's unit
+;   In: A = the length of the listing's name, X / Y → the name ("$",
+;       "$:pattern"; CSE's own memory); fs_key+1 = the unit (the REPL's `$`:
+;       cur_device, so its status read after the listing is that
+;       device's).
 ;
 ; c64: streams the listing — OPEN "$" (SA 0) on DIR_LFN, CHKIN, CHRIN
 ; — and prints each entry as it arrives: no buffer, so nothing of the
@@ -412,18 +421,7 @@ _probe:
 DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .endif
 .proc list_directory
-        ; fs_key := "$" on cur_device: the name from RAM (W6), and the
-        ; REPL's status read after the listing that device's
-        ldx cur_device
-        stx fs_key+1
-        lda #'$'
-        sta fs_key+2
-        lda #0
-        sta fs_key+3
-        lda #1                  ; SETNAM "$"
-        ldx #<(fs_key+2)
-        ldy #>(fs_key+2)
-        KCALL SETNAM
+        KCALL SETNAM            ; the caller's name: "$", "$:pattern"
 
 .ifndef PLATFORM_DIR_BUFFER
         jsr _probe              ; probe: CHKIN on a missing device hangs
@@ -442,7 +440,7 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
 .else
         ; SETLFS 0,device,0  (SA=0 → load to given address)
         lda #0
-        ldx cur_device
+        ldx fs_key+1
         ldy #0
         KCALL SETLFS            ; (not _setlfs: its SETBNK is the user's)
 

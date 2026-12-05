@@ -20,7 +20,7 @@ BLOCKS_TOTAL = 664              # a formatted 1541 disk
 DIR_LOAD_ADDR = 0x0401          # the "$" file's load address
 
 _DOS_MESSAGES = {
-    0: " OK", 1: "FILES SCRATCHED", 26: "WRITE PROTECT ON",
+    0: " OK", 1: " FILES SCRATCHED", 26: "WRITE PROTECT ON",
     30: "SYNTAX ERROR", 31: "SYNTAX ERROR", 33: "SYNTAX ERROR",
     34: "SYNTAX ERROR", 61: "FILE NOT OPEN", 62: "FILE NOT FOUND",
     63: "FILE EXISTS", 64: "FILE TYPE MISMATCH", 72: "DISK FULL",
@@ -299,8 +299,15 @@ class Drive1541:
         padded with shifted spaces, the ID and "2A"), one line per file
         (blocks; name in quotes; type, `<` if locked),
         and "BLOCKS FREE.".  `spec` (after the "$"): an optional drive
-        digit and ":pattern"."""
-        pattern = spec.partition(b":")[2] if b":" in spec else b"*"
+        digit and ":pattern"; text without a colon is the pattern too,
+        as a 1571 and CBDOS take it (a name one byte too long lists
+        nothing: TODO § M4 — L3, the record)."""
+        if b":" in spec:
+            pattern = spec.partition(b":")[2]
+        elif spec and not spec.isdigit():
+            pattern = spec              # no colon: what follows the `$`
+        else:
+            pattern = b"*"
         out = bytearray(DIR_LOAD_ADDR.to_bytes(2, "little"))
 
         def line(number, text):

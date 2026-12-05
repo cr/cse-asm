@@ -2620,7 +2620,10 @@ and the DOS as the bus sees it:
   first file matching the name (`?` and `*` wildcards, any type unless
   one is given).  A write commits the file when its channel is closed;
   `@` replaces an existing file in its directory slot.  Channel 0 with
-  `$` (also `$0`, `$:pattern`) reads the directory.
+  `$` (also `$0`, `$:pattern`) reads the directory; text after the `$`
+  without a colon is the pattern too, as a 1571 and CBDOS take it (a
+  name sent a byte too long lists nothing — the bug Tier X found in
+  L3, TODO § M4 — L3: the record).
 - **Channel 15** takes commands — sent as `OPEN`'s name or `PRINT#`ed
   and run at `UNLSN` — and sends the status.  Commands: `S:pat[,pat…]`
   scratch (unlocked files only), `R:new=old` rename, `N:name[,id]` new
@@ -2629,7 +2632,8 @@ and the DOS as the bus sees it:
 - **The status** is the CBM DOS string `NN,TEXT,TT,SS` sent with a
   trailing CR, EOI on the CR; once read out it is `00, OK,00,00`.  At
   attach it is `73,CBM DOS V2.6 1541,00,00`.  Codes: 00 OK, 01 FILES
-  SCRATCHED (TT = the count), 26 WRITE PROTECT ON (a write, scratch,
+  SCRATCHED (TT = the count; with the 1541's space after the comma,
+  as 00), 26 WRITE PROTECT ON (a write, scratch,
   rename or new on a protected disk), 30/31/33/34 SYNTAX ERROR (bad
   parameter, unknown command, wildcard in a written name, no name),
   62 FILE NOT FOUND, 63 FILE EXISTS (a write without `@`, a rename

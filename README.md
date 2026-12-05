@@ -563,7 +563,7 @@ How a run, a break and a step behave: [Debugging](#debugging).
 | `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9 |
 | `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
 | `D` | `D "sprites"` / `D "table,s"` / `D "9:sprites"` | A file's bytes into the source as `.db` rows, eight a row, before the cursor's line; a PRG's load address is left out |
-| `$` | `$ [DEVICE]` | Directory listing; DEVICE (an expression, 4–30) also becomes the current drive (default 8) |
+| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30) also becomes the current drive (default 8).  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
 
 The names and the address arguments: [Files and disks](#files-and-disks).
 
@@ -729,6 +729,22 @@ IEC drives (a 1571 on the C128 loads fast).  On
 the MEGA65 units 8 and 9 are usually the internal drive or a mounted
 D81, the others IEC drives.  A directory listing does not touch your
 memory; RUN/STOP stops it (`break`).
+
+A quoted text after `$` talks to the drive in its own language:
+
+    0801:$ "s:old"
+    ; 01, files scratched,01,00
+    0801:$ "r:new=old"
+    ; 00, ok,00,00
+    0801:$ 9 "$:a*"
+
+The text goes to the drive as you typed it — scratch (`s:`), rename
+(`r:new=old`), format (`n:name,id`), initialize (`i`), validate
+(`v`), and on an SD2IEC or a CMD drive the directories (`cd:name`) —
+and the row printed is the drive's answer.  CSE does not ask before a
+scratch or a format.  A text that begins with `$` is a listing by
+pattern.  The drive is the one in front of the quotes (`$ 9 "i"`), or
+the current one.
 
 ## Editor
 

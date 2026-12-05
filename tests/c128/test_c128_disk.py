@@ -129,6 +129,21 @@ def test_dollar_lists_the_drive_then_its_status(emu, drive):
     assert emu.memory.phys[LDTND] == 0
 
 
+def test_a_dos_command_and_a_listing_by_pattern(emu, drive):
+    """repl.md § Directory listing: `$ "text"` — the text read in
+    line_buf, CSE's bank, as the command channel's name and as the
+    listing's."""
+    for n in ("OLD", "AXE", "KEEP"):
+        drive.put(n, b"x")
+    assert run(emu, '$ "s:old"') == ["; 01, files scratched,01,00"]
+    assert drive.names() == [b"AXE", b"KEEP"]
+    assert run(emu, '$ "$:a*"') == ['; "cse test        " 01 2a',
+                                    'l "axe,p"; 1 blocks',
+                                    "; 662 blocks free.",
+                                    OK]
+    assert emu.memory.phys[LDTND] == 0
+
+
 def test_dollar_lists_another_unit(emu, drive):
     emu.attach_drive(9).put("NINE", b"x", "SEQ")
     assert run(emu, "$ 9") == ['; "cse test        " 01 2a',
