@@ -4968,6 +4968,105 @@ are entered by the REPL with the KERNAL in — an entry stub each, and
 editor.s, unread this round.  Size baseline reset (`make
 size-baseline`); the CDD Log has the round's entry.
 
+### M4 — L3 (DOS commands under `$`): the design (2026-12-05, for the operator's rulings)
+
+L3 as filed ([below](#the-loop-around-it)): the drive's command
+channel from the REPL — scratch, rename, initialize, format, and on
+an SD2IEC or a CMD drive the directories (D1: `cd:name`).
+
+**What the code gives** *(read 2026-12-05)*:
+- `floppy_read_status` (disk.s) already opens the command channel:
+  the device probed, `OPEN 14,unit,15` with an empty name, the answer
+  read into `fl_buf`, closed.  An `OPEN` on channel 15 *with* a name
+  sends that name as a command.  So a command is the same routine
+  with its `SETNAM` moved to the front and a second entry
+  (`floppy_cmd`: A the length, X / Y the text): **no new bytes in
+  disk.s**.
+- A quoted name stays where it was typed (`parse_filename`: in
+  `line_buf`, NUL-terminated, CSE's own RAM, PETSCII as the DOS wants
+  it), so the command needs no copy and no 16-character limit — it is
+  as long as the row holds (31 characters after `$ "` on 40 columns,
+  71 on 80).
+- `disk_done` prints `fl_buf` as the status row; `$` is not among the
+  commands RETURN repeats (`. d m t o`).
+- `$`'s argument today is an expression (`$ 9`, `$ 8+1`,
+  `$ lib_unit`): a bare `$ i` or `$ s:old` would read `i` and `s` as
+  symbols.  That is why the filed sketch (`$ s:file`) does not work as
+  written.
+- The test drives (`Drive1541` behind C64Emu, M65Emu's unit 10 and
+  C128Emu) already run `S`, `R`, `N`, `I`, `V`, `UJ` and answer as a
+  1541 does; Tier X has the real CBDOS (xmega65, unit 8) and a real
+  1571 (x128).
+- Room: the 6510 has 146 B resident, the 6502 132 B; the m65 is
+  215 B under its 122nd block, the c128 240 B under its 95th.
+
+**The shape proposed**: `$ [DEV] ["command"]`.
+
+    0801:$ "s:old"
+    ; 01, files scratched,01,00
+    0801:$ "r:new=old"
+    ; 00, ok,00,00
+    0801:$ 9 "cd:lib"
+    ; 00, ok,00,00
+    0801:$ "uj"
+    ; 73,cbm dos v2.6 1541,00,00
+
+- Without a command `$` lists, as today.  With one it sends the text
+  between the quotes to the drive, as written, prints the drive's
+  answer as the status row, and lists nothing.
+- DEV is what it is today: 4–30 becomes the current drive, for good,
+  before the command goes out.
+- The answer is the drive's own judgement and is printed as it comes
+  (`62, file not found,00,00` is a row like `00, ok,00,00`): CSE adds
+  no `;?fail` of its own, except when no drive answers at all.
+- A quote left open, or text after the closing quote, is `;?syntax`
+  and sends nothing.
+- A long job (a format: ~80 s on a 1541) holds the prompt until the
+  drive answers; RUN/STOP+RESTORE gets out as from any transfer
+  (`disk_abort`).
+
+**The rulings asked:**
+
+1. **The form**: quoted, `$ "s:old"` *(recommended: the one form that
+   does not collide with DEV, and it is how every other name is
+   typed)* — or bare, `$ s:old`, which needs a rule telling a command
+   from an expression (a `:` in it, say; `$ i` and `$ v` then need one
+   too).
+2. **Scratch and format**: sent as typed, no question *(recommended:
+   the guardrails ruling of 2026-11 — an informed user, the fewest
+   guards; `s "name"` already replaces a file without asking, and the
+   drive's row says how many files went)* — or `;!scratch? y/n` before
+   a command that begins with `s` or `n` (`query_user`, ~20 B) — or a
+   letter of its own for scratching (more code, a second way to do
+   one thing).
+3. **The unit**: `$ 9 "cmd"`, the switch `$ 9` already is
+   *(recommended)* — or also a `9:` prefix inside the quotes for one
+   call, as file names take it (`$ "9:s:old"`: ~20 B more, and it
+   reads badly next to the DOS's own `0:`).
+4. **A listing with a pattern**: `$ "$:a*"` — a command that begins
+   with `$` lists with that pattern in place of the plain `$`
+   (useful on an SD2IEC directory or a full D81; ~25 B, the name
+   through `fs_name`, so 16 characters).  *Recommended: not in L3;
+   filed as an Idea* — say so if you want it now.
+
+**Not in L3**: D3's block commands (`$ r T S`) — they need a buffer
+channel and code of their own, and their bare words meet ruling 1's
+question again; decided when D3 comes.  What the m65's CBDOS accepts
+beyond scratch and rename is read in xmega65 when the tests are
+written, and recorded in disk.md § On m65.
+
+**Cost**: ~45 B estimated, 60–80 B stated, resident, the same on all
+four (the handler in repl.s: the quote test, the length, the call,
+the no-drive row); the m65's help line changes (`$ [dev] ["cmd"]`,
+~14 B).  No block crossing and no floor move expected.  Tests first:
+`TestDosCommand` in `test_repl_disk.py` (scratch, rename, an error
+answer, DEV with a command, no drive, the open quote, text after the
+quote), one each on the m65's unit 10 and the c128, and in Tier X a
+scratch on the D81 through CBDOS and on the D71 through the 1571.
+Docs: repl.md § Directory listing (which says "there are no drive
+commands"), disk.md (`floppy_cmd`), README § Drives and the command
+table, help.txt.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -5191,7 +5290,8 @@ without an object format.
   (§ Planned › Help) later.
 - [ ] **L3. DOS commands under `$`** (§ Planned › REPL): `$ s:file`,
   `$ i`; scratching with a confirmation, or its own letter — the
-  operator's call.
+  operator's call.  **Designed 2026-12-05**, the rulings asked:
+  [the design](#m4--l3-dos-commands-under--the-design-2026-12-05-for-the-operators-rulings).
 - [ ] **L4. The debugger** (§ Planned › Debugger): the note when `t`
   steps over a ROM `JSR`; the run time on the `j` / `g` exit panel
   (the jiffy clock, PAL / NTSC from `$02A6`); the fast trace chain on
