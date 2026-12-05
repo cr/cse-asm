@@ -34,6 +34,61 @@ is per-session, the project's working state recap.
 
 ---
 
+## v1.2 M4's L3, the unit, and Code review 9 — the whole code base (2026-12-05)
+
+L3 (`$ "text"`: DOS commands, listings by pattern), the unit in the
+status bar and in `$`'s text (`w:` / `work:`; the default moved by
+status `00` alone), then a full review round before M4's last items.
+
+### What worked
+
+- **Five read-only survey agents, one per module group, then five
+  worktree agents for the bytes**, each owning disjoint files: 40
+  commits landed one at a time with no conflict, every round green on
+  its own and together.  The two-wave split — bytes by the agents,
+  placement by the integrator — kept the one shared budget (the C64's
+  cold room) in one hand.
+- **Placement first where no stub is needed.**  The decoder's tables
+  and the classifiers sit behind banking that already exists; two
+  commits moved 593 B without an instruction changing.
+- **Reproducing an agent's bug claim before writing a word of the
+  delta.**  E1 (the find prompt's blip writing the name heap) was
+  confirmed on C64Emu in minutes, and a scan of everything cold code
+  reaches showed it was the only one.
+- **The real drives in Tier X** caught L3's unterminated listing name
+  before the commit: the virtual drive was more lenient than a 1571
+  and CBDOS, and is now as strict.
+
+### What didn't
+
+- **Code review 8 introduced E1.**  Its verification asked whether
+  cold code calls the KERNAL, not whether code at `$34` writes I/O;
+  the heap moved into exactly the RAM such a write reaches (C35).
+- **The audits trusted segment names.**  The KERNAL-free check had
+  never seen the code placed with `SEG_PASS` since M3 — clean by luck,
+  not by check, until this round taught it the macros.
+- **Second implementations again** — the editor's own decimal printer
+  and number parser, the assembler's own commit and name check, two
+  snapshot loops — each written beside a routine that already did it
+  (C36).
+- **An uncommitted attempt sat in the shared checkout** when the round
+  began (L5 and a status-bar move), left by an interrupted turn: set
+  aside as a patch, to be re-applied.
+
+### Suggested amendments
+
+C35 (code that runs at `$34` is checked for I/O writes), C36 (the cost
+line names the helper it reuses) — filed in
+[TODO § CDD amendments pending](TODO.md#cdd-amendments-pending).
+
+### Closing summary
+
+The round took 546 / 532 / 587 / 600 B off the four builds and four
+pages of workspace back on the C64 (floor `$9500`, 35 K), with 187 /
+161 B resident and 107 / 385 B cold in reserve for L4 and L5; the
+c128's packed area has 246 B and its high regions 72 and 359.  One
+live bug fixed, one low-severity m65 bug filed.  Nothing is pushed.
+
 ## v1.2 M3, L2 and Code review 8 — the room (2026-12-05)
 
 `.out` and `.bin`, the c128's name heap under the I/O, `D`, paging —

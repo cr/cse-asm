@@ -5212,7 +5212,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
 58.
 
 **Follow-ups:**
-- [ ] **A review round before the next C64 or c128 code** (Code review 9, [the delta](#code-review-9--the-whole-code-base-the-delta-2026-12-05-go-given)): 26 / 12 B
+- [ ] **A review round before the next C64 or c128 code** (Code review 9, [the record](#code-review-9-the-record-2026-12-05)): 26 / 12 B
   resident on the C64, 60 B over three pockets on the c128.  The
   status bar's drawing is resident on the C64 (`SEG_XCODE`); the
   editor's render path is a candidate for its cold half.
@@ -5220,7 +5220,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
-### Code review 9 — the whole code base: the delta (2026-12-05; Go given)
+### Code review 9 — the whole code base: the delta (2026-12-05; Go given, done: the record below)
 
 *The operator, 2026-12-05: "OK, finish M4.  Before moving code around,
 activate the cse code review skill and review the entire code base."*
@@ -5362,6 +5362,95 @@ cold, a later round makes the render path cold-only, no dual stub).
 **The operator's answer (2026-12-05):** "Go, all rounds" — the five
 rulings as recommended.  The uncommitted work is set aside (the patch
 kept in the session's scratchpad, re-applied to L5 after the round).
+
+### Code review 9: the record (2026-12-05)
+
+**Landed** (b72a5a1c..230977ea, nothing pushed): the bug fix, five
+byte rounds by worktree agents (wave 1, landed one commit at a time
+with `land.sh`), two placement commits in the main checkout (wave 2),
+the budgets and the floor.
+
+| Round | Commits | 6510 | 6502 | m65 | c128 |
+|---|---|---|---|---|---|
+| E1 — `io_blip` banks the I/O in (the bug) | 6ab06886 | +10 | +10 | 0 | 0 |
+| D — system: the C64's boot steps in the loader (S2), the listing through `fs_getc` on LFN 2 (S7, S8), S10, one more | 360bdbab..917c55e0 (4) | −25 | −25 | −4 | −34 |
+| A — assembler: A2–A11, A13, A14, the operators' layout | 8afabcb6..804b5a00 (11) | −125 | −125 | −113 | −125 |
+| C — REPL: R10–R14, three string aliases | 812be514..799a7d26 (6) | −109 | −109 | −100 | −118 |
+| B — editor, gap buffer: E4–E13, five known-flag branches | (10) ..f9184fed | −247 | −247 | −262 | −251 |
+| E — debugger, dasm, breakpoints: G1, G4–G16 | fbd4ecb2..be5b34fc (9) | −50 | −36 | −108 | −72 |
+| Wave 2 — placement: the decoder's tables, the directive tables (G2); the opcode lookup and the classifiers (A1's first slice) | 4d52640e, f08c934b | 0 | 0 | 0 | 0 |
+| **Total** (against e7eb3a60) | | **−546** | **−532** | **−587** | **−600** |
+
+Sizes 21 443 → 20 897, 21 176 → 20 644, 31 181 → 30 594, 24 227 →
+23 627; budgets 84 / 83 / 122 / 95 → **82 / 81 / 120 / 93** (230977ea).
+**The C64 floor `$9100` → `$9500`** on both builds — four pages, the
+workspace 34 K → 35 K; resident room 187 B (6510) / 161 B (6502), cold
+room 107 B / 385 B (the 6510's ~100 B the reserve for L4, as ruled).
+The c128: packed area 29 → 246 B (the floor stays `1.8700`, 10 B short
+of a page), KHIGH 27 → 72 B, XHIGH 4 → 359 B.  The m65: 638 B under its
+old budget, 126 B under the new.  The estimate was ~1 100 / 1 350 B of
+C64 resident room and four or five pages; measured 1 073 / 1 055 B
+resident and four pages each: the 6502's fifth page waits for the
+decoder's code (below).
+
+**Behaviour changes, as listed** (each with its test first): S7 the
+listing's error mask `$83` and its counts in `disk_seq_bytes` /
+`_lines`; S8 the listing on LFN 2; G9 an unarmed C64 step slot keeps
+its stale bytes.  **Contract changes inside CSE** (docs and tests
+updated): `dasm_insn` takes the CPU view in X and the PC in a 2-byte
+`_dasm_ptr` (`dasm_insn_pre` gone); `asm_line` returns no X;
+`expr_error_str` clamps nothing; `asm_opr` is `expr_val`'s alias (its
+two ZP bytes a hole on every build); `_au_commit` is `expr_add_y`;
+`io_word_end` (cse_io.s) is the assembler's word end; the editor's
+scrolls no longer redraw the position; `cold_steps` (C64) runs
+`_main`'s one-time steps from the loader.
+
+**The audits**: the platform audit read segments by name and missed
+the segment macros — its KERNAL-free check had never seen the pass
+code under `SEG_PASS` (clean now that it does), and its raw-byte check
+read `SEG_COLD_DATA` as code.  `dev/audit_platform_literals.py` reads
+the macros as the segments they select on the c64.
+
+**Verified**: `verify.sh b72a5a1c..HEAD` (every landed commit
+clean-built, sizes within its own budgets); the main suite 1 807 in
+~69 s (of 70), tests/c128 304 in ~71 s (of 75), Tier X; the clean build
+of the head equals the checkout's.
+
+**The next round's pool**, verified as candidates (each about 1:1
+resident for cold, so the cold room bounds them — 107 B / 385 B left):
+the decoder's code itself (G2 rest, ~300 B; the 6502's fifth page);
+expr's, addr_mode's and asm_line's bodies (A1's rest, ~1 700 B; every
+path into them banks out already); the REPL's KERNAL-free handlers
+behind one cold dispatch path (R0–R9); the editor's key path and
+`enter_editor` (E2, E3: then the render path is cold-only);
+`list_directory`'s formatter (S1), the file-name parse (S3), the `i`
+strings (S4), `kernal_screen_reset` (S9); the 6502's length table
+(G3).  S5 (the open-string builder) changes `cold_enter`'s protocol:
+weigh it on its own.  `io_repc` loses its last caller if `?`'s spaces
+go through `str_2sp` — the routine and its unit tests retire together
+(~16 B a build).  **Refused** as in the delta: A12, A15, E9's comma
+form, the `puts` macro, a trampoline, data in IOBSS, `t o c j g C x`
+cold.
+
+**Bug filed (m65, low)**: a breakpoint at flat `0.0000` passes
+`far_bp_ok` but is stored as an all-zero slot, which `patch_all`, the
+list and the break match read as empty — set, never patched, never
+listed.  Read in the code (repl.s `bp_flat_ok` → mem.s `far_bp_ok`;
+breakpoints.s `SLOT_OR_X`), not run.  The C64 and the c128 refuse
+addresses below the workspace.
+
+**Size escape** (README § Escape Analysis: more than 5 % of a module):
+the editor (−247 B of ~4 030, 6 %) and expr (−~70 of 1 120, 6 %).  The
+classes: second implementations (`div10` beside cse_io's `io_utoa`;
+the go-to's own number parser beside expr's `parse_decimal`; two
+snapshot loops; `_au_commit` beside `expr_add_y`; `_name_ok` beside
+`is_ident`), contract shape (`ed_mark_edited` after a full redraw;
+unread X returns), dead state (`asm_opr`'s copy, `_arg_count`,
+`dasm_buf`'s 8 spare bytes, `DIR_LFN`), layout.  The trigger was room,
+not the size trend: since Code review 7 the features came faster than
+the rounds, and three of the second implementations are older than the
+helper they duplicate was known to their author — the Step 1 cost line
+asks "what does it cost", not "who has it already".  Amendment C36.
 
 ### The assembler (the focus)
 
@@ -12465,6 +12554,13 @@ shape; *project-specific* items belong to CSE alone.
   test.  Evidence: Code review 8 moved the name heap under the I/O,
   and the find prompt's refusal blip, cold, has written its SID
   registers into it since.
+- [ ] **C36 — the cost line names the helper it reuses** (Code review
+  9; [CDD Log](cdd_log.md)): README § The CDD Method, Step 1's cost
+  line — a feature that formats, parses, scans or copies names the
+  existing routine that does it (or says none does).  Evidence: the
+  editor's `div10` beside `io_utoa`, its go-to parser beside expr's
+  `parse_decimal`, `_au_commit` beside `expr_add_y`: Code review 9
+  removed them as second implementations.
 
 - [ ] **C31 — the doc audit after `git add`** (M2's L1, 2026-12-04;
   [CDD Log](cdd_log.md)): the ownership audit reads tracked files, so
