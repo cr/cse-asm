@@ -13,6 +13,7 @@
 | [`tests/integration/test_m65_repl.py`](../../tests/integration/test_m65_repl.py) | test contract — Tier I on the m65 PRG: the cold start, the REPL and the debugger typed |
 | [`tests/integration/test_repl_disk.py`](../../tests/integration/test_repl_disk.py) | test contract — Tier I disk-command paths (`l`, `s`, `$`) routed through `exec_line`, on C64Emu with a virtual 1541 |
 | [`tests/integration/test_repl_edit.py`](../../tests/integration/test_repl_edit.py) | test contract — `e [LINE]` through `run_line` on C64Emu: the line centred and clamped, bare `e` at a failed assembly's first error and forgotten after an entry, the REPL's row and prompt ([§ `e`](#e--edit-at-line)) |
+| [`tests/integration/test_repl_data.py`](../../tests/integration/test_repl_data.py) | test contract — `D "name"` through `exec_line` on C64Emu with a virtual 1541: the rows of eight, a PRG's load address left out, the name's type, the rows assembled back; before the cursor's line, the cursor's line and the mark; the REPL's rows and refusals; a full buffer's whole rows |
 
 **Test coverage** — also in Tier X ([`tests/emulator/test_m65_d81.py`](../../tests/emulator/test_m65_d81.py), owned by disk.md): the D81 session, each ROM: `j 4.2000` of a program poked into bank 4: the KERNAL's map record holds the far map from the first instruction, a CBDOS call returns into bank 4, `r` shows `ml:e400`.
 Further REPL contracts live with the subsystem they exercise:
@@ -234,7 +235,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (73 bytes; 160 on m65):** on c128 the rows marked c128 beside
+**BSS (75 bytes; 162 on m65):** on c128 the rows marked c128 beside
 them (22 bytes, C8a and C8b; the raw window's five cells moved to
 cse_io.s with it, C8c); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
@@ -261,6 +262,8 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 | `c_pass`, `c_val`, `c_k` (m65) | 1 + 1 + 1 | `cmd_color` (§ `C`): the pass (0 check, 1 set), the byte read, the position shown |
 | `block_size` | 2 | Block size |
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
+| `dat_n` | 1 | `D`: the open row's characters so far (0: a row starts; `DAT_ROW`, 36: its end); `$80`: the buffer was full |
+| `dat_val` | 1 | `D`: the byte `dat_byte` is writing |
 | `_arg_count` | 1 | Numeric argument count from the last `l`/`s` parse (0–2) |
 | `line_buf` | 42 (m65 82) | Screen line capture buffer: the widest row, its NUL and a spare |
 | `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end); c128: zp.s's last page-0 cell, `$8F` ([zp.md § The c128 page 0](zp.md#the-c128-page-0)) |
@@ -286,10 +289,10 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 `step_next_hi`; m65 `run_bank`, `seed_bank_state`, `swap_image`,
 `peek_far`), main
 (`cse_refresh`, `cse_end_debug`, `end_debug_body`), editor (`ed_save_source`, `ed_load_source`,
-`ed_new`, `ed_save_lines`, `ed_save_bytes`), gap_buffer
-(`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`; m65
+`ed_new`, `ed_save_lines`, `ed_save_bytes`, `ed_go_line`, `ed_here`, `ed_cur_line` — on the c128 zp's), gap_buffer
+(`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
 `ed_total_lines`, `clip_base`), disk
-(`list_directory`, `disk_load_prg`, `disk_save_prg`,
+(`list_directory`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
 `floppy_read_status`, `fl_buf`, `fs_name`, `fs_key`), mem (c64
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
@@ -843,6 +846,7 @@ nothing else happens — no step, no cold preview (as `j`).
 |-----|--------|-----------|----------------------|-----------------------------------------|
 | `l` | load   | yes       | `l "proj"` / `l "proj" $2000` | Load SEQ by default; PRG when address arguments are present |
 | `s` | save   | yes       | `s "proj"` / `s "proj" $2000` | Save SEQ by default; PRG when address arguments are present |
+| `D` | data   | —         | `D "sprites"`         | A file's bytes into the source as `.db` rows, before the cursor's line ([§ `D`](#d--a-file-as-data-rows)) |
 | `$` | directory | —      | `$`, `$ 9`            | Directory listing; selects a device first.  See [§ Directory listing](#directory-listing). |
 
 ### Project-name and filename semantics (`l` and `s`)
@@ -1815,6 +1819,46 @@ RETURN on in place:
 choose the nine highlight colours for them; `C 0f 0b 0f 0e 18 12 14 03`
 sets the comments' colour (and the rules choose symbol to info).  The
 row is 37 columns: it fits 40.
+
+### `D` — a file as data rows
+
+`D "name"` reads a file and writes its bytes into the source as rows
+of `.db`, eight bytes a row — data to see and edit in place (`.bin`
+keeps data a file: [assembler_syntax.md § `.bin`](../assembler_syntax.md#bin--load-a-binary-file)).
+
+    D "spr"                 ; a PRG: its load address is not data
+    D "9:table,s"           ; a file without one, from unit 9
+
+- **The name** is as written, with a unit prefix as everywhere
+  (`fs_name`; over 16 characters `;?too long`): `"name"` or `"name,p"`
+  a PRG — its first two bytes are the load address, not data —,
+  `"name,s"`, `"name,u"` and `"name,r"` files read whole (disk.s's
+  `fs_type`).  The project's name is not touched.  No name, or no
+  closing quote: `;?syntax`.
+- **The rows**: a tab, `.db `, then `$hh` values with commas — 36
+  columns, on every machine; the last row as long as the bytes left.
+  They go in **before the line the editor's cursor is on**, which
+  stays the cursor's line (`e N`, RUN/STOP, then `D`); the view is
+  centred on it, a mark set in the editor is dropped, the source is
+  dirty.
+- **The REPL's rows**: `; load "name"...`, then the drive's status
+  row.  A file that cannot be read: `;?fail` before the status, the
+  rows read so far staying.
+- **A full buffer**: the row that does not fit is taken out again
+  whole, the read stops, `;?too big` — the text holds whole rows only.
+
+`parse_filename` answers C = 1 for a name without its closing quote
+(`l` / `s`: `get_filename` leaves through its pop-trick; `D`:
+`;?syntax`).  `cmd_data` (repl.s): `parse_filename`, `fs_name`, the cursor to its
+line's start (`ed_here`, editor.s), then disk.s's `disk_read_prg` with
+the byte routine `dat_byte`: each byte through `dat_put` → `gb_insert`
+— the row's prefix (`dat_pfx`) when the row counter `dat_n` (its
+characters so far) is 0, else a comma; `$` and two hex digits; at 36
+characters `dat_eol`: the CR, `dat_n` := 0, `ed_cur_line` + 1 (the
+cursor's line moved down a line).  An insert the buffer refuses:
+`dat_undo` — `dat_n` characters out again (`gb_backspace`), `dat_n` :=
+`$80` — and C = 1 to the read loop.  After the read: an open row's CR
+(`dat_eol`), `ed_here` again (the view), then the outcome's row.
 
 ### `e` — edit at line
 

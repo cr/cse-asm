@@ -271,12 +271,12 @@ The ordering rule for batch callers is in
                         and undo record (4 B: a line and a word), the
                         assembler's open `.out` file key (19 B) — in
                         the linker's order
-    $EFA6-$FFF9  KDATA  lookup tables, then KCODE cold code (4146 B)
+    $EFA6-$FFF9  KDATA  lookup tables, then KCODE cold code (4166 B)
     $FFFA-$FFFB  NMI vector shadow → cse_nmi_handler
     $FFFC-$FFFD  RAM under the reset vector → KERNAL_COLD (never fetched)
     $FFFE-$FFFF  IRQ/BRK vector shadow → cse_brk_handler_early
 
-    KBSS 4006 B · KDATA + KCODE 4146 B · vectors 6 B (one run; the 6510 build)
+    KBSS 4006 B · KDATA + KCODE 4166 B · vectors 6 B (one run; the 6510 build)
 
 The REPL screen save (1000 B) is not here but under the I/O,
 `$D000–$D3E7` (the `IOBSS` segment;
@@ -303,8 +303,8 @@ then KCODE follow them.  So the cold code has whatever room KBSS and
 KDATA leave, and any of the three growing into the vectors fails the
 link (test_makefile_guards.py checks the order and the area's end).
 The 6510's KDATA is 681 B and the 6502's 400 B (`make size` lists
-them, and KBSS), so KCODE has 3 499 / 3 780 B; it holds 3 465 B,
-34 / 315 B free (since M3's `.out` and `.bin`, 2026-12-04).  Nothing in KBSS has a fixed address: code and
+them, and KBSS), so KCODE has 3 499 / 3 780 B; it holds 3 485 B,
+14 / 295 B free (since M3's `D`, 2026-12-05).  Nothing in KBSS has a fixed address: code and
 tests take the addresses from the linker (the map).
 
 **Cold code (KCODE).**  Code that runs seldom and calls no KERNAL
@@ -1082,7 +1082,8 @@ the assembler through the MMU and the two states (+711 B) at
 breakpoints and steps outside RAM 0 (+245 B) at **`1.8000`**, 22 411
 B — the line, where M2 and M3's `.out` / `.bin` kept it (23 602 B).
 The name heap's move under the I/O (2026-12-04: KBSS 3 983 → 1 679 B
-for 15 B of `XCODE`) puts the floor at **`1.8900`**, 23 617 B.
+for 15 B of `XCODE`) puts the floor at **`1.8900`**, 23 617 B; M3's
+`D` (+274 B) at **`1.8800`**, 23 891 B.
 
 No session writes the image — `CODE`, `RODATA`, `KDATA`, `KCODE`,
 `XCODE` (`test_no_image_writes`, tests/c128): the ROM installation's

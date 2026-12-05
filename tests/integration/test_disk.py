@@ -488,3 +488,25 @@ class TestTypes:
         e.jsr(e.sym("disk_save_prg"), a=2, x=0)
         assert (e.a, e.x) == (0, 0)
         assert d.find("FOO").type == type_ and d.get("FOO") == data
+
+
+class TestReadPrg:
+    """disk.md § disk_read_prg: the stream's bytes to a routine, the
+    file's type in fs_type."""
+
+    def test_every_byte_goes_to_the_routine_the_address_first(self, drv):
+        e, d = drv
+        d.put("FOO", b"\x00\x40\x01\x02", type="PRG")
+        _set_name(e, b"FOO")
+        e.jsr(e.sym("disk_read_prg"), a=LOAD_FN & 0xFF, x=LOAD_FN >> 8)
+        assert (e.a, e.x) == (0, 0)
+        assert bytes(e.memory[DST_BUF:DST_BUF + 4]) == b"\x00\x40\x01\x02"
+        assert e.memory[e.sym("fs_type")] == ord("P")
+
+    def test_a_name_that_ends_r_is_no_prg(self, drv):
+        e, d = drv
+        d.put("FOO", b"\x00\x40\x01", type="PRG")
+        _set_name(e, b"FOO,R")
+        e.jsr(e.sym("disk_read_prg"), a=LOAD_FN & 0xFF, x=LOAD_FN >> 8)
+        assert e.memory[DST_IDX] == 3 and e.memory[e.sym("fs_type")] == ord("R")
+

@@ -13,6 +13,7 @@
         .export floppy_read_status, fl_buf
         .export list_directory, disk_abort
         .export disk_load_prg, disk_save_prg
+        .export disk_read_prg, fs_type  ; repl.s: `D`'s read
 .ifdef PLATFORM_DISK_ACC
         .export callback                ; repl.s: `s`'s byte routine (sv_byte)
 .endif
@@ -118,7 +119,7 @@ fs_name:
 ;   Write mode prepends "@:" (save-with-replace).  Appends
 ;   ",<type>,<mode>" — only ",<mode>" if the name already ends with
 ;   ",s" / ",p" / ",u" (the type then the name's: fs_type), nothing if
-;   it ends with ",r" / ",w".
+;   it ends with ",r" / ",w" (fs_type that letter: no PRG).
 ;   Out: C = 0: open, CHKIN 2 ('r') or CHKOUT 2 ('w'); the counters
 ;        cleared (disk_seq_bytes 0, disk_seq_lines 1: N CRs are N + 1
 ;        lines), eof_flag 0.
@@ -158,9 +159,9 @@ fs_name:
         bne @add_full           ; no comma → full suffix needed
         lda open_buf-1,x        ; the last char
         cmp #'r'
-        beq @done
+        beq @whole
         cmp #'w'
-        beq @done
+        beq @whole
         cmp #'s'
         beq @typed
         cmp #'p'
@@ -169,6 +170,8 @@ fs_name:
         bne @add_full
 @typed: sta fs_type             ; the name's own type
         beq @add_mode           ; (always: the compare matched)
+@whole: sta fs_type             ; ,r / ,w: no PRG
+        beq @done               ; (always)
 
 @add_full:                      ; ,<type> — then ,<mode> below
         lda #','
@@ -814,25 +817,28 @@ DIR_LFN = 3                     ; the listing's file (SEQ uses 2, status 14)
         rts
 .endproc
 .endif
-.ifdef PLATFORM_DISK_ACC
 ; ═════════════════════════════════════════════════════════
-; disk_load_prg (c128, C8b) — the PRG "<name>,p,r" on the stream, every
-; byte, its header's two first, handed to the byte routine A/X
-; (repl.s ld_byte: C=1 stops the load) until fs_getc ends.  fs_key =
-; the name.  Out: A = 0 the file read or stopped, 1 the drive failed
+; disk_read_prg — the file "<name>,p,r" (or the name's own type) on the
+; stream, every byte, a PRG's header's two first, handed to the byte
+; routine A/X (C=1 from it stops the read) until fs_getc ends.  fs_key
+; = the name.  Out: A = 0 the file read or stopped, 1 the drive failed
 ; (fs_close: a read error or a status other than 0x); X = 0; fl_buf
-; the drive's status.
+; the drive's status; fs_type the file's type.  The REPL's `D`
+; (repl.s dat_byte) — and on the c128 (C8b) disk_load_prg itself, with
+; repl.s's ld_byte.
 ; ═════════════════════════════════════════════════════════
-.proc disk_load_prg
+.proc disk_read_prg
         sta callback
         stx callback+1
         lda #'r'
         ldx #'p'
         jsr fs_open
         bcs @r                  ; A = 1, X = 0
-        jmp _rd_loop            ; ld_byte's C=1 stops the load
+        jmp _rd_loop
 @r:     rts
 .endproc
+.ifdef PLATFORM_DISK_ACC
+disk_load_prg = disk_read_prg
 .endif
 
 ; ═════════════════════════════════════════════════════════

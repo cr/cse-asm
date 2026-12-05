@@ -41,6 +41,17 @@ Editor cursor and scroll position are the ones left at the last
 **Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `read_ptr` (= save_ptr);
 growth on the empty-buffer seed.
 
+### ed_here
+**In:** — (`ed_cur_line` true).  **Out:** the cursor at col 0 of its
+own line (`_to_line`), the view centred on it (`_view_mid`), the mark
+dropped (`ed_mark1` = 0).  Cold code, as `ed_go_line`, whose view
+half it shares (`_view_mid`).  `ed_cur_line` is exported for the
+row count (on the c128 it is zp's).  The REPL's `D`
+calls it before its rows go in — the insert point is the line's start
+— and after, when `ed_cur_line` has moved down with them
+([repl.md § `D`](repl.md#d--a-file-as-data-rows)).
+**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `cb_line`.
+
 ### ed_go_line
 **In:** A/X = a line number N (1-based); the editor is initialised
 first (`ed_ensure_init`), so `e N` works before any visit or load.

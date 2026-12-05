@@ -12,6 +12,7 @@
         ; Exports owned by editor.s (L4 — rendering + input + disk):
         .export enter_editor, leave_editor
         .export ed_go_line              ; repl.s: `e N` (KCODE: CCALL)
+        .export ed_here                 ; repl.s: `D` (KCODE: CCALL)
         .export ed_handle_key
         .export ed_render_status        ; main.s: F3's marker
         .export ed_new
@@ -135,6 +136,7 @@ save_ptr = read_ptr
 .segment "BSS"
 
 .ifndef PLATFORM_ZP_ROOM
+        .export ed_cur_line     ; repl.s: `D` counts its rows into it
 ed_cur_line:    .res 2          ; cursor line (0-based; c128: zp.s)
 ed_mark1:       .res 2          ; the mark's line + 1 (0: no mark; BSS-zero) —
                                 ;   right after ed_cur_line: _sel_redraw's loop
@@ -1467,6 +1469,19 @@ _view_walk:
         rts
 .endproc
 
+; ── ed_here — the cursor to col 0 of its own line (ed_cur_line true),
+; the view centred on it, the mark dropped: the REPL's `D` around the
+; rows it puts before that line (repl.md § `D`).  Clobbers as
+; ed_go_line.
+ed_here:
+        lda #0
+        sta ed_mark1
+        sta ed_mark1+1
+        lda ed_cur_line
+        ldx ed_cur_line+1
+        jsr _to_line
+        jmp _view_mid
+
 ; ── ed_go_line — the REPL's `e N` (A/X = N; repl.md § `e`): the cursor
 ; to col 0 of line N, the go-to's rule, and the view centred on it as
 ; far as the text allows (_view_mid).  Nothing drawn: enter_editor
@@ -1476,6 +1491,7 @@ ed_go_line:
         stx cb_line+1
         jsr ed_ensure_init      ; (`e N` before any visit or load)
         jsr _line_n
+_view_mid:
 ; _view_mid — the top line := the cursor's - ED_ROWS / 2, at least 0
 ; (no empty row above line 1) and at most ed_total_lines - ED_ROWS when
 ; that is positive (no empty row below the text's end unless the text

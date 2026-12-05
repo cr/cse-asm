@@ -2340,7 +2340,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M1** ✓ | Symbols — **closed 2026-12-01** ([the record](#m1--the-record-closed-2026-12-01)) | A8 | the prerequisite of A1 and A2; the size round's struct-of-arrays layout is its moment |
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
-| **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
+| **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) **2026-12-05** ([the record](#m3--a4-d-the-record-2026-12-05)); open: A2(b) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
@@ -4579,6 +4579,120 @@ wants to see and edit — `.bin` (done) is for data that stays a file.
    M3's code and the cold halves (the 6510's cold room: 34 B) is due
    at M3's gate — before A4 if (a) is chosen, else after A2(b).
 
+### M3 — A4 (`D`): the delta (2026-12-05; done, the record below)
+
+**The operator's ruling (2026-12-05):** *"New command D "filename",
+.db 8 bytes for now, args will come later.  Continue."* — shape (a),
+file to source; its own letter, `D`; `.db` rows of eight on every
+machine; no arguments yet (the other forms, a range, a width: later).
+The rest as the design recommended: the rows before the cursor's line,
+a full buffer stops at a whole row with `;?too big`, the REPL's rows
+the operation's and the drive's status (no count row: the cheapest
+that says what happened — the count comes with the arguments).
+
+**Step 1** (the docs at the desired state): repl.md (the command row,
+§ `D`), the README's command table, help.txt's line, disk.md
+(`disk_read_prg`; `fs_type` for a name that ends `,r` / `,w`),
+editor.md (`ed_here`).
+
+**Step 2 — CDD analysis.**
+1. *What is there*: `parse_filename` (the quoted name), `fs_name`,
+   `print_op_name`, `disk_done` / `io_err_load` (the status rows),
+   `gb_insert` / `gb_backspace`, the editor's relative go-to
+   (`_to_line`: true while `ed_cur_line` is) and `_view_mid`; on the
+   c128 `disk_load_prg` is already "the stream's bytes to a routine".
+2. *What is not*: a read of a typed file by a routine on c64 and m65
+   (`disk_load_seq` opens `,s`) — `disk_read_prg`, the c128's body
+   under a name of its own, 19 B there; a hex digit as a character;
+   `parse_filename` leaves an unterminated name by popping `l` / `s`'s
+   three frames — it answers C = 1 instead and `get_filename` pops
+   (+3 B), so `D` can call it.
+3. *The editor's state*: rows put before the cursor's line move that
+   line down, so `ed_cur_line` is counted up with every row's CR and
+   the view fixed after (`ed_here`, cold, 20 B: the 6510's cold room
+   34 → 14); a mark's line would be stale: dropped.
+4. *Whole rows*: the buffer refuses a byte only when it cannot grow,
+   so a row is undone by its own character count (`dat_n`) and the
+   read stopped — no room is measured first.
+5. *`,r`*: `fs_open` leaves the caller's type in `fs_type` for a name
+   that ends `,r` — `D "tune,r"` would drop two bytes of a file read
+   whole.  `fs_type` takes the letter there (+5 B): "the load address
+   is a PRG's" holds for `D` as for `.bin`.
+6. **The C64 floor**: the byte routine runs under the read loop, the
+   KERNAL in — resident —, and the 6510's cold room is full: ~280 B
+   against 174 (6510) / 160 (6502) below `$D000`.  **`$8C00` →
+   `$8B00`**, as the design said for shape (a); the review round over
+   M3's code and the cold halves stays filed for M3's gate (the
+   operator's standing word on raises in development: a cleanup
+   follows).
+
+*Cost line*:
+
+| Piece | Code | RODATA | BSS |
+|---|---|---|---|
+| `cmd_data` (the name, the calls, the outcome rows) | 70–85 | | |
+| `dat_byte` (the header, prefix / comma, `$hh`, the row's end) | 95–110 | 5 | 2 |
+| `dat_put`, `dat_eol`, `dat_undo` | 45–50 | | |
+| disk.s: `disk_read_prg`, `fs_type` for `,r` / `,w` | 24 | | |
+| `parse_filename`'s C, the dispatch row | 6 | | |
+| editor.s: `ed_here` (cold) | 20 | | |
+| help.txt's line (m65) | | 37 | |
+| **Sum** | **~260–295** | 5 | 2 |
+
+**~270–300 B estimated a build** (m65 +37); C28's ratio is in the
+pieces this time — they are counted from the instruction lists.
+Budgets: 6510 82 → 83 blocks, 6502 81 → 82, m65 119 → 121, c128 93 →
+94 and its floor `1.8900` → `1.8800`; the C64 floor `$8B00`.  In their
+own commit first, measured.
+
+**Step 3 — TDD analysis.**
+
+| # | Where | What |
+|---|---|---|
+| T1 | new `tests/integration/test_repl_data.py` (C64 PRG, a virtual 1541) | a PRG's bytes as rows of eight and a shorter last one, its load address left out; `,s` and `,r` whole; the hex letters; the rows assemble back to the file's bytes (`a`) |
+| T2 | the same | where: before the cursor's line, that line the cursor's still (`ed_cur_line`, the gap at its start), `ed_total_lines`, the mark dropped, dirty; the project's name untouched |
+| T3 | the same | the REPL's rows; a missing file `;?fail` and `62`; no name and no closing quote `;?syntax`; `l "x` still `;?syntax`; no file left open |
+| T4 | the same | a full buffer: `;?too big`, whole rows only, the text before intact |
+| T5 | `test_disk.py` | `disk_read_prg` hands every byte to the routine; `fs_type` is `r` for a name that ends `,r` |
+| T6 | `test_m65_repl.py`, `tests/c128/test_c128_disk.py` | one `D` each |
+| T7 | test_help_text.py | the command's line (the table's row and help.txt) |
+
+### M3 — A4 (`D`): the record (2026-12-05)
+
+**Landed** on all four builds (budgets and floors 5abd01a7, then the
+feature): repl.s's `cmd_data` with `dat_byte` / `dat_put` / `dat_eol`
+/ `dat_undo` and the dispatch row (`D`, `$C4`); disk.s's
+`disk_read_prg` (the c128's `disk_load_prg` body under its own name,
+the alias kept there) and `fs_type` for a name that ends `,r` / `,w`;
+editor.s's cold `ed_here` (the `_view_mid` label, `ed_cur_line`
+exported); `parse_filename` answers C for an open quote, `get_filename`
+pops; help.txt's line.
+
+**Sizes** (release, against dca3f798): 6510 20 882 → 21 187 (+305),
+6502 20 615 → 20 920 (+305), m65 30 461 → 30 797 (+336), c128 23 617 →
+23 891 (+274).  Estimated ~270–300: the C64 5 B over.  Budgets 83 / 82
+/ 121 / 94; **the C64 floor `$8B00`** (142 B / 128 B below `$D000`;
+cold room 14 B / 295 B), the c128's `1.8800`.
+
+**As built**: the rows before the cursor's line, which stays the
+cursor's (`ed_cur_line` counted up with each row's CR, the view
+centred after); a mark dropped; whole rows only — the buffer refuses a
+byte, the row's characters come out again by their count, the read
+stops, `;?too big`; the REPL's rows are `; load "name"...` and the
+status (no count row).  `D "tune,r"` reads a PRG whole, as `.bin`.
+
+**Tests**: test_repl_data.py (18), test_disk.py `TestReadPrg` (2), one
+`D` each on the m65 and the c128.  Main suite 1 763 in 64.5 s (of 70),
+tests/c128 299 in 65 s, Tier X 55; the debug builds link.
+
+**Follow-ups:**
+- [ ] **`D`'s arguments** (the operator: "args will come later"): the
+  form (`.dw`, `.str` / `.scr`), the row's width, a part of the file,
+  the count row.
+- [ ] The review round over M3's code and the cold halves, at M3's
+  gate (the 6510's cold room: 14 B; resident 142 B) — the cleanup this
+  cycle's page stands on.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -4635,7 +4749,8 @@ without an object format.
   On m65 the natural way to put a charset, sprites or samples into a
   flat segment or the Attic (`.org 4.2000` then `.incbin`).
 
-- [ ] **A4. Binary to source — a REPL import.**  A command that reads
+- [x] **A4. Binary to source — a REPL import.**  **Done 2026-12-05 as
+  `D "name"`** ([§ M3 — A4 (`D`): the record](#m3--a4-d-the-record-2026-12-05)).  *As filed:* A command that reads
   a file from disk and inserts it into the source as data rows —
   `.db` by default, `.dw` / `.dd` (m65) / `.str` / `.scr` on request —
   at the editor's cursor or the end of the text.  8 bytes a `.db` row

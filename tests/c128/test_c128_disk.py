@@ -363,6 +363,23 @@ def test_a_files_orgs_keep_its_bank(emu, drive):
     assert drive.find("HI") is None
 
 
+# ── M3's A4: `D` (repl.md § `D`) ───────────────────────────────────
+
+def test_d_puts_a_file_into_the_source_as_rows(emu, drive):
+    """A PRG's bytes as `.db` rows before the cursor's line, its load
+    address left out — the stream's byte routine with the gap buffer in
+    XHIGH; no file left open."""
+    drive.put("TUNE", b"\x00\x10" + bytes(range(1, 11)), "PRG")
+    type_line(emu, '\xc4 "TUNE"', 40_000_000)             # SHIFT+D
+    text = [emu.screen_text(r).rstrip() for r in range(25)]
+    at = max(k for k, t in enumerate(text) if t.endswith(':D "tune"'))
+    out = [t for t in text[at + 1:] if t and not PROMPT.match(t)]
+    assert out == ['; load "tune"...', OK], out
+    assert source(emu) == (b"\xa0.DB $01,$02,$03,$04,$05,$06,$07,$08\r"
+                           b"\xa0.DB $09,$0A\r")
+    assert emu.memory.phys[LDTND] == 0
+
+
 # ── M2's L1: `e N` (repl.md § `e`) ────────────────────────────────
 
 def test_e_enters_the_editor_at_a_line_centred(emu, drive):

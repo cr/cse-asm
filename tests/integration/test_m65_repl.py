@@ -1458,3 +1458,20 @@ def test_e_enters_the_editor_at_a_line_centred(cse_m65_prg, m65_snapshot):
     assert s.v("state") == 2                    # ST_EDIT
     assert s.w("ed_cur_line") == 49
     assert s.w("ed_top_line") == 49 - rows // 2
+
+
+def test_d_puts_a_file_into_the_source_as_rows(cse_m65_prg, m65_snapshot):
+    """repl.md § `D` on the m65: a PRG's bytes as `.db` rows of eight,
+    its load address left out, the cursor's line counted down past
+    them."""
+    s = M65Session(cse_m65_prg, m65_snapshot)
+    s.call("ed_ensure_init")
+    d = s.e.attach_drive(8)
+    d.put("TUNE", b"\x00\x10" + bytes(range(1, 11)), type="PRG")
+    s.e.memory[s.cell("cur_device")] = 8
+    s.type('D "tune"', max_steps=6_000_000)
+    s.find(r"^; 00, ok,00,00$")
+    assert s.w("ed_cur_line") == 2 and s.w("ed_total_lines") == 3
+    s.type("a", max_steps=6_000_000)
+    assert s.w("asm_errors") == 0 and s.w("asm_size") == 10
+

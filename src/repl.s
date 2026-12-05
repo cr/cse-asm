@@ -159,6 +159,14 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import ed_save_bytes, ed_save_lines
         .import ed_ensure_init, ed_new
         .import enter_editor, ed_go_line        ; editor.s: `e`
+        .import ed_here                         ; editor.s: `D`
+.ifdef PLATFORM_ZP_ROOM
+        .importzp ed_cur_line                   ; zp.s (c128)
+.else
+        .import ed_cur_line                     ; editor.s
+.endif
+        .import gb_insert, gb_backspace         ; gap_buffer.s: `D`'s rows
+        .import disk_read_prg, fs_type, disk_seq_bytes  ; disk.s: `D`'s read
         .importzp ed_dirty
         .import ed_read_rewind, ed_read_byte
 
@@ -5307,7 +5315,8 @@ inc_ptr1:
 ; ═══════════════════════════════════════════════════════════
 ; parse_filename — parse a quoted name
 ;   rp_ptr = input. Returns: rp_ptr2 = name, rp_ptr advanced.
-;   Z=1 (A=0) if no name; Z=0 if a name was found.
+;   C=0: Z=1 (A=0) if no name; Z=0 if a name was found.
+;   C=1: the name has no closing quote.
 ; ═══════════════════════════════════════════════════════════
 .proc parse_filename
         ldy #0
@@ -5340,25 +5349,11 @@ inc_ptr1:
         lda (rp_ptr2),y         ; Z=0: name found
         bne @r
 @fail:  lda #0                  ; A=0, Z=1: no name
-@r:     rts
-        ; ─── unterminated-string abort ──────────────────────────────
-        ; `l "foo` / `s "foo` (no closing quote) is a syntax error.
-        ; Use the multi-level pop-trick (extension of optimization.md
-        ; § 36) to escape the entire l/s command without leaving
-        ; partial state for callers to act on.  Stack at entry:
-        ;   bottom → [main_loop ret][cmd_load/cmd_write ret][parse_ls_args ret]
-        ;            [get_filename ret] ← top
-        ; Pop the top three frames; log_err's rts pops main_loop's ret.
-        ; cmd_load / cmd_write are the dispatch's handlers themselves
-        ; (no extra frame), so the stack shape matches every time.
-@unterm:
-        pla                     ; discard get_filename ret lo
-        pla                     ; discard get_filename ret hi
-        pla                     ; discard parse_ls_args ret lo
-        pla                     ; discard parse_ls_args ret hi
-        pla                     ; discard cmd_load/cmd_write ret lo
-        pla                     ; discard cmd_l/s ret hi
-        jmp _syntax_err
+@r:     clc                     ; (Z kept)
+        rts
+@unterm:                        ; no closing quote: C = 1 — the caller's
+        sec                     ;   syntax error (get_filename, cmd_data)
+        rts
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
@@ -5375,6 +5370,7 @@ inc_ptr1:
 ; ═══════════════════════════════════════════════════════════
 .proc get_filename
         jsr parse_filename      ; Z=1 if no name (→ @reuse)
+        bcs @unterm
         beq @reuse
 
         ; quoted name present; rp_ptr2 → typed name in line_buf
@@ -5413,6 +5409,16 @@ inc_ptr1:
         lda #>cur_project_name
         sta rp_ptr2+1
         rts
+        ; `l "foo` / `s "foo` (no closing quote) is a syntax error, left
+        ; by the pop-trick (optimization.md § 36): past parse_ls_args and
+        ; the command — cmd_load / cmd_write are the dispatch's handlers
+        ; themselves (no extra frame) —, log_err's rts is the dispatch's.
+@unterm:
+        pla
+        pla
+        pla
+        pla
+        jmp _syntax_err
 @too_long:                      ; ;?too long: nothing stored, nothing
         pla                     ;   done — past parse_ls_args and the
         pla                     ;   command (cmd_load / cmd_write, the
@@ -5792,13 +5798,8 @@ print_op_name:
         jsr ed_load_source     ; A=error: 0=ok, 1=disk/empty, 2=too large
         beq seq_ok_done         ; A already reflects status (Z)
         cmp #2
-        beq @seq_too_large
+        beq too_large
         jmp io_err_load         ; tail-jumps to disk_done
-@seq_too_large:
-        lda #<str_too_big
-        ldx #>str_too_big
-        jsr log_err
-        jmp disk_done
 
 @load_prg:
 .ifdef PLATFORM_DISK_ACC
@@ -5824,6 +5825,14 @@ print_op_name:
         bne prg_ok_done
         jmp io_err_load         ; tail-jumps to disk_done
 .endproc
+
+; too_large — `;?too big`, then the status: a source load's and `D`'s
+; full buffer.
+too_large:
+        lda #<str_too_big
+        ldx #>str_too_big
+        jsr log_err
+        jmp disk_done
 
 ; ═══════════════════════════════════════════════════════════
 ; Shared success tails for cmd_load / cmd_write.
@@ -7036,6 +7045,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte $C2, $C3, 'u', 'a', '?', $D1, '$', 'x'
         .byte 'c', $D2, 'h', 'f', $D4   ; h f T: cold_cmd
         .byte 'e'               ; e: edit at line (repl.md § `e`)
+        .byte $C4               ; D: a file as data rows (repl.md § `D`)
 .ifdef PLATFORM_MAP_CMD
         .byte $CD               ; M: the program's map (repl.md § Banks)
 .endif
@@ -7050,7 +7060,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte <(@h_blk-1), <(@h_col-1), <(@h_u-1), <(@h_a-1), <(@h_calc-1)
         .byte <(@h_quit-1), <(@h_dir-1), <(@h_x-1)
         .byte <(@h_c-1), <(@h_reset-1), <(@h_cold-1), <(@h_cold-1), <(@h_cold-1)
-        .byte <(cmd_edit-1)
+        .byte <(cmd_edit-1), <(cmd_data-1)
 .ifdef PLATFORM_MAP_CMD
         .byte <(cmd_map-1)
 .endif
@@ -7064,12 +7074,163 @@ cmd_info_full:                  ; `i`: C=0, the full map
         .byte >(@h_blk-1), >(@h_col-1), >(@h_u-1), >(@h_a-1), >(@h_calc-1)
         .byte >(@h_quit-1), >(@h_dir-1), >(@h_x-1)
         .byte >(@h_c-1), >(@h_reset-1), >(@h_cold-1), >(@h_cold-1), >(@h_cold-1)
-        .byte >(cmd_edit-1)
+        .byte >(cmd_edit-1), >(cmd_data-1)
 .ifdef PLATFORM_MAP_CMD
         .byte >(cmd_map-1)
 .endif
         .assert @cmd_lo - @cmd_chars = @cmd_hi - @cmd_lo + 1, error, "the dispatch rows aligned"
 .endproc
+
+; ═══════════════════════════════════════════════════════════
+; cmd_data — `D "name"` (repl.md § `D`): a file's bytes into the source
+; as `.db` rows, eight a row, before the cursor's line.  The name as
+; written (fs_name); the cursor to its line's start (ed_here); the
+; stream's bytes through dat_byte (disk_read_prg); an open row ended;
+; the view (ed_here again); then the outcome: `;?fail`, `;?too big`,
+; the drive's status.
+; ═══════════════════════════════════════════════════════════
+DAT_PFX = 5                     ; dat_pfx's characters
+DAT_ROW = DAT_PFX + 8 * 3 + 7   ; a row of eight: 36 characters
+
+cmd_data:
+        jsr parse_filename      ; rp_ptr2 = the name
+        bcs @syn                ; no closing quote
+        beq @syn                ; no name
+        jsr fs_name             ; fs_key: as written, a prefix its unit
+        bcs @long
+        jsr dat_here            ; the rows go in before the cursor's line
+        lda #<str_load_pfx
+        ldx #>str_load_pfx
+        jsr print_op_name       ; `; load "name"...`
+        lda #0
+        sta dat_n
+        lda #<dat_byte
+        ldx #>dat_byte
+        jsr disk_read_prg       ; A = 0: read, the status 0x
+        pha
+        lda dat_n               ; a row left open: its end
+        beq :+
+        bmi :+
+        jsr dat_eol
+        bcs :+
+        jsr dat_undo            ; (the buffer full at its CR)
+:       jsr dat_here            ; the view: the cursor's line moved down
+        pla
+        bne @fail
+        bit dat_n
+        bpl @done
+        jmp too_large           ; `;?too big`, the status
+@done:  jmp disk_done
+@fail:  jmp io_err_load         ; `;?fail`, the status
+@syn:   jmp _syntax_err
+@long:  lda #<s_too_long
+        ldx #>s_too_long
+        jmp log_err
+
+dat_here:
+        CCALL ed_here
+        rts
+
+; dat_byte — disk_read_prg's byte routine: A = the file's next byte, as
+; `$hh` into the source — after the row's prefix when the row is new
+; (dat_n, its characters so far, 0), else after a comma; the row ended
+; at DAT_ROW characters.  A PRG's first two bytes (fs_type, the
+; stream's count) are its load address: no data.  C = 0: go on.  The
+; buffer full: the row out again (dat_undo), C = 1 — the read stops.
+; Clobbers A, X, Y.
+dat_byte:
+        sta dat_val
+        lda fs_type
+        cmp #'p'
+        bne @data
+        lda disk_seq_bytes+1
+        bne @data
+        lda disk_seq_bytes
+        cmp #3
+        bcc @ok                 ; the load address
+@data:  lda dat_n
+        bne @sep
+@pfx:   ldx dat_n               ; a row starts: the tab, `.db `
+        lda dat_pfx,x
+        jsr dat_put
+        bcc @full
+        lda dat_n
+        cmp #DAT_PFX
+        bcc @pfx
+        bcs @hex                ; (always)
+@sep:   lda #','
+        jsr dat_put
+        bcc @full
+@hex:   lda #'$'
+        jsr dat_put
+        bcc @full
+        lda dat_val
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr @nib
+        bcc @full
+        lda dat_val
+        and #$0F
+        jsr @nib
+        bcc @full
+        lda dat_n
+        cmp #DAT_ROW
+        bcc @ok
+        jsr dat_eol
+        bcc @full
+@ok:    clc
+        rts
+@full:  jsr dat_undo
+        sec
+        rts
+@nib:   cmp #10                 ; a hex digit: $30-$39, a-f $41-$46
+        bcc :+
+        adc #6                  ; (C = 1: + 7)
+:       adc #$30
+; dat_put — A into the source at the cursor (gb_insert), counted in
+; dat_n.  C = 0: the buffer is full.
+dat_put:
+        jsr gb_insert
+        bcc :+
+        inc dat_n
+:       rts
+
+; dat_eol — a row's end: the CR, dat_n := 0, and the cursor's line a
+; line further down (ed_cur_line + 1: the rows lie before it).  C = 0:
+; the buffer is full, nothing done.
+dat_eol:
+        lda #$0D
+        jsr gb_insert
+        bcc @r
+        lda #0
+        sta dat_n
+        inc ed_cur_line
+        bne @r
+        inc ed_cur_line+1
+@r:     rts                     ; (C = 1: neither store touches it)
+
+; dat_undo — the open row's characters out again (dat_n of them), and
+; dat_n := $80: the buffer was full (`;?too big`).  Clobbers A, Y.
+dat_undo:
+@l:     lda dat_n
+        beq @m
+        jsr gb_backspace
+        dec dat_n
+        jmp @l
+@m:     lda #$80
+        sta dat_n
+        rts
+
+        .segment "RODATA"
+dat_pfx:                        ; a row's start: the tab, `.db `
+        .byte $A0, $2E, $44, $42, $20
+        .assert * - dat_pfx = DAT_PFX, error, "dat_pfx: DAT_PFX characters"
+        .segment "BSS"
+dat_n:          .res 1          ; D: the open row's characters; $80: full
+dat_val:        .res 1          ; D: the byte dat_byte writes
+        .segment "CODE"
 
 ; ── cmd_edit — `e [N]`, edit at line (repl.md § `e`): the editor, at
 ; line N (an expression) centred; bare after a failed `a` at its first

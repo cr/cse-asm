@@ -562,6 +562,7 @@ How a run, a break and a step behave: [Debugging](#debugging).
 |---------|--------|-------------|
 | `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9 |
 | `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
+| `D` | `D "sprites"` / `D "table,s"` / `D "9:sprites"` | A file's bytes into the source as `.db` rows, eight a row, before the cursor's line; a PRG's load address is left out |
 | `$` | `$ [DEVICE]` | Directory listing; DEVICE (an expression, 4–30) also becomes the current drive (default 8) |
 
 The names and the address arguments: [Files and disks](#files-and-disks).

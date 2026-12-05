@@ -103,7 +103,8 @@ status in `fl_buf` (empty with no drive), A = 1, X = 0.
 The open string is built in `open_buf` from `fs_key`'s name: `@:`
 first for `w` (save-with-replace), then the name, then `,<type>,<mode>`
 — only `,<mode>` if the name already ends with `,s` / `,p` / `,u`
-(its own type: `fs_type`), nothing if it ends with `,r` / `,w`.  `SETNAM` (`open_buf`), `SETLFS 2`, the
+(its own type: `fs_type`), nothing if it ends with `,r` / `,w`
+(`fs_type` that letter: no PRG).  `SETNAM` (`open_buf`), `SETLFS 2`, the
 unit, `2`, on the m65 and the c128 `PLAT_SETBNK` (the data the
 user's, the name CSE's), `OPEN`.  No status read between the OPEN
 and the `CHKIN` (§ Design, Error channel): a missing file shows at
@@ -243,6 +244,19 @@ name `SETNAM`'d from `fs_key`, to a known address:
   opened, `fl_buf` the stream's status (`62,file not found`).
 
 (The c128's `disk_load_prg` is a loop over the stream, § On c128.)
+
+### disk_read_prg
+**In:** A/X = a byte routine; `fs_key` = the name and the unit.
+**Out:** as `fs_close`: A = 0, X = 0, Z = 1 when the file was read (or
+the routine stopped it) and the drive's status is `0x`; A = 1 after an
+OPEN error, a read error or another status.  `fl_buf` = the status;
+`fs_type` = the file's type.
+The stream opened for reading (`fs_open`: `r`, `p` unless the name
+says otherwise), then `_rd_loop`: every byte — a PRG's two address
+bytes first — handed to the routine in A, which answers C = 0 to go
+on, C = 1 to stop.  The REPL's `D` (repl.s `dat_byte`) on every
+platform; on the c128 it is `disk_load_prg` itself (one body, two
+names: § On c128).
 
 ### disk_save_prg
 **In:** A/X = size in bytes; `fs_key` = the name and the unit;
@@ -465,7 +479,7 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
 | `fs_key` | 19 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
 | `open_buf` | 28 | The open string `fs_open` builds |
-| `fs_type` | 1 | `fs_open`: the file's type (`s` / `p` / `u`) — the name's own suffix, else the caller's; `disk_save_prg` writes the load address for `p` alone |
+| `fs_type` | 1 | `fs_open`: the file's type (`s` / `p` / `u`; `r` / `w` for a name that ends so) — the name's own suffix, else the caller's; `disk_save_prg` writes the load address for `p` alone |
 | proc-local `@` scratch | 12 (m65 13) | `fs_open` 1 (the mode), `list_directory` 9 (m65 10: the loaded data's end instead of the EOF byte), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
