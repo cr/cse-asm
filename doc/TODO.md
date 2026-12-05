@@ -12116,7 +12116,44 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   `test_a_15_character_stem_saves_its_binary`; the status bar's test at
   the longest stem, `10:abcdefghijkl`.
 
-- [ ] **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
+- [x] **Severe — a PRG `l` can overwrite CSE** — **fixed 2026-12-05 on
+  every platform** (0be2a92d; budgets bfbeaf03): one pre-check before
+  the KERNAL's `LOAD` — the start (the address given, else the header,
+  its last byte by EOI), the size from the directory (`$:name`, the
+  first entry's blocks *n*, read without rows: `dir_pat`), the last
+  byte start + *n* × 254 − 3 (*n* = 0 as 256 blocks, past `$FFFF` as
+  `$FFFF`) — against the source (c64, c128: `;!unsaved` if dirty,
+  `;!del src? y/n`, yes: `ed_new` and the check again) and CSE's
+  regions (`;!range`, `sure? y/n`: yes loads, the user's risk); a target
+  `LOAD` cannot reach `;?range` (the operator's rulings; filed for v1.3:
+  § Planned › Files).  The c128's byte loop (`ld_byte` / `ld_guard`)
+  gone: its `l` is `LOAD` again (a 1571's burst).  Measured first: the
+  m65's byte stream 82–100× its `LOAD` (xmega65), which turned A into
+  the pre-check.  Deviations from the ruling, by the code: page 0 is
+  refused whole as a target (`LOAD` would write the KERNAL's own cells);
+  RAM 2/3 on an unexpanded c128 are not refused (a KERNAL bank 2/3
+  writes the same RAM there; CSE does not probe the RAM size); a last
+  byte in page `$FF` counts as CSE in reach on the m65 (the load may run
+  past `$FFFF`) and the c128 (the MMU's `$FF00–$FF04`).  On the m65 `l`'s
+  address is 16-bit (a flat one is `;?expr range` from the parser).
+  The c128's timeouts of the first draft: its source test took any
+  refusal of `span_ok` in RAM 1 below the floor for the source, and
+  after `ed_new` asked again forever; the test is exact now (the
+  start and the last byte against `clip_base` and the floor, `span_ok`'s
+  RAM-1 flag).  Sizes: 6510 20 959 → 21 113, 6502 20 706 → 20 860
+  (+154 each: budgets 83 / 82), m65 31 357 → 31 481 (+124; 7 B left in
+  123), c128 23 927 → 24 049 (+122; 15 B left in 94, the floor `1.8800`
+  kept: 7 B of the packed area, XHIGH 15, KHIGH 10); C64 resident room
+  63 / 39 B, the floor `$9500`.  The revised delta's cost line said
+  +60–100 / −40: the simplified design's own estimate (+100–140 a
+  build) held but on the C64s (+154).  Tests: the C64's, the m65's and
+  the c128's `l` tests (clear loads, `;!range` / `sure?` no and yes,
+  `del src?` no and yes, a missing file, the one-block 252-byte bound,
+  the `0:name` directory form — failed before its `N:` handling), the
+  c128's byte-loop tests replaced, `test_c128_d71.py`'s load address
+  moved below the source.  Main suite 1 842 in 73–77 s — **past its
+  70 s** (measured alone: 77 s): the next item.  The original entry:
+  **Severe — a PRG `l` can overwrite CSE** (C5's Step 2,
   2026-12-02; filed on the operator's word with C5's Go).  *The
   C128's half fixed by C8b (2026-12-04): its load is a byte loop under
   the write guard; the C64's and the MEGA65's halves stay open.*  The write
