@@ -12236,6 +12236,14 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   reader and the range check in (≈ +80–120 B shared), the regions as
   tables: ≈ −40 c128, +60–100 per C64 build (a raise likely), +60–100
   m65 (131 B of room).  A miss past 50 % comes back to the operator.
+  **The operator's ruling on the targets `LOAD` cannot reach (2026-12-05):
+  "Refuse them, but make a TODO to add the feature in v1.3 or later."**
+  A PRG `l` whose target no KERNAL bank expresses — the c128's raw
+  banks as raw (RAM 1's bottom 1 K, RAM 2/3 on an unexpanded machine), a
+  16-bit address under a program configuration no KERNAL bank has, the
+  m65's flat targets past its `SETBNK`'s reach — is `;?range`, nothing
+  loaded (filed: § Planned › Files, *`l` into the spaces `LOAD` cannot
+  reach*).
 
 - [x] **Behavioural — a name defined twice in a source is no error**
   — **fixed 2026-11-30**: `sym_define` reports a name already defined
@@ -13544,6 +13552,20 @@ shape; *project-specific* items belong to CSE alone.
   project-name refactor the on-disk name is derived (`stem` vs
   `stem.`) and the user should still see which classification path
   was taken when derivation was automatic.
+
+### Files
+
+- [ ] **v1.3 or later** (the operator, 2026-12-05): **`l` into the
+  spaces `LOAD` cannot reach.**  Since item 1's pre-check every PRG
+  `l` goes through the KERNAL's `LOAD`; a target no KERNAL bank
+  expresses is refused (`;?range`): the c128's raw banks as raw (RAM
+  1's bottom 1 K under common RAM, RAM 2/3 on an unexpanded machine), a
+  16-bit address under a stopped program's configuration that no KERNAL
+  bank has, the m65's flat targets past its `SETBNK`'s reach (the Attic
+  RAM, other megabytes).  C8b reached them with a byte loop through the
+  monitor's accessors — exact but slow (on the m65 82–100× its `LOAD`,
+  xmega65 2026-12-05).  Design then: the byte loop for exactly those
+  targets, after the same pre-check, or a staged `LOAD` and a copy.
 
 ### Debugger
 

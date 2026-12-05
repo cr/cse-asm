@@ -153,6 +153,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import floppy_cmd, fl_buf
         .import list_directory
         .import disk_load_prg, disk_save_prg
+        .import disk_prg_start, dir_pat, dir_quiet, dir_n ; disk.s: `l`'s pre-check
         .import fs_name, fs_unit, fs_key ; disk.s: the name and its unit
 .ifdef PLATFORM_DISK_ACC
         .import callback                ; disk.s: `s`'s byte routine
@@ -208,7 +209,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_r_pc
         .import str_lines, str_bytes, str_long
         .import str_unsaved, str_ok, str_blk_eq
-        .import str_del_src, str_quit, str_load
+        .import str_del_src, str_quit, str_load, str_sure
         .import str_init, str_asm, str_go
         .import str_color, str_cpu
         .import str_asm_ing, str_load_pfx, str_save_pfx, str_dots
@@ -333,9 +334,6 @@ hex_acc:        .res HEX_ACC_W  ; hex_run's accumulator (parse_flat_ptr1,
 .ifdef PLATFORM_C128
 cfg_tbl:        .res 16         ; the KERNAL's sixteen $FF00 values (main.s's cold start: GETCFG)
 cnt_flat:       .res 1          ; `s` / `l`: rp_cnt's space (parse_ls_args, C8b)
-ld_hdr:         .res 1          ; `l`: the header's bytes to come; 0 data; $FF past $FFFF
-ld_stop:        .res 1          ;   why it stopped: 1 the guard, 2 the user's no
-ld_page:        .res 1          ;   the page the guard cleared
 map_from:       .res 1          ; `M`: the run's first page
 map_run:        .res 1          ;   and its key: the kind, the RAM bank << 4
 .endif
@@ -651,7 +649,7 @@ acc_space:
 ; in every bank); the MMU's $D505-$D50A where a configuration shows the
 ; I/O.  RAM 2 and 3 are never refused (C8, ruling 3).  With C=1, V set
 ; tells RAM 1's refusal from clip_base up — the source, the clipboard,
-; CSE — from a row's (cmd_load's question, C8b).  A run carrying past $FFFF is
+; CSE — from a row's (`l`'s pre-check, ld_class).  A run carrying past $FFFF is
 ; checked to $FFFF: what wraps lands below every row.  Clobbers A, X,
 ; Y, rp_tmp, rp_tmp2.
 run_write_ok:
@@ -702,7 +700,7 @@ span_ok:
         lda rp_tmp2
         sbc clip_base+1
         bcc @rts
-        bit raw_rts             ; refused here: V set (cmd_load asks there)
+        bit raw_rts             ; refused here: V set (ld_class asks there)
 @rts:   rts                     ; C=1: refused (span_ok's answer, or @cfg's)
 @raw0:  lda #$70
 @go:    tay                     ; the rows that apply: bit 7 the MMU's, then
@@ -2327,6 +2325,22 @@ query_user:
         rts
 @yes:   sec
         rts
+
+; ───────────────────────────────────────────────────────────
+; del_src_q — `k`'s question: `;!unsaved` when the source is dirty,
+; then `;!del src? y/n`; yes: ed_new (the source and the clipboard
+; gone, clip_base the floor).  C=1 yes.  Clobbers A, X, Y.  (`k`, `l`'s
+; pre-check.)
+; ───────────────────────────────────────────────────────────
+del_src_q:
+        jsr warn_if_unsaved
+        lda #<str_del_src
+        ldx #>str_del_src
+        jsr query_user
+        bcc @r
+        jsr ed_new
+        sec
+@r:     rts
 
 ; ───────────────────────────────────────────────────────────
 ; warn_if_unsaved — emit ";!unsaved" at LOG_WARN when editor has
@@ -6083,7 +6097,7 @@ print_op_name:
         ldx #>str_load
         jsr query_user
         bcs @do_load
-        jmp nl_clear
+@no:    jmp nl_clear            ; (`l`'s every no)
 
 @do_load:
 
@@ -6095,80 +6109,68 @@ print_op_name:
         beq seq_ok_done         ; A already reflects status (Z)
         cmp #2
         beq too_large
-        jmp io_err_load         ; tail-jumps to disk_done
+@fail:  jmp io_err_load         ; tail-jumps to disk_done
 
 @load_prg:
+        ; PRG: the pre-check (repl.md § `l`), then the KERNAL's LOAD
 .ifdef PLATFORM_DISK_ACC
-        ; c128 (C8b): the gate at a 16-bit address off the rest state,
-        ; then disk_load_prg with ld_byte; the row of what landed,
-        ; `;?range` when the guard stopped it, the drive's status.
-        ; c64, m65: KERNAL LOAD (disk_load_prg).
-load_prg_acc:
         lda cnt_flat
         sta rp_flat             ; the target's space
         lda #<str_load
         ldx #>str_load
         jsr mmu_gate            ; off the rest state: `;!mmu`, `load? y/n`
-        lda #<str_load_pfx
-        ldx #>str_load_pfx
-        jsr print_op_name
-        lda #2
-        sta ld_hdr              ; the header's two bytes first
-        lda #0
-        sta ld_stop
-        lda #<ld_byte
-        ldx #>ld_byte
-        jsr disk_load_prg       ; A = 1: the drive failed
-        bne @fail
-        lda ld_hdr
-        beq :+
-        bpl @fail               ; 1, 2: no header ($FF: past $FFFF)
-:       lda rp_cnt              ; rp_cnt the start, rp_ptr2 past the
-        cmp rp_ptr2             ;   last byte that landed
-        bne @row
-        lda rp_cnt+1
-        cmp rp_ptr2+1
-        bne @row
-        lda ld_stop             ; nothing landed: no row — an empty file
-        beq @fail               ;   is the drive's failure, a stop at the
-        bne @why                ;   first byte the stop's
-@row:   lda rp_cnt
-        sta rp_addr
-        lda rp_cnt+1
-        sta rp_addr+1
-        lda rp_ptr2
-        sta rp_cnt
-        lda rp_ptr2+1
-        sta rp_cnt+1
-        jsr prg_row
-@why:   ldx ld_stop
-        dex
-        bne :+
-        jsr _range_err          ; the guard stopped it (2: the user's no)
-:       jmp disk_done
-@fail:  jmp io_err_load
-.else
-        lda #<str_load_pfx
-        ldx #>str_load_pfx
-        jsr print_op_name
-
-        ; PRG: target address = rp_cnt (end slot from parse_ls_args).
-        ; rp_cnt==0 → let disk_load_prg use the PRG header address.
-        lda rp_cnt
-        ldx rp_cnt+1
-        jsr disk_load_prg       ; A/X = end addr (0/0 on error)
-        sta rp_cnt              ; end lo
-        stx rp_cnt+1            ; end hi
-        lda _io_tmp             ; start: where the file landed
-        sta rp_addr
-        lda _io_tmp+1
-        sta rp_addr+1
-        lda rp_cnt
-        ora rp_cnt+1
-        bne prg_ok_done
-        jmp io_err_load         ; tail-jumps to disk_done
 .endif
+        lda #<str_load_pfx
+        ldx #>str_load_pfx
+        jsr print_op_name
+        jsr disk_prg_start      ; rp_addr the start; C=1: none
+        bcs @fail
+.ifdef PLATFORM_DISK_ACC
+        jsr ld_bank             ; c128: rp_flat the bank LOAD writes; N=0:
+        bmi :+                  ;   none (`;?range`, nothing loaded)
+        jmp _range_err
+:
+.endif
+        CCALL dir_pat           ; the size: "$:name", the quiet walk
+        jsr list_directory      ;   (disk.md § A PRG load)
+        asl dir_quiet           ; C=1: not listed — LOAD's own answer;
+        bcs @load               ;   else dir_n the blocks
+@chk:   CCALL ld_class          ; C=1: the source in reach; Z=0: CSE
+.if .defined(PLATFORM_C64) .or .defined(PLATFORM_C128)
+        bcc @cse
+        jsr del_src_q           ; `k`'s question; yes: the source gone,
+        bcs @chk                ;   the check again
+        bcc @no                 ; no: nothing loaded
+@cse:
+.endif
+        beq @load
+        jsr _range_warn         ; CSE in reach: `;!range`, the user's word
+        lda #<str_sure
+        ldx #>str_sure
+        jsr query_user
+        bcc @no                 ; no: nothing loaded
+@load:  jsr disk_load_prg       ; C=0: rp_cnt the end
+        bcs @fail
+.ifdef PLATFORM_DISK_ACC
+        lda cnt_flat            ; the row in the command's space
+        sta rp_flat
+.endif
+        ; (falls into prg_ok_done)
 .endproc
+
+; ═══════════════════════════════════════════════════════════
+; Shared success tails for cmd_load / cmd_write.
+; Both end by jumping to disk_done.
+; ═══════════════════════════════════════════════════════════
+
+; prg_ok_done — print "; prg AAAA-BBBB  NNNb", done.
+prg_ok_done:
+.ifdef PLATFORM_DISK_ACC
+        jsr prg_row
+.else
+        jsr prg_line
+.endif
+        jmp disk_done
 
 ; too_large — `;?too big`, then the status: a source load's and `D`'s
 ; full buffer.
@@ -6178,11 +6180,6 @@ too_large:
         jsr log_err
         jmp disk_done
 
-; ═══════════════════════════════════════════════════════════
-; Shared success tails for cmd_load / cmd_write.
-; Both end by jumping to disk_done.
-; ═══════════════════════════════════════════════════════════
-
 ; seq_ok_done — print "; Nl Mb" (N lines, M bytes), long-line warnings, done.
 seq_ok_done:
         ldy #LOG_INFO
@@ -6190,15 +6187,6 @@ seq_ok_done:
         jsr print_seq_stats
         jsr log_close
         jsr warn_long_lines
-        jmp disk_done
-
-; prg_ok_done — print "; prg AAAA-BBBB  NNNb", done.
-prg_ok_done:
-.ifdef PLATFORM_DISK_ACC
-        jsr prg_row
-.else
-        jsr prg_line
-.endif
         jmp disk_done
 
 ; ═══════════════════════════════════════════════════════════
@@ -6319,112 +6307,158 @@ prg_ok_done:
         jmp io_err_save         ; tail-jumps to disk_done
 .endproc
 
+; ═══════════════════════════════════════════════════════════
+; ld_class — `l`'s pre-check (repl.md § `l`): the most a file of the
+; directory's n blocks (dir_n) holds, n * 254 - 2 bytes, from the start
+; rp_addr: its last byte E = S + n * 254 - 3 (A / Y; c128 also rp_tmp /
+; rp_tmp2), $FFFF past it — a 0-block entry counts as 256 blocks.
+; [S, E] against the platform's regions — CSE's: c64 the runtime,
+; BUF_END to $FFFF; m65 its page 0.1F00-0.1FFF; c128 the write guard's
+; (span_ok: rp_flat the bank LOAD writes, ld_bank); m65 and c128 also a
+; last byte in page $FF (m65: the load may run past $FFFF into bank
+; 1's DOS buffers; c128: the MMU's $FF00-$FF04 in every bank) — and
+; the source's, clip_base to the floor (c64; c128 in RAM 1).  Out: C=1
+; the source in reach (c64, c128); else Z=0 CSE in reach.  Clobbers A,
+; X, Y, rp_tmp, rp_tmp2.  KERNAL-free: cold on the C64 (CCALL).
+; ═══════════════════════════════════════════════════════════
+.ifdef PLATFORM_KERNAL_BANKED
+        .segment "KCODE"        ; c64: cold, under the KERNAL
+.endif
+ld_class:
+        lda rp_addr
+        ldy rp_addr+1
+        ldx dir_n+1
+        bne @sat                ; n >= 256: past $FFFF from anywhere
+        ldx dir_n
+        clc
+        adc #251                ; the first block: 252 bytes at most
+        bcc @nx
+@up:    iny
+        beq @sat                ; past $FFFF
+@nx:    dex
+        beq @e
+        clc
+        adc #254                ; each block more: 254
+        bcs @up
+        bcc @nx
+@sat:   lda #$FF
+        tay
+@e:
+.ifdef PLATFORM_C64
+        ldx #0                  ; CSE: E at or above the runtime
+        cpy #>BUF_END
+        bcc ld_src
+        inx
+        ; (falls into ld_src)
+.endif
+.ifdef PLATFORM_M65
+        ldx #0
+        cpy #$FF
+        beq @cse                ; page $FF
+        cpy #CSE_BP
+        bcc @r                  ; E below CSE's page
+        lda #CSE_BP
+        cmp rp_addr+1           ; S at or below it
+        bcc @r
+@cse:   inx
+@r:     txa                     ; Z=0: CSE
+        rts
+.endif
+.ifdef PLATFORM_C128
+        sta rp_tmp
+        sty rp_tmp2
+        jsr span_ok             ; C=1 refused; V set: RAM 1 from clip_base
+        ldx #1
+        bcc @ff
+        bvs @src
+@x:     clc                     ; a row's: CSE
+        txa
+        rts
+@src:   jmp ld_src              ; the source, or CSE above it
+@ff:    ldy rp_tmp2
+        iny
+        beq @x                  ; page $FF: CSE
+        dex
+        bcc @x                  ; always (span_ok's C)
+
+; ld_bank (c128) — the KERNAL bank `l`'s LOAD writes, as `m`'s accessors
+; write the start rp_addr in rp_flat's space: a KERNAL bank its own; a
+; raw bank RAM r's, bank r — RAM 1-3's own bottom 1 K is common RAM in
+; every bank; a CPU address under the program's configuration where its
+; common RAM is CSE's (`$D506` `$04`) or the configuration RAM 0's: the
+; bank of its RAM (bits 7-6) and its I/O (bit 0) — r, with the I/O
+; 8 + r.  Out: N=1, rp_flat the bank's space (`SPC_FLAT` | the bank);
+; N=0 no bank expresses it, rp_flat 0 — also a start in page 0 (`m`
+; writes the user's image $00-$8F, LOAD the live page: CSE's cells and
+; its own).  Clobbers A, X.
+ld_bank:
+        lda rp_addr+1           ; page 0: A = 0
+        beq @st
+        lda rp_flat
+        bmi @bank
+        lda reg_cfg             ; a CPU address: bits 7-6 to 1-0, bit 0 to 3
+        asl
+        rol
+        rol
+        and #$0B
+        eor #$08                ; the I/O in: 8 + r
+        tax
+        and #3
+        beq @cpu                ; RAM 0: common RAM's too
+        lda um_rcr
+        cmp #RCR_CSE
+        bne @no
+@cpu:   txa
+        bpl @k                  ; always
+@bank:  and #$1F
+        cmp #$10
+        bcc @k                  ; a KERNAL bank
+        and #3                  ; a raw bank: RAM r
+        beq @k
+        ldx rp_addr+1           ; RAM 1-3: above common RAM
+        cpx #4
+        bcs @k
+@no:    lda #0
+        beq @st                 ; always
+@k:     ora #SPC_FLAT
+@st:    sta rp_flat
+        rts
+.endif
+.if .defined(PLATFORM_C64) .or .defined(PLATFORM_C128)
+  .ifdef PLATFORM_C128
+        SEG_XDATA_K             ; c128: KHIGH (XHIGH full)
+  .endif
+; ld_src — C=1: [S, E] meets the source and the clipboard, clip_base
+; to the floor (BUF_END, page-aligned; none when clip_base is the
+; floor).  In: E in A / Y (c128: rp_tmp / rp_tmp2), X.  Out: A = X
+; (Z=0: CSE in reach).
+ld_src:
+  .ifdef PLATFORM_C128
+        lda rp_tmp
+        ldy rp_tmp2
+  .endif
+        cmp clip_base           ; E at clip_base or above
+        tya
+        sbc clip_base+1
+        bcc ld_no
+        lda clip_base+1         ; a source: clip_base below the floor
+        cmp #>BUF_END
+        bcs ld_no
+        lda #>BUF_END - 1       ; C=1: S below the floor
+        cmp rp_addr+1
+        .byte $24               ; bit zp: skips the clc
+ld_no:  clc
+        txa
+        rts
+.endif
+.segment "CODE"
+
 .ifdef PLATFORM_DISK_ACC
 ; ═══════════════════════════════════════════════════════════
-; The c128's PRG `l` and `s` and the assembler's bytes (C8b; disk.md
-; § On c128, asm_src.md): each byte through the monitor's accessors in
-; its space, a write under the write guard.
+; The c128's PRG `s` and the assembler's bytes (C8b; disk.md § On
+; c128, asm_src.md): each byte through the monitor's accessors in its
+; space; `l`'s row in its space.
 ; ═══════════════════════════════════════════════════════════
-
-; ld_byte — disk_load_prg's byte routine: the header's two bytes, then
-; each at rp_ptr2 in rp_flat's space through ld_guard and zp_poke.
-; The start: the target given (rp_cnt, rp_flat), else the header's, a
-; CPU address — into rp_cnt.  C=1 stops the load (ld_stop: 1 the
-; guard, 2 the user's no).  Clobbers A, X, Y.
-ld_byte:
-        ldx ld_hdr
-        beq @data
-        bmi @wrap               ; past $FFFF: no byte more
-        ldx rp_ptr2+1           ; the header: its low byte, then its high
-        stx rp_ptr2
-        sta rp_ptr2+1
-        dec ld_hdr
-        bne @ok
-        lda rp_cnt              ; a target given (a value or a bank
-        ora rp_cnt+1            ;   address): there
-        ora rp_flat
-        beq @hdr
-        lda rp_cnt
-        sta rp_ptr2
-        lda rp_cnt+1
-        sta rp_ptr2+1
-@hdr:   lda rp_ptr2
-        sta rp_cnt
-        lda rp_ptr2+1
-        sta rp_cnt+1
-        eor #$80                ; no page cleared yet (ld_guard)
-        sta ld_page
-@ok:    clc
-        rts
-@wrap:  inc ld_stop             ; 1: the guard's answer
-        sec
-        rts
-@data:  pha
-        jsr ld_guard
-        pla
-        bcs @r
-        ldy #0
-        jsr zp_poke
-        inc rp_ptr2
-        bne @ok
-        inc rp_ptr2+1
-        bne @ok
-        dec ld_hdr              ; $FF: the next byte stops
-        clc
-@r:     rts
-
-; ld_guard — may `l` write at rp_ptr2 (rp_flat's space)?  The guard
-; once per page (span_ok over it: a clear page is remembered in
-; ld_page), byte by byte in a page a row touches.  RAM 1's refusal
-; below the floor is the source or the clipboard: `k`'s question
-; (`;!unsaved`, `;!del src? y/n`), the input channel cleared meanwhile;
-; yes deletes them (ed_new: clip_base = the floor) and goes on.  C=0
-; yes; C=1 no, ld_stop 1 (the guard) or 2 (the user).  Clobbers A, X,
-; Y, rp_addr, rp_tmp, rp_tmp2.
-ld_guard:
-        lda rp_ptr2+1
-        cmp ld_page
-        beq @ok                 ; a page the guard cleared
-        sta rp_addr+1           ; the page whole first
-        sta rp_tmp2
-        eor #$80                ; (never the next page tested, unless
-        sta ld_page             ;   cleared: below)
-        lda #0
-        sta rp_addr
-        lda #$FF
-        sta rp_tmp
-        jsr span_ok
-        bcs @byte
-        lda rp_ptr2+1
-        sta ld_page             ; cleared
-@ok:    clc
-        rts
-@byte:  lda rp_ptr2             ; the byte alone
-        sta rp_addr
-        sta rp_tmp
-        jsr span_ok
-        bcc @r
-        bvc @range              ; a row's: CSE's
-        lda rp_ptr2+1           ; RAM 1's: below the floor the source's
-        cmp #>BUF_END           ;   and the clipboard's (BUF_END page-
-        bcs @range              ;   aligned)
-        KCALL CLRCHN            ; the keys typed, not the file
-        jsr warn_if_unsaved
-        lda #<str_del_src
-        ldx #>str_del_src
-        jsr query_user
-        bcc @no
-        jsr ed_new              ; `k`'s: the source and the clipboard gone
-        ldx #2
-        KCALL CHKIN             ; the file again
-        clc
-@r:     rts
-@no:    lda #2
-        .byte $2C               ; bit abs: skips the lda
-@range: lda #1
-        sta ld_stop
-        sec
-        rts
 
 ; prg_row — prg_line in the command's space (rp_flat into info_bank,
 ; then 0: the other rows are CPU addresses).  Clobbers A, X, Y.
@@ -6885,12 +6919,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         beq @nl                 ; always
 
 @h_k:   ; k — delete source (warn + confirm)
-        jsr warn_if_unsaved
-        lda #<str_del_src
-        ldx #>str_del_src
-        jsr query_user
-        bcc @nl
-        jsr ed_new
+        jsr del_src_q
         jmp nl_clear
 
 @h_at:  ; @ — set address.  Parse+EOI-check → apply.

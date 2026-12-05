@@ -127,7 +127,16 @@ def load_seq(s):
 
 
 def load_prg(s, addr=0x4000):
-    s.call("disk_load_prg", a=addr & 0xFF, x=addr >> 8)
+    """A PRG load as `l` runs it (disk.md § A PRG load): rp_cnt the
+    address given (0: the header's), disk_prg_start, the KERNAL's LOAD
+    (disk_load_prg).  (end lo, end hi), (0, 0) when either failed."""
+    rp_cnt = s.cell("rp_cnt")
+    s.e.memory[rp_cnt], s.e.memory[rp_cnt + 1] = addr & 0xFF, addr >> 8
+    s.call("disk_prg_start")
+    if s.e.carry:
+        return 0, 0
+    s.call("disk_load_prg")
+    return (0, 0) if s.e.carry else (s.v("rp_cnt"), s.e.memory[rp_cnt + 1])
 
 
 # ── without a drive ───────────────────────────────────────────────
@@ -138,8 +147,8 @@ def test_failed_open_leaves_no_file_open(s_each):
     s = s_each
     for call, err in [(save_prg, (1, 0)), (save_seq, (1, 0)),
                       (load_seq, (1, 0)), (load_prg, (0, 0))]:
-        call(s)
-        assert ax(s) == err, call.__name__
+        got = call(s)
+        assert (got or ax(s)) == err, call.__name__
         assert open_files(s) == 0, call.__name__
     s.e.memory[s.cell("fl_buf")] = 0x41
     s.call("floppy_read_status")
@@ -155,17 +164,14 @@ def test_load_prg_and_the_status(drv_each):
     s.call("floppy_read_status")
     assert fl_buf(s) == b"73,CBM DOS V2.6 1541,00,00"
     name(s, b"NOPE")
-    load_prg(s, 0)
-    assert ax(s) == (0, 0)
+    assert load_prg(s, 0) == (0, 0)
     assert fl_buf(s).startswith(b"62,") and open_files(s) == 0
     name(s, b"FOO")
     d.put("FOO", b"\x00\x50\x01\x02\x03")
-    load_prg(s, 0)
-    assert ax(s) == (0x03, 0x50)
+    assert load_prg(s, 0) == (0x03, 0x50)
     assert s.peek(0x5000, 3) == [1, 2, 3]
     assert fl_buf(s) == b"00, OK,00,00" and open_files(s) == 0
-    load_prg(s, 0x6000)
-    assert ax(s) == (0x03, 0x60)
+    assert load_prg(s, 0x6000) == (0x03, 0x60)
     assert s.peek(0x6000, 3) == [1, 2, 3]
 
 
@@ -281,6 +287,67 @@ def test_s_and_l_of_a_prg_range(drv):
     s.poke(0x3000, [0] * 0x101)
     s.type('l "foo" 0', max_steps=6_000_000)
     assert s.peek(0x3000, 0x101) == data
+
+
+def _cmd_rows(s, cmd):
+    """The rows after the last one that ends with `cmd`."""
+    rows = s.rows()
+    k = max(i for i, t in enumerate(rows) if t.rstrip().endswith(cmd))
+    return [t.rstrip() for t in rows[k + 1:] if t.strip() and not t.rstrip().endswith(":")]
+
+
+def _pattern(n):
+    return [(k * 11 + 5) & 0xFF for k in range(n)]
+
+
+def test_l_a_clear_load_of_several_blocks(drv):
+    """repl.md § `l`: the directory's count (3 blocks) clear of CSE's
+    page: the KERNAL's LOAD, the row, the status."""
+    s, d = drv
+    d.put("BIG.", b"\x00\x30" + bytes(_pattern(600)))
+    s.type('l "big" 0', max_steps=6_000_000)
+    assert _cmd_rows(s, 'l "big" 0') == ['; load "big."...', "; prg  0.3000-3257   600b",
+                                         "; 00, ok,00,00"]
+    assert s.peek(0x3000, 600) == _pattern(600)
+
+
+def test_l_over_cses_page_asks_and_no_writes_nothing(drv):
+    """3 blocks — up to 760 bytes — from 0.1d10 reach CSE's page
+    0.1F00-0.1FFF: `;!range`, `;!sure? y/n`; no: nothing written."""
+    s, d = drv
+    d.put("BIG.", b"\x00\x30" + bytes(_pattern(600)))
+    target = s.peek(0x1D10, 0x1F0)
+    s.start('l "big" $1d10')
+    s.keys(b"N", max_steps=6_000_000)
+    assert _cmd_rows(s, 'l "big" $1d10') == ['; load "big."...', ";!range", ";!sure? y/n"]
+    assert s.peek(0x1D10, 0x1F0) == target
+    assert s.peek(0x1F00, 16) != _pattern(600)[0x1F0:0x200]   # CSE's page: its own cells
+    assert open_files(s) == 0
+
+
+@pytest.mark.parametrize("key,loads", [(b"N", False), (b"Y", True)])
+def test_l_that_may_reach_cses_page_asks(drv, key, loads):
+    """2 blocks — up to 506 bytes — from 0.1d20 may reach 0.1F00:
+    `;!range`, `;!sure? y/n`; no writes nothing, yes loads (300 bytes,
+    clear of the page)."""
+    s, d = drv
+    d.put("MID.", b"\x00\x30" + bytes(_pattern(300)))
+    before = s.peek(0x1D20, 300)
+    s.start('l "mid" $1d20')
+    s.keys(key, max_steps=6_000_000)
+    out = _cmd_rows(s, 'l "mid" $1d20')
+    assert out[:3] == ['; load "mid."...', ";!range", ";!sure? y/n"]
+    assert s.peek(0x1D20, 300) == (_pattern(300) if loads else before)
+    if loads:
+        assert out[3:] == ["; prg  0.1d20-1e4b   300b", "; 00, ok,00,00"]
+    assert open_files(s) == 0
+
+
+def test_l_of_a_file_the_drive_lacks(drv):
+    s, d = drv
+    s.type('l "nope" $4000', max_steps=6_000_000)
+    assert _cmd_rows(s, 'l "nope" $4000') == ['; load "nope."...', ";?fail",
+                                              "; 62,file not found,00,00"]
 
 
 def test_s_and_l_of_the_source(drv):

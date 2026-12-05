@@ -20,7 +20,7 @@ virtual 1541 on the bus
 every export runs its transfer through the KERNAL for real:
 the stream layer (`fs_name`'s prefixes and its bound, `fs_getc`'s
 bytes, end and missing file, `fs_put`, `fs_close`'s rule, the unit of
-the open and of the status), `disk_load_prg` (header and given address, file not found),
+the open and of the status), a PRG load (`disk_prg_start`, `disk_load_prg`: header and given address, a header-only file, file not found),
 `disk_save_prg` (header + payload, `@:` replace), `disk_load_seq` /
 `disk_save_seq` (bytes, line and byte counts, missing and empty
 files), `floppy_read_status`, `floppy_cmd`, `list_directory`
@@ -49,8 +49,8 @@ itself).
 ### The stream layer
 
 One file at a time on LFN 2 / SA 2, opened, read or written a byte at
-a time, closed: the SEQ load and save, the PRG save, the c128's PRG
-load, the c64's and m65's PRG header — and the assembler's `.inc`
+a time, closed: the SEQ load and save, the PRG save, a PRG load's
+header (§ A PRG load) — and the assembler's `.inc`
 ([asm_src.md § `.inc`](asm_src.md#inc)) — are loops over these four
 entries.  They alone hold the file family's `KCALL` sites with
 `_probe`, `floppy_read_status` and `list_directory`; everything above
@@ -66,8 +66,9 @@ PETSCII as typed — and its NUL.  The same bytes are the open's name
 file ([symtab.md § Quoted file keys](symtab.md#quoted-file-keys)):
 no label can begin with `"` and the unit byte is never NUL and never
 folded.  Written by `fs_name` (and by repl.s's `.` for a derived PRG
-name, appended after it); read by `fs_open`, `disk_load_prg`'s
-`LOAD`, `floppy_read_status` / `floppy_cmd` and `list_directory` (the unit,
+name, appended after it); read by `fs_open`, `dir_pat` and
+`disk_load_prg`'s `LOAD` (§ A PRG load), `floppy_read_status` /
+`floppy_cmd` and `list_directory` (the unit,
 which the REPL's `$` writes there: `cur_device`) and the assembler's
 `; file` row; left as it is by every transfer.
 
@@ -250,27 +251,52 @@ CSE's reserve ([§ On m65](#on-m65)), and reads the same lines from
 there.  The caller reads the drive status afterwards (the
 REPL's `$` prints `floppy_read_status`'s line).
 
-### disk_load_prg
-**In:** A/X = load address, or 0 for the file's own; `fs_key` = the
-name and the unit (`fs_name`)
-**Out:** A/X = end address (KERNAL LOAD's end: the first byte after
-the data), A = X = 0 on error; `_io_tmp` = start address (where the
-file landed).  LFN 1 is closed on both paths.  `fl_buf` = the drive's
-status.
-**Clobbers:** A, X, Y, `open_buf`, `fl_buf`
+**The quiet walk** (a PRG load's size, § A PRG load):
+while `dir_quiet`'s bit 7 is set (`dir_pat` sets it) the same walk
+prints nothing — the header skipped, then the first line read: a
+file's (a `"` in it) leaves its block count in `dir_n` and clears
+bit 7; the blocks-free line (no file listed) leaves bit 7 set.  Either
+ends the walk, no file open.  The caller's `asl dir_quiet` takes the
+answer into C and leaves the cell 0, as `disk_abort` does after a walk
+a warm start abandoned.
 
-The load itself is KERNAL `LOAD` with SA=0 on `fs_key`'s unit, the
-name `SETNAM`'d from `fs_key`, to a known address:
-- addr ≠ 0 → that address.
-- addr = 0 → the file's 2-byte header address, read first on the
-  stream — `fs_open` (`r`, `p`), two `fs_getc`, a third that must
-  bring a byte, `fs_close` (SA=1 would load there too, but leave the
-  start unknown to the caller).  A file with nothing after its header
-  is an error — `LOAD` would wait for data forever —, and so is a
-  missing one: either returns A = X = 0 before the `LOAD`, LFN 1 never
-  opened, `fl_buf` the stream's status (`62,file not found`).
+### A PRG load
 
-(The c128's `disk_load_prg` is a loop over the stream, § On c128.)
+Three entries the REPL's `l` calls in turn, with its pre-check
+between them ([repl.md § `l`](repl.md#project-name-and-filename-semantics-l-and-s)):
+the start, the size, then the KERNAL's `LOAD` — on every platform.
+
+**`disk_prg_start`.**  **In:** `rp_cnt` = the address given, or 0
+for the file's own (c128: or `rp_flat` a bank's space — a bank
+address is given); `fs_key` = the name and the unit.  **Out:** C = 0,
+`rp_addr` = the start; C = 1 none, `fl_buf` = the drive's status.
+With no address the file's 2-byte header is read on the stream —
+`fs_open` (`r`, `p`), two `fs_getc`, `fs_close` (SA=1 would load there
+too, but leave the start unknown to the caller).  A missing file is
+C = 1 (`62,file not found`), and so is one with nothing after its
+header — the second header byte came with EOI (`eof_flag`): `LOAD`
+would wait for data forever.  **Clobbers:** A, X, Y, `open_buf`,
+`eof_flag`, `fl_buf`.
+
+**The size** — `dir_pat`, then `list_directory`'s quiet walk (§
+list_directory).  `dir_pat` (KERNAL-free; on the c64 cold, through
+`CCALL`) puts the listing's name in `open_buf` — `$:name`, or
+`$N:name` when the name begins with its drive (`0:name`): the drive's
+own match, the one `LOAD` takes — sets `dir_quiet` to `$80` and leaves
+A / X / Y as `list_directory` takes them.  `dir_n` = the first matching
+entry's blocks *n*; a file the listing does not show (C = 1 after the
+caller's `asl dir_quiet`) goes to `LOAD` unchecked, whose own error is
+the answer.  A file of *n* blocks holds at most *n* × 254 − 2 bytes
+after its header (repl.md's pre-check).
+
+**`disk_load_prg`.**  **In:** `rp_addr` = the start; `fs_key` = the
+name and the unit; c128: `rp_flat` = the KERNAL bank (repl.s
+`ld_bank`).  **Out:** C = 0, `rp_cnt` = the end (`LOAD`'s: the first
+byte after the data); C = 1 `LOAD` failed.  `fl_buf` = the drive's
+status.  The KERNAL's `LOAD` with SA=0 on `fs_key`'s unit, the name
+`SETNAM`'d from `fs_key`, to `rp_addr` (`_setlfs`: on m65 bank 0, on
+c128 `rp_flat`'s bank), then `CLOSE 1` and the status.
+**Clobbers:** A, X, Y, `fl_buf`.
 
 ### disk_read_prg
 **In:** A/X = a byte routine; `fs_key` = the name and the unit.
@@ -282,8 +308,7 @@ The stream opened for reading (`fs_open`: `r`, `p` unless the name
 says otherwise), then `_rd_loop`: every byte — a PRG's two address
 bytes first — handed to the routine in A, which answers C = 0 to go
 on, C = 1 to stop.  The REPL's `D` (repl.s `dat_byte`) on every
-platform; on the c128 it is `disk_load_prg` itself (one body, two
-names: § On c128).
+platform.
 
 ### disk_save_prg
 **In:** A/X = size in bytes; `fs_key` = the name and the unit;
@@ -324,9 +349,7 @@ answers C: 0 to go on, 1 to stop the load there (the file closed, the
 bytes so far counted; editor.s's `load_insert` always goes on).  It may
 clobber A, X, Y and the KERNAL status byte `$90` — `fs_getc` has read
 `READST` before it returns.  A missing file's one byte of error status
-is not handed on.  The c128's `disk_load_prg` is the same loop
-(`_rd_loop`) with `ld_byte`, whose C = 1 stops a load at the write
-guard.
+is not handed on.
 
 ### disk_save_seq
 **In:** A/X = read callback; `fs_key` = the name and the unit
@@ -345,7 +368,8 @@ The callback returns a byte in A with X = 0, or X = $FF for the end
 ### disk_abort
 **In:** none (the KERNAL mapped)
 **Out:** the KERNAL's default channels back (`CLRCHN`: the keyboard in,
-the screen out) and CSE's files closed: LFN 2 (the stream: `l` / `s`,
+the screen out), `dir_quiet` 0 (a quiet walk abandoned) and CSE's
+files closed: LFN 2 (the stream: `l` / `s`,
 the assembler's included file; on the c64 and the c128 `$`'s listing
 too — the m65's is a `LOAD`, no file) and 14 (the status channel).  A `CLOSE` of a
 file that is not open does nothing, so with no transfer under way the
@@ -413,7 +437,8 @@ jump table ([platform_layer.md § Constants](../platform_layer.md#constants),
   through cse_io's `_io_scr`, which `io_putc` has just set to the row
   with the screen's bank.
 - **The load target** of a PRG `l` is the user's bank 0
-  (`PLAT_SETBNK`'s default `BANK_USER`); a SEQ `l` goes through
+  (`PLAT_SETBNK`'s default `BANK_USER`; `l`'s address is 16-bit,
+  repl.md § Banks); a SEQ `l` goes through
   `CHRIN` and the insert callback into the source region, as on
   c64.
 
@@ -434,45 +459,38 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   page as the KERNAL's (`PLATFORM_ST_CELL`,
   [platform_layer.md § Traits](../platform_layer.md#traits)): the
   device probe clears and reads it, as on c64.
-- **The banks** (`PLAT_SETBNK` before every `OPEN` and `LOAD`, through
+- **The banks** (`SETBNK` before every `OPEN` and `LOAD`, through
   `_open_lfn` / `_setlfs`): the filename's is bank 1, `BANK_CSE` —
   every name CSE hands the KERNAL is in RAM 1, `open_buf` or `fs_key`
   (`$`'s `"$"` copied there too, so no name comes from the image, as
-  the ROM installation needs); the data's is bank 0, `BANK_USER`.
-- **A PRG's bytes go through the monitor's accessors** (C8b), in the
+  the ROM installation needs); the data's is `rp_flat`'s bank — a PRG
+  `l`'s KERNAL bank (repl.s `ld_bank`); an `OPEN` reads no data bank.
+- **A PRG `s` reads through the monitor's accessors** (C8b), in the
   command's space — a 16-bit address the view (at rest bank 0's, as
   the KERNAL's `LOAD` and `SAVE` have it for BASIC; at a break the
   stopped program's), a bank address its bank
-  ([repl.md § Banks (c128)](repl.md#banks-c128)): `s`
-  reads each byte as `m` shows it (`zp_peek`), `l` writes each as `m`
-  writes (`zp_poke`).  A PRG `l` is not the KERNAL's `LOAD`, which takes
-  a bank number and checks nothing: it is a loop over the stream —
-  `fs_open` (`r`, `p`), `fs_getc` to the end, `fs_close` — one byte at a
-  time, so the KERNAL's banks, the raw banks and the program's own
-  configuration load alike.  Each byte meets the write guard first
-  ([memory_design.md § The write guard (c128)](../memory_design.md#the-write-guard-c128)):
-  a byte it refuses stops the load (`;?range` after the row of what
-  landed); the first byte bound for the source or the clipboard (RAM 1
-  from `clip_base` to the floor) pauses it — `CLRCHN`, `k`'s gate
-  (`;!unsaved`, `;!del src? y/n`), `CHKIN` again: the drive waits
-  (x128's 1571 in fast serial, paused 4 s mid-file, recorded
-  2026-12-04) —, and a yes deletes the source and the clipboard before
-  the byte lands.  At a 16-bit address while the view is not the rest
-  state both commands ask first (`;!mmu`, `;!load? y/n` / `;!save?
-  y/n`), before the file is opened; at a bank address never.  `s`'s END is a 16-bit expression or a bank address of
-  START's bank; the PRG header holds START's 16-bit offset, and `l`
-  without an address loads to the header's as a CPU address.  The row
-  carries START's form (`; prg  2000-200f`, `; prg  11.0400-04ff`:
-  `info_bank` holds the space, `$00` a CPU address).  A load is a byte
-  loop and the KERNAL's own loop is too: the cost is CSE's per byte,
-  not the transfer's (cost line, TODO § C8b).  The REPL sits above
-  disk.s, so the bytes cross as the SEQ load's do, through a byte
-  routine (`PLATFORM_DISK_ACC`): `disk_load_prg` (A/X the routine,
-  repl.s's `ld_byte`; Out A = 0 read or stopped, 1 the drive failed —
-  `fs_getc` hands on no byte that came with an error) and
-  `disk_save_prg`'s payload from `callback` (exported; repl.s's
-  `sv_byte`).  A stop ends the rows with `;?range` and the drive's
-  status; a no with the status alone; nothing landed, no `; prg` row.
+  ([repl.md § Banks (c128)](repl.md#banks-c128)): each byte as `m`
+  shows it (`zp_peek`), `disk_save_prg`'s payload from `callback`
+  (exported; repl.s's `sv_byte`, `PLATFORM_DISK_ACC`).  `s`'s END is a
+  16-bit expression or a bank address of START's bank.
+- **A PRG `l` is the KERNAL's `LOAD`** (§ A PRG load), as on c64 —
+  the 1571's burst load with it — into the KERNAL bank that writes
+  where `m` would: a KERNAL bank its own, a raw bank its RAM's (above
+  its own bottom 1 K, common RAM in every bank), a 16-bit address the
+  view's RAM and I/O where the program's common RAM is CSE's or its RAM
+  is RAM 0.  A target no KERNAL bank expresses — a raw bank's bottom
+  1 K, a view no KERNAL bank has, a start in page 0 — is `;?range`,
+  nothing loaded (the operator's ruling, 2026-12-05; repl.md § `l`).
+  The pre-check then judges the range against the write guard's rows
+  and the source ([memory_design.md § The write guard
+  (c128)](../memory_design.md#the-write-guard-c128)) — the questions
+  come before the file is opened, never mid-load.  At a 16-bit
+  address while the view is not the rest state both commands ask
+  first (`;!mmu`, `;!load? y/n` / `;!save? y/n`); at a bank address
+  never.  The PRG header holds START's 16-bit offset, and `l` without
+  an address loads to the header's as a CPU address.  The row carries
+  START's form (`; prg  2000-200f`, `; prg  11.4000-40ff`: `info_bank`
+  holds the space, `$00` a CPU address).
 - **The listing streams** (the c64's body: LFN 2, `fs_getc`): bank 0's
   program region and the source in bank 1 stay untouched.
 - **The KERNAL's messages** stay off: `RUN` leaves `$9D` at `$00`
@@ -494,13 +512,13 @@ bank `DIR_BANK`; the c64 and the c128 have no such cell), `_io_tmp`
 (2; 4 on m65, 3 on c128 — a far
 pointer whose bank `disk_save_prg`'s caller sets (`s`: `FAR_USER`):
 cse_io's
-scratch: the load / save address), `_io_scr` (cse_io's row pointer:
+scratch: the save address), `rp_addr` / `rp_cnt` (a PRG load's start and end; c128 `rp_flat` its bank), `_io_scr` (cse_io's row pointer:
 `list_directory`'s reverse-video cell), `cur_device` (1, read: the
 unit of a name without a prefix).  No
 ZP of its own: the user's free `$FB`–`$FE` stay untouched
 ([userland_contract.md § 3](../userland_contract.md#3-memory-regions)).
 
-**BSS (98 bytes; 100 on m65):**
+**BSS (99 bytes; 101 on m65):**
 
 | Variable | Size | Purpose |
 |----------|------|---------|
@@ -512,13 +530,16 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `fs_key` | 19 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
 | `open_buf` | 28 | The open string `fs_open` builds |
 | `fs_type` | 1 | `fs_open`: the file's type (`s` / `p` / `u`; `r` / `w` for a name that ends so) — the name's own suffix, else the caller's; `disk_save_prg` writes the load address for `p` alone |
-| proc-local `@` scratch | 11 (m65 13) | `fs_open` 1 (the mode), `list_directory` 8 (m65 10: the loaded data's end), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
+| `dir_n` | 2 | `list_directory`: a line's block count — after the quiet walk the file's, a PRG load's size (exported) |
+| `dir_quiet` | 1 | Bit 7: `list_directory`'s quiet walk (`dir_pat` sets it; cleared: the file was listed; exported) |
+| proc-local `@` scratch | 9 (m65 11) | `fs_open` 1 (the mode), `list_directory` 6 (m65 8: the loaded data's end), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
 (io_putc, io_putdec, io_getc, io_kbhit, _io_scr), strings
 (str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf,
 str_free_suf),
-zp (disk_ptr (m65), _io_tmp, cur_device, rp_ptr2),
+zp (disk_ptr (m65), _io_tmp, cur_device, rp_ptr2, rp_addr, rp_cnt,
+rp_flat (c128)),
 KERNAL (the file I/O calls, § Design).
 
 ## Design
@@ -527,7 +548,7 @@ All file I/O uses direct KERNAL calls: SETLFS, SETNAM, OPEN, CLOSE,
 CHKIN, CHKOUT, CHRIN, CHROUT, LOAD, READST, CLRCHN, LISTEN and UNLSN
 (the device probe), and on m65 and c128 SETBNK — in the stream layer
 (§ The stream layer), `_probe`, `floppy_read_status` / `floppy_cmd`,
-`list_directory` and the c64's and m65's PRG `LOAD`, nowhere else.
+`list_directory` and the PRG `LOAD` (`disk_load_prg`), nowhere else.
 SAVE is never called (PRG save writes through CHROUT).
 
 **The unit** is `fs_key`'s: the name's `N:` prefix (4–30), else
@@ -540,8 +561,8 @@ answered status `00`), which a file name's prefix leaves alone
 open string from `fs_key` and opens it on LFN 2 / SA 2; `fs_close`
 ends every LFN 2 transfer; every name comes through `fs_name` into
 `fs_key`.  The loops above them — `disk_load_seq`, `disk_save_seq`,
-`disk_save_prg`, the c128's `disk_load_prg`, the c64's and m65's PRG
-header, the assembler's `.inc` — hold no `KCALL` of their own.
+`disk_save_prg`, a PRG load's header (`disk_prg_start`), the
+assembler's `.inc` — hold no `KCALL` of their own.
 
 **The KERNAL sequences** go through small helpers, each call order
 unchanged: `_open_lfn` (SETLFS with `fs_key`'s unit, the m65's and the
@@ -572,7 +593,7 @@ may clobber the KERNAL status byte at $90.
 
 **Error channel:** Every transfer ends, after its CLOSE, by reading
 the drive's error channel (channel 15) into `fl_buf` (`fs_close`; the
-c64's and m65's `LOAD` after its CLOSE 1), on success and on error —
+PRG `LOAD` after its CLOSE 1), on success and on error —
 empty when no drive answers.  (Never between OPEN and CHKIN: that
 disrupts the serial bus channel.)  The drive clears its message once
 it is read, so this is the only read: `fs_close` checks the code there
@@ -585,9 +606,9 @@ listing, the status alone (what `floppy_read_status` is).
 
 ## Caveats
 
-- PRG load on the c64 and the m65 uses KERNAL LOAD (after the
-  stream's read of the header when no address is given); every other
-  transfer is the stream's.
+- PRG load uses KERNAL LOAD on every platform (after the stream's
+  read of the header when no address is given, and the directory's
+  quiet walk for its size); every other transfer is the stream's.
 - A name's unit prefix is part of the name the user types, never of
   the name on disk: `fs_key` holds the name after it.  The stream
   cannot tell `9:lib` from `lib` with `$ 9` current — both are unit

@@ -138,7 +138,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_COLOUR_CELLS` | a colour per cell: `_io_col`, `io_colour`, the themes' cell colours | — | ✓ | — |
 | `PLATFORM_DMA` | fills and copies by the DMAgic | — | ✓ | — |
 | `PLATFORM_HELP`, `_HILITE`, `_THEMES`, `_80X50` | the features the m65 carries beyond the C64's set: the help popup, syntax highlighting, the 32-colour themes, 80 × 50 | — | ✓ | *(ruling 6)* |
-| `PLATFORM_DISK_ACC` | a PRG's bytes through the monitor's accessors: `l` a `CHRIN` loop under the write guard (disk.s's `disk_load_prg` with a byte routine), `s` from a byte routine, both through repl.s (`ld_byte`, `sv_byte`), either address form ([disk.md § On c128](modules/disk.md#on-c128)) | — | — | ✓ (C8b) |
+| `PLATFORM_DISK_ACC` | a PRG transfer in the monitor's spaces, either address form: `s` reads through the monitor's accessors (`disk_save_prg`'s byte routine, repl.s's `sv_byte`), `l` is the KERNAL's `LOAD` into the KERNAL bank that writes where `m` would (repl.s's `ld_bank`, disk.s's `_setlfs` giving `SETBNK` that bank) ([disk.md § On c128](modules/disk.md#on-c128)) | — | — | ✓ (C8b; `l` by `LOAD` since item 1) |
 | `PLATFORM_ASM_CB` | the assembler's bytes through the REPL's routine (`asm_cb`, repl.s's `asm_poke`): the program's MMU state and the write guard ([asm_src.md](modules/asm_src.md)) | — | — | ✓ (C8b) |
 | `PLATFORM_MAP_CMD` | `M`: the program's map listed and set — the command table's entry, `hex_field`, `cmd_map` with a body per machine (the m65's `MAP` in 4 K pages, the c128's MMU state in kilobytes) | — | ✓ | ✓ (C8a) |
 | `PLATFORM_BP_RAW` | a breakpoint is a RAM byte (address, RAM 0–3), patched and restored through the raw window, `raw_acc` — no configuration, so no MMU state moves a restore ([breakpoints.md](modules/breakpoints.md)) | — | — | ✓ (C8c) |
@@ -1395,13 +1395,14 @@ filename-bank argument `BANK_CSE`.  `list_directory` passes
 ([disk.md § On m65](modules/disk.md#on-m65)); `READSS` reports either
 path's status.
 
-**c128.**  `PLAT_SETBNK` (`PLATFORM_BANKS`, since C2): `KCALL SETBNK`
-with data bank 0 (`BANK_USER`: an `l` lands in bank 0's RAM, under
-the program's ROMs and I/O too) and filename bank 1 (`BANK_CSE`: CSE's
-RAM — the RAM installation's image is RAM 1, so every name CSE hands
-the KERNAL is there, the read-only `"$"` included; the ROM
-installation needs v1.2's W6, the name copied to RAM).  Every `OPEN`
-and `LOAD` passes it (`_open_lfn`, `_setlfs`).  Tested on C128Emu with
+**c128.**  `_setlfs`'s `SETBNK` (`PLATFORM_DISK_ACC`, since item 1)
+with data bank `rp_flat`'s — a PRG `l`'s KERNAL bank (repl.s
+`ld_bank`: the bank that writes where `m` would; an `OPEN` reads no
+data bank) — and filename bank 1 (`BANK_CSE`: CSE's RAM — the RAM
+installation's image is RAM 1, so every name CSE hands the KERNAL is
+there, the read-only `"$"` included; the ROM installation needs
+v1.2's W6, the name copied to RAM).  Every `OPEN` and `LOAD` passes
+it (`_open_lfn`, `_setlfs`); `PLAT_SETBNK` itself is the m65's.  Tested on C128Emu with
 a virtual 1541 and on `x128` with the c128 D71 on a 1571 (C5,
 [disk.md § On c128](modules/disk.md#on-c128)).
 

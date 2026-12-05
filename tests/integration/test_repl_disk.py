@@ -23,11 +23,12 @@ SCREEN_ROW = 5                 # where each command starts printing
 @pytest.fixture
 def emu(cse_prg):
     """CSE-initialised C64Emu with a 1541 as device 8 (cur_device),
-    block size $0010, cursor on row 5."""
+    block size $0010, cursor on row 5; the editor's buffer set up, as
+    the cold start leaves it (clip_base: `l`'s pre-check reads it)."""
     prg, map_path = cse_prg
     e = C64Emu()
     e.load_prg(prg, map_path)
-    e.init_cse()
+    e.init_cse(editor=True)
     e.set_cursor(SCREEN_ROW, 0)
     e.write_word(e.sym("block_size"), 0x0010)
     e.memory[e.sym("cur_device")] = 8
@@ -241,17 +242,17 @@ class TestLoadCommand:
 
     def test_load_verbatim_prg(self, emu):
         """l "foo,p" → PRG "foo" (no dot) at its header."""
-        emu.drive(8).put("FOO", b"\x00\xc0\x09")
+        emu.drive(8).put("FOO", b"\x00\x40\x09")
         run(emu, 'l "foo,p"')
-        assert emu.memory[0xC000] == 9
+        assert emu.memory[0x4000] == 9
 
     def test_load_verbatim_prg_with_dot(self, emu):
-        emu.drive(8).put("FOO.", b"\x00\xc0\x0a")
+        emu.drive(8).put("FOO.", b"\x00\x40\x0a")
         run(emu, 'l "foo.,p"')
-        assert emu.memory[0xC000] == 0x0A
+        assert emu.memory[0x4000] == 0x0A
         assert project_name(emu) == b"FOO"
 
-    @pytest.mark.parametrize("cmd,start", [('l "foo" 0', 0xC000),
+    @pytest.mark.parametrize("cmd,start", [('l "foo" 0', 0x4000),
                                            ('l "foo" $5000', 0x5000)],
                              ids=["header", "given"])
     def test_load_prg_prints_where_it_landed(self, emu, cmd, start):
@@ -259,13 +260,13 @@ class TestLoadCommand:
         to $5000, whatever its header.  The range line shows the load's
         own start and size, not cur_addr (here 0)."""
         set_cur_addr(emu, 0)
-        emu.drive(8).put("FOO.", b"\x00\xc0\x01\x02\x03")
+        emu.drive(8).put("FOO.", b"\x00\x40\x01\x02\x03")
         run(emu, cmd)
         assert rows(emu) == ['; load "foo."...',
                              f"; prg  {start:04x}-{start + 2:04x}     3b",
                              "; 00, ok,00,00"]
         assert emu.memory[start:start + 3] == [1, 2, 3]
-        assert (emu.memory[0xC000:0xC003] == [1, 2, 3]) == (start == 0xC000)
+        assert (emu.memory[0x4000:0x4003] == [1, 2, 3]) == (start == 0x4000)
         assert project_name(emu) == b"FOO"
 
     def test_load_prg_missing_fails_with_the_drive_status(self, emu):
@@ -290,6 +291,118 @@ class TestLoadCommand:
         emu.drive(8).files.clear()
         run(emu, "s")
         assert emu.drive(8).get("FOO") == b"\xa0NOP\r"
+
+
+class TestLoadPreCheck:
+    """repl.md § `l` — the pre-check: the start, the directory's block
+    count n (at most n * 254 - 2 bytes), that range against CSE (the
+    runtime from __BORDER_RUN__ up) and the source (clip_base up to
+    it); then the KERNAL's LOAD, or a question first."""
+
+    @staticmethod
+    def data(n):
+        return bytes((k * 11 + 5) & 0xFF for k in range(n))
+
+    def test_a_clear_load_of_several_blocks(self, emu):
+        d = self.data(600)                                  # 3 blocks
+        emu.drive(8).put("BIG.", b"\x00\x30" + d)
+        run(emu, 'l "big" 0')
+        assert rows(emu) == ['; load "big."...', "; prg  3000-3257   600b",
+                             "; 00, ok,00,00"]
+        assert bytes(emu.memory[0x3000:0x3000 + 600]) == d
+
+    @pytest.mark.parametrize("back,asks", [(252, False), (251, True)])
+    def test_one_block_reaches_252_bytes(self, emu, back, asks):
+        """n = 1: at most 252 bytes — from 252 below the runtime the
+        last may land at its last free byte, from 251 below on its
+        first: there it asks (no: nothing written)."""
+        at = emu.sym("__BORDER_RUN__") - back
+        emu.drive(8).put("ONE.", b"\x00\x30" + self.data(10))
+        before = bytes(emu.memory[at:at + 10])
+        emu.inject_keys(b"N")
+        run(emu, f'l "one" ${at:04x}')
+        out = rows(emu)
+        assert (";!sure? y/n" in out) == asks
+        assert bytes(emu.memory[at:at + 10]) == (before if asks else self.data(10))
+
+    def test_cse_in_reach_asks_and_no_writes_nothing(self, emu):
+        """3 blocks from 300 below the runtime: over it — `;!range`,
+        `;!sure? y/n`; no: nothing written, no file open."""
+        rt = emu.sym("__BORDER_RUN__")
+        at = rt - 300
+        emu.drive(8).put("BIG.", b"\x00\x30" + self.data(600))
+        target, cse = bytes(emu.memory[at:rt]), bytes(emu.memory[rt:rt + 0x400])
+        emu.inject_keys(b"N")
+        run(emu, f'l "big" ${at:04x}')
+        assert rows(emu)[:3] == ['; load "big."...', ";!range", ";!sure? y/n"]
+        assert bytes(emu.memory[at:rt]) == target
+        assert bytes(emu.memory[rt:rt + 0x400]) == cse
+        assert emu.memory[0x98] == 0                        # no file open
+
+    def test_a_name_with_its_drive_is_listed_so(self, emu):
+        """`0:big`: the listing's name is `$0:big` (`$:0:big` would list
+        nothing, and the load go unchecked) — it asks."""
+        rt = emu.sym("__BORDER_RUN__")
+        emu.drive(8).put("BIG", b"\x00\x30" + self.data(600))
+        cse = bytes(emu.memory[rt:rt + 0x400])
+        emu.inject_keys(b"N")
+        run(emu, f'l "0:big,p" ${rt - 300:04x}')
+        assert rows(emu)[:3] == ['; load "0:big"...', ";!range", ";!sure? y/n"]
+        assert bytes(emu.memory[rt:rt + 0x400]) == cse
+
+    @pytest.mark.parametrize("key,loads", [(b"N", False), (b"Y", True)])
+    def test_a_file_that_may_reach_cse_asks(self, emu, key, loads):
+        """2 blocks — up to 506 bytes — from 400 below the runtime may
+        reach it: `;!range`, `;!sure? y/n`; yes loads (300 bytes, below
+        it)."""
+        rt = emu.sym("__BORDER_RUN__")
+        at = rt - 400
+        d = self.data(300)
+        emu.drive(8).put("MID.", b"\x00\x30" + d)
+        before, cse = bytes(emu.memory[at:at + 300]), bytes(emu.memory[rt:rt + 0x400])
+        emu.inject_keys(key)
+        run(emu, f'l "mid" ${at:04x}')
+        out = rows(emu)
+        assert out[:3] == ['; load "mid."...', ";!range", ";!sure? y/n"]
+        assert bytes(emu.memory[at:at + 300]) == (d if loads else before)
+        assert bytes(emu.memory[rt:rt + 0x400]) == cse
+        if loads:
+            assert out[3:] == [f"; prg  {at:04x}-{at + 299:04x}   300b",
+                               "; 00, ok,00,00"]
+        assert emu.memory[0x98] == 0
+
+    @pytest.mark.parametrize("key,loads", [(b"N", False), (b"Y", True)])
+    def test_the_source_in_the_range_asks_k_question(self, emu, key, loads):
+        """1 block (up to 252 bytes) from 100 below clip_base reaches the
+        source: `;!del src? y/n` — no keeps it and writes nothing; yes
+        deletes it (`k`'s ed_new) and loads."""
+        text = b"".join(b"\xa0LDA #$%02X\r" % k for k in range(40))   # 360 bytes
+        assert emu.insert_text(text) == 0
+        clip = emu.read_word(emu.sym("clip_base"))
+        at = clip - 100
+        d = self.data(50)
+        emu.drive(8).put("LOW.", b"\x00\x30" + d)
+        before = bytes(emu.memory[at:at + 50])
+        emu.inject_keys(key)
+        run(emu, f'l "low" ${at:04x}')
+        out = rows(emu)
+        assert ";!del src? y/n" in out
+        assert ";!sure? y/n" not in out
+        if loads:
+            assert editor_text(emu) == b""
+            assert bytes(emu.memory[at:at + 50]) == d
+            assert out[-2:] == [f"; prg  {at:04x}-{at + 49:04x}    50b",
+                                "; 00, ok,00,00"]
+        else:
+            assert editor_text(emu) == text
+            assert bytes(emu.memory[at:at + 50]) == before
+
+    def test_a_file_the_drive_lacks_is_the_loads_own_error(self, emu):
+        """No entry in the listing: no check — the KERNAL's LOAD and the
+        drive's status, as before."""
+        run(emu, 'l "nope" $4000')
+        assert rows(emu) == ['; load "nope."...', ";?fail",
+                             "; 62,file not found,00,00"]
 
 
 # ── unterminated quote ──────────────────────────────────────────────

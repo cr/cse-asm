@@ -108,8 +108,8 @@ is balanced (no net push/pop across a call).
 Functions with 2+ arguments use named ZP variables for the first
 arguments and A/X for the last.  Examples:
 
-- `disk_load_prg`: `fs_key` = name and unit (a buffer the caller fills
-  through `fs_name`), A/X = addr
+- `disk_save_prg`: `fs_key` = name and unit (a buffer the caller fills
+  through `fs_name`), `_io_tmp` = the start, A/X = the size
 - `asm_line`: `asm_pc`/`asm_out` set by caller, A/X = text
 - `ed_read_line`: A/X = buf pointer (the length is
   [`LINE_MAX`](platform_layer.md#display), a platform constant)
@@ -883,10 +883,18 @@ with its breakpoint entry `far_bp_ok`
 the REPL's `cur_write_ok` (`m`, `.`, `f`, `T`) and the assembler's
 `_emit_byte` call the first, `bp_flat_ok` (`b`, the step) the second, and the test contract
 tries every writer against every row (test_m65_repl.py, the refusal
-matrix).  The C64 keeps its workspace rule
+matrix).  A PRG `l` is the KERNAL's `LOAD` into bank 0, judged before
+it on the range the file's blocks may cover
+([repl.md § The PRG `l`'s pre-check](modules/repl.md#the-prg-ls-pre-check)):
+one that meets CSE's page, or ends in page `$FF` (past `$FFFF` the
+load may run into the DOS buffers), warns `;!range` and asks
+`;!sure? y/n`.  The C64 keeps its workspace rule
 ([userland_contract.md § 3](userland_contract.md#3-memory-regions):
 `clip_base` bounds the writes of the assembler and the breakpoints,
-`$E000–$FFFF` the transfers; `m` and `.` are not guarded).
+`$E000–$FFFF` the transfers; `m` and `.` are not guarded); its PRG
+`l` asks before a range that may meet the source (`;!del src? y/n`)
+or the runtime, `__BORDER_RUN__` to `$FFFF` (`;!range`,
+`;!sure? y/n`).
 
 ## Memory Map — c128 (C128 mode)
 
@@ -1232,12 +1240,15 @@ name where the configuration shows RAM); a next PC under a ROM or in
 the I/O gets `;!range`.  The answer is `;?range` (`;?N: range` from the assembler,
 `;!range` for a step), nothing written.  The assembler writes
 bank 0 from `workstart` up — `a` sets the rest state first — or the
-bank a `.org` names, each byte under the guard (C8b).  A PRG `l` meets the guard byte by byte: a refused
-byte stops it, and the first byte bound for the source or the
-clipboard — RAM 1 from `clip_base` to the floor, data, not CSE — asks
-`;!del src? y/n` and deletes them on a yes; the floor and up, CSE
-itself, stays refused (the C128's half of TODO's *a PRG `l` can
-overwrite CSE*).
+bank a `.org` names, each byte under the guard (C8b).  A PRG `l` is
+the KERNAL's `LOAD`, judged before it on the range the file's blocks
+may cover ([repl.md § The PRG `l`'s pre-check](modules/repl.md#the-prg-ls-pre-check)),
+in the KERNAL bank the `LOAD` writes: a range that meets RAM 1 from
+`clip_base` to the floor — the source and the clipboard, data —
+asks `;!del src? y/n` first; one the guard refuses otherwise (a row,
+the floor and up), or one that ends in page `$FF` (the MMU's
+`$FF00–$FF04`), warns `;!range` and asks `;!sure? y/n` — a yes loads,
+the user's risk; a target no KERNAL bank expresses is `;?range`.
 
 ### The virtual cartridge (c128)
 

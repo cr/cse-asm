@@ -90,8 +90,8 @@ PLATFORM_VIEW           = 1     ; the program's memory state as a view: `g` keep
                                 ;   debugger.md § `j` / `g`)
 PLATFORM_BP_RAW         = 1     ; a breakpoint is a RAM byte, patched through the raw window
                                 ;   (C8c; breakpoints.md § Table layout)
-PLATFORM_DISK_ACC       = 1     ; a PRG's bytes through the monitor's accessors, the load a
-                                ;   CHRIN loop under the write guard (C8b; disk.md § On c128)
+PLATFORM_DISK_ACC       = 1     ; a PRG in the monitor's spaces: `s` through its accessors,
+                                ;   `l` LOAD into a KERNAL bank (C8b, item 1; disk.md § On c128)
 PLATFORM_ASM_CB         = 1     ; the assembler's bytes through the REPL's routine (asm_cb):
                                 ;   bank 0 or a `.org`'s bank, the write guard (C8b; asm_src.md)
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by the CPU (C4)

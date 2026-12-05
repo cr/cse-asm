@@ -242,7 +242,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (74 bytes; 150 on c128, 170 on m65):** on c128 the rows marked
+**BSS (74 bytes; 147 on c128, 170 on m65):** on c128 the rows marked
 c128 beside them (C8a and C8b; the raw window's five cells moved to
 cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m65
 (41 bytes) and the wider `line_buf`,
@@ -260,7 +260,6 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 | `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, read through `GETCFG` by main.s's cold start (exported) |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
 | `cnt_flat` | 1 | c128: `s` / `l`'s `rp_cnt`'s space (`parse_ls_args`: its arguments through `addr_arg`, C8b) |
-| `ld_hdr`, `ld_stop`, `ld_page` | 3 | c128: a PRG `l` (`ld_byte`, `ld_guard`) — the header's bytes to come (0 the data, `$FF` past `$FFFF`), why it stopped (1 the guard, 2 the user's no), the page the guard cleared |
 | `hex_acc` | 4 (c128 3) | m65, c128: `hex_run`'s accumulator — `parse_flat_ptr1`'s bank word above its offset, m65 `hex_field`'s value (`r`'s and `M`'s fields), `put_flat_axy`'s offset (`fl_acc`) |
 | `ta_flat`, `ta_mode` | 1 + 1 | m65: bit 7 = the next `try_expr` reads an address (`try_addr_or_err`); this call's copy |
 | `last_cmd` | 1 | Repeatable command byte |
@@ -298,7 +297,7 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 `ed_new`, `ed_save_lines`, `ed_save_bytes`, `ed_go_line`, `ed_here`, `ed_cur_line` — on the c128 zp's), gap_buffer
 (`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
 `ed_total_lines`, `clip_base`), disk
-(`list_directory`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
+(`list_directory`, `disk_prg_start`, `dir_pat`, `dir_quiet`, `dir_n`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
 `floppy_cmd`, `fl_buf`, `fs_name`, `fs_unit`, `fs_key`), mem (c64
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
@@ -482,13 +481,13 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;?expr <detail>` | expression error (`exp val`, `ovfl`, `exp )`, `undef`, `div0`; on m65 `range` — a value outside what the command takes, [§ Banks](#banks-m65)) |
 | `;?cpu` | `.` mnemonic refused by the CPU mode |
 | `;?cmd` | unknown command key |
-| `;?range` | `b ADDR` outside the workspace (c64) or where the write guard refuses a breakpoint (m65, [§ Banks](#banks-m65)); PRG `s` of size 0; c128: `M N` with `N` above `$13`.  On m65 also: a write by `.` or `m` where the guard refuses it, in either space; a flat start outside the far window for `j`, `g` or a cold `t`/`o` ([§ Far starts](#far-starts)).  `h`/`f`/`T`: END below START (m65: also the flat-length rules); `f`/`T` into CSE's memory (c64 `clip_base`–`$CFFF`, `$E000`–`$FFFF`; m65 the write guard's regions) ([§ `h`, `f`, `T`](#h-f-t)) |
+| `;?range` | `b ADDR` outside the workspace (c64) or where the write guard refuses a breakpoint (m65, [§ Banks](#banks-m65)); PRG `s` of size 0; c128: `M N` with `N` above `$13`, a PRG `l` to a target no KERNAL bank expresses ([§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)).  On m65 also: a write by `.` or `m` where the guard refuses it, in either space; a flat start outside the far window for `j`, `g` or a cold `t`/`o` ([§ Far starts](#far-starts)).  `h`/`f`/`T`: END below START (m65: also the flat-length rules); `f`/`T` into CSE's memory (c64 `clip_base`–`$CFFF`, `$E000`–`$FFFF`; m65 the write guard's regions) ([§ `h`, `f`, `T`](#h-f-t)) |
 | `;?full` | `b ADDR` with all 8 breakpoint slots in use |
 | `;?bad val` | `b -N` with N not 1–8 |
 | `;?no ctx` | `c` without a resumable session; `t`/`o` after the session ended |
 | `;?fail` | disk load / save failed |
 | `;?too big` | SEQ file larger than the source buffer |
-| `;!range` | a step refused: its BRK would land outside the workspace — by `t`/`o` (`cmd_step`), or a chained step at a break (`post_run_cleanup`) |
+| `;!range` | a step refused: its BRK would land outside the workspace — by `t`/`o` (`cmd_step`), or a chained step at a break (`post_run_cleanup`); before a PRG `l` whose range may reach CSE, then `;!sure? y/n` ([§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)) |
 | `;!rom` | a `t` stepped over a call into ROM (`post_run_cleanup`, once per command) |
 | `;!a shadow` | `.` with an explicit accumulator operand (`. asl a`) while a label `a` exists — `mode_parse`'s warning ([asm_line.md § Label-shadow warning](asm_line.md#label-shadow-warning)) |
 | `;!unsaved`, `;!debug` | gate warnings ([§ Gating pattern](#gating-pattern)) |
@@ -968,9 +967,58 @@ A size of 0 is `;?range`.
   `ed_load_source(name)`.  With unsaved edits the `l` gate asks first
   ([§ Gating pattern](#gating-pattern)).
 - PRG: `end` is the target address.  `end == 0` → the PRG header's
-  load address.  Otherwise load to `end`.  The result line
-  `; prg  AAAA-BBBB NNNNNb` shows where the file landed: AAAA its start,
-  BBBB its last byte.
+  load address.  Otherwise load to `end`.  The KERNAL's `LOAD` puts
+  the file there, on every platform, after the pre-check below.  The
+  result line `; prg  AAAA-BBBB NNNNNb` shows where the file landed:
+  AAAA its start, BBBB its last byte.
+
+#### The PRG `l`'s pre-check
+
+Before the `LOAD` (the severe bug *a PRG `l` can overwrite CSE*,
+TODO § Bugs; the operator's rulings of 2026-12-05) `cmd_load` finds
+the range the file may cover and judges it — no byte is read into
+memory before the user has answered:
+
+1. **The start**: the address given, else the file's header, read on
+   the stream (`disk_prg_start`; a missing file, or one with nothing
+   after its header, is `;?fail` and the drive's status).  c128: the
+   KERNAL bank the `LOAD` writes, as `m` would write the start
+   (`ld_bank`, [§ Banks (c128)](#banks-c128)); a target no KERNAL bank
+   expresses — a raw bank's own bottom 1 K (`11.0200`, under common
+   RAM in every bank), a 16-bit address under a view no KERNAL bank
+   has (the program's common RAM not CSE's while its RAM is not RAM
+   0), a start in page 0 (`m` writes the zero page's image, `LOAD`
+   would write the live page) — is `;?range`, nothing loaded
+   (reaching them is filed for v1.3 or later: [TODO § Planned ›
+   Files](../TODO.md#files)).  On m65 `l`'s address is 16-bit (§ Banks): a
+   flat target is `;?expr range` already.
+2. **The size**: the directory's block count *n* of the file —
+   `$:name` (`$0:name` for a name with its drive), the drive's own
+   match, read without printing (disk.md § A PRG load).  A file the
+   listing does not show is no question: `LOAD`'s own error answers.
+3. **The range**: the most a file of *n* blocks holds, *n* × 254 − 2
+   bytes, from the start — its last byte *E* = start + *n* × 254 − 3
+   (one block: 252 bytes; *n* = 0 counts as 256 blocks; past `$FFFF`
+   as `$FFFF`).  Judged by `ld_class`:
+   - **the source** — c64 and c128: the source and the clipboard,
+     `clip_base` up to the floor (c128 in RAM 1) — in the range:
+     `;!unsaved` if dirty, `;!del src? y/n` (`k`'s question,
+     `del_src_q`); yes deletes them (`ed_new`) and the check goes on,
+     no ends the command, nothing loaded;
+   - **CSE** in the range — c64 the runtime, `__BORDER_RUN__` to
+     `$FFFF`; m65 CSE's page `0.1F00–0.1FFF`, or a last byte in page
+     `$FF` (the load may run past `$FFFF`); c128 the write guard's rows
+     in the `LOAD`'s bank (`span_ok`, [memory_design.md § The write
+     guard (c128)](../memory_design.md#the-write-guard-c128)) or a
+     last byte in page `$FF` (the MMU's `$FF00–$FF04`) —: the warning
+     row `;!range` and `;!sure? y/n` — yes loads (the user's risk, the
+     guardrails policy), no ends the command, nothing loaded;
+   - else the `LOAD`.
+
+The estimate errs on the safe side by up to 253 bytes (a last block
+holds 1 to 254 bytes): a file that would end just below CSE may ask.
+A C64 load into `$00–$7F` still goes where `LOAD` puts it, the live
+zero page.
 
 After a successful SEQ load or save the REPL prints `; Nl Mb` and
 one `;!long LNN` per line wider than [`LINE_MAX`](../platform_layer.md#display)
@@ -1095,10 +1143,12 @@ Gate matrix (the commands that use this pattern):
 | `g` | `;!debug` | `;!go? y/n` — only in a resumable session | as `a`.  `j` never asks: in a session it moves the PC and the program goes on ([debugger.md § `j` / `g`](debugger.md#j--g)) |
 | `l` (SEQ) | `;!unsaved` | `;!load? y/n` — only when the source is dirty | load |
 | c128 `l` (PRG), `s` (PRG) at a 16-bit address | `;!mmu` | `;!load? y/n` / `;!save? y/n` — only while the view is not the rest state (at a break, after a `j` that left another state, after `M`'s edit: [§ The MMU in `M`](#the-mmu-in-m-c128)), before the file is opened; at a bank address never | the transfer, through the view; no: nothing sent or written |
-| c128 `l` (PRG), its first byte bound for the source or the clipboard (RAM 1 from `clip_base` to the floor) | `;!unsaved` if dirty | `;!del src? y/n` — mid-load, the channel cleared while it asks (the drive waits: x128's 1571, fast serial, paused 4 s) | `k`'s: the source and the clipboard deleted (`clip_base` = the floor), then the load goes on; no: it stops there, the row of what landed |
+| `l` (PRG) on c64, c128, the file's range reaching the source or the clipboard (`clip_base` to the floor; c128 in RAM 1) | `;!unsaved` if dirty | `;!del src? y/n` — before the load ([§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)) | `k`'s (`del_src_q`): the source and the clipboard deleted (`clip_base` = the floor), then the check goes on; no: nothing loaded |
+| `l` (PRG), the file's range reaching CSE | `;!range` | `;!sure? y/n` — before the load, the range the most the file's blocks hold (§ The PRG `l`'s pre-check) | the `LOAD`; no: nothing loaded |
 
 Without a prompt the command runs directly: `a`/`j`/`g` outside a
-resumable session, `l` with a clean buffer, every PRG `l`, every `s`.
+resumable session, `l` with a clean buffer, a PRG `l` clear of the
+source and of CSE, every `s`.
 The debug-session part of this matrix is
 [debugger.md § `dbg_reason` × command matrix](debugger.md#dbg_reason--command-matrix) (owner).
 `c`, `t`, `o` are not gated; they refuse with `;?no ctx` where the
@@ -1740,20 +1790,23 @@ evaluator is the C64's:
 - `?` is 16-bit.
 - `s` and `l` take either form, as `m` does: a 16-bit address is the
   program's MMU view, a bank address its bank (`s "k" 0f.e000 0f.ffff`
-  saves the KERNAL ROM, `l "d" 11.0400` loads into RAM 1 raw).  Every
-  byte goes through `m`'s accessors — `s` reads what `m` shows, `l`
-  writes what `m` would write, the zero-page image included — and `s`'s
-  END is a 16-bit expression or a bank address of START's bank (another
-  bank is `;?range`).  A PRG's header holds START's 16-bit offset; `l`
-  without an address loads to the header's, a CPU address.  A load
-  meets the write guard byte by byte: it stops at a byte the guard
-  refuses, and pauses at the first byte bound for the source or the
-  clipboard to ask (`;!del src? y/n`, the gate below).  At a 16-bit
-  address while the view is not the rest state both ask first
-  (`;!mmu`, then `;!load? y/n` / `;!save? y/n`); a bank address is
-  taken at its word, no warning and no question.  The result row
-  carries START's form: `; prg  2000-200f`, `; prg  11.0400-04ff`
-  ([disk.md § On c128](disk.md#on-c128)).
+  saves the KERNAL ROM, `l "d" 11.0400` loads into RAM 1 raw).  `s`
+  reads every byte through `m`'s accessors, what `m` shows, and its
+  END is a 16-bit expression or a bank address of START's bank
+  (another bank is `;?range`).  `l` is the KERNAL's `LOAD` into the
+  KERNAL bank that writes where `m` would write (the RAM, and the I/O
+  where the configuration shows it); a target no KERNAL bank expresses
+  is `;?range` ([§ The PRG `l`'s pre-check](#the-prg-ls-pre-check):
+  a raw bank's own bottom 1 K, a view no KERNAL bank has, page 0).
+  A PRG's header holds START's 16-bit offset; `l` without an address
+  loads to the header's, a CPU address.  A load that may reach what
+  the write guard refuses asks `;!sure? y/n`, one that may reach the
+  source `;!del src? y/n` first — both before the file is opened.  At
+  a 16-bit address while the view is not the rest state both commands
+  ask first (`;!mmu`, then `;!load? y/n` / `;!save? y/n`); a bank
+  address is taken at its word, no warning and no question.  The
+  result row carries START's form: `; prg  2000-200f`, `; prg
+  11.0400-04ff` ([disk.md § On c128](disk.md#on-c128)).
 - `a` first puts the view back to the rest state — silently, whatever
   it was, and so it stays when the assembly fails: after `a`
   everything is where the KERNAL's `LOAD` would have put it.  A

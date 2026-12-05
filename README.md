@@ -560,7 +560,7 @@ How a run, a break and a step behave: [Debugging](#debugging).
 
 | Command | Syntax | Description |
 |---------|--------|-------------|
-| `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9 |
+| `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9.  A binary that might land on CSE asks `;!sure? y/n` first, one that might land on your source `;!del src? y/n` |
 | `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
 | `D` | `D "sprites"` / `D "table,s"` / `D "9:sprites"` | A file's bytes into the source as `.db` rows, eight a row, before the cursor's line; a PRG's load address is left out |
 | `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when the drive answers `00, ok`.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
@@ -700,6 +700,15 @@ can't collide in the directory.
 - Any address argument forces **PRG** mode: `s "demo" $2000` saves the
   binary as `demo.`; `l "demo" $2000` loads the binary to `$2000`,
   `l "demo" 0` loads at the PRG header address.
+- Before a binary loads, CSE reads its size from the directory (its
+  blocks: at most 254 bytes each, 252 for the last) and checks where
+  it might land.  Over your source text or the clipboard (C64, C128)
+  it asks `;!del src? y/n` — yes deletes them, as `k` does; over CSE
+  itself (C64: from the runtime's start to `$ffff`; MEGA65: CSE's page
+  `0.1f00`–`0.1fff`; C128: where CSE refuses to write) it warns
+  `;!range` and asks `;!sure? y/n` — yes loads anyway, at your risk.
+  A no loads nothing.  The size is an upper bound: a file that ends
+  just short of CSE may ask too.
 - Explicit `,s` or `,p` suffix bypasses derivation: `s "foo,p"` saves
   as literal `foo` PRG; `l "foo,s"` loads literal `foo` SEQ.
 - Bare `s` or `l` (no string) reuses the last project name (default `out`).
@@ -1201,9 +1210,12 @@ are the KERNAL's own, with four more:
   y/n` or `;!load? y/n`): it would work through that state, and save
   BASIC's ROM where your program has it.  A bank address is never
   asked about.
-  A load stops at a byte CSE refuses to write; before its first byte
-  would land in your source text or the clipboard it asks `;!del src?
-  y/n`, and a yes deletes them, as `k` does.
+  `l` is the KERNAL's `LOAD` (a 1571 loads in burst mode) into the
+  bank that writes what `m` would; a target no bank of the KERNAL's
+  reaches — a raw bank's own bottom 1 K (`11.0200`), page 0, a view
+  you set with `M` that no bank has — is `;?range`.  A load that might
+  land where CSE refuses to write asks `;!sure? y/n`, one that might
+  land in your source text or the clipboard `;!del src? y/n` first.
 - A C128 with 128 K has RAM 0 and RAM 1; there RAM 2 and 3 are RAM 0
   and 1 again, and CSE shows and writes what the machine does.
 - Everything is readable; CSE refuses to write only where a write
@@ -1446,7 +1458,7 @@ leading `;` makes the row a comment, so RETURN on it does nothing.
 | `;?cpu` | Mnemonic isn't valid for the current CPU mode (`lax` in mode `6502` on the C64's 6510 build, `taz` in mode `6502` on the MEGA65) |
 | `;?expr <detail>` | Expression error.  `<detail>` is one of: `exp val` (expected a value), `ovfl` (overflow), `exp )` (missing parenthesis), `undef` (undefined symbol), `div0` (divide by zero); on the MEGA65 also `range` (a value too wide for the argument) |
 | `;?bad val` | `b -N` with N not 1–8 |
-| `;?range` | An address outside your memory (`b`); on the MEGA65 a `C` colour out of its range; a save of 0 bytes; `h` / `f` / `T` with an END below START or a range over 64 K; `f` / `T` writing into CSE's memory (C64: the source text, CSE, `$e000`–`$ffff`; MEGA65: CSE's page, the DOS buffers, banks 2–3).  On the MEGA65 also a write by `m` or `.` into those, a breakpoint there or in the I/O, a start in a bank outside `$2000`–`$7fff` of banks 1, 4 and 5, and `h` / `f` / `T` with a CPU START and a flat END |
+| `;?range` | An address outside your memory (`b`); on the MEGA65 a `C` colour out of its range; a save of 0 bytes; on the C128 an `l` to a place no KERNAL bank reaches; `h` / `f` / `T` with an END below START or a range over 64 K; `f` / `T` writing into CSE's memory (C64: the source text, CSE, `$e000`–`$ffff`; MEGA65: CSE's page, the DOS buffers, banks 2–3).  On the MEGA65 also a write by `m` or `.` into those, a breakpoint there or in the I/O, a start in a bank outside `$2000`–`$7fff` of banks 1, 4 and 5, and `h` / `f` / `T` with a CPU START and a flat END |
 | `;?full` | All 8 breakpoints are in use |
 | `;?cmd` | Unknown REPL command |
 | `;?no ctx` | `c` with no program stopped at a break; `t` / `o` after the program has ended |
@@ -1463,8 +1475,8 @@ runs nothing, `+ nosuch` moves nowhere.
 |-----|---------|
 | `;!unsaved` | The source has unsaved changes (before the `k`, `Q` and source-`l` questions) |
 | `;!debug` | A debug session is stopped at a break (before the `a` and `g` questions) |
-| `;!<action>? y/n` | Confirm `del src` (`k`; on the C128 also a load about to write into your source text), `quit` (`Q`), `init` (`R`), `load`, `save` (C128), `asm`, `go` (`g`); `y` proceeds, any other key cancels |
-| `;!range` | A step was refused: its next instruction is outside your memory |
+| `;!<action>? y/n` | Confirm `del src` (`k`; on the C64 and the C128 also a binary `l` that might land on your source text), `sure` (a binary `l` that might land on CSE), `quit` (`Q`), `init` (`R`), `load`, `save` (C128), `asm`, `go` (`g`); `y` proceeds, any other key cancels |
+| `;!range` | A step was refused: its next instruction is outside your memory.  Before a binary `l` that might land on CSE (then `;!sure? y/n`) |
 | `;!rom` | `t` stepped over a call into the ROM instead of into it (a ROM routine cannot take a step's breakpoint); once per `t`, also for `t N` |
 | `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
 | `;!mmu` | C128, MEGA65: your program returned and handed its memory state back changed — after `j` anything of it, after `g` on the C128 the RAM configuration (`$d506`) or the zero-page pointer (`SYS` puts `$ff00` right by itself).  C128 also: before `s` or `l` at a 16-bit address while the view is not bank 0, which then ask ([The C128's banks](#the-c128s-banks)).  A warning |

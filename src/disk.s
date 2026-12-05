@@ -12,6 +12,7 @@
 
         .export floppy_read_status, floppy_cmd, fl_buf
         .export list_directory, disk_abort
+        .export disk_prg_start, dir_pat, dir_quiet, dir_n
         .export disk_load_prg, disk_save_prg
         .export disk_read_prg, fs_type  ; repl.s: `D`'s read
 .ifdef PLATFORM_DISK_ACC
@@ -27,6 +28,10 @@
         .import newline
         .importzp cur_device                    ; zp.s
         .importzp rp_ptr2                       ; zp.s: fs_name's name
+        .importzp rp_addr, rp_cnt               ; zp.s: a PRG load's start, end
+.ifdef PLATFORM_DISK_ACC
+        .importzp rp_flat                       ; zp.s: a PRG load's space (c128)
+.endif
 .ifdef PLATFORM_DIR_BUFFER
         .importzp disk_ptr                      ; m65: the directory walk
 .endif
@@ -54,6 +59,9 @@ fs_key:          .res 19    ; '"', the unit, the name (<= 16), NUL (disk.md § f
 open_buf:        .res 28    ; fs_open's open string
 fs_type:         .res 1     ; fs_open: the file's type ('s' / 'p' / 'u': the
                             ;   name's own suffix, else the caller's)
+dir_n:           .res 2     ; list_directory: an entry's blocks (the quiet walk: the
+                            ;   first entry's, a PRG load's size)
+dir_quiet:       .res 1     ; bit 7: the quiet walk — no row; cleared: found
 
 ; ═════════════════════════════════════════════════════════
 ; fs_name — the name at rp_ptr2 (NUL-terminated, CSE's view) into
@@ -300,7 +308,14 @@ _setlfs:
         ldx fs_key+1            ; the unit (fs_name: the prefix's or cur_device)
 .ifdef PLATFORM_BANKS
         KCALL SETLFS
+  .ifdef PLATFORM_DISK_ACC
+        lda rp_flat             ; c128: the data a load's bank (repl.s
+        and #$1F                ;   ld_bank: rp_flat a bank's space; an OPEN
+        ldx #BANK_CSE           ;   reads no data bank), the name CSE's
+        KJMP SETBNK, once
+  .else
         PLAT_SETBNK , rts       ; the data the user's, the name CSE's
+  .endif
 .else
         KJMP SETLFS
 .endif
@@ -313,6 +328,7 @@ _setlfs:
 ; nothing.  Clobbers A, X, Y.
 ; ═════════════════════════════════════════════════════════
 disk_abort:
+        asl dir_quiet           ; a quiet walk abandoned: 0
         KCALL CLRCHN
         lda #14
         KCALL CLOSE
@@ -423,6 +439,12 @@ _probe_rts:
 ;   l "filename,p"; 83 blocks
 ;   l "test,s"; 1 blocks
 ;   ; 520 blocks free.
+;
+; The quiet walk — the same walk with no row printed, while dir_quiet's
+; bit 7 is set (dir_pat sets it): the header line skipped, then the
+; first line — a file's (a quote in it): its blocks in dir_n, bit 7
+; cleared; else (the blocks-free line, the end) bit 7 stays set.  The
+; caller's `asl dir_quiet` reads it and leaves 0 (disk_abort too).
 ; ═════════════════════════════════════════════════════════
 .proc list_directory
         KCALL SETNAM            ; the caller's name: "$", "$:pattern"
@@ -477,14 +499,14 @@ _probe_rts:
 @entry:
         ; A line: the link (0: the end), the block count, the text
         jsr @rd
-        sta @blocks             ; (the link's low byte, for the test)
+        sta dir_n               ; (the link's low byte, for the test)
         jsr @rd
-        ora @blocks
+        ora dir_n
         jeq @done               ; link = 0: no more lines
         jsr @rd
-        sta @blocks
+        sta dir_n
         jsr @rd
-        sta @blocks+1
+        sta dir_n+1
 
         ; Read line text into fl_buf (terminated by $00), at most 30
         lda #0
@@ -507,6 +529,8 @@ _probe_rts:
         lda @is_first
         bne @not_header
         inc @is_first
+        bit dir_quiet           ; the quiet walk: the header unprinted
+        bmi @entry
 
         ; A log info line: "; " (log_open), then everything from the first
         ; " on inverted.  Filter $12/$92 control chars, convert $A0→$20
@@ -557,6 +581,8 @@ _probe_rts:
         bne @find_q
 
 @no_quote:
+        bit dir_quiet           ; the quiet walk: no file's line
+        bmi @nqd
         ; "; N blocks free." — always the last entry, a log info line
         ldy #LOG_INFO
         jsr log_open
@@ -565,10 +591,12 @@ _probe_rts:
         lda #'.'
         jsr io_putc
         jsr log_close
-        jmp @done
+@nqd:   jmp @done
 
         ; ── File entry: l "name,t"  ; NNN ─────────────────────
 @found_q:
+        asl dir_quiet           ; the quiet walk: the first file's line — its
+        bcs @nqd                ;   blocks in dir_n, bit 7 clear: found
         ; Y = opening quote position. Find closing quote, trim spaces.
         iny                     ; skip opening quote
         sty @fn_start
@@ -713,19 +741,18 @@ _probe_rts:
         ldx @fn_tmp
         rts
 
-; Helper: "; N blocks", N = @blocks.
+; Helper: "; N blocks", N = dir_n.
 @blocks_out:
         puts str_semi_sp
 @blocks_num:
-        lda @blocks
-        ldx @blocks+1
+        lda dir_n
+        ldx dir_n+1
         jsr io_putdec
         puts str_blk_suf
         rts
 
         .segment "BSS"          ; CODE stays read-only
 @is_first:       .res 1
-@blocks:         .res 2
 @textlen:        .res 1
 .ifdef PLATFORM_DIR_BUFFER
 @end_lo:         .res 1
@@ -740,46 +767,51 @@ _probe_rts:
 .endproc
 
 ; ═════════════════════════════════════════════════════════
-; disk_load_prg
-;   A/X = addr (0: the file's own header address), fs_key = the name
-;   and the unit.  Returns end address in A/X (0 on error), _io_tmp =
-;   start address.
+; A PRG load (disk.md § A PRG load): disk_prg_start, the size from
+; the directory (dir_pat, then list_directory's quiet walk), then
+; disk_load_prg — the REPL's `l` checks the range between them
+; (repl.md § `l`).
 ;
-;   With addr = 0 the header is read first on the stream (two
-;   fs_getc, a third that must bring a byte), so the start is known;
-;   then KERNAL LOAD with SA=0 puts the file there.  A file with no
-;   byte after its header is an error (LOAD would wait for data
-;   forever).
+; disk_prg_start — the start into rp_addr: rp_cnt the address given
+;   (c128: or rp_flat a bank's space), 0: the file's header address,
+;   read on the stream — two fs_getc, and the second must not be the
+;   file's last byte (no EOI, no error: LOAD would wait for a byte
+;   forever).  Out: C = 0 the start; C = 1 none (the stream failed, or
+;   nothing after the header): fl_buf the drive's status.
+; dir_pat — the listing's name for fs_key's file in open_buf, "$:name"
+;   ("$N:name" when the name names its drive: the drive's own match,
+;   the one LOAD takes), dir_quiet $80; out A / X / Y for SETNAM, as
+;   list_directory takes them.  KERNAL-free: cold on the C64 (CCALL).
+; disk_load_prg — the KERNAL's LOAD of fs_key's file at rp_addr (SA 0;
+;   c128 in rp_flat's bank).  Out: C = 0, rp_cnt the end (past the last
+;   byte); C = 1 LOAD failed.  fl_buf the drive's status.
 ; ═════════════════════════════════════════════════════════
-.ifndef PLATFORM_DISK_ACC
-.proc disk_load_prg
-        sta _io_tmp             ; save addr lo
-        stx _io_tmp+1           ; save addr hi
-        ora _io_tmp+1
-        bne @set_lfs
-        ; No address: the header on the stream
+disk_prg_start:
+        lda rp_cnt
+        sta rp_addr
+        ldx rp_cnt+1
+        stx rp_addr+1
+        ora rp_cnt+1
+.ifdef PLATFORM_DISK_ACC
+        ora rp_flat             ; c128: a bank address is given too
+.endif
+        clc
+        bne @r                  ; an address given
         lda #'r'
         ldx #'p'
         jsr fs_open
-        bcs @hdr_err            ; device not present
+        bcs @r                  ; device not present: C = 1
         jsr fs_getc
-        sta _io_tmp
+        sta rp_addr
         jsr fs_getc
-        sta _io_tmp+1
-        jsr fs_getc             ; X = 0: a byte after the header
-        txa
-        pha
+        sta rp_addr+1
         jsr fs_close            ; (the drive's word into fl_buf)
-        pla
-        beq @set_lfs
-@hdr_err:
-        lda #0                  ; no LOAD, LFN 1 never opened: end = 0,
-        tax                     ;   fl_buf the stream's status
-        rts
+        lda eof_flag            ; the header's last byte the file's (EOI)
+        cmp #1                  ;   or an error: C = 1, no byte after it
+@r:     rts
 
-@set_lfs:
-        ; SETNAM the name, SETLFS 1,unit,0 — load to the X/Y address
-        ldy #$FF
+.proc disk_load_prg
+        ldy #$FF                ; SETNAM the name, SETLFS 1,unit,0
 @len:   iny
         lda fs_key+2,y
         bne @len
@@ -791,26 +823,44 @@ _probe_rts:
         ldy #0
         jsr _setlfs
         lda #0                  ; 0 = LOAD (not VERIFY)
-        ldx _io_tmp             ; dest lo
-        ldy _io_tmp+1           ; dest hi
+        ldx rp_addr
+        ldy rp_addr+1
         KCALL LOAD
-        bcc @ok
-@error: ldx #0                  ; error: end = 0
-        ldy #0
-@ok:    ; X/Y = end address (0 on error)
-        txa
-        pha
-        tya
-        pha
+        php                     ; C: LOAD failed
+        stx rp_cnt              ; X/Y: the end
+        sty rp_cnt+1
         lda #1
         KCALL CLOSE
         jsr floppy_read_status  ; the drive's word into fl_buf
-        pla
-        tax                     ; end hi
-        pla                     ; end lo
+        plp
         rts
 .endproc
-.endif
+
+        SEG_XCOLD
+dir_pat:
+        sec
+        ror dir_quiet           ; $80: the quiet walk (0 before it)
+        lda #'$'
+        sta open_buf
+        lda #':'                ; "$:name" —
+        sta open_buf+1
+        ldx #2
+        cmp fs_key+3            ;   "N:name": "$N:name"
+        bne @cp
+        dex
+@cp:    ldy #0
+:       lda fs_key+2,y
+        sta open_buf,x
+        beq @go
+        inx
+        iny
+        bne :-
+@go:    txa                     ; the length
+        ldx #<open_buf
+        ldy #>open_buf
+        rts
+        .segment "CODE"
+
 ; ═════════════════════════════════════════════════════════
 ; _seq_open — the SEQ entries' start: the callback (A/X) saved, then
 ; "<name>,s,<mode>" opened (fs_open).
@@ -836,8 +886,7 @@ _callback:
 ; = the name.  Out: A = 0 the file read or stopped, 1 the drive failed
 ; (fs_close: a read error or a status other than 0x); X = 0; fl_buf
 ; the drive's status; fs_type the file's type.  The REPL's `D`
-; (repl.s dat_byte) — and on the c128 (C8b) disk_load_prg itself, with
-; repl.s's ld_byte.
+; (repl.s dat_byte).
 ; ═════════════════════════════════════════════════════════
 disk_read_prg:
         sta callback
@@ -847,9 +896,6 @@ disk_read_prg:
         jsr fs_open
         bcs _seq_rts            ; A = 1, X = 0
         ; falls into _rd_loop
-.ifdef PLATFORM_DISK_ACC
-disk_load_prg = disk_read_prg
-.endif
 
 ; _rd_loop — an open read stream to its end: each byte to the callback
 ; in A, until fs_getc ends (the file's end, a read error) or the

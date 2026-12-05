@@ -27,10 +27,11 @@ test_disk.py's and test_repl_disk.py's contract, on c128 (K1):
 - C8b: `s` and `l` in every space, through `m`'s accessors (a KERNAL
   bank, a raw bank, the program's MMU state and common RAM); `s`'s END
   of another bank `;?range`; off the load state a 16-bit address asks
-  (`;!mmu`, `y/n`), a bank address does not; a load stops at a byte the
-  write guard refuses (`;?range` after the row of what landed), and
-  before the source it asks `;!del src? y/n` — no stops it, yes deletes
-  the source and goes on (K2);
+  (`;!mmu`, `y/n`), a bank address does not; `l` is the KERNAL's `LOAD`
+  into a KERNAL bank after the pre-check — a file that may reach what
+  the write guard refuses asks `;!sure? y/n`, one that may reach the
+  source `;!del src? y/n` first (no: nothing written; yes deletes the
+  source), a target no KERNAL bank expresses is `;?range` (K2);
 - RUN/STOP+RESTORE during a SEQ load closes the file (K3);
 - the rows are CSE's only: no `SEARCHING FOR`, no `LOADING`.
 """
@@ -218,6 +219,7 @@ def test_the_source_loaded_and_saved(emu, drive):
 # ── C8b: the spaces ───────────────────────────────────────────────
 
 DATA = bytes((k * 13 + 1) & 0xFF for k in range(16))
+BIG = bytes((k * 11 + 5) & 0xFF for k in range(600))      # 3 blocks
 
 
 def test_s_and_l_in_a_bank(emu, drive):
@@ -229,9 +231,9 @@ def test_s_and_l_in_a_bank(emu, drive):
     assert run(emu, 's "r" 11.0400 11.040f')[1] == "; prg  11.0400-040f    16b"
     assert drive.get("R.") == b"\x00\x04" + DATA
     drive.put("PP.", b"\x00\x30" + DATA)
-    assert run(emu, 'l "pp" 11.0200') == ['; load "pp."...',
-                                          "; prg  11.0200-020f    16b", OK]
-    assert bank(emu, 1, 0x0200, 16) == DATA              # RAM 1's own page 2
+    assert run(emu, 'l "pp" 11.4000') == ['; load "pp."...',
+                                          "; prg  11.4000-400f    16b", OK]
+    assert bank(emu, 1, 0x4000, 16) == DATA              # RAM 1's own, by bank 1
     page2 = bank(emu, 0, 0x0240, 16)
     run(emu, 'l "pp" 1.0280')                            # the KERNAL's bank 1:
     assert bank(emu, 0, 0x0280, 16) == DATA              #   common RAM, RAM 0's
@@ -271,38 +273,85 @@ def test_off_the_rest_state_a_16_bit_address_asks(emu, drive):
     rows = gate(emu, 's "m" $5000 $500f', b"Y")
     assert drive.get("M.") == b"\x00\x50" + DATA         # RAM 1 at $5000
     drive.put("PP.", b"\x00\x30" + DATA)
-    gate(emu, 'l "pp" $2000', b"Y")
-    assert bank(emu, 0, 0x2000, 16) == DATA              # common RAM: RAM 0
+    ram0 = bank(emu, 0, 0x2000, 16)
+    rows = gate(emu, 'l "pp" $2000', b"Y")               # no KERNAL bank has this
+    assert ";!load? y/n" in rows and ";?range" in rows   #   state: LOAD cannot
+    assert bank(emu, 0, 0x2000, 16) == ram0              #   reach it (the ruling)
     assert run(emu, 'l "pp" 11.6000')[0] == '; load "pp."...'   # a bank address: no question
     assert bank(emu, 1, 0x6000, 16) == DATA
 
 
-def test_a_load_stops_at_cse(emu, drive):
-    drive.put("PP.", b"\x00\x30" + DATA)
-    first = bank(emu, 0, 0x0204, 4)                      # kcall's first bytes: no
-    assert run(emu, 'l "pp" $01fc') == ['; load "pp."...',   #   operand of its own
-                                        "; prg  01fc-0203     8b", ";?range", OK]
-    assert bank(emu, 0, 0x0204, 4) == first             # common RAM's routines
-    assert emu.memory.phys[LDTND] == 0
+@pytest.mark.parametrize("at", ["$01fc", "11.floor-300"])
+def test_a_load_over_cse_asks_and_no_writes_nothing(emu, drive, at):
+    """The pre-check (repl.md § `l`): 3 blocks — up to 760 bytes — over
+    common RAM's routines from $01fc, over CSE's floor from 300 below
+    it: `;!range`, `;!sure? y/n`; no: nothing written, no file open."""
+    drive.put("BIG.", b"\x00\x30" + BIG)
     floor = emu.sym("__KBSS_RUN__")                      # the source empty: CSE's floor
-    rows = run(emu, f'l "pp" 11.{floor - 8:04x}')
-    assert rows[1:] == [f"; prg  11.{floor - 8:04x}-{floor - 1:04x}     8b", ";?range", OK]
-    assert bank(emu, 1, floor - 8, 8) == DATA[:8]
+    at = at.replace("floor-300", f"{floor - 300:04x}")
+    first, stack = bank(emu, 0, 0x0204, 4), bank(emu, 0, 0x01FC, 8)
+    below, cse = bank(emu, 1, floor - 300, 300), bank(emu, 1, floor, 0x100)
+    rows = gate(emu, f'l "big" {at}', b"N")
+    assert ";!range" in rows and ";!sure? y/n" in rows
+    assert bank(emu, 0, 0x0204, 4) == first and bank(emu, 0, 0x01FC, 8) == stack
+    assert bank(emu, 1, floor - 300, 300) == below and bank(emu, 1, floor, 0x100) == cse
+    assert emu.memory.phys[LDTND] == 0
 
 
-def test_a_load_asks_before_the_source(emu, drive):
-    emu.insert_text(SRC)
+@pytest.mark.parametrize("answer", [b"N", b"Y"])
+def test_a_load_that_may_reach_cse_asks(emu, drive, answer):
+    """2 blocks — up to 506 bytes — from 400 below the floor may reach
+    CSE: `;!range`, `;!sure? y/n`; no writes nothing, yes loads (300
+    bytes, below the floor)."""
+    mid = BIG[:300]
+    drive.put("MID.", b"\x00\x30" + mid)
+    floor = emu.sym("__KBSS_RUN__")
+    at = f"11.{floor - 400:04x}"
+    before, cse = bank(emu, 1, floor - 400, 300), bank(emu, 1, floor, 0x100)
+    rows = gate(emu, f'l "mid" {at}', answer)
+    assert ";!range" in rows and ";!sure? y/n" in rows
+    assert bank(emu, 1, floor - 400, 300) == (mid if answer == b"Y" else before)
+    assert bank(emu, 1, floor, 0x100) == cse
+    assert (f"; prg  {at}-{floor - 101:04x}   300b" in rows) == (answer == b"Y")
+    assert emu.memory.phys[LDTND] == 0
+
+
+@pytest.mark.parametrize("answer", [b"N", b"Y"])
+def test_a_load_into_the_source_asks_first(emu, drive, answer):
+    """1 block (up to 252 bytes) from 100 below clip_base reaches the
+    source, not CSE: `;!del src? y/n` before the load — no keeps the
+    source and writes nothing, yes deletes it (`k`'s) and loads."""
+    text = b"".join(b"\xa0LDA #$%02X\r" % k for k in range(40))      # 360 bytes
+    emu.insert_text(text)
     clip = word(emu, "clip_base")
     drive.put("PP.", b"\x00\x30" + DATA)
-    at = f"11.{clip - 8:04x}"
-    rows = gate(emu, f'l "pp" {at}', b"N")
-    assert ";!del src? y/n" in rows
-    assert source(emu) == SRC and bank(emu, 1, clip - 8, 8) == DATA[:8]
+    at = f"11.{clip - 100:04x}"
+    before = bank(emu, 1, clip - 100, 16)
+    rows = gate(emu, f'l "pp" {at}', answer)
+    assert ";!del src? y/n" in rows and ";!sure? y/n" not in rows
+    if answer == b"Y":
+        assert source(emu) == b"" and bank(emu, 1, clip - 100, 16) == DATA
+        assert f"; prg  {at}-{clip - 85:04x}    16b" in rows
+    else:
+        assert source(emu) == text and bank(emu, 1, clip - 100, 16) == before
     assert emu.memory.phys[LDTND] == 0
-    rows = gate(emu, f'l "pp" {at}', b"Y")
-    assert f"; prg  {at}-{clip + 7:04x}    16b" in rows
-    assert source(emu) == b"" and bank(emu, 1, clip - 8, 16) == DATA
-    assert emu.memory.phys[LDTND] == 0
+
+
+@pytest.mark.parametrize("at", ["11.0200", "13.03f0", "$0010", "1.0080"],
+                         ids=["raw-ram1-bottom", "raw-ram3-bottom", "zp-image", "zp-image-bank1"])
+def test_a_space_no_kernal_bank_expresses_is_refused(emu, drive, at):
+    """`l` loads with the KERNAL's LOAD into a SETBNK bank: RAM 1-3's own
+    bottom 1 K (common RAM in every bank) and the zero page's image
+    $00-$8F (LOAD writes the live page) are `;?range`, nothing loaded."""
+    drive.put("PP.", b"\x00\x30" + DATA)
+    raw1 = bank(emu, 1, 0x0200, 16)
+    assert run(emu, f'l "pp" {at}') == ['; load "pp."...', ";?range"]
+    assert bank(emu, 1, 0x0200, 16) == raw1
+
+
+def test_a_file_the_drive_lacks_is_loads_own_error(emu, drive):
+    assert run(emu, 'l "nope" $4000') == ['; load "nope."...', ";?fail",
+                                          "; 62,file not found,00,00"]
 
 
 # ── an abandoned transfer ─────────────────────────────────────────

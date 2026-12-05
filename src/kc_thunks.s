@@ -66,6 +66,7 @@ kc_pre: pha
         KC_THUNK GETCFG
         KC_THUNK GETIN
         KC_THUNK LISTEN
+        KC_THUNK LOAD           ; `l`'s PRG (disk_load_prg)
         KC_THUNK PLOT
         KC_THUNK READST
         KC_THUNK RESTOR

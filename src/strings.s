@@ -34,7 +34,7 @@
         .export str_r_pc
         .export str_lines, str_bytes, str_long
         .export str_unsaved, str_ok, str_blk_eq
-        .export str_del_src, str_quit, str_load
+        .export str_del_src, str_quit, str_load, str_sure
         .export str_init, str_asm, str_go
         .export str_debug, str_qynq
         .export str_cpu, str_cpu_err, str_stk_warn
@@ -162,6 +162,7 @@ str_debug:      .byte "debug", 0
 str_del_src:    .byte "del src", 0
 str_quit:       .byte "quit", 0
 str_load:       .byte "load", 0
+str_sure:       .byte "sure", 0        ; `l`: CSE in reach (repl.md § The PRG `l`'s pre-check)
 str_init:       .byte "init", 0
 str_asm:        .byte "asm", 0
 str_go:         .byte "go", 0          ; j/g end-debug prompt

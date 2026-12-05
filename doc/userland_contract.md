@@ -341,7 +341,7 @@ what the start began with;
 | Screen + sprite ptrs | $0400–$07FF | Clobbered by the REPL (§ 2) |
 | Workspace | $0800–workend | Yes — the user's; CSE writes it only when asked (`a`, `m`, `.`, `l`, `f`, `T`) |
 | Source text | workend+1 – runtime start − 1 | **No** — the editor's buffer |
-| CSE runtime | runtime start – $CFFF | **No** — overwriting CSE is fatal |
+| CSE runtime | runtime start – $CFFF | **No** — overwriting CSE is fatal.  A PRG `l` whose blocks may reach it, or the source, asks first ([repl.md § The PRG `l`'s pre-check](modules/repl.md#the-prg-ls-pre-check)) |
 | I/O | $D000–$DFFF | Yes |
 | RAM under the I/O | $D000–$D8FF | **No** — the symbol names (since Code review 8, 2026-12-05): a program that writes there loses its labels until the next `a` |
 | RAM under the I/O | $D900–$DCE7 | Clobbered when the editor opens — the REPL screen save ([memory_design.md § Memory Map — Runtime](memory_design.md#memory-map--runtime-c64-builds)); live only while the editor is open, when no program runs.  Sprites or a character set kept under the I/O (VIC bank 3) go above $D3E7 |
@@ -390,7 +390,7 @@ page, `0.1F00–0.1FFF`: CSE's page.
 | Stack page | `0.0100–0.01FF` | § 4 — the stack's, from `$01EF` down to `$0128`; `0.0100–0.0127` are KERNAL cells (the map record `0.011C–011F` among them, § 5.5) |
 | KERNAL and BASIC 65 variables, screen | `0.0200–0.15FF` | **In part, while CSE runs** — the book gives the whole block to the ROM (14-11) and guarantees none of it (14-13); BASIC 65's parts are free while CSE runs, the KERNAL's never: [*Low memory*](#low-memory-m65) below |
 | Free for programs | `0.1600–0.1EFF` | Yes — the book's guaranteed free area (14-14); CSE touches it only at its edges, before a program runs (the boot stub's colours at `0.1EF0–0.1EFC`, read at the load) and at `Q` (the quit marker `0.1EFD–0.1EFE`) |
-| CSE's page | `0.1F00–0.1FFF` | **No** — CSE's base page and resident stub; overwriting it breaks every break and return.  CSE refuses to write it (*The write guard*, below) |
+| CSE's page | `0.1F00–0.1FFF` | **No** — CSE's base page and resident stub; overwriting it breaks every break and return.  CSE refuses to write it (*The write guard*, below); a PRG `l` whose blocks may reach it asks first (`;!range`, `;!sure? y/n`) |
 | Program region | `0.2000–0.BFFF` | Yes — the user's; CSE writes it only when asked (`a`, `m`, `.`, `l`, `f`, `T`).  `workstart` = `$2000`, `workend` = `$BFFF` |
 | Interface ROM | `$C000–$CFFF` | **No** — the KERNAL needs it there |
 | I/O | `$D000–$DFFF` | Yes |
@@ -607,14 +607,17 @@ screen save; at every return from the program CSE writes back the
 screen and attribute addresses and the VDC's cursor mode, and every
 redraw the VDC's background (register 26), so a program may move
 them, but the VDC's RAM it changes stays changed.
-CSE's disk commands work in the monitor's spaces: `s` and `l` of a PRG
-read and write each byte as `m` does — at a 16-bit address through the
-view (at rest bank 0, at a break the program's state, where they ask
-first), at a bank address in that bank —; the assembler writes bank 0,
-or the bank a `.org` names; a load stops at
-a byte the write guard refuses and asks before it overwrites the
-source; `$` streams the directory, writing none of the program's
-memory ([disk.md § On c128](modules/disk.md#on-c128)).
+CSE's disk commands work in the monitor's spaces: `s` of a PRG reads
+each byte as `m` does, `l` is the KERNAL's `LOAD` into the KERNAL bank
+that writes where `m` would — at a 16-bit address through the view (at
+rest bank 0, at a break the program's state, where they ask first), at
+a bank address in that bank; a target no KERNAL bank expresses is
+`;?range` —; the assembler writes bank 0, or the bank a `.org` names;
+a load whose blocks may reach what the write guard refuses, or the
+source, asks before the file is opened
+([repl.md § The PRG `l`'s pre-check](modules/repl.md#the-prg-ls-pre-check));
+`$` streams the directory, writing none of the program's memory
+([disk.md § On c128](modules/disk.md#on-c128)).
 
 ## 4. Stack contract
 

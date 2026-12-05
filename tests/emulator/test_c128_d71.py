@@ -22,9 +22,9 @@ KERNAL's buffer (x128's feed), CSE's letters as PETSCII capitals:
   lists the D71 after x128 ends, and c1541 reads it back;
 - `$ "s:t2."` scratches a second file (the 1571's answer the row) and
   `$ "$:t*"` lists by the pattern;
-- C8b: a PRG `l` into RAM 1 running into the source pauses on the
-  1571's fast serial to ask `;!del src? y/n`, and after `y` every byte
-  lands, the source deleted.
+- item 1: a PRG `l` into RAM 1 whose block may reach the source asks
+  `;!del src? y/n` before the load, and after `y` the KERNAL's `LOAD`
+  (the 1571's burst) puts every byte there, the source deleted.
 
 Skipped where x128 or c1541 cannot run.  Not collected by a plain
 `pytest` (testpaths); run it by path:
@@ -116,7 +116,8 @@ def run(tmp_path_factory):
         out["pattern"] = typed(vc, '$ "$:t*"')
         clip = vc.read(label("clip_base"), 2, bank="ram00")   # CSE's page 0
         clip = clip[0] | clip[1] << 8
-        at = clip - 8                                      # 8 bytes, then the source
+        at = clip - 251                                    # its 1 block may reach the
+                                                           #   source (252 bytes), not CSE
         out["ask"] = asked(vc, f'l "t1" 11.{at:04x}', b"Y")
         out["over"] = vc.read(at, len(DATA), bank="ram01")
         clip = vc.read(label("clip_base"), 2, bank="ram00")
@@ -222,8 +223,9 @@ def test_an_assembly_keeps_its_names_under_the_io(run):
 
 
 def test_a_load_into_the_source_asks_on_the_1571_and_goes_on(run):
-    """C8b on x128's true-drive 1571: the load pauses mid-file to ask,
-    and after `y` the rest of the file arrives — the source deleted."""
+    """item 1 on x128's true-drive 1571: the pre-check asks before the
+    load, and after `y` the KERNAL's `LOAD` brings the file — the
+    source deleted."""
     assert ";!del src? y/n" in run["ask"]
     at = run["at"]
     assert f"; prg  11.{at:04x}-{at + len(DATA) - 1:04x}    16b" in run["ask"]

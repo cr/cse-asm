@@ -54,8 +54,23 @@ def _load_seq(e):
     e.jsr(e.sym("disk_load_seq"), a=RTS_STUB & 0xFF, x=RTS_STUB >> 8)
 
 
+def _load_at(e, addr, **kw):
+    """A PRG load as `l` runs it (disk.md § A PRG load): rp_cnt the
+    address given (0: the header's), disk_prg_start, then the KERNAL's
+    LOAD (disk_load_prg).  The end (past the last byte) or 0 when either
+    failed (C = 1); rp_addr the start."""
+    e.write_word(e.sym("rp_cnt"), addr)
+    e.jsr(e.sym("disk_prg_start"), **kw)
+    if e.carry:
+        return 0
+    e.jsr(e.sym("disk_load_prg"), **kw)
+    return 0 if e.carry else e.read_word(e.sym("rp_cnt"))
+
+
 def _load_prg(e):
-    e.jsr(e.sym("disk_load_prg"), a=0, x=0x40)
+    """To $4000: (end, 0) — (0, 0) when the LOAD failed."""
+    end = _load_at(e, 0x4000)
+    return end & 0xFF, end >> 8
 
 
 def _list_dir(e, dev, name=b"$", max_cycles=2_000_000):
@@ -75,8 +90,8 @@ def test_failed_open_leaves_no_file_open(emu, call, err_ax):
     """Device not present: the call returns its error code and the
     KERNAL's file table is empty afterwards (OPEN keeps the entry when
     the device fails; disk.s must close it, on the file's own LFN)."""
-    call(emu)
-    assert (emu.a, emu.x) == err_ax
+    got = call(emu)
+    assert (got or (emu.a, emu.x)) == err_ax
     assert emu.memory[LDTND] == 0
 
 
@@ -146,39 +161,34 @@ class TestLoadPrg:
     def test_to_the_header_address_returns_the_end(self, drv):
         e, d = drv
         d.put("FOO", b"\x00\xc0\x01\x02\x03")
-        e.jsr(e.sym("disk_load_prg"), a=0, x=0)
-        assert (e.a | e.x << 8) == 0xC003
+        assert _load_at(e, 0) == 0xC003
         assert e.memory[0xC000:0xC003] == [1, 2, 3]
-        assert e.read_word(e.sym("_io_tmp")) == 0xC000       # the start
+        assert e.read_word(e.sym("rp_addr")) == 0xC000       # the start
         assert e.memory[LDTND] == 0
 
     def test_to_the_given_address(self, drv):
         e, d = drv
         d.put("FOO", b"\x00\xc0\x01\x02\x03")
-        e.jsr(e.sym("disk_load_prg"), a=0x00, x=0x50)
-        assert (e.a | e.x << 8) == 0x5003
+        assert _load_at(e, 0x5000) == 0x5003
         assert e.memory[0x5000:0x5003] == [1, 2, 3]
-        assert e.read_word(e.sym("_io_tmp")) == 0x5000
+        assert e.read_word(e.sym("rp_addr")) == 0x5000
         assert e.memory[LDTND] == 0
 
     def test_header_only_file_is_an_error(self, drv):
         """Nothing to load after the address: an error, not a hang."""
         e, d = drv
         d.put("FOO", b"\x00\xc0")
-        e.jsr(e.sym("disk_load_prg"), a=0, x=0, max_cycles=200_000)
-        assert (e.a, e.x) == (0, 0) and e.memory[LDTND] == 0
+        assert _load_at(e, 0, max_cycles=200_000) == 0 and e.memory[LDTND] == 0
 
     def test_missing_file_returns_0_and_the_drive_says_62(self, drv):
         """The load leaves the drive's status in fl_buf, either way."""
         e, d = drv
         _name(e, b"NOPE")
-        e.jsr(e.sym("disk_load_prg"), a=0, x=0)
-        assert (e.a, e.x) == (0, 0)
+        assert _load_at(e, 0) == 0
         assert e.memory[LDTND] == 0
         assert _fl_buf(e) == b"62,FILE NOT FOUND,00,00"
         d.put("NOPE", b"\x00\xc0\x01")
-        e.jsr(e.sym("disk_load_prg"), a=0, x=0)
-        assert (e.a | e.x << 8) == 0xC001
+        assert _load_at(e, 0) == 0xC001
         assert _fl_buf(e) == b"00, OK,00,00"
 
 
@@ -399,8 +409,7 @@ def test_a_disk_call_leaves_the_users_free_cells(drv):
     d.put("FOO", b"\x00\x40\x01\x02\x03")
     for a in FREE:
         e.memory[a] = a ^ 0x5A
-    _load_prg(e)
-    assert (e.a | e.x << 8) == 0x4003
+    assert _load_at(e, 0x4000) == 0x4003
     _save_prg(e)
     e.memory[SRC_IDX], e.memory[SRC_LEN] = 0, 3
     e.jsr(e.sym("disk_save_seq"), a=SAVE_FN & 0xFF, x=SAVE_FN >> 8)
