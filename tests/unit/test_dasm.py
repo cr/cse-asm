@@ -15,6 +15,9 @@ again); [build_system.md § Builds and CPU sets](../../doc/build_system.md#build
       set's is test_dasm_m65.py.)
   test_dasm_boundary_operands — a branch's offset sign at its edges.
   test_every_exit_banks_the_kernal_in — dasm_insn's banking on each exit.
+  test_dasm_buf_holds_the_longest_listing — DASM_BUF_LEN per set is the
+      oracle's longest listing (every view, the m65's prefixed rows) and
+      its NUL, no more.
   test_code_is_read_only — no byte of CODE written (no SMC).
 
 Bundles: dasm + dasm_tables + dasm_test_stub per set (`dasm_bundle`),
@@ -91,3 +94,22 @@ def test_code_is_read_only(dasm_syms):
     lo, hi = int(m.group(1), 16), int(m.group(2), 16)
     changed = [a for a in range(lo, hi + 1) if mem[a] != image[a - _CODE_START]]
     assert not changed, f"dasm wrote into CODE at ${changed[0]:04X}"
+
+
+@pytest.mark.parametrize("config", list(R.MT.CPU_SETS))
+def test_dasm_buf_holds_the_longest_listing(config):
+    """dasm.md § Memory: dasm_buf is DASM_BUF_LEN bytes (dev/dasm_tables.py,
+    from the format table) — the longest listing of the set's views,
+    prefixed rows included, and its NUL."""
+    define = R.MT.CPU_SETS[config][0]
+    src = (R.ROOT / "src" / "dasm_mne_idx.s").read_text()
+    block = src[src.index(f".ifdef {define}\n"):]
+    size = int(re.search(r"^DASM_BUF_LEN = (\d+)", block, re.M).group(1))
+    m65 = config in R.MT.M65_SETS
+    syms = type("S", (), {"platform": "m65" if m65 else "c64", "config": config})
+    rows = [r for v in R.MT.CPU_SETS[config][1] for r in R.I.instructions(v)
+            if m65 or not r.prefix]
+    longest = max(len(R.insn_text(syms, r.mnemonic, R.operand_text(
+        r.mode, R.DASM_OPERANDS, m65=m65, far=R.I.PREFIX_FAR in (r.prefix or ()))))
+        for r in rows)
+    assert size == longest + 1

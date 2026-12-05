@@ -8,8 +8,8 @@
 |------|------|
 | [`src/dasm.s`](../../src/dasm.s) | implementation — entry, prefix peel, map decode, operand formatter |
 | [`src/dasm_tables.s`](../../src/dasm_tables.s) | generated — one block per CPU set: the map blocks, the per-`asm_cpu` view tables (`dasm_cpu_map_lo/hi`; `dasm_view_bm` where a view is a subset bitmap), `dasm_mode_len` and `dasm_mode_fmt` (one byte per mode) in RODATA; the packed mnemonic strings (the set's names only) in KDATA; on `MEGA_SUPPORT` also the Q map, and on m65 every table of the block in KDATA instead (§ Design).  Produced by [`dev/dasm_tables.py`](../../dev/dasm_tables.py); back-link-exempt (generated) |
-| [`src/dasm_mne_idx.s`](../../src/dasm_mne_idx.s) | generated, `.include`d by `dasm.s` — one block per CPU set: `MNE_UNK` (= 0), and only where the set needs them the decoder's switches `DASM_SUBSET_CPU` (the `asm_cpu` whose view is the subset bitmap), `DASM_SUBSET_RENAME_OP` / `DASM_SUBSET_RENAME_MNE` (an opcode the subset view names apart from its map: the m65's `$EA`, `NOP`), `MNE_DIGIT_LO/HI` (on `MEGA_SUPPORT` also `DASM_BYTE_MODES`, `MNE_QSFX_*`, `MNE_QNAME_*`).  Produced by [`dev/dasm_tables.py`](../../dev/dasm_tables.py); back-link-exempt (generated) |
-| [`tests/unit/test_dasm.py`](../../tests/unit/test_dasm.py) | test contract — the instruction-set sweep: every opcode at every `asm_cpu` of each C64 set and the CMOS mode lists as the `dev/instruction_set.py` oracle, and each listed row assembles from its listing to its bytes (the round trip); a branch's offset sign, the banking on every exit, no write into CODE |
+| [`src/dasm_mne_idx.s`](../../src/dasm_mne_idx.s) | generated, `.include`d by `dasm.s` — one block per CPU set: `MNE_UNK` (= 0), `DASM_BUF_LEN` (`dasm_buf`'s size), and only where the set needs them the decoder's switches `DASM_SUBSET_CPU` (the `asm_cpu` whose view is the subset bitmap), `DASM_SUBSET_RENAME_OP` / `DASM_SUBSET_RENAME_MNE` (an opcode the subset view names apart from its map: the m65's `$EA`, `NOP`), `MNE_DIGIT_LO/HI` (on `MEGA_SUPPORT` also `DASM_BYTE_MODES`, `MNE_QSFX_*`, `MNE_QNAME_*`).  Produced by [`dev/dasm_tables.py`](../../dev/dasm_tables.py); back-link-exempt (generated) |
+| [`tests/unit/test_dasm.py`](../../tests/unit/test_dasm.py) | test contract — the instruction-set sweep: every opcode at every `asm_cpu` of each C64 set and the CMOS mode lists as the `dev/instruction_set.py` oracle, and each listed row assembles from its listing to its bytes (the round trip); a branch's offset sign, the banking on every exit, no write into CODE; `dasm_buf`'s size per set the oracle's longest listing |
 | [`tests/unit/test_dasm_m65.py`](../../tests/unit/test_dasm_m65.py) | test contract — the m65 set on its bundles (M65Emu): every opcode at `asm_cpu` 0 / 3 / 4 and every prefixed row at 4 listed and assembled again (the sweep and the round trip), no peel below |
 | [`tests/integration/test_dasm_rom.py`](../../tests/integration/test_dasm_rom.py) | test contract — Tier I: `dasm_insn` reads the bytes of `$E000`+ at `rp_ptr2` through the caller's banking (KERNAL ROM at the REPL prompt) |
 
@@ -38,7 +38,9 @@ On c64 the KERNAL banked in (`kernal_bank_in`; unchanged inside a
 (`FAR_LDA`).
 
 ### dasm_buf
-Exported BSS (24 B): the output text of the last `dasm_insn`.
+Exported BSS (`DASM_BUF_LEN` B: 12 on the C64 builds and c128, 16 on
+m65; 15 in the CMOS mode): the output text of the last `dasm_insn`
+(§ Caveats).
 
 **m65:** the REPL's flat `d` and `.` stage the bytes from the flat
 address and hand `_dasm_ptr` its low word, so a branch target lists
@@ -72,7 +74,7 @@ suffixes (§ Design, *Mode formatting*); on m65 `_dasm_paren` (4) —
 `( ) [ ]` for `_dasm_open` / `_dasm_close`.  The bit mask of an
 opcode within its `dasm_view_bm` byte is cse_io's `_bit_tab`.
 
-**BSS:** `dasm_buf` (24) — output buffer for the disassembled
+**BSS:** `dasm_buf` (`DASM_BUF_LEN`: 12; 16 on m65) — output buffer for the disassembled
 instruction text (PETSCII + NUL); `_dasm_in` (exported, `INSN_MAX`: 3 on
 C64 builds, 5 on the m65 build) — input snapshot of the maximum-length
 instruction read at `rp_ptr2` before banking out (see Caveats); after
@@ -231,9 +233,14 @@ modes by `DASM_BYTE_MODES`, the mode numbers and `INSN_MAX` by
 - Output is PETSCII (not VICII screen codes).  Caller does
   `io_puts(dasm_buf)` to display.
 - The disassembler has zero I/O dependency — pure computation.
-- `dasm_buf` is 24 bytes: up to 4 (mnemonic) + 1 (space) + up to 10
-  (operand, longest are `($XX,sp),y` and ZPREL `$XX,$XXXX`) + NUL +
-  padding.
+- `dasm_buf` is `DASM_BUF_LEN` bytes, the generator's (dev/dasm_tables.py:
+  the set's longest listing and its NUL, from the format table): the
+  mnemonic column (3; 4 where the set has the bit-digit keys) + 1
+  (space) + the longest operand of the set's modes + NUL — 3 + 1 + 7 +
+  1 = 12 on the C64 builds and c128 (`($XX),y`, `($XXXX)`, `$XXXX,x`),
+  4 + 1 + 10 + 1 = 16 on m65 (`($XX,sp),y`), 4 + 1 + 9 + 1 = 15 in the
+  CMOS mode (ZPREL `$XX,$XXXX`, `($XXXX,x)`).  `test_dasm.py` holds it
+  to the oracle's longest listing.
 - **KERNAL ROM snapshot.**  `dasm_insn` snapshots the maximum
   instruction length (3 bytes; 5 on the m65 build) at `rp_ptr2` into
   `_dasm_in` BEFORE banking out, using whatever bank state the caller

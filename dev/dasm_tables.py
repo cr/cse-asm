@@ -41,6 +41,14 @@ _RANK = {k: i for i, k in enumerate(LISTING_ORDER)}
 # Operand-format byte (dasm.md § Design, *Mode formatting*).
 _FMT_SPECIAL = {'IMP': 0x00, 'ACC': 0x60, 'REL': 0x70, 'ZPREL': 0x80, 'REL16': 0xA0}
 _FMT_SUFFIX = {'': 0, ',X': 1, ',Y': 2, ')': 3, ',X)': 4, '),Y': 5, '),Z': 6, ',S),Y': 7}
+# The text a format byte lists (dasm.md § Design, *Mode formatting*): the
+# operand type's characters (hi nybble: `$XX` 3, `$XXXX` 5, `#$XX` 4,
+# `($XX` 4, `($XXXX` 6, `a` 1, a target `$XXXX` 5, `$XX,$XXXX` 9,
+# `#$XXXX` 6, a 16-bit target 5) and the suffix's (lo nybble: `,sp),y` 6).
+# A far form's brackets are as long as the parentheses; the m65's bare
+# accumulator and a Q-map-2 `($nn)` are shorter.
+_FMT_TEXT = (0, 3, 5, 4, 4, 6, 1, 5, 9, 6, 5)
+_SFX_TEXT = (0, 2, 2, 1, 3, 3, 3, 6)
 
 
 class DasmModelError(AssertionError):
@@ -58,6 +66,12 @@ def mode_format(mode):
     else:
         hi = 2 if wide else 1
     return (hi << 4) | _FMT_SUFFIX[shape[shape.index('e') + 1:]]
+
+
+def operand_len(mode):
+    """The most characters dasm.s lists for an operand of `mode`."""
+    fmt = mode_format(mode)
+    return _FMT_TEXT[fmt >> 4] + _SFX_TEXT[fmt & 0x0F]
 
 
 def view_map(view):
@@ -92,6 +106,14 @@ class DasmModel:
     @property
     def byte_modes(self):     # m65: one mode byte per opcode, not a nibble
         return self.n_modes > 16
+
+    @property
+    def buf_len(self):
+        """dasm_buf's size: the mnemonic column (4 where the set has the
+        bit-digit keys: print_mne's fourth column, MNE_DIGIT_LO), the
+        space, the longest operand of the set's modes, the NUL."""
+        modes = {md for _, vm in self.maps for _, md in vm.values()}
+        return (4 if self.digit_range else 3) + 1 + max(map(operand_len, modes)) + 1
 
 
 def _m65_subset(view, host):
@@ -238,6 +260,7 @@ def write(models, out):
          '; .include\'d by dasm.s: the constants its code tests.  MNE_DIGIT_LO/HI exist',
          '; only in CPU sets with the bit-digit keys (RMB SMB BBR BBS), DASM_SUBSET_CPU',
          '; only in sets where one CPU view is a subset bitmap over a map.',
+         '; DASM_BUF_LEN: dasm_buf\'s size, the longest listing and its NUL.',
          '']
     for m in models:
         # m65: every table in KDATA, the data window (D-P4-6)
@@ -272,7 +295,8 @@ def write(models, out):
             hi, lo = pack_name(n)
             t.append(f'        .byte   ${hi:02X},${lo:02X}    ; {i:3d} {n}')
         t += ['.endif', '']
-        x += [f'.ifdef {m.define}', 'MNE_UNK = 0']
+        x += [f'.ifdef {m.define}', 'MNE_UNK = 0',
+              f'DASM_BUF_LEN = {m.buf_len}               ; the longest listing + its NUL']
         if m.bitmap is not None:
             x += [f'DASM_SUBSET_CPU = {m.subset_cpu}             ; its view is the subset bitmap dasm_view_bm']
         if m.rename:

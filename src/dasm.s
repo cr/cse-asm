@@ -25,7 +25,7 @@
 ; as its digit (RMB3).
 
         .include "platform.inc"
-        .include "dasm_mne_idx.s"   ; MNE_UNK, MNE_DIGIT_*, DASM_SUBSET_CPU,
+        .include "dasm_mne_idx.s"   ; MNE_UNK, DASM_BUF_LEN, MNE_DIGIT_*, DASM_SUBSET_CPU,
                                     ; DASM_BYTE_MODES, MNE_QSFX_*, MNE_QNAME_*
         .include "cpu_set.inc"      ; MODE_*, ASM_CPU_*, INSN_MAX
 
@@ -57,7 +57,8 @@ PFX_ASZPI = %00000100           ;            ZPIZ printed ($nn): a Q-map 2 form
 
 ; ── BSS ──────────────────────────────────────────────────
 .segment "BSS"
-dasm_buf:      .res 24         ; output buffer (NUL-terminated PETSCII)
+dasm_buf:      .res DASM_BUF_LEN ; output buffer (NUL-terminated PETSCII): the
+                               ; longest listing + its NUL (12; 16 on m65)
 _dasm_in:      .res INSN_MAX ; input snapshot (the longest insn) read at
                                ; rp_ptr2 with the caller's bank state still
                                ; in force, so KERNAL ROM at $E000+ is
