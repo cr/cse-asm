@@ -11498,6 +11498,66 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   arming needs DBG_NMI, never stored here").  Desired: the same
   `inc` before the hygiene.
 
+- [ ] **The 40-column display is half the C64's speed** (the operator,
+  2026-12-05: "you can clearly perceive the individual line draws on
+  the bottom of the screen" switching REPL ↔ editor, where the C64 is
+  near instant).  **Measured** on C64Emu / C128Emu (debug builds, the
+  same 30-line source, every cycle attributed to its routine):
+
+  | | C64 | C128, 40 col | C128, 80 col |
+  |---|---|---|---|
+  | REPL → editor | 59 480 | **116 601** | 117 290 |
+  | editor → REPL | 17 045 | 17 852 | 1 853 |
+  | `d $3000` (16 rows, scrolling) | 340 350 | **479 122** | — |
+
+  *Why — the editor*: CSE runs in RAM 1, the VIC's screen is RAM 0's
+  `$0400`, so every cell goes `scr_sta_*` → `cell_sta` → `far_sta`
+  (common RAM: `$FF00` to RAM 0, the store, `f_back`: `$FF00` back):
+  about 60 cycles a cell against the C64's 6.  The rendering itself
+  costs the same on both (`ed_render_line` 27 658 / 26 763); the
+  chain is 54 K of the 57 K difference (`f_back` 17 955, `cell_sta`
+  13 202, `far_sta` 7 544, `fs_op` 5 658, `row_sta` 5 280,
+  `scr_sta_ed_tmp` 4 400).  At 1 MHz the switch takes ~117 ms — seven
+  frames, so the rows appear one after another; the C64's ~60 ms
+  reads as one.  80 columns draws twice the cells in the same cycles
+  (the row stream, and 2 MHz), and leaves through one VDC block copy.
+  *Why — the REPL*: `newline`'s scroll is the KERNAL editor's ESC V
+  (screen and colour RAM, its line links), ~24 K cycles a row against
+  the C64's own screen-only scroll's ~17 K, and the cells go through
+  the same chain.
+  *The fast path exists*: `copy_1000` and `_copy_row` already run in a
+  bracket — `inc $D506`, common RAM's bottom 4 K, RAM 0's screen in
+  view from RAM 1 — at the C64's 16 cycles a cell, IRQ- and NMI-safe.
+  **Options** (each its own cycle, measured first):
+  (a) the cell entries through the bracket (`inc $D506` / `sta
+  (ptr),y` / `dec $D506`, no `$FF00` and no common-RAM call): ~30
+  cycles a cell, the editor's entry ~117 K → ~90 K; no layout change.
+  (b) The whole render inside the bracket, the cells plain stores as
+  on the C64 (~60 K) — but the bracket hides RAM 1's `$0400–$0FFF`,
+  where the source may lie (`BUF_FLOOR` 1.0400): the floor would rise
+  to 1.1000, 3 K less source room.  (c) `newline`'s scroll inside the
+  bracket as the C64's (40 columns; the VDC's block copy in 80),
+  colour RAM static as the C64's — the KERNAL editor's line links
+  then no longer follow the screen, which `PLATFORM_KERNAL_TEXT`'s
+  output may rely on: to read in the ROM first.
+- [ ] **The splash sits too high** (the operator, 2026-12-05).  The
+  c128 takes the m65's rule (`scr_last_row` − 12, main.s step 13: the
+  m65's `i` rows are three more), but its splash has three info rows,
+  so it ends on row 18 with five blank rows above the prompt; the
+  C64's ends on row 22, one blank row above it.  The start row from
+  the splash's own height, on every platform, would put it in the
+  same place everywhere.
+- [ ] **`i` with more detail** (the operator, 2026-12-05).  The c128's
+  map is the m65's shape over two banks with five rows (`zp`, `work`,
+  `ext`, the source, CSE's part of bank 1 in one row); the C64's has
+  thirteen (cpu port, zp, KERNAL pages, stack, low, screen, work,
+  source, CSE, I/O, banked).  Missing on the c128: the stack page, the
+  KERNAL's and BASIC's pages, the screens (the VIC's `0.0400`, the
+  VDC's RAM), common RAM, the I/O, CSE's own regions (packed area,
+  KHIGH, the RAM under the I/O — the names and the screen save —,
+  XHIGH).  A design for the operator: which rows, and whether the
+  splash shows the same subset as on the C64.
+
 ### Bugs — both platforms
 
 - [x] **Behavioural — a 16-character project cannot save its binary**
