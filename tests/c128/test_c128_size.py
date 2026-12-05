@@ -14,7 +14,7 @@ budget and lowers the floor here, in the same commit.
 import re
 
 BLOCK = 256
-BUDGET = 93                     # blocks (Code review 9; was 95)
+BUDGET = 94                     # blocks (M4's L4, the ROM note; Code review 9's 93)
 FLOOR = 0x8700                  # the floor this budget leaves (the name heap under the I/O won nine pages; D and paging took one each)
 LINE = 0x8000
 

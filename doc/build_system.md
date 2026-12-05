@@ -993,7 +993,9 @@ come, each of which lowers it again in its own budget commit; M3's A4
 SCROLL) 95 blocks, the floor `1.8700` (the C64 builds 84 and 83, m65
 122; the C64's floor holds); Code review 9 (2026-12-05) 93 blocks, the
 floor still `1.8700` (246 B of the packed area free; the C64 builds 82
-and 81, m65 120).  The
+and 81, m65 120); M4's L4 (2026-12-05, after the 40 columns' speed
+fixes, +166 B, and the `;!rom` note, +27) 94 blocks, the floor
+`1.8700`.  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
