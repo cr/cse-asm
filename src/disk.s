@@ -295,7 +295,7 @@ _fail_ret:
 ; ═════════════════════════════════════════════════════════
 _open_lfn:
         jsr _setlfs
-        KJMP  OPEN
+        KJMP  OPEN, once        ; (the c128's one OPEN)
 _setlfs:
         ldx fs_key+1            ; the unit (fs_name: the prefix's or cur_device)
 .ifdef PLATFORM_BANKS

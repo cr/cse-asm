@@ -283,7 +283,7 @@ def _thunk_importers(map_path):
     for line in text[text.index("Imports list:"):].splitlines()[1:]:
         m = re.match(r"^(\S+) \((\S+)\):$", line)
         if m:
-            cur = m.group(1) if m.group(2) == "kc_thunks.o" else None
+            cur = m.group(1) if m.group(2) == "kc_thunks.o" and m.group(1).startswith("kc_") else None
             if cur:
                 out[cur] = []
         elif cur and line.startswith(" ") and line.strip():

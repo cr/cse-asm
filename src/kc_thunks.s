@@ -66,18 +66,17 @@ kc_pre: pha
         KC_THUNK GETCFG
         KC_THUNK GETIN
         KC_THUNK LISTEN
-        KC_THUNK OPEN
         KC_THUNK PLOT
         KC_THUNK READST
         KC_THUNK RESTOR
         KC_THUNK SCRORG
-        KC_THUNK SETBNK
         KC_THUNK SETLFS
         KC_THUNK SETNAM
         KC_THUNK SWAPPER
         KC_THUNK UNLSN
         KC_THUNK CHROUT, last   ; the most called: falls into kc_go
 kc_go:  jmp kcall               ; the trampoline in common RAM
+        .export kcall           ; KJMP entry, once: OPEN, SETBNK (platform.inc)
 
 ; kcall — the KCALL trampoline (platform_layer.md § KERNAL calls): A =
 ; the entry's low byte, the caller's A on the stack (the thunk's); $0A

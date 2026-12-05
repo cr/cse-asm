@@ -697,6 +697,10 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; I-3), CSE runs with its own base page; c128: the KERNAL's
 ; configuration around the entry (the trampoline kcall).  An entry
 ; without a thunk is an unresolved external at link time.
+; KJMP entry, once — `once` nonblank: the c128 build's only call of the
+; entry (no KCALL of it either): the thunk's body in place, `pha` · `lda
+; #<entry` · `jmp kcall`, 6 bytes for the jmp and the thunk's 8 (its
+; KC_THUNK line goes); elsewhere a plain KJMP.
 .macro KCALL entry
   .ifndef PLATFORM_KCALL_THUNK
         jsr entry
@@ -706,10 +710,21 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
   .endif
 .endmacro
 
-.macro KJMP entry
+.macro KJMP entry, once
   .ifndef PLATFORM_KCALL_THUNK
         jmp entry
   .else
+    .ifnblank once
+      .ifdef PLATFORM_C128
+        .ifndef kcall
+        .import kcall
+        .endif
+        pha                             ; the thunk's body (KC_THUNK)
+        lda #<entry
+        jmp kcall
+        .exitmacro
+      .endif
+    .endif
         _KC_IMPORT entry
         jmp .ident(.concat("kc_", .string(entry)))
   .endif
@@ -1001,7 +1016,7 @@ CIA1_PRB        = $DC01
     .ifblank tail
         KCALL SETBNK
     .else
-        KJMP SETBNK
+        KJMP SETBNK, once           ; (the c128's one SETBNK: disk.s _setlfs)
     .endif
   .else
         _TAIL_RTS tail

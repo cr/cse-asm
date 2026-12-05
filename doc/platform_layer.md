@@ -343,7 +343,13 @@ C, V and I come back as the entry left them — the m65's contract.
 Every caller tests C, or Z from A after `GETIN` and `READST`.  About
 53 cycles above a plain `jsr`.  An interrupt during the call
 enters the ROM's own entry under `$0A` and returns there.  `KJMP
-entry` = `KCALL entry` · `rts`.  The page-0 pointer stays at physical
+entry` = `KCALL entry` · `rts`.  `KJMP entry, once` marks the c128
+build's only call of an entry: the thunk's body stands in place
+(`pha` · `lda #<entry` · `jmp kcall`, 6 B for the 3 B jump and the 5 B
+thunk) and kc_thunks.s has no thunk for it — disk.s's `OPEN` and
+`PLAT_SETBNK`'s tail `SETBNK`.  A `KCALL` site cannot: its `jsr`
+would put the return address over the A that `kcall`'s `pla` takes.
+On c64 and m65 `once` changes nothing.  The page-0 pointer stays at physical
 page 0 (the swap stayed, § Base page), so the call parks nothing.
 
 ### Base page
