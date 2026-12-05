@@ -1100,12 +1100,10 @@ end-debug gates, the `l` dirty-source gate) is pinned by
 
 ### Internal helpers
 
-**`confirm_yn`** — `cursor_show`, `io_getc`, `cursor_hide`.  Returns
-Z=1 if the key was `y`.  Clobbers A.
-
 **`query_user(A/X = action stem)`** — prints `;!` + stem + `? y/n`
-(`str_qynq`) at LOG_WARN, clears the rest of the row, runs
-`confirm_yn`; returns A = the key, C=1 on yes, C=0 on cancel
+(`str_qynq`) at LOG_WARN, clears the rest of the row, reads a key
+with the cursor shown (`cursor_show`, `io_getc`, `cursor_hide`);
+returns A = the key, C=1 on yes (`y`), C=0 on cancel
 (`fk_chain` = 0).  Each action
 string is just the verb stem (`"del src"`, `"quit"`, `"init"`,
 `"asm"`, `"go"`, `"load"`).
@@ -1911,7 +1909,7 @@ keeps data a file: [assembler_syntax.md § `.bin`](../assembler_syntax.md#bin--l
 line's start (`ed_here`, editor.s), then disk.s's `disk_read_prg` with
 the byte routine `dat_byte`: each byte through `dat_put` → `gb_insert`
 — the row's prefix (`dat_pfx`) when the row counter `dat_n` (its
-characters so far) is 0, else a comma; `$` and two hex digits; at 36
+characters so far) is 0, else a comma; `$` and two hex digits (`_hex_val_to_char`); at 36
 characters `dat_eol`: the CR, `dat_n` := 0, `ed_cur_line` + 1 (the
 cursor's line moved down a line).  An insert the buffer refuses:
 `dat_undo` — `dat_n` characters out again (`gb_backspace`), `dat_n` :=

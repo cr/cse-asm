@@ -1964,19 +1964,6 @@ put_mchar:
 @put:   jmp io_putc
 
 ; ───────────────────────────────────────────────────────────
-; confirm_yn — show cursor, wait for key, return Z=1 if 'y'
-;   Clobbers A.  Preserves X, Y.
-; ───────────────────────────────────────────────────────────
-confirm_yn:
-        jsr cursor_show
-        jsr io_getc
-        pha
-        jsr cursor_hide
-        pla
-        cmp #'y'
-        rts
-
-; ───────────────────────────────────────────────────────────
 ; query_user — prompt the user before a destructive action.
 ;   In:  A/X = action stem string (e.g. "del src")
 ;   Out: A = keypress byte; C=1 yes, C=0 cancelled
@@ -1998,7 +1985,12 @@ query_user:
         jsr log_open_puts       ; ";!<stem>"
         puts str_qynq           ; shared "? y/n " trailer
         jsr io_clear_eol        ; the row may hold an older line (a recall)
-        jsr confirm_yn
+        jsr cursor_show         ; the key, with the cursor shown
+        jsr io_getc
+        pha
+        jsr cursor_hide
+        pla
+        cmp #'y'
         beq @yes
         ldx #0                  ; a "no" ends a key chain (main.md § Layer 4)
         stx fk_chain
@@ -3627,7 +3619,7 @@ brk_at_cur:
         lda rp_ptr
         ldx rp_ptr+1
         jsr asm_line            ; A = the length (0: refused)
-        tax                     ; (asm_line's Z is its ldx #0's)
+        tax                     ; Z by the length (asm_line's flags not used)
         beq @r
   .ifdef PLATFORM_C128
         pha
@@ -4666,23 +4658,17 @@ cmd_step_into:
         ; overrides (e.g. `t10` = step 10 instructions).  No state
         ; has been written yet, so a garbage-escape is clean.
         jsr try_expr_or_err
-        bcc @no_arg
-        lda expr_val
-        ora expr_val+1
-        beq @def_count          ; zero → default
-        lda expr_val
-        sta rp_cnt
-        lda expr_val+1
-        sta rp_cnt+1
-        jmp @got_cnt
-@no_arg:
+        bcs @arg
         bne @ret                ; Z=0: expression error — no step
-@def_count:
-        lda #1
+        sta expr_val            ; empty (A = 0): the count 0, so 1
+        sta expr_val+1
+@arg:   lda expr_val            ; rp_cnt := the count, 0 → 1
         sta rp_cnt
-        lda #0
+        ora expr_val+1
+        bne :+
+        inc rp_cnt
+:       lda expr_val+1
         sta rp_cnt+1
-@got_cnt:
 
         ; Step gate by dbg_reason:
         ;   DBG_BRK / DBG_NMI → step (resumable session).
@@ -5421,6 +5407,7 @@ inc_ptr1:
         pla                     ;   command (cmd_load / cmd_write, the
         pla                     ;   dispatch's handlers): log_err's rts
         pla                     ;   is the dispatch's
+too_long:                       ; (cmd_data's too long a name, too)
         lda #<s_too_long
         ldx #>s_too_long
         jmp log_err
@@ -5438,9 +5425,8 @@ inc_ptr1:
         lda ed_save_bytes
         ldx ed_save_bytes+1
         jsr io_putdec
-        lda #<str_bytes
-        ldx #>str_bytes
-        jmp io_puts
+        puts str_bytes
+        rts
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
@@ -5530,8 +5516,8 @@ wl_line: .res 2                 ; 0-based line number
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
-; io_err_load / io_err_save — emit ";?fail" and tail-jump
-; to disk_done (drive status + clear prompt row).  Callers
+; io_err_load / io_err_save — emit ";?fail" and fall into
+; disk_done (drive status + clear prompt row).  Callers
 ; branch here on disk error; no need for an explicit
 ; disk_done after.
 ; ═══════════════════════════════════════════════════════════
@@ -5540,7 +5526,7 @@ io_err_save:
         lda #<str_fail
         ldx #>str_fail
         jsr log_err
-        jmp disk_done
+        ; (falls into disk_done)
 
 ; ═══════════════════════════════════════════════════════════
 ; disk_done — shared exit for l/s: drive status + clear prompt row.
@@ -5735,9 +5721,7 @@ print_op_name:
         jsr io_putdec
         lda #':'
         jsr io_putc
-@name:  lda #<(fs_key+2)
-        ldx #>(fs_key+2)
-        jsr io_puts
+@name:  puts fs_key+2
         lda #$22
         jsr io_putc
         puts str_dots
@@ -6841,8 +6825,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 .else
         jsr expr_eval
 .endif
-        sta rp_save             ; rc
-        cmp #2
+        cmp #2                  ; rc
         jcs expr_err_line
 
         ; Single-expression command — reject trailing garbage
@@ -7137,7 +7120,7 @@ cmd_data:
         bcs @syn                ; no closing quote
         beq @syn                ; no name
         jsr fs_name             ; fs_key: as written, a prefix its unit
-        bcs @long
+        jcs get_filename::too_long
         jsr dat_here            ; the rows go in before the cursor's line
         lda #<str_load_pfx
         ldx #>str_load_pfx
@@ -7163,13 +7146,16 @@ cmd_data:
 @done:  jmp disk_done
 @fail:  jmp io_err_load         ; `;?fail`, the status
 @syn:   jmp _syntax_err
-@long:  lda #<s_too_long
-        ldx #>s_too_long
-        jmp log_err
 
+; dat_here — ed_here, cold on the C64 (CCALL's body, cold_leave a tail)
+.ifdef PLATFORM_KERNAL_BANKED
 dat_here:
-        CCALL ed_here
-        rts
+        jsr cold_enter
+        jsr ed_here
+        jmp cold_leave
+.else
+dat_here = ed_here
+.endif
 
 ; dat_byte — disk_read_prg's byte routine: A = the file's next byte, as
 ; `$hh` into the source — after the row's prefix when the row is new
@@ -7225,10 +7211,7 @@ dat_byte:
 @full:  jsr dat_undo
         sec
         rts
-@nib:   cmp #10                 ; a hex digit: $30-$39, a-f $41-$46
-        bcc :+
-        adc #6                  ; (C = 1: + 7)
-:       adc #$30
+@nib:   jsr _hex_val_to_char    ; a hex digit: $30-$39, a-f $41-$46
 ; dat_put — A into the source at the cursor (gb_insert), counted in
 ; dat_n.  C = 0: the buffer is full.
 dat_put:

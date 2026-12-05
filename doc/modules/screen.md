@@ -444,7 +444,7 @@ The tail of `newline` and `reset_screen`, exported for main.s's
 
 `cursor_hide` is aliased to `cursor_show` — same toggle operation.
 Callers: `main_loop` (around each key read) and the REPL's
-`confirm_yn`.
+`query_user`.
 
 ### screen_mode_set (m65)
 **In:** A = `'4'` (40 × 25), `'5'` (80 × 50) or `'8'` (80 × 25)
