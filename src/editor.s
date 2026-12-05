@@ -922,9 +922,8 @@ _line_back:                     ; ed_scr back to its line's start
         ; Render the new bottom line (ED_LAST)
         ldx ED_LAST
         ldy ED_ROWS
-tail:                           ; ed_scroll_down's too
-        jsr ed_render_range
-        jmp ed_status_pos
+tail:                           ; ed_scroll_down's too (the bar is
+        jmp ed_render_range     ;   the caller's: ed_handle_key's)
 .endproc
 
 ; ── ed_scroll_down — scroll screen down, render new top line ──
@@ -2292,7 +2291,7 @@ SEG_XCODE
         cmp #CH_CURS_LEFT
         bne @not_left
         lda ed_cur_col          ; col 0 → left wall (col > 0: a byte
-        jeq @reject             ;   of the line before the cursor)
+        beq @reject_j           ;   of the line before the cursor)
         jsr gb_cursor_left
         jsr _cap_col            ; (never past LAST_COL here)
         jmp @status_repos
@@ -2302,16 +2301,16 @@ SEG_XCODE
         cmp #CH_CURS_RIGHT
         bne @not_right
         jsr _at_eol             ; at the line's end (a CR, EOF) → refuse
-        jeq @reject
+        beq @reject_j
         ; Refuse a step that ends past the last column: the column after
         ; it is ed_cur_col + the byte's width there (a tab crosses up to
         ; TAB_WIDTH columns at once: editor.md § Long lines)
         ldx ed_cur_col
         jsr next_col
         cmp WIDTH               ; > LAST_COL → refuse
-        jcs @reject
+        bcs @reject_j
+        sta ed_cur_col          ; that column (never past LAST_COL here)
         jsr gb_cursor_right
-        jsr _cap_col            ; (never past LAST_COL here)
         jmp @status_repos
 
         ; ── CH_CURS_UP ────────────────────────────
@@ -2319,29 +2318,26 @@ SEG_XCODE
         cmp #CH_CURS_UP
         bne @not_up
         jsr ed_cursor_up
-        jcc @reject             ; no-op → top of buffer
+        bcc @reject_j           ; no-op → top of buffer
         jsr _ed_cur_row         ; above the view (C=0) → scroll down
-        bcc @do_scroll_down
-        jmp @status_repos
-@do_scroll_down:
+        bcs @status_j
         jsr ed_scroll_down
-        jmp @repos
+@status_j:
+        jmp @status_repos
 
         ; ── CH_CURS_DOWN ──────────────────────────
 @not_up:
         cmp #CH_CURS_DOWN
         bne @not_down
         jsr ed_cursor_down
-        jcc @reject             ; no-op → bottom of buffer
+        bcc @reject_j           ; no-op → bottom of buffer
         ; if ed_cur_line >= ed_top_line + ED_ROWS → scroll up
         jsr _ed_cur_row
-        bne @do_scroll_up       ; hi byte nonzero → definitely >= ED_ROWS
+        bne :+                  ; hi byte nonzero → definitely >= ED_ROWS
         cpx ED_ROWS
-        bcs @do_scroll_up
+        bcc @status_j
+:       jsr ed_scroll_up
         jmp @status_repos
-@do_scroll_up:
-        jsr ed_scroll_up
-        jmp @repos
 
         ; ── CH_HOME ───────────────────────────────
 @not_down:
@@ -2353,16 +2349,16 @@ SEG_XCODE
         ; ── CH_DEL ────────────────────────────────
 @not_home:
         cmp #CH_DEL
-        jne @not_del
-@is_del:
+        bne @not_del
         lda ed_cur_col
         bne @del_mid            ; col > 0 → simple backspace
         ; col == 0 → check if we can join with previous line
         lda ed_cur_line
         ora ed_cur_line+1
         bne @del_join
-        jmp @reject             ; line 0, col 0 → left wall, blip + ignore
-                                ; (do NOT mark dirty: nothing changed)
+@reject_j:                      ; line 0, col 0 → left wall, blip + ignore
+        jmp @reject             ;   (do NOT mark dirty: nothing changed);
+                                ;   the cursor keys' refusals too
 @del_mid:
         jsr gb_backspace
         jsr _cap_col            ; (the line narrows: never past LAST_COL)
@@ -2399,8 +2395,7 @@ SEG_XCODE
         ; ── CH_ENTER ──────────────────────────────
 @not_del:
         cmp #CH_ENTER
-        jne @not_enter
-@is_enter:
+        bne @not_enter
         ; Smart indent:
         ;   1. If at BOL (col 0): insert CR, done.
         ;   2. Strip all tabs ($A0, $09) left and right of cursor.
@@ -2422,12 +2417,9 @@ SEG_XCODE
 
         ; Step 2b: strip tabs ($A0, $09) right of cursor
 @strip_right:
-        lda gap_hi+1
-        cmp #>BUF_END
-        bcs @step3              ; at EOF
-        ldy #0
-        FAR_LDA gap_hi
-        jsr io_is_tab
+        jsr _at_eol             ; at EOF or a CR: no tab
+        beq @step3
+        jsr io_is_tab           ; A = the byte at gap_hi
         bne @step3
         ; a tab → advance gap_hi (absorb into gap)
         inc gap_hi
@@ -2451,7 +2443,7 @@ SEG_XCODE
         lda #$0D
         jsr gb_insert
         pla                     ; (C kept)
-        jcc @reject             ; full buffer → refuse newline (no col/line drift)
+        bcc @reject_j           ; full buffer → refuse newline (no col/line drift)
         inc ed_cur_line
         bne :+
         inc ed_cur_line+1
@@ -2491,7 +2483,7 @@ SEG_XCODE
         bne @not_ins
         lda #$20
         jsr _ins_capped
-        jcc @reject             ; over the cap or the buffer full → refuse
+        bcc @reject             ; over the cap or the buffer full → refuse
         jsr gb_cursor_left      ; cursor back onto the space
         jmp @print_done
 @not_ins:
@@ -2506,9 +2498,9 @@ SEG_XCODE
         lda @key                ; the tab typed: $A0 or $09
         jsr _ins_capped
         pla                     ; (C kept)
-        jcc @reject             ; over the cap or the buffer full → refuse TAB
+        bcc @reject             ; over the cap or the buffer full → refuse TAB
         sta ed_cur_col
-        jmp @print_done
+        bcs @print_done         ; (always)
 
         ; ── Default: printable character ──────────
 @not_tab:                       ; A = the key still
@@ -2537,7 +2529,7 @@ SEG_XCODE
         bcs @ignore              ; $DB+ → ignore
 @printable:                     ; A = the key
         jsr _ins_capped
-        jcc @reject             ; over the cap or the buffer full → refuse char
+        bcc @reject             ; over the cap or the buffer full → refuse char
         inc ed_cur_col
         ; Smart colon: typing ':' at EOL strips leading $A0
         lda @key

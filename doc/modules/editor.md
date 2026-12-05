@@ -216,7 +216,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `ed_render_line` | X = row, `ed_scr` = line start | `ed_scr` past the CR; X kept | § Rendering; at the text's end the row is all spaces; then `_sel_row` |
 | `ed_render_range` | X = from, Y = to (exclusive, ≤ `ED_ROWS`) | — | walks from `ed_top_ptr`; `ed_render_line` for each row, past the text's end too |
 | `ed_render` / `ed_render_rows` | — / X, Y | — | all `ED_ROWS` rows / a range, then the full status bar |
-| `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one |
+| `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one; the bar is the caller's (`ed_handle_key`: the position, or RETURN's full rebuild) |
 | `_copy_row` | X = source row, `ed_scr` = destination row | — | the whole width; X kept |
 | `skip_one_line` | `ed_scr` | `ed_scr` (advanced) | advance `ed_scr` past one line |
 | `skip_gap_scr` | `ed_scr` | `ed_scr` = `gap_hi` when it was `gap_lo`; C=1 at the text's end | `check_buf_end`'s carry; clobbers A |
@@ -499,7 +499,7 @@ means: `io_blip`, nothing changes.
 |-----|--------|--------|
 | SHIFT+SPACE ($A0), the MEGA65's TAB ($09) | Tab: insert the key's own byte, `ed_cur_col` advances to the next `TAB_WIDTH` column.  Refused if the line would be wider than 39 columns after it (the width it would have, measured before the insert: `_ins_capped`, § Long lines), or the buffer is full. | cursor row + status |
 | LEFT | `gb_cursor_left`, `ed_cur_col` recomputed (`visual_col`; a tab is crossed in one step).  Refused at col 0 — LEFT does not wrap to the previous line. | status pos |
-| RIGHT | `gb_cursor_right`, `ed_cur_col` recomputed.  Refused at a CR (no wrap), at EOF, or when the step would put the cursor past col 39 (a tab is crossed in one step, so from col 32 a tab would land on col 40, the next screen row). | status pos |
+| RIGHT | `gb_cursor_right`, `ed_cur_col` the column after the byte crossed (`next_col`).  Refused at a CR (no wrap), at EOF, or when the step would put the cursor past col 39 (a tab is crossed in one step, so from col 32 a tab would land on col 40, the next screen row). | status pos |
 | UP | `ed_cursor_up`: home → left over the CR → home → `advance_to_vcol(old col)`.  Refused on line 1. | scroll down if above the viewport, else status pos |
 | DOWN | `ed_cursor_down`: to the line's end and right past the CR → `advance_to_vcol(old col)`.  Refused on the last line. | scroll up if below the viewport, else status pos |
 | HOME | `gb_home`: start of the current line, col 0 | status pos |
