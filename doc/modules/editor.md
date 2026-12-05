@@ -218,7 +218,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `ed_render` / `ed_render_rows` | — / X, Y | — | all `ED_ROWS` rows / a range, then the full status bar |
 | `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one; the bar is the caller's (`ed_handle_key`: the position, or RETURN's full rebuild) |
 | `_copy_row` | X = source row, `ed_scr` = destination row | — | the whole width; X kept |
-| `skip_one_line` | `ed_scr` | `ed_scr` (advanced) | advance `ed_scr` past one line |
+| `skip_one_line` | `ed_scr` | `ed_scr` (advanced); C=1 | advance `ed_scr` past one line (C=1 at the text's end or from the CR's compare: `ed_render_line`'s overflow branches on it) |
 | `skip_gap_scr` | `ed_scr` | `ed_scr` = `gap_hi` when it was `gap_lo`; C=1 at the text's end | `check_buf_end`'s carry; clobbers A |
 | `_ed_scr_row` | X = a row | `ed_scr` = the row's screen address (m65: with its bank) | |
 | `_ed_scr_top` / `_ed_scr_ghi` / `_ed_scr_glo` | — | `ed_scr` = `ed_top_ptr` / `gap_hi` / `gap_lo` | the buffer-pointer setters (m65: in `BANK_SRC`, their shared tail `_ed_scr_src`) |

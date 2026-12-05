@@ -2555,9 +2555,9 @@ SEG_XCODE
 @clip:  CCALL ed_clip_key         ; X = the key's index (cold code)
         bcs @repos
 @reject:
-        ; Audible feedback for refused input (left-wall
-        ; backspace, etc.).  Falls through to @repos so the cursor
-        ; still gets re-synced after the rejection.
+        ; Audible feedback for refused input (left-wall backspace,
+        ; etc.), then on through @ignore to @repos: the mark restored,
+        ; the cursor re-synced.
         jsr io_blip
 @ignore:
         ; Refused (above) or ignored: nothing changes — the mark the
@@ -2568,11 +2568,6 @@ SEG_XCODE
         sta ed_mark1,x
         dex
         bpl :-
-@repos_jmp:
-        ; Trampoline for branches that can't reach @repos directly.
-        ; Falling through to @repos is equivalent to `jmp @repos`
-        ; and saves 3 B.  Branches keep targeting @repos_jmp — the
-        ; label is an alias for the first byte of @repos.
 @repos:
         jsr _sel_redraw         ; the inverted selection follows
         jmp ed_sync_cursor
