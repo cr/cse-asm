@@ -84,8 +84,9 @@ restores whatever it found).
 **In:** `last_err` (BSS)
 **Out:** A/X = pointer (lo/hi) to the NUL-terminated message for
 `last_err` (table above, from `err_str_lo` / `err_str_hi` in
-strings.s).  A `last_err` of 7 or more reads as 0 (empty string)
-— on m65 8 or more.
+strings.s).  `last_err` always holds one of the table's codes — its
+writers are `expr_eval`, `asm_line` (3) and, on m65, the REPL's
+`addr_flat` (7) — so no other value is checked for.
 **Clobbers:** A, X
 
 ### The scanner helpers

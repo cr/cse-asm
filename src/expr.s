@@ -81,10 +81,8 @@ EXPR_MAX_DEPTH = 10             ; nested factor levels: each '(' or unary prefix
 
 .ifdef PLATFORM_WIDE
 EX_BYTES     = 4                ; a value's bytes
-ERR_LAST     = ERR_RANGE
 .else
 EX_BYTES     = 2
-ERR_LAST     = ERR_DIVZERO
 .endif
 
 ; ── ZP imports ─────────────────────────────────────────────
@@ -761,7 +759,9 @@ _ex_ovfl:
         jmp @chars
 ; ── * (program counter) ───────────────────────────────
 @star:  jsr _ex_adv_ptr
-        jsr _ex_zero            ; (m65: the upper word 0, flat)
+.ifdef PLATFORM_WIDE
+        jsr _ex_zero            ; the upper word 0, flat
+.endif
         lda asm_pc
         sta expr_val
         lda asm_pc+1
@@ -1130,14 +1130,14 @@ is_ident:
 .endif
 
 ; ═══════════════════════════════════════════════════════════
-; expr_error_str — return pointer to error string
+; expr_error_str — return pointer to error string.  last_err always
+; holds a code of the table (0 .. ERR_DIVZERO; m65 .. ERR_RANGE):
+; expr_eval, asm_line's ERR_OVERFLOW and repl's ERR_RANGE (m65) are its
+; writers.
 ; ═══════════════════════════════════════════════════════════
 .proc expr_error_str
         ldx last_err
-        cpx #ERR_LAST+1         ; the valid codes
-        bcc :+
-        ldx #0
-:       lda err_str_lo,x
+        lda err_str_lo,x
         pha
         lda err_str_hi,x
         tax

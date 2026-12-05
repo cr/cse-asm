@@ -18,7 +18,8 @@ Coverage of the documented contract
                         clear on return (a plain value; a lookup that
                         misses, the error exit)
   expr_error_str     — TestExprErrorStr: codes 2..6 distinct and
-                        NUL-terminated; out-of-range (≥7) clamps to slot 0
+                        NUL-terminated (last_err's writers store only
+                        the table's codes: no clamp)
 
 test_expr_m65.py imports POSITIVE / NEGATIVE / NEGATIVE_ANY / SYMBOLS /
 _petscii and the return codes.
@@ -365,7 +366,6 @@ class TestExprEvalBankContract:
 #
 # expr_error_str returns A/X = pointer to the NUL-terminated error
 # message matching last_err (set by the preceding expr_eval call).
-# Out-of-range last_err values (≥7) clamp to slot 0.
 
 def _run_error_str(asm_syms, last_err_value):
     """Set last_err, call expr_error_str; return (pointer A/X, memory)."""
@@ -471,7 +471,3 @@ class TestExprErrorStr:
             assert 0 in mem[ptr:ptr + 64], f"code {code}: no NUL at ${ptr:04X}"
             ptrs.append(ptr)
         assert len(set(ptrs)) == 5, f"error-string pointers collide: {list(map(hex, ptrs))}"
-
-    def test_out_of_range_clamps_to_zero(self, asm_syms):
-        """last_err ≥ 7 clamps to slot 0 (doc § expr_error_str)."""
-        assert _run_error_str(asm_syms, 0xFF)[0] == _run_error_str(asm_syms, 0)[0]
