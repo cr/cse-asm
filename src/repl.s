@@ -1558,8 +1558,7 @@ m_range:
         tay
         cpy map_end
         beq :+
-        bcc :+
-        jmp m_range             ; the end below the start
+        bcs m_range             ; the end below the start
 :       lda m_lm + 1,x          ; the enables: blocks first..last as bits
         eor m_lm,y              ;   (low masks: below last + 1, not below
         pha                     ;   first); bits 0-3 the low half's 4-7
@@ -3429,21 +3428,10 @@ zp_ea:
         bmi @live
         jmp lens_poke                   ; CPU space: the CPU's lens
 .endif
-        pha
 .ifdef PLATFORM_ZP_SWAP
+        pha
         jsr zp_ea                       ; C=1: live, A its page
         bcs @pop
-.else                                   ; m65: past the jmp, not reached
-        tya
-        clc
-        adc rp_ptr2
-        tax                             ; effective lo
-        lda rp_ptr2+1
-        adc #0                          ; effective hi ($00 also after
-        bne @pop                        ; a wrap past $FFFF)
-        cpx #<(ZP_SAVE_LO + ZP_SAVE_LEN)
-        bcs @pop                        ; addr ≥ save end → live
-.endif
         pla
         sta userland_zp_buf - ZP_SAVE_LO,x
         rts
@@ -3452,6 +3440,7 @@ zp_ea:
         jsr acc_space                   ; the byte's space (A: its page,
   .endif                                ;   X: its low byte; C kept by the pla)
         pla
+.endif
 @live:
 .ifdef PLATFORM_KERNAL_BANKED
         pha                             ; with $01 = PORT_SEED, as zp_peek
@@ -4011,7 +4000,7 @@ brk_at_cur:
         jmp @hex_lp
 @hex_done:
         lda rp_cnt
-        jeq @try_mne
+        beq @try_mne
 
         ; Stage bytes through the user-ZP redirect so the compare
         ; reflects what the user sees (the userland_zp_buf image for
@@ -4193,17 +4182,17 @@ brk_at_cur:
         ; decimal, as `j 2000`; `m $2000`, `m main`, m65 `m 4.2000`,
         ; c128 `m 1.2000`
         jsr pair_at_ptr1
-        jcc @no_addr            ; the edit bytes at the current address
+        bcc @no_addr            ; the edit bytes at the current address
         jsr addr_arg
         bcs :+                  ; the address in rp_addr (m65, c128: its space)
-        jeq @no_addr            ; empty: the current address
+        beq @no_addr            ; empty: the current address
         rts                     ; an error, printed
 :       jsr skip_sp_ptr1
 
 @no_addr:
         ; A hex pair: the edit bytes
         jsr pair_at_ptr1
-        jcs @dump
+        bcs @dump
 
 @edit:  ; Parse every edit byte into zp_stage_buf first, check the
         ; line's end, then (m65, c128) the whole run, then write: a refused
@@ -5221,9 +5210,9 @@ set_run_mode:
         bcc @list
         jmp io_clear_eol
 @arg:   cmp #'*'
-        jeq @clear_all
+        beq @clear_all
         cmp #'-'
-        jeq @delete_one
+        beq @delete_one
 
         ; b ADDR — set breakpoint.  try_expr_or_err parses AND
         ; rejects trailing garbage via the pop-trick — so a bad
@@ -5280,7 +5269,7 @@ set_run_mode:
 .ifdef PLATFORM_WIDE
         ; m65: the echo is rp_ptr (the slot's flat address), not the
         ; slot's row: a breakpoint at flat 0.0000 reads as empty there.
-@echo:  jcs @full
+@echo:  bcs @full
         jsr bp_open_slot
         puts str_colon_sp
         jsr put_rp_flat
@@ -5288,7 +5277,7 @@ set_run_mode:
 .else
         ; The echo is the slot's row of the list (a set slot never reads
         ; as empty: the workspace and bp_ok keep address 0 out).
-        jcs @full
+        bcs @full
         tax
 .endif
 
@@ -6628,10 +6617,10 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; ── sections below are full-mode only ──
         lda _info_mode
 .ifdef PLATFORM_C64
-        jne @done
+        bne @done
 .endif
 .ifdef PLATFORM_C128
-        jne @done
+        bne @done
 .endif
 .ifdef PLATFORM_M65
         bne @rows_b                     ; splash: the rest's free rows
