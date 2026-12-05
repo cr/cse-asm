@@ -61,7 +61,7 @@ where the builds differ:
 | Screen | 40 × 25 | 40 × 25 (VIC-II) or 80 × 25 (VDC) | 80 × 25, 40 × 25 or 80 × 50 |
 | CPU modes | 6502, and 6510 with the illegal opcodes | 6502, and 6510 with the illegal opcodes (the 8502 is a 6510) | 6502, 4510, 45GS02 |
 | Addresses | 16-bit | 16-bit, and bank addresses (`f.e000`, `11.0200`) for the KERNAL's sixteen banks and the RAM banks raw | 16-bit, and flat 28-bit ones (`4.2000`) for every bank |
-| Workspace | `$0800` up to your source text: 33 K, shared with the source | `$1c00`–`$feff` of bank 0: 57 K, plus bank 1 below the source text | `$2000`–`$bfff`: 40 K, plus banks 1, 4 and 5 |
+| Workspace | `$0800` up to your source text: 34 K, shared with the source | `$1c00`–`$feff` of bank 0: 57 K, plus bank 1 below the source text | `$2000`–`$bfff`: 40 K, plus banks 1, 4 and 5 |
 | Source text | in the same 64 K, below CSE | in bank 1, below CSE | 32 K in a bank of its own |
 | Source line | 39 columns | 79 columns | 79 columns |
 | On-screen help | — | — | the HELP key |
@@ -1248,7 +1248,7 @@ whole map, your source text and CSE included.
     ; zp   0002-007f   126b free
     ; low  02a7-02ff    89b free
     ; low  0334-03ff   204b free
-    ; work 0800-8dff 34304b free
+    ; work 0800-90ff 35072b free
 
 | Region | Address | Use |
 |--------|---------|-----|

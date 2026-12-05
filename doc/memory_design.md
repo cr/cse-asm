@@ -273,12 +273,12 @@ The ordering rule for batch callers is in
                         and undo record (4 B: a line and a word), the
                         assembler's open `.out` file key (19 B) — in
                         the linker's order
-    $E6A6-$FFF9  KDATA  lookup tables, then KCODE cold code (4166 B)
+    $E6A6-$FFF9  KDATA  lookup tables, then KCODE cold code (5845 B)
     $FFFA-$FFFB  NMI vector shadow → cse_nmi_handler
     $FFFC-$FFFD  RAM under the reset vector → KERNAL_COLD (never fetched)
     $FFFE-$FFFF  IRQ/BRK vector shadow → cse_brk_handler_early
 
-    KBSS 1702 B · KDATA + KCODE 4166 B · vectors 6 B (one run; the 6510 build)
+    KBSS 1702 B · KDATA + KCODE 5845 B · vectors 6 B (one run; the 6510 build)
 
 The symbol-name heap (2304 B) and the REPL screen save (1000 B) are
 not here but under the I/O, `$D000–$DCE7` (the `IOBSS` segment;
@@ -309,9 +309,10 @@ then KCODE follow them.  So the cold code has whatever room KBSS and
 KDATA leave, and any of the three growing into the vectors fails the
 link (test_makefile_guards.py checks the order and the area's end).
 The 6510's KDATA is 681 B and the 6502's 400 B (`make size` lists
-them, and KBSS), so KCODE has 5 803 / 6 084 B; it holds 3 485 B,
-2 318 / 2 599 B free (since Code review 8's A, 2026-12-05: the name
-heap out of KBSS).  Nothing in KBSS has a fixed address: code and
+them, and KBSS), so KCODE has 5 803 / 6 084 B; it holds 5 164 B,
+639 / 920 B free (since Code review 8, 2026-12-05: the name heap out
+of KBSS, and into its room the assembler's pass body — asm_src's
+code but for what banks the KERNAL in or the REPL calls).  Nothing in KBSS has a fixed address: code and
 tests take the addresses from the linker (the map).
 
 **Cold code (KCODE).**  Code that runs seldom and calls no KERNAL

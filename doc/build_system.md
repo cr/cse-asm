@@ -998,16 +998,18 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$8B00` on both C64 builds (since M3's A4, `D`,
-  2026-12-05; `$8C00` from M3's `.out` and `.bin` and `$8D00` from M2's
-  A1, both 2026-12-04; `$8F00` from Code review 4, 2026-12-03).  It is a ratchet too: a
+  above a floor, `$9100` on both C64 builds (since Code review 8,
+  2026-12-05: the name heap under the I/O, asm_src's pass body cold;
+  `$8B00` from M3's A4 the same day, `$8C00` from M3's `.out` and `.bin`
+  and `$8D00` from M2's A1, both 2026-12-04; `$8F00` from Code review 4,
+  2026-12-03).  It is a ratchet too: a
   won page raises the floor at the round's close, as *Shrink*;
   lowering it is a decision of its own, in a commit of its own, as a
   budget raise is — and never below `RUNTIME_FLOOR_MIN`, `$8000`: the
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (11, with the floor at `$8B00`); a feature that lowers the
+  reserve (17, with the floor at `$9100`); a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %

@@ -162,7 +162,15 @@ _out_key:       .res 19         ; .out: the open file's fs_key image, kept
   .endif
 .endmacro
 
-SEG_XCODE
+; The module's code is the pass's (SEG_PASS: cold on the c64, under the
+; KERNAL — a pass holds it out; the hot segment elsewhere), entered
+; through asm_assemble alone.  Resident islands (SEG_XCODE) are what
+; banks the KERNAL in — KIN / KOUT never stand in the pass's segment:
+; they would switch its own code away — and what the REPL calls with it
+; in: _word_end and the name lookup, emit_error and _log_msg, the
+; stream stubs and rows, _proj_ax, _seg_row, seg_print_save, asm_abort /
+; asm_set_cpu, asm_assemble (Code review 8; asm_src.md § KERNAL banking).
+SEG_PASS
 ; ═══════════════════════════════════════════════════════════════════════════
 
         .include "log.inc"      ; LOG_ERR / LOG_WARN / LOG_INFO
@@ -246,12 +254,15 @@ _emit_word:
 ; ── _word_end ─────────────────────────────────────────────────────────────
 ; Z=1 iff A ends a word: NUL, white space ($20/$A0/$09) or ';'.  The
 ; flags on entry are A's load's (its NUL test).  Keeps A, X, Y.
+; Resident: name_lookup's, which the REPL's `u` reaches.
+        SEG_XCODE
 _word_end:
         beq @r
         cmp #';'
         beq @r
         jmp io_is_blank
 @r:     rts
+        SEG_PASS
 
 ; ── fold_block ─────────────────────────────────────────────────────────────
 ; Fold shifted letters in (sym_name)[0..Y-1] to $41-$5A in place.
@@ -367,7 +378,7 @@ d_brk:  lda #0
         jmp _edb_one            ; one value
 @zero:  lda #0
         jmp _emit_byte
-        SEG_XCODE
+        SEG_PASS
 
 ; ── .str / .scr ────────────────────────────────────────────────────────────
 ; A quoted string, raw (.str) or as screen codes (.scr), then .db's list.
@@ -583,6 +594,7 @@ name_lookup:
         rts
 @none:  sec
         rts
+        SEG_PASS
 
 ; ── set_cpu ────────────────────────────────────────────────────────────────
 ; `.cpu NAME` (assembler_syntax.md § .cpu): a member of the build's set.
@@ -629,39 +641,41 @@ _sym_def:
 _bad_insn_err:                  ; bad insn: a syntax error, an unknown directive
         lda #<s_bad_insn
         ldx #>s_bad_insn
-        bne emit_error
+        bne _err_go
 _exp_quot_err:                  ; exp ": a string directive without its quote
         lda #<s_exp_quot
         ldx #>s_exp_quot
-        bne emit_error
+        bne _err_go
 _exp_name_err:                  ; exp id: a missing or malformed name
         lda #<s_exp_name
         ldx #>s_exp_name
-        bne emit_error
+        bne _err_go
 _too_long_err:                  ; too long: a label over MAX_LABEL, an
         lda #<s_too_long        ;   instruction text over INSN_MAX
         ldx #>s_too_long
-        bne emit_error
+        bne _err_go
 _bad_val_err:                   ; bad val: a directive's value
         lda #<s_bad_val
         ldx #>s_bad_val
-        bne emit_error
+        bne _err_go
 _fwd_ref_err:                   ; fwd ref
         lda #<s_fwd_ref
         ldx #>s_fwd_ref
-        bne emit_error
+        bne _err_go
 _dup_sym_err:                   ; dup sym: a name defined twice
         lda #<s_dup_sym
         ldx #>s_dup_sym
-        bne emit_error
+        bne _err_go
 _sym_full_err:                  ; sym full
         lda #<s_sym_full
         ldx #>s_sym_full
-        ; fall through
+_err_go:
+        jmp emit_error          ; (resident: it banks the KERNAL in)
 
 ; ── emit_error ─────────────────────────────────────────────────────────────
 ; Print error on pass 1 and increment error count.
 ;   In: A/X = PETSCII message pointer
+        SEG_XCODE
 emit_error:
         ldy asm_pass
         beq _log_rts            ; pass 0: silent, not counted
@@ -696,6 +710,7 @@ _log_msg:
         KOUT
 _log_rts:
         rts
+        SEG_PASS
 
 
 ; ── .const name expr ───────────────────────────────────────────────────────
@@ -851,7 +866,7 @@ _seed_key:
         jsr fs_name
         jmp _file_key           ; (its outcome unused)
 @r:     rts
-        SEG_XCODE
+        SEG_PASS
 
 ; _inc_open — .inc's KERNAL half (d_inc's tail): the stream opened with
 ; the KERNAL banked in (no device: `fail`), then the switch — the
@@ -877,10 +892,12 @@ _inc_open:
 ; KERNAL banked in around it, as the pass holds it out (§ KERNAL
 ; banking); A, X as fs_getc leaves them.  m65, c128: fs_getc itself.
 .ifdef PLATFORM_KERNAL_BANKED
+        SEG_XCODE
 _inc_getc:
         KIN
         jsr fs_getc
         jmp _kout
+        SEG_PASS
 INC_GETC = _inc_getc
 .else
 INC_GETC = fs_getc
@@ -891,7 +908,8 @@ _fail_err:                      ; fail: a file not read or not written
         jmp emit_error
 
 ; _fail_row — `;?N: fail` and, on pass 1, the drive's status row (fl_buf:
-; fs_close's, a failed save's).
+; fs_close's, a failed save's).  Resident, with the stubs after it.
+        SEG_XCODE
 _fail_row:
         jsr _fail_err
         lda asm_pass
@@ -903,10 +921,11 @@ _fail_row:
         KOUT
 @r:     rts
 
-; _k_open / _k_close — the stream opened for reading (X = its type;
-; fs_open) and closed (fs_close), each with the c64's KERNAL banked in
-; around it: the pass's cold code calls them too (§ KERNAL banking).
-; A, X out as the routine's; C and Z as it leaves them.
+; _k_open / _k_close / _k_save / _k_orow — the stream opened for reading
+; (X = its type; fs_open) and closed (fs_close), disk.s's disk_save_prg
+; and log.s's out_line, each with the c64's KERNAL banked in around it:
+; the pass's cold code calls them (§ KERNAL banking).  A, X in and out
+; as the routine's; C and Z as it leaves them.
 .ifdef PLATFORM_KERNAL_BANKED
 _k_open:
         KIN
@@ -917,12 +936,23 @@ _k_close:
         KIN
         jsr fs_close
         jmp _kout
+_k_save:
+        KIN
+        jsr disk_save_prg
+        jmp _kout
+_k_orow:
+        KIN
+        jsr out_line
+        jmp _kout
 .else
 _k_open:
         lda #'r'
         jmp fs_open
 _k_close = fs_close
+_k_save  = disk_save_prg
+_k_orow  = out_line
 .endif
+        SEG_PASS
 
 ; _qscan — a quoted string at expr_ptr (.bas, .inc): Z = 0 when the
 ; operand is no string; else Z = 1, Y on its closing quote or on the
@@ -938,6 +968,7 @@ _qscan: ldy #0
         bne @l
 @r:     rts
 
+        SEG_XCODE
 ; _row_file / _row_proj — `; file NAME` (the included file's name,
 ; fs_key's) and `; file STEM` (the project's, `out` if none) on pass
 ; 1, the KERNAL banked in for the print (as _log_msg).
@@ -980,6 +1011,7 @@ _kset:  sta CPU_PORT
         pla
         rts
 .endif
+        SEG_PASS
 
 ; _note_err — asm_err_line := this line, in the editor source's
 ; numbering (an included file's error: its .inc line, _main_line), when
@@ -1000,7 +1032,7 @@ _note_err:
         lda _line_num+1,x
         sta asm_err_line+1
 @r:     rts
-        SEG_XCODE
+        SEG_PASS
 
 ; ── .out ["name"] (asm_src.md § .out and .bin) ─────────────────────────────
 ; A file is state, not a stream: its bytes go to memory through
@@ -1070,15 +1102,11 @@ _out_close:
         sbc _out_lo+1
         tax
         tya                     ; A/X = the size
-        KIN
-        jsr disk_save_prg
-        KOUT                    ; (Z is A's: 0 written)
+        jsr _k_save             ; disk_save_prg (Z: A = 0 written)
         bne @fail
-        KIN
         lda #<(fs_key+2)        ; its row, the name last
         ldx #>(fs_key+2)
-        jsr out_line
-        KOUT
+        jsr _k_orow             ; out_line
         jmp @shut
 @fail:  jsr _fail_row
 @shut:  lda #0
@@ -1349,6 +1377,7 @@ _proj_ax:
         lda #<s_save_default
         ldx #>s_save_default
 :       rts
+        SEG_PASS
 
 ; ── .org / .bas: a new segment at expr_val ─────────────────────────────────
 ; .bas is an implicit .org BASIC_START (BASIC's program start; on m65
@@ -1522,6 +1551,15 @@ _seg_log_close:
         sta _min_pc+1,x
 @print: lda asm_pass
         beq @clear              ; print on pass 1 only
+        jsr _seg_row
+@clear: lda #0
+        sta _seg_open
+        rts
+
+; _seg_row — _seg_log_close's row, `; org  AAAA-BBBB NNNNNb`, the KERNAL
+; banked in around it (resident).
+        SEG_XCODE
+_seg_row:
         KIN
 .ifdef PLATFORM_WIDE
         lda asm_pc+2            ; the segment's bank: "b."
@@ -1554,11 +1592,9 @@ _seg_log_close:
         sta info_bank           ; (prg_line reads it)
 .endif
         KOUT
-@clear: lda #0
-        sta _seg_open
         rts
 
-; seg_print_save — print executable save command.
+; seg_print_save — print executable save command.  Resident: the REPL's.
 ;   Called by repl @h_a after successful assembly (KERNAL banked in).
 ;   Format: AAAA:s "project" $BBBB
 ;
@@ -1597,6 +1633,7 @@ seg_print_save:
         jsr io_clear_eol
         jmp newline             ; advance so prompt goes on next row
 @ret:   rts
+        SEG_PASS
 
 ; ── emit_bas ──────────────────────────────────────────────────────────────
 ; Emit a single-line BASIC SYS stub at asm_pc.
@@ -1980,13 +2017,15 @@ BASIC_REM = $8F
 ; it and asm_cpu: cold init's default, the REPL's `u`.  asm_abort puts
 ; it back: main.s's refresh_body, for an assembly a warm start abandons
 ; (a .cpu line already run must not reach the REPL).  Clobbers A
-; (asm_abort).
+; (asm_abort).  Resident: the REPL's and main.s's.
+        SEG_XCODE
 asm_abort:
         lda _cpu_save
 asm_set_cpu:
         sta _cpu_save
         sta asm_cpu
         rts
+        SEG_PASS
 
 ; ── do_pass ────────────────────────────────────────────────────────────────
 ; Run one assembly pass over the editor source.
@@ -2077,7 +2116,9 @@ asm_set_cpu:
 .endproc
 
 ; ── asm_assemble ──────────────────────────────────────────────────────────
-; Run two-pass assembly of editor source.
+; Run two-pass assembly of editor source.  Resident: it banks the KERNAL
+; out for the passes and in again.
+        SEG_XCODE
 ;   In:  A/X = default origin (used if source has no .org)
 ;   Out: A/X = error count (uint16_t)
 .proc asm_assemble

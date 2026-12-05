@@ -283,6 +283,13 @@ class C64Emu(EmuBase):
                                "KERNAL routine)")
         self._high_step = self._steps
 
+    def _iec_trap_live(self):
+        """The virtual drives' traps sit on the KERNAL's serial
+        routines' addresses: live only while the ROM is what the CPU
+        sees there.  With the KERNAL banked out those addresses are
+        CSE's cold code (KCODE lies across them since Code review 8)."""
+        return bool(self._mem.hiram)
+
     def __init__(self, rom_path=None):
         # KERNAL is required.  BASIC and CHARGEN are optional — if
         # missing, LORAM / CHAREN banking simply has no ROM to

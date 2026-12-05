@@ -340,6 +340,21 @@ assembly ends, so a `.cpu` line changes the CPU only for the lines
 after it, identically on both passes, and never leaks into the REPL —
 not even from an assembly RUN/STOP+RESTORE abandons (`asm_abort`).
 
+**Where the code lies** (c64; since Code review 8).  The module's
+code is the pass's: it runs between `asm_assemble`'s bank-out and
+bank-in and nowhere else, so it is cold (`SEG_PASS`: `KCODE`, the RAM
+under the KERNAL) and costs no workspace.  Resident (`SEG_XCODE`) are
+the islands that must be: what banks the KERNAL in — `KIN` / `KOUT`
+never stand in the pass's segment, where they would switch their own
+code away: `emit_error` with `_log_msg`, the rows (`_row`, `_seg_row`:
+`_seg_log_close`'s print), `_fail_row`, the stream and save stubs
+(`_k_open`, `_k_close`, `_k_save`, `_k_orow`, `_inc_getc`), `_kin` /
+`_kout`, `asm_assemble` itself — and what the REPL calls with the
+KERNAL in: `cpu_lookup` / `name_lookup` with `_word_end`,
+`seg_print_save` with `_proj_ax`, `asm_abort` / `asm_set_cpu`.  The
+error tails are cold and reach `emit_error` by one `jmp` (`_err_go`).
+On m65 and c128 `SEG_PASS` is the hot segment: the same bytes.
+
 **KERNAL banking** (c64; on m65 and c128 `KERNAL_BANK` assembles to
 nothing):
 `asm_assemble` holds the KERNAL banked out across both passes.  Inside

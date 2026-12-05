@@ -2588,7 +2588,9 @@ clear, X and Y kept, and what the emulator's `_iec_served()` adds — on
 C128Emu `UNLSN`'s A, N and Z from `$DD00`, as the ROM's last load
 leaves them); a trap is taken only where the emulator's
 `_iec_trap_live()` says the KERNAL's routine is at the PC (always on
-C64Emu and M65Emu; on C128Emu under a configuration with the KERNAL
+M65Emu; on C64Emu while the KERNAL is banked in — with it out those
+addresses are CSE's cold code, which lies across the serial routines
+since Code review 8; on C128Emu under a configuration with the KERNAL
 ROM, since CSE's code in RAM 1 shares its addresses).  Everything above them is the KERNAL's own code:
 `OPEN`, `CLOSE`, `CHKIN`, `CHKOUT`, `CHRIN`, `CHROUT`, `CLRCHN`,
 `LOAD`, `SAVE`, the file table, `ST`.  So:
