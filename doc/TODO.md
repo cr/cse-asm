@@ -2341,10 +2341,10 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) **2026-12-05** ([the record](#m3--a4-d-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05); open: the gate (the review round) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
-| **M4** | The loop | A6, L2, L3, L5, L4 | independent of the file family; small pieces |
+| **M4** | The loop | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
-| | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)) | deferred by the operator, 2026-12-05 |
+| | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
 
 **Follow-ups from C7c's rulings** (2026-12-04, filed at C7d):
 - [ ] **The c128's room: the I/O-block review.**  *(2026-12-05: the
@@ -4864,6 +4864,8 @@ without an object format.
   [§ Multi-file assembly](#multi-file-assembly--out-a5-with-a3-and-a2b-the-design-2026-12-04-for-the-operators-rulings-v12s-m3-or-v13).*
 
 - [ ] **A6. Conditional assembly — `.if expr` / `.else` / `.endif`**
+  *(deferred to the next major version, with A2(b): the operator,
+  2026-12-05)*
   (§ Ideas › Features).  With A1, also `.ifdef name` / `.ifndef name`
   for include guards; nesting depth a small constant.  Pass
   mechanics: both passes evaluate the same way, so a condition on a
