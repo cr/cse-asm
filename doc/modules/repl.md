@@ -235,7 +235,7 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (75 bytes; 162 on m65):** on c128 the rows marked c128 beside
+**BSS (74 bytes; 161 on m65):** on c128 the rows marked c128 beside
 them (22 bytes, C8a and C8b; the raw window's five cells moved to
 cse_io.s with it, C8c); on m65 the rows below marked m65
 (31 bytes) and the wider `line_buf`,
@@ -264,7 +264,6 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
 | `dat_n` | 1 | `D`: the open row's characters so far (0: a row starts; `DAT_ROW`, 36: its end); `$80`: the buffer was full |
 | `dat_val` | 1 | `D`: the byte `dat_byte` is writing |
-| `_arg_count` | 1 | Numeric argument count from the last `l`/`s` parse (0–2) |
 | `line_buf` | 42 (m65 82) | Screen line capture buffer: the widest row, its NUL and a spare |
 | `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end); c128: zp.s's last page-0 cell, `$8F` ([zp.md § The c128 page 0](zp.md#the-c128-page-0)) |
 | `rp_dis_bp` | 1 | `cmd_step`: disabled breakpoint slot × `SLOT_SIZE` (4, m65 6; $FF = none) |

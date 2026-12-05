@@ -341,7 +341,6 @@ CUR_LEN = 2
 .endif
 block_size:     .res 2          ; block size for I/O (init by main.s)
 _verbatim_type:    .res 1          ; 0 / 's' / 'p' from strip_and_classify
-_arg_count:        .res 1          ; 0, 1, or 2 — numeric args in last parse
 
 line_buf:       .res 2 + SCREEN_WIDTH_MAX
 .ifndef PLATFORM_ZP_ROOM
@@ -5572,17 +5571,16 @@ disk_done:
 ;       args=2 → start=arg1, end=arg2
 ;     rp_ptr2 = ptr to the "name for DOS" (verbatim typed name or
 ;       cur_project_name stem, per get_filename).
-;     _arg_count = 0, 1, or 2.
 ;     _verbatim_type = 0 / 's' / 'p' (set by get_filename).
 ;
-;   Classifies the operation mode:
+;   Classifies the operation mode (two entries: @cl_args, @cl_none):
 ;     _verbatim_type='s'/'S' → SEQ (verbatim)
 ;     _verbatim_type='p'/'P' → PRG (verbatim)
-;     else if _arg_count > 0 → PRG (derived)
+;     else an argument given → PRG (derived)
 ;     else                   → SEQ (derived)
 ;
-;   Out: A = 2 SEQ / 1 PRG (Z always 0 — "no name" no longer fails
-;        because we default-fill project name to "out" on empty).
+;   Out: A = 2 SEQ / 1 PRG ("no name" does not fail: the project
+;        name defaults to "out" when empty).
 ; ═══════════════════════════════════════════════════════════
 parse_ls_args:
         jsr load_curaddr         ; rp_addr = cur_addr (tentative start)
@@ -5593,7 +5591,6 @@ parse_ls_args:
 
         ; parse up to two numeric args
         lda #0                   ; A=0 used for all zero-inits below
-        sta _arg_count
         sta rp_cnt
         sta rp_cnt+1
 .ifdef PLATFORM_DISK_ACC
@@ -5601,7 +5598,7 @@ parse_ls_args:
 .endif
 
         jsr @peek_args
-        beq @classify            ; no first arg
+        beq @cl_none             ; no first arg
 
 .ifdef PLATFORM_DISK_ACC
         jsr addr_arg             ; either form (repl.md § Banks (c128))
@@ -5609,7 +5606,6 @@ parse_ls_args:
         jsr try_expr
 .endif
         bcc @fail                ; an expression error: no load / save
-        inc _arg_count
         ; first arg lands in rp_cnt (as tentative end).  If a second
         ; arg follows, we'll promote it to start and use arg2 as end.
 .ifdef PLATFORM_DISK_ACC
@@ -5628,7 +5624,7 @@ parse_ls_args:
 .endif
 
         jsr @peek_args
-        beq @classify
+        beq @cl_args
         ; second-arg candidate present; parse it before we disturb
         ; rp_addr
 .ifdef PLATFORM_DISK_ACC
@@ -5637,7 +5633,6 @@ parse_ls_args:
         jsr try_expr
 .endif
         bcc @fail
-        inc _arg_count
 .ifdef PLATFORM_DISK_ACC
         ldx rp_cnt              ; c128: arg 1 (rp_cnt, cnt_flat) and arg 2
         lda rp_addr             ;   (rp_addr, rp_flat) exchanged — START,
@@ -5663,7 +5658,7 @@ parse_ls_args:
         sta rp_cnt+1
 .endif
         jsr @peek_args          ; a third word: trailing garbage
-        beq @classify
+        beq @cl_args
         pla                     ; return past cmd_load / cmd_write (its
         pla                     ;   first call): ;?syntax, nothing done
         jmp _syntax_err
@@ -5671,21 +5666,20 @@ parse_ls_args:
         pla                     ;   past cmd_load / cmd_write
         rts
 
-@classify:
-        ; Mode: verbatim wins; else args>0 → PRG; else SEQ.
+        ; Mode: verbatim wins; else an argument → PRG; else SEQ.
         ; _verbatim_type is 'p' / 's' / 0 (set by strip_and_classify).
-        lda _verbatim_type
-        beq @no_verb
-        cmp #'p'
-        beq @prg
-        bne @seq
-@no_verb:
-        lda _arg_count
-        bne @prg
-@seq:   lda #2                  ; SEQ code for cmd_load/cmd_write
-        rts
-@prg:   lda #1                  ; PRG code
-        rts
+@cl_args:
+        lda #1                  ; derived: PRG
+        .byte $2C               ; (skip the lda #2)
+@cl_none:
+        lda #2                  ; derived: SEQ
+        ldx _verbatim_type
+        beq @r
+        txa
+        lsr                     ; C: 's' ($53) 1, 'p' ($50) 0
+        lda #1
+        adc #0                  ; SEQ 2 / PRG 1
+@r:     rts
 
         ; @peek_args: check if another numeric arg follows.
         ; Returns Z=1 on terminator (NUL / ';'), Z=0 otherwise.
