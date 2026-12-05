@@ -238,8 +238,6 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `line_vwidth` | `ed_scr` = line start | A = width | visual width up to CR/EOF; `$FF` on 8-bit overflow |
 | `line_vwidth_from` | `ed_scr`, X = a column | A = width | `line_vwidth` from column X (`_ins_capped`: the rest of a line after a byte's column) |
 | `_cap_col` | — | `ed_cur_col` | the cursor's column, at most `LAST_COL` (§ Long lines, *The capped column*); clobbers A, X, Y |
-| `ed_mark_edited` | — | — | the status bar's dirty marker drawn (`ed_dirty` set before it runs) |
-| `render_current_row` | — | — | the cursor's row rendered (`ed_render_rows`), then `ed_mark_edited`: the printable and tab inserts' tail; clobbers A, X, Y |
 | `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65: from the right edge, `_ed_status_right`): two `io_utoa` conversions, each cell written once from `dec_buf` (the column + 100, so its tens digit keeps a leading zero); clobbers A, X, Y |
 | `_ed_status_right` (m65, c128) | — | `ed_scr` = the status row + (width − 40): the next row's start − 40 | the c64 bar's cols 19–39 anchored to the right edge; clobbers A, X |
 | `ed_status_free` (c64) | `ed_scr` = the status row | — | `workend` = `clip_base − 1` in cols 29–32, through `st_hex4`; clobbers A, X, Y, `ed_tmp` |
@@ -348,11 +346,11 @@ blank — the same columns on m65.  Drawn by
 The status bar is rebuilt in full (`ed_render_status`) by every
 redraw that goes through `ed_render` / `ed_render_rows` — mode
 entry and most edits.  Cursor moves update only cols 33–39
-(`ed_status_pos`).  Every edit ends in `ed_mark_edited`, which
-draws the reversed `*` in col 0 (the edit's `gb_insert` /
-`gb_backspace` has set `ed_dirty`) and refreshes cols 29–32
-(`ed_status_free`) and the position — so the marker appears on edits
-that scroll instead of re-rendering (RETURN on the bottom row).
+(`ed_status_pos`).  Every edit ends in `ed_render_rows` (the
+key handler's `@rows`): the rows it changed and the bar rebuilt in
+full, the reversed `*` in col 0 with it (the edit's `gb_insert` /
+`gb_backspace` has set `ed_dirty`) — RETURN on the bottom row too,
+after its scroll.
 Cols 22–28 (`w:`, `workstart`, `-`) are a constant field, one
 table (`st_free`) copied by `ed_render_status`.
 
@@ -682,7 +680,7 @@ instructions in 80 × 50); the one-DMA-job scroll is screen.s's
 The status bar's right fields are written through `_ed_status_right`
 (the row's address + width − 40, so the c64 columns 19–39 serve);
 the work field shows `PROG_LO`–`PROG_HI`, the whole field in `st_free`, and
-is not redrawn by `ed_mark_edited`, since it never changes.  Tests:
+has no `ed_status_free`, since it never changes.  Tests:
 `tests/integration/test_m65_source_editor.py`.  A source with lines
 over 39 columns assembles on m65 and is truncated, with the warning,
 by the C64 build.

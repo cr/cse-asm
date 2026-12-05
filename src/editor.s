@@ -1218,37 +1218,6 @@ noop:   clc                     ; refused
         jmp ed_cursor_up::aim
 .endproc
 
-; ── ed_mark_edited — draw the dirty marker, update status ─────
-; Draws the dirty marker on every edit: gb_insert / gb_backspace set
-; ed_dirty before this runs, and not every edit path re-renders the
-; status bar (ed_scroll_up does not).
-.proc ed_mark_edited
-        ldx ED_STATUS_ROW
-        jsr _ed_scr_row
-        lda #($2A | $80)        ; '*' reversed, col 0
-        ldy #0
-        SCR_STA ed_scr
-.ifndef PLATFORM_APART
-        jsr ed_status_free      ; m65: the work field is fixed
-.endif
-        jmp ed_status_pos
-.endproc
-
-; ── render_current_row — render cursor row, mark edited ──────
-; Common tail used by the @printable and @tab insert paths in
-; ed_handle_key.  Computes the row, ed_cur_line - ed_top_line, and
-; calls ed_render_rows with from=row, to=row+1, then falls
-; through to ed_mark_edited.
-; Clobbers: A, X, Y.
-.proc render_current_row
-        jsr _ed_cur_row         ; X = from_row
-        txa
-        tay
-        iny                     ; to = from + 1
-        jsr ed_render_rows
-        jmp ed_mark_edited
-.endproc
-
 ; ── The clipboard and the line moves (editor.md § Clipboard and line
 ; moves) ─────────────────────────────────────────────────────────────
 
@@ -2454,9 +2423,7 @@ SEG_XCODE
         jsr _top_cur            ; the cursor's line the top
 @del_render:
         jsr _ed_cur_row         ; X = from_row
-        ldy ED_ROWS
-        jsr ed_render_rows
-        jmp @edited_repos
+        jmp @to_bottom
 
         ; ── CH_ENTER ──────────────────────────────
 @not_del:
@@ -2534,22 +2501,21 @@ SEG_XCODE
         jsr _ed_cur_row
         bne @enter_scroll       ; hi nonzero → scroll
         cpx ED_ROWS
-        bcs @enter_scroll
-        ; No scroll — re-render from the previous row (row 0: from row 0)
-        dex
-        bpl :+
-        inx
-:       ldy ED_ROWS
-        jsr ed_render_rows
-        jmp @edited_repos
+        bcc @enter_rows
 @enter_scroll:
         jsr ed_scroll_up        ; the rows up, the new bottom row drawn
         ldy ED_LAST             ; and the row above it: the split line's
         tya                     ;   first half (the scroll only copied
-        tax                     ;   the line as it was)
+        tax                     ;   the line as it was), then the bar
         dex
-        jsr ed_render_range     ; rows X .. Y-1
-        jmp @edited_repos
+        jmp @rows               ; rows X .. Y-1
+@enter_rows:                    ; no scroll: from the previous row (row 0:
+        dex                     ;   from row 0) to the bottom
+        bpl @to_bottom
+        inx
+@to_bottom:                     ; DEL's too
+        ldy ED_ROWS
+        jmp @rows
 
         ; ── CH_INS — insert space at cursor, cursor stays ──
 @not_enter:
@@ -2559,8 +2525,7 @@ SEG_XCODE
         jsr _ins_capped
         jcc @reject             ; over the cap or the buffer full → refuse
         jsr gb_cursor_left      ; cursor back onto the space
-        jsr render_current_row
-        jmp @edited_repos
+        jmp @print_done
 @not_ins:
 
         ; ── TAB: SHIFT+SPACE $A0 or the MEGA65's TAB $09, each inserting itself
@@ -2575,8 +2540,7 @@ SEG_XCODE
         pla                     ; (C kept)
         jcc @reject             ; over the cap or the buffer full → refuse TAB
         sta ed_cur_col
-        jsr render_current_row
-        jmp @repos
+        jmp @print_done
 
         ; ── Default: printable character ──────────
 @not_tab:                       ; A = the key still
@@ -2614,15 +2578,17 @@ SEG_XCODE
         jsr _at_eol             ; only at EOL (gap_hi is EOF or $0D)
         bne @print_done
         jsr _strip_label_tab
-@print_done:       jsr render_current_row
-        jmp @repos              ; skip over @reject — no blip on success
-
+@print_done:                    ; the cursor's row, then the bar
+        jsr _ed_cur_row         ; X = from_row
+        txa
+        tay
+        iny                     ; to = from + 1
+; Every edit ends here: rows X .. Y-1 and the bar rebuilt in full (its
+; `*`: the edit's gb_insert / gb_backspace set ed_dirty).
+@rows:  jsr ed_render_rows      ; (then the position once more: the
+                                ;   same cells, 3 B less than a jmp)
 @status_repos:
         jsr ed_status_pos
-        jmp @repos
-
-@edited_repos:
-        jsr ed_mark_edited
         jmp @repos
 
 @clip:  CCALL ed_clip_key         ; X = the key's index (cold code)

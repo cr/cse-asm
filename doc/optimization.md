@@ -770,7 +770,8 @@ trampoline label within the proc.  Saves 3 bytes per site
 ```
 
 Used in: `editor.s` — `ed_handle_key` has `@status_repos`
-(5 call sites) and `@edited_repos` (5 call sites).
+(5 call sites) and `@rows` (every edit's redraw: 4 call sites, then
+it falls into `@status_repos`).
 
 ### 27. Carry-preserving tail-call
 

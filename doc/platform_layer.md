@@ -1147,7 +1147,7 @@ expand to (Z clobbered) — today's bytes on both.  Every
 access to a cell names them: cse_io.s (`io_putc`, `_hex_digit`,
 `io_clear_eol`), screen.s (`cursor_show`), editor.s
 (`ed_render_line`, `_sel_row`, `ed_status_pos`, `st_hex4`,
-`ed_render_status`, `ed_mark_edited`, `_pr_draw`),
+`ed_render_status`, `_pr_draw`),
 log.s (`log_line`), disk.s (`list_directory`'s inverse glyph), repl.s
 (`read_line`), main.s (DEL, INS, the last row's blank, the prompt's
 column), help.s (`put_row`) and hilite.s (`_hl_get`).  Two shapes
