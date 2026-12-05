@@ -195,13 +195,13 @@ shorter at each of their ~100 access sites:
 | `cb_s` | 2 | a start in the text (`_sel_bytes`, the swaps) |
 | `cb_t` | 2 | `_sel_row`: the row's line; `_select`: the mark's; the swaps: the lower line's start |
 
-Five proc-local scratch bytes (`ed_render_status`,
-`ed_render_range` (2), `advance_to_vcol`, `ed_handle_key`) are BSS
+Four proc-local scratch bytes (`ed_render_range` (2),
+`advance_to_vcol`, `ed_handle_key`) are BSS
 too, declared inside their `.proc`; CODE is never written
 ([memory_design.md § Design Principles](../memory_design.md#design-principles)).
 The cursor moves keep their aimed-for column on the stack.
 
-**BSS (27 bytes; 49 on m65, 41 on c128):** the first table's 22 and the five; the c128
+**BSS (26 bytes; 48 on m65, 40 on c128):** the first table's 22 and the four; the c128
 less the line run (6: zp.s's) and with `ED_PROMPT` and `UNDO_REC`
 (20, below); m65 adds
 `ed_cur_col` (1, zp.s's `$57` on c64), `ED_PROMPT` (16), `UNDO_REC` (4) and `rl_end` (1, the column
@@ -331,7 +331,7 @@ blank — the same columns on m65.  Drawn by
   The parse is disk.s's `fs_unit`, the one every file name goes
   through (`0:name` is the DOS's drive, not a unit: `8:0:name`).
   The longest case is a two-digit unit and the 15-character stem, 18
-  cells.  The name is `cur_project_name`, a trailing `,x` type
+  cells (cols 1–18: the loop needs no column cap).  The name is `cur_project_name`, a trailing `,x` type
   suffix stripped, each byte through `pet_to_scr` as the rows'
   (below): `[ £ ] ↑ ←`, a shifted letter and a graphic as typed
 - Cols 19–21: blank

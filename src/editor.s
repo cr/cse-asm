@@ -103,9 +103,6 @@ TAB_MASK = TAB_WIDTH - 1
 ; The run states (ST_*)
         .include "run_state.inc"
 
-; Filename
-FILENAME_MAX_LEN = 16
-
 ; Key codes
 CH_ENTER     = 13
 CH_DEL       = 20
@@ -738,17 +735,18 @@ _line_back:                     ; ed_scr back to its line's start
         SCR_STA ed_scr
         iny
 @named:
-        ; Find length of cur_project_name.  X indexes the filename so
+        ; The name's length into ed_tmp.  X indexes the filename so
         ; on c64 the ZP cur_project_name resolves to zp,X (2 B; LDA
         ; cur_project_name,Y would force abs,Y); m65: BSS, abs,X.
-        ldx #0
-@flen:  lda cur_project_name,x
-        beq @flen_done
-        inx
-        cpx #FILENAME_MAX_LEN
-        bcc @flen
-@flen_done:
-        stx @fn_len
+        ; At most STEM_MAX (15) characters, a unit prefix included
+        ; (repl.s's get_filename), after at most 3 cells of the
+        ; device's (Y ≤ 4): the name ends by col 18, before the
+        ; quote marker's col 20.
+        ldx #$FF
+@flen:  inx
+        lda cur_project_name,x
+        bne @flen
+        stx ed_tmp
         ; Strip ",s" suffix if present
         cpx #2
         bcc @fn_copy
@@ -757,13 +755,11 @@ _line_back:                     ; ed_scr back to its line's start
         lda cur_project_name,x
         cmp #','
         bne @fn_copy
-        stx @fn_len             ; stripped 2 chars
+        stx ed_tmp              ; stripped 2 chars
 @fn_copy:
         ldx #0                  ; filename index (Y: the screen column)
 @fn_loop:
-        cpx @fn_len
-        bcs @no_name
-        cpy #20
+        cpx ed_tmp
         bcs @no_name
         lda cur_project_name,x
         jsr pet_to_scr          ; as typed, as the rows (keeps X, Y)
@@ -804,10 +800,6 @@ _line_back:                     ; ed_scr back to its line's start
         jsr ed_status_free      ; cols 29-32 (ed_scr the status row)
 .endif
         jmp ed_status_pos       ; tail call
-
-        .segment "BSS"      ; CODE stays read-only
-@fn_len:  .res 1
-        SEG_XCODE
 .endproc
 
 ; ── ed_render_range — render screen rows from..to ─────────────
