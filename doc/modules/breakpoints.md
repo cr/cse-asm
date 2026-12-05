@@ -9,7 +9,7 @@
 | [`src/breakpoints.s`](../../src/breakpoints.s) | implementation |
 | [`tests/unit/test_breakpoints.py`](../../tests/unit/test_breakpoints.py) | test contract |
 | [`tests/unit/test_breakpoints_m65.py`](../../tests/unit/test_breakpoints_m65.py) | test contract (m65: the flat table) |
-| [`src/bp.inc`](../../src/bp.inc) | the slot layout: `SLOT_SIZE`, `BP_SAVED`, `BP_FLAGS` per platform (included by breakpoints.s, debugger.s, repl.s) |
+| [`src/bp.inc`](../../src/bp.inc) | the table's shape: `BP_SLOTS`, `STEP_SLOTS`, `TOTAL_SLOTS`; the slot layout: `SLOT_SIZE`, `BP_SAVED`, `BP_FLAGS` per platform (included by breakpoints.s, debugger.s, repl.s) |
 | [`dev/breakpoints_test_stub.s`](../../dev/breakpoints_test_stub.s) | Tier-U bundle stub (linker scaffolding only) |
 
 ## Purpose
@@ -63,7 +63,7 @@ on c64, 10 × 5 = 50 on c128, 10 × 6 = 60 on m65.
 | Slots | Role | Manipulated by |
 |---|---|---|
 | 0–7 | User-visible breakpoints | `b` command via `dbg_bp_set` / `dbg_bp_del` / `dbg_bp_clear` / `dbg_bp_find` |
-| 8–9 | Step-BP pair (alias `step_bp = bp_table + 8 × SLOT_SIZE`: `+ 32` on c64, `+ 40` on c128, `+ 48` on m65) | `debugger.s::arm_step_bp` (writes directly; m65 through `step_bp_arm`) + `dbg_step_clear` (`repl.s::step_cleanup`; m65 and c128 also `arm_step_bp`) |
+| 8–9 | Step-BP pair (alias `step_bp = bp_table + 8 × SLOT_SIZE`: `+ 32` on c64, `+ 40` on c128, `+ 48` on m65) | `debugger.s::arm_step_bp` (c64 writes directly; m65 through `step_bp_arm`, c128 `bp_slot_put`) + `dbg_step_clear` (`repl.s::step_cleanup`; m65 and c128 also `arm_step_bp`) |
 
 Slot format on c64 (4 bytes; m65's is § Purpose's table):
 
@@ -236,12 +236,21 @@ Caller: `main.s::cse_brk_handler`, to tell a step BRK from any other.
 
 ### step_bp_arm (m65, c128)
 **In:** A = addr lo, X = addr hi (a next PC); Y = the step slot's
-offset in `step_bp` (0 or `SLOT_SIZE`)
+offset in `bp_table` (`BP_SLOTS × SLOT_SIZE` or `SLOT_SIZE` more)
 **Out:** that slot's address bytes = the address's flat address under
 the program's bank state, flags 1 (enabled, not patched).  The saved
 byte is not written: it is 0 because `arm_step_bp` clears the pair
 (`dbg_step_clear`) first.
-**Clobbers:** A, X, Y, `rp_ptr`.
+**Clobbers:** A, X, `rp_ptr`.
+
+m65 only: `bp_to_flat`, then the slot writer `bp_slot_put` (it falls
+into it).  The c128's `arm_step_bp` translates the next PC itself
+(`ram_at_view`) and calls `bp_slot_put` with X = the slot's offset.
+
+`bp_slot_put` (m65, c128; exported on both, the c128's caller) — the
+empty slot at `bp_table` offset X := `rp_ptr`'s address bytes, flags 1,
+the saved byte left 0; A = Y, C = 0.  `dbg_bp_set`'s free slot and the
+step slots share it.
 
 Caller: `debugger.s::arm_step_bp`.
 

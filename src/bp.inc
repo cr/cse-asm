@@ -9,6 +9,10 @@
 
 .include "platform.inc"
 
+BP_SLOTS    = 8                         ; the user's slots, 0-7
+STEP_SLOTS  = 2                         ; the step slots after them (step_bp)
+TOTAL_SLOTS = BP_SLOTS + STEP_SLOTS     ; 10
+
 .ifdef PLATFORM_WIDE
 SLOT_SIZE = 6
 BP_SAVED  = 4

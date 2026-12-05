@@ -406,9 +406,10 @@ whose next PC is 0 is un-armed — address 0, an empty slot to
 `dbg_step_clear`, then each nonzero next PC into its slot (saved 0,
 flags 1).  Nothing is patched yet (`patch_all` does that on the way
 out).  On m65 each slot holds the next PC's flat address under the
-program's bank state (`step_bp_arm`,
-[breakpoints.md § step_bp_arm (m65)](breakpoints.md#step_bp_arm-m65-c128)).
-**Clobbers:** A, X, Y; on m65 also `rp_ptr` (`step_bp_arm`)
+program's bank state (`step_bp_arm`), on c128 the RAM byte
+`ram_at_view` names (`bp_slot_put`,
+[breakpoints.md § step_bp_arm (m65, c128)](breakpoints.md#step_bp_arm-m65-c128)).
+**Clobbers:** A, X, Y; on m65 and c128 also `rp_ptr`
 
 Callers: as `step_next_pc`.
 
@@ -450,7 +451,7 @@ mem.s's (c64; on m65 zp.s's base-page cells `$06–$07`).
 `reg_p`; `reg_z`, `reg_b` on m65), mem (c64: `zp_exchange`,
 `userland_zp_buf`; m65: `stub_user`, `brk_stub`, `far_user`),
 breakpoints (`patch_all`, `step_bp`, `dbg_step_clear`, `dbg_bp_hit`;
-`step_bp_arm` on m65), cse_io (c128: `raw_page`, `in_common`'s and
+`step_bp_arm` on m65, `bp_slot_put` on c128), cse_io (c128: `raw_page`, `in_common`'s and
 `ram_at_view`'s page), oplen_tbl (the 6502 build) or dasm (the 6510 and m65 builds:
 `dasm_insn`, `_dasm_in`), zp (`rp_ptr`, `rp_ptr2`, `lens_ptr` and `rp_tmp` on m65,
 `in_userland`, `dbg_reason`; `_dasm_ptr` but on the 6502 build, `_dasm_pfx` on m65; on m65

@@ -118,6 +118,9 @@ STEP_CPU = ASM_CPU_6510         ; the C64's NMOS CPU, illegal opcodes too
 .ifdef PLATFORM_WIDE
         .import step_bp_arm            ; breakpoints.s: a flat step slot
 .endif
+.ifdef PLATFORM_C128
+        .import bp_slot_put             ; breakpoints.s: a RAM byte's step slot
+.endif
 
 ; Reason codes (DBG_NONE/DBG_RTS/DBG_BRK/DBG_NMI) are defined in
 ; dbg_reason.inc (included by main.s and repl.s, which assign and test
@@ -1421,7 +1424,7 @@ swap_image:
 ; Zero entries (no target) leave slots un-armed: m65, c128 cleared
 ; first; c64 its address 0 (patch_all passes it by), its saved byte
 ; as it was (no reader looks at it).
-; Clobbers: A, X, Y; on m65 also rp_ptr (step_bp_arm).
+; Clobbers: A, X, Y; on m65 and c128 also rp_ptr.
 ;
 arm_step_bp:
 .ifdef PLATFORM_FLAT
@@ -1432,11 +1435,11 @@ arm_step_bp:
         ; bank state (breakpoints.md): step_next_lo into slot 0, then
         ; step_next_hi into slot 1.
         ldx #0
-        ldy #0
+        ldy #BP_SLOTS * SLOT_SIZE       ; the first step slot
         jsr @arm
         ldx #2
-        ldy #SLOT_SIZE          ; the second step slot
-@arm:   lda step_next_lo,x      ; X: its next PC, Y: its slot
+        ldy #(BP_SLOTS + 1) * SLOT_SIZE ; the second
+@arm:   lda step_next_lo,x      ; X: its next PC, Y: its slot's offset
         ora step_next_lo+1,x
         beq @r                  ; 0: the slot stays un-armed
         lda step_next_lo+1,x
@@ -1451,11 +1454,11 @@ arm_step_bp:
         ; next PC from (ram_at_view; the step gate passed it): the
         ; address, the RAM, enabled (breakpoints.md, C8c).
         ldx #0
-        ldy #0
+        ldy #BP_SLOTS * SLOT_SIZE       ; the first step slot
         jsr @arm
         ldx #2
-        ldy #SLOT_SIZE          ; the second step slot
-@arm:   lda step_next_lo,x      ; X: its next PC, Y: its slot
+        ldy #(BP_SLOTS + 1) * SLOT_SIZE ; the second
+@arm:   lda step_next_lo,x      ; X: its next PC, Y: its slot's offset
         ora step_next_lo+1,x
         beq @r                  ; 0: the slot stays un-armed
         tya                     ; the slot, across ram_at_view
@@ -1466,16 +1469,8 @@ arm_step_bp:
         tya                     ; A / X = the next PC
         jsr ram_at_view
         pla
-        tay
-        ldx #0
-@cp:    lda rp_ptr,x            ; the address and its RAM
-        sta step_bp,y
-        iny
-        inx
-        cpx #3
-        bne @cp
-        lda #1                  ; Y = the slot + 3: its flags at + 4
-        sta step_bp+1,y
+        tax
+        jmp bp_slot_put         ; the address and its RAM, enabled
 @r:     rts
 .endif
 .ifdef PLATFORM_C64

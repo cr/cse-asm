@@ -53,7 +53,7 @@
         .export dbg_bp_set_flat, step_bp_arm
 .endif
 .ifdef PLATFORM_FLAT
-        .export dbg_step_find
+        .export dbg_step_find, bp_slot_put
 .endif
 .ifdef PLATFORM_BP_RAW
         .import raw_acc, raw_rts, rawc_v, raw_page, raw_idx     ; cse_io.s: the raw window
@@ -64,9 +64,6 @@
         .importzp bp_tmp        ; zp.s: dbg_bp_del: slot × 2 (c128 the slot; slot_acc: X)
 .endif
 
-BP_SLOTS    = 8
-STEP_SLOTS  = 2
-TOTAL_SLOTS = BP_SLOTS + STEP_SLOTS     ; 10
 PATCHED     = $80                       ; flags bit 7: $00 is in memory
 
 ; ── BSS ────────────────────────────────────────────────────────────────
@@ -182,14 +179,28 @@ dbg_bp_set_flat:
 @new:   ldy #0
         ldx #0
 @find:  SLOT_OR_X
-        beq @found
+        beq bp_slot_put
         NEXT_SLOT_X
         iny
         cpy #BP_SLOTS
         bne @find
         beq bp_none             ; (always) the table full
 
-@found: lda rp_ptr
+.ifdef PLATFORM_WIDE
+; ── step_bp_arm — arm the step slot at bp_table offset Y (BP_SLOTS ×
+; SLOT_SIZE, the next slot SLOT_SIZE on) at the CPU address A/X: its
+; physical byte under the program's bank state, enabled; the slot clear
+; (dbg_step_clear).  Clobbers A, X, rp_ptr.
+step_bp_arm:
+        jsr bp_to_flat          ; (keeps Y)
+        tya
+        tax
+.endif
+; ── bp_slot_put — the empty slot at bp_table offset X (its saved byte
+; 0) := rp_ptr's address, enabled; A = Y, C = 0.  dbg_bp_set's, and
+; (m65, c128) arm_step_bp's for a step slot.
+bp_slot_put:
+        lda rp_ptr
         sta bp_table,x
         lda rp_ptr+1
         sta bp_table+1,x
@@ -459,24 +470,6 @@ slot_eq:
 @r:     rts
 .endif
 
-.ifdef PLATFORM_WIDE
-
-; ── step_bp_arm — arm step slot Y (0 or SLOT_SIZE) at the CPU address
-; A/X: its physical byte under the program's bank state, enabled.
-; Clobbers A, X, Y (slot + 4 out), rp_ptr.
-step_bp_arm:
-        jsr bp_to_flat
-        ldx #0
-@cp:    lda rp_ptr,x
-        sta step_bp,y
-        iny
-        inx
-        cpx #4
-        bne @cp
-        lda #1
-        sta step_bp+1,y         ; Y = slot + 4: the flags at slot + 5
-        rts
-.endif
 
 ; ── dbg_step_clear ────────────────────────────────────────────────────
 ; Zero both step slots (the last STEP_SLOTS × SLOT_SIZE bytes).
