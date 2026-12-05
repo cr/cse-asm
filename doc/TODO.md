@@ -4836,6 +4836,82 @@ Tier X 55.
 - [ ] **The review round is due now**: the C64 has 16 B / 2 B resident
   and 14 B / 295 B cold; tests/c128 runs 73 s of its 75.
 
+### Code review 8 — the C64's room: the delta (2026-12-05, awaiting the operator's Go)
+
+*The operator, 2026-12-05: "Yes, review round."*  The trigger is room,
+not a size trend: after M3 and L2 the 6510 has 16 B resident and 14 B
+cold, the 6502 2 B and 295 B; the floor went `$8D00` → `$8B00` in two
+days.  Surveyed read-only at ab4846a3 (the map's module sizes, the
+code written since Code review 7).
+
+**What the survey found.**  A byte pass over the new code is worth
+tens of bytes — it was written under the same pressure.  The room is
+in two places the ladder's upper classes name:
+
+1. **Dead layout: the C64 keeps its 2 304 B name heap under the
+   KERNAL**, where the cold code competes with it, while 3 096 B of RAM
+   under the I/O lie unused beside the REPL screen save — the move the
+   c128 made yesterday.  On the C64 it needs **no bracket at all**:
+   symtab reads and writes names only with the KERNAL banked out, and
+   CSE's KERNAL-out is `$01` = `$34` — all RAM, the I/O out too
+   (mem.s `kernal_bank_out` from `$36`; memory_design.md says the same
+   of `copy_1000`).  The heap in `IOBSS`: 0 B of code, **2 304 B of cold
+   room on both C64 builds** (6510 14 → 2 318, 6502 295 → 2 599).
+2. **Second placement: asm_src's body is resident and runs only
+   inside a pass.**  Of its 2 151 B of `CODE` about 1 700 B are
+   entered through `asm_assemble` alone, with the KERNAL held out —
+   the line and label parsers, the directives, `_emit_byte`, `do_pass`.
+   What must stay resident is what banks the KERNAL in or is called
+   from the REPL: `asm_assemble`, `asm_abort` / `asm_set_cpu`,
+   `seg_print_save`, `cpu_lookup` / `name_lookup` (`u`), `_log_msg`
+   with `emit_error` and its tails, the rows (`_row`, the print half of
+   `_seg_log_close`), `_fail_row`, the stream stubs, `_kin` / `_kout` —
+   ~450 B.  `SEG_PASS` exists since M3; the KERNAL-free audit guards
+   the cold segment.
+
+**The rounds** (the main checkout, no agents — two modules, one
+writer; one commit an item with its `sizes:` line):
+
+- **A — the C64's name heap under the I/O.**  symtab.s's segment
+  switch for the c64 (`PLATFORM_HEAP_UNDER_IO` there too; `HEAP_IN` /
+  `HEAP_OUT` stay the c128's bracket under a trait of their own), the
+  c64 configs' `IOHOLE` to `$0CE8`.  As on the c128 the linker puts
+  the heap first (`$D000–$D8FF`) and the screen save after it
+  (`$D900–$DCE7`); tests and docs take both from the map.  A test
+  first: a label's name stored in the RAM under the I/O, found again,
+  the I/O's registers there untouched.  PRG 0 B; cold room +2 304 B.
+  **A contract change, the operator's**: the README promises the RAM
+  behind the I/O above `$D3E7` to the user ("the rest is yours").  It
+  becomes: `$D000–$DCE7` CSE's, `$DCE8–$DFFF` (792 B) yours.
+- **B — asm_src's pass body cold.**  The routines of finding 2 under
+  `SEG_PASS`; `_seg_log_close` split at its print (the range cold, the
+  row resident); `_out_close`, `_out_any`, `_oor_chk` cold again with
+  the save and the row behind two stubs (they went resident for want
+  of cold room).  PRG ~+25 B (stubs, the split); **resident −~1 700
+  B: the floor `$8B00` → `$9100`**, six pages of workspace back, ~180 B
+  resident and ~600 B cold left — or fewer pages and more reserve,
+  the operator's choice (ruling 2).  m65 and c128: the same bytes in
+  another order (`SEG_PASS` is their hot segment).  No behaviour
+  moves; the suites and the KERNAL-free audit are the proof.
+- **C — bytes in the code written since Code review 7** (asm_src's
+  `.out` / `.bin`, repl.s's `D`, screen.s's paging): the shared key
+  definition of `d_inc` and `d_out`, the two key copies, `_fname`'s
+  four refusal tails, `dat_byte`'s header test, each measured before it
+  lands; estimated −40 to −80 B a build, m65 and c128 too.
+
+**Left for a later round, verified as candidates only**: expr.s,
+asm_line.s, addr_mode.s and opcode_lookup (1 810 B resident together)
+are KERNAL-free too, but the REPL enters them with the KERNAL in — each
+needs an entry stub, and the cold room after B does not hold them.
+The cold halves of repl.s and editor.s (789 B, 1 807 B) were not read
+line by line: with A they are no longer what is short.
+
+**Rulings asked:**
+1. **A's contract change**: `$D3E8–$DCE7` of the RAM behind the I/O
+   to CSE on the C64 (792 B stay the user's).
+2. **B's floor**: all six pages back (`$9100`, ~180 B resident
+   reserve), or a page or two kept as reserve for M4's remaining items.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
