@@ -337,37 +337,30 @@ OP_SHR = 8
 .endproc
 
 ; '*' alone (no operator context) = PC in parse_factor; here it is
-; the binary multiply.
+; the binary multiply.  The operator: X scans _ex_mul_ch from OP_SHR
+; down to OP_MUL.
 .proc parse_mul
         jsr parse_factor
         bcs @done
 @op:    jsr skip_sp             ; A = the character, Y = 0
         iny                     ; Y = 1: the next character
-        cmp #'*'
-        beq @mul
-        cmp #'/'
-        beq @div
-        cmp #'<'
-        beq @shl
-        cmp #'>'
-        bne @done_clc
-        cmp (expr_ptr),y        ; '>>'; a single > ends the expression
-        bne @done_clc
-        ldy #OP_SHR
-        bne @bin
-@shl:   cmp (expr_ptr),y        ; '<<'
-        bne @done_clc
-        ldy #OP_SHL
-        bne @bin
-@div:   ldy #OP_DIV
-        bne @bin
-@mul:   ldy #OP_MUL
-@bin:   jsr _ex_binop
+        ldx #OP_SHR
+@scan:  cmp _ex_mul_ch-OP_MUL,x
+        beq @hit
+        dex
+        cpx #OP_MUL
+        bcs @scan
+@done:  rts                     ; C=0: no operator (from the cpx)
+@hit:   cpx #OP_SHL
+        bcc @bin                ; * /
+        cmp (expr_ptr),y        ; << >>: doubled; a single < or > ends
+        clc                     ;   the expression
+        bne @done
+@bin:   txa
+        tay                     ; Y = the operator
+        jsr _ex_binop
         bcc @op
         rts
-@done_clc:
-        clc
-@done:  rts
 .endproc
 
 ; _ex_right — the right operand of the operator Y, a level tighter
@@ -637,6 +630,8 @@ _ex_op_hi:
         .byte >(_ex_bits-1), >(_ex_bits-1), >(_ex_bits-1)
         .byte >(_ex_ops::add-1), >(_ex_ops::sub-1), >(_ex_ops::mul-1)
         .byte >(_ex_ops::div-1), >(_ex_ops::shl-1), >(_ex_ops::shr-1)
+_ex_mul_ch:                     ; parse_mul's operators, OP_MUL .. OP_SHR
+        .byte '*', '/', '<', '>'
 SEG_XCODE
 
 ; _ex_lit_done — a literal's end: no digit is exp val; else its class

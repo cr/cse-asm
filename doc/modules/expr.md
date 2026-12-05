@@ -125,8 +125,9 @@ m65: `_ex_tmp` (4), `_ex_digits` (1), `_mul_tmp` and
 stack `_ex_stk` (198,
 [§ 32-bit values](#32-bit-values-m65)).
 
-**RODATA (18 bytes):** `_ex_op_lo` / `_ex_op_hi` (9 each) —
-`_ex_binop`'s dispatch to the operators.
+**RODATA (22 bytes):** `_ex_op_lo` / `_ex_op_hi` (9 each) —
+`_ex_binop`'s dispatch to the operators; `_ex_mul_ch` (4) —
+`parse_mul`'s operator characters.
 
 **Depends on:** cse_io (`io_is_blank`), symtab (`sym_lookup`,
 `sym_fwd`), mem (c64: `kernal_bank_out` / `kernal_bank_in` for the
@@ -155,7 +156,8 @@ factor     = '$'hex | '%'bin | decimal | '*' | label        [parse_factor]
 One engine serves both platforms: a value is `EX_BYTES` wide (2 on the
 c64, 4 on m65) and every operator loops over its bytes.
 `parse_expr`, `parse_add` and `parse_mul` only recognise their
-operators; each hands the operator's index (in Y) to `_ex_binop`, which
+operators (`parse_mul` by a scan of `_ex_mul_ch`, `<<` and `>>` the
+doubled character); each hands the operator's index (in Y) to `_ex_binop`, which
 keeps the left operand — its value, its width and the operator — while
 it parses the right operand a level tighter (`_ex_right`: `parse_add`,
 `parse_mul` or `parse_factor`), takes the left operand back into
