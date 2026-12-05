@@ -414,7 +414,7 @@ models none of them either.
   reads the head's ASCII (0 when empty), `$D619` its PETSCII (`$FF`
   when empty), `$D60A` its modifiers (bit 7: an entry is waiting);
   writing `$D610` or `$D619` drops the head, writing `$D60A` with bit 7
-  clear empties the queue; `$D611` reads the keys held now (none).
+  clear empties the queue; `$D611` reads the modifier keys held now (`held`, 0 unless a test sets it: bit 5 is NO SCROLL).
   `M65Emu.inject_keys()` queues PETSCII bytes, as `C64Emu`'s does.
 - **The CIA1 keyboard matrix** (`$DC00`, `$DC01`): port A selects
   columns (a 0 bit selects), port B reads a 0 in the row of each held

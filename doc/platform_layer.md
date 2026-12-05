@@ -115,6 +115,7 @@ platform define, and a site tests the trait:
 | `PLATFORM_KERNAL_TEXT` | the display's bulk operations (clear, scroll, erase) through the KERNAL's editor — the REPL's; the source editor's row scrolls are `_copy_row`'s on every platform ([editor.md § Mode switching](modules/editor.md#mode-switching)); the return from a program reads the active display's geometry and speed again (`kernal_screen_reset`: the KERNAL's editor owns which display shows) | — | *(ruling 7)* | ✓ |
 | `PLATFORM_KERNAL_CHARSET` | the character set and its lock through `BSOUT` (`$0E`, `$0B`) | — | ✓ | ✓ |
 | `PLATFORM_SAVE_UNDER_IO` | the editor's REPL screen save is RAM under the I/O, copied by the CPU with the I/O switched out: `copy_1000`, `REPL_SCREEN` in `IOBSS` ([§ Screen save](#screen-save)) | ✓ | — | ✓ (C4, 40 columns) |
+| `PLATFORM_NOSCROLL` | the keyboard has NO SCROLL: the paging's switch, read by `NOSCROLL_UP` — the c128's scanned key (`SFDX` = `$57`, the KERNAL's own pause locked: `LOCKS` bit 6, `PAUSE` cleared), the m65's modifier bit (`$D611` bit 5) ([screen.md § Paging](modules/screen.md#paging)) | — | ✓ | ✓ |
 | `PLATFORM_HEAP_UNDER_IO` | the symbol-name heap is RAM under the I/O (`IOBSS`), reached by plain pointers inside `HEAP_IN` / `HEAP_OUT` — `$FF00` `$7E` ↔ `$7F`; the macros assemble to nothing elsewhere ([symtab.md § Name heap](modules/symtab.md#name-heap)) | — | — | ✓ |
 | `PLATFORM_CELL_DRIVER` | a screen cell is reached through the display's routine, not an `(zp),y` access: `SCR_LDA` / `SCR_STA` call an entry per pointer ([§ Display](#display)) | — | — | ✓ |
 | `PLATFORM_FAR` | far pointers wider than two bytes: the program's memory and the screen out of CSE's bank (`FAR_SIZE`) | — | ✓ (4) | ✓ (3: the `USER` pointers) |
@@ -1491,7 +1492,8 @@ code.
    outside platform.inc and loader.s), the KERNAL-free check (no
    KERNAL-call macro — `KCALL`, `KJMP`, `KCALL_B0`, and those that
    expand to one: `IO_STOP_DOWN`, `PLAT_SETBNK`, `PLAT_COLD_START`,
-   `KC_THUNK` — inside a `KCODE` or `XCODE` segment, `SEG_XCODE`
+   `KC_THUNK`, `KBD_IN`, `KBD_BACK` (the page stop's keyboard read: on
+   the m65 `CLRCHN` / `CHKIN`) — inside a `KCODE` or `XCODE` segment, `SEG_XCODE`
    included, in any platform's branch: cold code never holds a call
    site, [memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff),
    nor the c128's hot code above the I/O, [build_system.md § Segments by visibility](build_system.md#segments-by-visibility)),

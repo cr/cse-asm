@@ -9,6 +9,8 @@
 | [`src/screen.s`](../../src/screen.s) | implementation |
 | [`tests/integration/test_screen.py`](../../tests/integration/test_screen.py) | test contract — Tier I (full PRG via `C64Emu`) |
 | [`tests/integration/test_m65_display.py`](../../tests/integration/test_m65_display.py) | test contract — Tier I on the m65 PRG (`M65Emu`): `screen_mode_set`, `vic_reset` against the recorded register sets and over a program's HOTREG-off state and palette bank, the user's smoothing and CRT emulation kept, colours, clear, scroll, newline, cursor, `kernal_screen_reset`, the hygiene (the palette rule: `test_m65_theme.py`) |
+| [`tests/integration/test_paging.py`](../../tests/integration/test_paging.py) | test contract — the paging on the C64 PRG: the stop after a screenful and its `>`, a key / LINE FEED / RUN/STOP at it, a page from every prompt, a stop in cold rows (the KERNAL out) and inside an included file's read (the input channel) |
+| [`tests/c128/test_c128_paging.py`](../../tests/c128/test_c128_paging.py) | test contract — the paging on the c128: the stop, NO SCROLL as its switch with the KERNAL's own pause locked, at a stop too; LINE FEED at the prompt |
 
 **Test coverage** — also in Tier X ([`tests/emulator/test_m65_break.py`](../../tests/emulator/test_m65_break.py), owned by debugger.md): a program in VIC bank 1 (`$DD00`, which M65Emu does not model) breaks, and CSE's character pointer is its own.
 
@@ -372,7 +374,10 @@ program that rewrites bank 3 recolours them until it puts them back.
 
 ### newline
 **In:** none (uses `IO_CY`)
-**Out:** `IO_CX` = 0, `IO_CY` incremented.  At the last row
+**Out:** `IO_CX` = 0, `IO_CY` incremented.  First the paging's count
+([§ Paging](#paging)): `pg_rows` − 1, at 0 the page stop (`pg_stop`),
+which may not return (RUN/STOP); on the c128 and the m65 the NO SCROLL
+poll before it.  At the last row
 (`LAST_ROW`, c64 24) it scrolls instead and stays on that row: screen
 RAM up one row, the last row cleared with spaces (the scroll inline,
 its one caller since C7b; `scroll_up` before).  m65: one DMA copy of
@@ -384,6 +389,45 @@ colours move with them, the new row gets `io_colour`).  Calls
 
 One row is all the product scrolls; a row count would be surface only
 a test uses ([testing.md § Test-only surface](../testing.md#test-only-surface)).
+
+### Paging
+
+A command's rows stop after a screenful.  Every row of the REPL ends in
+`newline`, so the count is there: `pg_rows`, set to `LAST_ROW` by every
+prompt (repl.s `show_prompt`) and by every stop, counted down a row;
+at 0, before the row advances, `pg_stop`:
+
+- **The mark**: `>` in the screen's bottom right cell (`_io_row_x` with
+  `LAST_ROW`, the last column), the cell's character kept on the stack
+  and put back after the key.
+- **The key** is the keyboard's: `KBD_IN` / `KBD_BACK` (platform.inc)
+  around the wait — a row may come while a file is the input channel
+  (`$`'s listing, an included file's assembly): where the KERNAL's
+  input device is a cell (`DFLTN`: c64, c128) it is zeroed and put
+  back, the drive left the talker; on the m65 `CLRCHN`, then `CHKIN`
+  of the stream's file again.  On the c64 the KERNAL is banked in for
+  the wait whatever the caller holds (cold rows print with it out) and
+  `$01` put back.  The wait is `pg_wait`: `GETIN` until a key.
+- **What the key does**: LINE FEED (`$0A`: the c128's key; CTRL+J
+  elsewhere) — one more row (`pg_rows` := 1); RUN/STOP — the command
+  ends: `jmp (pg_vec)`, main.s's `cse_stop` (the vector is `_main`'s:
+  screen.s does not import upward); any other key — the next
+  screenful.
+- **NO SCROLL** (`PLATFORM_NOSCROLL`: c128, m65) is the paging's
+  switch, `pg_off` bit 7 — set, no stop (the free run).  `pg_poll`
+  toggles it on a press (`NOSCROLL_UP`: 0 while the key is down — the
+  c128's scanned key `SFDX` = `$57`, the m65's modifier bit `$D611`
+  bit 5; `pg_up` the last poll's value), polled by `newline`, by the
+  stop's wait and by main.s's key wait.  Switched on while rows run,
+  the next row is a stop (`pg_rows` := 1): the key pauses at once.
+  Switched off at a stop, the rows go on.  On the c128 the KERNAL's
+  own pause — NO SCROLL toggles `PAUSE` (`$0A21`), and the editor
+  holds every `BSOUT` while it is set: CSE's scroll, `ESC V`, froze
+  with it — is locked (`LOCKS` bit 6) and its flag cleared, at every
+  poll.
+
+A stop comes at a row's end and nowhere else: the editor never calls
+`newline`, a user program's output is not CSE's.
 
 ### cursor_row
 **In:** A = a row
@@ -444,7 +488,7 @@ only) — the c64 `newline` scroll's source row pointer; the destination
 row pointer is cse_io's transient `_io_scr`.  The m65 scroll copies by
 DMA: no `scr_src` there.
 
-**BSS (3 bytes; 41 on m65):** `theme_border` (1), `theme_bg` (1),
+**BSS (7 bytes; 47 on m65, 9 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1) and, with NO SCROLL (m65, c128), `pg_off` (1), `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
 `theme_fg` (1) — in this order (the REPL's `C` indexes them; repl.s
 asserts it) — runtime color theme, set by `theme_init`, rewritten
 by the REPL's `C` command, read by `restore_colors` and the REPL's

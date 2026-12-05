@@ -2341,7 +2341,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** | Files, data — A5 (`.out`) and A3 (`.bin`) **done 2026-12-04** ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) **2026-12-05** ([the record](#m3--a4-d-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05); open: the gate (the review round) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
-| **M4** | The loop | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
+| **M4** | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)) | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
@@ -4771,6 +4771,71 @@ client `.inc`s.  It replaces the definitions file kept by hand.
    without a third page (`$8A00`).  The other way: the page now, the
    round after, as with `D`.
 
+### M4 — L2 (paging, NO SCROLL, LINE FEED): the record (2026-12-05)
+
+**The operator (2026-12-05)**: *"let's talk about paging and support
+for noscroll (c128 and m65) and the linefeed (c128 only) keys"*; on
+the model put to that — an automatic stop after a screenful, NO SCROLL
+its switch, LINE FEED one more row, RUN/STOP ends the command — *"Proceed
+as proposed.  I suggest the > sign in the bottom right corner for
+indicating 'more'."*
+
+**What the probes found** (C128Emu, the real ROM; recorded in
+platform.inc's names):
+- **NO SCROLL on the c128 already paused CSE**: the KERNAL's scan
+  toggles `PAUSE` (`$0A21`), and its editor holds every `BSOUT` while
+  the flag is set — CSE's scroll is the editor's `ESC V`, so its output
+  froze at the next scroll until the key was pressed again.  `LOCKS`
+  (`$F7`) bit 6 stops the toggle, not the hold.
+- **LINE FEED typed a stray character** at the prompt: it arrives as
+  `$0A` through `GETIN`.
+- The m65's NO SCROLL is a modifier bit, live in `$D611` (bit 5; `$D60A`
+  is latched with a typed key — xemu's input_devices.c, read
+  2026-12-05); no xmega65 recording, the monitor cannot press it.
+- The m65's KERNAL keeps its input device nowhere in bank 0's first
+  two pages: there the keyboard is made the input by `CLRCHN`, and the
+  stream's file by `CHKIN` again.
+
+**Landed** (budgets 1190bb7d, then the feature): screen.s — `newline`
+counts `pg_rows` down from the prompt, `pg_stop` (the `>` in the
+corner, the key from the keyboard whatever the input channel and with
+the c64's KERNAL in whatever the caller holds, the corner put back),
+`pg_poll` (NO SCROLL: free run on / off; on again while rows run, the
+next row stops — a pause; off at a stop, on they go; the c128's own
+pause locked and cleared); main.s — `cse_stop` (RUN/STOP at a stop:
+`refresh_body`'s first half, now `abandon`, without the screen reset),
+`pg_vec` (the upward call as a vector), the key wait dropping `$0A`
+and polling NO SCROLL; repl.s — every prompt starts a page; cse_io.s —
+`_io_row_x` on every platform; platform.inc — `PLATFORM_NOSCROLL`,
+`KBD_IN` / `KBD_BACK`, `NOSCROLL_UP`, the cells; help.txt's line.
+
+**Sizes** (release, against 33144eca): 6510 21 187 → 21 309 (+122),
+6502 20 920 → 21 042 (+122), m65 30 797 → 31 010 (+213), c128 23 891 →
+24 073 (+182).  Estimated 60–100 B when the model was put, ~113 from
+the instruction lists: +122.  Budgets 84 / 83 / 122 / 95; **the C64
+floor holds at `$8B00` with 16 B (6510) and 2 B (6502) left** — the
+first try was 8 B more and took the 6502's page; `_io_row_x` for the
+corner won it back.  The c128's floor `1.8700`.
+
+**Tests**: test_paging.py (8, C64: the stop and its mark, a key, LINE
+FEED, RUN/STOP from a real cold start, a page from every prompt, a
+stop in cold rows and inside an included file's read, LINE FEED at the
+prompt); tests/c128/test_c128_paging.py (4: the stop, NO SCROLL at the
+prompt and at a stop with the KERNAL's pause off, LINE FEED); one on
+the m65 (M65Emu's `$D611` is a test's to set now).  Interrupts are on
+at the stop on all three (asserted).  The c128 editor tests' harness
+parks in `main_loop`'s own bytes only (the wait calls `pg_poll` now).
+Main suite 1 772 in 66 s (of 70), tests/c128 303 in 73 s (of 75),
+Tier X 55.
+
+**Follow-ups:**
+- [ ] The hardware walk: NO SCROLL and LINE FEED on a real C128, NO
+  SCROLL on the MEGA65 (`$D611` bit 5 is xemu's, unrecorded), a page
+  stop during `$` on a 1541 / 1571 (the drive left the talker while
+  the keyboard is read).
+- [ ] **The review round is due now**: the C64 has 16 B / 2 B resident
+  and 14 B / 295 B cold; tests/c128 runs 73 s of its 75.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -4988,7 +5053,7 @@ without an object format.
   the assembler's `;?12: undef`, then `e 12`; C=+G's line walk serves
   it.  A step further: after a failed `a`, land on the first error's
   line.  With A1, the error's file matters (A1's open question).
-- [ ] **L2. Paging** for `d`, `m`, `$` and assembler messages
+- [x] **L2. Paging** — **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)): for `d`, `m`, `$` and assembler messages
   (§ Planned › Output): the line counter in `newline`, a "more" row,
   RUN/STOP aborts.  Clears the way for the C64's in-app help
   (§ Planned › Help) later.

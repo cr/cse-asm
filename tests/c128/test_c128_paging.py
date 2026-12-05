@@ -1,0 +1,86 @@
+"""test_c128_paging.py — the paging on the c128: the stop, NO SCROLL
+as its switch, LINE FEED.
+
+Owner: doc/modules/screen.md
+
+Contract source: [screen.md § Paging](../../doc/modules/screen.md#paging).
+The keys are the keyboard's extra lines ($D02F: NO SCROLL line 2 row 7,
+LINE FEED line 1 row 3), scanned by the KERNAL's own interrupt on
+C128Emu (c128emu/devices.py CIA1Keyboard).
+"""
+
+import re
+
+from conftest import idle, type_line
+
+PROMPT = re.compile(r"^[0-9a-f]{4}:$")
+
+NO_SCROLL, LINE_FEED = (2, 7), (1, 3)
+MARK = 0x3E
+PAUSE, LOCKS = 0x0A21, 0xF7
+
+
+def soon(emu):
+    """The next stop after three rows (the page's count, CSE's cell)."""
+    emu.memory[emu.sym("pg_rows")] = 3
+
+
+def tap(emu, cell):
+    kb = emu.cia1
+    kb.extra.add(cell)
+    emu.run_steps(60_000)
+    kb.extra.discard(cell)
+    emu.run_steps(60_000)
+
+
+def corner(emu):
+    return emu.screen_row(24)[39]
+
+
+def test_a_screenful_stops_and_a_key_goes_on(at_prompt):
+    emu = at_prompt
+    soon(emu)
+    emu.inject_keys(b"I\r")
+    emu.run_until(emu.sym("pg_wait"), max_cycles=40_000_000)
+    assert corner(emu) == MARK
+    assert emu._cpu.p & 0x04 == 0               # interrupts on: the keys' scan runs
+    emu.inject_keys(b" ")
+    idle(emu, 40_000_000)
+    assert corner(emu) != MARK
+
+
+def test_no_scroll_switches_the_free_run_and_the_kernals_pause_is_off(at_prompt):
+    """NO SCROLL is CSE's switch: the KERNAL's own pause, which would
+    hold CSE's scroll in the editor, is locked (LOCKS bit 6) and its
+    flag clear."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    tap(emu, NO_SCROLL)
+    assert emu.memory[emu.sym("pg_off")] & 0x80
+    assert phys[PAUSE] == 0 and phys[LOCKS] & 0x40
+    soon(emu)
+    type_line(emu, "I", 40_000_000)             # its rows: no stop
+    assert corner(emu) != MARK
+    tap(emu, NO_SCROLL)
+    assert emu.memory[emu.sym("pg_off")] & 0x80 == 0
+
+
+def test_no_scroll_at_a_stop_goes_on(at_prompt):
+    emu = at_prompt
+    soon(emu)
+    emu.inject_keys(b"I\r")
+    emu.run_until(emu.sym("pg_wait"), max_cycles=40_000_000)
+    tap(emu, NO_SCROLL)
+    emu.run_steps(3_000_000)                     # on to the prompt, free
+    assert PROMPT.match(emu.screen_text(24).rstrip())
+    assert corner(emu) != MARK and emu.memory[emu.sym("pg_off")] & 0x80
+
+
+def test_line_feed_types_nothing_at_the_prompt(at_prompt):
+    emu = at_prompt
+    row = emu.screen_text(24)
+    tap(emu, LINE_FEED)
+    assert emu.screen_text(24) == row
+    emu.inject_keys(b"A")
+    idle(emu)
+    assert emu.screen_text(24).rstrip() == row.rstrip() + "a"

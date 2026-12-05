@@ -1,0 +1,159 @@
+"""
+test_paging.py — the REPL's paging: a stop after a screenful of rows.
+
+Owner: doc/modules/screen.md
+
+Contract source: [screen.md § Paging](../../doc/modules/screen.md#paging)
+and [repl.md § Paging](../../doc/modules/repl.md#paging).  A command
+runs as RETURN runs it (`run_line`) on C64Emu + the production PRG, up
+to the page stop's key wait (`pg_wait`) or to its end; what happened is
+read off the screen and the cells.
+"""
+
+import re
+
+import pytest
+from c64emu import C64Emu
+
+from test_asm_inc import petscii, src
+from test_kernel_transition import Session
+
+ROWS, COLS = 25, 40
+MARK = 0x3E                         # `>`
+LDTND = 0x98
+STOP, LF = 0x03, 0x0A
+M_ROW = re.compile(r"^([0-9a-f]{4}):m ")
+PROMPT = re.compile(r"^[0-9a-f]{4}:$")
+
+
+@pytest.fixture
+def emu(cse_prg):
+    prg, map_path = cse_prg
+    e = C64Emu()
+    e.load_prg(prg, map_path)
+    e.init_cse(editor=True)
+    e.memory[e.sym("cur_device")] = 8
+    e.memory[e.sym("asm_cpu")] = 1
+    e.write_word(e.sym("cur_addr"), 0x3000)
+    e.memory[0x2000:0x2400] = [0] * 0x400
+    e.write_word(e.sym("block_size"), 240)          # `m`: 30 rows of 8
+    e.set_cursor(ROWS - 1, 0)
+    e.jsr(e.sym("show_prompt"))                     # a prompt: a page starts
+    return e
+
+
+def start(e, line):
+    """`line` as RETURN runs it, not yet run: the stack and PC set."""
+    lb, data = e.sym("line_buf"), petscii(line)
+    e.memory[lb:lb + len(data) + 1] = list(data) + [0]
+    e._push_return((e.SENTINEL - 1) & 0xFFFF)
+    e._cpu.pc = e.sym("run_line")
+
+
+def to_stop(e):
+    e.run_until(e.sym("pg_wait"), max_cycles=20_000_000)
+
+
+def to_end(e):
+    e.run_until(e.SENTINEL, max_cycles=20_000_000)
+
+
+def key(e, k):
+    e.inject_key(k)
+    e.run_steps(1)                                  # off pg_wait
+
+
+def corner(e):
+    return e.screen_row(ROWS - 1)[COLS - 1]
+
+
+def m_rows(e):
+    """The addresses of the `m` rows on the screen, top to bottom."""
+    return [int(m.group(1), 16) for r in range(ROWS)
+            if (m := M_ROW.match(e.screen_text(r)))]
+
+
+class TestTheStop:
+
+    def test_a_screenful_then_the_mark_in_the_corner(self, emu):
+        start(emu, "m $2000")
+        to_stop(emu)
+        assert corner(emu) == MARK
+        assert m_rows(emu) == [0x2000 + 8 * k for k in range(ROWS - 1)]
+
+    def test_a_key_gives_the_next_screenful_and_the_corner_back(self, emu):
+        start(emu, "m $2000")
+        to_stop(emu)
+        key(emu, 0x20)
+        emu.run_steps(400)
+        assert corner(emu) == emu.screen_row(ROWS - 2)[COLS - 1] != MARK
+        to_end(emu)
+        assert m_rows(emu)[-1] == 0x2000 + 8 * 29 and corner(emu) != MARK
+
+    def test_line_feed_gives_one_more_row(self, emu):
+        start(emu, "m $2000")
+        to_stop(emu)
+        last = m_rows(emu)[-1]
+        key(emu, LF)
+        to_stop(emu)
+        assert m_rows(emu)[-1] == last + 8 and corner(emu) == MARK
+
+    def test_run_stop_ends_the_command_at_a_prompt(self, cse_prg):
+        """From the real cold start (pg_vec is _main's): the rows stay,
+        a prompt follows, the REPL's state — no redraw, no editor."""
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        s.start("m $2000")
+        to_stop(emu)
+        assert emu._cpu.p & 0x04 == 0                        # interrupts on
+        last = m_rows(emu)[-1]
+        emu.inject_key(STOP)
+        s.idle()
+        assert m_rows(emu)[-1] == last and corner(emu) != MARK
+        assert PROMPT.match(emu.screen_text(ROWS - 1).rstrip())
+        assert s.v("state") == 1                             # ST_REPL
+
+    def test_every_prompt_starts_a_page(self, emu):
+        emu.write_word(emu.sym("block_size"), 80)            # 10 rows a command
+        for _ in range(4):
+            start(emu, "m $2000")
+            to_end(emu)                                      # never a stop
+
+
+class TestWhereItStops:
+
+    def test_in_cold_rows_the_kernal_out(self, emu):
+        """`i`'s rows come from cold code, the KERNAL banked out: the
+        stop banks it in for its key and puts $01 back."""
+        emu.memory[emu.sym("pg_rows")] = 3
+        start(emu, "i")
+        to_stop(emu)
+        assert corner(emu) == MARK
+        key(emu, 0x20)
+        to_end(emu)
+        assert PROMPT.match(emu.screen_text(ROWS - 1))
+
+    def test_in_an_included_file_the_key_is_the_keyboards(self, emu):
+        """Rows printed while a file is the input channel (an included
+        file's errors): the stop reads the keyboard, the file's bytes
+        stay the assembler's."""
+        d = emu.attach_drive(8)
+        d.put("LIB", src(" lda nosuch", " lda nosuch", " lda nosuch", "ok: rts"), type="SEQ")
+        emu.insert_text(src(".org $3000", '.inc "lib"', " jsr ok"))
+        emu.memory[emu.sym("pg_rows")] = 4
+        start(emu, "a")
+        to_stop(emu)
+        key(emu, 0x20)
+        to_end(emu)
+        out = [emu.screen_text(r).rstrip() for r in range(ROWS)]
+        assert [r for r in out if r.startswith(";?")] == [
+            ";?1: undef", ";?2: undef", ";?3: undef"], out
+        assert "; 3 err" in out and emu.memory[LDTND] == 0
+
+
+def test_line_feed_types_nothing_at_the_prompt(cse_prg):
+    s = Session(cse_prg)
+    row = s.e.screen_text(ROWS - 1).rstrip()
+    s.keys(bytes([LF, 0x41]))
+    assert s.e.screen_text(ROWS - 1).rstrip() == row + "a"

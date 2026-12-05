@@ -117,8 +117,8 @@ the cell's colour RAM byte, through `_io_col`: a far pointer to
 `$FF80000` + the row's offset from the screen's start (the colour RAM
 of every mode starts at offset 0, as `restore_colors` fills it).
 `_io_scr_setup` sets `_io_col`'s offset with `_io_scr` (the cursor's
-row; its second entry `_io_row_x`, exported, takes the row in X —
-hilite.s's, help.s's and screen.s's DMA helpers'); `io_geometry` its upper bytes.  `io_colour` is the theme's
+row; its second entry `_io_row_x`, exported on every platform, takes the row in X —
+hilite.s's, help.s's and screen.s's DMA helpers', and the page stop's corner cell); `io_geometry` its upper bytes.  `io_colour` is the theme's
 foreground (`restore_colors` sets it); a caller may set another for a
 field and put it back: the log lines, by level ([log.md § log_open](log.md#log_open);
 `log_close` and the prompt writer `io_addr` put the foreground back).

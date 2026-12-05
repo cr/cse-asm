@@ -59,6 +59,7 @@ PLATFORM_HELP           = 1     ; the help popup
 PLATFORM_HILITE         = 1     ; syntax highlighting
 PLATFORM_THEMES         = 1     ; the 32-colour themes
 PLATFORM_ESC_MODES      = 1     ; the ESC modes
+PLATFORM_NOSCROLL       = 1     ; NO SCROLL: the paging's switch (screen.md § Paging)
 PLATFORM_80X50          = 1     ; the 80 x 50 screen
 .endif
 .ifdef PLATFORM_C128
@@ -92,6 +93,7 @@ PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by th
 PLATFORM_HEAP_UNDER_IO  = 1     ; the symbol-name heap under bank 1's I/O, beside the screen
                                 ;   save: HEAP_IN / HEAP_OUT (symtab.md § Name heap)
 PLATFORM_ESC_MODES      = 1     ; ESC X / 4 / 8: the display switched at the prompt (C6)
+PLATFORM_NOSCROLL       = 1     ; NO SCROLL: the paging's switch (screen.md § Paging)
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
@@ -152,6 +154,7 @@ KERNAL_WARM     = $FE66         ; warm start, STOP+RESTORE's (`Q`): RESTOR,
 ST              = $90           ; I/O status
 STKEY           = $91           ; the STOP row of the last scan ($7F = STOP down)
 NDX             = $C6           ; keyboard buffer count
+DFLTN           = $99           ; the input device (0: the keyboard; KBD_IN)
 BLNSW           = $CC           ; cursor blink switch (0 = blinking)
 GDBLN           = $CE           ; the character under the cursor
 CUR_COL         = $D3           ; cursor column (PNTR)
@@ -341,6 +344,8 @@ MAP_USER_A      = $00               ; $0000-$BFFF bank 0, KERNAL 3.E000
 MAP_USER_X      = $E0
 MAP_USER_Y      = $00
 MAP_USER_Z      = $83
+KBD_MODS        = $D611             ; the modifier keys held now: bit 5 NO SCROLL
+                                    ;   (xemu input_devices.c: hwa_kbd_get_current_modkeys)
 KMAP_REC        = $011C             ; the KERNAL's map record, 0.011C-011F:
                                     ;   A X Y Z, what its far calls MAP back
 
@@ -414,6 +419,12 @@ CFG_SYSTEM      = $00               ; bank 15
 ST              = $90               ; I/O status
 STKEY           = $91               ; the STOP row of the last scan (record)
 NDX             = $D0               ; keyboard buffer count
+DFLTN           = $99               ; the input device (0: the keyboard; KBD_IN)
+SFDX            = $D4               ; the key down in the last scan ($58: none)
+KEY_NOSCROLL    = $57               ;   NO SCROLL's (recorded on the ROM, C128Emu)
+LOCKS           = $F7               ; bit 7 the charset switch, bit 6 the pause
+                                    ;   (NO SCROLL, CTRL+S) locked
+PAUSE           = $0A21             ; the editor's pause: nonzero, its output waits
 MODE_80         = $D7               ; bit 7: the VDC is the active display
 BASIC_IRQ       = $0A04             ; bit 0: the KERNAL's IRQ calls BASIC's part
 BASIC_WARM_VEC  = $0A00             ; BASIC 7's warm start (record)
@@ -1033,6 +1044,48 @@ IU_TRANSIT      = $40
         .segment "KCODE"
   .else
         SEG_XCODE
+  .endif
+.endmacro
+
+; KBD_IN / KBD_BACK — around a key read that may come while a file is
+; the input channel (the paging's stop: a row printed inside `$`'s
+; listing or an included file's assembly): the keyboard the input, then
+; the channel again.  Where the KERNAL's input device is a cell
+; (PLATFORM_KEY_CELLS: DFLTN) it is kept on the stack and zeroed — the
+; drive stays the talker, whatever file it is —; else CLRCHN, and
+; CHKIN of the stream's file after (LFN 2; not open: an error, ignored).
+; Clobber A (m65: A, X, Y).
+.macro KBD_IN
+  .ifdef PLATFORM_KEY_CELLS
+        lda DFLTN
+        pha
+        lda #0
+        sta DFLTN
+  .else
+        KCALL CLRCHN
+  .endif
+.endmacro
+.macro KBD_BACK
+  .ifdef PLATFORM_KEY_CELLS
+        pla
+        sta DFLTN
+  .else
+        ldx #2
+        KCALL CHKIN
+  .endif
+.endmacro
+
+; NOSCROLL_UP — A = 0 while the NO SCROLL key is down (PLATFORM_NOSCROLL:
+; c128 the KERNAL scan's key, m65 the hardware's modifier bit).
+.macro NOSCROLL_UP
+  .ifdef PLATFORM_C128
+        lda SFDX
+        eor #KEY_NOSCROLL
+  .endif
+  .ifdef PLATFORM_M65
+        lda KBD_MODS
+        and #$20
+        eor #$20
   .endif
 .endmacro
 

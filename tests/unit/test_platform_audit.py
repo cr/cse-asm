@@ -186,7 +186,8 @@ def test_the_kernal_call_macros_are_the_documented_family():
     one.  A new wrapper joins the family here and in § Gates."""
     assert AUDIT.kernal_call_macros() == {
         "KCALL", "KJMP", "KCALL_B0", "KC_THUNK",
-        "IO_STOP_DOWN", "PLAT_SETBNK", "PLAT_COLD_START"}
+        "IO_STOP_DOWN", "PLAT_SETBNK", "PLAT_COLD_START",
+        "KBD_IN", "KBD_BACK"}
 
 
 @pytest.mark.parametrize("text,flagged", [

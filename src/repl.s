@@ -65,6 +65,7 @@
 
 ; ── Imports: screen.s ──────────────────────────────────────
         .import newline, restore_colors, reset_screen, vic_reset
+        .import pg_rows                 ; screen.s: the paging's count
         .import kernal_screen_reset
         .import theme_border, theme_bg, theme_fg
 .ifdef PLATFORM_HILITE
@@ -2903,6 +2904,8 @@ c_k:    .res 1                          ;   the position shown
 ; := the current address.  Clobbers A, X, Y.
 ; ═══════════════════════════════════════════════════════════
 show_prompt:
+        lda LAST_ROW            ; a prompt: the paging's count from here
+        sta pg_rows             ;   (screen.md § Paging)
         jsr load_curaddr
 io_addr:
         lda #0

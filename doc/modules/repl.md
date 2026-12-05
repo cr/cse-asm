@@ -1820,6 +1820,25 @@ choose the nine highlight colours for them; `C 0f 0b 0f 0e 18 12 14 03`
 sets the comments' colour (and the rules choose symbol to info).  The
 row is 37 columns: it fits 40.
 
+### Paging
+
+A command's rows stop after a screenful — counted from the prompt, so a
+full screen of them is there to read — with `>` in the bottom right
+corner ([screen.md § Paging](screen.md#paging); `show_prompt` starts
+the count).  At the stop:
+
+| Key | |
+|---|---|
+| any key | the next screenful |
+| LINE FEED (C128; CTRL+J elsewhere) | one more row |
+| RUN/STOP | the command ends: a prompt on the next row.  What it was doing is abandoned as RUN/STOP+RESTORE abandons it — an assembly, a listing, a file it had open — but the screen stays |
+| NO SCROLL (C128, MEGA65) | paging off: the rows run on |
+
+NO SCROLL switches the paging off and on at any time — at the prompt,
+at a stop, while rows run (switched on again there, the rows stop at
+once: the key is a pause).  The C64 has no such key: paging is always
+on there.  LINE FEED at the prompt and in the editor does nothing.
+
 ### `D` — a file as data rows
 
 `D "name"` reads a file and writes its bytes into the source as rows

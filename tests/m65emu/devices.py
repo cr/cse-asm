@@ -233,12 +233,15 @@ def _petscii_to_ascii(p):
 
 class KeyboardQueue(Device):
     """The hardware keyboard scanner's queue: $D610 (ASCII), $D619
-    (PETSCII), $D60A (modifiers), $D611 (keys held now)."""
+    (PETSCII), $D60A (the queued key's modifiers), $D611 (the modifier
+    keys held now: `held`, a test's to set — bit 5 NO SCROLL; xemu
+    input_devices.c hwa_kbd_get_current_modkeys)."""
 
     REGISTERS = (0x60A, 0x610, 0x611, 0x619)
 
     def __init__(self):
         self.queue = collections.deque()      # (ascii, petscii, modifiers)
+        self.held = 0                         # $D611: modifiers held now
 
     def push(self, petscii, modifiers=0):
         self.queue.append((_petscii_to_ascii(petscii), petscii, modifiers))
@@ -251,7 +254,7 @@ class KeyboardQueue(Device):
             return head[1] if head else 0xFF
         if off == 0x60A:
             return (head[2] & 0x7F) | 0x80 if head else 0x00
-        return 0x00                           # $D611: no key held
+        return self.held                      # $D611
 
     def write(self, off, v):
         if off in (0x610, 0x619):

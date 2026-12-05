@@ -26,9 +26,7 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export io_blip
         .export scr_lo, scr_hi  ; shared row address tables (cse_io.md § RODATA)
         .export _io_scr_setup   ; shared row pointer setup (used by screen.s)
-.ifdef PLATFORM_DMA
         .export _io_row_x       ; the same for row X (hilite.s, help.s, screen.s)
-.endif
 .ifdef PLATFORM_GEOMETRY
         .export io_geometry, io_home
 .endif
@@ -519,9 +517,8 @@ io_home:
 ; Clobbers A, X.
 _io_scr_setup:
         ldx IO_CY
-.ifdef PLATFORM_DMA
-_io_row_x:                      ; (row X: hilite.s's, help.s's)
-.endif
+_io_row_x:                      ; (row X: hilite.s's, help.s's, screen.s's
+                                ;   page stop)
         lda scr_lo,x
         sta _io_scr
 .ifdef PLATFORM_COLOUR_CELLS

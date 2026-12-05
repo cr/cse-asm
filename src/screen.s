@@ -6,6 +6,10 @@
         .include "platform.inc"
         .export restore_colors, reset_screen
         .export newline
+        .export pg_rows, pg_vec, pg_wait        ; the paging (screen.md § Paging)
+.ifdef PLATFORM_NOSCROLL
+        .export pg_poll, pg_off
+.endif
         .export cursor_show, cursor_hide
         .export theme_border, theme_bg, theme_fg
         .export theme_init
@@ -27,7 +31,7 @@
         .export screen_stash, screen_unstash
         .export colour_fill, hl_pal, row_copy, strip_copy, theme_apply
         .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
-        .import io_geometry, io_kbd_flush, _io_row_x
+        .import io_geometry, io_kbd_flush
         .import _bit_tab                ; theme_apply's background bit
         .importzp _io_col
 .endif
@@ -39,7 +43,7 @@
         .import io_home                 ; kernal_screen_reset's HOME HOME
 .endif
         .import scr_lo, scr_hi
-        .import _io_scr_setup
+        .import _io_scr_setup, _io_row_x        ; (_io_row_x: the page stop's corner)
         .importzp _io_scr
 
 .ifndef PLATFORM_DMA
@@ -79,6 +83,14 @@ SCR_H     = SCREEN_HEIGHT
 .endif
 
         .segment "BSS"
+pg_rows:      .res 1            ; paging: the rows left before a stop (the
+                                ;   prompt and a stop set it; 0 counts 256)
+pg_vec:       .res 2            ; the stop's RUN/STOP exit (main.s cse_stop)
+pg_key:       .res 1            ; the stop's key
+.ifdef PLATFORM_NOSCROLL
+pg_off:       .res 1            ; bit 7: free run, no stop (NO SCROLL)
+pg_up:        .res 1            ; NOSCROLL_UP at the last poll (0: down)
+.endif
 theme_border: .res 1
 theme_bg:     .res 1
 theme_fg:     .res 1
@@ -899,7 +911,13 @@ screen_mode_set:
 ; ESC V scrolls both.
 ; ═════════════════════════════════════════════════════════
 .proc newline
-        lda IO_CY
+.ifdef PLATFORM_NOSCROLL
+        jsr pg_poll             ; NO SCROLL: paged <-> free run
+.endif
+        dec pg_rows             ; a screenful of rows since the prompt or
+        bne :+                  ;   the last stop: the page stop
+        jsr pg_stop
+:       lda IO_CY
         cmp LAST_ROW
         bcc @no_scroll          ; at the bottom row: up one row
 .ifdef PLATFORM_DMA
@@ -966,6 +984,99 @@ cursor_row:
         lda #0
         sta IO_CX
         jmp io_sync
+
+; ═════════════════════════════════════════════════════════
+; pg_stop — the page stop (screen.md § Paging): `>` in the screen's
+; bottom right corner, a key waited for, the corner as it was.  The
+; next page is LAST_ROW rows; LINE FEED ($0A) makes it one; RUN/STOP
+; leaves through pg_vec (main.s cse_stop: the command ends).  The key
+; is the keyboard's whatever the input channel (KBD_IN), and read with
+; the KERNAL in whatever the caller holds (c64: cold rows).  With NO
+; SCROLL's free run on (pg_off) no stop; switched on at the stop, it
+; goes on.  Clobbers A, X, Y, _io_scr.
+; ═════════════════════════════════════════════════════════
+pg_stop:
+        lda LAST_ROW
+        sta pg_rows
+.ifdef PLATFORM_NOSCROLL
+        bit pg_off
+        bmi pg_ret                  ; free run
+.endif
+        jsr pg_cell
+        SCR_LDA _io_scr         ; the corner's character, kept
+        pha
+        lda #$3E                ; `>`
+        SCR_STA _io_scr
+        KBD_IN
+.ifdef PLATFORM_KERNAL_BANKED
+        lda CPU_PORT            ; the KERNAL in for GETIN: a caller may
+        pha                     ;   hold it out
+        ora #$02
+        sta CPU_PORT
+.endif
+pg_wait:
+.ifdef PLATFORM_NOSCROLL
+        jsr pg_poll
+        lda #0                  ; (no key)
+        bit pg_off
+        bmi pg_got                ; switched to free run: on
+.endif
+        KCALL GETIN
+        beq pg_wait
+pg_got:   sta pg_key
+.ifdef PLATFORM_KERNAL_BANKED
+        pla
+        sta CPU_PORT
+.endif
+        KBD_BACK
+        jsr pg_cell
+        pla
+        SCR_STA _io_scr         ; the corner as it was
+        lda pg_key
+        cmp #$0A                ; LINE FEED: one more row
+        bne :+
+        lda #1
+        sta pg_rows
+:       cmp #$03                ; RUN/STOP: the command ends
+        bne pg_ret
+        jmp (pg_vec)
+pg_ret:     rts
+; the corner's cell: _io_scr the last row's, Y the last column
+pg_cell:
+        ldx LAST_ROW
+        jsr _io_row_x
+        ldy WIDTH
+        dey
+        rts
+
+.ifdef PLATFORM_NOSCROLL
+; pg_poll — NO SCROLL, the paging's switch: a press (NOSCROLL_UP 0 after
+; nonzero) turns the free run on or off; off again, the next row is a
+; stop.  Polled by newline, the stop's wait and main.s's key wait.
+; c128: the KERNAL's own pause is locked and off — its editor would
+; hold CSE's scroll (ESC V) while PAUSE is set.  Clobbers A.
+pg_poll:
+  .ifdef PLATFORM_C128
+        lda LOCKS
+        ora #$40
+        sta LOCKS
+        lda #0
+        sta PAUSE
+  .endif
+        NOSCROLL_UP
+        cmp pg_up
+        beq @r
+        sta pg_up
+        cmp #0
+        bne @r                  ; released, or another key
+        lda pg_off
+        eor #$80
+        sta pg_off
+        bmi @r
+        lda #1                  ; paged again: the next row stops
+        sta pg_rows
+@r:     rts
+.endif
 
 ; ═════════════════════════════════════════════════════════
 ; cursor_show / cursor_hide — XOR $80 at cursor position

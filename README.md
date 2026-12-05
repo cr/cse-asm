@@ -612,6 +612,8 @@ stopped.
 | HOME | Cursor to the start of the row, after its `AAAA:` prompt |
 | SHIFT+CLR/HOME | Clear the row to an empty prompt |
 | RUN/STOP | Switch to the editor |
+| Any key at a `>` | A command's rows stop after a screenful, with `>` in the bottom right corner: any key shows the next screenful, LINE FEED (C128; CTRL+J elsewhere) one more row, RUN/STOP ends the command |
+| NO SCROLL (C128, MEGA65) | Paging off and on — off, the rows run through; switched on while they run, they stop at once |
 | RUN/STOP+RESTORE | Break into running code; at the prompt, redraw |
 | RESTORE alone | Nothing, anywhere — it is easy to hit by accident; RUN/STOP+RESTORE breaks and redraws |
 | ESC (C128) | Then `x` switches to the other display, `4` to the VIC-II's 40 columns, `8` to the VDC's 80; ESC alone leaves the screen as it is |

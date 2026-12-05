@@ -67,12 +67,15 @@ class C128Ed(Ed):
 
     def _settle(self):
         """Into main_loop's key wait, past its RUN/STOP poll (the
-        cooldown cleared: the next STOP counts), stopped in CSE's own
-        code under $7E — not inside a cell routine ($3F), a KCALL ($0A)
-        or the interrupt page, where a jsr() would break the call."""
+        cooldown cleared: the next STOP counts), stopped in main_loop's
+        own code under $7E — not inside a cell routine ($3F), a KCALL
+        ($0A), the interrupt page or a routine the wait calls (the NO
+        SCROLL poll, pg_poll: its return address would stay on the
+        stack), where a jsr() or call()'s PC reset would break the
+        call.  The wait's loop lies in main_loop's first 48 bytes."""
         e = self.emu
         e.run_steps(1500)
-        while not (e.memory.cr == CFG_CSE and 0x0400 <= e._cpu.pc < 0xFF00):
+        while not (e.memory.cr == CFG_CSE and self.loop <= e._cpu.pc < self.loop + 48):
             e.run_steps(1)
 
     def _at(self, name):

@@ -1475,3 +1475,31 @@ def test_d_puts_a_file_into_the_source_as_rows(cse_m65_prg, m65_snapshot):
     s.type("a", max_steps=6_000_000)
     assert s.w("asm_errors") == 0 and s.w("asm_size") == 10
 
+
+def test_paging_stops_a_screenful_and_no_scroll_switches_it(cse_m65_prg, m65_snapshot):
+    """screen.md § Paging on the m65: the stop's `>` in the bottom right
+    corner of the mode's screen, a key going on; NO SCROLL (the
+    hardware's modifier bit, $D611 bit 5) switches the free run on and
+    off at the prompt."""
+    s = M65Session(cse_m65_prg, m65_snapshot)
+    e, kb = s.e, s.e.keyboard
+    e.memory[s.cell("pg_rows")] = 3
+    s.start("i")
+    e.run_until(e.sym("pg_wait"), max_cycles=6_000_000)
+    assert s.row(s.height - 1).ljust(s.width)[s.width - 1] == ">"
+    assert e._cpu.p & 0x04 == 0                 # interrupts on
+    s.keys(b" ", max_steps=6_000_000)
+    assert s.row(s.height - 1).ljust(s.width)[s.width - 1] != ">"
+    kb.held = 0x20                              # NO SCROLL down, up
+    e.run_steps(2000)
+    kb.held = 0
+    e.run_steps(2000)
+    assert s.v("pg_off") & 0x80
+    e.memory[s.cell("pg_rows")] = 3
+    s.type("i", max_steps=6_000_000)            # free run: no stop
+    kb.held = 0x20
+    e.run_steps(2000)
+    kb.held = 0
+    e.run_steps(2000)
+    assert s.v("pg_off") & 0x80 == 0
+

@@ -79,6 +79,10 @@
         .import _io_scr_setup           ; cse_io.s: the cursor row's pointer
         .importzp _io_scr
         .import reset_screen, restore_colors, newline, theme_init
+        .import pg_vec                  ; screen.s: the page stop's RUN/STOP exit
+.ifdef PLATFORM_NOSCROLL
+        .import pg_poll                 ; screen.s: NO SCROLL, the paging's switch
+.endif
         .import cursor_row              ; screen.s: splash_row
 .ifdef PLATFORM_KERNAL_CHARSET
         .import set_charset             ; screen.s: vic_reset's tail
@@ -326,6 +330,11 @@ FK_F2 = * - fk_keys + 1
         jsr set_speed           ; the KERNAL's display kept: 2 MHz with
 .endif                          ;   the VDC (C6)
 
+        lda #<cse_stop          ; the page stop's RUN/STOP exit (screen.md
+        sta pg_vec              ;   § Paging: screen.s cannot import it)
+        lda #>cse_stop
+        sta pg_vec+1
+
         ; ── 4. Install interrupt hooks BEFORE any bank-out ──
         jsr setup_interrupts
 
@@ -551,6 +560,18 @@ run_line:
 ; brk_stub sentinel, the program's own pushes — must survive the
 ; kernel's calls.  Falls through into main_loop_top (saves the
 ; trailing `jmp`).
+; ── cse_stop — RUN/STOP at a page stop (screen.s pg_stop, through
+; pg_vec): the command ends where it is — abandoned as a redraw abandons
+; it (abandon), the screen kept —, a fresh row, the prompt.  The key is
+; still down: stop_cooldown, so its repeat is no RUN/STOP of the REPL's.
+cse_stop:
+        ldx reg_sp
+        txs
+        jsr abandon
+        jsr newline
+        inc stop_cooldown
+        bne main_loop_top       ; (always)
+
 cse_refresh:
         ldx reg_sp
         txs
@@ -647,9 +668,14 @@ main_loop:
         lda #0
         sta stop_cooldown
 @still_down:
+.ifdef PLATFORM_NOSCROLL
+        jsr pg_poll             ; NO SCROLL: the paging's switch
+.endif
         IO_KBHIT                ; kb buffer count (non-blocking kbhit)
         beq @wait
         jsr io_getc
+        cmp #$0A                ; LINE FEED (c128; CTRL+J): the paging's
+        beq @wait               ;   key, nothing here
         sta main_key
         jsr cursor_hide
 @key:
@@ -1548,6 +1574,20 @@ end_debug_body:
 ; the editor lands in the REPL it draws; the source is kept), reset
 ; screen, draw prompt row, position cursor.
 refresh_body:
+        jsr abandon
+        jsr reset_screen
+; prompt_row — the cursor to the last row, column 0, that row cleared
+; (_main's splash too).  Clobbers A, X, Y.
+prompt_row:
+        lda LAST_ROW
+        jsr splash_row
+        jmp io_clear_eol                ; tail-call
+
+; abandon — what a command in flight leaves behind is put right: state
+; := ST_REPL, the KERNAL in, the flags of a dispatch, a prompt, a key
+; chain, an assembly's CPU, a transfer's channel and file.  refresh_body's
+; first half; cse_stop's.
+abandon:
         lda #ST_REPL
         sta state
         ; KERNAL in: an NMI can land inside a bank-out window (`a`'s
@@ -1573,11 +1613,4 @@ refresh_body:
                                 ;   the program's (_rtu_body, before the hold)
 .endif
         jsr asm_abort           ; nor an abandoned assembly's .cpu
-        jsr disk_abort          ; nor a transfer's channel or file
-        jsr reset_screen
-; prompt_row — the cursor to the last row, column 0, that row cleared
-; (_main's splash too).  Clobbers A, X, Y.
-prompt_row:
-        lda LAST_ROW
-        jsr splash_row
-        jmp io_clear_eol                ; tail-call
+        jmp disk_abort          ; nor a transfer's channel or file
