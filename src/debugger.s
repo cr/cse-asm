@@ -137,8 +137,8 @@ STEP_OVER = 2
 .segment "BSS"
 
 ; The step-state block, declared contiguously so dbg_init can zero it in
-; one sweep: brk_pc ... _rtu_mode (10 bytes), on m65 also
-; run_bank (11).  STEP_STATE_SIZE is taken from the labels.
+; one sweep: brk_pc ... step_next_hi (9 bytes), on m65 also run_bank
+; (10), with the view run_kind.  STEP_STATE_SIZE is taken from the labels.
 brk_pc:        .res 2          ; PC where break occurred / resume address
 
 ; Handler-resident step-chain state.
@@ -148,9 +148,6 @@ step_remaining: .res 2         ; iterations left after current step (16-bit)
 ; step_next_pc output.
 step_next_lo:  .res 2          ; first candidate next-PC (0 = stop)
 step_next_hi:  .res 2          ; second candidate (branch alternative)
-
-; run_user's mode: MODE_JUMP (bit 0: the sentinel) or MODE_RESUME.
-_rtu_mode:     .res 1
 .ifdef PLATFORM_WIDE
 run_bank:       .res 1          ; a seeded start's bank: 0 plain, else the far
                                 ;   start's (repl.md § Far starts);
@@ -755,8 +752,9 @@ bank_state_swap:
 restore_userland_state:
         lda #MODE_RESUME
 run_user:
-        sta _rtu_mode           ; (a start's state is the REPL's to set:
-_rtu_body:                      ;   debugger.md § `j` / `g`)
+        pha                     ; the mode, to the sentinel's test below (a
+_rtu_body:                      ;   start's state is the REPL's to set:
+                                ;   debugger.md § `j` / `g`)
 .ifdef PLATFORM_IRQ_LIVE
         sei                     ; no IRQ into a half-made transition (the
                                 ;   program's handler could hit a breakpoint:
@@ -783,12 +781,14 @@ _rtu_body:                      ;   debugger.md § `j` / `g`)
         jsr zp_exchange
 .endif
 
-        ; Switch SP to user's reg_sp (see header).
+        ; Switch SP to user's reg_sp (see header), the mode taken off
+        ; the kernel's stack first.
+        pla
         ldx reg_sp
         txs
 
         ; Optional sentinel push (fresh start only).
-        lsr _rtu_mode           ; C: MODE_JUMP
+        lsr a                   ; C: MODE_JUMP
         bcc @no_sent
         lda #>(brk_stub - 1)
         pha

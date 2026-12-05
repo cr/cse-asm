@@ -40,7 +40,7 @@ matrix, and the stepping machinery as a whole.
 ### dbg_init
 **In:** none
 **Out:** the step-state block (`brk_pc`, `step_state`,
-`step_remaining`, `step_next_lo`, `step_next_hi`, `_rtu_mode`; on m65 also `run_bank`) zeroed;
+`step_remaining`, `step_next_lo`, `step_next_hi`; on m65 also `run_bank`, on c128 and m65 `run_kind`) zeroed;
 `reg_a`, `reg_x`, `reg_y` = 0, `reg_p` = 0 (m65 `$20`: `E` set);
 `dbg_reason = DBG_NONE`; `reg_sp = STACK_TOP`; the CPU-port bytes of
 the ZP exchange buffer seeded: `userland_zp_buf` `[$00] = $2F`,
@@ -208,8 +208,7 @@ Callers: `dbg_init` (falls into it), `run_user` (`MODE_JUMP`), on m65 `main.s::t
 handler's step chain (main.s) enters here.
 **In:** as `run_user`, without A.
 **Out:** does not return.  In order (`_rtu_body`, after `run_user`
-has kept the mode in `_rtu_mode` and, on m65 for `MODE_JUMP`, run
-`seed_bank_state`):
+has pushed the mode on the kernel's stack):
 1. c64: `sei` (a resume runs with interrupts off until the `rti`
    loads the program's P: an IRQ handler of the program's could
    otherwise run — and hit a breakpoint — on a half-made transition;
@@ -219,8 +218,8 @@ has kept the mode in `_rtu_mode` and, on m65 for `MODE_JUMP`, run
    every enabled breakpoint and step slot.
 2. c64: `zp_exchange` — live ZP becomes the user's, the kernel's
    waits in `userland_zp_buf` for the next break.
-3. SP := `reg_sp`.
-4. (`MODE_JUMP` only) push the sentinel.
+3. The mode pulled, then SP := `reg_sp`.
+4. (`MODE_JUMP` only: the mode's bit 0) push the sentinel.
 5. Push PCH, PCL (from `brk_pc`), P (`reg_p`).
 6. `in_userland := $80` (bit 7, for `cse_nmi_handler`'s `bit`/`bmi`):
    on c64 inside step 7, on m65 inside step 7 once its `MAP` holds the
@@ -387,7 +386,7 @@ program's bank state (`step_bp_arm`,
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (10 bytes; 54 on m65):** the m65 adds `um_kmap`,
+**State** — **BSS (9 bytes; 53 on m65):** the m65 adds `um_kmap`,
 `um_sysflags`, `um_vic`, `um_vec`, `run_bank`, and with the c128 the
 view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's
 bank state cells are § dbg_init's).
@@ -399,7 +398,6 @@ bank state cells are § dbg_init's).
 | `step_remaining` | 2 | yes (main.s, repl.s) | steps left after the current one (16-bit) |
 | `step_next_lo` | 2 | yes (repl.s) | `step_next_pc` result, first stop |
 | `step_next_hi` | 2 | yes (repl.s) | `step_next_pc` result, second stop |
-| `_rtu_mode` | 1 | no | per call: `run_user`'s A, `MODE_JUMP` or `MODE_RESUME`; its bit 0 (the sentinel) shifted out by `_rtu_body` |
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
 | `um_vic` | 3 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070`, captured with the bank state |
