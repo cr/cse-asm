@@ -5242,6 +5242,100 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
+### Code review 10 — the c128 and today's additions: the delta (2026-12-05, for the operator's Go)
+
+**Why now.**  `make size-trend` against Code review 9's baseline: c128
++499 B (triggers: `debugger` +86 B, 11.8 %; `screen` +87 B, 19.8 %),
+6510 / 6502 +94 B, m65 +849 B (M5).  The c128 is 62 B past its 94
+blocks (24 126 B, budget 95 since 6b43daef, the operator: "6 needs a
+review round"); the 6510 1 B under 82 blocks, the 6502 2 B into its
+82nd.  The aim: the c128 back to 94 blocks, the 6502 back to 81, room
+on the 6510.  Scope: the c128 path and today's additions (font
+selection, `c128_swap`, `quote_off`, `i`, the loader, the splash, `M`,
+`dot_assemble`); Code review 9 read the whole code base this morning.
+Survey: two read-only agents (the c128 display half; the system half)
+and the lead (`i`'s table); the large items read back in the source by
+the lead.  Estimates per build, c128 / 6510 / 6502 / m65.
+
+**Round A — the c128 system half** (debugger.s, main.s, loader.s,
+kc_thunks.s, disk.s, repl.s's c128 parts; behaviour identical):
+- A1 `rp_flat` into zero page `$8F` on the c128 (its one free byte;
+  a command-time cell inside the swap; 40 absolute operands become
+  zero-page; `.importzp` there, `.import` on the m65): −40 / – / – / –.
+- A2 `cmd_load`'s C64 PRG path assembled into the c128 behind its
+  `jmp load_prg_acc` — dead (read back: 35 B at the c128's `$3D72`); a
+  trait for the KERNAL-`LOAD` path (c64, m65): −35 / – / – / –.
+- A3 the c128 `arm_step_bp` through breakpoints.s's slot writer (`@found`
+  as `bp_slot_put`), the m65's `step_bp_arm` likewise: −15 / – / – / −17.
+- A4 `asm_cb`: its one setter (`a`) always stores `asm_poke` — a direct
+  call (`callback = out_byte` stays): −13.
+- A5 `zp_peek` / `zp_poke`'s shared effective-address test (`zp_ea`;
+  +12 cycles a byte): −12 / −4 / −4 / –.
+- A6 `seed_port`: `um_font` beside `um_d030`, `font_premise` beside
+  `c128_premise`, one loop (asserted adjacency): −8.
+- A7 small: `bp_range_check_step`'s tail into `bp_addr`'s (−6),
+  `mmu_off` into `mmu_warn` (−5), `slot_offset` into breakpoints.s with
+  a zero-page temp (−5 c128, −5 m65), the unused `kc_LOAD` thunk on the
+  c128 (−5; the platform audit checks only the m65's — extend it), the
+  single-use `KJMP` thunks `OPEN` / `SETBNK` (−4, a macro variant),
+  `dot_assemble`'s caller's `cmp #0` (−2), `c128_swap`'s one RCR window
+  (−1): −28 / – / – / −5.
+
+**Round B — the c128 display half** (screen.s, cse_io.s, editor.s;
+behaviour identical):
+- B1 `row_sta`'s VDC loop is dead (`row_dir` 0 only in 40 columns,
+  read back): the macro calls `scr_sta_ed_tmp`, `row_sta` goes: −13.
+- B2 `copy_1000`'s VDC direction by bit 4 of the page (−4), the link
+  bits' shift as a loop (−3, +30 cycles a scroll), `quote_off` falling
+  into `vic_reset` (−3 c128, −3 m65), the status bar's position first
+  (−2 c128, −2 m65), `pg_cell` `ldy LAST_COL` (−1 every build),
+  `_view_fix` `ldx ED_LAST` (−1 every build), `screen_mode_set` (−1),
+  `cell_lda`'s `bcc` (−1), `pg_poll`'s `tax` (−1 c128, −1 m65): −17 / −2
+  / −2 / −8.
+
+**Round C — every build:**
+- C1 forward `jne` / `jeq` / `jcs` / `jcc` whose target lies in branch
+  range (ca65 emits the 5-byte form for a forward reference): repl.s
+  4014, 4196, 4199, 4206, 5223, 5225, 5290, 6637, 6640; asm_line.s's CPU
+  gate (`bne *+5; jmp asm_cpu_error`): −27 / −27 / −24 / −24.  A later
+  edit that pushes one out of range fails the build loudly.
+- C2 m65: `zp_poke`'s body after its unconditional `jmp lens_poke` is
+  dead: – / – / – / −21.
+- C3 (the lead's) `i`'s rows denser: the tag and the description as
+  1-byte offsets into one string block, the c128's bank as a bit — 3 B
+  a c128 row, 2 on the c64 (KCODE, cold) and the m65, ~6 B of decoding:
+  ≈ −40 / −20 / −20 / −25.  Moves the row strings into one page-asserted
+  block; optional, the rounds above reach the aim without it.
+
+**Estimated totals** (the rounds' estimates ran low in every earlier
+review): Rounds A–C without C3 ≈ **−175 / −33 / −30 / −80**: the c128
+≈ 23 950 B, back under 94 blocks with the packed area's slack about
+260 B (the floor `1.8800` within reach); the 6502 ≈ 20 708, back to 81
+blocks; the 6510 ≈ 20 958; the m65 ≈ 31 363 (123 blocks).
+
+**For the operator's ruling (behaviour or speed changes, not in the
+rounds):**
+- R1 `SCR_ROW_STA`'s 80-column stream out of line: −45 c128, but the
+  editor's entry in 80 columns ~108.5 K → ~125 K cycles (slower than
+  before today's fix).  Recommend: refuse.
+- R2 the loader's copier in BASIC 7's scratch cells (`$24–$29`) instead
+  of pushing the `SYS` cells: −17 (the loader); BASIC's scratch after
+  `Q` differs (today's fix took the other way).  Recommend: refuse.
+- R3 the copier through `$FF02` (LCRB, the KERNAL's PCRB `$7F`
+  assumed): −4 (the loader); relies on state a program may change.
+  Recommend: refuse.
+- R4 `pg_poll` locks the KERNAL's pause once instead of every poll:
+  −11 c128; a program that unlocks it would find it unlocked at CSE's
+  prompt.  Recommend: refuse.
+- R5 `cse_nmi_handler` between `c_entry` and `cse_brk_handler` on the
+  c128 (layout only, −3; the m65's branches would go out of range):
+  take it if a round wants the bytes.
+
+**Execution:** one CDD loop per round (A, B, C), each: its commits one
+item each with a `sizes:` line and the module docs, the suites, a
+report; the budgets back (c128 94, 6502 81) and the floor taken at the
+close from a clean build; the record and the size baseline.
+
 ### Code review 9 — the whole code base: the delta (2026-12-05; Go given, done: the record below)
 
 *The operator, 2026-12-05: "OK, finish M4.  Before moving code around,
