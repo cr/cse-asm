@@ -6,7 +6,8 @@ Contract source: [doc/testing.md § The c128 PRG on C128Emu](../../doc/testing.m
 
 Needs the C128 ROMs.  K1: the cold start reaches the prompt on the
 VIC's screen (40 columns), the splash above it; `? 1+1` prints 2; a
-newline at the last row scrolls the screen (`ESC V`); `Q` (yes) leaves
+newline at the last row scrolls the screen (40 columns: CSE's own, inside
+the `$D506` bracket, the editor's link bits as `ESC V` leaves them); `Q` (yes) leaves
 through the exit stub to BASIC 7's `READY.` in bank 15, `$0A04` as the
 loader found it (platform_layer.md § Cold start and exit).  ConfigTear
 on throughout.
@@ -73,3 +74,70 @@ def test_clr_keeps_the_rows_prompt_or_makes_an_empty_one(at_prompt):
     emu.inject_keys(b"\x93")                  # CLR: the current address's
     idle(emu)
     assert emu.screen_text(r + 1) == "1.4000:" and emu.memory[emu.sym("io_cx")] == 7
+
+
+# ── newline's scroll in 40 columns (TODO § Bugs — c128) ──────────────────
+
+import copy                                          # noqa: E402
+
+import pytest                                        # noqa: E402
+
+SCREEN, LINKS, LSXP = 0x0400, 0x035E, 0x00E8
+CFG_CSE, RCR_CSE = 0x7E, 0x04
+
+
+def _scroll(emu):
+    """newline on the last row: the cycles, the screen, the editor's link
+    bits and input row, CSE's $FF00 / $D506 after."""
+    io_cy = emu.sym("io_cy")
+    emu.memory.phys[io_cy] = 24
+    c0 = emu.cpu.processorCycles
+    emu.jsr(emu.sym("newline"), max_cycles=200_000)
+    m = emu.memory
+    return (emu.cpu.processorCycles - c0, bytes(m.phys[SCREEN:SCREEN + 1000]),
+            bytes(m.phys[LINKS:LINKS + 4]), m.phys[LSXP], m.cr, m.rcr)
+
+
+def _seed(emu):
+    m = emu.memory
+    m.phys[SCREEN:SCREEN + 1000] = bytes((r * 7 + c) & 0x7F for r in range(25) for c in range(40))
+    m.phys[LINKS:LINKS + 4] = bytes([0x09, 0x80, 0x00, 0x80])   # rows 4, 7, 8, 24 continued
+    m.phys[LSXP] = 0x18
+    emu.memory.phys[emu.sym("pg_rows")] = 100        # no page stop
+    return bytes(m.phys[SCREEN:SCREEN + 1000]), bytes(m.colour)
+
+
+def test_the_40_columns_scroll_is_cses_own_as_the_c64s(at_prompt):
+    """screen.md § newline, On c128: in 40 columns the rows move up
+    inside copy_1000's $D506 bracket (RAM 0's screen in view), the last
+    row cleared — the C64's scroll, at its cost — and the editor's state
+    as ESC V and io_sync's PLOT leave it (recorded on the ROM,
+    2026-12-05): the link bits shifted a row, $E8 the cursor's row; the
+    colour RAM (one colour) untouched.  Through ESC V newline took
+    37 771 cycles."""
+    emu = at_prompt
+    screen, colour = _seed(emu)
+    cycles, after, links, lsxp, cr, rcr = _scroll(emu)
+    assert after == screen[40:] + bytes([0x20] * 40)
+    assert links == bytes([0x13, 0x00, 0x01, 0x00])
+    assert lsxp == 0x18
+    assert bytes(emu.memory.colour) == colour
+    assert (cr, rcr) == (CFG_CSE, RCR_CSE)
+    assert cycles < 22_000, cycles
+
+
+@pytest.mark.parametrize("kind", ["irq", "nmi"])
+def test_an_interrupt_inside_the_scroll_comes_back_to_it(at_prompt, kind):
+    """K3: an IRQ, and an NMI with RUN/STOP up, at the scroll's bracket
+    edges and inside its copy: the screen whole, CSE's $FF00 and $D506
+    after."""
+    emu = at_prompt
+    _seed(emu)
+    emu.disable_jiffy_clock()
+    probe = copy.deepcopy(emu)
+    want = _scroll(probe)[1:]
+    steps = probe._steps - emu._steps
+    for i in [0, 2, 4, 6, 8, 10, 40, 400, 2000, steps - 60, steps - 40, steps - 20, steps - 8, steps - 2]:
+        run = copy.deepcopy(emu)
+        getattr(run, f"schedule_{kind}")(i)
+        assert _scroll(run)[1:] == want, f"{kind} at step {i}"

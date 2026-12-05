@@ -31,7 +31,9 @@ table: the geometry is the m65's run-time cells; a cell is
 screen at `0.0400`); the clear, the scroll, the erase, the character
 set and the editor's modes are the KERNAL editor's, through `BSOUT`
 and its `ESC` functions (`reset_screen`: `restore_colors`, then `$93`;
-`newline`'s scroll: `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
+`newline`'s scroll: in 40 columns the c64's own inside `copy_1000`'s
+`$D506` bracket, the editor's link bits shifted as `ESC V` shifts them,
+in 80 columns `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
 the m65's body, its `ESC O` through `io_esc`, its `HOME HOME` inside
 `io_geometry`, whose c128 tail is `set_speed` (cse_io.s) — the display
 the program left active, which a program may switch); one colour, as on c64 —
@@ -382,7 +384,13 @@ poll before it.  At the last row
 RAM up one row, the last row cleared with spaces (the scroll inline,
 its one caller since C7b; `scroll_up` before).  m65: one DMA copy of
 the rows and one DMA fill, and the same for the colour RAM (the rows'
-colours move with them, the new row gets `io_colour`).  Calls
+colours move with them, the new row gets `io_colour`).  c128: in 40
+columns the c64's copy inside `copy_1000`'s `$D506` bracket (common
+RAM's bottom 4 K: RAM 0's screen in view from RAM 1; interrupt-safe as
+that bracket), the colour RAM untouched (one colour), the KERNAL
+editor's line links (`$035E–$0361`) shifted a row as its `ESC V`
+shifts them — 17 145 cycles a scroll, `ESC V`'s 37 771 (C128Emu,
+2026-12-05); in 80 columns `ESC V` (the VDC's block copy).  Calls
 `io_sync` (its tail is `cursor_row`).
 **Clobbers:** A, X, Y, `scr_src`, `_io_scr` (m65: A, X, Y, `_io_scr`,
 `_io_col`, the DMA job), and what `cursor_row` clobbers

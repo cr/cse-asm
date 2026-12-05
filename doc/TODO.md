@@ -11509,9 +11509,21 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   the packed area), the others byte-identical.  Tests:
   `test_the_editor_opens_within_a_third_of_the_c64s_cycles` (failed
   before: 119 026), the fallback below `$1000`, an IRQ and an NMI
-  around the bracket's edges.  *Open*: the REPL's scroll (option c
-  below) and the cell entries elsewhere (option a: the status bar, the
-  REPL's characters).  The original entry:
+  around the bracket's edges.  *The REPL's scroll fixed 2026-12-05*
+  (the operator: "Fix the scrolling"; option c): in 40 columns
+  `newline` scrolls with the C64's own row copy inside the same
+  bracket, the colour RAM left (one colour), the KERNAL editor's link
+  bits (`$035E–$0361`) shifted a row as `ESC V` shifts them — read on
+  the ROM: `ESC V` scrolls whole logical lines, shifts the link bits,
+  moves `$E8`, which `io_sync`'s PLOT sets again after either; 80
+  columns keep `ESC V` (the VDC's block copy).  A scroll 37 771 →
+  **17 145** cycles (the C64's ~16 800), `d $3000` 479 122 → **220 870**;
+  c128 23 727 → 23 801 B (+74), the others byte-identical.  Tests:
+  `test_the_40_columns_scroll_is_cses_own_as_the_c64s` (the screen,
+  the link bits, `$E8`, the colour RAM against what `ESC V` left; failed
+  before on the cycles), an IRQ and an NMI inside it.  *Open*: the
+  cell entries elsewhere (option a: the status bar, the REPL's
+  characters, ~60 cycles a character).  The original entry:
   (the operator,
   2026-12-05: "you can clearly perceive the individual line draws on
   the bottom of the screen" switching REPL ↔ editor, where the C64 is

@@ -907,9 +907,19 @@ screen_mode_set:
 ; newline — advance to next row, scroll if at bottom
 ; The scroll, inline (its one caller): screen RAM up one row, the last
 ; row cleared.  Color RAM: c64 static (restore_colors fills it once,
-; nothing scrolls it); m65 scrolled with the screen; c128 the editor's
-; ESC V scrolls both.
+; nothing scrolls it); m65 scrolled with the screen; c128 in 40 columns
+; the c64's, inside copy_1000's $D506 bracket (RAM 0's screen in view
+; from RAM 1), the editor's link bits shifted a row as ESC V shifts
+; them (its $E8 is io_sync's PLOT's after either); in 80 columns the
+; editor's ESC V (the VDC's block copy, screen and attributes).
 ; ═════════════════════════════════════════════════════════
+.ifdef PLATFORM_GEOMETRY                ; (c128: this body is the 40 columns')
+NL_W      = 40
+NL_H      = 25
+.else
+NL_W      = SCR_W
+NL_H      = SCR_H
+.endif
 .proc newline
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll             ; NO SCROLL: paged <-> free run
@@ -942,35 +952,48 @@ screen_mode_set:
         lda #$20                ;   the width; _io_scr still the row's)
         ldy #0
         jsr _fill_a
-.elseif .defined(PLATFORM_KERNAL_TEXT)
-        lda #$56                ; ESC V: the editor's scroll
-        jsr io_esc
 .else
+  .ifdef PLATFORM_KERNAL_TEXT
+        bit MODE_80
+        bpl @vic40
+        lda #$56                ; 80 columns: ESC V, the editor's scroll
+        jsr io_esc
+        jmp @scrolled
+@vic40: inc MMU_RCR             ; common RAM's bottom 4 K: RAM 0's screen
+  .endif                        ;   in view (copy_1000's bracket)
         sei                     ; prevent VIC tearing
         ldx #0                  ; X = the destination row
 @row:   lda scr_lo,x
         sta dst_ptr
         lda scr_hi,x
         sta dst_ptr+1
-        cpx #SCR_H-1
+        cpx #NL_H-1
         bcs @clear              ; the last row: spaces
         lda scr_lo+1,x          ; the source row: X + 1
         sta src_ptr
         lda scr_hi+1,x
         sta src_ptr+1
-        ldy #SCR_W-1
+        ldy #NL_W-1
 @copy:  lda (src_ptr),y
         sta (dst_ptr),y
         dey
         bpl @copy
         inx
         bne @row                ; always
-@clear: ldy #SCR_W-1
+@clear: ldy #NL_W-1
         lda #$20
 @fill:  sta (dst_ptr),y
         dey
         bpl @fill
         cli                     ; screen done, VIC safe
+  .ifdef PLATFORM_KERNAL_TEXT
+        dec MMU_RCR             ; the 1 K bottom back
+        asl LINK_BITS+3         ; the editor's link bits a row up, as ESC
+        rol LINK_BITS+2         ;   V moves them (row r: byte r / 8, bit
+        rol LINK_BITS+1         ;   7 - r mod 8; recorded on the ROM)
+        rol LINK_BITS
+@scrolled:
+  .endif
 .endif
         lda LAST_ROW            ; the cursor stays on the last row
         bne cursor_row          ; always taken (the last row ≠ 0)
