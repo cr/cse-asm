@@ -548,6 +548,10 @@ cse_exit_to_basic:
 .ifdef PLATFORM_C128
         sei
         KCALL RESTOR            ; before the ZP: an NMI finds the KERNAL's
+        lda #$8E                ; BASIC's upper-case/graphics set, the
+        KCALL CHROUT            ;   SHIFT+C= switch free (as the C64's warm
+        lda #$0C                ;   start and the m65's reset leave it)
+        KCALL CHROUT
         lda #$93                ; the screen cleared
         KCALL CHROUT
         jsr fkey_swap           ; BASIC's (or the last program's) keys back

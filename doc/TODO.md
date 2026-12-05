@@ -11810,7 +11810,15 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   upper case afterwards: it looks strange.  Desired: the character set
   switched before the first row is printed.  Check the C64 and the
   m65 for the same order.
-- [ ] **NIT — `Q` leaves the c128 in lower case** (the operator,
+- [x] **NIT — `Q` leaves the c128 in lower case** — **fixed
+  2026-12-05**: `cse_exit_to_basic` sends `$8E` and `$0C` through
+  `BSOUT` before its clear — BASIC's upper-case/graphics set, the
+  SHIFT+C= switch free, as the C64's warm start (CINT) and the m65's
+  reset leave it.  Not "the set BASIC had at the cold start": the
+  other two do not keep that either.  Test: test_c128_transit.py
+  `test_q_gives_basic_its_character_set_back` (40 and 80 columns;
+  failed before: VM1 `$16`, LOCKS `$80`).  c128 23 919 → 23 929
+  (+10).  The original entry (the operator,
   2026-12-05).  BASIC's `READY.` after `Q` is in CSE's lower / upper
   case set (the VIC's shadow `$0A2C` = `$16` against BASIC's `$14`).
   Desired: `Q` puts back the set BASIC had at the cold start (the

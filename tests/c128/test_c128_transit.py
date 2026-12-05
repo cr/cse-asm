@@ -244,6 +244,22 @@ def test_a_programs_font_survives_a_break_in_either_display(either):
     assert font(emu) == (0x18, 0x80, 0x80)
 
 
+def test_q_gives_basic_its_character_set_back(either):
+    """main.md § Exit path (the operator's NIT, 2026-12-05): `Q` leaves
+    the C128 in BASIC's upper-case/graphics set with the SHIFT+C= switch
+    free, as the C64's warm start and the m65's reset do — not in CSE's
+    lower-case set (VM1 $14, LOCKS and COLOR bit 7 clear)."""
+    emu = either
+    assert font(emu)[1] == 0x80                            # CSE's: locked
+    emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))             # Q, RETURN, y
+    for _ in range(100):
+        emu.run_steps(20_000)
+        if emu.memory.cr == 0x00:
+            break
+    emu.run_steps(50_000)
+    assert font(emu) == (0x14, 0, 0)
+
+
 def test_q_gives_basic_its_function_keys_back(either):
     emu = either
     assert emu.memory.phys[KEYS:KEYS + 10] == bytes(10)

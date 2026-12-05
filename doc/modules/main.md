@@ -919,7 +919,10 @@ no ZP, no CPU port.  What a user may expect afterwards is
 
 **On c128:** `cse_exit_to_basic`: `sei`; the KERNAL's vectors
 `$0316` / `$0318` put back from its own table (`RESTOR`, through
-`KCALL`, before the ZP: an NMI finds the KERNAL's); the screen cleared
+`KCALL`, before the ZP: an NMI finds the KERNAL's); BASIC's
+upper-case/graphics set and the SHIFT+C= switch free through `BSOUT`
+(`$8E`, `$0C`: as the C64's warm start and the m65's reset leave it,
+not CSE's lower-case set); the screen cleared
 through `BSOUT` (`$93`); the function keys' lengths swapped back
 (BASIC's, or the last program's); the cold-ZP snapshot restored to
 `$01–$8F`;
