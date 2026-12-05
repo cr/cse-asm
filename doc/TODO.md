@@ -5475,6 +5475,74 @@ flat prompt) and the c128 (a banked prompt, the current address
 another — fails on the old code, checked).  Docs: main.md § REPL mode
 keys, README's key table, help.txt's `shift+clr` line.
 
+### M4 — L4 (the debugger's notes, run time, fast trace): the design (2026-12-05, for the operator's rulings)
+
+L4 as filed ([below](#the-loop-around-it); the details in § Planned ›
+Debugger): three independent pieces.
+
+**What the code gives** *(read and measured 2026-12-05)*:
+- **The ROM step-over.**  `step_next_pc` (debugger.s) turns `t` into
+  a step *over* when a `JSR`'s target is at or above `ROM_BASE_HI`
+  (`$E0` on the C64, `$C0` on the m65 and the c128; on the m65 also
+  `BSR`, `JSR (ind)`, `JSR (abs,X)`) — silently.  A chained step's
+  refusal already has a note: `step_state` bit 7, printed by
+  `post_run_cleanup` as `;!range` before the panel.
+- **The clock.**  The KERNAL's jiffy clock (`RDTIM`; `$A0–$A2`).
+  *Read in the C64 ROM* (`$FDDD`): CIA1's timer is `$4025` on PAL and
+  `$4295` on NTSC — **60 Hz on both**, so the filed note (50 Hz on
+  PAL, `$02A6` to tell them apart) is wrong for the C64.  The c128's
+  and the m65's interrupts come from the raster (50 / 60 Hz by the
+  video standard) — to be recorded on C128Emu and xmega65 before the
+  code.  The clock stops while a program runs with interrupts off or
+  its own IRQ vector, so a reading is a lower bound then.
+- **The trace chain** (`t N`, C64): measured on C64Emu, `t 100` over
+  `inx / jmp` takes **871 821 cycles — 0.88 s, 8 718 a step**, of which
+  the zero-page exchange (`zp_exchange`, 126 B each way) is **2 × 2 880
+  = 5 760 cycles, 66 %**; `step_next_pc` 827, `unpatch_all` 189.  The
+  chain's own body touches a dozen CSE cells (`rp_ptr`, `rp_ptr2`,
+  `_dasm_*`, the step state), not the whole page.  m65 and c128: no
+  such cost (CSE's own base page; two bytes swapped).
+
+**The shape proposed:**
+
+1. **ROM note** — `t` that steps over a call into ROM prints `;!rom`
+   (a warning row, as `;!range`) before the break panel; in a chain
+   (`t 100`) once, if any step of it went over (a sticky bit beside
+   `step_state`'s range bit, cleared by `step_cleanup`).  ~25–35 B
+   on every build (resident on the C64: the step and the panel are).
+2. **Run time** — the panel that ends a `j`, `g` or `c` run (`; rts`,
+   `; brk at …`, `; nmi at …`) gets the program's time as a tail field
+   in tenths of a second, `; rts  12.3s` (up to `6553.5s`, above it
+   `>6553s`); not on `t` / `o` steps.  The jiffy clock read (`RDTIM`)
+   just before the run's RTI and at the break's entry, the delta
+   divided by the build's rate (60 on the C64; the c128's and the
+   m65's from their video standard).  ~70–90 B; on the C64 the
+   division and the digits cold behind one `CCALL` (the 107 B cold
+   reserve).
+3. **Fast trace chain (C64)** — inside a chain, swap only the cells
+   the chain's body uses instead of the whole zero page: ~5 760 →
+   ~600 cycles a step, `t 100` 0.88 s → ~0.37 s (estimated).  ~50–70 B
+   resident.  The risk is a cell missed: the user's zero page
+   corrupted, silently — so a test first that fills the program's
+   zero page with a pattern, runs `t 100`, and compares every byte;
+   an NMI mid-chain falls back to the full exchange.
+
+**The rulings asked:**
+1. **The ROM note**: `;!rom`, once per `t` (recommended) — or another
+   text, or an info row instead of a warning.
+2. **The run time**: on every panel that ends `j` / `g` / `c`, tenths
+   of a second from the jiffy clock (recommended) — or on the clean
+   exit (`; rts`) only.
+3. **The fast trace chain**: *deferred* (recommended: 0.9 s per 100
+   steps is usable, and its 50–70 B are a third of the C64's resident
+   room, which the hardware walk's fixes may need before v1.2) — or
+   built now, with the zero-page test first.
+
+**Room**: the C64 has 179 B resident (6510) / 153 B (6502) and 107 /
+385 B cold; the c128 238 B packed; the m65 126 B under its block.
+Items 1 and 2 fit everywhere without a review; item 3 too, but it
+takes the C64's reserve down to ~110 / 85 B.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -5705,7 +5773,8 @@ without an object format.
   steps over a ROM `JSR`; the run time on the `j` / `g` exit panel
   (the jiffy clock, PAL / NTSC from `$02A6`); the fast trace chain on
   the C64 (no ZP swap between the steps of `t 100`, ~7 K cycles a
-  step).
+  step).  **Designed 2026-12-05**, the rulings asked:
+  [the design](#m4--l4-the-debuggers-notes-run-time-fast-trace-the-design-2026-12-05-for-the-operators-rulings).
 - [x] **L5. CLR keeps the row's own prompt** (operator, 2026-11-30) — **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)).
   Today CLR makes the cursor's row an empty prompt of the *current*
   address — `show_prompt`'s `AAAA:` from col 0 (main.md § REPL mode
