@@ -715,7 +715,9 @@ every row (c64), then points `rp_ptr2` at the buffer, so `emit_dot`
 PC in `_dasm_ptr`, so branch targets stay right),
 `emit_hex_cols` and `cmd_dot`'s compare loop read the view
 uniformly.  `zp_poke` (A = byte, `rp_ptr2` + Y = address) mirrors it
-for single-byte writes.  All three assume the save range lies in
+for single-byte writes.  On c64 and c128 the two share the range test,
+`zp_ea` (the effective address: X its low byte, A its page, C=0 in the
+save range).  All three assume the save range lies in
 page 0 and `ZP_SAVE_LO` = 0 (the lower-bound test is elided); the
 `INTROSPECT` build compiles them to plain live access (not built for
 c128, where they decide each byte's space).

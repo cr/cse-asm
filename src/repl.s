@@ -3352,6 +3352,31 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ; + Y).
 ; In:  rp_ptr2 = base, Y = offset.  Out: A.  Preserves Y.  Clobbers X.
 ; ═══════════════════════════════════════════════════════════
+.if .defined(PLATFORM_ZP_SWAP) .and (.not .defined(INTROSPECT))
+; zp_ea — zp_peek / zp_poke's effective address rp_ptr2 + Y (16-bit,
+; wrapping past $FFFF to $00xx as (rp_ptr2),y does): X its low byte,
+; A its page; C=0 in the save range [ZP_SAVE_LO, ZP_SAVE_LO +
+; ZP_SAVE_LEN) — the byte is userland_zp_buf - ZP_SAVE_LO,x —, C=1
+; live (c128: also a raw bank 11.-13.'s page 0, their own).  Keeps Y.
+zp_ea:
+        tya
+        clc
+        adc rp_ptr2
+        tax                             ; effective lo
+        lda rp_ptr2+1
+        adc #0                          ; effective hi ($00 also after
+        cmp #1                          ;   a wrap past $FFFF): C=1 live
+        bcs @r
+        cpx #<(ZP_SAVE_LO + ZP_SAVE_LEN)
+  .ifdef PLATFORM_C128
+        bcs @r
+        lda rp_flat                     ; raw 11.-13.: their own page 0
+        cmp #SPC_FLAT | $11
+        lda #0                          ; (the page again; C kept)
+  .endif
+@r:     rts
+.endif
+
 .proc zp_peek
 .ifndef PLATFORM_ZP_SWAP
         bit rp_flat
@@ -3361,21 +3386,8 @@ zp_stage_prep_addr:                     ; convenience entry: load
         rts
 .else
 .ifndef INTROSPECT
-        tya
-        clc
-        adc rp_ptr2
-        tax                             ; effective lo
-        lda rp_ptr2+1
-        adc #0                          ; effective hi ($00 also after
-        bne @live                       ; a wrap past $FFFF)
-        cpx #<(ZP_SAVE_LO + ZP_SAVE_LEN)
+        jsr zp_ea                       ; C=1: live, A its page
         bcs @live
-  .ifdef PLATFORM_C128
-        lda rp_flat                     ; raw 11.-13.: their own page 0
-        cmp #SPC_FLAT | $11
-        lda #0                          ; (the page again; C kept)
-        bcs @live
-  .endif
         lda userland_zp_buf - ZP_SAVE_LO,x
         rts
 @live:
@@ -3432,6 +3444,10 @@ zp_stage_prep_addr:                     ; convenience entry: load
         jmp lens_poke                   ; CPU space: the CPU's lens
 .endif
         pha
+.ifdef PLATFORM_ZP_SWAP
+        jsr zp_ea                       ; C=1: live, A its page
+        bcs @pop
+.else                                   ; m65: past the jmp, not reached
         tya
         clc
         adc rp_ptr2
@@ -3441,12 +3457,7 @@ zp_stage_prep_addr:                     ; convenience entry: load
         bne @pop                        ; a wrap past $FFFF)
         cpx #<(ZP_SAVE_LO + ZP_SAVE_LEN)
         bcs @pop                        ; addr ≥ save end → live
-  .ifdef PLATFORM_C128
-        lda rp_flat                     ; raw 11.-13.: their own page 0
-        cmp #SPC_FLAT | $11
-        lda #0                          ; (the page again; C kept)
-        bcs @pop
-  .endif
+.endif
         pla
         sta userland_zp_buf - ZP_SAVE_LO,x
         rts
