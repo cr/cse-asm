@@ -4887,8 +4887,15 @@ set_run_mode:
 .proc cmd_brk
         ldy #0
         lda (rp_ptr),y
-        jeq @list_all
-        cmp #'*'
+        bne @arg
+        tax                     ; `b`: the list, slots 0-7 (X = 0)
+@list:  jsr @row
+        ldx rp_save
+        inx
+        cpx #8
+        bcc @list
+        jmp io_clear_eol
+@arg:   cmp #'*'
         jeq @clear_all
         cmp #'-'
         jeq @delete_one
@@ -4903,6 +4910,7 @@ set_run_mode:
         bcs :+
         bne @ret                ; an error, printed
         jmp _syntax_err         ; empty
+@ret:   rts
 :       bit rp_flat
         bpl @set                ; a CPU address: expr_val's low word
         jsr bp_flat_arg         ; lens_ptr := it; C=1 not user memory
@@ -4914,24 +4922,23 @@ set_run_mode:
         bpl @fc
         jsr dbg_bp_set_flat
         jmp @echo
-.else
-  .ifdef PLATFORM_BP_RAW
+.elseif .defined(PLATFORM_BP_RAW)
         jsr try_addr_or_err     ; c128: either form, a RAM byte
         bcs :+                  ;   (debugger.md § b)
         bne @ret
         jmp _syntax_err
+@ret:   rts
 :       jsr bp_addr             ; rp_ptr: the address and its RAM
         jcs _range_err
         jsr dbg_bp_set          ; (rp_ptr in)
-        jmp @echo
-  .else
+.else
         jsr try_expr_or_err
         bcs @set
         bne @ret
         jmp _syntax_err
-  .endif
-.endif
 @ret:   rts
+.endif
+.ifndef PLATFORM_BP_RAW
 @set:
         ; Range-check: bp must land in [workstart, workend] —
         ; the user-code workspace.  bp_range_check enforces this
@@ -4943,38 +4950,25 @@ set_run_mode:
         jcs _range_err
         lda expr_val
         ldx expr_val+1
-        jsr dbg_bp_set          ; returns slot in A ($FF=full)
-.ifdef PLATFORM_FLAT
-@echo:  cmp #$FF                ; rp_ptr: the slot's flat address
-        jeq @full
+        jsr dbg_bp_set          ; A = the slot; C=1 the table full
+.endif
+.ifdef PLATFORM_WIDE
+        ; m65: the echo is rp_ptr (the slot's flat address), not the
+        ; slot's row: a breakpoint at flat 0.0000 reads as empty there.
+@echo:  jcs @full
         jsr bp_open_slot
         puts str_colon_sp
-  .ifdef PLATFORM_WIDE
         jsr put_rp_flat
-  .endif
-  .ifdef PLATFORM_BP_RAW
-        jsr put_bp_raw          ; c128: the raw form
-  .endif
         jmp log_close
 .else
-        cmp #$FF
-        jeq @full
-        jsr bp_open_slot
-        puts str_colon_sp
-        lda #'$'
-        jsr io_putc
-        lda expr_val
-        ldx expr_val+1
-        jsr io_puthex4
-        jmp log_close
+        ; The echo is the slot's row of the list (a set slot never reads
+        ; as empty: the workspace and bp_ok keep address 0 out).
+        jcs @full
+        tax
 .endif
 
-@list_all:
-        ldx #0                  ; slot index
-@list:
-        cpx #8
-        jcs @done
-        stx rp_save
+; @row — slot X's row: `; bp N: ` and its address, or dashes.
+@row:   stx rp_save
         txa
         jsr bp_open_slot
         puts str_colon_sp
@@ -4984,8 +4978,7 @@ set_run_mode:
         jsr slot_offset
         tax
         jsr list_slot_flat      ; C=1 empty
-        bcs @empty_slot
-        jmp @slot_done
+        bcc @slot_done
 .elseif .defined(PLATFORM_BP_RAW)
         jsr slot_offset         ; c128: the RAM byte, the raw form
         tax
@@ -5020,10 +5013,7 @@ set_run_mode:
 @empty_slot:
         puts str_dashes
 @slot_done:
-        jsr log_close
-        ldx rp_save
-        inx
-        bne @list
+        jmp log_close
 
 @clear_all:
         ldy #1                  ; nothing after `*` (pop-trick: ;?syntax)
@@ -5062,8 +5052,6 @@ set_run_mode:
 @full:  lda #<str_full
         ldx #>str_full
         jmp log_err
-
-@done:  jmp io_clear_eol
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
