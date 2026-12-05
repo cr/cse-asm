@@ -2359,6 +2359,16 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 - [ ] **The c128's 512-symbol question**: where a 512-slot table and
   its heap would go on the c128 (RAM 1 past the screen save, the I/O
   block); the c128's help popup waits on it (C7c ruling 3).
+  **Measured 2026-12-05, for the operator's ruling:** the table is a
+  struct of arrays at 6 B a slot in KBSS (the packed area's floor end:
+  256 slots 1 536 B); 512 slots add 1 536 B — the floor `1.8700` →
+  `1.8100` (six pages of source room, still above the `1.8000` line).
+  The heap (2 304 B under the I/O) has 792 B left beside the screen
+  save (`1.DCE8–1.DFFF`): 512 names at today's ~9 B each need ~4.6 K,
+  so the heap would move to RAM 1 below the floor too (another ~9
+  pages) or stay at 2 304 B (then 512 slots fill only with short
+  names).  Options: (a) 512 slots, heap as is (−6 pages); (b) 512
+  slots and a 4.6 K heap (−15 pages); (c) stay at 256.
 - [ ] **The main suite back toward 60 s** once the v1.2 features
   stand: what to keep and what to drop (C7c ruling 5's cleanup).
 
@@ -11807,6 +11817,19 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   KHIGH, the RAM under the I/O — the names and the screen save —,
   XHIGH).  A design for the operator: which rows, and whether the
   splash shows the same subset as on the C64.
+  **Proposal (2026-12-05, for the operator's ruling):** the C64's
+  rows in the C128's banks, 15 rows — `cpu 0.0000-0001 port`, `zp
+  0.0002-008f free`, `sys 0.0090-00ff kernal`, `stk 0.0100-01ff
+  stack`, `sys 0.0200-03ff kernal` with `cse 0.0204-027b common` (CSE's
+  routines in BASIC's input buffer), `scr 0.0400-07ff scr`, `sys
+  0.0800-1bff basic/kernal`, `work 0.1c00-feff free`, `ext 1.0400-…
+  free` (to `clip_base`), the source and the clipboard, then CSE's
+  four: `cse 1.8700-bfff packed`, `cse 1.c000-cfff khigh`, `io
+  1.d000-dfff names` (the heap and the screen save), `cse 1.e000-feff
+  xhigh`; the VDC's 16 K as one more row in 80 columns.  The splash
+  keeps its three (`zp`, `work`, `ext`), as the C64's splash keeps a
+  subset.  Cost: ~150 B of strings and table (c128 92 B under its 94
+  blocks: a raise to 95).
 - [x] **Severe — after `Q`, the next `SYS` runs the program with I and
   D set, and BASIC comes back in decimal mode** — **fixed 2026-12-05**:
   the loader pushes `$02–$07` at its entry and pulls them after the
