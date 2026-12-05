@@ -535,7 +535,7 @@ SEG_XCODE
 .proc gb_insert
         pha                     ; save byte
         jsr gb_ensure_room
-        bcc @full               ; no room
+        bcc full                ; no room
         pla
         ldy #0
         FAR_STA gap_lo
@@ -544,29 +544,29 @@ SEG_XCODE
         bne :+
         inc gap_lo+1
 :       cmp #$0D
-        bne @not_cr
+        bne edited
         inc ed_total_lines
-        bne :+
+        bne edited
         inc ed_total_lines+1
-:
-@not_cr:
+edited:                         ; an edit (gb_backspace's tail too)
         lda #1
         sta ed_dirty
         sta ed_undo             ; an edit ends the undo (editor.md)
         sec                     ; success
         rts
-@full:
-        pla                     ; discard byte
+full:   pla                     ; discard byte
         clc                     ; failure
-        rts
+done:   rts
 .endproc
 
 ; ══════════════════════════════════════════════════════════
 ; ══════════════════════════════════════════════════════════
-; ── gb_backspace — delete before gap ──────────────────────────
+; ── gb_backspace — delete before gap: the byte before the cursor (none
+; at buf_base), ed_total_lines one less for a CR, then gb_insert's tail
+; (ed_dirty, ed_undo; C=1, which no caller reads).  Clobbers: A, Y
 .proc gb_backspace
         jsr gb_at_base          ; at buf_base → nothing
-        beq @done
+        beq gb_insert::done
         ; --gap_lo
         lda gap_lo
         bne :+
@@ -576,17 +576,13 @@ SEG_XCODE
         ldy #0
         FAR_LDA gap_lo
         cmp #$0D
-        bne @not_cr
+        bne gb_insert::edited
         ; --ed_total_lines
         lda ed_total_lines
         bne :+
         dec ed_total_lines+1
 :       dec ed_total_lines
-@not_cr:
-        lda #1
-        sta ed_dirty
-        sta ed_undo             ; an edit ends the undo (editor.md)
-@done:  rts
+        bcs gb_insert::edited   ; (always: the cmp's C)
 .endproc
 
 ; ══════════════════════════════════════════════════════════

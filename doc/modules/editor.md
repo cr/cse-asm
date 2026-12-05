@@ -584,7 +584,8 @@ DEL cross a tab in one keystroke.
 1. If the cursor is at column 0: insert `$0D`, done.  This keeps
    labels and unindented content below the split as they are.
 2. Remove every tab (`$A0` or `$09`) directly left and right of the
-   cursor (all adjacent tabs absorbed into the gap).
+   cursor (all adjacent tabs absorbed into the gap: `gb_backspace`
+   left, `gap_hi` past them right).
 3. If the byte now left of the cursor is `:`, the smart colon runs
    (below).
 4. Insert `$0D` + `$A0`.  With room for the `$0D` only (one byte

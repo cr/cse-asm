@@ -196,8 +196,11 @@ undo ([editor.md § Clipboard and line moves](editor.md#clipboard-and-line-moves
 **In:** none
 **Out:** byte immediately before the cursor is deleted (`gap_lo -= 1`).
 Decrements `ed_total_lines` if the deleted byte was CR.  Sets
-`ed_dirty`, and `ed_undo` to the same 1 (as `gb_insert`).  No-op (and
-both untouched) if the cursor is at `buf_base`.
+`ed_dirty`, and `ed_undo` to the same 1, through `gb_insert`'s tail
+(so C = 1, which no caller reads).  No-op (and both untouched) if the
+cursor is at `buf_base`.  Callers: editor.s's DEL, the cut's and the
+undo's CR, and smart indent's two tab strips (RETURN's tabs left of
+the cursor; the smart colon's gap one byte back before its shift).
 **Clobbers:** A, Y.
 
 ### gb_cursor_left / gb_cursor_right

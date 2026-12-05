@@ -1095,11 +1095,11 @@ line_vwidth:
         FAR_LDA ed_scr
         jsr io_is_tab
         bne @done               ; no leading tab → nothing to do
-        ; Shift content left by 1, overwriting the $A0
-        lda gap_lo
-        bne :+
-        dec gap_lo+1
-:       dec gap_lo              ; expand gap by 1
+        ; Shift content left by 1, overwriting the $A0: the gap one byte
+        ; back (gb_backspace: the byte there, the ':' before the cursor —
+        ; never a CR —, moves down with the shift; its ed_dirty and
+        ; ed_undo are the ':' insert's or the RETURN's CR's)
+        jsr gb_backspace
         ; while ed_scr < gap_lo: [ed_scr] = [ed_scr+1]; ed_scr++
 @shift:
         lda ed_scr
@@ -2431,11 +2431,8 @@ SEG_XCODE
         bcc @strip_right        ; at buf_base → nothing left
         jsr io_is_tab
         bne @strip_right
-        lda gap_lo              ; a tab → absorbed into the gap, loop
-        bne :+
-        dec gap_lo+1
-:       dec gap_lo
-        jmp @strip_left
+        jsr gb_backspace        ; a tab → deleted, loop (its ed_dirty and
+        jmp @strip_left         ;   ed_undo: the CR's insert's below)
 
         ; Step 2b: strip tabs ($A0, $09) right of cursor
 @strip_right:
