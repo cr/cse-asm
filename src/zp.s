@@ -456,3 +456,8 @@ ed_mark1:       .res 2          ; editor.s: the mark's line + 1 (0: no mark)
 ed_top_line:    .res 2          ; editor.s: the line at screen row 0
 rp_opc:         .res 1          ; repl.s: the saved opcode / a column count
 .endif
+.ifdef PLATFORM_CELL_DRIVER
+        .exportzp row_dir
+row_dir:        .res 1          ; cse_io.s: bit 7 — the render's row stores its
+                                ;   cells direct, inside the $D506 bracket (row_at)
+.endif

@@ -842,10 +842,30 @@ CIA1_PRB        = $DC01
     .endif
     .ifndef row_sta
         .import row_sta
+        .importzp row_dir
     .endif
+        bit row_dir             ; row_at's mode: N the 40 columns' bracket,
+        bpl *+6                 ;   V the 80 columns' stream, neither the
+        sta (ed_tmp),y          ;   cell entry (row_sta)
+        bmi *+17                ; (always: bit's N)
+        bvc *+12
+        bit VDC_REG             ; the VDC ready
+        bpl *-3
+        sta VDC_DATA            ; the cell; the address advances
+        bmi *+5                 ; (always: the ready bit's N)
         jsr row_sta
   .else
         SCR_STA name
+  .endif
+.endmacro
+
+; The row's end: row_at's bracket closed (c128: row_end).  Empty elsewhere.
+.macro SCR_ROW_END
+  .ifdef PLATFORM_CELL_DRIVER
+    .ifndef row_end
+        .import row_end
+    .endif
+        jsr row_end
   .endif
 .endmacro
 

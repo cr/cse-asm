@@ -513,6 +513,7 @@ _sel_snap:
         iny
         bne @pad                ; Y never wraps to 0 within 80 iterations
 @pad_done:
+        SCR_ROW_END             ; (c128 40 columns: the row's bracket closed)
         ldx rl_row
         jmp _sel_row            ; a selected line: the row inverted
 .endproc

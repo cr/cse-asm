@@ -64,20 +64,38 @@ the pointer's own third byte) in A (platform.inc;
 [platform_layer.md § Far memory](../platform_layer.md#far-memory),
 [§ Display](../platform_layer.md#display)).
 
-### row_at / row_sta (c128)
+### row_at / row_sta / row_end (c128)
 **In:** `row_at`: `ed_tmp` = a row's screen address, Y = 0 (its first
-column); `row_sta`: A = the next cell's screen code.  **Out:** 80
-columns: `row_at` sets the VDC's update address (registers 18 / 19)
-to `ed_tmp` + Y and selects the data register (31); each `row_sta`
-writes A there after `$D600`'s ready bit, and the VDC's address
-advances a cell.  40 columns: `row_at` does nothing, `row_sta` is
-`scr_sta_ed_tmp` (the cell at `ed_tmp` + Y).  **Clobbers:** `row_at`
-A, X; `row_sta` nothing (A, X, Y kept).  The cells must come left to
-right, Y + 1 apart, with no other screen access between them
-(platform.inc's `SCR_ROW_AT` / `SCR_ROW_STA`: editor.s's
-`ed_render_line`), and no interrupt handler may write `$D600` /
-`$D601` meanwhile — a recorded fact
-([platform_layer.md § Display](../platform_layer.md#display)).
+column); `row_sta`: A = the next cell's screen code.  **Out:** `row_at`
+sets `row_dir` (zp.s, `$8E`) to the row's mode, which `SCR_ROW_STA`
+reads inline:
+- **80 columns** (`row_dir` = `$40`, V): `row_at` sets the VDC's
+  update address (registers 18 / 19) to `ed_tmp` + Y and selects the
+  data register (31); `SCR_ROW_STA` writes each cell there after
+  `$D600`'s ready bit, the VDC's address advancing a cell.
+- **40 columns, the source at `$1000` or above** (`row_dir` = `$80`,
+  N; `buf_base`, the render's lowest read): `row_at` opens
+  `copy_1000`'s bracket — `$D506` to common RAM's bottom 4 K, RAM 0's
+  screen in view from RAM 1 (`row_in`) — and `SCR_ROW_STA` stores each
+  cell plain, `sta (ed_tmp),y`, as the C64; `row_end` closes it
+  (`row_out`) and clears the mode.
+- **40 columns, the source below `$1000`** (`row_dir` = 0): no bracket
+  (it would hide RAM 1's `$0400–$0FFF`, where the source lies); each
+  cell through `row_sta`, which is `scr_sta_ed_tmp` (the cell entry's
+  bank switch).
+**Clobbers:** `row_at` A, X; `row_end` A; `row_sta` nothing (A, X, Y
+kept).  The cells must come left to right, Y + 1 apart, with no other
+screen access between them but a cell entry's, and nothing that reads
+RAM 1 below `$1000` (platform.inc's `SCR_ROW_AT` / `SCR_ROW_STA` /
+`SCR_ROW_END`: editor.s's `ed_render_line`); no interrupt handler may
+write `$D600` / `$D601` meanwhile — a recorded fact
+([platform_layer.md § Display](../platform_layer.md#display)) — and
+the bracket is interrupt-safe as `copy_1000`'s (an IRQ's exit leaves
+`$D506` alone, an NMI's puts back what its stub read, an abandoning
+NMI's stub writes CSE's `$04`; `row_at` writes the mode whole).
+Measured on C128Emu (a 30-line text, entering the editor): 116 601 →
+73 861 cycles in 40 columns (the C64's 59 480), 117 290 → 108 528 in
+80.
 
 ### io_esc (c128)
 **In:** A = the function's character.  **Out:** ESC, then A, sent

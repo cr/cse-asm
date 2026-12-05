@@ -484,7 +484,10 @@ A full repaint was 207 ms in 80 columns at 2 MHz, 159 in 40 at 1 MHz
 VDC's auto-incrementing address (`SCR_ROW_AT` / `SCR_ROW_STA`,
 [platform_layer.md § Display](../platform_layer.md#display)): a
 32-line text's `ed_render` 155 080 cycles in 80 columns (379 494
-cell by cell), 138 440 in 40.
+cell by cell), 138 440 in 40; since 2026-12-05 the 40 columns' row
+stores its cells inside `copy_1000`'s `$D506` bracket (`SCR_ROW_END`
+closes it at `@pad_done`): entering the editor on a 30-line text
+73 861 cycles, 116 601 before, the C64's 59 480.
 `LINE_MAX` is 79 on c128 in both displays (the m65's), so a line
 longer than 39 is loaded and kept in 40 columns, its tail hidden
 behind the `>` as on the m65 in 40 × 25.

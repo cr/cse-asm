@@ -462,3 +462,92 @@ def test_the_assembler_reads_79_characters(at_prompt):
     type_line(emu, "A")
     rows = [emu.screen_text(r) for r in range(25)]
     assert ";!2: truncated" in rows and ";!1: truncated" not in rows
+
+
+# ── the render's row bracket (40 columns; TODO § Bugs — c128) ──────────
+
+LINES30 = b"".join(b"\xa0LDA #$%02X\r" % i for i in range(30))
+
+
+def test_the_editor_opens_within_a_third_of_the_c64s_cycles(at_prompt):
+    """platform_layer.md § The cells, *The row bracket*: in 40 columns
+    the render's rows store their cells inside copy_1000's $D506
+    bracket (RAM 0's screen in view from RAM 1), not through the cell
+    entry's bank switch — entering the editor on a 30-line text took
+    116 601 cycles through the entry, the C64 59 480 (C128Emu / C64Emu,
+    2026-12-05)."""
+    emu = at_prompt
+    ed = C128Ed(emu)
+    ed.load(LINES30)                                 # the editor open on it
+    ed.press(bytes([STOP]))                          # back to the REPL
+    assert ed.cell("state") == ST_REPL
+    c0 = emu.cpu.processorCycles
+    ed.press(bytes([STOP]))
+    assert ed.cell("state") == ST_EDIT
+    assert emu.cpu.processorCycles - c0 < 80_000
+    assert emu.screen_text(0).strip() == "lda #$00"
+    assert (emu.memory.cr, emu.memory.rcr) == (CFG_CSE, RCR_CSE)
+
+
+def _render_row(emu, base_hi=None):
+    """ed_render_line of the text's first line to row 0 (40 columns);
+    `base_hi` puts buf_base's page there for the bracket's test (the
+    text itself stays where it is)."""
+    ed = C128Ed(emu)
+    ed.load(b"\xa0LDA #$01\r\xa0RTS\r")
+    emu.write_word(emu.sym("ed_scr"), ed.word("buf_base"))
+    if base_hi is not None:
+        emu.memory.phys[ed._at("buf_base") + 1] = base_hi
+    return ed
+
+
+ROW0 = "        lda #$01"                         # the tab to column 8
+
+
+def _row0(emu):
+    emu.jsr(emu.sym("ed_render_line"), x=0, max_cycles=60_000)
+    m = emu.memory
+    return emu.screen_text(0), m.cr, m.rcr, emu.cpu.x
+
+
+def test_a_source_below_1000_renders_without_the_bracket(at_prompt):
+    """The bracket hides RAM 1's $0400-$0FFF: a source that reaches
+    below $1000 (buf_base, the render's lowest read) takes the cell
+    entry, no $D506 write."""
+    emu = at_prompt
+    _render_row(emu, base_hi=0x0F)
+    emu.memory.phys[SCREEN:SCREEN + 40] = bytes(40)
+    before = emu.memory.io_log["W $D506"]
+    assert _row0(emu)[:3] == (ROW0, CFG_CSE, RCR_CSE)
+    assert emu.memory.io_log["W $D506"] == before
+
+
+@pytest.mark.parametrize("kind", ["irq", "nmi"])
+def test_an_interrupt_inside_the_row_bracket_comes_back_to_it(at_prompt, kind):
+    """K3: an IRQ, and an NMI with RUN/STOP up, around the bracket's
+    open (row_at's `inc $D506`), at its first direct cells and around its
+    close (row_end's `dec`): the row whole, X kept, CSE's $FF00 and
+    $D506 after."""
+    emu = at_prompt
+    _render_row(emu)
+    emu.disable_jiffy_clock()
+    probe = copy.deepcopy(emu)
+    want = _row0(probe)
+    assert want == (ROW0, CFG_CSE, RCR_CSE, 0)
+    steps = probe._steps - emu._steps
+    # the steps at the bracket's edges: count to them on a copy
+    walk = copy.deepcopy(emu)
+    walk._cpu.pc = walk.sym("ed_render_line")
+    walk._cpu.x = 0
+    edges = []
+    for i in range(steps):
+        if walk._cpu.pc in (walk.sym("row_in"), walk.sym("row_out")):
+            edges.append(i)
+        walk.run_steps(1)
+    assert len(edges) == 2, edges
+    at = sorted({j for e in edges for j in range(e - 2, e + 4)} | set(range(edges[0] + 4, edges[0] + 30, 5)))
+    for i in at:
+        run = copy.deepcopy(emu)
+        getattr(run, f"schedule_{kind}")(i)
+        assert _row0(run) == want, f"{kind} at step {i}"
+        assert run._steps - emu._steps > steps, f"{kind} at step {i}: not taken"

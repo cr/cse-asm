@@ -111,11 +111,12 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export far_sta_rp_ptr, far_sta_rp_ptr2
         .export far_lda_rp_ptr, far_lda_rp_ptr2
         .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
-        .export row_at, row_sta         ; SCR_ROW_AT / SCR_ROW_STA
+        .export row_at, row_sta, row_end ; SCR_ROW_AT / _STA / _END
         .export rawc_v                  ; repl.s zp_poke: a raw store's byte
         .export raw_acc, raw_rts, raw_page, raw_idx     ; the raw window: repl.s,
         .export raw_p1                  ;   breakpoints.s; main.s's NMI repair
         .importzp ed_scr, ed_tmp, rp_ptr, rp_ptr2, read_ptr, asm_pc
+        .importzp row_dir, buf_base
 
 .segment "BSS"
 f_xs:   .res 1                  ; the entries' X while they index the pointer
@@ -252,22 +253,48 @@ rawi:   php
   .endif
 .endmacro
 
-; row_at / row_sta — a row streamed from ed_tmp + Y (SCR_ROW_AT /
-; SCR_ROW_STA, platform.inc: editor.s's ed_render_line).  80 columns:
-; row_at sets the VDC's update address once (registers 18 / 19) and
-; selects the data register; row_sta writes A through it after the
-; ready bit — the address advances a cell (A, X, Y kept).  No interrupt
-; handler that runs meanwhile writes $D600 / $D601 (the KERNAL's IRQ,
-; CSE's NMI: test_c128_source_editor.py records it over a redraw).  40
-; columns: row_at nothing, row_sta the cell entry.  row_at clobbers A,
-; X.
+; row_at / row_sta / row_end — a row streamed from ed_tmp + Y
+; (SCR_ROW_AT / SCR_ROW_STA / SCR_ROW_END, platform.inc: editor.s's
+; ed_render_line).  80 columns: row_at sets the VDC's update address
+; once (registers 18 / 19) and selects the data register; row_sta
+; writes A through it after the ready bit — the address advances a cell
+; (A, X, Y kept).  No interrupt handler that runs meanwhile writes
+; $D600 / $D601 (the KERNAL's IRQ, CSE's NMI: test_c128_source_editor.py
+; records it over a redraw); row_dir's bit 6 tells SCR_ROW_STA, which
+; writes the stream inline.  40 columns: row_at opens copy_1000's
+; bracket — $D506 to common RAM's bottom 4 K, RAM 0's screen in view
+; from RAM 1 — and sets row_dir's bit 7, so SCR_ROW_STA stores each
+; cell plain, as the C64; row_end closes it.  Only when the source lies
+; at $1000 or above (buf_base: the render's lowest read), since the
+; bracket hides RAM 1's $0400-$0FFF; below, row_dir 0: the cell entry,
+; row_sta.  An IRQ's exit leaves $D506 alone, an NMI's puts back what
+; its stub read, an abandoning NMI's stub writes CSE's $04 (row_at
+; writes row_dir whole).  row_at clobbers A, X; row_end A.
 row_at:
         bit MODE_80
-        bpl row_r
+        bpl row_vic
         lda #ed_tmp
         jsr vdc_at              ; registers 18 / 19 := ed_tmp + Y; X = 31
         stx VDC_REG             ; the data register, for the stream
+        lda #$40                ; V: the stream
+        bne row_mode            ; (always)
+row_vic:
+        lda #0                  ; neither: the cell entry
+        ldx buf_base+1
+        cpx #$10                ; the source at $1000 or above
+        bcc row_mode
+row_in: inc MMU_RCR             ; common RAM's bottom 4 K
+        lda #$80                ; N: the cells direct
+row_mode:
+        sta row_dir
 row_r:  rts
+row_end:
+        bit row_dir
+        bpl row_r
+row_out:
+        dec MMU_RCR             ; the 1 K bottom back
+        asl row_dir             ; ($80: 0)
+        rts
 row_sta:
         bit MODE_80
         bpl scr_sta_ed_tmp      ; 40 columns: the cell

@@ -11498,7 +11498,21 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   arming needs DBG_NMI, never stored here").  Desired: the same
   `inc` before the hygiene.
 
-- [ ] **The 40-column display is half the C64's speed** (the operator,
+- [ ] **The 40-column display is half the C64's speed** — *the editor's
+  render fixed 2026-12-05* (the operator: "fix it first"): its rows
+  store their cells inside `copy_1000`'s `$D506` bracket when the
+  source lies at `$1000` or above (`row_at` / `row_end`, `row_dir`
+  `$8E`), and `SCR_ROW_STA` writes the 80 columns' stream inline —
+  entering the editor 116 601 → **73 861** cycles in 40 columns (the
+  C64's 59 480), 117 290 → **108 528** in 80; c128 23 635 → 23 727 B
+  (+92: the inline store at its three sites in XHIGH, the row code in
+  the packed area), the others byte-identical.  Tests:
+  `test_the_editor_opens_within_a_third_of_the_c64s_cycles` (failed
+  before: 119 026), the fallback below `$1000`, an IRQ and an NMI
+  around the bracket's edges.  *Open*: the REPL's scroll (option c
+  below) and the cell entries elsewhere (option a: the status bar, the
+  REPL's characters).  The original entry:
+  (the operator,
   2026-12-05: "you can clearly perceive the individual line draws on
   the bottom of the screen" switching REPL ↔ editor, where the C64 is
   near instant).  **Measured** on C64Emu / C128Emu (debug builds, the

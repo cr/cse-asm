@@ -1154,9 +1154,10 @@ log.s (`log_line`), disk.s (`list_directory`'s inverse glyph), repl.s
 (`read_line`), main.s (DEL, INS, the last row's blank, the prompt's
 column), help.s (`put_row`) and hilite.s (`_hl_get`).  Two shapes
 of it: `ed_render_line` writes a row's cells left to right from column
-0 through `SCR_ROW_AT ed_tmp` (before the first) and `SCR_ROW_STA
-ed_tmp` (a cell) — `SCR_STA` but on c128, where the VDC streams them
-(below); `_copy_row`'s row copy (40 columns) is a plain `(zp),y` loop
+0 through `SCR_ROW_AT ed_tmp` (before the first), `SCR_ROW_STA
+ed_tmp` (a cell) and `SCR_ROW_END` (after the last) — `SCR_STA` but on
+c128, where the VDC streams them and the 40 columns store them inside
+`copy_1000`'s `$D506` bracket (below, cse_io.md § row_at); `_copy_row`'s row copy (40 columns) is a plain `(zp),y` loop
 on c64 and c128, the c128's inside `copy_1000`'s `$D506` bracket
 ([§ Screen save](#screen-save)).  A pointer that
 holds a screen address only at some of its accesses keeps `FAR_*`
@@ -1252,7 +1253,12 @@ sets registers 18 / 19 once and selects register 31, `row_sta`
 (`SCR_ROW_STA`) writes each cell after the ready bit — about a fifth
 of the cell entry's cycles (C128Emu, a 32-line text: `ed_render`
 379 494 cycles → 155 080, 190 ms → 78 ms at 2 MHz; in 40 columns
-`row_sta` is the cell entry, 6 cycles a cell more: 132 770 → 138 440).
+`row_sta` was the cell entry, 6 cycles a cell more: 132 770 → 138 440;
+since 2026-12-05 the 40 columns' row stores its cells plain inside
+`copy_1000`'s `$D506` bracket when the source lies at `$1000` or
+above — entering the editor 116 601 → 73 861 cycles, the C64's 59 480
+— and `SCR_ROW_STA` writes the VDC's stream inline: 117 290 → 108 528
+in 80, [cse_io.md § row_at](modules/cse_io.md#row_at--row_sta--row_end-c128)).
 Its premise is a recorded fact: no interrupt handler that runs inside
 a render writes `$D600` or `$D601` — the KERNAL's IRQ (`$FA65`: the
 editor's `$C194`, whose one VDC access, the 40 columns' cursor blink
