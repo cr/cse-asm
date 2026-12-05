@@ -160,7 +160,7 @@ SEG_XCODE
         sta _dasm_midx
 .endif
         sta _dasm_mode          ; MODE_IMP = 0: length 1, no operand
-        jmp finish
+        beq finish              ; (always: A = 0)
 @in_view:
         ldy _dasm_in
 .ifdef DASM_SUBSET_RENAME_OP
@@ -242,13 +242,12 @@ SEG_XCODE
 .endif
         asl                     ; ×2
         tax
-        lda dasm_mne_str,x
-        sta _dasm_mne
         lda dasm_mne_str+1,x
         sta _dasm_mne+1
+        lda dasm_mne_str,x
+        sta _dasm_mne
 
         ; char 1: hi >> 2
-        lda _dasm_mne
         lsr
         lsr
         jsr emit_alpha
