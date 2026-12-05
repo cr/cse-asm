@@ -811,30 +811,6 @@ _probe_rts:
 .endproc
 .endif
 ; ═════════════════════════════════════════════════════════
-; disk_read_prg — the file "<name>,p,r" (or the name's own type) on the
-; stream, every byte, a PRG's header's two first, handed to the byte
-; routine A/X (C=1 from it stops the read) until fs_getc ends.  fs_key
-; = the name.  Out: A = 0 the file read or stopped, 1 the drive failed
-; (fs_close: a read error or a status other than 0x); X = 0; fl_buf
-; the drive's status; fs_type the file's type.  The REPL's `D`
-; (repl.s dat_byte) — and on the c128 (C8b) disk_load_prg itself, with
-; repl.s's ld_byte.
-; ═════════════════════════════════════════════════════════
-.proc disk_read_prg
-        sta callback
-        stx callback+1
-        lda #'r'
-        ldx #'p'
-        jsr fs_open
-        bcs @r                  ; A = 1, X = 0
-        jmp _rd_loop
-@r:     rts
-.endproc
-.ifdef PLATFORM_DISK_ACC
-disk_load_prg = disk_read_prg
-.endif
-
-; ═════════════════════════════════════════════════════════
 ; _seq_open — the SEQ entries' start: the callback (A/X) saved, then
 ; "<name>,s,<mode>" opened (fs_open).
 ;   In:  A/X = callback, Y = mode ('r'/'w').  Out: as fs_open.
@@ -852,10 +828,32 @@ _seq_open:
 _callback:
         jmp (callback)
 
+; ═════════════════════════════════════════════════════════
+; disk_read_prg — the file "<name>,p,r" (or the name's own type) on the
+; stream, every byte, a PRG's header's two first, handed to the byte
+; routine A/X (C=1 from it stops the read) until fs_getc ends.  fs_key
+; = the name.  Out: A = 0 the file read or stopped, 1 the drive failed
+; (fs_close: a read error or a status other than 0x); X = 0; fl_buf
+; the drive's status; fs_type the file's type.  The REPL's `D`
+; (repl.s dat_byte) — and on the c128 (C8b) disk_load_prg itself, with
+; repl.s's ld_byte.
+; ═════════════════════════════════════════════════════════
+disk_read_prg:
+        sta callback
+        stx callback+1
+        lda #'r'
+        ldx #'p'
+        jsr fs_open
+        bcs _seq_rts            ; A = 1, X = 0
+        ; falls into _rd_loop
+.ifdef PLATFORM_DISK_ACC
+disk_load_prg = disk_read_prg
+.endif
+
 ; _rd_loop — an open read stream to its end: each byte to the callback
 ; in A, until fs_getc ends (the file's end, a read error) or the
-; callback answers C = 1; then fs_close (its A, X, Z).  disk_load_seq's
-; and the c128's disk_load_prg's.
+; callback answers C = 1; then fs_close (its A, X, Z).  disk_read_prg's
+; and disk_load_seq's.
 _rd_loop:
         jsr fs_getc
         inx
@@ -869,11 +867,12 @@ _seq_count:
         bne :+
         inc disk_seq_bytes+1
 :       cmp #$0D
-        bne @r
+        bne _seq_rts
         inc disk_seq_lines
-        bne @r
+        bne _seq_rts
         inc disk_seq_lines+1
-@r:     rts
+_seq_rts:
+        rts
 
 ; ═════════════════════════════════════════════════════════
 ; disk_load_seq(insert_fn) — fs_key = the name
