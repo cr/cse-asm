@@ -466,7 +466,7 @@ _sel_snap:
         ldy LAST_COL
         SCR_STA ed_tmp
         jsr skip_one_line
-        jmp @pad_done
+        bcs @pad_done           ; (always: skip_one_line ends with C=1)
 :
         jsr skip_gap_scr
         bcs @pad_from           ; the text's end
@@ -518,7 +518,8 @@ _sel_snap:
 .endproc
 
 ; ── skip_one_line — advance ed_scr past one line ─────────────
-; Input/Output: ed_scr (advances to start of next line)
+; Input/Output: ed_scr (advances to start of next line); C=1 (the
+; text's end, or the CR's compare: ed_render_line's overflow reads it)
 ; Clobbers: A, Y
 .proc skip_one_line
 @loop:
@@ -2884,14 +2885,11 @@ SEG_XCODE
 
         ; Move cursor to start of buffer
 @rewind:
+        jsr gb_cursor_left      ; (at buf_base: nothing)
         jsr gb_at_base
-        beq @at_start
-        jsr gb_cursor_left
-        jmp @rewind
-
-@at_start:                      ; the cursor and the view at line 1
-        lda buf_base            ;   col 0 (ed_init's), the top the start
-        sta ed_top_ptr
+        bne @rewind
+        lda buf_base            ; the cursor and the view at line 1 col 0
+        sta ed_top_ptr          ;   (ed_init's), the top the start
         lda buf_base+1
         sta ed_top_ptr+1
         lda #0
