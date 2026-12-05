@@ -115,7 +115,7 @@ str_flag_ch:        .byte "nvebdizc"    ; bit 5 the 45GS02's E (debugger.md § `
 .endif
 str_bp_pfx:         .byte "bp ", 0
 str_3sp:        .byte "   ", 0
-str_2sp:        .byte "  ", 0
+str_2sp         = str_3sp + 1            ; "  " is suffix of "   "
 str_brk:        .byte "brk", 0
 str_rts:        .byte "rts", 0
 str_at:         .byte " at $", 0
@@ -157,6 +157,7 @@ str_ok:         .byte "ok", 0
 str_blk_eq:       .byte "blk=", 0
 .ifndef PLATFORM_THEMES
 str_color:      .byte "color: ", 0
+str_colon_sp    = str_color + 5          ; ": " is suffix of "color: "
 .endif
 str_cpu:        .byte "cpu:", 0
 str_stk_warn:   .byte "stk ", 0
@@ -172,7 +173,9 @@ str_save_pfx:   .byte "save ", 0
 str_dots        = str_asm_ing + 3        ; "..." is suffix of "asm..."
 str_errors:     .byte " err", 0
 str_dashes:     .byte "$----", 0
+.ifdef PLATFORM_THEMES
 str_colon_sp:   .byte ": ", 0
+.endif
 str_pct:        .byte "  %", 0
 
 ; info display strings
@@ -262,7 +265,7 @@ s_save_s:       .byte "s ", $22, 0
 s_save_q_sp:    .byte $22, " $", 0
 str_tag_out     = s_save_default        ; `; out`: .out's row (log.s out_line)
         .export str_tag_out
-s_save_default: .byte "out", 0
+s_save_default  = s_dup_out + 4          ; "out" is suffix of "dup out"
 s_trunc:        .byte ": truncated", 0
 s_too_long:     .byte "too long", 0
 s_nest:         .byte "nest", 0          ; .inc in an included file

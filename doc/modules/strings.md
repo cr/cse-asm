@@ -134,6 +134,9 @@ or suffix/prefix substrings:
 | `s_bad_val` | `str_bad_val` | duplicate `"bad val"` |
 | `s_err_sep` | `str_colon_sp` | duplicate `": "` |
 | `str_dots` | `str_asm_ing + 3` | suffix — `"..."` within `"asm..."` |
+| `str_2sp` | `str_3sp + 1` | suffix — `"  "` within `"   "` |
+| `str_colon_sp` (not m65) | `str_color + 5` | suffix — `": "` within `"color: "` (m65: its own, no `str_color`) |
+| `s_save_default` | `s_dup_out + 4` | suffix — `"out"` within `"dup out"` |
 | `str_dir_l` | `str_lines` | duplicate `"l "` |
 | `str_full` | `s_sym_full + 4` | suffix — `"full"` within `"sym full"` |
 | `str_tag_src` | `str_del_src + 4` | suffix — `"src"` within `"del src"` |
@@ -205,5 +208,6 @@ semantic role.
 - `s_exp_quot` also contains an embedded `$22` (the error shows the
   expected quote character).
 - Suffix and prefix aliases (`str_dots`, `str_full`, `str_tag_src`,
-  `str_tag_cse`) depend on the host string's layout —
+  `str_tag_cse`, `str_2sp`, `str_colon_sp`, `s_save_default`) depend
+  on the host string's layout —
   changing the host string content will silently break the alias.
