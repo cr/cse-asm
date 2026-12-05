@@ -184,7 +184,11 @@ and `$0291` = $80 (SHIFT+C= charset toggle locked), on m65
 `io_cse_keys` (CSE's SYSFLAGS bits; the program's are in its bank
 state), on both the three SID voice control registers
 ($D404/$D40B/$D412) = 0, on m65 those of SIDs 2–4 as well (`$D420`,
-`$D440`, `$D460` above); then `vic_reset`, `restore_colors` (m65:
+`$D440`, `$D460` above); on m65 and c128 then `quote_off` — `ESC O`,
+before any control code CSE sends: a program may return in quote
+mode (the KERNAL editor's flag is not swapped), and `$0E`, `$0B` and
+the colour code would print as glyphs after its `"`
+([screen.md § quote_off](screen.md#quote_off-m65-c128)); then `vic_reset`, `restore_colors` (m65:
 `theme_apply`, the theme without refilling the colour RAM, so the rows
 on the screen keep their highlighting — screen.md), `stop_cooldown` =
 1 after an NMI break (`dbg_reason` = `DBG_NMI`; on m65 a break that

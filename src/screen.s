@@ -19,6 +19,9 @@
         .export vic_reset
         .export kernal_screen_reset
 .ifdef PLATFORM_KERNAL_CHARSET
+        .export quote_off               ; repl.s: the hygiene's first
+.endif
+.ifdef PLATFORM_KERNAL_CHARSET
         .export set_charset             ; vic_reset's tail
 .endif
         .export cursor_row
@@ -921,20 +924,14 @@ screen_mode_set:
         sta LNMX                ; LNMX
         rts
 .else
-        ; A1: ESC O (quote and insert mode off — first, so what follows
-        ; is obeyed), HOME HOME (out of a program's window); the caller's
-        ; io_sync then tells the KERNAL CSE's cursor.  No line links.
+        ; A1: HOME HOME (out of a program's window; ESC O went first,
+        ; quote_off, the hygiene's opening); the caller's io_sync then
+        ; tells the KERNAL CSE's cursor.  No line links.
   .ifdef PLATFORM_KERNAL_TEXT
-        lda #$4F                ; ESC O
-        jsr io_esc
         jsr io_geometry         ; HOME HOME, then the display the program
                                 ;   left active (c128: it may have switched
                                 ;   it): its geometry and $D030 bit 0
   .else
-        lda #$1B                ; ESC
-        KCALL CHROUT
-        lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
-        KCALL CHROUT
         jsr io_home             ; HOME HOME
   .endif
   .ifdef PLATFORM_KEY_CELLS
@@ -946,6 +943,27 @@ screen_mode_set:
   .endif
 .endif
 .endproc
+
+.ifdef PLATFORM_KERNAL_CHARSET
+; ═════════════════════════════════════════════════════════
+; quote_off — ESC O: the editor's quote and insert modes off.  The
+; hygiene's first (repl.s): a program may return in quote mode — the
+; flag is the KERNAL editor's, above the swapped zero page (c128) or in
+; the unswapped base page (m65) — and the control codes CSE sends after
+; it ($0E, $0B, a colour) would print as glyphs.  An ESC sequence is
+; obeyed in quote mode.  Clobbers A, X, Y.
+; ═════════════════════════════════════════════════════════
+quote_off:
+  .ifdef PLATFORM_KERNAL_TEXT
+        lda #$4F                ; ESC O
+        jmp io_esc
+  .else
+        lda #$1B                ; ESC
+        KCALL CHROUT
+        lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
+        KJMP CHROUT
+  .endif
+.endif
 
 ; ═════════════════════════════════════════════════════════
 ; newline — advance to next row, scroll if at bottom

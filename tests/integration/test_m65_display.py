@@ -266,7 +266,9 @@ def test_cursor_show_inverts_the_cell_in_the_modes_bank(emu):
 
 # ── kernal_screen_reset ────────────────────────────────────────────
 
-def test_kernal_screen_reset_ends_quote_mode_and_the_window(emu_each):
+def test_quote_off_and_kernal_screen_reset_end_quote_mode_and_the_window(emu_each):
+    """screen.md § quote_off, § kernal_screen_reset: the hygiene's ESC O
+    (quote_off, first) and the reset's HOME HOME (the window)."""
     emu = emu_each
     set_mode(emu, "80x25")
     for row, col, key in ((2, 3, "T"), (10, 40, "B")):   # a program's window
@@ -275,6 +277,7 @@ def test_kernal_screen_reset_ends_quote_mode_and_the_window(emu_each):
         kernal(emu, BSOUT, a=ord(key))
     kernal(emu, BSOUT, a=0x22)                           # and quote mode
     emu.inject_key(ord("K"))                             # typed while the program ran
+    call(emu, "quote_off")
     call(emu, "kernal_screen_reset")
     call(emu, "io_kbhit")
     assert emu.a == 0                                    # dropped, as the c64's $C6 = 0

@@ -683,6 +683,19 @@ def test_a_programs_output_stays_above_the_prompt(s, key):
     assert rows[k:k + 4] == ["line1", "line2", "line3", "; rts"], s.screen()
 
 
+def test_a_program_left_in_quote_mode_prints_nothing_of_cses(s):
+    """repl.md § hygiene_after_userland: ESC O first — a program that
+    prints a `"` and returns leaves the KERNAL editor in quote mode (its
+    flag in the unswapped base page), and CSE's `$0E` and colour code
+    after it would print as glyphs."""
+    s.poke(USER, [0xA9, 0x22, 0x20, 0xD2, 0xFF, 0x60])   # LDA #'"' · JSR BSOUT · RTS
+    s.type("x")
+    s.type(f"j ${USER:x}")
+    rows = [r.rstrip() for r in s.rows()]
+    k = rows.index("; rts")
+    assert rows[k - 1] == '"', s.screen()
+
+
 def test_a_step_over_bsout_keeps_its_output(s):
     s.poke(USER, [0xA9, 0x48, 0x20, 0xD2, 0xFF, 0xA9, 0x0D, 0x20, 0xD2, 0xFF, 0x60])
     s.type("x")

@@ -11647,7 +11647,25 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   page).  Desired: the last byte checked too (`run_write_ok` with a
   count of 3, or the length before the write) on both platforms.
 
-- [ ] **Behavioural — control codes reach CHROUT before ESC O.**
+- [x] **Behavioural — control codes reach CHROUT before ESC O** —
+  **fixed 2026-12-05** on both (c128 and m65): ESC O moved out of
+  `kernal_screen_reset` into `quote_off` (screen.s,
+  `PLATFORM_KERNAL_CHARSET`), the hygiene's first after `PLAT_HYGIENE`.
+  Reproduced first, and reframed: on the c128 the case and the lock
+  did end up right (the KERNAL applies them in quote mode too) — the
+  bug is what shows: the program's row read `"nke`, the three codes
+  printed after its quote; the m65 the same.  Tests:
+  test_c128_transit.py
+  `test_a_program_left_in_quote_mode_prints_nothing_of_cses` (40 and
+  80 columns) and test_m65_repl.py's of the same name (both failed
+  before).  c128 23 966 → 23 969, m65 31 404 → 31 407 (+3 each).
+  The c128's packed area then ran 2 B past the floor `1.8700`:
+  `c128_swap` / `fkey_swap` (KERNAL-free) moved to `XCODE`, the
+  break's fall-through a `jmp` (c128 23 972, the floor kept with 98 B
+  to spare, XHIGH 192 B left).  test_m65_display.py's quote-mode test
+  calls `quote_off` before `kernal_screen_reset` now.
+  The original entry: **Behavioural — control codes reach CHROUT
+  before ESC O.**
   `hygiene_after_userland` runs `vic_reset` (c128: `$0E`, `$0B`
   through CHROUT) and `restore_colors` (the colour code) before
   `kernal_screen_reset`'s ESC O; the editor's quote flag lies above

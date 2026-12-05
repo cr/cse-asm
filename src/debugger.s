@@ -703,8 +703,9 @@ font_swap:
         rts
 .endif
 .ifdef PLATFORM_C128
-        jsr zp_exchange             ; then CSE's $D030 and keys' lengths
-        ; fall into c128_swap
+        jsr zp_exchange             ; then CSE's $D030, font and keys' lengths
+        jmp c128_swap
+        SEG_XCODE                   ; (KERNAL-free: XHIGH, out of the packed area)
 ; c128_swap — swap $D030 and the function keys' ten lengths (bank 0's
 ; PKYBUF) with um_d030 / um_fkeys; fkey_swap the lengths alone (the cold
 ; start, Q).  Common RAM's bottom widened to 8 K around the copy, so
@@ -757,6 +758,7 @@ fkey_swap:
         lda #RCR_CSE
         sta MMU_RCR
         rts
+        .segment "CODE"
 .endif
 .ifndef PLATFORM_ZP_SWAP
         ; fall through

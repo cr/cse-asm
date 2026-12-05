@@ -265,6 +265,22 @@ def test_a_programs_vic_bank_survives_a_break(at_prompt):
     assert emu.memory.io[0xD00] & 3 == 2
 
 
+def test_a_program_left_in_quote_mode_prints_nothing_of_cses(either):
+    """repl.md § hygiene_after_userland: ESC O first, so the control
+    codes after it — `$0E` and `$0B` (vic_reset), the colour code — are
+    obeyed, not printed: the editor's quote flag lies above the swapped
+    zero page, and a program that prints a `"` and returns leaves it on
+    (before: `"nke`, the three codes as glyphs after the quote)."""
+    emu = either
+    quote = asm(lda(0x22), [0x20, 0xD2, 0xFF], 0x60)    # LDA #'"' · JSR CHROUT · RTS
+    run(emu, quote, b"@ $2000\rG\r")
+    idle(emu)
+    rows = [emu.screen_text(r).rstrip() for r in range(25)]
+    at = rows.index("; rts")
+    assert rows[at - 1] == '"', rows[at - 1]
+    assert font(emu)[1] == 0x80
+
+
 def test_q_gives_basic_its_character_set_back(either):
     """main.md § Exit path (the operator's NIT, 2026-12-05): `Q` leaves
     the C128 in BASIC's upper-case/graphics set with the SHIFT+C= switch

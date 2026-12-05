@@ -272,7 +272,9 @@ seed_bank_state) and begin as a `RUN` does, a plain `j` begins in
 what the last run or `M` left (§ `j` / `g`).
 
 **On c128** (C3a): as c64 — `sei`, `in_userland := $40`,
-`patch_all` —, then the c128's swap back (`c128_swap`: `$D030`, the
+`patch_all` —, then the c128's swap back (`c128_swap`, KERNAL-free
+in `XCODE` with `fkey_swap`, which the break's entry reaches by a
+`jmp`: `$D030`, the
 font selection — VM1 with common RAM's bottom widened to 4 K, LOCKS'
 and COLOR's bit 7, `$DD00`'s VIC bank bits —, the function keys'
 lengths), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0

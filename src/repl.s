@@ -67,6 +67,9 @@
         .import newline, restore_colors, reset_screen, vic_reset
         .import pg_rows                 ; screen.s: the paging's count
         .import kernal_screen_reset
+.ifdef PLATFORM_KERNAL_CHARSET
+        .import quote_off               ; screen.s: ESC O, the hygiene's first
+.endif
         .import theme_border, theme_bg, theme_fg
 .ifdef PLATFORM_HILITE
         .import hl_row, hl_comment, hl_string   ; hilite.s
@@ -4751,6 +4754,9 @@ hygiene_after_userland:
         ; (their control registers zeroed to release any gates left on
         ; — write-only registers, so no read-modify-write of bit 0).
         PLAT_HYGIENE
+.ifdef PLATFORM_KERNAL_CHARSET
+        jsr quote_off           ; ESC O before any control code: a program
+.endif                          ;   may return in quote mode
         jsr vic_reset           ; CSE's text mode (c64: also $DD00; screen.md)
 .ifndef PLATFORM_COLOUR_CELLS
         jsr restore_colors      ; border/bg/fg + color RAM + CHROUT colour

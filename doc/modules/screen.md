@@ -34,7 +34,7 @@ and its `ESC` functions (`reset_screen`: `restore_colors`, then `$93`;
 `newline`'s scroll: in 40 columns the c64's own inside `copy_1000`'s
 `$D506` bracket, the editor's link bits shifted as `ESC V` shifts them,
 in 80 columns `ESC V` through cse_io's `io_esc`; `kernal_screen_reset`:
-the m65's body, its `ESC O` through `io_esc`, its `HOME HOME` inside
+the m65's body, its `HOME HOME` inside
 `io_geometry`, whose c128 tail is `set_speed` (cse_io.s) — the display
 the program left active, which a program may switch); one colour, as on c64 —
 `restore_colors` is the c64's (border, background, the colour RAM
@@ -169,14 +169,27 @@ state, so sanitizing it on every `reset_screen` would corrupt later
 positioning.  `kernal_screen_reset` is the dedicated sanitizer, run
 only when control returns from user code.
 
+### quote_off (m65, c128)
+
+**In:** none
+**Out:** `ESC O` through `BSOUT` (c128: `io_esc`) — the KERNAL
+editor's quote and insert modes off.  `hygiene_after_userland`'s
+first after `PLAT_HYGIENE`: the flag is the editor's, above the
+swapped zero page (c128) or in the unswapped base page (m65), so a
+program that prints a `"` and returns leaves it on, and the codes CSE
+sends next — `$0E` and `$0B` (`vic_reset`), the colour code — would
+print as glyphs (`"nke`, before).  An `ESC` sequence is obeyed in
+quote mode.
+**Clobbers:** A, X, Y, and what `CHROUT` clobbers
+
 ### kernal_screen_reset
 
 **In:** none
 **Out:** c64: KERNAL screen-edit ZP reset to its post-init state (the
-table below), the keyboard buffer empty (`$C6` = 0).  m65: `ESC O`
-(quote and insert mode off) and `HOME HOME` (out of a program's
-window) through `BSOUT`, then `io_kbd_flush`.  c128: `ESC O`, then
-`io_geometry` (its `HOME HOME` first, `set_speed` its tail) — the geometry
+table below), the keyboard buffer empty (`$C6` = 0).  m65:
+`HOME HOME` (out of a program's window) through `BSOUT`, then
+`io_kbd_flush`.  c128: `io_geometry` (its `HOME HOME` first,
+`set_speed` its tail) — the geometry
 and `$D030` bit 0 of the display the program left active, so a program
 that switched between 40 and 80 columns leaves CSE on the new display
 — then `IO_KBD_FLUSH`.  The typed keys are dropped on every platform.
