@@ -12903,6 +12903,24 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Debugger
 
+- [ ] **The run premise's character set: upper case / graphics** (the
+  operator, 2026-12-05: "when setting up userspace to sys state before
+  running, also make the charset uppercase").  Today a program starts
+  in CSE's own set, lower / upper case: the C64's `vic_reset` writes
+  `$D018` = `$16` (and `$0291` = `$80` locks SHIFT+C=), the m65's and
+  the c128's send `$0E` through `BSOUT` (the c128 also `$0B`, the
+  lock) — userland_contract.md § 7's first guarantee says so.  A
+  program started from BASIC with `SYS` after power-on finds the
+  upper case / graphics set (C64 `$D018` = `$15`, the `$8E` code
+  elsewhere), so a fresh start (`j`, `g`: the premise CSE sets up)
+  should give it that; CSE's own screen goes back to its set on every
+  return (`vic_reset`, as today).  To decide at the design: whether a
+  resume (`c`, `t`, `o`) keeps the set the program last had (the C64
+  does not save `$D018` today: a resumed program runs in CSE's), and
+  whether the SHIFT+C= lock is lifted for the program as BASIC leaves
+  it.  Docs: userland_contract.md § 2 and § 7, platform_layer.md's
+  user transitions, the README's run section.
+
 - [ ] `t` into a `JSR` whose target is ROM (`$E000+`) steps over it,
   as designed — a ROM target cannot take the step BRK — but silently.
   Print a note (e.g. `; rom → over`) so the user sees why the step did
