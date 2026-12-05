@@ -996,7 +996,9 @@ SCROLL) 95 blocks, the floor `1.8700` (the C64 builds 84 and 83, m65
 floor still `1.8700` (246 B of the packed area free; the C64 builds 82
 and 81, m65 120); M4's L4 (2026-12-05, after the 40 columns' speed
 fixes, +166 B, and the `;!rom` note, +27) 94 blocks, the floor
-`1.8700`.  The
+`1.8700`.  The m65's budget went 120 → 121 blocks with M5's machine
+state (2026-12-05: the audio DMA paused, the speed bits, CSE's own
+palette bank — +110 B).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
