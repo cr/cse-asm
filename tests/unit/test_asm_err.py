@@ -14,7 +14,7 @@ test_each_entry_writes_its_code_and_unwinds, per entry point:
     asm_cpu_error      — CPU-gate rejection                   (code 2)
 
 All share an unwind body: SP restored to `_asm_saved_sp`, asm_err_code
-written, kernal_bank_in called, A=0/X=0 on return.
+written, kernal_bank_in called, A = 0 and Z = 1 on return.
 
 Test protocol simulates what asm_line does at entry: save the pre-jsr
 SP into _asm_saved_sp, push dummy "nested jsr" bytes, then jmp to the
@@ -67,8 +67,9 @@ def _run_error(asm_syms, error_entry, preset_err_code=None, nested_depth=6):
 @pytest.mark.parametrize("entry,code", [
     ("asm_error", 0), ("asm_expr_error", 1), ("asm_cpu_error", 2)])
 def test_each_entry_writes_its_code_and_unwinds(asm_syms, entry, code):
-    """The code written, A = X = 0, and SP unwound past every nested jsr to
-    `_asm_saved_sp` (else the RTS would pop a $AA marker, not the sentinel)."""
+    """The code written, A = 0 with Z = 1, and SP unwound past every nested
+    jsr to `_asm_saved_sp` (else the RTS would pop a $AA marker, not the
+    sentinel)."""
     cpu, mem = _run_error(asm_syms, getattr(asm_syms, entry), preset_err_code=0xAB,
                           nested_depth=8)
-    assert (mem[asm_syms.asm_err_code], cpu.a, cpu.x, cpu.sp) == (code, 0, 0, 0xFF)
+    assert (mem[asm_syms.asm_err_code], cpu.a, cpu.p & 0x02, cpu.sp) == (code, 0, 0x02, 0xFF)

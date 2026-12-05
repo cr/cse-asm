@@ -19,7 +19,7 @@ an `asm_line` call (after `asm_line` stored `_asm_saved_sp`).
 **Out:** does not return to the jumper — writes `asm_err_code = 0`,
 restores SP from `_asm_saved_sp`, calls `kernal_bank_in` (c64:
 `KERNAL_BANK in`, empty on m65 and c128), and returns
-A = 0, X = 0 to `asm_line`'s caller.
+A = 0 (Z = 1) to `asm_line`'s caller.
 **Clobbers:** A, X, SP
 
 Jumped to by `addr_mode.s` (`mode_parse`) on a malformed operand.
@@ -120,7 +120,7 @@ asm_line:                         asm_syntax_error:
   stx _asm_saved_sp                 ldx _asm_saved_sp
   jsr kernal_bank_out               txs            ; unwind
   …                                 jsr kernal_bank_in
-                                    lda #0 / tax   ; return 0
+                                    lda #0         ; return 0
                                     rts            ; to asm_line's caller
 ```
 

@@ -24,9 +24,9 @@ offsets), `asm_out` (ZP, where the bytes go), `asm_cpu` (ZP, CPU
 mode — the global enumeration of
 [build_system.md § Builds and CPU sets](../build_system.md#builds-and-cpu-sets)).
 **Out (success):** A = byte count (1–3 on the C64 builds; 1–5 on the
-m65 build, prefixes included), X = 0; the bytes at `[asm_out]`;
+m65 build, prefixes included), Z from it; the bytes at `[asm_out]`;
 `asm_out` advanced past them; `asm_len` = byte count.
-**Out (error):** A = 0, X = 0, `asm_err_code` = the category
+**Out (error):** A = 0 (Z = 1), `asm_err_code` = the category
 ([asm_err.md § Error categories](asm_err.md#error-categories)); for
 an expression error `last_err` (expr.s) holds the detail code.
 **Clobbers:** A, X, Y; `asm_ptr` (advanced), `asm_opr`,

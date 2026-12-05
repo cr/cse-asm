@@ -5,8 +5,8 @@
 ; Owns the error-signalling contract for the single-line assembler
 ; pipeline: asm_line -> addr_mode -> _au_read_val -> expr_eval.  Any
 ; error anywhere in that chain lands here; the handler unwinds the
-; 6502 SP to the snapshot taken at asm_line entry and returns 0 to
-; asm_line's caller in one step (longjmp-style).
+; 6502 SP to the snapshot taken at asm_line entry and returns 0 (Z = 1)
+; to asm_line's caller in one step (longjmp-style).
 ;
 ; Three error categories are represented by a single byte
 ; (asm_err_code) so callers can dispatch the right user-visible tag.
@@ -83,6 +83,5 @@ asm_syntax_error:
         ldx _asm_saved_sp
         txs                     ; restore SP (unwind nested jsrs)
         KERNAL_BANK in          ; pair the bank_out from asm_line entry
-        lda #0
-        tax                     ; return 0 (A=lo, X=hi=0)
+        lda #0                  ; return 0, Z = 1
         rts

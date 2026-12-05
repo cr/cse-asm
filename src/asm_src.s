@@ -1974,8 +1974,7 @@ BASIC_REM = $8F
         FAR_BANK asm_out, BANK_CSE
         lda #<_insn_buf
         ldx #>_insn_buf
-        jsr asm_line
-        tax
+        jsr asm_line            ; A = the length, Z from it
         beq @bad
         ldx #0
 @emit:  lda _insn_out,x

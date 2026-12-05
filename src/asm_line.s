@@ -176,8 +176,7 @@ asm_line:
 
         ; ── bank back in.  bank_in clobbers A, so reload asm_len after.
         KERNAL_BANK in
-        lda asm_len             ; success: return byte count
-        ldx #0                  ; hi byte = 0
+        lda asm_len             ; success: return byte count, Z from it
         rts
 
 ; ── _asm_imm_chk — an IMM operand must fit a byte ───────────────────────────
