@@ -220,6 +220,7 @@ SCREEN          = $0400
 COLOR_RAM       = $D800
 SCREEN_WIDTH    = 40
 SCREEN_HEIGHT   = 25
+SPLASH_INFO     = 4             ; the splash's info rows (cmd_info's: zp, low, low, work)
 SCREEN_WIDTH_MAX = SCREEN_WIDTH ; the widest mode (line_buf)
 MEM_ROW_MAX     = 8             ; the most bytes an `m` row shows or edits
 LINE_MAX        = 39            ; a source line's length (the assembler's read,
@@ -395,6 +396,7 @@ REPL_COLOUR     = $F000
 
 SCREEN_WIDTH_MAX = 80               ; the widest mode (line_buf)
 SCREEN_HEIGHT_MAX = 50              ; the tallest (scr_lo / scr_hi): 80 x 50
+SPLASH_INFO     = 7                 ; the splash's info rows (cmd_info's)
 MEM_ROW_MAX     = 16                ; an `m` row: 16 bytes in 80 columns (8 in 40),
                                     ; an edit up to 16 in either (repl.md, By width)
 LINE_MAX        = 79                ; a source line's length (D-P2-5): 80 columns' last
@@ -506,6 +508,7 @@ SCREEN          = $0400             ; the VIC's, bank 0
 COLOR_RAM       = $D800
 SCREEN_WIDTH_MAX = 80               ; the widest mode, the VDC's (line_buf)
 SCREEN_HEIGHT_MAX = 25              ; both displays' rows (scr_lo / scr_hi)
+SPLASH_INFO     = 3                 ; the splash's info rows (cmd_info's: zp, work, ext)
 MEM_ROW_MAX     = 16                ; an `m` row: 16 bytes in 80 columns (8 in 40)
 LINE_MAX        = 79                ; a source line: 80 columns' last column (the m65's)
 VDC_REG         = $D600             ; write: the register; read: the status (bit 7 ready)

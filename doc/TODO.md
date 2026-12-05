@@ -11775,7 +11775,14 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   colour RAM static as the C64's — the KERNAL editor's line links
   then no longer follow the screen, which `PLATFORM_KERNAL_TEXT`'s
   output may rely on: to read in the ROM first.
-- [ ] **The splash sits too high** (the operator, 2026-12-05).  The
+- [x] **The splash sits too high** — **fixed 2026-12-05**: main.s
+  step 13 starts it at the last row less `SPLASH_INFO` + 5 on every
+  platform (platform.inc: the info rows, c64 4, m65 7, c128 3), the
+  C64's and the m65's start rows the same values as before; the
+  c128's splash now ends on row 22, one blank row above the prompt.
+  0 B everywhere.  Test: test_c128_repl.py
+  `test_the_splash_ends_one_row_above_the_prompt` (failed before: rows
+  12 to 18).  The original entry (the operator, 2026-12-05).  The
   c128 takes the m65's rule (`scr_last_row` − 12, main.s step 13: the
   m65's `i` rows are three more), but its splash has three info rows,
   so it ends on row 18 with five blank rows above the prompt; the

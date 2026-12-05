@@ -141,3 +141,15 @@ def test_an_interrupt_inside_the_scroll_comes_back_to_it(at_prompt, kind):
         run = copy.deepcopy(emu)
         getattr(run, f"schedule_{kind}")(i)
         assert _scroll(run)[1:] == want, f"{kind} at step {i}"
+
+
+def test_the_splash_ends_one_row_above_the_prompt(at_prompt):
+    """main.md § Layer 1 step 13 (the operator, 2026-12-05): the splash
+    starts at the last row less its own height — its info rows (three on
+    the c128) and five more — so, as on the C64, it ends one blank row
+    above the prompt."""
+    rows = [at_prompt.screen_text(r).rstrip() for r in range(25)]
+    top = next(r for r, t in enumerate(rows) if t.startswith("; cse v"))
+    man = next(r for r, t in enumerate(rows) if t.startswith("; man:"))
+    assert (top, man) == (16, 22), rows
+    assert rows[23] == ""

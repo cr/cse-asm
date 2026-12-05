@@ -554,7 +554,11 @@ resident rest — page `$08` and steps 12–14.
     `set_charset`), then `reset_screen`.  The character set comes
     before the clear: on c128 the `$0E` sets bit 7 of the editor's
     attribute `$F1`, which the VDC's clear copies into every cell.
-13. **Splash** — version line, `cmd_info` in splash mode (its rows:
+13. **Splash** — from the last row less its own height,
+    `SPLASH_INFO` + 5 (platform.inc: the info rows `cmd_info` prints —
+    c64 4, m65 7, c128 3 —, the version, the manual and three blank
+    rows), so on every platform it ends one blank row above the
+    prompt: version line, `cmd_info` in splash mode (its rows:
     [repl.md § Splash screen](repl.md#splash-screen)), manual line,
     cursor to the prompt row (`prompt_row`, `refresh_body`'s tail).
 14. **`jmp main_loop_top`** — enter the REPL, SP = `STACK_TOP`.  The
@@ -573,7 +577,7 @@ resident rest — page `$08` and steps 12–14.
 | 10 | absent as on c64: CSE's base page is full up to the stub (`__ZP_LAST__` = `ZP_FILL_END` = `<STUB_BASE`, asserted at link time); base page 0, the user's, is not touched |
 | 11 | `$00` over the program region (`PROG_LO`–`PROG_HI`) by one DMA fill job (this wipes the PRG image and the loader, as on the C64) |
 | 12 | `hw_reinit_body`'s m65 body (§ hw_reinit_body): `cur_addr` = `workstart` (`$2000`: `$0800` is the screen), `io_init` reads the geometry (`io_geometry`), `set_charset` (screen.s's, `vic_reset`'s tail) sends `$0E` through `BSOUT`; `reset_screen` is screen.s's m65 body ([screen.md](screen.md)) |
-| 13 | the splash from row height − 13 (an empty row above the prompt, as on c64), `cmd_info`'s m65 free rows ([repl.md § Splash screen](repl.md#splash-screen)), the prompt on the last row |
+| 13 | the splash from the last row less `SPLASH_INFO` + 5 (height − 13: an empty row above the prompt, as on c64), `cmd_info`'s m65 free rows ([repl.md § Splash screen](repl.md#splash-screen)), the prompt on the last row |
 
 The order is load-bearing.  `_main` must reach `main_loop_top`
 without `cse_brk_handler` or `cse_recover` ever being entered —

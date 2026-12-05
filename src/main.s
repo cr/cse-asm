@@ -443,13 +443,15 @@ _main:                          ; In: A = Y = 0
         jsr hw_reinit_body
         jsr reset_screen
 
-        ; ── 13. Splash ──
+        ; ── 13. Splash: from the last row less its own height — the
+        ;       version, a blank, the info rows, a blank, the manual, a
+        ;       blank above the prompt — on every platform ──
 .ifndef PLATFORM_GEOMETRY
-        lda #SCREEN_HEIGHT - 10
+        lda #SCREEN_HEIGHT - 1 - (SPLASH_INFO + 5)
 .else
         lda scr_last_row
         sec
-        sbc #12                 ; height − 13: the m65 rows are three more
+        sbc #SPLASH_INFO + 5
 .endif
         jsr splash_row
         lda #<VERSION_STR
