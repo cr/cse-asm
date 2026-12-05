@@ -2342,7 +2342,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** ✓ | Files, data — **closed 2026-12-05**: A5 (`.out`) and A3 (`.bin`) ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) ([the record](#m3--a4-d-the-record-2026-12-05)), the gate ([Code review 8](#code-review-8-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** ✓ | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)), Code review 9 ([the record](#code-review-9-the-record-2026-12-05)), L5 (CLR keeps the row's prompt) **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)), L4's ROM note **done 2026-12-05** ([the record](#m4--l4-the-rom-note-the-record-2026-12-05)); **closed** — the run time and the fast trace deferred to the next version | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
-| **M5** | m65 only — **planned 2026-12-05** ([the plan](#m5--the-mega65s-own-items-the-plan-2026-12-05-for-the-operators-rulings)) | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
+| **M5** | m65 only — **planned 2026-12-05** ([the plan](#m5--the-mega65s-own-items-the-plan-2026-12-05-ruled)): the machine state and `M`; the F-keys and the undo journal to v1.3 | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
 
@@ -5576,7 +5576,7 @@ RAM), the c128's `test_t_over_a_rom_call_says_so` (under `g`).
 note; A6, the run time and the fast trace chain deferred to the next
 version by the operator.
 
-### M5 — the MEGA65's own items: the plan (2026-12-05, for the operator's rulings)
+### M5 — the MEGA65's own items: the plan (2026-12-05, ruled)
 
 *The operator, 2026-12-05: "Start M5."*  Four items, MEGA65 only
 ([§ m65 only](#m65-only)), each its own CDD cycle.  **Room**: CSE's
@@ -5642,6 +5642,13 @@ later).
 **Order recommended**: 2 (small, fidelity), 1, 3, then 4 (the
 largest).  Each starts with its Step 1 delta in the docs; the budget
 raises come as the blocks are crossed.
+
+**The operator's rulings (2026-12-05):** "Defer 2 and 4 to v1.3, do 1
+and 3."  The numbers are those of the plan as presented in the
+conversation (1 the machine state, 2 the function keys, 3 `M`, 4 the
+undo journal), which ordered them by the recommendation: so **the
+machine state (this section's item 2, all four pieces) and the `M`
+encoder are M5**; the function keys and the undo journal go to v1.3.
 
 ### The assembler (the focus)
 
@@ -5898,9 +5905,9 @@ without an object format.
 
 The m65's 4 K take these without a size round.
 
-- [ ] **F4–F8 bindings; F9–F14 and the ALT combinations decided**
+- [ ] **v1.3** (the operator, 2026-12-05): **F4–F8 bindings; F9–F14 and the ALT combinations decided**
   (§ Ideas › Keyboard & input; § M65 › Keys).
-- [ ] **The undo journal with redo** (§ Ideas › Features): the
+- [ ] **v1.3** (the operator, 2026-12-05): **The undo journal with redo** (§ Ideas › Features): the
   journal in the source bank.
 - [ ] **The rest of the machine state across a break** (§ Ideas › The
   machine state across a break): the CPU speed put back, the I/O
