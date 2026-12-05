@@ -11757,6 +11757,55 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   KHIGH, the RAM under the I/O — the names and the screen save —,
   XHIGH).  A design for the operator: which rows, and whether the
   splash shows the same subset as on the C64.
+- [ ] **Severe — after `Q`, the next `SYS` runs the program with I and
+  D set, and BASIC comes back in decimal mode** (the operator,
+  2026-12-05; found on x128 the same day).  The loader keeps its
+  copier's state in `$02–$07` (`cp_y`, `ptr1`, `ptr2`, `cp_n`,
+  loader.s) — BASIC 7's `SYS` cells: `$02` the bank, `$03/$04` the
+  address, `$05` the status register, `$06–$08` A, X, Y.  `_main`'s
+  snapshot (`COLD_ZP`) is taken after the copies, so it holds the
+  copier's last values, and `Q` writes them back: `$05` = `$7C`
+  (`ptr2`'s high byte — V, D, I set), `$06` = `$02`.  BASIC's `SYS`
+  loads P from `$05`: the program runs with I and D set and returns
+  with D still set (P `$28` back in BASIC), so BASIC goes on in
+  decimal mode — on the machine no cursor and no key reaching BASIC
+  (the operator); on x128 a line fed into the buffer hangs in the
+  tokenizer (its pointer `adc`s go wrong; `PRINT 1+1` loops at
+  `$43D8–$43DF`).  In CSE the same program is fine: `g`/`j` set P.
+  Scenario (x128, the pinned ROMs): `RUN "CSE"`, `Q`, `LOAD "P.",8`,
+  `RUN` of any `.bas` program that ends in `rts`, then any statement;
+  with `$05` cleared after `Q`, `PRINT 1+1` answers ` 2`.  A
+  `Q`/`RUN` without the `LOAD` hides it only until the next `SYS`.
+  The c64 and the m65 are clear: the C64's `SYS` keeps its registers
+  at `$030C–$030F`, and the m65's `Q` is a reset.
+  Desired: the loader leaves `$02–$07` as the `SYS` found them (push
+  them at entry, pull them before `jmp _main` — page 1 is common RAM
+  in every configuration the loader uses; the loader's bytes only,
+  nothing resident), so the snapshot holds BASIC's own values and `Q`
+  restores the state the loader was called in.  Test first
+  (test_c128_loader.py, C128Emu): through the loader to the prompt,
+  `COLD_ZP`'s `$02–$07` are the bytes they held at the `SYS`.
+- [ ] **NIT — the cold start shows upper case, then flips to lower
+  case** (the operator, 2026-12-05).  The splash's rows appear in
+  BASIC's upper case / graphics set and the set switches to lower /
+  upper case afterwards: it looks strange.  Desired: the character set
+  switched before the first row is printed.  Check the C64 and the
+  m65 for the same order.
+- [ ] **NIT — `Q` leaves the c128 in lower case** (the operator,
+  2026-12-05).  BASIC's `READY.` after `Q` is in CSE's lower / upper
+  case set (the VIC's shadow `$0A2C` = `$16` against BASIC's `$14`).
+  Desired: `Q` puts back the set BASIC had at the cold start (the
+  shadow saved with the rest), as the run premise will for a program
+  (§ Planned › Debugger, *The run premise's character set*).
+- [ ] **NIT — the loader's `10 SYS 7181` stays in BASIC's text** (the
+  operator, 2026-12-05).  After `Q`, BASIC's program is still the
+  loader's stub (TXTTAB `$1C01`, the text top at `$7913`, the PRG's
+  end) unless an assembly overwrote it, so `Q` looks re-entrant: `RUN`
+  re-enters the loader, which starts a broken CSE (an empty screen
+  with a prompt that seems to work).  Desired: the loader NEWs its own
+  stub (`$1C01/$1C02` = 0, the text top `$1C03`), so after `Q` BASIC
+  holds nothing — or what a `.bas` assembly put there, which `RUN`
+  runs as today.
 
 ### Bugs — both platforms
 
