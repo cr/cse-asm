@@ -2356,9 +2356,21 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   `1.8000` line for the file family's KERNAL-calling code; the
   function-ROM fact (`$6A` ↔ `$6B` on bank 9) recorded on `x128`
   first ([§ C7c](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)).
-- [ ] **The c128's 512-symbol question**: where a 512-slot table and
+- [ ] **v1.3** (the operator, 2026-12-05: "We will keep the c128 at
+  256 symbols and revisit later") **The c128's 512-symbol question**: where a 512-slot table and
   its heap would go on the c128 (RAM 1 past the screen save, the I/O
   block); the c128's help popup waits on it (C7c ruling 3).
+  **For the revisit** (read 2026-12-05): the m65's `PLATFORM_SYM_512`
+  path in symtab.s is platform-neutral (entries through `(_st_ptr),y`,
+  the heap through `HEAP_IN` / `FAR_*`, the 32-bit value bytes under
+  `PLATFORM_WIDE`) and would carry over by the trait, but for: its
+  8-byte entries (×8 by three shifts) — 4 096 B, the floor `1.7D00`,
+  below the `1.8000` line; 6-byte entries (the c128 never uses bytes
+  6–7) make 3 072 B and the floor `1.8100`, the index ×6; its
+  `SYM_HEAP_SIZE` `$1F00` (the m65's bank 3) — the c128's heap can grow
+  in place to 3 096 B (792 B free beside the screen save); three more
+  zero-page cells (`$8F` and the holes `$2A–$2B`, `$31–$32`); the
+  512-slot path's code size against the arrays', unmeasured.
   **Measured 2026-12-05, for the operator's ruling:** the table is a
   struct of arrays at 6 B a slot in KBSS (the packed area's floor end:
   256 slots 1 536 B); 512 slots add 1 536 B — the floor `1.8700` →
