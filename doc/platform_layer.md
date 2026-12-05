@@ -1260,16 +1260,16 @@ kept, N/Z from A, as the VIC's.  The VDC's screen is its RAM at
 `RUN`-started `SYS`, recorded).  **The row stream** (code review 4):
 the source editor's render writes a row through the VDC's
 auto-incrementing update address — `row_at` (cse_io.s, `SCR_ROW_AT`)
-sets registers 18 / 19 once and selects register 31, `row_sta`
-(`SCR_ROW_STA`) writes each cell after the ready bit — about a fifth
+sets registers 18 / 19 once and selects register 31, `SCR_ROW_STA`
+writes each cell after the ready bit — about a fifth
 of the cell entry's cycles (C128Emu, a 32-line text: `ed_render`
 379 494 cycles → 155 080, 190 ms → 78 ms at 2 MHz; in 40 columns
-`row_sta` was the cell entry, 6 cycles a cell more: 132 770 → 138 440;
+the row's store was the cell entry, 6 cycles a cell more: 132 770 → 138 440;
 since 2026-12-05 the 40 columns' row stores its cells plain inside
 `copy_1000`'s `$D506` bracket when the source lies at `$1000` or
 above — entering the editor 116 601 → 73 861 cycles, the C64's 59 480
 — and `SCR_ROW_STA` writes the VDC's stream inline: 117 290 → 108 528
-in 80, [cse_io.md § row_at](modules/cse_io.md#row_at--row_sta--row_end-c128)).
+in 80, [cse_io.md § row_at](modules/cse_io.md#row_at--row_end-c128)).
 Its premise is a recorded fact: no interrupt handler that runs inside
 a render writes `$D600` or `$D601` — the KERNAL's IRQ (`$FA65`: the
 editor's `$C194`, whose one VDC access, the 40 columns' cursor blink

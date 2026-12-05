@@ -45,7 +45,7 @@ or `$0000` (the VDC's, `$D7` bit 7; no bank, no colour pointer).  In
 `SCR_STA` entries, whose shared tails take the VDC's body: the address
 into registers 18 / 19, the byte through 31, each register after
 `$D600`'s ready bit (`vdc_put`); A, X, Y kept, N/Z from A.  A row the
-editor renders streams instead (`row_at` / `row_sta`, below).
+editor renders streams instead (`row_at` / `row_end`, below).
 
 cse_io.s owns the far routines on c128: `far_sta` and `far_lda` in its
 `COMMON` segment (common RAM) — and there `rawc`, the raw window's body
@@ -64,9 +64,9 @@ the pointer's own third byte) in A (platform.inc;
 [platform_layer.md § Far memory](../platform_layer.md#far-memory),
 [§ Display](../platform_layer.md#display)).
 
-### row_at / row_sta / row_end (c128)
+### row_at / row_end (c128)
 **In:** `row_at`: `ed_tmp` = a row's screen address, Y = 0 (its first
-column); `row_sta`: A = the next cell's screen code.  **Out:** `row_at`
+column).  **Out:** `row_at`
 sets `row_dir` (zp.s, `$8E`) to the row's mode, which `SCR_ROW_STA`
 reads inline:
 - **80 columns** (`row_dir` = `$40`, V): `row_at` sets the VDC's
@@ -81,10 +81,9 @@ reads inline:
   (`row_out`) and clears the mode.
 - **40 columns, the source below `$1000`** (`row_dir` = 0): no bracket
   (it would hide RAM 1's `$0400–$0FFF`, where the source lies); each
-  cell through `row_sta`, which is `scr_sta_ed_tmp` (the cell entry's
-  bank switch).
-**Clobbers:** `row_at` A, X; `row_end` A; `row_sta` nothing (A, X, Y
-kept).  The cells must come left to right, Y + 1 apart, with no other
+  cell through `scr_sta_ed_tmp` (the cell entry's bank switch), which
+  `SCR_ROW_STA` calls (A, X, Y kept).
+**Clobbers:** `row_at` A, X; `row_end` A.  The cells must come left to right, Y + 1 apart, with no other
 screen access between them but a cell entry's, and nothing that reads
 RAM 1 below `$1000` (platform.inc's `SCR_ROW_AT` / `SCR_ROW_STA` /
 `SCR_ROW_END`: editor.s's `ed_render_line`); no interrupt handler may

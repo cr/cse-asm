@@ -870,9 +870,10 @@ CIA1_PRB        = $DC01
 ; A row's cells written left to right from Y = 0, Y + 1 from one to
 ; the next, no other screen access between them (editor.s's
 ; ed_render_line): SCR_ROW_AT before the first, SCR_ROW_STA a cell.
-; c128: row_at / row_sta (cse_io.s) — in 80 columns the VDC's update
-; address set once a row and each cell a bare data-register write (its
-; address advances); row_at clobbers A, X.  Else SCR_ROW_AT is empty,
+; c128: row_at (cse_io.s) — in 80 columns the VDC's update address set
+; once a row and each cell a bare data-register write (its address
+; advances), in 40 a plain store inside row_at's bracket or the cell
+; entry scr_sta_ed_tmp; row_at clobbers A, X.  Else SCR_ROW_AT is empty,
 ; SCR_ROW_STA is SCR_STA.  ed_tmp's only.
 .macro SCR_ROW_AT name
   .ifdef PLATFORM_CELL_DRIVER
@@ -891,20 +892,20 @@ CIA1_PRB        = $DC01
     .if .not .xmatch({name}, ed_tmp)
         .error "SCR_ROW_STA: the row stream is ed_tmp's (cse_io.s)"
     .endif
-    .ifndef row_sta
-        .import row_sta
+    .ifndef row_dir
         .importzp row_dir
     .endif
+        _SCR_IMPORT sta, ed_tmp
         bit row_dir             ; row_at's mode: N the 40 columns' bracket,
         bpl *+6                 ;   V the 80 columns' stream, neither the
-        sta (ed_tmp),y          ;   cell entry (row_sta)
+        sta (ed_tmp),y          ;   cell entry (scr_sta_ed_tmp)
         bmi *+17                ; (always: bit's N)
         bvc *+12
         bit VDC_REG             ; the VDC ready
         bpl *-3
         sta VDC_DATA            ; the cell; the address advances
         bmi *+5                 ; (always: the ready bit's N)
-        jsr row_sta
+        jsr scr_sta_ed_tmp
   .else
         SCR_STA name
   .endif
