@@ -275,7 +275,7 @@ def test_kernal_call_check(tmp_path):
     assert AUDIT.kernal_call_count(tmp_path) == {"m.s": 2}
 
 
-def _m65_thunk_importers(map_path):
+def _thunk_importers(map_path):
     """{thunk: [importing modules]} from an ld65 map's imports list: the
     kc_<entry> symbols kc_thunks.o exports that a module imports."""
     text = map_path.read_text()
@@ -291,18 +291,30 @@ def _m65_thunk_importers(map_path):
     return out
 
 
+def _thunks_all_called(map_path, block):
+    """kc_thunks.s's block (its platform's `.ifdef` up to the next) has
+    one thunk per entry the build's map imports, none unused."""
+    text = (ROOT / "src" / "kc_thunks.s").read_text()
+    start = text.index(block)
+    end = text.find(".ifdef PLATFORM_", start + len(block))
+    body = text[start:end if end >= 0 else len(text)]
+    thunks = ["kc_" + e for e in re.findall(r"^\s*KC_THUNK\s+(\w+)", body, re.M)]
+    importers = _thunk_importers(map_path)
+    assert len(thunks) == len(set(thunks))
+    assert sorted(n for n in thunks if not importers.get(n)) == []
+    assert sorted(importers) == sorted(thunks)
+
+
 def test_m65_every_kernal_thunk_is_called(cse_m65_release_prg):
     """platform_layer.md § KERNAL calls: kc_thunks.s has one thunk per
     entry the m65 build calls — a missing one fails the link, an unused
     one (9 bytes) fails here."""
-    _, map_path = cse_m65_release_prg
-    text = (ROOT / "src" / "kc_thunks.s").read_text()
-    m65 = text[text.index(".ifdef PLATFORM_M65"):text.index(".ifdef PLATFORM_C128")]
-    thunks = ["kc_" + e for e in re.findall(r"^\s*KC_THUNK\s+(\w+)", m65, re.M)]
-    importers = _m65_thunk_importers(map_path)
-    assert len(thunks) == len(set(thunks))
-    assert sorted(n for n in thunks if not importers.get(n)) == []
-    assert sorted(importers) == sorted(thunks)
+    _thunks_all_called(cse_m65_release_prg[1], ".ifdef PLATFORM_M65")
+
+
+def test_c128_every_kernal_thunk_is_called(cse_c128_release_prg):
+    """The same for the c128's thunks (5 bytes each, into kcall)."""
+    _thunks_all_called(cse_c128_release_prg[1], ".ifdef PLATFORM_C128")
 
 # ── the m65 base page (zp.md § The m65 base page) ──
 

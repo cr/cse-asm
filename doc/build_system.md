@@ -1239,7 +1239,8 @@ coverage; the list of bundles and their variants is
 
 1. The PRG fixtures (`cse_prg`, `cse_release_prg`,
    `cse_prg_per_cpu`; `cse_m65_prg`, `cse_m65_release_prg` with
-   `PLATFORM=m65`) run `make debug` (or `make release`) once per
+   `PLATFORM=m65`; `cse_c128_release_prg` with `PLATFORM=c128`, the
+   platform audit's map) run `make debug` (or `make release`) once per
    session, whether or not the PRG exists — make is incremental, so
    the PRG is never older than its sources.  A bundle rebuilds when it
    is missing, older than a source, a shared include (`src/*.inc`),

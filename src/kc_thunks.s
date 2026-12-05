@@ -12,7 +12,7 @@
 ; X, Y and C pass through both ways, N/Z follow A (kc_pre's and
 ; kc_ret's PLA).  An entry called without a thunk here is an unresolved
 ; external at link time; a thunk nothing calls is a test failure
-; (test_platform_audit).  The Makefile builds it for PLATFORM=m65 and
+; (test_platform_audit, the m65's and the c128's lists).  The Makefile builds it for PLATFORM=m65 and
 ; PLATFORM=c128.
 
         .setcpu "6502"
@@ -66,7 +66,6 @@ kc_pre: pha
         KC_THUNK GETCFG
         KC_THUNK GETIN
         KC_THUNK LISTEN
-        KC_THUNK LOAD
         KC_THUNK OPEN
         KC_THUNK PLOT
         KC_THUNK READST

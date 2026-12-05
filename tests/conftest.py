@@ -958,6 +958,15 @@ def cse_m65_release_prg():
     return _m65_prg("release")
 
 
+@pytest.fixture(scope="session")
+def cse_c128_release_prg():
+    """Session-scoped: the release c128 PRG (prg, map) — for the
+    static checks of its link (tests/c128 runs it on C128Emu)."""
+    _make("release", "c128")
+    d = ROOT / "build" / "release" / "c128"
+    return d / "cse-c128.prg", d / "cse.map"
+
+
 # ── M65Emu's post-boot snapshots, one per ROM ─────────────────────────────
 # testing.md § The m65 PRG on M65Emu, *ROMs*: a test taking
 # `m65_snapshot` runs on the newest snapshot under build/m65_state/; one
