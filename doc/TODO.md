@@ -5242,7 +5242,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
-### Code review 10 — the c128 and today's additions: the delta (2026-12-05, for the operator's Go)
+### Code review 10 — the c128 and today's additions: the delta (2026-12-05; Go given for A–C, done: the record below)
 
 **Why now.**  `make size-trend` against Code review 9's baseline: c128
 +499 B (triggers: `debugger` +86 B, 11.8 %; `screen` +87 B, 19.8 %),
@@ -5335,6 +5335,58 @@ rounds):**
 item each with a `sizes:` line and the module docs, the suites, a
 report; the budgets back (c128 94, 6502 81) and the floor taken at the
 close from a clean build; the record and the size baseline.
+
+### Code review 10: the record (2026-12-05)
+
+The operator's Go for Rounds A–C (C3 not taken; R1–R5 not taken).  One
+worktree agent per round, from the landed state; each round landed by
+`land.sh` (all four builds after every cherry-pick), verified by
+`verify.sh` (every commit clean-built at its budget), the suites and
+Tier X, and reported before the next began.
+
+| Round | Commits | 6510 | 6502 | m65 | c128 |
+|---|---|---|---|---|---|
+| A — the c128 system half | 51022591..79bc5927 (11) | −6 | −6 | −22 | −145 |
+| B — the c128 display half | 3fc12209, d66a60a8 | −2 | −2 | −8 | −30 |
+| C — every build | eeeaed6f, 11333693 | −24 | −24 | −56 | −24 |
+| **Total** | | **−32** | **−32** | **−86** | **−199** |
+
+Sizes c0f77f4d → 72fd2102: 6510 20 991 → 20 959 (82 blocks, 33 B
+under their line), 6502 20 738 → 20 706 (budget 82 → 81), m65 31 443
+→ 31 357 (123), c128 24 126 → 23 927 (budget 95 → 94; the floor
+`1.8700` → `1.8800`, 46ba1be3: one page more for the source).  The
+estimate was −175 / −33 / −30 / −80: the c128 ran higher (A2 −38, the
+small items), the m65 higher (Round C's extra error-exit sharing in
+asm_line.s, −11).  The C64 floors stay at `$9500`.
+
+**Refused or skipped, with the reason:**
+- A4 (`asm_cb` a direct call): asm_src.s (layer 4) calling repl.s's
+  `asm_poke` (layer 5) is an upward import the gating layer audit
+  refuses; the callback is what keeps the layers apart.
+- C1's asm_line.s CPU gate: ca65 refuses a short branch to an imported
+  symbol (`asm_cpu_error`, asm_err.s); relying on the two modules'
+  adjacency at link time is the refused kind of assert.
+- C1's long branches out of range on some build stay long: disk.s's
+  two (277–314 B on the m65), 22 more `bxx` / `jmp` pairs (146–2 913 B
+  or another segment).
+- R1–R5 (behaviour or speed) as the delta recommended.
+
+**Contract changes** (each checked against every caller): new exports
+`bp_slot_put`, `slot_offset` (breakpoints.s), `kcall`; `KJMP entry,
+once` (the c128's single-use thunks in place); `bp_view` inside
+`bp_addr`; `dot_assemble` returns Z from A; `quote_off` falls into
+`vic_reset` (m65, c128); `pg_poll` clobbers A, X; `ed_render_status`
+draws the position first (its return registers changed, unread);
+`row_sta` gone (the macro calls the cell entry).  Tests: the c128's
+thunk list in the platform audit (`test_c128_every_kernal_thunk_is_called`,
+a c128 release fixture in tests/conftest.py).  The 40-column scroll
+17 183 → 17 206 cycles (the link bits by a loop; the doc's 17 145 was
+stale before).
+
+**Open:** the main suite runs 69–73 s of its 70 under the session's
+load (68.8 s in Round A's quiet worktree): the next test needs room
+first — the c128 thunk test's release build (~1.5 s cold) is the
+newest cost.
 
 ### Code review 9 — the whole code base: the delta (2026-12-05; Go given, done: the record below)
 
@@ -13227,6 +13279,16 @@ shape; *project-specific* items belong to CSE alone.
   once committed (24aadce4).
 
 ### Tier C — project-specific
+
+- [ ] **"Go" for several items is the first loop's** (CDD Log 2026-12-05,
+  the operator's correction): the Method's Step 2 says that a Go for a
+  list of items authorises the first item's loop; each loop ends with
+  its CDD Report, and the next item starts with its own Delta.
+- [ ] **A transition's register write on the m65 checked against the
+  hot registers** (CDD Log 2026-12-05): before a register is designed
+  into a break / resume path, `vic_reset`'s hot-register list (screen.s)
+  is read — a hot write re-derives the display (`$D018` moved 80 × 50's
+  screen pointer in the font selection's first cut).
 
 - [ ] **C29 — the glue is items of the cost line** (M2's L1,
   2026-12-04; [CDD Log](cdd_log.md)): README § The CDD Method's cost

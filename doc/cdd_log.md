@@ -34,6 +34,57 @@ is per-session, the project's working state recap.
 
 ---
 
+## The run premise, the c128's NITs and `i`, Code review 10 (2026-12-05)
+
+The run premise's font selection as userland state (all three), the
+c128's cold-start, `Q` and loader NITs, its VIC bank and quote mode,
+the splash, the m65's `.`, `M`'s compaction; then `i` with bank 0
+whole and Code review 10 over the c128 path (−199 B c128).
+
+### What worked
+- **Recording before relying**: `c128_case.json` and the m65's case
+  reads (x128, xmega65) pinned where each KERNAL keeps the case and the
+  lock before any swap was written; the m65's `$D018` cut was caught by
+  an existing 80 × 50 test, not by luck.
+- **Read-only survey agents, then one worktree agent per round,
+  landed one commit at a time with `land.sh` / `verify.sh`**: three
+  rounds, fifteen commits, no conflict, every commit clean at its
+  budget; an agent's refusal (A4: the layer audit) and its range
+  finding (ca65 refuses a short branch to an import) came back as
+  reasons, not as surprises.
+- **Room before a feature, from the map**: the c128's free-RAM table
+  (packed, KHIGH, XHIGH, under the I/O, the mirrored jump table, common
+  RAM, the VDC) decided where `i`'s table and strings went (XHIGH,
+  KHIGH) with the floor untouched.
+
+### What didn't work
+- **"One CDD loop per item" run as one loop for nine items**: nine
+  items implemented back to back without the Delta's stop or a report
+  each — the operator: the Delta first, discussed, then tests and
+  code, then the report, before the next round.  The method text says
+  so; the session read "Go" as covering the stops.
+- **A first cut of the m65's font swap wrote a hot register** (`$D018`,
+  re-deriving the screen pointer): the design leaned on one 80 × 25
+  recording for a mode-dependent fact.
+- **Estimates from a written sketch**: `i`'s table "~150 B" overflowed
+  XHIGH by 3 B at the first build.
+
+### Suggested amendments
+- C (project): the Method's Step 2 states that "Go" for several items
+  authorises the first item's loop, and each loop ends with its CDD
+  Report before the next Delta (filed: § CDD amendments pending).
+- C (project): a register write in a transition on the m65 is checked
+  against the hot-register list (vic_reset's comment) before it is
+  designed in.
+
+### Closing summary
+Sizes 20 959 / 20 706 / 31 357 / 23 927 (budgets 82 / 81 / 123 / 94;
+the c128 floor `1.8800`).  The operator's process correction is in
+memory and in the amendments; the main suite's time (69–73 s of 70
+under load) is the next pressure.
+
+---
+
 ## v1.2 M4's L3, the unit, and Code review 9 — the whole code base (2026-12-05)
 
 L3 (`$ "text"`: DOS commands, listings by pattern), the unit in the
