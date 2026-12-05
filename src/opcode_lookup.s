@@ -35,12 +35,12 @@ SEG_XCODE
 ; ── asm_opcode_lookup ────────────────────────────────────────────────────────
 ; Clobbers: A, X, Y
 asm_opcode_lookup:
-        lda asm_mode
+        ldy asm_mode
+        tya
         and #$07                ; bit position within the plane
         tax
         lda _bit_tab,x          ; bit mask
         ldx asm_pidx
-        ldy asm_mode
         cpy #8
         bcs @hi
         and mn_modes_lo,x       ; modes 0–7: lo plane
