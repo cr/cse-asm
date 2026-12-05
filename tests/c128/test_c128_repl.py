@@ -12,7 +12,7 @@ loader found it (platform_layer.md § Cold start and exit).  ConfigTear
 on throughout.
 """
 
-from conftest import idle
+from conftest import idle, type_line
 
 
 def test_the_cold_start_reaches_the_prompt_in_40_columns(at_prompt):
@@ -45,3 +45,31 @@ def test_q_leaves_for_basic_7s_ready(at_prompt):
             break
     assert "ready." in [emu.screen_text(r) for r in range(25)]
     assert (emu.memory.cr, emu.memory.phys[0x0A04]) == (0x00, found)
+
+
+def test_clr_keeps_the_rows_prompt_or_makes_an_empty_one(at_prompt):
+    """main.md § REPL mode keys (L5): CLR blanks the cursor's row after
+    its own prompt — a banked `1.3000:` one too, found by its shape —
+    and leaves the prompt; a row without one becomes an empty prompt of
+    the current address; the other rows untouched."""
+    emu = at_prompt
+    type_line(emu, "@ 1.3000")
+    type_line(emu, "? 1+1")                   # `1.3000:? 1+1` and its log row
+    type_line(emu, "@ 1.4000")                # the current address another
+    rows = [emu.screen_text(k) for k in range(25)]
+    r = rows.index("1.3000:? 1+1")
+    emu.inject_keys(bytes([0x91]) * (emu.memory[emu.sym("io_cy")] - r))
+    idle(emu)
+    assert emu.memory[emu.sym("io_cy")] == r
+    before = [emu.screen_text(k) for k in range(25)]
+    emu.inject_keys(b"\x93")                  # CLR: the row's own prompt stays
+    idle(emu)
+    after = [emu.screen_text(k) for k in range(25)]
+    assert after[r] == "1.3000:" and emu.memory[emu.sym("io_cx")] == 7
+    assert after[:r] == before[:r] and after[r + 1:] == before[r + 1:]
+    emu.inject_keys(b"\x11")                  # down: the log row
+    idle(emu)
+    assert emu.screen_text(r + 1).startswith(";")
+    emu.inject_keys(b"\x93")                  # CLR: the current address's
+    idle(emu)
+    assert emu.screen_text(r + 1) == "1.4000:" and emu.memory[emu.sym("io_cx")] == 7

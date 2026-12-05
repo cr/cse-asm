@@ -610,7 +610,7 @@ stopped.
 | DEL | Delete left; never deletes into an `AAAA:` prompt (on the C128 and the MEGA65 a `1.2000:` one too) |
 | INS | Open a space at the cursor |
 | HOME | Cursor to the start of the row, after its `AAAA:` prompt |
-| SHIFT+CLR/HOME | Clear the row to an empty prompt |
+| SHIFT+CLR/HOME | Clear the row after its prompt, which stays (cursor up to an old `0820:lda #1`, CLR, retype); on a row without one, an empty prompt of the current address |
 | RUN/STOP | Switch to the editor |
 | Any key at a `>` | A command's rows stop after a screenful, with `>` in the bottom right corner: any key shows the next screenful, LINE FEED (C128; CTRL+J elsewhere) one more row, RUN/STOP ends the command |
 | NO SCROLL (C128, MEGA65) | Paging off and on — off, the rows run through; switched on while they run, they stop at once |

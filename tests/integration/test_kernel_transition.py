@@ -1313,9 +1313,10 @@ class TestReplDelKey:
 
 class TestReplHomeClrKeys:
     """main.md § REPL mode keys: HOME goes after an `AAAA:` prompt's
-    colon (col 5), to col 0 on a row without one; CLR makes the cursor's
-    row an empty prompt of the current address, the rest blank, the
-    cursor after the colon — that row alone, no redraw."""
+    colon (col 5), to col 0 on a row without one; CLR blanks the
+    cursor's row after its prompt, which stays; a row without one
+    becomes an empty prompt of the current address; the cursor after
+    the colon — that row alone, no redraw."""
 
     def _row(self, s, colon):
         e = s.e
@@ -1337,16 +1338,17 @@ class TestReplHomeClrKeys:
         assert e.memory[0xD3] == want
         assert [e.memory[0x0400 + row * 40 + i] & 0x7F for i in range(40)] == text
 
-    def test_clr_makes_the_row_an_empty_prompt(self, session):
+    @pytest.mark.parametrize("colon", [True, False])
+    def test_clr_keeps_the_rows_prompt_or_makes_an_empty_one(self, session, colon):
         s, e = session, session.e
-        row, _ = self._row(s, True)
+        row, _ = self._row(s, colon)
         above = 0x0400 + (row - 1) * 40
         for i in range(40):
             e.memory[above + i] = 0x01 + (i % 26)
         before = [e.screen_text(r) for r in range(25)]
         s.keys(b"\x93", max_steps=200_000)             # CLR
         after = [e.screen_text(r) for r in range(25)]
-        assert after[row].rstrip() == f"{s.w('cur_addr'):04x}:"
+        assert after[row].rstrip() == ("abcd:" if colon else f"{s.w('cur_addr'):04x}:")
         assert e.memory[0xD3] == 5
         assert after[:row] == before[:row] and after[row + 1:] == before[row + 1:]
 

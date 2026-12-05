@@ -2341,7 +2341,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | **The C128 port** — the detour, 2026-12-01 ([§ C128 — the port](#c128--the-port-operator-2026-12-01)) | C0–C7 | once the port stands, its free room is known and each feature below is weighed per platform |
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** ✓ | Files, data — **closed 2026-12-05**: A5 (`.out`) and A3 (`.bin`) ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) ([the record](#m3--a4-d-the-record-2026-12-05)), the gate ([Code review 8](#code-review-8-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
-| **M4** | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)); open: L5, L4 — after a review round (the C64's resident room: 26 / 12 B) | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
+| **M4** | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)), Code review 9 ([the record](#code-review-9-the-record-2026-12-05)), L5 (CLR keeps the row's prompt) **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)); open: L4 | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** | m65 only | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
@@ -5452,6 +5452,29 @@ the rounds, and three of the second implementations are older than the
 helper they duplicate was known to their author — the Step 1 cost line
 asks "what does it cost", not "who has it already".  Amendment C36.
 
+### M4 — L5 (CLR keeps the row's prompt): the record (2026-12-05)
+
+As filed: on a row that has an address prompt (`prompt_col`, the
+shape DEL and HOME find — a banked `1.3000:` too), CLR blanks the row
+after the `:` and leaves the prompt, the cursor after it; on a row
+without one an empty prompt of the current address, as before.  F1 /
+F2's fresh prompt keeps the current address (`@fresh`).  The code was
+written before Code review 9 and set aside during it (the patch kept);
+re-applied on its base without the status-bar move the round
+superseded.  main.s's CLR handler: `prompt_col`, `stx IO_CX`, a branch
+around `show_prompt`.
+
+**Sizes** (against b967aad6): 6510 20 897 → 20 905 (+8), 6502 20 644 →
+20 652 (+8), m65 30 594 → 30 601 (+7), c128 23 627 → 23 635 (+8) —
+"a few bytes" as filed.  Budgets and floors unchanged; the C64's
+resident room 179 / 153 B.
+
+**Tests**: `TestReplHomeClrKeys` (both kinds of row, C64),
+`test_clr_keeps_the_rows_prompt_or_makes_an_empty_one` on the m65 (a
+flat prompt) and the c128 (a banked prompt, the current address
+another — fails on the old code, checked).  Docs: main.md § REPL mode
+keys, README's key table, help.txt's `shift+clr` line.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -5683,7 +5706,7 @@ without an object format.
   (the jiffy clock, PAL / NTSC from `$02A6`); the fast trace chain on
   the C64 (no ZP swap between the steps of `t 100`, ~7 K cycles a
   step).
-- [ ] **L5. CLR keeps the row's own prompt** (operator, 2026-11-30).
+- [x] **L5. CLR keeps the row's own prompt** (operator, 2026-11-30) — **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)).
   Today CLR makes the cursor's row an empty prompt of the *current*
   address — `show_prompt`'s `AAAA:` from col 0 (main.md § REPL mode
   keys; the 2026-11-29 ruling, § v1.1 — plan › HOME and CLR, reversed

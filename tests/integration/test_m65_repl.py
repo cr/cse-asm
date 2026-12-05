@@ -756,17 +756,27 @@ def test_home_goes_after_a_flat_prompt(s):
     assert s.v("io_cx") == 0
 
 
-def test_clr_clears_the_row_to_an_empty_prompt(s):
-    """main.md § REPL mode keys: CLR rewrites the cursor's row as the
-    prompt show_prompt writes (the flat current address with its bank)
-    and blanks the rest; the other rows are untouched — no redraw."""
+def test_clr_keeps_the_rows_prompt_or_makes_an_empty_one(s):
+    """main.md § REPL mode keys: CLR blanks the cursor's row after its
+    own prompt (found by its shape, the bank with it), which stays; a
+    row without one becomes the prompt show_prompt writes (the flat
+    current address); the other rows are untouched — no redraw."""
     s.type("@ 4.2000")
-    s.keys(b"MM")
+    s.type("@ $3000")                           # its row: `4.2000:@ $3000`
+    s.keys(bytes([0x91]))                       # up, onto it
     r, before = s.v("io_cy"), s.rows()
+    assert before[r].startswith("4.2000:@")
     s.keys(bytes([0x93]))                       # CLR
     after = s.rows()
-    assert prompt(s) == "4.2000:" and s.v("io_cx") == 7
+    assert after[r] == "4.2000:" and s.v("io_cx") == 7
     assert after[:r] == before[:r] and after[r + 1:] == before[r + 1:]
+    s.keys(bytes([0x11]))                       # down: the prompt row again
+    s.type("? 1")                               # a log row above the prompt
+    s.keys(bytes([0x91]))
+    r = s.v("io_cy")
+    assert s.rows()[r].startswith(";")
+    s.keys(bytes([0x93]))
+    assert s.rows()[r] == s.rows()[r + 1] and s.v("io_cx") == len(s.rows()[r])
 
 
 def test_a_flat_prefix_edits_and_dumps_the_bank(s):

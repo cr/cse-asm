@@ -771,7 +771,7 @@ main_loop:
         cmp #ST_EDIT
         bne :+
         jsr leave_editor        ; from the editor: to the REPL first
-:       jmp @clr_row            ; a fresh prompt on the cursor's row
+:       jmp @fresh              ; a fresh prompt on the cursor's row
 @no_fkey:                       ; A = main_key
         ldx state
         cpx #ST_EDIT
@@ -906,11 +906,15 @@ main_loop:
         rts
 @not_esc:
 .endif
-        cmp #CH_CLR             ; CLR: the row becomes an empty prompt (the
-        bne @default            ;   C64's $1B, CTRL+[, is typed as any
-@clr_row:                       ;   control code; the redraw is the NMI's)
-        jsr show_prompt
-        jmp io_clear_eol
+        cmp #CH_CLR             ; CLR: the row blank after its own prompt;
+        bne @default            ;   without one, an empty prompt of the
+@clr_row:                       ;   current address (the C64's $1B, CTRL+[,
+        jsr prompt_col          ;   is typed as any control code; the
+        stx IO_CX               ;   redraw is the NMI's)
+        txa
+        bne @eol
+@fresh: jsr show_prompt         ; (F1 / F2: always the current address's)
+@eol:   jmp io_clear_eol
 @default:
         lda IO_CX
         cmp LAST_COL

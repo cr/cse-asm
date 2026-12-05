@@ -38,7 +38,7 @@ R    Q            reset / quit
 keys:
 run/stop          editor / repl
 esc 4/5/8         40x25 80x50 80x25
-shift+clr         clear row to prompt
+shift+clr         clear after prompt
 help              this help
 no scroll         paging on / off
 mega+b/x/c/v      mark cut copy paste
