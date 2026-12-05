@@ -1301,7 +1301,7 @@ carried down by the buffer's growth: on the c64 it takes the top of
 the workspace, so the workspace's upper bound is `clip_base`.
 
 The `workstart` and `workend` symbols are pre-defined in the symbol
-table (`define_ws_syms`, gap_buffer.s, called by `_main` at cold init
+table (`define_ws_syms`, gap_buffer.s, called by cold init (main.md § Layer 1, step 8)
 and by `asm_assemble` before and after its passes) and usable in
 assembly (`.org workstart`) and REPL expressions (`@ workend`,
 `j workstart`).  `workstart` is always $0800.  `workend` is

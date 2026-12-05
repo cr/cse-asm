@@ -433,12 +433,15 @@ _probe_rts:
         lda #2                  ; SETLFS 2,device,0 — the listing
         ldy #0
         jsr _open_lfn           ;   and OPEN
-        jcs @close
+        bcs @shut
         ldx #2
         KCALL CHKIN
-        jcs @close
-        lda #0
+        bcc @open
+@shut:  jmp _close2             ; no file left open (an OPEN or CHKIN
+                                ;   error too: the KERNAL keeps the entry)
+@open:  lda #0
         sta eof_flag            ; fs_getc's: no end read yet
+        sta @is_first           ; first entry = header
         jsr @rd                 ; the load address: skipped
         jsr @rd
 .else
@@ -467,10 +470,9 @@ _probe_rts:
         lda #>DIR_BUF
         sta disk_ptr+1
         FAR_BANK disk_ptr, DIR_BANK
-.endif
-
         lda #0
         sta @is_first           ; first entry = header
+.endif
 
 @entry:
         ; A line: the link (0: the end), the block count, the text
@@ -658,8 +660,7 @@ _probe_rts:
 @done:
 .ifndef PLATFORM_DIR_BUFFER
         KCALL CLRCHN
-@close: jmp _close2             ; no file left open (an OPEN or CHKIN
-                                ;   error too: the KERNAL keeps the entry)
+        jmp _close2             ; no file left open
 .else
 @err:   rts
 .endif
