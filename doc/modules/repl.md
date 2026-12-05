@@ -241,9 +241,9 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (74 bytes; 171 on m65):** on c128 the rows marked c128 beside
-them (22 bytes, C8a and C8b; the raw window's five cells moved to
-cse_io.s with it, C8c); on m65 the rows below marked m65
+**BSS (74 bytes; 151 on c128, 171 on m65):** on c128 the rows marked
+c128 beside them (C8a and C8b; the raw window's five cells moved to
+cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m65
 (41 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
@@ -251,7 +251,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 |----------|------|---------|
 | `cur_addr` | 2 | Current address (REPL prompt) |
 | `cur_flat`, `cur_bank` | 1 + 2 (c128 1) | m65, c128: the current address's space ($80 = flat) and its bits 16–27, the bank word (`BANK_W` bytes; [§ Banks](#banks-m65)); c128: `cur_flat` alone, `$80` \| the bank |
-| `rp_flat`, `rp_bank` | 1 + 2 (c128 1) | m65, c128: the command address's (`rp_addr`'s) space and bank (c128: in `rp_flat`) |
+| `rp_flat`, `rp_bank` | 1 + 2 (c128 0) | m65, c128: the command address's (`rp_addr`'s) space and bank (c128: in `rp_flat`, zp.s's `$8F`, [zp.md § The c128 page 0](zp.md#the-c128-page-0)) |
 | `tmp_flat`, `tmp_bank` | 1 + 2 | m65: `M`'s rows — a flat address to print |
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
@@ -272,7 +272,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 | `dat_n` | 1 | `D`: the open row's characters so far (0: a row starts; `DAT_ROW`, 36: its end); `$80`: the buffer was full |
 | `dat_val` | 1 | `D`: the byte `dat_byte` is writing |
 | `line_buf` | 42 (m65 82) | Screen line capture buffer: the widest row, its NUL and a spare |
-| `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end); c128: zp.s's last page-0 cell, `$8F` ([zp.md § The c128 page 0](zp.md#the-c128-page-0)) |
+| `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end); c128: zp.s's page-0 cell `$8D` ([zp.md § The c128 page 0](zp.md#the-c128-page-0)) |
 | `rp_dis_bp` | 1 | `cmd_step`: disabled breakpoint slot × `SLOT_SIZE` (4, m65 6; $FF = none) |
 | `rp_hexbuf` | 3 (m65 5; `INSN_MAX`) | `cmd_dot` hex byte parse: up to `INSN_MAX` pairs, the longest instruction.  Its first two bytes are also `rp_next_hi`, `cmd_write`'s PRG size (the high half of the scratch pair whose low half, `rp_next_lo`, is in zp.s): the two are never live at once |
 | `cold_preview_done` | 1 | Cold-preview marker |
@@ -307,7 +307,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 also the SYSFLAGS helper `PLAT_HYGIENE` imports), screen, strings,
 zp (`state`, `dbg_reason`, `warm_cont`, `ed_dirty`, `asm_cpu`, `cur_device`,
 `cur_project_name`, `fk_chain`, `run_user_pending`, `stop_cooldown`, `_info_mode`, `expr_ptr`, `expr_val`,
-`asm_pass`; c64 and c128 `ed_total_lines`, `clip_base`; c128 `rp_opc`;
+`asm_pass`; c64 and c128 `ed_total_lines`, `clip_base`; c128 `rp_opc`, `rp_flat`;
 `sym_name`, `sym_val`, `_dasm_ptr`, `asm_pc`, `asm_out`,
 `_io_tmp`, the `rp_*` scratch; m65 `_dasm_mode`, `expr_wide`,
 `lens_ptr`, `um_map`, `um_d030`, `userland_zp_buf`); `.include`s

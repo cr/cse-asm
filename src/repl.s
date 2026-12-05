@@ -51,7 +51,7 @@
 .endif
         .importzp asm_pass
 .ifdef PLATFORM_ZP_ROOM
-        .importzp rp_opc                        ; the page's tail (zp.md)
+        .importzp rp_opc, rp_flat               ; the page's tail (zp.md)
 .endif
 
 ; ── Imports: cse_io.s ──────────────────────────────────────
@@ -278,8 +278,8 @@ cur_addr:      .res 2          ; current memory address (init by main.s)
 ; command's (rp_addr's).  A flag has bit 7 set for a flat address (bit /
 ; bmi keep A), 0 for a CPU address; m65: the flag is $80 and a bank word
 ; (BANK_W bytes) follows it, the address's bits 16-27 (bank, megabyte);
-; c128: the flag is $80 | the bank (0 or 1), no bank word.  SPC_RP /
-; SPC_TMP index the block.
+; c128: the flag is $80 | the bank (0 or 1), no bank word, and rp_flat
+; is zp.s's (the page's tail).  m65: SPC_RP / SPC_TMP index the block.
 .ifdef PLATFORM_WIDE
 BANK_W = 2
 .else
@@ -290,11 +290,13 @@ cur_flat:       .res 1
 .ifdef PLATFORM_WIDE
 cur_bank:       .res BANK_W
 .endif
+.ifndef PLATFORM_ZP_ROOM
 rp_flat:        .res 1
+.endif
 .ifdef PLATFORM_WIDE
 rp_bank:        .res BANK_W
-.endif
 SPC_RP  = rp_flat - spc
+.endif
 .endif
 .ifdef PLATFORM_WIDE
 tmp_flat:       .res 1          ; `M`'s rows: a flat address to print

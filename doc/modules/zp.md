@@ -290,7 +290,7 @@ C64's hole cells too: `clip_base` `$27`, `ed_total_lines` `$2E`,
 `cb_s` `$3F`, `cb_line` `$45`, `asm_pass` `$4A`, `cb_t` `$80`) and the
 page runs past `$7F` into BASIC's floating-point area, idle while
 BASIC does not run (one `ZEROPAGE` segment in the config's `$02–$8F`,
-used to `$8E`: `$8F` free (`$8E` `row_dir` since 2026-12-05); no `$FF` fill,
+used to `$8F` (`$8E` `row_dir` and `$8F` `rp_flat` since 2026-12-05); no `$FF` fill,
 whose `__ZP_LAST__` assert is the c64's).  The cells the C64 does not have: four lead the page (zp.s's
 terminal block, as on m65's base page), the rest end it:
 
@@ -302,7 +302,7 @@ terminal block, as on m65's base page), the rest end it:
 | `$87`–`$8C` | `ed_cur_line`, `ed_mark1`, `ed_top_line` — the editor's line run, in editor.s's order (`ed_init` zeroes it by X; `_sel_redraw` and the undo read the first two by X); BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
 | `$8D` | `rp_opc` — repl.s's saved opcode / column count; BSS on c64 and m65 | `PLATFORM_ZP_ROOM` |
 | `$8E` | `row_dir` — cse_io.s's row mode for the render: bit 7 the 40 columns' cells direct (the `$D506` bracket open), bit 6 the 80 columns' stream (`row_at`) | `PLATFORM_CELL_DRIVER` |
-| `$8F` | free | — |
+| `$8F` | `rp_flat` — repl.s's command address's space (`$80` \| the bank, or `$00`); BSS on m65 | `PLATFORM_ZP_ROOM` |
 
 The C64's holes `$2A–$2B` (once `asm_opr`'s) and `$31–$32` (once
 `disk_ptr`'s) are the c128's `$30–$31` and `$37–$38`, free as well.

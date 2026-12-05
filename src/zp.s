@@ -461,3 +461,8 @@ rp_opc:         .res 1          ; repl.s: the saved opcode / a column count
 row_dir:        .res 1          ; cse_io.s: bit 7 — the render's row stores its
                                 ;   cells direct, inside the $D506 bracket (row_at)
 .endif
+.ifdef PLATFORM_ZP_ROOM
+        .exportzp rp_flat
+rp_flat:        .res 1          ; repl.s: the command address's space, $80 | the
+                                ;   bank or $00 (repl.md § Banks (c128))
+.endif
