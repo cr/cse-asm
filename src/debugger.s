@@ -71,8 +71,6 @@
         .export step_next_lo, step_next_hi
 
         .importzp rp_ptr, rp_ptr2
-.ifdef PLATFORM_C128
-.endif
         .import reg_a, reg_x, reg_y, reg_sp, reg_p
 .ifndef PLATFORM_BANK_STATE
         .import userland_zp_buf
@@ -869,10 +867,11 @@ brk_stub:
 ;   RTS (m65 also RTN #n) / RTI:  the return address on the user stack
 ;   BRK:           both slots left 0 (caller stops)
 ;
-; In:  brk_pc, step_state, reg_sp, reg_x.
+; In:  brk_pc, step_state; reg_sp (RTS, RTI); m65 reg_x ((abs,X)).
 ; Out: step_next_lo, step_next_hi.
-; Clobbers: A, X, Y, rp_ptr, rp_ptr2; but on the 6502 build also what
-;      dasm_insn clobbers (_dasm_ptr, _dasm_in, dasm_buf, its ZP).
+; Clobbers: A, X, Y, rp_ptr, rp_ptr2; on every build but the 6502 also
+;      _dasm_ptr and what dasm_insn clobbers (_dasm_in, dasm_buf, the
+;      _dasm_* ZP); m65 also Z, lens_ptr, rp_tmp (peek_user).
 ;
 .proc step_next_pc
         ldx #3                  ; both slots 0 (step_next_hi follows
