@@ -76,3 +76,19 @@ def test_the_splash_is_drawn_in_cses_set(c128_prg):
     emu.run_until(emu.sym("log_info"), max_cycles=20_000_000)    # the splash's first row
     assert emu.memory.phys[0x0A2C] & 0x02, "VM1 not the lower-case set"
     assert emu.memory.io[0x018] == emu.memory.phys[0x0A2C]
+
+
+def test_the_loader_news_its_basic_line(c128_prg):
+    """The loader's `10 SYS 7181` does not outlive the start (the
+    operator's NIT, 2026-12-05): it NEWs it while RAM 0 is in view — the
+    first line's link 0, BASIC 7's end of text $1C03 — so after `Q`
+    BASIC holds no program (a `.bas` assembly's own line excepted), and
+    `RUN` cannot re-enter the loader."""
+    emu = booted()
+    emu.place_prg(*c128_prg)
+    emu.write_word(TEXT_TOP, ENTRY)
+    emu.inject_keys(b"RUN\r")
+    emu.run_until(emu.sym("_main"), max_cycles=2_000_000)
+    p = emu.memory.phys
+    assert (p[0x1C01], p[0x1C02]) == (0, 0)
+    assert p[TEXT_TOP] | p[TEXT_TOP + 1] << 8 == 0x1C03

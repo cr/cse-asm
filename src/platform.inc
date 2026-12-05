@@ -488,6 +488,7 @@ STACK_TOP       = $F6               ; the run premise's SP at SYS
 
 ; ── Homes ────────────────────────────────────────────────────────────
 BASIC_START     = $1C01             ; BASIC 7's text start, bank 0
+TEXT_TOP        = $1210             ; BASIC 7's end of text (bank 0)
 PROG_LO         = $1C00             ; the program region, bank 0
 PROG_HI         = $FEFF
 HIMEM           = PROG_HI + 1       ; first byte past the program region

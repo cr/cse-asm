@@ -48,7 +48,10 @@ through the resident stub's cold entry.
 **In:** the run premise: the BASIC 7 line at `$1C01` (`10 SYS7181`)
 has just entered here, `$1C0D`, in bank 15 (`$FF00` = `$00`,
 `c128_premise.json`).
-**Out:** does not return.  The RAM installation is in place —
+**Out:** does not return.  BASIC's program NEWed first, while RAM 0
+is in view (the line's link `$1C01/$1C02` = 0, BASIC 7's end of text
+`$1210` = `$1C03`): after `Q` BASIC holds no program but what a `.bas`
+assembly put there, and `RUN` cannot enter the loader again.  The RAM installation is in place —
 [memory_design.md § Memory Map — c128](../memory_design.md#memory-map--c128-c128-mode):
 each segment the link places in bank 1 — CODE + RODATA, KDATA +
 KCODE, XCODE — copied there from its load position in bank 0 by the
@@ -81,7 +84,8 @@ register, A and X —, which `_main`'s snapshot keeps for `Q`); SP at
 `STACK_TOP`, interrupts off; control in `_main` under `$7E`, entered
 from page 1 (`lda #$7E` · `sta $FF00` · `jmp _main`, after the
 copier).
-**Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; `$0100–$0146`
+**Clobbers:** A, X, Y; the I flag (set); SP; `$FF00`; `$1C01/$1C02`
+and `$1210/$1211` (the NEW); `$0100–$0146`
 (the job loop, the copier and the entry); `$01F1–$01F6` (the six
 pushed bytes); BASIC's input buffer; `$0A04` bit 0.  Zero page
 `$02–$07` holds the job while the loader runs (Y's start, the
@@ -134,7 +138,10 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
   mirrored interrupt page and common RAM must equal
   `C128Emu.install_prg()`'s, and `ConfigTear` stays silent.  At
   `_main`, zero page `$02–$07` holds the bytes BASIC's `SYS` left
-  there at the loader's entry (what `Q` restores).
+  there at the loader's entry (what `Q` restores), and BASIC's
+  program is NEWed (`$1C01/$1C02` 0, the end of text `$1C03`).  The
+  cold start's charset reaches the VIC before the splash's first
+  row (`$D018` = VM1).
 - **m65.**  The same test file on the m65 PRG, on the newest ROM's
   snapshot entered with its run premise (the loader is CSE code, the
   same on every ROM): the whole of chip RAM and the registers equal to

@@ -1545,7 +1545,8 @@ disk is a D71, the 1571's, and holds the release's PRG, `cse-c128.prg`, as `cse`
   fast serial, a 1541 or 1581 works too.
 - **Quitting.**  `Q` returns to BASIC 7's `READY.` at 1 MHz, in the
   display CSE was in and in BASIC's upper-case set; your program in
-  bank 0 stays.
+  bank 0 stays.  CSE's own `10 SYS 7181` is gone: BASIC holds no
+  program unless a `.bas` assembly put its line there.
 
 ## On the MEGA65
 

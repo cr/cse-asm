@@ -11824,7 +11824,15 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   Desired: `Q` puts back the set BASIC had at the cold start (the
   shadow saved with the rest), as the run premise will for a program
   (§ Planned › Debugger, *The run premise's character set*).
-- [ ] **NIT — the loader's `10 SYS 7181` stays in BASIC's text** (the
+- [x] **NIT — the loader's `10 SYS 7181` stays in BASIC's text** —
+  **fixed 2026-12-05**: the loader NEWs it while RAM 0 is in view
+  (`$1C01/$1C02` 0, `TEXT_TOP` `$1210` = `$1C03`); `_main`'s clear of
+  the loader's page reaches RAM 1 on the c128 (CSE's configuration),
+  so the line had survived (the C64's clear takes its stub with it).
+  Test: test_c128_loader.py `test_the_loader_news_its_basic_line`
+  (failed before: the link `$1C0B`); on x128 after `Q`: `LIST` empty,
+  `RUN` nothing, `PRINT 1+1` ` 2`.  c128 23 929 → 23 947 (+18, the
+  loader's).  The original entry (the
   operator, 2026-12-05).  After `Q`, BASIC's program is still the
   loader's stub (TXTTAB `$1C01`, the text top at `$7913`, the PRG's
   end) unless an assembly overwrote it, so `Q` looks re-entrant: `RUN`

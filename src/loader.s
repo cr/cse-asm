@@ -373,7 +373,14 @@ loader_entry:
         bpl @sv                 ;   them for Q
         lda #CFG_LOADER         ; BASIC out: the image and this code are
         sta MMU_CR              ;   RAM 0, the ROM's page above the MMU
-        ldx #XFER_LEN - 1       ;   the KERNAL's
+        lda #0                  ;   the KERNAL's; the loader's BASIC line
+        sta BASIC_START         ;   NEWed while RAM 0 is in view (the
+        sta BASIC_START + 1     ;   first link 0, the end of text past
+        lda #<(BASIC_START + 2) ;   it): after Q BASIC holds no program
+        sta TEXT_TOP            ;   but a .bas assembly's, and RUN cannot
+        lda #>(BASIC_START + 2) ;   enter the loader again
+        sta TEXT_TOP + 1
+        ldx #XFER_LEN - 1
 @xf:    lda xfer_img,x
         sta XFER,x
         dex
