@@ -38,6 +38,8 @@
 
         .import io_sync, io_blip
         .import io_utoa, dec_buf        ; cse_io.s: the status bar's position
+        .import parse_decimal           ; expr.s: the go-to's number
+        .importzp expr_ptr, expr_val    ; zp.s: its pointer and value
         .import pet_to_scr              ; cse_io.s: the rows, the prompt field
 .ifdef PLATFORM_DMA
         .import screen_save, screen_restore, colour_fill
@@ -2065,42 +2067,25 @@ _view_mid:
         jsr ed_render
         jmp _pr_draw
 
-@line:  lda #0                  ; the number typed, saturating at $FFFF
+@line:  ldx PR_LEN              ; the number typed (expr's parse_decimal:
+        lda #0                  ;   the digits end with a NUL, PR_LEN ≤ 5),
+        sta PR_TEXT,x           ;   saturating at $FFFF
+        lda #<PR_TEXT
+        sta expr_ptr
+        lda #>PR_TEXT
+        sta expr_ptr+1
+        jsr parse_decimal       ; C=1: past $FFFF (c64, c128)
+        lda expr_val
         sta cb_line
+        lda expr_val+1
         sta cb_line+1
-        tax
-@dg:    lda cb_line             ; cb_line × 10 (cb_s: × 1)
-        sta cb_s
-        lda cb_line+1
-        sta cb_s+1
-        asl cb_line
-        rol cb_line+1
-        bcs @sat
-        asl cb_line
-        rol cb_line+1
-        bcs @sat
-        lda cb_line
-        adc cb_s                ; (C = 0)
-        sta cb_line
-        lda cb_line+1
-        adc cb_s+1
-        sta cb_line+1
-        bcs @sat
-        asl cb_line
-        rol cb_line+1
-        bcs @sat
-        lda PR_TEXT,x           ; + the digit
-        and #$0F
-        adc cb_line             ; (C = 0)
-        sta cb_line
-        bcc :+
-        inc cb_line+1
-        beq @sat
-:       inx
-        cpx PR_LEN
-        bcc @dg
-        bcs @one                ; always
-@sat:   lda #$FF
+.ifdef PLATFORM_WIDE
+        lda expr_val+2          ; 32 bits: no overflow, past $FFFF in the
+        beq @one                ;   third byte (five digits: below $20000)
+.else
+        bcc @one
+.endif
+        lda #$FF                ; past it: $FFFF
         sta cb_line
         sta cb_line+1
 @one:   jsr _line_n             ; line N: the go-to's rule

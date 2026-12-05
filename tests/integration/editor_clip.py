@@ -203,6 +203,8 @@ CASES = [
          text(FORTY), 39, 0, dirty=0, top=18),
     Clip("go to past 16 bits", text(FORTY), b"", k(GOTO) + b"99999" + k(RETURN), text(FORTY),
          39, 0, dirty=0, top=18),
+    Clip("go to saturates, not wraps", text(FORTY), b"", k(GOTO) + b"65537" + k(RETURN),
+         text(FORTY), 39, 0, dirty=0, top=18),
     Clip("go to takes 5 digits", text(FORTY), b"", k(GOTO) + b"111111", text(FORTY), 0, 0,
          blip=True, dirty=0, prompt=(P_GOTO, b"11111")),
     Clip("DEL drops a digit", text(FORTY), b"", k(GOTO) + b"25" + k(DEL, RETURN), text(FORTY),

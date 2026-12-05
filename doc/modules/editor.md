@@ -278,13 +278,15 @@ gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
 gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len,
 check_buf_end, update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
 io_blip, io_is_tab, pet_to_scr, io_utoa, dec_buf, scr_lo, scr_hi), mem (c64:
-cold_enter, cold_leave), disk (disk_save_seq, disk_load_seq,
+cold_enter, cold_leave), expr (parse_decimal: the go-to's number),
+disk (disk_save_seq, disk_load_seq,
 disk_seq_bytes, disk_seq_lines, fs_unit: the status bar's unit), screen (m65: screen_save,
 screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:
 hl_row),
 zp (cur_project_name, state, ed_dirty, ed_prompt,
 ed_quote, ed_undo, cb_s, cb_line, cb_t, rp_ptr2 — `fs_unit`'s text,
-clobbered by `ed_render_status`; c64 and c128
+clobbered by `ed_render_status`; expr_ptr, expr_val — `parse_decimal`'s,
+clobbered by the go-to; c64 and c128
 clip_base, ed_total_lines; c128 ed_cur_line, ed_mark1, ed_top_line;
 and the editor ZP above).
 
@@ -929,7 +931,9 @@ find position),
 which the cold code alone reads: on the C64 under the KERNAL
 ([memory_design.md § Banked layout](../memory_design.md#banked-layout-e000ffff));
 on m65 BSS.  RETURN parses the
-go-to number into `cb_line` (BSS).
+go-to number into `cb_line` (zp.s) through expr's `parse_decimal` — the
+digits ended by a NUL in `PR_TEXT`, a number past `$FFFF` saturating
+there (the C64's overflow; m65 a third byte).
 
 ### Page, top and end
 

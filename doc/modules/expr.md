@@ -98,6 +98,8 @@ Exported for asm_src's line scanner, which reads a source line through
 here because the label scanner uses it and the asm_core test bundle
 links expr.s without asm_src.s.  It folds with symtab.s's `fold_char_a`
 ([symtab.md § Case folding](symtab.md#case-folding)), the names' rule.
+`parse_decimal`, the literal's parser, is exported for editor.s's
+go-to (the digits typed, ended by a NUL).
 
 | Routine | In | Out | Clobbers |
 |---|---|---|---|
@@ -105,6 +107,7 @@ links expr.s without asm_src.s.  It folds with symtab.s's `fold_char_a`
 | `expr_adv` | `expr_ptr` | `expr_ptr` + 1 | — |
 | `expr_add_y` | `expr_ptr`, Y | `expr_ptr` + Y | A |
 | `is_ident` | A | A folded (`fold_char_a`); C = 0 iff it is a letter $41–$5A, a digit or `.` | flags |
+| `parse_decimal` | `expr_ptr` at a digit | `expr_val` = the decimal number, `expr_ptr` past it; C = 1 past `$FFFF` (m65 `$FFFFFFFF`; m65 takes a flat literal `H.AAAA` first) | A, X, Y, `_ex_tmp` (m65 `_ex_digits`); ORs its class into `expr_wide` |
 
 ### last_err
 Exported BSS byte: the last return code (`expr_eval` writes it on

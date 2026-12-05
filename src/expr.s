@@ -49,6 +49,7 @@
         .export expr_fwd                ; bit 7: undefined read; other bits: sym_fwd read
         .export expr_skip_ws, expr_adv, expr_add_y      ; asm_src's line scanner
         .export is_ident                                ; asm_src's names
+        .export parse_decimal                           ; editor.s: the go-to's number
 .ifdef PLATFORM_WIDE
         .export expr_eval32             ; 32 bits, no range check (expr.md § 32-bit values)
         .export expr_bank               ; the bank a 16-bit consumer also takes
