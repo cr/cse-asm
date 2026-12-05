@@ -177,22 +177,19 @@ reg_cfg:        .res 1
 um_p0:          .res 2
 um_rcr:         .res 1
 um_d030:        .res 1
+FONT_LEN = 4
+um_font:        .res FONT_LEN   ; the program's font selection (below)
+        .assert um_font = um_d030 + 1, error, "seed_port: the rest state and the font selection in one run"
 um_fkeys:       .res KEYS_MAX
 irq_rcr:        .res 1          ; main.s's stubs' read of $D506 (c_entry:
 .endif                          ;   take_break, the NMI's returns)
-.ifdef PLATFORM_ZP_SWAP
-  .ifdef PLATFORM_C64
+; um_font — the program's font selection, swapped with the live one at
+; every transition (c64 font_swap: $D018, $DD00's VIC bank bits, $0291;
+; c128 c128_swap: VM1, LOCKS bit 7, COLOR bit 7, $DD00's VIC bank bits;
+; the c128's follows um_d030, above) — CSE's while the program runs.
+.ifdef PLATFORM_C64
 FONT_LEN = 3
-  .endif
-  .ifdef PLATFORM_C128
-FONT_LEN = 4
-  .endif
-um_font:        .res FONT_LEN   ; the program's font selection, swapped with
-                                ;   the live one at every transition (c64
-                                ;   font_swap: $D018, $DD00's VIC bank bits,
-                                ;   $0291; c128 c128_swap: VM1, LOCKS bit 7,
-                                ;   COLOR bit 7, $DD00's VIC bank bits) —
-                                ;   CSE's while the program runs
+um_font:        .res FONT_LEN
 .endif
 .ifdef PLATFORM_VIEW
 ; The view a `g` start found (um_view: given back at the program's end)
@@ -284,7 +281,8 @@ dbg_init:
         ;   the run premise's (seed_bank_state).
 .ifdef PLATFORM_ZP_SWAP
 ; seed_port — the port's image $2F and the premise's (c64: `g`'s start
-; state); c128: falls into seed_c128, the rest state with it.
+; state); c128: seed_c128's loop over the rest state and the font
+; selection (um_font after um_d030, font_premise after c128_premise).
 seed_port:
         lda #DDR_SEED
         sta userland_zp_buf + CPU_DDR
@@ -299,14 +297,9 @@ seed_port:
         lda #PORT_SEED
         sta userland_zp_buf + CPU_PORT
   .ifdef PLATFORM_C128
-        ldx #FONT_LEN - 1       ; the font selection BASIC's SYS finds: the
-@f:     lda font_premise,x      ;   upper-case/graphics set, the SHIFT+C=
-        sta um_font,x           ;   switch free, the 80 columns' standard
-                                ;   set, VIC bank 0
-        dex
-        bpl @f
-  .endif
-  .ifdef PLATFORM_C128
+        ldx #C128_PREMISE_LEN + FONT_LEN - 1    ; the rest state, then the
+        .byte $2C               ;   font selection BASIC's SYS finds (bit
+                                ;   abs: skips seed_c128's ldx)
 ; seed_c128 — the rest state (C8b; debugger.md § `j` / `g`): $FF00
 ; $3F, the KERNAL's bank 0, the page-0 pointer physical page 0, common
 ; RAM's bottom 1 K, 1 MHz.  The keys' lengths are not seeded: KERNAL
@@ -330,12 +323,13 @@ c128_premise:                   ; reg_cfg, um_p0 (page, bank), um_rcr, um_d030
                                                         ;   what a break captures, so that
                                                         ;   repl.s's ;!mmu compares plainly)
 C128_PREMISE_LEN = * - c128_premise
-.segment "CODE"
-.endif
-.ifdef PLATFORM_C128
-.segment "RODATA"
 font_premise:                   ; um_font's order: VM1, LOCKS, COLOR (bit 7
-        .byte $14, 0, 0, %11    ;   of these two), $DD00 (bits 1-0: bank 0)
+        .byte $14, 0, 0, %11    ;   of these two), $DD00 (bits 1-0: bank 0):
+                                ;   the upper-case/graphics set, the SHIFT+C=
+                                ;   switch free, the 80 columns' standard
+                                ;   set, VIC bank 0 (seed_port: after the
+                                ;   premise, as um_font after um_d030)
+        .assert font_premise = c128_premise + C128_PREMISE_LEN, error, "seed_port: the two premises in one run"
 font_zp: .byte LOCKS, COLOR     ; c128_swap's bit 7 cells, um_font + 1's order
 .segment "CODE"
 .endif
