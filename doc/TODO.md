@@ -4507,6 +4507,78 @@ the block whole (the screen save elsewhere) or stay at 2 304 B.  The
 "I/O-block review" follow-up (code under the I/O) is answered for the
 block's larger part: data went there, with a two-instruction bracket.
 
+### M3 — A4 (binary to source): the design (2026-12-05, for the operator's rulings)
+
+A4 as filed ([below](#the-assembler-the-focus)): a REPL command that
+puts a file's bytes into the source as data rows, for data the user
+wants to see and edit — `.bin` (done) is for data that stays a file.
+
+**What the code gives** *(read 2026-12-05)*:
+- `l`'s source load is a byte callback: disk.s's `disk_load_seq` hands
+  each byte to `load_insert` → `gb_insert`, which answers when the
+  buffer is full.  The stream opens by the name's own suffix, so the
+  same loop reads a PRG's bytes.
+- `l "name" addr` loads a PRG into memory, and its row
+  (`; prg  AAAA-BBBB NNNNNb`) says where it lies.
+- A row: the tab, `.db `, eight `$hh` and their commas are 36 of the
+  C64's 39 columns.  A data byte costs 4.6 bytes of source: a 2 K file
+  is 9.4 K of text — on the C64 out of the workspace the program
+  shares.
+- No routine gives a hex digit as a character (cse_io's write screen
+  cells): a helper of ~12 B.
+- Room today: the 6510 has 34 B cold and 174 B resident, the 6502
+  315 / 160, the m65 is 3 B under its 119th block (the help line alone
+  crosses it), the c128 has nine pages.
+
+**Two shapes** — the first ruling:
+
+- **(a) File to source**, as filed: `l "name" .db` or a letter of its
+  own; the stream's bytes through a row-building callback.  The name
+  as `.bin` takes it (a PRG's load address dropped, shown in the
+  REPL's row).  The callback runs under the KERNAL's read loop, so it
+  is resident on the C64.  ~200 B estimated, ~300 stated: **the C64
+  floor goes to `$8B00`**, or a review round comes first.
+- **(b) Memory to source**: a command `p START END` ("put") that
+  writes the bytes of a memory range into the source as rows; a file
+  comes in through `l "name" addr` first, and its row gives the range
+  to put.  It is the more general tool — a table a program computed,
+  bytes poked by hand, a screen, another bank on the m65 and the c128
+  (the range is read as `m` reads it) — and the cheaper one: no stream
+  and no KERNAL inside its loop.  ~130 B estimated, ~200 stated,
+  which the 6510's 174 resident bytes may just hold (cold code may
+  live resident; its cold room is full).  What (b) does not do: a file
+  without a load address (`,s` / `,u`) has no way into memory through
+  `l` — `.bin "name,s", addr` and `a` put it there.
+  Free letters: `n` `p` `q` `v` `w` `y` `z`.
+
+*Recommended: (b), the letter `p`.*
+
+**The other rulings asked:**
+
+2. **Where the rows go**: before the line the editor's cursor is on
+   *(recommended: `e N`, RUN/STOP, then the command — a label typed
+   first names the data)*, or always at the end of the text.
+3. **Row width**: eight bytes a row on every machine *(recommended: a
+   source stays readable on the C64 — a wider row there is
+   `;!N: truncated`)*, or as many as the width holds (18 on 80
+   columns).
+4. **Forms**: `.db` alone now *(recommended)*; `.dw`, `.str` / `.scr`
+   (quotable bytes as text, the rest falling back to `.db`) filed for
+   after everyday use — each is code of its own, `.str` the most.
+5. **A full buffer**: stop after a whole row, `;?too big`, the rows so
+   far stay *(recommended: the text is valid, the REPL's row says how
+   many bytes went in)* — or all or nothing, by measuring first (a
+   second pass over the range or the file).  No undo entry either way
+   (C=+Z's record is the editor's cut / paste / move).
+6. **What the REPL prints**: `; NNl NNNNb`, as `l` of a source does
+   (lines put, bytes read), then the prompt; `ed_dirty` set, `workend`
+   updated.
+7. **The room**: A4 crosses a block on the m65 and the 6510 in either
+   shape (budget commits first, as always).  With (b) the C64 floor
+   probably holds; with (a) it does not.  A Code Review round over
+   M3's code and the cold halves (the 6510's cold room: 34 B) is due
+   at M3's gate — before A4 if (a) is chosen, else after A2(b).
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
