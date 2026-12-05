@@ -1091,7 +1091,9 @@ breakpoints and steps outside RAM 0 (+245 B) at **`1.8000`**, 22 411
 B — the line, where M2 and M3's `.out` / `.bin` kept it (23 602 B).
 The name heap's move under the I/O (2026-12-04: KBSS 3 983 → 1 679 B
 for 15 B of `XCODE`) puts the floor at **`1.8900`**, 23 617 B; M3's
-`D` (+274 B) at **`1.8800`**, 23 891 B.
+`D` (+274 B) at **`1.8800`**, 23 891 B; M4's paging at **`1.8700`**;
+Code review 10's round A (−145 B, 2026-12-05) at **`1.8800`** again,
+23 981 B.
 
 No session writes the image — `CODE`, `RODATA`, `KDATA`, `KCODE`,
 `XCODE` (`test_no_image_writes`, tests/c128): the ROM installation's
