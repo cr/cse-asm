@@ -37,6 +37,7 @@
         .import update_workend
 
         .import io_sync, io_blip
+        .import io_utoa, dec_buf        ; cse_io.s: the status bar's position
         .import pet_to_scr              ; cse_io.s: the rows, the prompt field
 .ifdef PLATFORM_DMA
         .import screen_save, screen_restore, colour_fill
@@ -586,103 +587,51 @@ _line_back:                     ; ed_scr back to its line's start
         inc ed_scr+1
 @r:     rts
 
-; ── div10 — divide 16-bit value by 10 ────────────────────────
-; Input: ed_tmp = dividend (16-bit)
-; Output: ed_tmp = quotient, A = remainder
-; Clobbers: X
-.proc div10
-        ; 16-bit divide: ed_tmp / 10 → ed_tmp = quotient, A = remainder
-        ; Uses local @rem — must NOT clobber ed_scr (callers use it as screen ptr)
-        lda #0
-        sta @rem
-        ldx #16
-@loop:  asl ed_tmp
-        rol ed_tmp+1
-        rol @rem
-        lda @rem
-        sec
-        sbc #10
-        bcc @no_sub
-        sta @rem
-        inc ed_tmp              ; set quotient bit
-@no_sub:
-        dex
-        bne @loop
-        lda @rem                ; remainder in A
-        rts
-        .segment "BSS"      ; CODE stays read-only
-@rem:   .res 1
-        SEG_XCODE
-.endproc
-
-; ── ed_status_pos — update cursor position (cols 33-39; m65, c128:
-; from the right edge, _ed_status_right) ─────────────────────────
+; ── ed_status_pos — the cursor's position, LLLL,CC in cols 33-39 (m65,
+; c128: from the right edge, _ed_status_right), each cell written once
+; from io_utoa's dec_buf: the line (1-based, at most 9999) blank-padded
+; in cols 33-36, the comma, the column (1-based) as two digits in cols
+; 38-39.  Clobbers A, X, Y, ed_scr (and io_utoa's _io_tmp).
 .proc ed_status_pos
-        ; Screen pointer to status row
 .ifndef PLATFORM_GEOMETRY
         ldx ED_STATUS_ROW
         jsr _ed_scr_row
 .else
         jsr _ed_status_right
 .endif
-
-        ; Column: 2 digits (1-based)
-        lda ed_cur_col
+        lda ed_cur_line         ; A/X = the line, 1-based
         clc
         adc #1
-        sta ed_tmp
-        lda #0
-        sta ed_tmp+1
-        jsr div10               ; A = ones, ed_tmp = tens
-        ora #$30 | $80          ; the digit, reversed (0-9: ora is adc)
-        ldy #39
-        SCR_STA ed_scr          ; ones digit
-
-        lda ed_tmp              ; tens (0-8: ed_cur_col <= 79)
-        ora #$30 | $80
-        dey                     ; Y=38
-        SCR_STA ed_scr
-
-        lda #($2C | $80)        ; comma, reversed
-        dey                     ; Y=37
-        SCR_STA ed_scr
-
-        ; Line (1-based): up to 4 digits right-aligned in cols 33-36,
-        ; blank-padded (col 33 is the separator below line 1000),
-        ; clamped at 9999.
-        lda ed_cur_line
-        clc
-        adc #1
-        sta ed_tmp
-        lda ed_cur_line+1
-        adc #0
-        sta ed_tmp+1
-        cmp #>10000
-        bcc @lconv
-        bne @lclamp
-        lda ed_tmp
+        ldx ed_cur_line+1
+        bcc :+
+        inx
+:       cpx #>10000             ; 10000 or more: 9999
+        bcc @line
+        bne @clamp
         cmp #<10000
-        bcc @lconv
-@lclamp:
-        lda #<9999
-        sta ed_tmp
-        lda #>9999
-        sta ed_tmp+1
-@lconv: ldy #36
-@ldig:  jsr div10               ; A = next digit, ed_tmp = rest (keeps Y)
-        ora #($30 | $80)
+        bcc @line
+@clamp: lda #<9999
+        ldx #>9999
+@line:  jsr io_utoa             ; dec_buf = " LLLL" (below 10000: a blank first)
+        ldx #1
+        ldy #33
+        jsr @cells              ; cols 33-36
+        lda ed_cur_col          ; the column + 100 (C = 1 after @cells: the
+        adc #100                ;   + 1 too; at most 180), dec_buf = "  1CC":
+        ldx #0                  ;   two digits, a leading zero kept
+        jsr io_utoa
+        lda #$2C                ; ",CC" in cols 37-39
+        sta dec_buf+2
+        ldx #2
+        ldy #37
+@cells: lda dec_buf,x           ; dec_buf[X..4] at cols Y.., reversed (a
+        ora #$80                ;   blank: $A0)
         SCR_STA ed_scr
-        dey
-        lda ed_tmp
-        ora ed_tmp+1
-        bne @ldig
-        lda #$A0                ; reversed space
-@lpad:  cpy #33
-        bcc @ldone
-        SCR_STA ed_scr
-        dey
-        bne @lpad               ; always (Y >= 32)
-@ldone: rts
+        iny
+        inx
+        cpx #5
+        bcc @cells
+        rts
 .endproc
 
 .ifndef PLATFORM_APART                     ; m65: workend fixed, in st_free

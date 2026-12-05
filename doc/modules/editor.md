@@ -195,13 +195,13 @@ shorter at each of their ~100 access sites:
 | `cb_s` | 2 | a start in the text (`_sel_bytes`, the swaps) |
 | `cb_t` | 2 | `_sel_row`: the row's line; `_select`: the mark's; the swaps: the lower line's start |
 
-Six proc-local scratch bytes (`div10`, `ed_render_status`,
+Five proc-local scratch bytes (`ed_render_status`,
 `ed_render_range` (2), `advance_to_vcol`, `ed_handle_key`) are BSS
 too, declared inside their `.proc`; CODE is never written
 ([memory_design.md § Design Principles](../memory_design.md#design-principles)).
 The cursor moves keep their aimed-for column on the stack.
 
-**BSS (28 bytes; 50 on m65, 42 on c128):** the first table's 22 and the six; the c128
+**BSS (27 bytes; 49 on m65, 41 on c128):** the first table's 22 and the five; the c128
 less the line run (6: zp.s's) and with `ED_PROMPT` and `UNDO_REC`
 (20, below); m65 adds
 `ed_cur_col` (1, zp.s's `$57` on c64), `ED_PROMPT` (16), `UNDO_REC` (4) and `rl_end` (1, the column
@@ -240,11 +240,10 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_cap_col` | — | `ed_cur_col` | the cursor's column, at most `LAST_COL` (§ Long lines, *The capped column*); clobbers A, X, Y |
 | `ed_mark_edited` | — | — | the status bar's dirty marker drawn (`ed_dirty` set before it runs) |
 | `render_current_row` | — | — | the cursor's row rendered (`ed_render_rows`), then `ed_mark_edited`: the printable and tab inserts' tail; clobbers A, X, Y |
-| `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65: from the right edge, `_ed_status_right`) |
+| `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65: from the right edge, `_ed_status_right`): two `io_utoa` conversions, each cell written once from `dec_buf` (the column + 100, so its tens digit keeps a leading zero); clobbers A, X, Y |
 | `_ed_status_right` (m65, c128) | — | `ed_scr` = the status row + (width − 40): the next row's start − 40 | the c64 bar's cols 19–39 anchored to the right edge; clobbers A, X |
 | `ed_status_free` (c64) | `ed_scr` = the status row | — | `workend` = `clip_base − 1` in cols 29–32, through `st_hex4`; clobbers A, X, Y, `ed_tmp` |
 | `st_hex4` (c64) | `ed_tmp`, `ed_scr`, Y = a column | Y + 4 | `ed_tmp` as four reversed hex digits at (`ed_scr`),Y; clobbers A, X |
-| `div10` | `ed_tmp` = a 16-bit dividend | `ed_tmp` = quotient, A = remainder | clobbers X |
 | `ed_clip_key` | X = the key's index in `clip_keys` | C=1 done, C=0 refused | the thirteen C= keys (`clip_keys`: B X C K J V F G U D T E Z) through a jump table (§ Clipboard and line moves, § Find and go-to, § Page, top and end) |
 | `ed_prompt_key` | A = the key | — | the open prompt's key (§ Find and go-to); it blips a refusal itself |
 | `_pr_draw` | — | — | the prompt field: the keyword and the text typed, status cols 1–17 |
@@ -280,7 +279,7 @@ ed_read_byte, gb_insert,
 gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
 gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len,
 check_buf_end, update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
-io_blip, io_is_tab, pet_to_scr, scr_lo, scr_hi), mem (c64:
+io_blip, io_is_tab, pet_to_scr, io_utoa, dec_buf, scr_lo, scr_hi), mem (c64:
 cold_enter, cold_leave), disk (disk_save_seq, disk_load_seq,
 disk_seq_bytes, disk_seq_lines, fs_unit: the status bar's unit), screen (m65: screen_save,
 screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:
