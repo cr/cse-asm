@@ -70,9 +70,10 @@
 ; ------------------------------------------------------------
 ; mn7_classify
 ; ------------------------------------------------------------
-        .include "platform.inc"         ; SEG_XCODE
+        .include "platform.inc"         ; SEG_XCOLD
 
-SEG_XCODE
+SEG_XCOLD                       ; entered only from asm_line's core, the
+                                ;   KERNAL out: cold on the c64
 
 mn7_classify:
         ; ── fingerprint low bits: c3>>2 ───────────────────────

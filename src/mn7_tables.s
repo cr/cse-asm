@@ -6,11 +6,13 @@
 ; One block per CPU set, selected by the set's CPU_<top> define
 ; (doc/build_system.md § Table generation).
 
+        .include "platform.inc"   ; SEG_COLD_DATA
+
         .export mn7_hash_t, mn7_fp, mn7_base_op, mn7_profile
 
 .ifdef CPU_6510
 ; ── CPU set 6510 ────────────────────────────────────────
-.segment "RODATA"
+SEG_COLD_DATA
 mn7_hash_t:
         .byte   $FF,$7B,$5B,$50,$0F,$4F,$7B,$00,$0D
         .byte   $15,$7B,$7B,$7B,$69,$13,$2C,$45,$7B
@@ -71,7 +73,7 @@ mn7_profile:
 
 .ifdef CPU_65C02
 ; ── CPU set 65c02 ────────────────────────────────────────
-.segment "RODATA"
+SEG_COLD_DATA
 mn7_hash_t:
         .byte   $FF,$7B,$5B,$50,$0F,$4F,$7B,$00,$0D
         .byte   $15,$7B,$7B,$7B,$69,$13,$2C,$45,$7B
@@ -132,7 +134,7 @@ mn7_profile:
 
 .ifdef CPU_45GS02
 ; ── CPU set 45gs02 ────────────────────────────────────────
-.segment "RODATA"
+SEG_COLD_DATA
 mn7_hash_t:
         .byte   $FF,$1A,$18,$02,$0A,$00,$00,$00,$27
         .byte   $12,$00,$00,$0B,$24,$08,$57,$00,$00

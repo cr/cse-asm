@@ -72,11 +72,13 @@
         .export mn6_classify
         .importzp mn_c1, mn_c2, mn_c3, mn6_h_tmp
         .import mn6_fp, mn6_hash_t, mn6_fp_c2
+        .include "platform.inc"         ; SEG_XCOLD
 
 ; ------------------------------------------------------------
-; mn6_classify
+; mn6_classify — entered only from asm_line's core, the KERNAL out
+; (SEG_XCOLD: cold on the c64)
 ; ------------------------------------------------------------
-.segment "CODE"
+SEG_XCOLD
 
 mn6_classify:
         ; ── c1 × 8 ────────────────────────────────────────────────

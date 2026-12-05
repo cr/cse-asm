@@ -65,8 +65,8 @@ mn6_tables (GENERATED — `mn7_hash_t`, `mn7_fp`, `mn7_base_op`,
 |---|---|---|---|
 | zp.s ZP | `mn_c1`, `mn_c2`, `mn_c3` | 1 B each | **Inputs.**  `asm_line.s` writes all three before every `jsr mn_classify`.  Values are 1–26 (A=1..Z=26); the caller refuses non-letters before normalizing. |
 | zp.s ZP | `mn7_h_tmp` / `mn6_h_tmp` | 1 B (one address, only one classifier linked) | **Scratch.**  mn7: `c3>>2` during the fingerprint check; mn6: `c1×8` during the hash (the fingerprint is built in A and never stored). |
-| mn7_tables.s RODATA | `mn7_hash_t` | 27 B | T[c2] hash perturbation, one per CPU set: the C64 sets' from `dev/hashes.py`, the m65 set's pinned in `dev/mnemonic_tables.py` (`mn7gs`); exported to mn7.s only.  Byte values are an implementation detail subsumed by the classifier's observable behaviour (`test_classifier_recognises_exactly_its_keys`). |
-| mn6_tables.s RODATA | `mn6_hash_t`, `mn6_fp_c2` | 27 B each | Same status as `mn7_hash_t`; `mn6_fp_c2` is the fingerprint's c2 term. |
+| mn7_tables.s `SEG_COLD_DATA` (KDATA on the c64, else RODATA) | `mn7_hash_t` | 27 B | T[c2] hash perturbation, one per CPU set: the C64 sets' from `dev/hashes.py`, the m65 set's pinned in `dev/mnemonic_tables.py` (`mn7gs`); exported to mn7.s only.  Byte values are an implementation detail subsumed by the classifier's observable behaviour (`test_classifier_recognises_exactly_its_keys`). |
+| mn6_tables.s `SEG_COLD_DATA` (KDATA: the 6502 build is a c64 one) | `mn6_hash_t`, `mn6_fp_c2` | 27 B each | Same status as `mn7_hash_t`; `mn6_fp_c2` is the fingerprint's c2 term. |
 | mn7_tables.s KDATA | `mn7_fp`, `mn7_base_op`, `mn7_profile` | 128 B each | `mn7_base_op` / `mn7_profile` are **re-exported via mn_classify** (see above).  `mn7_fp` is read only by `mn7_classify`. |
 | mn6_tables.s KDATA | `mn6_fp`, `mn6_base_op`, `mn6_profile` | 64 B each | Same split: `mn6_base_op` / `mn6_profile` re-exported; `mn6_fp` internal. |
 
@@ -98,8 +98,11 @@ reproduces it.
 
 Both use the same table layout per slot: fingerprint (1B),
 base_op (1B), profile (1B), in KDATA.  Both use a 27-byte T[c2]
-lookup in RODATA (index 0 = unused, 1–26 = A–Z); mn6 adds its
-27-byte `mn6_fp_c2`.
+lookup (index 0 = unused, 1–26 = A–Z; `SEG_COLD_DATA`: KDATA on the
+c64, RODATA elsewhere); mn6 adds its 27-byte `mn6_fp_c2`.  The
+classifiers' code is `SEG_XCOLD` — `KCODE` on the c64, the hot
+segment elsewhere: `mn_classify` is entered only from asm_line's
+core, with the KERNAL out (Code review 9).
 
 ## Design
 

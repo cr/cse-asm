@@ -29,7 +29,11 @@ accepts the mode; C=1 (A undefined) if not.
 **ZP:** none of its own (reads `asm_pidx`, `asm_base`, `asm_mode`).
 
 **RODATA:** none; the mode's bit within its mask plane is cse_io's
-`_bit_tab`.
+`_bit_tab` (resident, below `$D000`: in view at `$34`).
+
+**Code:** `SEG_XCOLD` — `KCODE` on the c64, the hot segment elsewhere:
+`asm_opcode_lookup` is entered only from asm_line's core, with the
+KERNAL out (Code review 9).
 
 **KDATA (generated, per CPU set):** `mn_modes_lo`, `mn_modes_hi`
 (and `mn_modes_x` on `MEGA_SUPPORT`), `asm_row`, `asm_delta`,

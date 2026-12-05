@@ -687,7 +687,10 @@ def write_classifier_tables(cls, models, extra_rodata=()):
         names = [f'{slots.get(i, "---"):<3}' for i in range(k.SLOTS)]
         base = [m.key_base.get(slots.get(i), 0) for i in range(k.SLOTS)]
         prof = [m.key_prof.get(slots.get(i), 0) for i in range(k.SLOTS)]
-        out = ['.segment "RODATA"', *_bytes(f'{prefix}_hash_t', list(k.T), per=9)]
+        # SEG_COLD_DATA (platform.inc): KDATA where the KERNAL is banked
+        # (c64: read only by the classifier, behind asm_line's bank-out),
+        # else RODATA
+        out = ['SEG_COLD_DATA', *_bytes(f'{prefix}_hash_t', list(k.T), per=9)]
         for label, data in extra_rodata:
             out += _bytes(label, data, per=9)
         out += (['.segment "KDATA"']
@@ -701,7 +704,8 @@ def write_classifier_tables(cls, models, extra_rodata=()):
     lines = _header(f'{prefix}_tables.s', [
         f'{prefix} classifier tables (doc/modules/mn_classify.md): hash T, fingerprint,',
         'base opcode, profile byte = cat (bits 7:6) | pidx (bits 5:0).', *_PER_SET])
-    lines += ['        .export ' + ', '.join(exports), '']
+    lines += ['        .include "platform.inc"   ; SEG_COLD_DATA', '',
+              '        .export ' + ', '.join(exports), '']
     path = _write(f'{prefix}_tables.s',
                   lines + _blocks([m for m in models if issubclass(m.classifier, cls)], emit))
     print(f"wrote {path}  ({', '.join(f'{m.cpu_set}: {len(m.key_prof)} keys' for m in models if issubclass(m.classifier, cls))})")

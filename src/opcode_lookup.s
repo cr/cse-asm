@@ -28,9 +28,10 @@
         .import   asm_row, asm_delta
         .import   _bit_tab              ; cse_io.s: the mode's bit (mode & 7)
 
-        .include "platform.inc"         ; SEG_XCODE
+        .include "platform.inc"         ; SEG_XCOLD
 
-SEG_XCODE
+SEG_XCOLD                       ; entered only from asm_line's core, the
+                                ;   KERNAL out: cold on the c64
 
 ; ── asm_opcode_lookup ────────────────────────────────────────────────────────
 ; Clobbers: A, X, Y

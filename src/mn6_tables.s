@@ -6,11 +6,13 @@
 ; One block per CPU set, selected by the set's CPU_<top> define
 ; (doc/build_system.md § Table generation).
 
+        .include "platform.inc"   ; SEG_COLD_DATA
+
         .export mn6_hash_t, mn6_fp_c2, mn6_fp, mn6_base_op, mn6_profile
 
 .ifdef CPU_6502
 ; ── CPU set 6502 ────────────────────────────────────────
-.segment "RODATA"
+SEG_COLD_DATA
 mn6_hash_t:
         .byte   $00,$1C,$1C,$00,$03,$00,$00,$00,$2C
         .byte   $04,$00,$00,$01,$01,$00,$08,$03,$00
