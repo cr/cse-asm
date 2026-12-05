@@ -5212,13 +5212,152 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
 58.
 
 **Follow-ups:**
-- [ ] **A review round before the next C64 or c128 code**: 26 / 12 B
+- [ ] **A review round before the next C64 or c128 code** (Code review 9, [the delta](#code-review-9--the-whole-code-base-the-delta-2026-12-05-awaiting-the-operators-go)): 26 / 12 B
   resident on the C64, 60 B over three pockets on the c128.  The
   status bar's drawing is resident on the C64 (`SEG_XCODE`); the
   editor's render path is a candidate for its cold half.
 - [ ] The README's screenshots: the bar's `8:` and `w:` (retake with
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
+
+### Code review 9 — the whole code base: the delta (2026-12-05, awaiting the operator's Go)
+
+*The operator, 2026-12-05: "OK, finish M4.  Before moving code around,
+activate the cse code review skill and review the entire code base."*
+The trigger is room again: after L3 and the unit the 6510 has 26 B
+resident and 639 B cold, the 6502 12 B and 920 B; the c128's three
+pockets hold 29 / 27 / 4 B; the m65 is 51 B under its block.  Surveyed
+read-only at e7eb3a60 by five agents (REPL; editor and gap buffer;
+the assembler pipeline; disk, main, I/O, screen and the platform
+layer; debugger, breakpoints, dasm, help, hilite), each finding read
+against the live code; listings and scripts in the session's
+scratchpad.
+
+**A bug the survey found — E1, live since Code review 8.**  The
+editor's find / go-to prompt (`ed_prompt_key`) runs cold, entered by
+`CCALL`, which banks the KERNAL out with `$01` = `$34` — all RAM, the
+I/O out too.  A refused key there ends in `jmp io_blip`, whose SID
+writes (`$D400`, `$D401`, `$D404`, `$D418`) then land in the RAM behind
+the I/O — since Code review 8 the name heap (`$D000–$D8FF`).
+**Reproduced** on C64Emu at e7eb3a60: C=+F, a key with no match, and
+`$D400` / `$D401` / `$D418` read `$00` / `$80` / `$0A` where `$55`
+stood; the blip is silent.  A symbol whose name lies there reads
+wrong afterwards (on a heap past its first 1 K).  Before the heap
+moved, that RAM was unused and the fault was a silent blip.  A scan
+of everything the C64's cold code reaches (the cold code itself and
+153 resident routines it calls) finds no other I/O write: `io_sync`,
+`pg_stop`, `newline`, `zp_peek` / `zp_poke` and `copy_1000` bank the
+I/O in themselves.  **Fix**: `io_blip` brackets its writes (saves
+`$01`, `ora #$02`, restores; ~+10 B resident on the C64 builds) — safe
+for every caller, present and future.  A test first (the RAM behind
+the SID unchanged after a refused prompt key).  *Escape*: Code review
+8's verification asked "does cold code call the KERNAL" (the
+KERNAL-free audit) but not "does code that runs at `$34` write I/O";
+amendment C35 below.
+
+**What the survey found** (estimates, per build 6510 / 6502 / m65 /
+c128; an estimate is a hypothesis until measured — C30):
+
+1. **Byte savings, about 450 B a build** — second implementations and
+   contract shapes in every module, none of them a behaviour change:
+   - *REPL* (R10–R14): `b ADDR`'s echo through the list's row printer;
+     `emit_reg`'s fields through one `put_reg` and the label table;
+     `_arg_count` dropped; `-` through `+`; eight small ones.
+     ≈ −86 / −86 / −97 / −70.
+   - *Editor, gap buffer* (E4–E12): `ed_status_pos` through
+     `io_utoa` (`div10` goes); `ed_mark_edited` redundant after
+     `ed_render_rows` on every edit path; the go-to number through
+     expr's `parse_decimal`; two gap helpers; the name loop's dead
+     caps; layout.  ≈ −182 (139 resident, 43 cold) / −182 / −176 /
+     −184 (XHIGH −141, KHIGH −43).
+   - *Assembler* (A2–A11, A13, A14): unary `-` / `!` through `sub`;
+     `asm_opr` an alias of `expr_val`; `expr_add_y` = `_au_commit`;
+     `io_word_end`; one loop for `& £ ^`; a dead range clamp; unread
+     returns.  ≈ −100 a build (c128 in XHIGH).
+   - *Debugger, dasm, breakpoints* (G1, G4–G15): one snapshot loop
+     (the step reads its operands from the decoder's copy); the CPU in
+     X; `dasm_buf` 24 → 16 B; shared tails.  ≈ −62 / −49 / −105 /
+     −67 (packed area).
+   - *System* (S7, S8, S10): the listing's `@rd` through `fs_getc`;
+     the listing on LFN 2; a branch.  ≈ −24 / −24 / −2 / −24.
+   - *The C64's boot steps into the loader* (S2): `_main`'s steps 1–10
+     run once, from the loader that is discarded after them.
+     ≈ −65 / −65 / 0 / 0, no cold room spent.
+2. **Placement on the C64** — resident code that runs, or can run,
+   with the KERNAL out.  Every move is about 1:1 (a resident byte
+   freed per cold byte spent), so **the cold room (639 / 920 B) is the
+   bound**, and every byte the items above save in cold code adds to
+   it.  The candidates, cheapest first (no stub, no new banking):
+   - **G2: the disassembler's decoder and its tables** — everything
+     below `dasm_insn_pre`'s existing bank-out bracket: 468 / 732 B
+     (6510 / 6502), the tables through the generator.
+   - **A1: the assembler pipeline's bodies** — `expr.s`,
+     `addr_mode.s`, `asm_line.s`'s core, `opcode_lookup`, `mn7` /
+     `mn6`: every path into them already banks out (expr's and
+     asm_line's wrappers stay resident); a pool of ~1 800 B, taken in
+     slices to fill what is left.
+   - Others, each with a stub: the REPL's KERNAL-free handlers behind
+     one cold dispatch path (R0–R9, `m d . b ? r u B + -`), the
+     editor's key path (E2/E3, needs E1), `list_directory`'s formatter
+     (S1), the file-name parse (S3), the open-string builder (S5, a
+     change to `cold_enter`'s protocol), the `i` strings (S4).  Not
+     needed for this round's pages; filed as the next round's pool.
+
+**Expected**: C64 resident about **−1 100 B (6510) / −1 350 B (6502)**:
+the floor `$9100` → about `$9500` / `$9600`, with ~100 B of cold room
+kept for L4.  m65 about −480 B (two blocks under its budget).  c128
+about −160 B in the packed area (its floor a page up if the bytes
+reach it), ~240 B more in XHIGH, ~40 B in KHIGH.
+
+**The rounds.**  Wave 1, bytes only, five worktree agents (disjoint
+modules; one commit an item, the `sizes:` line, tests and module docs
+in the same commit): **A** assembler pipeline, **B** editor + gap
+buffer (E1 first, with its test; it touches `cse_io.s`'s `io_blip`),
+**C** REPL, **D** system (S2, S7, S8, S10), **E** debugger / dasm /
+breakpoints.  Landed one commit at a time (`land.sh`).  Wave 2,
+placement, in the main checkout by the integrator alone — the cold
+room is one budget, filled in the order G2, then A1 slices, measured
+after each, stopping at the reserve; the floor raised per page won.
+Then `verify.sh`, the suites, Tier X, the record.
+
+**Behaviour changes in the list** (each with a test first):
+- S7: the listing's read takes `fs_getc`'s error mask (`$83`), not
+  its own (`$BF`) — they differ only in the tape bits; and the
+  listing now counts into `disk_seq_bytes` / `disk_seq_lines`, which
+  no reader reads after a listing.
+- S8: the listing's logical file number 3 → 2 (the drive sees SA 0
+  either way).
+- G9: an unarmed step slot keeps stale bytes instead of zeros (no
+  reader looks at them).
+
+**Refused or deferred** (verified, with their reasons): A12 — symtab
+trusting folded names (−9 B: `.inc` keys that differ only in shifted
+letters would stop being `;?dup inc`); A15 — the m65 binop loops (−13
+B for ~60 cycles an operator); E9's comma alternative (a name like
+`ab,cd` shown cut); the `puts` macro (already the compact form); a
+`ccall` trampoline (loses at six sites); resident data in IOBSS (it is
+exactly full); `t o c j g C x` cold (GETIN, the queries, VIC and colour
+RAM writes).  **Filed as a bug (m65)**: a breakpoint at flat `0.0000`
+reads as an empty slot (R10's finding).
+
+**The uncommitted work in the checkout.**  Nine files carry changes
+no commit holds: L5 (CLR keeps the row's prompt: main.s, README,
+main.md, help, two test files) and the status bar's body moved cold
+behind a dual-context stub (editor.s, platform.inc's `SEG_XCOLD`).
+Saved as a patch in the session's scratchpad.  The rounds land into
+this checkout, so it has to be clean first: the proposal is to set it
+aside, land the review, and re-apply L5 after it; the status-bar move
+is superseded by the round's placement (with the editor's key path
+cold, a later round makes the render path cold-only, no dual stub).
+
+**Rulings asked:**
+1. **Go**, all rounds as above.
+2. **E1 fixed as the round's first commit**, the fix in `io_blip`.
+3. **The uncommitted work set aside** (the patch kept), L5 re-applied
+   after the review.
+4. **The three behaviour changes** (S7, S8, G9) accepted.
+5. **Cold reserve on the C64**: ~100 B kept for L4, the rest of the
+   cold room turned into pages.
 
 ### The assembler (the focus)
 
@@ -12314,6 +12453,14 @@ shape; *project-specific* items belong to CSE alone.
   machine model from the start.  Evidence: C64Emu's default was "always
   live"; the cold code grew across the serial routines and thirteen
   tests failed on a correct product.
+- [ ] **C35 — a new RAM area asks who writes through it** (Code review
+  9, E1): build_system.md § Segments by visibility and the KERNAL-free
+  audit — when RAM behind the I/O becomes CSE's, every routine that
+  runs at `$01` = `$34` (the C64's cold code and what it calls) is
+  checked for I/O writes, which land in that RAM there; the check is a
+  test.  Evidence: Code review 8 moved the name heap under the I/O,
+  and the find prompt's refusal blip, cold, has written its SID
+  registers into it since.
 
 - [ ] **C31 — the doc audit after `git add`** (M2's L1, 2026-12-04;
   [CDD Log](cdd_log.md)): the ownership audit reads tracked files, so
