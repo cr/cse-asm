@@ -223,7 +223,7 @@ _bank_in_tmp:
 ```
 
 Used in: `expr_add_y` (expr.s; asm_src's line scanner and directives,
-the m65's `_ex_flat`), `_word_end` (asm_src.s).  The example's bank
+the m65's `_ex_flat`, asm_line's mnemonic word, addr_mode's ACC peek), `_word_end` (asm_src.s).  The example's bank
 pair is inline again (`BANK_FORCE_IN` / `BANK_FORCE_OUT`): two sites
 each are below break-even.
 

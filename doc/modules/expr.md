@@ -92,7 +92,9 @@ writers are `expr_eval`, `asm_line` (3) and, on m65, the REPL's
 ### The scanner helpers
 
 Exported for asm_src's line scanner, which reads a source line through
-`expr_ptr` ([asm_src.md § Design](asm_src.md#design)); `is_ident` lives
+`expr_ptr` ([asm_src.md § Design](asm_src.md#design)), and
+`expr_add_y` also for asm_line and addr_mode, whose `asm_ptr` is
+`expr_ptr`; `is_ident` lives
 here because the label scanner uses it and the asm_core test bundle
 links expr.s without asm_src.s.  It folds with symtab.s's `fold_char_a`
 ([symtab.md § Case folding](symtab.md#case-folding)), the names' rule.

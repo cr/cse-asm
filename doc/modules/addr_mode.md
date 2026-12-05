@@ -66,11 +66,6 @@ NUL, LF or `;` (`_au_is_end`, § Design), C = 0 otherwise.  X kept.
 where an operand does (it reads them through `expr_ptr`, which
 `asm_ptr` is).
 
-### _au_commit
-**In:** `asm_ptr`, Y = offset.  **Out:** `asm_ptr` += Y, Y = 0.
-**Clobbers:** A.  Exported for asm_line, which commits the mnemonic
-word and its trailing white space with it before `mode_parse`.
-
 ### _au_no_acc
 Exported BSS byte, the caller's ACC signal for the next `mode_parse`:
 0 = a bare `A` operand is the accumulator, nonzero = `A` is a label
@@ -94,7 +89,8 @@ shadow warning.
 | `_au_no_acc` | 1 | Caller signal: 0 = ACC syntax allowed, nonzero = the literal `A` operand must be parsed as a label.  Written by `asm_line.s` per profile.  Read by mode_parse's SC_A branch. |
 | `_au_far` | 1 | `MEGA_SUPPORT` only.  Result: 1 = the operand was written in brackets (`[e]`, `[e],z`), 0 otherwise.  Written by every mode_parse call; read by asm_line (far prefix). |
 
-**Depends on:** cse_io (io_is_blank), expr (expr_eval_nb, expr_fwd),
+**Depends on:** cse_io (io_is_blank), expr (expr_eval_nb, expr_fwd,
+expr_add_y — `asm_ptr` += Y, the ACC peek's commit),
 asm_err (asm_syntax_error, asm_expr_error), symtab (sym_lookup
 — for shadow detection), log (log_warn — emits `;!a shadow` directly
 when an explicit `A` operand parses as ACC against a defined symbol

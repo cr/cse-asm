@@ -54,7 +54,8 @@
 
         ; addr_mode.s interface
         .importzp asm_ptr, asm_opr
-        .import   mode_parse, asm_skip_ws, _au_commit
+        .import   mode_parse, asm_skip_ws
+        .import   expr_add_y            ; expr.s: asm_ptr (= expr_ptr) += Y
         .import   _au_no_acc            ; we set this before mode_parse
 
         ; mnemonic classifier
@@ -405,7 +406,7 @@ _asm_line_core:
         ; Skip the whitespace after the word; asm_ptr to the operand's
         ; start (mode_parse reads from Y = 0).
         jsr asm_skip_ws
-        jsr _au_commit          ; asm_ptr += Y; Y = 0
+        jsr expr_add_y          ; asm_ptr += Y (Y is reset before the zones)
 
         ; ── classify mnemonic ─────────────────────────────────────────────────
         jsr mn_classify

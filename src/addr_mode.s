@@ -36,13 +36,13 @@
 
         .export mode_parse              ; main entry point
         .export asm_skip_ws             ; used by asm_line.s
-        .export _au_commit              ; used by asm_line.s
         .export _au_ws_end              ; used by asm_src.s
         .export _au_no_acc              ; caller-set: nonzero → 'A' is a label
         .import io_is_blank             ; cse_io.s
         .import asm_syntax_error        ; provided by caller / test stub
         .import asm_expr_error          ; expr-specific error (sets asm_err_code=1)
         .import expr_eval_nb            ; no-banking expr evaluator (expr.s)
+        .import expr_add_y              ; expr_ptr (= asm_ptr) += Y (expr.s)
         .import expr_fwd                ; a forward / undefined read (expr.s)
         .importzp asm_pass              ; zp.s: 0=pass 0 (sizing), 1=pass 1 (emit)
         .import sym_lookup              ; for ACC-shadow detection
@@ -205,19 +205,6 @@ _au_ind_zp_shape:
         tay
         rts
 
-; ─── _au_commit ─────────────────────────────────────────────────────────────
-; asm_ptr += Y; Y = 0.  Clobbers A.  (Exported: asm_line commits the
-; mnemonic word with it.)
-_au_commit:
-        tya
-        clc
-        adc asm_ptr
-        sta asm_ptr
-        bcc :+
-        inc asm_ptr+1
-:       ldy #0
-        rts
-
 ; ─── _au_read_val ────────────────────────────────────────────────────────────
 ; Parse an operand value via expr_eval_nb from asm_ptr + Y.  asm_ptr is
 ; expr_ptr and asm_opr expr_val (zp.s): the evaluator reads and advances
@@ -228,7 +215,7 @@ _au_commit:
 ;       asm_ptr past the consumed expression; Y = 0
 ; Error (bad expression): jmp asm_expr_error (pass 0 undefined: dummy value)
 _au_read_val:
-        tya                     ; asm_ptr += Y: _au_commit inline (the
+        tya                     ; asm_ptr += Y: expr_add_y inline (the
         clc                     ;   hot path, no jsr)
         adc asm_ptr
         sta asm_ptr
@@ -284,10 +271,10 @@ mode_parse:
         ldx _au_no_acc
         bne @not_acc            ; A still = SC_A; falls through to label parse
         ; Peek at the char after 'A' (relative to the operand start: commit
-        ; the leading whitespace first, so 'A' is at Y=0) — whitespace or
+        ; the leading whitespace first, so 'A' is at offset 0) — whitespace or
         ; an end-of-expression mark → ACC; anything else → label.
-        jsr _au_commit          ; 'A' at (asm_ptr),0
-        iny
+        jsr expr_add_y          ; asm_ptr += Y: 'A' at (asm_ptr),0
+        ldy #1
         lda (asm_ptr),y         ; Y=1: char after 'A' (Z set for NUL)
         jsr _au_is_end          ; NUL, LF, ';' (A kept)
         bcs @is_acc
@@ -298,7 +285,7 @@ mode_parse:
         bne @not_acc            ; (always)
 @is_acc:
         ; Pass-1 shadow detection runs FIRST, then we explicitly set Y=1
-        ; (past the 'A', which _au_commit put at offset 0).  This avoids a tya/pha/pla/tay
+        ; (past the 'A', which expr_add_y put at offset 0).  This avoids a tya/pha/pla/tay
         ; pair around sym_lookup + log_warn — both clobber Y, but Y is
         ; dead until we set it for `_au_check_end` below.  Pass 0 is
         ; suppressed so each shadow site produces exactly one warning
