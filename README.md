@@ -804,10 +804,10 @@ last column and cannot be extended.  The assembler reads the first
 `;!N: truncated` about the rest.
 
 **The status bar** shows `*` when there are unsaved changes, the
-project name, the free workspace (`free:0800-XXXX` on the C64, where
+project name, the free workspace (`w:0800-XXXX` on the C64, where
 `XXXX` is `workend`, the byte below your source text and clipboard,
-and moves down as they grow; `free:1c00-feff` on the C128,
-`free:2000-bfff` on the MEGA65) and the
+and moves down as they grow; `w:1c00-feff` on the C128,
+`w:2000-bfff` on the MEGA65 — spelled `work:` in 80 columns) and the
 cursor's line and column.
 
 ## Assembler

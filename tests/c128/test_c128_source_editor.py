@@ -163,7 +163,7 @@ def test_layout_status_bar_and_context_rows(at_prompt):
     assert ed.cell("state") == ST_EDIT
     assert all(c & 0x80 for c in ed.row(22)), "the status bar is reversed"
     bar = emu.screen_text(22)
-    assert bar[19:33] == "free:1c00-feff"
+    assert bar[19:33] == "   w:1c00-feff"
     assert bar[33:] == "   1,09"                     # line 1, the seeded tab's col 9
     assert [emu.screen_text(23), emu.screen_text(24)] == above
     assert ed.cursor() == (0, 8)
@@ -308,7 +308,7 @@ def test_layout_in_80_columns(at_prompt_80):
     assert ed.cell("state") == ST_EDIT
     assert len(ed.row(22)) == 80 and all(c & 0x80 for c in ed.row(22))
     bar = emu.screen_text(22)
-    assert "free:1c00-feff" in bar and bar.endswith("   1,09")
+    assert bar[59:73] == "work:1c00-feff" and bar.endswith("   1,09")
     assert [emu.screen_text(23), emu.screen_text(24)] == above
     assert ed.cursor() == (0, 8)
 

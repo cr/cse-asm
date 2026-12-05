@@ -1011,7 +1011,8 @@ class TestRenderCharacters:
         """editor.md § Screen layout, repl.md § The unit prefix: the
         longest stem (15 characters), a two-digit unit included, shows
         whole in cols 1-15 of the name's 16; col 17 stays blank and the
-        free field starts at col 19."""
+        work field's `w:` stands at cols 22-23, the cells before it
+        blank."""
         emu = make_emu(cse_prg)
         name = b"10:ABCDEFGHIJKL"
         assert len(name) == 15
@@ -1020,4 +1021,4 @@ class TestRenderCharacters:
         emu.jsr(emu.sym("ed_render_status"))
         row = emu.screen_text(22)
         assert row[1:16] == "10:abcdefghijkl" and row[16:18] == "  ", repr(row)
-        assert row[19:24] == "free:", repr(row)
+        assert row[19:24] == "   w:", repr(row)

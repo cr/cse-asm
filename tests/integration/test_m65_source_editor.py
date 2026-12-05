@@ -152,7 +152,8 @@ def test_layout_status_bar_and_context_rows(s, name):
     bar = raw(s, height - 3)
     assert all(c & 0x80 for c in bar), "the status bar is reversed"
     text = s.row(height - 3)
-    assert text[width - 21:width - 7] == "free:2000-bfff"
+    label = "work:" if width == 80 else "   w:"      # 40 columns: the short label
+    assert text[width - 21:width - 7] == label + "2000-bfff"
     assert text[width - 7:] == "   1,09"            # line 1, the seeded tab's col 9
     assert text[:width - 21].strip() == ""
     assert [s.row(height - 2), s.row(height - 1)] == above

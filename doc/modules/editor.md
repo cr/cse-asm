@@ -88,8 +88,8 @@ editor cursor.  A refused key blips (`io_blip`) and changes nothing.
 ### ed_render_status
 **In:** none
 **Out:** the status bar rebuilt in full (§ Screen layout): the dirty
-flag, the project name, col 18's quote-mode `q`, `free:` and the
-position.  main.s calls it for F3 in the editor.
+flag, the project name, col 18's quote-mode `q`, the work field
+(`w:` / `work:`) and the position.  main.s calls it for F3 in the editor.
 **Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`.
 
 ### ed_new
@@ -310,8 +310,8 @@ Rows 23–24  Context strip: the 2 REPL rows above the prompt
 The status bar (40 columns, all reversed):
 
 ```
-*filename          free:0800-HHHH LLLL,CC
-0  1-16         19-23 24-27 29-32 33-36 37 38-39
+*filename             w:0800-HHHH LLLL,CC
+0  1-16            22-23 24-27 29-32 33-36 37 38-39
 ```
 
 Col 18 shows an inverted `q` (`$91`, flush with the reversed bar)
@@ -324,7 +324,9 @@ prompt field end at col 17 — and the same column on m65.  Drawn by
 - Cols 1–16: project name (`cur_project_name`, a trailing `,x` type
   suffix stripped), each byte through `pet_to_scr` as the rows'
   (below): `[ £ ] ↑ ←`, a shifted letter and a graphic as typed
-- Cols 19–23: `free:` label
+- Cols 19–21: blank
+- Cols 22–23: the label `w:` — the workspace that is left (`work:` in
+  80 columns, § On m65; `free:` until 2026-12-05)
 - Cols 24–27: lower free address — always `0800` (`workstart`)
 - Col 28: `-`
 - Cols 29–32: upper free address, `clip_base - 1` (= `workend`;
@@ -342,7 +344,7 @@ draws the reversed `*` in col 0 (the edit's `gb_insert` /
 `gb_backspace` has set `ed_dirty`) and refreshes cols 29–32
 (`ed_status_free`) and the position — so the marker appears on edits
 that scroll instead of re-rendering (RETURN on the bottom row).
-Cols 19–28 (`free:`, `workstart`, `-`) are a constant field, one
+Cols 22–28 (`w:`, `workstart`, `-`) are a constant field, one
 table (`st_free`) copied by `ed_render_status`.
 
 **The prompt field.**  While a prompt is open,
@@ -623,10 +625,13 @@ Rows H−2, H−1  Context strip: the 2 REPL rows above the prompt
 
 The status bar keeps the c64 fields and their order.  Cols 0–18 (the
 dirty flag, the project name, at most 16 characters) are as on c64;
-the `free:` field and the position field are anchored to the right
-edge — `free:aaaa-bbbb` at W − 21 … W − 8, `LLLL,CC` at W − 7 … W − 1 —
+the work field and the position field are anchored to the right
+edge — in 80 columns `work:aaaa-bbbb` at W − 21 … W − 8, in 40 the
+c64's `w:aaaa-bbbb` at cols 22 … 32 (the label is the one thing the
+width changes: `st_free` holds `work:`, and 40 columns draw its `w`
+alone, beside the colon), `LLLL,CC` at W − 7 … W − 1 —
 so in 40 columns the bar is the c64 bar and in 80 columns the gap
-between is blank.  The free field shows the program region,
+between is blank.  The work field shows the program region,
 `workstart`–`workend` (`2000`–`BFFF`): fixed on m65, because the source
 text is not in bank 0.  The screen save around the editor is the
 mode's width × height
@@ -666,7 +671,7 @@ instructions in 80 × 50); the one-DMA-job scroll is screen.s's
 `newline`'s, the REPL's.
 The status bar's right fields are written through `_ed_status_right`
 (the row's address + width − 40, so the c64 columns 19–39 serve);
-`free:` shows `PROG_LO`–`PROG_HI`, the whole field in `st_free`, and
+the work field shows `PROG_LO`–`PROG_HI`, the whole field in `st_free`, and
 is not redrawn by `ed_mark_edited`, since it never changes.  Tests:
 `tests/integration/test_m65_source_editor.py`.  A source with lines
 over 39 columns assembles on m65 and is truncated, with the warning,
@@ -971,7 +976,7 @@ REPL's business (`l` / `s`), not the editor's.
 - Lines are separated by `$0D` (CR); `ed_read_line` strips it.
 - The gap buffer shares the workspace with the assembled output
   ([memory_design.md § Source Code Storage](../memory_design.md#source-code-storage));
-  the status bar's `free:` field and the REPL's `i` command show
+  the status bar's work field (`w:`) and the REPL's `i` command show
   what is left.
 - Screen save/restore copies screen RAM (c64 1000 B; m65 the mode's
   width × height); on m65 the colour RAM too, and the editor's screen

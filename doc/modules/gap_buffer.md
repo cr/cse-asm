@@ -130,7 +130,7 @@ is the bottom of the buffer's region, **below the text**:
 - **What it costs:** its length, below the text — on the c64 the top
   of the user's workspace, so the workspace's upper bound is
   `clip_base` (`workend = clip_base − 1`, the emit gate, `b`, the
-  status bar's `free:`), as the buffer's growth already takes it; on
+  status bar's `w:`), as the buffer's growth already takes it; on
   m65 bytes of the source region.  The REPL's `i` shows the region
   from `clip_base` to `BUF_END − 1` as its `src` row.
 

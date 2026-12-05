@@ -165,12 +165,23 @@ sel_m0:         .res 2          ;   and ed_mark1 (the same order)
 ; ── RODATA ───────────────────────────────────────────────────
 .segment "RODATA"
 
-; The status bar's fixed field from col 19, reversed screen codes:
-; `free:` and workstart, `-` (c64: then ed_status_free's workend, cols
-; 29-32; m65, c128: workend fixed, PROG_HI, so in the table too)
+; The status bar's fixed field, reversed screen codes: the label, the
+; workspace's start, `-` (c64: then ed_status_free's workend, cols
+; 29-32; m65, c128: workend fixed, PROG_HI, so in the table too).  The
+; label is `w:` at cols 22-23 in 40 columns and `work:` from col 19 in
+; 80 (editor.md § Screen layout): where the width is the mode's, the
+; table holds `work:` from col 19 and 40 columns draw its `w` alone,
+; at col 22.
 .define HEXSC(n) ($80 | (((n) < 10) * ($30 + (n)) + ((n) >= 10) * ((n) - 9)))
 st_free:
-        .byte $86, $92, $85, $85, $BA   ; free:
+.ifdef PLATFORM_GEOMETRY
+        .byte $97, $8F, $92, $8B        ; work
+ST_FREE_COL = 19
+.else
+        .byte $97                       ; w
+ST_FREE_COL = 22
+.endif
+        .byte $BA                       ; :   (col 23)
         .byte HEXSC((WORKSTART >> 12) & 15), HEXSC((WORKSTART >> 8) & 15)
         .byte HEXSC((WORKSTART >> 4) & 15), HEXSC(WORKSTART & 15)
         .byte $AD                       ; -
@@ -249,7 +260,7 @@ _ed_scr_src:                    ; A = the offset's high byte
 .ifdef PLATFORM_GEOMETRY
 
 ; _ed_status_right — ed_scr = the status row + (width − 40), so the
-; c64 bar's columns 19–39 (free: and LLLL,CC) are anchored to the
+; c64 bar's columns 19–39 (the work field and LLLL,CC) are anchored to the
 ; right edge (editor.md, On m65): the next row's start − 40.  Clobbers
 ; A, X.
 _ed_status_right:
@@ -785,13 +796,29 @@ _line_back:                     ; ed_scr back to its line's start
         jsr _ed_status_right    ; the fields below anchored right
 .endif
 
-        ; the fixed field: free:WWWW- (m65, c128: and workend) from col 19
-        ldy #19 + ST_FREE_N - 1
-@free:  lda st_free - 19,y
+        ; the fixed field: w:WWWW- from col 22 (m65, c128: from the
+        ; colon, with workend; then the label by the width)
+        ldy #ST_FREE_COL + ST_FREE_N - 1
+@free:  lda st_free - ST_FREE_COL,y
         SCR_STA ed_scr
         dey
-        cpy #19
+.ifdef PLATFORM_GEOMETRY
+        cpy #23
+        bcs @free               ; down to the colon: Y = 22
+        ldx #3                  ; 80 columns: `work`, cols 22 down to 19
+        lda WIDTH
+        cmp #80
+        bcs @lab
+        ldx #0                  ; 40 columns: `w` alone, at col 22
+@lab:   lda st_free,x
+        SCR_STA ed_scr
+        dey
+        dex
+        bpl @lab
+.else
+        cpy #ST_FREE_COL
         bcs @free
+.endif
 .ifndef PLATFORM_APART
         jsr ed_status_free      ; cols 29-32 (ed_scr the status row)
 .endif
@@ -1223,7 +1250,7 @@ noop:   clc                     ; refused
         ldy #0
         SCR_STA ed_scr
 .ifndef PLATFORM_APART
-        jsr ed_status_free      ; m65: the free field is fixed
+        jsr ed_status_free      ; m65: the work field is fixed
 .endif
         jmp ed_status_pos
 .endproc

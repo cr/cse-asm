@@ -5141,6 +5141,21 @@ in 72 s (of 75), Tier X 58.
 - [ ] The hardware walk: `$ "…"` on a real 1541 and an SD2IEC
   (`cd:name`), a format's wait and RUN/STOP+RESTORE out of it.
 
+### The status bar's `w:` / `work:` (the operator, 2026-12-05): the record
+
+The editor's status bar names its workspace field `w:` in 40 columns
+(cols 22–23; cols 19–21 blank) and `work:` in 80 — `free:` before.
+The operator's ruling, to make room in the 40-column bar for the
+current unit before the name (`8:name`), which is **not built yet**:
+measured first, below.  editor.s: `st_free` holds the label; where
+the width is the mode's (m65, c128) the table is `work:` and 40
+columns draw its `w` alone.  Sizes: 6510 21 374 → 21 371 (−3), 6502
+21 107 → 21 104 (−3), m65 31 079 → 31 101 (+22), c128 24 132 → 24 152
+(+20; XHIGH 46 → 26 B).  Tests: the four that pinned `free:`
+(test_editor.py, test_m65_source_editor.py in every mode,
+test_c128_source_editor.py in 40 and 80 columns).  The README's
+screenshots still show `free:` (retake with `shoot.py` at the release).
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
