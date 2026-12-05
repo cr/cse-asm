@@ -10,7 +10,8 @@ codec tables in full (the table is the contract), the output calls'
 cursor advance and clamp at column 39, rows 0 and 24, the decimal
 conversions at their digit-count transitions, io_sync's four KERNAL
 pointers, $D6 never moved by output, io_init's $CC = 1, io_getc /
-io_kbhit, io_blip's tone and gate, and the exported row tables and
+io_kbhit, io_blip's tone and gate, the white-space and word-end
+classes, and the exported row tables and
 `_io_scr_setup`.  What py65 cannot observe (the KERNAL IRQ, the SID's
 sound) is cse_io.md § IRQ Safety's.
 
@@ -37,7 +38,7 @@ _BUNDLE = Bundle("cse_io_test", _SOURCES, PROD_DEFS["6510"], tag="io",
 class IoSymbols:
     _NAMES = ("io_init io_sync io_putc pet_to_scr scr_to_pet io_puts io_puthex4 "
               "io_puthex2 io_putdec io_putdec_pd io_utoa io_repc io_clear_eol "
-              "io_kbhit io_getc io_is_blank io_is_tab io_blip dec_buf scr_lo "
+              "io_kbhit io_getc io_is_blank io_is_tab io_word_end io_blip dec_buf scr_lo "
               "scr_hi _io_scr_setup _io_scr").split()
 
     def __init__(self):
@@ -177,12 +178,15 @@ def test_codec_matches_its_table(io, name, table):
 
 
 @pytest.mark.parametrize("name,members", [("io_is_blank", {0x20, 0xA0, 0x09}),
-                                          ("io_is_tab", {0xA0, 0x09})])
+                                          ("io_is_tab", {0xA0, 0x09}),
+                                          ("io_word_end", {0x20, 0xA0, 0x09, 0x3B, 0x00})])
 def test_white_space(io, name, members):
-    """cse_io.md § io_is_blank / io_is_tab: Z = 1 for the source's white
-    space (space, $A0, $09) / its tabs ($A0, $09); A, X, Y kept."""
+    """cse_io.md § io_is_blank / io_is_tab / io_word_end: Z = 1 for the
+    source's white space (space, $A0, $09) / its tabs ($A0, $09) / a word's
+    end (white space, ';', NUL — Z on entry A's load's); A, X, Y kept."""
     cpu = make_cpu(io)
-    for val in (0x20, 0xA0, 0x09, 0x08, 0x0A, 0x21, 0x00, 0xFF):
+    for val in (0x20, 0xA0, 0x09, 0x08, 0x0A, 0x21, 0x3B, 0x00, 0xFF):
+        cpu.p = (cpu.p | 0x02) if val == 0 else (cpu.p & ~0x02)   # A's load
         jsr(cpu, getattr(io, name), a=val, x=0x5A, y=0xA5)
         assert bool(cpu.p & 0x02) == (val in members), f"${val:02X}"
         assert (cpu.a, cpu.x, cpu.y) == (val, 0x5A, 0xA5), f"${val:02X}"

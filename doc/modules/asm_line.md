@@ -179,7 +179,7 @@ caller's width request for a branch, `$80`
 `asm_pfx` bit 7 and clears it first thing, so no exit — the error
 unwind included — leaves it set.
 
-**Depends on:** cse_io (`io_is_blank`), expr (`last_err`,
+**Depends on:** cse_io (`io_word_end`), expr (`last_err`,
 `expr_fwd`, `expr_add_y` — commits the mnemonic word: `asm_ptr` is
 `expr_ptr`), addr_mode (`mode_parse`, `asm_skip_ws`, `_au_no_acc`;
 `_au_far` on `MEGA_SUPPORT`), opcode_lookup (`asm_opcode_lookup`),

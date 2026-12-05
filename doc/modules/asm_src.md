@@ -121,7 +121,7 @@ scanner helpers `expr_skip_ws`, `expr_adv`, `expr_add_y`,
 `ed_read_rewind`, `ed_src`, `ed_src_text`; on m65 `clip_base`), disk
 (`fs_name`, `fs_open`, `fs_getc`, `fs_close`, `fs_key`, `fl_buf`, `disk_save_prg`), log (`log_open`, `log_open_puts`, `log_close`, `log_info`, `seg_line`, `out_line`,
 `puts_imm`; on m65 and c128 also `info_bank`), mem (c64 `kernal_bank_out`,
-`kernal_bank_in`; on m65 `far_write_ok`, the emit gate), cse_io (`io_is_blank`, `pet_to_scr`, `io_puts`,
+`kernal_bank_in`; on m65 `far_write_ok`, the emit gate), cse_io (`io_is_blank`, `io_word_end`, `pet_to_scr`, `io_puts`,
 `io_putc`, `io_putdec`, `io_puthex4`, `io_clear_eol`, `io_utoa`,
 `dec_buf`), screen
 (`newline`), strings (`str_tag_org`, `str_tag_file`, `str_range`, `str_fail`, `str_cpu_err`,
@@ -350,7 +350,8 @@ code away: `emit_error` with `_log_msg`, the rows (`_row`, `_seg_row`:
 `_seg_log_close`'s print), `_fail_row`, the stream and save stubs
 (`_k_open`, `_k_close`, `_k_save`, `_k_orow`, `_inc_getc`), `_kin` /
 `_kout`, `asm_assemble` itself — and what the REPL calls with the
-KERNAL in: `cpu_lookup` / `name_lookup` with `_word_end`,
+KERNAL in: `cpu_lookup` / `name_lookup` (their word end is cse_io's
+resident `io_word_end`),
 `seg_print_save` with `_proj_ax`, `asm_abort` / `asm_set_cpu`.  The
 error tails are cold and reach `emit_error` by one `jmp` (`_err_go`).
 On m65 and c128 `SEG_PASS` is the hot segment: the same bytes.

@@ -382,14 +382,18 @@ Returns raw KERNAL codes (RETURN = $0D, RUN/STOP = $03, SHIFT+SPACE
 the MEGA65's TAB as `$09` and SHIFT+SPACE as `$A0`, and the editor
 stores either as typed (both are tabs, `io_is_tab`).
 
-### io_is_blank / io_is_tab
+### io_is_blank / io_is_tab / io_word_end
 
 The source's white-space classes, shared by the editor,
 the assembler and the REPL.  **In:** A = a source byte.  **Out:** Z = 1 when
 A is white space — `io_is_blank`: space `$20`, tab `$A0` or `$09`;
 `io_is_tab`: `$A0` or `$09`.  A, X, Y kept; N, Z and C changed.  The
 white-space tests of asm_line, addr_mode, expr, asm_src, editor and
-repl call them.
+repl call them.  `io_word_end` (falls into `io_is_blank`): Z = 1 when
+A ends a word — NUL, `;` or white space; the flags on entry are A's
+load's (its NUL test).  The assembler's word ends call it: asm_line's
+mnemonic word, asm_src's label, directive and mnemonic words and its
+name lookup (resident: the REPL's `u` reaches it).
 
 ### io_kbhit
 

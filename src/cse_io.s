@@ -21,7 +21,7 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export io_utoa, dec_buf
         .export io_clear_eol
         .export io_getc, io_kbhit
-        .export io_is_blank, io_is_tab
+        .export io_is_blank, io_is_tab, io_word_end
         .export io_sync
         .export io_blip
         .export scr_lo, scr_hi  ; shared row address tables (cse_io.md § RODATA)
@@ -622,9 +622,16 @@ scr_to_pet:
 :       ora #$80               ; $40-$5F -> $C0-$DF
         rts
 
-; ── io_is_blank / io_is_tab — the source's white space ──────
-; Z = 1 when A is white space: io_is_blank space, $A0 or $09 (the
-; MEGA65's TAB); io_is_tab $A0 or $09.  A, X, Y kept (cse_io.md).
+; ── io_word_end / io_is_blank / io_is_tab — the source's word ends
+; and white space ──────
+; Z = 1 when A ends a word — io_word_end: NUL (the flags on entry are
+; A's load's), ';' or white space — or is white space: io_is_blank
+; space, $A0 or $09 (the MEGA65's TAB); io_is_tab $A0 or $09.  A, X,
+; Y kept (cse_io.md).
+io_word_end:
+        beq :+
+        cmp #$3B                ; ';'
+        beq :+
 io_is_blank:
         cmp #$20 
         beq :+

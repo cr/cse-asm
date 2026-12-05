@@ -29,7 +29,7 @@
 .endif
         .export         cpu_names, cpu_lookup           ; repl.s `u`
 
-        .import         io_is_blank, pet_to_scr             ; cse_io.s
+        .import         io_is_blank, io_word_end, pet_to_scr ; cse_io.s
         .import         asm_line                            ; asm_line.s
         .import         _au_ws_end                          ; addr_mode.s
         .import         asm_err_code                        ; asm_err.s
@@ -167,9 +167,10 @@ _out_key:       .res 19         ; .out: the open file's fs_key image, kept
 ; through asm_assemble alone.  Resident islands (SEG_XCODE) are what
 ; banks the KERNAL in — KIN / KOUT never stand in the pass's segment:
 ; they would switch its own code away — and what the REPL calls with it
-; in: _word_end and the name lookup, emit_error and _log_msg, the
-; stream stubs and rows, _proj_ax, _seg_row, seg_print_save, asm_abort /
-; asm_set_cpu, asm_assemble (Code review 8; asm_src.md § KERNAL banking).
+; in: the name lookup (its word end cse_io's io_word_end), emit_error and
+; _log_msg, the stream stubs and rows, _proj_ax, _seg_row,
+; seg_print_save, asm_abort / asm_set_cpu, asm_assemble (Code review 8;
+; asm_src.md § KERNAL banking).
 SEG_PASS
 ; ═══════════════════════════════════════════════════════════════════════════
 
@@ -251,18 +252,6 @@ _emit_word:
         txa
         jmp _emit_byte          ; emit hi byte
 
-; ── _word_end ─────────────────────────────────────────────────────────────
-; Z=1 iff A ends a word: NUL, white space ($20/$A0/$09) or ';'.  The
-; flags on entry are A's load's (its NUL test).  Keeps A, X, Y.
-; Resident: name_lookup's, which the REPL's `u` reaches.
-        SEG_XCODE
-_word_end:
-        beq @r
-        cmp #';'
-        beq @r
-        jmp io_is_blank
-@r:     rts
-        SEG_PASS
 
 ; ── fold_block ─────────────────────────────────────────────────────────────
 ; Fold shifted letters in (sym_name)[0..Y-1] to $41-$5A in place.
@@ -582,7 +571,7 @@ name_lookup:
         bne @char
 @name_end:
         lda (expr_ptr),y        ; the word must end with the name
-        jsr _word_end
+        jsr io_word_end
         beq @hit
         dex                     ; (X on the NUL: @skip stops there)
 @skip:  inx                     ; to the name's NUL
@@ -1133,7 +1122,7 @@ d_out:  jsr _out_close          ; the open file: its segment closed, saved
         jsr _seg_log_open       ; what follows: a segment of its own
         ldy #0
         lda (expr_ptr),y
-        jsr _word_end
+        jsr io_word_end
         beq @r                  ; bare: memory only from here
         jsr _fname              ; fs_key: the name
         jsr _file_key           ; its key, .inc's too: a file the job
@@ -1262,7 +1251,7 @@ d_bin:  jsr _fname              ; X = the name's length
         bne @at
         ldy #1                  ; `*` alone: in line
         lda (expr_ptr),y
-        jsr _word_end
+        jsr io_word_end
         bne @at
         jsr expr_adv
         jmp _bin_load
@@ -1844,7 +1833,7 @@ BASIC_REM = $8F
 ; ── 1. Label loop ──────────────────────────────────────────────────────────
 @lbl:   jsr expr_skip_ws        ; (Y = 0)
 @wscan: lda (expr_ptr),y        ; the word: up to white space, NUL or ';'
-        jsr _word_end
+        jsr io_word_end
         beq @wend
         iny
         bne @wscan
@@ -1897,7 +1886,7 @@ BASIC_REM = $8F
 ; ── 3. Instruction ─────────────────────────────────────────────────────────
 @insn:  ; Y = 0: the mnemonic word, at most 8 characters
 @mne:   lda (expr_ptr),y
-        jsr _word_end
+        jsr io_word_end
         beq @mne_done
         cpy #8
         beq @mne_done

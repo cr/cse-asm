@@ -39,7 +39,7 @@
 
         .export asm_line
         .export _asm_line_core
-        .import io_is_blank                ; cse_io.s
+        .import io_word_end                ; cse_io.s
         .import asm_error, asm_cpu_error   ; asm_err.s
         .import asm_expr_error, last_err, expr_fwd           ; asm_err.s, expr.s
         .export reg_a, reg_x, reg_y, reg_sp, reg_p
@@ -397,12 +397,8 @@ _asm_line_core:
         ; The word ends here: whitespace, end of line or ';' must follow
         ; (asm_line.md § Mnemonic word).
         lda (asm_ptr),y
-        beq @word_ok
-        jsr io_is_blank         ; space, $A0, $09
-        beq @word_ok
-        cmp #';'
+        jsr io_word_end         ; NUL, ';', space, $A0, $09
         bne _asm_err            ; (above _asm_line_core)
-@word_ok:
         ; Skip the whitespace after the word; asm_ptr to the operand's
         ; start (mode_parse reads from Y = 0).
         jsr asm_skip_ws

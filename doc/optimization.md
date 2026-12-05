@@ -223,8 +223,9 @@ _bank_in_tmp:
 ```
 
 Used in: `expr_add_y` (expr.s; asm_src's line scanner and directives,
-the m65's `_ex_flat`, asm_line's mnemonic word, addr_mode's ACC peek), `_word_end` (asm_src.s).  The example's bank
-pair is inline again (`BANK_FORCE_IN` / `BANK_FORCE_OUT`): two sites
+the m65's `_ex_flat`, asm_line's mnemonic word, addr_mode's ACC
+peek), `io_word_end` (cse_io.s; the assembler's word ends).  The
+example's bank pair is inline again (`BANK_FORCE_IN` / `BANK_FORCE_OUT`): two sites
 each are below break-even.
 
 ### 3. Downward loop with `dex; bpl`
