@@ -5650,6 +5650,16 @@ undo journal), which ordered them by the recommendation: so **the
 machine state (this section's item 2, all four pieces) and the `M`
 encoder are M5**; the function keys and the undo journal go to v1.3.
 
+**Two rulings on the way (2026-12-05, asked as questions):** the I/O
+personality (2(b)) is **left documented** — a program left in the
+VIC-II or VIC-III personality resumes in the VIC-IV's, as today; the
+round trip needs ~6 B in the resident stub, whose page is full
+(`$D02F` reads back the last key byte: recorded, `m65_machine.json`).
+`M`'s encoder takes **`M start end flat`**, the `h` / `f` / `T` shape —
+`M $2000 $3FFF 4.2000` maps, `M $2000 $3FFF -` unmaps, `M 4.2000` looks
+up where a flat address is visible — since the filed `AAAA-BBBB` would
+read as a subtraction in CSE's expression arguments.
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
