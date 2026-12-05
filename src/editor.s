@@ -1347,8 +1347,8 @@ _mark_clear:
         lda cb_line+1
         sbc ed_cur_line+1
         bcs @down
-        jsr ed_cursor_up
-        jmp @up
+        jsr ed_cursor_up        ; C=1: moved (the cursor is past line 0)
+        bcs @up                 ; (always)
 @down:  lda ed_cur_line         ; cur < target → down, while there is one
         cmp cb_line
         lda ed_cur_line+1
@@ -1426,7 +1426,7 @@ _view_walk:
         beq @set
         jsr prev_line_start
         dex
-        jmp @back
+        bpl @back               ; (always: fewer than 128 rows)
 @set:   jsr _top_from_scr
         sec                     ; done (ed_clip_key's C)
         rts
@@ -2163,7 +2163,7 @@ _view_mid:
         sta cb_s
         lda buf_base+1
         sta cb_s+1
-        jmp @gap
+        bcs @gap                ; (always: the cmp's C)
 @inc:   inc cb_s
         bne @gap
         inc cb_s+1
@@ -2261,7 +2261,7 @@ _view_mid:
         bne :+
         dec ed_cur_line+1
 :       dec ed_cur_line
-        jmp @left
+        bcs @left               ; (always: the cmp's C, a CR)
 .endproc
 ; _find_here — the find position := the cursor's byte (gap_hi): the
 ; match after _to_match's walk, the cursor's byte at the prompt's open;
@@ -2859,20 +2859,15 @@ SEG_XCODE
         lda #<load_insert
         ldx #>load_insert
         jsr disk_load_seq      ; A = error
-        pha                     ; save error
 
         ; Check for buffer overflow first — if the file ran out of
         ; gap-buffer room mid-load, we have a partial buffer that's
         ; useless to the user.  Wipe it and report a distinct error.
-        lda _load_overflow
-        beq @no_overflow
-        pla                     ; discard disk error
-        lda #2                  ; error: file too large
-        bne @fail               ; (always)
-@no_overflow:
+        ldx _load_overflow
+        bne @big                ; (the disk's error dropped)
 
         ; Check for error or empty file
-        pla
+        tax                     ; Z from the error
         bne @fail
         lda disk_seq_bytes
         ora disk_seq_bytes+1
@@ -2894,6 +2889,8 @@ SEG_XCODE
 
 @empty:
         lda #1                  ; error: empty file
+        .byte $2C               ; (bit abs: skips the next lda)
+@big:   lda #2                  ; error: file too large
 @fail:  pha                     ; A = the error
         jsr ed_init             ; the buffer left empty
         ldx #0
