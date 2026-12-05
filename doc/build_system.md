@@ -189,9 +189,9 @@ share KHIGH, one area under the KERNAL from `$E000` to the vectors
 reservations hold nothing at load time, and KDATA and KCODE run after
 them; any of the three growing into the vectors fails the link
 ([memory_design.md § Banked layout](memory_design.md#banked-layout-e000ffff)).
-IOBSS, the REPL screen save, is the area `IOHOLE`, `$D000–$D3E7`:
-one byte more fails the link, which keeps CSE out of the user's RAM
-above it.
+IOBSS, the symbol-name heap and the REPL screen save, is the area
+`IOHOLE`, `$D000–$DCE7`: one byte more fails the link, which keeps CSE
+out of the user's RAM above it.
 The figures of a build (runtime start, segment sizes, free regions)
 are the `layout:` line and `make size`; this document states none,
 since every change moves them.
@@ -797,10 +797,11 @@ Against today's set ([§ Main build pipeline](#main-build-pipeline), [§ The m65
   blocks, the linker places and bounds them, `make size` lists them.
   The class is the platform's: the REPL screen save is `IOBSS` on the
   c64 and the c128 (under the I/O) and `KBSS` on the m65 (the data window shows it,
-  though screen.s copies it by DMA); the name heap is `KBSS` on the
-  c64 and `IOBSS` on the m65 (under the monitor ROM, far) and on the
-  c128 (under bank 1's I/O beside the screen save, inside `HEAP_IN` /
-  `HEAP_OUT`: [symtab.md § Name heap](modules/symtab.md#name-heap)).
+  though screen.s copies it by DMA); the name heap is `IOBSS` on all
+  three: under the I/O beside the screen save on the c64 (in view
+  whenever the KERNAL is out) and on the c128 (inside `HEAP_IN` /
+  `HEAP_OUT`), under the monitor ROM, far, on the m65
+  ([symtab.md § Name heap](modules/symtab.md#name-heap)).
 
 **Placement.**  One linker config per build maps the classes to its
 places; a class a build does not constrain shares the area of the

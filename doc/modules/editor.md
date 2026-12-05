@@ -403,7 +403,7 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
 **`enter_editor`:**
 1. Save the REPL cursor (`IO_CX`, `IO_CY`).
 2. Save REPL screen RAM (1000 bytes) to the REPL screen save, the
-   RAM under the I/O at `$D000–$D3E7` ([memory_design.md § Memory
+   RAM under the I/O (`IOBSS`: `$D900–$DCE7`, after the name heap) ([memory_design.md § Memory
    Map — Runtime (C64
    builds)](../memory_design.md#memory-map--runtime-c64-builds)):
    `copy_1000` writes it with `$01` = `$34` (all RAM) and puts `$01`

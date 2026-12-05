@@ -1259,7 +1259,7 @@ whole map, your source text and CSE included.
 | Workspace | `$0800`–`workend` | Your programs and data |
 | Source text | above `workend` | The editor's source |
 | CSE | above the source, up to `$cfff` | CSE's code and data |
-| I/O | `$d000`–`$dfff` | VIC-II, SID, CIA; in the RAM behind it, `$d000`–`$d3e7` holds the REPL's screen while the editor is open, the rest is yours |
+| I/O | `$d000`–`$dfff` | VIC-II, SID, CIA; of the RAM behind it, `$d000`–`$dce7` is CSE's (your symbols' names, and the REPL's screen while the editor is open), `$dce8`–`$dfff` is yours |
 | KERNAL ROM | `$e000`–`$ffff` | and, in the RAM behind it, CSE's symbol table, tables and seldom-used code |
 
 CSE banks the BASIC ROM out, so the workspace runs unbroken from

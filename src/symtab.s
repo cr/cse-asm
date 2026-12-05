@@ -86,8 +86,9 @@ sym_scope:    .res SYM_SLOTS
 .segment "IOBSS"
 .endif
 .ifdef PLATFORM_HEAP_UNDER_IO
-; ── IOBSS (c128): the name heap under bank 1's I/O, beside the REPL
-; screen save — read and written inside HEAP_IN / HEAP_OUT
+; ── IOBSS (c64, c128): the name heap under the I/O, beside the REPL
+; screen save — c64: in view with the KERNAL out ($01 = $34, all RAM),
+; as sym_probe and sym_define hold it; c128: inside HEAP_IN / HEAP_OUT
 .segment "IOBSS"
 .endif
 sym_heap:     .res SYM_HEAP_SIZE

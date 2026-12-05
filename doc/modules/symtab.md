@@ -8,6 +8,7 @@
 |------|------|
 | [`src/symtab.s`](../../src/symtab.s) | implementation |
 | [`tests/unit/test_symtab.py`](../../tests/unit/test_symtab.py) | test contract |
+| [`tests/integration/test_symtab_heap.py`](../../tests/integration/test_symtab_heap.py) | test contract — on the C64 PRG: the names in the RAM under the I/O, the I/O's registers there untouched |
 
 ## Interface
 
@@ -87,8 +88,9 @@ wrap test compares.
 **KBSS** ([build_system.md § Segments by
 visibility](../build_system.md#segments-by-visibility)): the table —
 c64 six arrays of 256 bytes (1536 B), m65 512 entries of 8 bytes
-(4096 B, page-aligned) — and on c64 the name heap (2304 B).
-**IOBSS**: the name heap on the m65 — 7936 B, `3.0100–3.1FFF` under
+(4096 B, page-aligned).
+**IOBSS**: the name heap — on the c64 2304 B under the I/O, with the
+REPL screen save (`$D000–$D8FF`, the save after it); on the m65 — 7936 B, `3.0100–3.1FFF` under
 the monitor ROM — and on the c128 — 2304 B under bank 1's I/O, with
 the REPL screen save (`1.D000–1.D8FF`, the save after it: the linker's
 order).  The linker places both; their places are owned by
@@ -109,7 +111,7 @@ table's shape and size and in where the names are.
 | slots | 256 | 512 |
 | table | six arrays of 256 B, indexed by the slot in X | 512 entries of 8 B, through `_st_ptr` |
 | a value | 16 bits | 32 bits |
-| name heap | 2304 B, beside the table under the KERNAL | 7936 B, under the monitor ROM, through a far pointer |
+| name heap | 2304 B, under the I/O (in view with the KERNAL out) | 7936 B, under the monitor ROM, through a far pointer |
 | table place | KBSS, the RAM under the KERNAL | KBSS, the data window (`3.9F00` up) |
 
 ### The table (c64): six arrays
@@ -193,9 +195,10 @@ KERNAL: the table is in the data window, mapped at all times, the heap
 is reached through a far pointer, and `BANK_PUSH` / `BANK_POP` and
 `KERNAL_BANK out` assemble to nothing (the c128's too).
 
-The table and the name heap live in KBSS, in RAM underneath the
-KERNAL ROM ([memory_design.md § Banked
-layout](../memory_design.md#banked-layout-e000ffff)).  This saves
+The table lives in KBSS, in RAM underneath the KERNAL ROM, the name
+heap in the RAM under the I/O ([memory_design.md § Banked
+layout](../memory_design.md#banked-layout-e000ffff)): both are in view
+with the KERNAL banked out.  This saves
 ~3.8 KB of main RAM (1536 B table + 2304 B heap).  Interrupts stay
 safe while the KERNAL is banked out through the RAM vectors at
 $FFFA/$FFFE that main.s installs ([§ NMI safety](#nmi-safety)).
@@ -297,7 +300,13 @@ This means `screen` typed with SHIFT ($D3 $C3 …) and without
 an update of an existing name copies nothing.  `name_ptr` always
 points into the heap, never into source buffers.
 
-The heap is a KBSS reservation on the c64 (2304 B) and the IOBSS one
+The heap is an IOBSS reservation everywhere.  On the c64 (2304 B) it
+lies in the RAM under the I/O, beside the REPL screen save — out of
+the cold code's room under the KERNAL since Code review 8 — and needs
+no banking beyond the table's: `sym_probe` banks the KERNAL out before
+it reads a name and `sym_define` copies one inside the same window,
+and CSE's KERNAL-out is `$01` = `$34`, all RAM, the I/O out too
+(`HEAP_IN` / `HEAP_OUT` assemble to nothing there).  It is the IOBSS one
 on the m65 (7936 B, bank 3 — the RAM under the monitor ROM, which CSE
 never calls; [memory_design.md § Memory Map —
 m65](../memory_design.md#memory-map--m65-mega65-mode)).  On the m65 the heap is

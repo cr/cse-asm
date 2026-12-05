@@ -30,6 +30,9 @@ PLATFORM_ST_CELL        = 1     ; the KERNAL's ST a cell CSE clears and reads ($
 PLATFORM_BORDER         = 1     ; code run under the program's configuration in BORDER
 PLATFORM_IRQ_LIVE       = 1     ; the program's IRQ vector live across a resume
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under the I/O by the CPU
+PLATFORM_HEAP_UNDER_IO  = 1     ; the symbol-name heap under the I/O, beside the screen
+                                ;   save: in view whenever the KERNAL is out ($01 = $34,
+                                ;   all RAM — symtab.md § Name heap)
 .endif
 .ifdef PLATFORM_M65
 PLATFORM_BASE_PAGE      = 1     ; CSE's cells on a page of its own (B)
@@ -91,7 +94,8 @@ PLATFORM_ASM_CB         = 1     ; the assembler's bytes through the REPL's routi
                                 ;   bank 0 or a `.org`'s bank, the write guard (C8b; asm_src.md)
 PLATFORM_SAVE_UNDER_IO  = 1     ; the REPL screen saved under bank 1's I/O by the CPU (C4)
 PLATFORM_HEAP_UNDER_IO  = 1     ; the symbol-name heap under bank 1's I/O, beside the screen
-                                ;   save: HEAP_IN / HEAP_OUT (symtab.md § Name heap)
+                                ;   save (symtab.md § Name heap)
+PLATFORM_HEAP_MMU       = 1     ;   in view inside HEAP_IN / HEAP_OUT: $FF00 $7E <-> $7F
 PLATFORM_ESC_MODES      = 1     ; ESC X / 4 / 8: the display switched at the prompt (C6)
 PLATFORM_NOSCROLL       = 1     ; NO SCROLL: the paging's switch (screen.md § Paging)
 .endif
@@ -1090,17 +1094,19 @@ IU_TRANSIT      = $40
 .endmacro
 
 ; HEAP_IN / HEAP_OUT — around symtab.s's two heap loops: where the
-; name heap lies under the I/O (PLATFORM_HEAP_UNDER_IO, the c128) the
-; I/O out and in again — $FF00 $7E <-> $7F, RAM 1 everywhere, as
+; name heap under the I/O needs the MMU (PLATFORM_HEAP_MMU, the c128)
+; the I/O out and in again — $FF00 $7E <-> $7F, RAM 1 everywhere, as
 ; copy_1000's second step; an interrupt in the window returns to the
-; $FF00 it interrupted.  Nothing elsewhere.  Clobber N, Z (c128).
+; $FF00 it interrupted.  Nothing elsewhere: the c64's heap under the
+; I/O is in view with the KERNAL out, which symtab holds anyway.
+; Clobber N, Z (c128).
 .macro HEAP_IN
-  .ifdef PLATFORM_HEAP_UNDER_IO
+  .ifdef PLATFORM_HEAP_MMU
         inc MMU_CR
   .endif
 .endmacro
 .macro HEAP_OUT
-  .ifdef PLATFORM_HEAP_UNDER_IO
+  .ifdef PLATFORM_HEAP_MMU
         dec MMU_CR
   .endif
 .endmacro

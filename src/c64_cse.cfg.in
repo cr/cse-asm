@@ -7,8 +7,8 @@
 # build/<profile>/<cpu>/c64_cse.cfg on every build — edit the template.
 # BORDER, CODE and RODATA load after the LOADER in the PRG and run at RUNTIME,
 # just below $D000; KBSS's reservations, then KDATA, then KCODE, run in
-# KHIGH under the KERNAL; IOBSS (the REPL screen save) is IOHOLE, the RAM
-# under the I/O up to $D3E8.
+# KHIGH under the KERNAL; IOBSS (the name heap, the REPL screen save) is
+# IOHOLE, the RAM under the I/O up to $DCE8.
 # The loader copies them at boot (doc/build_system.md § Main build
 # pipeline).
 
@@ -22,7 +22,7 @@ MEMORY {
     LOADIMG:  file = %O,  define = yes, start = __HEADER_LAST__, size = $D000 - __HEADER_LAST__;
     RUNTIME:  file = "",               start = @@RUNTIME_START@@, size = $D000 - @@RUNTIME_START@@;
     BSS:      file = "",               start = @@BSS_START@@,     size = $D000 - @@BSS_START@@;
-    IOHOLE:   file = "",               start = $D000,            size = $03E8;   # IOBSS, under the I/O; the user's RAM from $D3E8
+    IOHOLE:   file = "",               start = $D000,            size = $0CE8;   # IOBSS, under the I/O; the user's RAM from $DCE8
     KHIGH:    file = "",               start = $E000,            size = $1FFA;   # KBSS, KDATA, then KCODE, under the KERNAL, to the vectors ($FFFA)
 }
 SEGMENTS {

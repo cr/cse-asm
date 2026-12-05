@@ -47,7 +47,7 @@ they state where the native C128 build and the cartridges are heading.
 4. **One screen, save/restore.** Both REPL and editor use screen RAM
    at $0400 (m65: the KERNAL's screen, § Memory Map — m65).  Entering
    the editor saves the REPL screen (1000 bytes) to the RAM under the
-   I/O, `$D000–$D3E7`
+   I/O (`IOBSS`: `$D900–$DCE7`)
    ([§ Memory Map — Runtime](#memory-map--runtime-c64-builds); m65:
    `REPL_SCREEN` in the data window); leaving it restores the
    screen.  The editor view is always reconstructable from the gap
@@ -216,9 +216,11 @@ and banking hazards).
       ...        CSE BSS
       ...        Slack below $D000 (under one page; unused, not cleared)
     $D000-$DFFF  I/O (VIC-II, SID, CIA1, CIA2)
-      $D000-$D3E7  the RAM under the I/O: IOBSS, the REPL screen
-                   save (1000 B, `REPL_SCREEN`); the linker's area
-                   ends at $D3E8, the user's RAM above it
+      $D000-$DCE7  the RAM under the I/O: IOBSS — the symbol-name
+                   heap (2304 B, `sym_heap`, $D000-$D8FF) and the
+                   REPL screen save (1000 B, `REPL_SCREEN`,
+                   $D900-$DCE7), in the linker's order; its area
+                   ends at $DCE8, the user's RAM above it
     $E000-$FFFF  Banked data under KERNAL ROM (see § Banked layout)
 
 The ZP lines are the CSE view.  During a user run the whole of
@@ -264,29 +266,33 @@ The ordering rule for batch callers is in
 
 ### Banked layout ($E000–$FFFF)
 
-    $E000-$EFA5  KBSS   (KHIGH, the one area to $FFF9:) the cold-init ZP snapshot (127 B, $01-$7F),
+    $E000-$E6A5  KBSS   (KHIGH, the one area to $FFF9:) the cold-init ZP snapshot (127 B, $01-$7F),
                         the symbol table (six arrays of 256 B: 1536 B),
-                        the name heap (2304 B), the editor's prompt
+                        the editor's prompt
                         (16 B: its text, length, key, find position)
                         and undo record (4 B: a line and a word), the
                         assembler's open `.out` file key (19 B) — in
                         the linker's order
-    $EFA6-$FFF9  KDATA  lookup tables, then KCODE cold code (4166 B)
+    $E6A6-$FFF9  KDATA  lookup tables, then KCODE cold code (4166 B)
     $FFFA-$FFFB  NMI vector shadow → cse_nmi_handler
     $FFFC-$FFFD  RAM under the reset vector → KERNAL_COLD (never fetched)
     $FFFE-$FFFF  IRQ/BRK vector shadow → cse_brk_handler_early
 
-    KBSS 4006 B · KDATA + KCODE 4166 B · vectors 6 B (one run; the 6510 build)
+    KBSS 1702 B · KDATA + KCODE 4166 B · vectors 6 B (one run; the 6510 build)
 
-The REPL screen save (1000 B) is not here but under the I/O,
-`$D000–$D3E7` (the `IOBSS` segment;
-[§ Memory Map — Runtime](#memory-map--runtime-c64-builds)).
+The symbol-name heap (2304 B) and the REPL screen save (1000 B) are
+not here but under the I/O, `$D000–$DCE7` (the `IOBSS` segment;
+[§ Memory Map — Runtime](#memory-map--runtime-c64-builds)).  The heap
+needs no banking of its own there: symtab touches names only with the
+KERNAL out, and CSE's KERNAL-out is `$01` = `$34` — LORAM and HIRAM
+both 0: all RAM, the I/O out with the ROMs.  It lay under the KERNAL
+until Code review 8 (2026-12-05), where it took the cold code's room.
 
 | Region | Defined in | Initialised by |
 |--------|-----------|----------------|
 | Symbol table | `sym_hash` … `sym_scope` (symtab.s, KBSS) | `sym_clear` at cold init and before each assembly |
-| Name heap | `sym_heap` (symtab.s, KBSS) | `sym_clear` resets the heap pointer; names are written before they are read |
-| REPL screen save | `REPL_SCREEN` (editor.s, IOBSS, `$D000`) | `enter_editor` writes it before `leave_editor` reads it, both through `copy_1000` with `$01` = `$34` |
+| Name heap | `sym_heap` (symtab.s, IOBSS, `$D000`) | `sym_clear` resets the heap pointer; names are written before they are read |
+| REPL screen save | `REPL_SCREEN` (editor.s, IOBSS, `$D900`) | `enter_editor` writes it before `leave_editor` reads it, both through `copy_1000` with `$01` = `$34` |
 | Cold-init ZP snapshot | `COLD_ZP` (main.s, KBSS) | `_main` at cold init; read by `cse_exit_to_basic` |
 | Editor prompt | `ED_PROMPT` (editor.s, KBSS) | C=+F / C=+G set its length before anything reads it; cold code alone reads it |
 | Undo record | `UNDO_REC` (editor.s, KBSS) | a cut, paste or move writes it before `ed_undo` lets C=+Z read it; cold code alone reads it |
@@ -303,8 +309,9 @@ then KCODE follow them.  So the cold code has whatever room KBSS and
 KDATA leave, and any of the three growing into the vectors fails the
 link (test_makefile_guards.py checks the order and the area's end).
 The 6510's KDATA is 681 B and the 6502's 400 B (`make size` lists
-them, and KBSS), so KCODE has 3 499 / 3 780 B; it holds 3 485 B,
-14 / 295 B free (since M3's `D`, 2026-12-05).  Nothing in KBSS has a fixed address: code and
+them, and KBSS), so KCODE has 5 803 / 6 084 B; it holds 3 485 B,
+2 318 / 2 599 B free (since Code review 8's A, 2026-12-05: the name
+heap out of KBSS).  Nothing in KBSS has a fixed address: code and
 tests take the addresses from the linker (the map).
 
 **Cold code (KCODE).**  Code that runs seldom and calls no KERNAL

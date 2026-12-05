@@ -121,12 +121,13 @@ def test_c64_configs_put_kbss_kdata_and_kcode_in_khigh():
 
 
 def test_c64_repl_screen_save_is_under_the_io():
-    """The REPL screen save (1000 B) is the IOBSS segment, alone in an
-    area of exactly $D000-$D3E7 (memory_design.md § Banked layout): the
-    user keeps $D3E8-$DFFF, and a byte more fails the link."""
+    """The REPL screen save (1000 B) and the symbol-name heap (2304 B)
+    are the IOBSS segment, in an area of exactly $D000-$DCE7
+    (memory_design.md § Banked layout): the user keeps $DCE8-$DFFF, and
+    a byte more fails the link."""
     for cfg in ("c64_cse.cfg.in", "c64_trial.cfg"):
         text = (ROOT / "src" / cfg).read_text()
-        assert _areas(text)["IOHOLE"] == (0xD000, 1000), cfg
+        assert _areas(text)["IOHOLE"] == (0xD000, 1000 + 2304), cfg
         assert re.search(r"load\s*=\s*IOHOLE\b", _segments(text)["IOBSS"]), cfg
 
 

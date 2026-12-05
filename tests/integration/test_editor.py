@@ -366,14 +366,16 @@ class TestReplScreenSave:
     def test_the_save_lands_under_the_io_not_in_its_registers(self, cse_prg):
         emu = make_emu(cse_prg)
         repl = self._fill(emu)
-        io = list(emu._mem.io[:0x3E8])
+        save = emu.sym("REPL_SCREEN")                    # IOBSS: the linker's place
+        assert 0xD000 <= save and save + 1000 <= 0xE000
+        io = list(emu._mem.io[save - 0xD000:save - 0xD000 + 1000])
         kbss = [(emu.sym(n), k) for n, k in (("COLD_ZP", 0x7F), ("ED_PROMPT", 16),
                                               ("UNDO_REC", 4))]   # KBSS beside the table
         before = [emu._mem.ram[a:a + k] for a, k in kbss]
         emu.set_cursor(12, 0)
         emu.jsr(emu.sym("enter_editor"))
-        assert emu._mem.ram[0xD000:0xD3E8] == repl
-        assert list(emu._mem.io[:0x3E8]) == io, "the VIC and SID untouched"
+        assert emu._mem.ram[save:save + 1000] == repl
+        assert list(emu._mem.io[save - 0xD000:save - 0xD000 + 1000]) == io, "the I/O untouched"
         assert [emu._mem.ram[a:a + k] for a, k in kbss] == before
         assert emu.memory[0x01] == 0x36, "$01 put back"
 
