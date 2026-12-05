@@ -114,9 +114,11 @@ STEP_CPU = ASM_CPU_6510         ; the C64's NMOS CPU, illegal opcodes too
         .import patch_all
         .import step_bp
         .import dbg_bp_hit              ; save_userland_state's $FF
-        .import dbg_step_clear
+.ifdef PLATFORM_FLAT
+        .import dbg_step_clear          ; arm_step_bp (m65, c128)
+.endif
 .ifdef PLATFORM_WIDE
-        .import step_bp_arm             ; breakpoints.s: a flat step slot
+        .import step_bp_arm            ; breakpoints.s: a flat step slot
 .endif
 
 ; Reason codes (DBG_NONE/DBG_RTS/DBG_BRK/DBG_NMI) are defined in
@@ -1301,11 +1303,15 @@ swap_image:
 
 ; ── arm_step_bp ─────────────────────────────────────────────────────
 ; Install step_next_lo / step_next_hi into the two step_bp slots.
-; Zero entries (no target) leave slots un-armed.
+; Zero entries (no target) leave slots un-armed: m65, c128 cleared
+; first; c64 its address 0 (patch_all passes it by), its saved byte
+; as it was (no reader looks at it).
 ; Clobbers: A, X, Y; on m65 also rp_ptr (step_bp_arm).
 ;
 arm_step_bp:
+.ifdef PLATFORM_FLAT
         jsr dbg_step_clear
+.endif
 .ifdef PLATFORM_WIDE
         ; m65: each slot the next PC's physical byte under the program's
         ; bank state (breakpoints.md): step_next_lo into slot 0, then
@@ -1365,15 +1371,13 @@ arm_step_bp:
 @arm:   txa
         asl
         tay                     ; Y = its step slot: X × 2 (SLOT_SIZE 4)
-        lda step_next_lo,x      ; the address (0 stays 0: the slots are
-        sta step_bp,y           ;   clear)
-        ora step_next_lo+1,x
-        beq @next               ; 0: the slot stays un-armed
+        lda step_next_lo,x      ; the address (0: un-armed — an empty
+        sta step_bp,y           ;   slot to patch_all)
         lda step_next_lo+1,x
         sta step_bp+1,y
         lda #1
-        sta step_bp+BP_FLAGS,y  ; enabled
-@next:  dex
+        sta step_bp+BP_FLAGS,y  ; enabled (not patched)
+        dex
         dex
         bpl @arm
         rts

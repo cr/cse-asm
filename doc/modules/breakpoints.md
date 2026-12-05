@@ -63,7 +63,7 @@ on c64, 10 × 5 = 50 on c128, 10 × 6 = 60 on m65.
 | Slots | Role | Manipulated by |
 |---|---|---|
 | 0–7 | User-visible breakpoints | `b` command via `dbg_bp_set` / `dbg_bp_del` / `dbg_bp_clear` / `dbg_bp_find` |
-| 8–9 | Step-BP pair (alias `step_bp = bp_table + 8 × SLOT_SIZE`: `+ 32` on c64, `+ 40` on c128, `+ 48` on m65) | `debugger.s::arm_step_bp` (writes directly; m65 through `step_bp_arm`) + `dbg_step_clear` |
+| 8–9 | Step-BP pair (alias `step_bp = bp_table + 8 × SLOT_SIZE`: `+ 32` on c64, `+ 40` on c128, `+ 48` on m65) | `debugger.s::arm_step_bp` (writes directly; m65 through `step_bp_arm`) + `dbg_step_clear` (`repl.s::step_cleanup`; m65 and c128 also `arm_step_bp`) |
 
 Slot format on c64 (4 bytes; m65's is § Purpose's table):
 
@@ -208,9 +208,11 @@ guard's, or `brk_stub` in common RAM
 **Out:** slots 8–9 (step pair) zeroed.  Slots 0–7 (user) untouched.
 **Clobbers:** A, X.
 
-Called by `debugger.s::arm_step_bp` before installing fresh step BPs
-and by `repl.s::step_cleanup` when a step ends, is refused, or the
-session ends.
+Called by `debugger.s::arm_step_bp` on m65 and c128 before installing
+fresh step BPs (the c64's writes every byte that counts itself:
+[debugger.md § arm_step_bp](debugger.md#arm_step_bp)) and by
+`repl.s::step_cleanup` when a step ends, is refused, or the session
+ends.
 
 ### dbg_bp_set_flat / dbg_bp_find_flat (m65, c128)
 **In:** `rp_ptr` = a flat address (offset, bank, megabyte); c128 a RAM

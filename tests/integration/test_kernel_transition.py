@@ -786,6 +786,27 @@ def test_jmp_zp_vector_from_user_zp(session):
     assert s.w("brk_pc") == 0x3000
 
 
+class TestArmStepBp:
+    """debugger.md § arm_step_bp (c64): each step slot gets its next PC
+    and the enabled flag; an unarmed one (next PC 0) address 0, which
+    patch_all passes by — its saved byte is not cleared (no reader looks
+    at an unarmed slot's other bytes)."""
+
+    def test_an_unarmed_slot_is_address_0_its_saved_byte_kept(self, emu_per_cpu):
+        e = emu_per_cpu
+        sb = e.sym("step_bp")
+        for i, b in enumerate([0x78, 0x56, 0xCD, 0x01, 0x34, 0x12, 0xAB, 0x01]):
+            e.memory[sb + i] = b                    # a past step's slots
+        e.memory[0x3000], e.memory[0x1234] = 0xEA, 0x60
+        e.write_word(e.sym("step_next_lo"), 0x3000)
+        e.write_word(e.sym("step_next_hi"), 0)
+        e.jsr(e.sym("arm_step_bp"))
+        assert [e.memory[sb + i] for i in range(8)] == \
+            [0x00, 0x30, 0xCD, 0x01, 0x00, 0x00, 0xAB, 0x01]
+        e.jsr(e.sym("patch_all"))
+        assert (e.memory[0x3000], e.memory[0x1234]) == (0x00, 0x60)
+
+
 class TestNmosStep:
     """debugger.md § Next-PC (D-P4b-3): the C64 step is the NMOS one
     whatever asm_cpu holds — here 1, the 65C02 selected.  The opcodes the

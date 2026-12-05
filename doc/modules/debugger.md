@@ -8,7 +8,7 @@
 |------|------|
 | [`src/debugger.s`](../../src/debugger.s) | implementation: `dbg_init`, the gate primitives, `brk_stub` (c64), the step-target computation and its state |
 | [`src/dbg_reason.inc`](../../src/dbg_reason.inc) | header — the `dbg_reason` enum (`DBG_NONE`…`DBG_NMI`), the one definition, included by main.s and repl.s |
-| [`tests/integration/test_kernel_transition.py`](../../tests/integration/test_kernel_transition.py) | test contract — tier I tests: cold init, kernel↔user transitions, step chains, the command matrix, the warm starts, the no-self-modifying-code guard ([main.md](main.md)) |
+| [`tests/integration/test_kernel_transition.py`](../../tests/integration/test_kernel_transition.py) | test contract — tier I tests: cold init, kernel↔user transitions, step chains, `arm_step_bp`'s un-armed slot (c64), the command matrix, the warm starts, the no-self-modifying-code guard ([main.md](main.md)) |
 | [`tests/integration/test_step_rom.py`](../../tests/integration/test_step_rom.py) | test contract — tier I tests: step-into-ROM fallback (RAM, `$DFFF`, `$E000`) |
 | [`tests/emulator/test_m65_break.py`](../../tests/emulator/test_m65_break.py) | test contract — tier X tests (xmega65): a user BRK's snapshot equals M65Emu's; a program's bank state survives a break and a resume; the machine state M65Emu does not model (a program in VIC bank 1, one with its IRQ handler in its region, one each in the VIC-III and VIC-II personality, its map in `um_map`) |
 | [`tests/emulator/test_m65_step.py`](../../tests/emulator/test_m65_step.py) | test contract — tier X tests (xmega65, the newest ROM): a poked 45GS02 program (Q, far, a 16-bit `BRA`, `JMP ($30FF)`) stepped with `t`, each screen M65Emu's |
@@ -374,11 +374,14 @@ byte, the length, the copy's address low and high.
 
 ### arm_step_bp
 **In:** `step_next_lo`, `step_next_hi`
-**Out:** `dbg_step_clear`, then step slot 8 = (`step_next_lo`,
-saved 0, flags 1) if nonzero and slot 9 = (`step_next_hi`, saved 0,
-flags 1) if nonzero.  Nothing is patched yet (`patch_all` does that
-on the way out).  On m65 each slot holds the next PC's flat address
-under the program's bank state (`step_bp_arm`,
+**Out:** on c64 step slot 8 = (`step_next_lo`, flags 1) and slot 9 =
+(`step_next_hi`, flags 1), each slot's saved byte as it was: a slot
+whose next PC is 0 is un-armed — address 0, an empty slot to
+`patch_all` — and no reader looks at its saved byte.  On m65 and c128
+`dbg_step_clear`, then each nonzero next PC into its slot (saved 0,
+flags 1).  Nothing is patched yet (`patch_all` does that on the way
+out).  On m65 each slot holds the next PC's flat address under the
+program's bank state (`step_bp_arm`,
 [breakpoints.md § step_bp_arm (m65)](breakpoints.md#step_bp_arm-m65-c128)).
 **Clobbers:** A, X, Y; on m65 also `rp_ptr` (`step_bp_arm`)
 
