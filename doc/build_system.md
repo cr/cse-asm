@@ -998,7 +998,9 @@ and 81, m65 120); M4's L4 (2026-12-05, after the 40 columns' speed
 fixes, +166 B, and the `;!rom` note, +27) 94 blocks, the floor
 `1.8700`.  The m65's budget went 120 → 121 blocks with M5's machine
 state (2026-12-05: the audio DMA paused, the speed bits, CSE's own
-palette bank — +110 B).  The
+palette bank — +110 B), and 121 → 123 with `M`'s MAP encoder (+658 B
+against an estimate of 150–250: landed as is by the operator's ruling,
+its compaction filed).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
