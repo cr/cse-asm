@@ -202,7 +202,12 @@ The four tiers, for a program run under CSE on the MEGA65
   palette the text, the bitmaps and the sprites take, and the one the
   CPU sees at `$D100–$D3FF`) — likewise, so `c`, `t` and `o` continue
   in the program's colours (CSE shows its theme in palette bank 3
-  meanwhile); the **interrupt vectors** `IIRQ`, `IBRK` and `INMI`
+  meanwhile); the **audio DMA's control** (`$D711`), likewise, and
+  paused while CSE has the machine — its enable (`AUDEN`, bit 7)
+  cleared at the break, so a looped sample does not drone on at the
+  prompt, and the program's `$D711` written back by every resume (a
+  fresh `g` starts with it off: the break's paused value is the
+  premise's); the **interrupt vectors** `IIRQ`, `IBRK` and `INMI`
   (`$0314–$0319`), likewise: while CSE has the machine the KERNAL's
   own IRQ handler and CSE's BRK and NMI entries are in place, so a
   program's IRQ or NMI code does not run behind the debugger's back,

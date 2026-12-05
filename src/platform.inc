@@ -288,6 +288,7 @@ VIC_KEY         = $D02F             ; the I/O personality: two writes, the
 VIC4_KEY0       = $47               ;   VIC-IV's $47 $53 (VIC-III $A5 $96,
 VIC4_KEY1       = $53               ;   any other pair the VIC-II's)
 D030_SEED       = $64               ; the run premise's
+AUD_CTRL        = $D711             ; the audio DMA's control: bit 7 AUDEN (M5)
 CIA2_ICR        = $DD0D             ; interrupt control: a read clears the
                                     ;   flags and lets go of /NMI
 ZP_SAVE_LEN     = 2                 ; the user-ZP view's image: the CPU
@@ -612,6 +613,8 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         sta VIC_BASE,y
         dex
         bpl :-
+        lda um_aud                  ; the audio DMA as the program left it
+        sta AUD_CTRL
         lda userland_zp_buf + CPU_DDR
         sta a:CPU_DDR
         lda userland_zp_buf + CPU_PORT

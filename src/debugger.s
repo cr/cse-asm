@@ -197,6 +197,8 @@ um_kmap:        .res 4          ; the program's KERNAL map record and
 um_sysflags:    .res 1          ;   its SYSFLAGS: its bank state
 um_vec:         .res 6          ; its IIRQ, IBRK and INMI (0.0314-0319)
 um_vic:         .res 3          ; its $D020 $D021 $D070 (vic_sel)
+um_aud:         .res 1          ; its $D711: the audio DMA, paused while CSE
+                                ;   has the machine (bank_state_swap)
 .endif
 
 ; ── CODE ───────────────────────────────────────────────────────────────
@@ -675,7 +677,8 @@ fkey_swap:
 ; far call — CBDOS's disk calls — MAPs back to CSE); then $D030
 ; (um_d030; the premise's, before the kernel uses the interface ROM);
 ; the display's selection ($D020 $D021 $D070, um_vic) before the
-; hygiene writes CSE's; SYSFLAGS (um_sysflags).  CSE's SYSFLAGS bits come with the hygiene.  At every break, and
+; hygiene writes CSE's; the audio DMA's control ($D711, um_aud), its
+; AUDEN cleared; SYSFLAGS (um_sysflags).  CSE's SYSFLAGS bits come with the hygiene.  At every break, and
 ; first in seed_bank_state (the cold start's).  Clobbers: A, X, Y.
 bank_state_swap:
         ldx #5                  ; the vectors 6 bytes, the record 4
@@ -701,6 +704,10 @@ bank_state_swap:
         sta um_vic,x
         dex
         bpl @v
+        lda AUD_CTRL            ; the audio DMA: the program's, then paused
+        sta um_aud              ;   (AUDEN off: a looped sample does not
+        and #$7F                ;   drone on at the prompt; it reads back,
+        sta AUD_CTRL            ;   m65_machine.json)
         M45_EOM                 ; the break's hold ends here (the stub's MAP
                                 ;   opened it): CSE's vectors, record and
                                 ;   $D030 are in place; the KERNAL call

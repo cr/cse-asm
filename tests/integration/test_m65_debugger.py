@@ -1164,6 +1164,36 @@ def test_a_programs_display_selection_survives_a_break(emu):
     assert tuple(m.read_flat(0x1700 + k) for k in range(3)) == cses
 
 
+AUD_CTRL = 0xD711                       # the audio DMA's control: bit 7 AUDEN
+
+
+def test_the_audio_dma_is_paused_while_cse_has_the_machine(emu):
+    """userland_contract.md § 2 On m65 (M5): a program's audio DMA
+    ($D711 bit 7, AUDEN; it reads back — m65_machine.json) is paused at
+    a break, so a looped sample does not drone on at the prompt; `c`
+    gives the program its $D711 back; `g`'s fresh start gets it off."""
+    ready(emu)
+    m = emu.memory
+    m[AUD_CTRL] = 0x00
+    code = [0xA9, 0x85, 0x8D, 0x11, 0xD7]               # LDA #$85 · STA $D711
+    code += [0x00, 0x42]                                # BRK
+    readback = [0xAD, 0x11, 0xD7, 0x8D, 0x00, 0x17]     # LDA $D711 · STA $1700
+    user_code(emu, code + readback + [0x60], at=CODE)
+    run_user(emu, CODE, stop="main_loop_top")
+    assert m[emu.cell("dbg_reason")] == DBG_BRK
+    assert m[AUD_CTRL] == 0x05, "the audio DMA plays on at the prompt"
+    emu.write_word(emu.cell("brk_pc"), word(emu, "brk_pc") + 2)
+    resume(emu, stop="main_loop_top")
+    assert m[emu.cell("dbg_reason")] == DBG_RTS
+    assert m.read_flat(0x1700) == 0x85
+    assert m[AUD_CTRL] & 0x80 == 0
+    user_code(emu, readback + [0x60], at=CODE)          # `g`'s fresh start
+    emu.jsr(emu.sym("seed_bank_state"), b=CSE_BP)
+    emu.cpu.sp = 0x100 | STACK_TOP
+    run_user(emu, CODE, stop="main_loop_top")
+    assert m.read_flat(0x1700) & 0x80 == 0
+
+
 # ── the stack page and E (userland_contract.md § 4, On m65) ─────────
 
 E_FLAG = 0x20                            # P bit 5 on the 45GS02
