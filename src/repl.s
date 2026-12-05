@@ -6113,8 +6113,55 @@ print_op_name:
 
 @load_prg:
 .ifdef PLATFORM_DISK_ACC
-        jmp load_prg_acc        ; c128: a byte loop under the guard (C8b)
-.endif
+        ; c128 (C8b): the gate at a 16-bit address off the rest state,
+        ; then disk_load_prg with ld_byte; the row of what landed,
+        ; `;?range` when the guard stopped it, the drive's status.
+        ; c64, m65: KERNAL LOAD (disk_load_prg).
+load_prg_acc:
+        lda cnt_flat
+        sta rp_flat             ; the target's space
+        lda #<str_load
+        ldx #>str_load
+        jsr mmu_gate            ; off the rest state: `;!mmu`, `load? y/n`
+        lda #<str_load_pfx
+        ldx #>str_load_pfx
+        jsr print_op_name
+        lda #2
+        sta ld_hdr              ; the header's two bytes first
+        lda #0
+        sta ld_stop
+        lda #<ld_byte
+        ldx #>ld_byte
+        jsr disk_load_prg       ; A = 1: the drive failed
+        bne @fail
+        lda ld_hdr
+        beq :+
+        bpl @fail               ; 1, 2: no header ($FF: past $FFFF)
+:       lda rp_cnt              ; rp_cnt the start, rp_ptr2 past the
+        cmp rp_ptr2             ;   last byte that landed
+        bne @row
+        lda rp_cnt+1
+        cmp rp_ptr2+1
+        bne @row
+        lda ld_stop             ; nothing landed: no row — an empty file
+        beq @fail               ;   is the drive's failure, a stop at the
+        bne @why                ;   first byte the stop's
+@row:   lda rp_cnt
+        sta rp_addr
+        lda rp_cnt+1
+        sta rp_addr+1
+        lda rp_ptr2
+        sta rp_cnt
+        lda rp_ptr2+1
+        sta rp_cnt+1
+        jsr prg_row
+@why:   ldx ld_stop
+        dex
+        bne :+
+        jsr _range_err          ; the guard stopped it (2: the user's no)
+:       jmp disk_done
+@fail:  jmp io_err_load
+.else
         lda #<str_load_pfx
         ldx #>str_load_pfx
         jsr print_op_name
@@ -6134,6 +6181,7 @@ print_op_name:
         ora rp_cnt+1
         bne prg_ok_done
         jmp io_err_load         ; tail-jumps to disk_done
+.endif
 .endproc
 
 ; too_large — `;?too big`, then the status: a source load's and `D`'s
@@ -6291,54 +6339,6 @@ prg_ok_done:
 ; § On c128, asm_src.md): each byte through the monitor's accessors in
 ; its space, a write under the write guard.
 ; ═══════════════════════════════════════════════════════════
-
-; load_prg_acc — `l` of a PRG: the gate at a 16-bit address off the
-; rest state, then disk_load_prg with ld_byte; the row of what landed,
-; `;?range` when the guard stopped it, the drive's status.
-load_prg_acc:
-        lda cnt_flat
-        sta rp_flat             ; the target's space
-        lda #<str_load
-        ldx #>str_load
-        jsr mmu_gate            ; off the rest state: `;!mmu`, `load? y/n`
-        lda #<str_load_pfx
-        ldx #>str_load_pfx
-        jsr print_op_name
-        lda #2
-        sta ld_hdr              ; the header's two bytes first
-        lda #0
-        sta ld_stop
-        lda #<ld_byte
-        ldx #>ld_byte
-        jsr disk_load_prg       ; A = 1: the drive failed
-        bne @fail
-        lda ld_hdr
-        beq :+
-        bpl @fail               ; 1, 2: no header ($FF: past $FFFF)
-:       lda rp_cnt              ; rp_cnt the start, rp_ptr2 past the
-        cmp rp_ptr2             ;   last byte that landed
-        bne @row
-        lda rp_cnt+1
-        cmp rp_ptr2+1
-        bne @row
-        lda ld_stop             ; nothing landed: no row — an empty file
-        beq @fail               ;   is the drive's failure, a stop at the
-        bne @why                ;   first byte the stop's
-@row:   lda rp_cnt
-        sta rp_addr
-        lda rp_cnt+1
-        sta rp_addr+1
-        lda rp_ptr2
-        sta rp_cnt
-        lda rp_ptr2+1
-        sta rp_cnt+1
-        jsr prg_row
-@why:   ldx ld_stop
-        dex
-        bne :+
-        jsr _range_err          ; the guard stopped it (2: the user's no)
-:       jmp disk_done
-@fail:  jmp io_err_load
 
 ; ld_byte — disk_load_prg's byte routine: the header's two bytes, then
 ; each at rp_ptr2 in rp_flat's space through ld_guard and zp_poke.
