@@ -1,0 +1,42 @@
+{
+ "source": {
+  "xmega65": "https://github.com/lgblgblgb/xemu dev 0870689e7195d845dc294a79429b18d6c3d38cf9 20260807182148 official-build",
+  "recorded": "2026-12-05"
+ },
+ "code": "78 AD 00 00 8D 80 1A AD 31 D0 8D 81 1A AD 54 D0 8D 82 1A AD 11 D7 8D 83 1A AD 00 00 8D 00 1A AD 01 00 8D 01 1A AD 2F D0 8D 02 1A AD 30 D0 8D 03 1A AD 31 D0 8D 04 1A AD 54 D0 8D 05 1A A9 40 8D 00 00 AD 00 00 8D 06 1A AD 31 D0 8D 07 1A AD 54 D0 8D 08 1A A9 41 8D 00 00 AD 00 00 8D 09 1A AD 31 D0 8D 0A 1A AD 54 D0 8D 0B 1A AD 54 D0 29 BF 8D 54 D0 AD 00 00 8D 0C 1A AD 31 D0 8D 0D 1A AD 54 D0 8D 0E 1A AD 82 1A 8D 54 D0 AD 81 1A 8D 31 D0 AD 80 1A 8D 00 00 AD 00 00 8D 0F 1A AD 31 D0 8D 10 1A AD 54 D0 8D 11 1A A9 00 8D 2F D0 A9 00 8D 2F D0 AD 2F D0 8D 12 1A AD 30 D0 8D 13 1A AD 31 D0 8D 14 1A AD 54 D0 8D 15 1A A9 A5 8D 2F D0 A9 96 8D 2F D0 AD 2F D0 8D 16 1A AD 30 D0 8D 17 1A AD 31 D0 8D 18 1A AD 54 D0 8D 19 1A A9 47 8D 2F D0 A9 53 8D 2F D0 AD 2F D0 8D 1A 1A AD 30 D0 8D 1B 1A AD 31 D0 8D 1C 1A AD 54 D0 8D 1D 1A AD 11 D7 8D 1E 1A A9 80 8D 11 D7 AD 11 D7 8D 1F 1A A9 00 8D 11 D7 AD 11 D7 8D 20 1A AD 83 1A 8D 11 D7 4C 31 17",
+ "reads": {
+  "$0000 as booted": 255,
+  "$0001 as booted": 133,
+  "$D02F as booted": 83,
+  "$D030 as booted": 100,
+  "$D031 as booted": 224,
+  "$D054 as booted": 64,
+  "$0000 after POKE 0,64": 255,
+  "$D031 after POKE 0,64": 224,
+  "$D054 after POKE 0,64": 64,
+  "$0000 after POKE 0,65": 255,
+  "$D031 after POKE 0,65": 224,
+  "$D054 after POKE 0,65": 64,
+  "$0000 after POKE 0,65, $D054 bit 6 cleared": 255,
+  "$D031 after POKE 0,65, $D054 bit 6 cleared": 224,
+  "$D054 after POKE 0,65, $D054 bit 6 cleared": 0,
+  "$0000 the booted values written back": 255,
+  "$D031 the booted values written back": 224,
+  "$D054 the booted values written back": 64,
+  "$D02F in the VIC-II personality": 0,
+  "$D030 in the VIC-II personality": 0,
+  "$D031 in the VIC-II personality": 255,
+  "$D054 in the VIC-II personality": 0,
+  "$D02F in the VIC-III personality": 150,
+  "$D030 in the VIC-III personality": 100,
+  "$D031 in the VIC-III personality": 224,
+  "$D054 in the VIC-III personality": 255,
+  "$D02F in the VIC-IV personality again": 83,
+  "$D030 in the VIC-IV personality again": 100,
+  "$D031 in the VIC-IV personality again": 224,
+  "$D054 in the VIC-IV personality again": 64,
+  "$D711 as booted": 0,
+  "$D711 after writing $80": 128,
+  "$D711 after writing $00": 0
+ }
+}
