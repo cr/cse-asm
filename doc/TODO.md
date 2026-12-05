@@ -5695,14 +5695,21 @@ page).
 **Tests**: the audio DMA, the speed bits (three cases), the palette
 bank (M65Emu's new `PaletteBanks` device), `test_M_*` (a mapping and
 its install rows, `;?offset`, unmap and a megabyte, the lookup).
-Main suite 1 821 — **79.5 s, past its 70 s budget**: the MEGA65 tests
-that boot whole sessions; a follow-up.  Tier X m65 47.
+Main suite 1 821 in 67 s of its 70 (three runs, 66.6–67.0 s; a 79.5 s
+reading on the way was taken with other suites running beside it, not
+the suite's own time).  Tier X m65 47.
 
 **Follow-ups:**
 - [ ] `M`'s compaction (above; −100 to −200 B expected).
-- [ ] The main suite's time: 79.5 s of 70 — find the slow new tests
-  (the M65Session boots) and share a session where the contract
-  allows.
+- [x] The main suite's time — **not over** (2026-12-05): 67 s of 70 on
+  a quiet machine.  Where it goes (`--durations=0`, by file):
+  `test_kernel_transition` 10.5 s, `test_m65_repl` 9.5, `test_editor`
+  7.2, `test_m65_source_editor` 4.7, `test_m65_debugger` 2.9, the rest
+  under 2 each; the single slowest tests are the NMI-anywhere sweeps
+  (1.0–1.5 s each, 5.8 s for the five) and the 512-symbol table fill
+  (1.5).  The MEGA65 sessions already start from a snapshot.  The 3 s
+  of headroom is thin: the next feature cycle that adds suite time
+  meets the budget, and the sweeps are where the time would come from.
 - [ ] The hardware walk: the speed round trip and the palette copy on
   a real MEGA65 (80 × 50 with FAST off: the re-derived display).
 
