@@ -187,14 +187,15 @@ dbg_bp_set_flat:
         beq bp_none             ; (always) the table full
 
 .ifdef PLATFORM_WIDE
-; ── step_bp_arm — arm the step slot at bp_table offset Y (BP_SLOTS ×
-; SLOT_SIZE, the next slot SLOT_SIZE on) at the CPU address A/X: its
-; physical byte under the program's bank state, enabled; the slot clear
-; (dbg_step_clear).  Clobbers A, X, rp_ptr.
+; ── step_bp_arm — arm step slot Y (0 or SLOT_SIZE) at the CPU address
+; A/X: its physical byte under the program's bank state, enabled; the
+; slot clear (dbg_step_clear).  Clobbers A, X, rp_ptr.
 step_bp_arm:
         jsr bp_to_flat          ; (keeps Y)
         tya
+        ora #BP_SLOTS * SLOT_SIZE       ; its offset in bp_table
         tax
+        .assert (BP_SLOTS * SLOT_SIZE) & SLOT_SIZE = 0, error, "step_bp_arm: the step slot's offset by ora"
 .endif
 ; ── bp_slot_put — the empty slot at bp_table offset X (its saved byte
 ; 0) := rp_ptr's address, enabled; A = Y, C = 0.  dbg_bp_set's, and

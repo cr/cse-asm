@@ -1430,11 +1430,11 @@ arm_step_bp:
         ; bank state (breakpoints.md): step_next_lo into slot 0, then
         ; step_next_hi into slot 1.
         ldx #0
-        ldy #BP_SLOTS * SLOT_SIZE       ; the first step slot
+        ldy #0
         jsr @arm
         ldx #2
-        ldy #(BP_SLOTS + 1) * SLOT_SIZE ; the second
-@arm:   lda step_next_lo,x      ; X: its next PC, Y: its slot's offset
+        ldy #SLOT_SIZE          ; the second step slot
+@arm:   lda step_next_lo,x      ; X: its next PC, Y: its slot
         ora step_next_lo+1,x
         beq @r                  ; 0: the slot stays un-armed
         lda step_next_lo+1,x

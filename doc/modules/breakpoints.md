@@ -239,15 +239,15 @@ Caller: `main.s::cse_brk_handler`, to tell a step BRK from any other.
 
 ### step_bp_arm (m65, c128)
 **In:** A = addr lo, X = addr hi (a next PC); Y = the step slot's
-offset in `bp_table` (`BP_SLOTS × SLOT_SIZE` or `SLOT_SIZE` more)
+offset in `step_bp` (0 or `SLOT_SIZE`)
 **Out:** that slot's address bytes = the address's flat address under
 the program's bank state, flags 1 (enabled, not patched).  The saved
 byte is not written: it is 0 because `arm_step_bp` clears the pair
 (`dbg_step_clear`) first.
 **Clobbers:** A, X, `rp_ptr`.
 
-m65 only: `bp_to_flat`, then the slot writer `bp_slot_put` (it falls
-into it).  The c128's `arm_step_bp` translates the next PC itself
+m65 only: `bp_to_flat`, then the slot writer `bp_slot_put` with X =
+Y | `BP_SLOTS × SLOT_SIZE` (it falls into it).  The c128's `arm_step_bp` translates the next PC itself
 (`ram_at_view`) and calls `bp_slot_put` with X = the slot's offset.
 
 `bp_slot_put` (m65, c128; exported on both, the c128's caller) — the
