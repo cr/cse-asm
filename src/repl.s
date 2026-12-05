@@ -6657,8 +6657,15 @@ cmd_info_full:                  ; `i`: C=0, the full map
 .else
         lda rp_opc
         cmp #'-'
-        beq @minus
-        lda cur_addr
+        bne @plus
+        lda #0                  ; `-`: cur_addr + (-expr_val), mod $10000
+        sec
+        sbc expr_val
+        sta expr_val
+        lda #0
+        sbc expr_val+1
+        sta expr_val+1
+@plus:  lda cur_addr
         clc
         adc expr_val
         sta cur_addr
@@ -6669,15 +6676,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @pm_none:
         beq @pm_blk             ; empty: block_size
         rts                     ; an error: nothing
-
-@minus: lda cur_addr
-        sec
-        sbc expr_val
-        sta cur_addr
-        lda cur_addr+1
-        sbc expr_val+1
-        sta cur_addr+1
-        jmp nl_clear
 .endif
 
 @h_j:   ; j — jump/execute
