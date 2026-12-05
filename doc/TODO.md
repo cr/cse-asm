@@ -5675,7 +5675,7 @@ display with HOTREG on, and turning HOTREG on again re-derives too.
 | The speed bits round-tripped (`um_spd`: VFAST merged back, FAST only when it differs) | 83e5357c | +42 |
 | CSE's own palette bank 2 (`pal_own` at the cold start, `$D070` `$AA`, a fresh `g` `$FF`) | 48e05050 | +51 |
 | The I/O personality | — | left documented (the operator: the stub's page is full) |
-| `M start end flat` / `-`, `M flat`, the install rows | this commit | +696 |
+| `M start end flat` / `-`, `M flat`, the install rows | 921f7942 | +696 |
 
 Budgets: m65 120 → 121 (53a4b2d7) → 123 (e5f916c8); the C64 and the
 c128 byte-identical throughout.  m65 30 628 → 31 434 B.
