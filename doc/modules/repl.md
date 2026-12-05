@@ -1246,16 +1246,20 @@ anything.
 **The unit.**  The operation goes to, in this order: the unit prefix
 of the quoted text (`$ "9:s:old"`, `$ "9:$"` — the prefix every file
 name takes, § The unit prefix; `fs_unit`), DEV when it is in 4–30
-(`$ 9`), the current device.  **When a drive answers, that unit
-becomes the current device** (`cur_device`), whatever the drive's
-answer says — unlike `l`, `s` and the assembler's file names, whose
-prefix holds for the one name: `$` is the command that sets the
-default drive (the operator's ruling, 2026-12-05), and the editor's
-status bar shows it ([editor.md § Screen layout](editor.md#screen-layout)).
+(`$ 9`), the current device.  **When the drive's answer is status
+`00`, that unit becomes the current device** (`cur_device`) — unlike
+`l`, `s` and the assembler's file names, whose prefix holds for the
+one name: `$` is the command that sets the default drive, on an
+operation that went well (the operator's rulings, 2026-12-05), and
+the editor's status bar shows it
+([editor.md § Screen layout](editor.md#screen-layout)).  Any other
+answer leaves the current device as it was: an error's (`62`, `74`),
+and also a scratch's `01` and a reset's `73` — the operation ran on
+the unit given, the default did not move; a listing ends in `00`.
 When no drive answers, the rows are `;?fail` and the empty status
-row, and the current device stays as it was — a mistyped unit does
-not strand the prompt on a drive that is not there.  A DEV outside
-4–30 is ignored (`$ 3`, `$ 260`: the current device).
+row — a mistyped unit does not strand the prompt on a drive that is
+not there.  A DEV outside 4–30 is ignored (`$ 3`, `$ 260`: the
+current device).
 
 A quoted text after `$` (after DEV, when there is one) goes to the
 drive as written, its unit prefix taken off — it is read where it was

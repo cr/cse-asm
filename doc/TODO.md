@@ -5174,11 +5174,12 @@ on ok operations."
   text too — before a command (`$ "9:s:old"`) and before a listing's
   name (`$ "9:$:a*"`).  The order is the prefix, DEV, the current
   device.
-- **`$` sets the current device when a drive answers** on that unit,
-  whichever way it was given.  *Read of "ok operations", mine:* a
-  drive answered — not "the drive's answer is `00`": a scratch
-  answers `01`, a reset `73`, and a drive with no disk is still the
-  drive meant.  Say so if the status code should decide.
+- **`$` sets the current device when the drive answers status `00`**
+  on that unit, whichever way it was given.  (First built as "a drive
+  answered", my reading of "ok operations"; the operator's ruling the
+  same day: "Just status 00 leads to switching the default device."
+  So a scratch's `01`, a reset's `73` and every error leave the
+  default where it was.)
 - **Changed by it**: `$ 4` on a unit where nothing answers no longer
   switches to it (it did, and left the prompt on a dead unit); and a
   listing on such a unit now prints `;?fail` before the empty status
@@ -5189,14 +5190,15 @@ on ok operations."
   and the status bar use it, so `0:name` is the DOS's drive there
   too (`8:0:name`).
 
-**Sizes** (release, against 3d2ec890): 6510 21 371 → 21 436 (+65),
-6502 21 104 → 21 169 (+65), m65 31 101 → 31 174 (+73), c128 24 152 →
-24 220 (+68).  The prototype's +47 was the bar alone; `fs_unit`'s
-split is 4 B and `$`'s prefix and rule 14 B.  Budgets unchanged
-(84 / 83 / 122 / 95), floors unchanged (`$9100`, `1.8700`).
-**Room left**: the C64's resident 32 B (6510) / 18 B (6502), cold
-639 / 920 B; the m65 58 B under its block; the c128's three pockets
-35 B (packed), 27 B (KHIGH), 4 B (XHIGH) — XHIGH overflowed by 24 B,
+**Sizes** (release, against 3d2ec890): 6510 21 371 → 21 443 (+72),
+6502 21 104 → 21 176 (+72), m65 31 101 → 31 181 (+80), c128 24 152 →
+24 227 (+75) — 7 B of each the status-`00` test.  The prototype's +47
+was the bar alone; `fs_unit`'s split is 4 B and `$`'s prefix and rule
+21 B.  Budgets unchanged (84 / 83 / 122 / 95), floors unchanged
+(`$9100`, `1.8700`).
+**Room left**: the C64's resident 26 B (6510) / 12 B (6502), cold
+639 / 920 B; the m65 51 B under its block; the c128's three pockets
+29 B (packed), 27 B (KHIGH), 4 B (XHIGH) — XHIGH overflowed by 24 B,
 so the directive dispatch's address tables (28 B) went to KHIGH
 (`SEG_XDATA_K`, platform.inc).
 
@@ -5204,12 +5206,14 @@ so the directive dispatch's address tables (28 B) went to KHIGH
 nothing answers), the prefix forms of `TestDirPattern` and
 `TestDosCommand`, the bar's unit (test_editor.py, five names), the
 `q` at col 20 (C64, m65), the prompt field to col 19; the c128's and
-the m65's bar and a prefixed listing on the c128.  Main suite 1 796
-in 68 s (of 70), tests/c128 304 in 71 s (of 75), Tier X 58.
+the m65's bar and a prefixed listing on the c128; the default moved
+by status `00` alone (a scratch's `01` and an error keep it).  Main
+suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
+58.
 
 **Follow-ups:**
-- [ ] **A review round before the next C64 or c128 code**: 32 / 18 B
-  resident on the C64, 66 B over three pockets on the c128.  The
+- [ ] **A review round before the next C64 or c128 code**: 26 / 12 B
+  resident on the C64, 60 B over three pockets on the c128.  The
   status bar's drawing is resident on the C64 (`SEG_XCODE`); the
   editor's render path is a candidate for its cold half.
 - [ ] The README's screenshots: the bar's `8:` and `w:` (retake with

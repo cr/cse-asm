@@ -6989,8 +6989,8 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; (an error, printed, does nothing).  A text that begins with
         ; `$` is the listing's name, any other a command for the drive.
         ; The unit: the text's own prefix (fs_unit), DEV in 4-30, the
-        ; current device — and the current device from then on when a
-        ; drive answers.  An open quote and text after the arguments
+        ; current device — and the current device from then on when
+        ; the drive answers status 00.  An open quote and text after the arguments
         ; are `;?syntax`, before anything is sent.
         lda #$FF
         sta expr_val+1          ; no DEV: the device kept
@@ -7046,11 +7046,14 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda #0                  ; then the status alone: no command
 @d_cmd: jsr floppy_cmd          ; sent; the drive's answer in fl_buf
         lda fl_buf
-        bne @d_ok
-        jmp io_err_load         ; no drive answers: `;?fail`, the
-@d_ok:  lda fs_key+1            ;   current device kept; else the unit
-        sta cur_device          ;   is the current device now
-        jmp disk_done
+        bne @d_ans
+        jmp io_err_load         ; no drive answers: `;?fail`
+@d_ans: ora fl_buf+1            ; status `00` (two digits $30 or'ed:
+        cmp #$30                ;   $30 only for 00): the unit is the
+        bne @d_end              ;   current device now; any other
+        lda fs_key+1            ;   answer keeps it
+        sta cur_device
+@d_end: jmp disk_done
 @d_syn: jmp _syntax_err
 @h_x:   ; x — clear screen
         jsr reset_screen

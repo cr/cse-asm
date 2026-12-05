@@ -563,7 +563,7 @@ How a run, a break and a step behave: [Debugging](#debugging).
 | `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9 |
 | `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
 | `D` | `D "sprites"` / `D "table,s"` / `D "9:sprites"` | A file's bytes into the source as `.db` rows, eight a row, before the cursor's line; a PRG's load address is left out |
-| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when a drive answers there.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
+| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when the drive answers `00, ok`.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
 
 The names and the address arguments: [Files and disks](#files-and-disks).
 
@@ -726,9 +726,9 @@ columns on the C64, 79 on the C128 and the MEGA65).  Loading source over unsaved
 edits asks `;!load? y/n` first.
 
 **Drives.**  `$` lists the current drive and shows its status; `$ 9`
-(or `$ "9:$"`) lists device 9 and makes it the current drive — when a
-drive answers there; if none does, CSE says `;?fail` and stays where
-it was.  The editor's status bar shows the current drive in front of
+(or `$ "9:$"`) lists device 9 and makes it the current drive — when
+the drive answers `00, ok`; after any other answer, and when no drive
+answers at all (`;?fail`), CSE stays where it was.  The editor's status bar shows the current drive in front of
 the project name.  On the C64 and the C128 these are the
 IEC drives (a 1571 on the C128 loads fast).  On
 the MEGA65 units 8 and 9 are usually the internal drive or a mounted
@@ -750,7 +750,8 @@ and the row printed is the drive's answer.  CSE does not ask before a
 scratch or a format.  A text that begins with `$` is a listing by
 pattern.  The drive is the unit prefix inside the quotes
 (`$ "9:i"`), else the one in front of them (`$ 9 "i"`), else the
-current one — and becomes the current one when it answers.
+current one — and becomes the current one when it answers `00, ok`
+(a scratch answers `01`: done on that drive, the current one kept).
 
 ## Editor
 

@@ -413,14 +413,23 @@ class TestDosCommand:
         assert rows(emu, SCREEN_ROW + 2) == ["; 62,file not found,00,00"]
 
     @pytest.mark.parametrize("cmd", ['$ 9 "s:same"', '$ "9:s:same"'])
-    def test_its_unit_becomes_the_current_one(self, emu, cmd):
+    def test_it_goes_to_its_unit_and_only_status_00_moves_the_default(self, emu, cmd):
+        """repl.md § Directory listing, The unit: a scratch answers 01
+        — done on unit 9, the current device kept; `i` answers 00 — the
+        current device is unit 9; an error (31) keeps it again."""
         emu.drive(8).put("SAME", b"x")
         nine = emu.attach_drive(9)
         nine.put("SAME", b"x")
         run(emu, cmd)
         assert nine.names() == [] and emu.drive(8).names() == [b"SAME"]
-        assert emu.memory[emu.sym("cur_device")] == 9
         assert rows(emu) == ["; 01, files scratched,01,00"]
+        assert emu.memory[emu.sym("cur_device")] == 8
+        run(emu, cmd.replace("s:same", "i"))
+        assert emu.memory[emu.sym("cur_device")] == 9
+        emu.memory[emu.sym("cur_device")] = 8
+        run(emu, cmd.replace("s:same", "x"))
+        assert nine.status.startswith("00,"), "the answer was read"
+        assert emu.memory[emu.sym("cur_device")] == 8
 
     @pytest.mark.parametrize("cmd", ['$ 10 "i"', '$ "10:i"'])
     def test_no_drive_fails_and_keeps_the_current_one(self, emu, cmd):

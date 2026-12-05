@@ -526,8 +526,8 @@ SAVE is never called (PRG save writes through CHROUT).
 
 **The unit** is `fs_key`'s: the name's `N:` prefix (4–30), else
 `cur_device`, a cross-module byte in zp.s (default 8, set by the
-REPL's `$` command — the unit of its operation, when a drive
-answered), which a file name's prefix leaves alone
+REPL's `$` command — the unit of its operation, when the drive
+answered status `00`), which a file name's prefix leaves alone
 (TODO § D2).  `fs_name` parses it once for every caller (`fs_unit`).
 
 **One open, one close, one name path.**  `fs_open` builds the CBM DOS
