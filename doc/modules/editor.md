@@ -235,6 +235,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_top_cur` / `_top_from_scr` | — / `ed_scr` | `ed_top_ptr`, `ed_top_line` / `ed_top_ptr` | the cursor's line the view's top / `ed_top_ptr = ed_scr` |
 | `_sel_snap` | — | `sel_l0`, `sel_m0` | `ed_cur_line` and `ed_mark1` at the key's start |
 | `visual_col` | — | A = column | visual column of the cursor (0..254) |
+| `_at_gap` | `ed_scr` | Z=1 when `ed_scr` = `gap_lo` | the forward walks' end at the cursor (`visual_col`, the tab strips; not `skip_gap_scr`, the render loop's: its cycles); clobbers A |
 | `line_vwidth` | `ed_scr` = line start | A = width | visual width up to CR/EOF; `$FF` on 8-bit overflow |
 | `line_vwidth_from` | `ed_scr`, X = a column | A = width | `line_vwidth` from column X (`_ins_capped`: the rest of a line after a byte's column) |
 | `_cap_col` | — | `ed_cur_col` | the cursor's column, at most `LAST_COL` (§ Long lines, *The capped column*); clobbers A, X, Y |

@@ -964,6 +964,17 @@ tail:                           ; ed_scroll_down's too
 
 ; ── Cursor helpers + key handler + mode switch ───────────────
 
+; ── _at_gap — Z=1 when ed_scr = gap_lo (the cursor: a walk from its
+; line's start has reached it).  Clobbers A.
+.proc _at_gap
+        lda ed_scr
+        cmp gap_lo
+        bne @r
+        lda ed_scr+1
+        cmp gap_lo+1
+@r:     rts
+.endproc
+
 ; ── visual_col — recompute visual column from line start ──────
 ; Output: A = visual column
 ; Clobbers: X, Y
@@ -973,15 +984,8 @@ tail:                           ; ed_scroll_down's too
         ; ed_scr = start of current line.
         ; Now scan forward to gap_lo, accumulating visual column.
         ldx #0                  ; vcol
-@fwd:
-        ; Check ed_scr == gap_lo
-        lda ed_scr
-        cmp gap_lo
-        bne @fwd_read
-        lda ed_scr+1
-        cmp gap_lo+1
+@fwd:   jsr _at_gap
         beq @done               ; reached gap_lo → done
-@fwd_read:
         ldy #0
         FAR_LDA ed_scr
         jsr next_col            ; X = the column after it
@@ -1067,13 +1071,9 @@ line_vwidth:
 ; Clobbers: A, Y, ed_scr
 .proc _strip_label_tab
         jsr find_line_start     ; ed_scr = line start
-@scan:  lda ed_scr
-        cmp gap_lo
-        bne @peek
-        lda ed_scr+1
-        cmp gap_lo+1
+@scan:  jsr _at_gap
         beq @ok                 ; reached cursor → no semicolon
-@peek:  ldy #0
+        ldy #0
         FAR_LDA ed_scr
         cmp #';'
         beq @skip               ; comment → don't strip
@@ -1101,14 +1101,8 @@ line_vwidth:
         ; ed_undo are the ':' insert's or the RETURN's CR's)
         jsr gb_backspace
         ; while ed_scr < gap_lo: [ed_scr] = [ed_scr+1]; ed_scr++
-@shift:
-        lda ed_scr
-        cmp gap_lo
-        bne @do_shift
-        lda ed_scr+1
-        cmp gap_lo+1
+@shift: jsr _at_gap
         beq @shifted
-@do_shift:
         ldy #1
         FAR_LDA ed_scr
         dey
