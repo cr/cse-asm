@@ -991,7 +991,9 @@ come, each of which lowers it again in its own budget commit; M3's A4
 (2026-12-05: `D`, a file as data rows) 94 blocks, the floor `1.8800`
 (the C64 builds 83 and 82, m65 121); M4's L2 (2026-12-05: paging, NO
 SCROLL) 95 blocks, the floor `1.8700` (the C64 builds 84 and 83, m65
-122; the C64's floor holds).  The
+122; the C64's floor holds); Code review 9 (2026-12-05) 93 blocks, the
+floor still `1.8700` (246 B of the packed area free; the C64 builds 82
+and 81, m65 120).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
@@ -1012,8 +1014,10 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$9100` on both C64 builds (since Code review 8,
-  2026-12-05: the name heap under the I/O, asm_src's pass body cold;
+  above a floor, `$9500` on both C64 builds (since Code review 9,
+  2026-12-05: ~550 B saved in every module, the disassembler's tables
+  and the assembler's classifiers cold; `$9100` from Code review 8 the
+  same day, the name heap under the I/O, asm_src's pass body cold;
   `$8B00` from M3's A4 the same day, `$8C00` from M3's `.out` and `.bin`
   and `$8D00` from M2's A1, both 2026-12-04; `$8F00` from Code review 4,
   2026-12-03).  It is a ratchet too: a
@@ -1023,7 +1027,7 @@ blocks:
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (17, with the floor at `$9100`); a feature that lowers the
+  reserve (21, with the floor at `$9500`); a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %
