@@ -1006,7 +1006,9 @@ and SHIFT+C= lock across a break, `g` in BASIC's set — +59 B, the
 6502 2 B past its block; the 6510 stays at 82 with 1 B left).  The
 c128's went 94 → 95 with `i`'s bank 0 whole (2026-12-05: twelve rows
 and their strings, +154 B, in XHIGH and KHIGH — the floor kept; a
-review round to follow, the operator's).  The
+review round to follow, the operator's).  Code review 10 took both
+blocks back the same day: the 6502 81 (20 706 B), the c128 94
+(23 927 B, its floor `1.8800`).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
