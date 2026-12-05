@@ -2342,7 +2342,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M2** ✓ | Files, core — **closed 2026-12-04** ([A1](#m2--a1-the-record-2026-12-04), [L1](#m2--l1-the-record-2026-12-04), [A7](#m2--a7-the-record-2026-12-04)) | A1, D2, L1, A7 | D2 lands with A1; L1's error line needs A1's file answer |
 | **M3** ✓ | Files, data — **closed 2026-12-05**: A5 (`.out`) and A3 (`.bin`) ([the record](#m3--out-and-bin-the-record-2026-12-04)), A4 (`D`) ([the record](#m3--a4-d-the-record-2026-12-05)), the gate ([Code review 8](#code-review-8-the-record-2026-12-05)); A2(b) **deferred to the next major version** (the operator, 2026-12-05) | A3, A5, A4, A2(b) | all ride on M2's file reading; A2(b) composes A1 and A5 |
 | **M4** ✓ | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)), Code review 9 ([the record](#code-review-9-the-record-2026-12-05)), L5 (CLR keeps the row's prompt) **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)), L4's ROM note **done 2026-12-05** ([the record](#m4--l4-the-rom-note-the-record-2026-12-05)); **closed** — the run time and the fast trace deferred to the next version | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
-| **M5** | m65 only — **planned 2026-12-05** ([the plan](#m5--the-mega65s-own-items-the-plan-2026-12-05-ruled)): the machine state and `M`; the F-keys and the undo journal to v1.3 | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
+| **M5** ✓ | m65 only — **closed 2026-12-05** ([the record](#m5--the-machine-state-and-ms-encoder-the-record-2026-12-05)); **planned 2026-12-05** ([the plan](#m5--the-mega65s-own-items-the-plan-2026-12-05-ruled)): the machine state and `M`; the F-keys and the undo journal to v1.3 | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
 
@@ -5660,6 +5660,52 @@ round trip needs ~6 B in the resident stub, whose page is full
 up where a flat address is visible — since the filed `AAAA-BBBB` would
 read as a subtraction in CSE's expression arguments.
 
+### M5 — the machine state and `M`'s encoder: the record (2026-12-05)
+
+**Recorded first** (`dev/capture_m65_machine.py`, `m65_machine.json`,
+xmega65): `$D031` / `$D054`'s speed bits read back, a `POKE 0,64` /
+`0,65` shows in no register; `$D02F` reads back the last key byte (the
+personality is readable); `$D711`'s AUDEN reads back; the palette reads
+back per bank and the banks are apart; a `$D031` write re-derives the
+display with HOTREG on, and turning HOTREG on again re-derives too.
+
+| Piece | Commit | m65 |
+|---|---|---|
+| The audio DMA paused while CSE has the machine (`um_aud`) | 83e52fd6 | +17 |
+| The speed bits round-tripped (`um_spd`: VFAST merged back, FAST only when it differs) | 83e5357c | +42 |
+| CSE's own palette bank 2 (`pal_own` at the cold start, `$D070` `$AA`, a fresh `g` `$FF`) | 48e05050 | +51 |
+| The I/O personality | — | left documented (the operator: the stub's page is full) |
+| `M start end flat` / `-`, `M flat`, the install rows | this commit | +696 |
+
+Budgets: m65 120 → 121 (53a4b2d7) → 123 (e5f916c8); the C64 and the
+c128 byte-identical throughout.  m65 30 628 → 31 434 B.
+
+**`M`'s size**: estimated 150–250 B, measured 696 — the encoder with
+its checks ~370, the install rows ~110, the lookup ~100, the trailing
+` -` ~40, strings ~60, the help line 38.  A miss past 50 %: put to the operator before
+the commit, who ruled *land as is, compact later*.  **Filed**: the
+compaction (the block-mask loop by table, the two passes' shared
+half-walk, the ` -` cut, the row printer through `puts`).  Two
+45GS02 lessons on the way: a base-page cell indexed by Y is no
+zero-page access (`sta um_map+4,y` wrote the real page 0 —
+`BP_ABS(...),y`, as the listing does), and `BP_ABS(x)` unindexed is
+taken for a one-byte operand (plain zero-page reads reach the base
+page).
+
+**Tests**: the audio DMA, the speed bits (three cases), the palette
+bank (M65Emu's new `PaletteBanks` device), `test_M_*` (a mapping and
+its install rows, `;?offset`, unmap and a megabyte, the lookup).
+Main suite 1 821 — **79.5 s, past its 70 s budget**: the MEGA65 tests
+that boot whole sessions; a follow-up.  Tier X m65 47.
+
+**Follow-ups:**
+- [ ] `M`'s compaction (above; −100 to −200 B expected).
+- [ ] The main suite's time: 79.5 s of 70 — find the slow new tests
+  (the M65Session boots) and share a session where the contract
+  allows.
+- [ ] The hardware walk: the speed round trip and the palette copy on
+  a real MEGA65 (80 × 50 with FAST off: the re-derived display).
+
 ### The assembler (the focus)
 
 Where the operator's weight is (2026-11-29).  The goal is source and
@@ -5919,10 +5965,10 @@ The m65's 4 K take these without a size round.
   (§ Ideas › Keyboard & input; § M65 › Keys).
 - [ ] **v1.3** (the operator, 2026-12-05): **The undo journal with redo** (§ Ideas › Features): the
   journal in the source bank.
-- [ ] **The rest of the machine state across a break** (§ Ideas › The
+- [x] **Done 2026-12-05 (M5)**, the personality left documented: **The rest of the machine state across a break** (§ Ideas › The
   machine state across a break): the CPU speed put back, the I/O
   personality put back, the audio DMA paused — ~16–35 B each.
-- [ ] **`M` as a full MAP decoder and encoder** (operator,
+- [x] **Done 2026-12-05 (M5)**: `M start end flat` (the operator's grammar), the install rows, `M flat`.  **`M` as a full MAP decoder and encoder** (operator,
   2026-11-30).  Today `M` *decodes*: one `; map` row per run of 4 K
   pages, and the edit row takes only the megabyte selectors and
   `$D030` ([repl.md § The map in `r` and

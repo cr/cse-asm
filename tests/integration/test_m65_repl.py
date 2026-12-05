@@ -1020,6 +1020,69 @@ def test_M_lists_the_programs_map(s):
     s.find(r"^M mb:0000 d030:20$")
 
 
+def _um_map(s, n):
+    """The program's MAP operands, CSE's cells um_map.. (X A Z Y, then
+    the megabytes)."""
+    a = s.cell("um_map")
+    return [s.e.memory[a + k] for k in range(n)]
+
+
+def _install(s):
+    """The `. insn` rows after `M`'s listing (repl.md § `M`, the encoder)."""
+    k, _ = s.find(r"^M mb:")
+    out = []
+    for r in s.rows()[k + 1:]:
+        if not r.startswith(". "):
+            break
+        out.append(r.rstrip())
+    return out
+
+
+def test_M_maps_a_range_and_prints_the_lines_that_install_it(s):
+    """repl.md § `M` (M5): `M start end flat` maps the CPU range's 8 K
+    blocks to the flat address — the half's offset (flat - start, mod
+    1 M) and megabyte, the blocks' enable bits — then lists the map and
+    the instructions that install it."""
+    s.type("M $2000 $7fff 4.2000")
+    s.find(r"^; map  2000-7fff 4\.2000 mapped")
+    assert _um_map(s, 4) == [0xE4, 0x00, 0x83, 0x00]
+    assert _install(s) == [". lda #$00", ". ldx #$e4", ". ldy #$00",
+                           ". ldz #$83", ". map", ". eom"]
+
+
+def test_M_refuses_a_second_offset_in_a_half(s):
+    """A half has one offset: a block mapped elsewhere while its
+    neighbours keep theirs is `;?offset`, nothing changed."""
+    before = _um_map(s, 6)
+    s.type("M $4000 $5fff 4.4000")          # $2000-$7FFF map at +0
+    assert s.find(r"^;\?offset")
+    assert _um_map(s, 6) == before
+
+
+def test_M_unmaps_and_maps_a_megabyte(s):
+    """`M start end -` clears the blocks' enables (the offset with the
+    last); a flat address above the first megabyte sets the half's
+    selector, and the install lines begin with the megabyte MAP."""
+    s.type("M $2000 $7fff -")
+    assert _um_map(s, 2) == [0x00, 0x00]
+    s.type("M $0000 $1fff 801.0000")         # megabyte $80, offset $10000
+    assert _um_map(s, 6) == [0x11, 0x00, 0x83, 0x00, 0x80, 0x00]
+    assert _install(s)[:5] == [". lda #$80", ". ldx #$0f", ". ldy #$00",
+                               ". ldz #$0f", ". map"]
+
+
+def test_M_finds_where_a_flat_address_is_visible(s):
+    """`M flat`: the CPU address the program's map shows it at, or
+    `;?unmapped`."""
+    s.type("M 3.e123")
+    s.find(r"^; cpu  e123$")
+    s.type("M 4.2000")
+    s.find(r"^;\?unmapped")
+    s.type("M $2000 $7fff 4.2000")
+    s.type("M 4.2000")
+    s.find(r"^; cpu  2000$")
+
+
 # ── far starts (slice 3, F3: repl.md § Far starts) ─────────────────
 
 FAR_PROG = [0xA9, 0x48, 0x20, 0xD2, 0xFF,   # $2000 LDA #'H' · JSR BSOUT

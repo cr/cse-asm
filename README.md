@@ -551,7 +551,7 @@ defines it, and `g` runs it.
 | `b` | `b *` | Clear all breakpoints |
 | `r` | `r` | Show registers: PC, A, X, Y, SP, flags; on the MEGA65 also Z, B and the memory map |
 | `r` | `r a:HH x:HH ...` | Set registers |
-| `M` | `M [mb:HHHH d030:HH]` | MEGA65: list or set your program's memory map (SHIFT+M; [Banks](#banks-and-flat-addresses)) |
+| `M` | `M [mb:HHHH d030:HH]`, `M START END FLAT`, `M START END -`, `M FLAT` | MEGA65: list or set your program's memory map (SHIFT+M; [Banks](#banks-and-flat-addresses)); map a CPU range to a flat address (`M $2000 $7fff 4.2000`) or unmap it (`-`) — the half's offset and megabyte computed, a second offset in a half refused (`;?offset`) —, find where a flat address is visible (`M 4.2000`); the listing ends with the `lda`/`ldx`/`ldy`/`ldz`/`map`/`eom` rows that install the map, RETURN on each assembles it at `@` |
 | `M` | `M [N]`, `M [cr:HH rc:HH d030:HH]` | C128: list or set your program's MMU state; `M N` sets bank `N`'s (SHIFT+M; [The C128's banks](#the-c128s-banks)) |
 
 How a run, a break and a step behave: [Debugging](#debugging).

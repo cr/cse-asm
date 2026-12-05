@@ -300,6 +300,15 @@ map_end:        .res 1
 map_kind:       .res 1          ;   its kind (lens_kind)
 map_flat:       .res 3          ;   its flat bytes 1-3 at the first page
 map_next:       .res 3          ;   and those the next page continues
+.ifdef PLATFORM_M65
+m_s:            .res 2          ; `M start end flat` (M5): the start, the end's
+m_e:            .res 1          ;   high byte, the halves' block masks (X = 0
+m_mask:         .res 3          ;   the lower, 2 the upper: um_map's order),
+m_top:          .res 1          ;   the offset's bits 16-19 and 8-15, the
+m_mid:          .res 1          ;   megabyte; m_unmap bit 7: `-`
+m_mb:           .res 1
+m_unmap:        .res 1
+.endif
 .endif
 .ifdef PLATFORM_FLAT
 SPC_FLAT = $80
@@ -1296,15 +1305,21 @@ cmd_map:
         lda #0
         sta rp_save2            ; pass 1: check only
         jsr map_fields
+        lda rp_addr             ; (the arguments again, either way)
+        sta rp_ptr
+        lda rp_addr+1
+        sta rp_ptr+1
         bcc :+
-        jmp _syntax_err
+        jmp m_encode            ; not the fields: an address (M5)
 :       lda rp_addr
         sta rp_ptr
         lda rp_addr+1
         sta rp_ptr+1
         inc rp_save2            ; pass 2: apply
         jsr map_fields
-@list:  lda #0                  ; log_open moves past the command row
+@list:
+cmd_map_list:                   ; (m_encode's tail)
+        lda #0                  ; log_open moves past the command row
         sta map_start
 @pg:    tax                     ; A = the page
         asl
@@ -1373,7 +1388,312 @@ cmd_map:
         puts str_d030
         lda um_d030
         jsr io_puthex2
+        ; the instructions that install the map (M5): the megabytes'
+        ; MAP when one is set, then the offsets' and EOM — `.` rows,
+        ; which assemble at @ when RETURN is pressed on them
+        lda um_map+4
+        ora um_map+5
+        beq @offs
+        ldy #4                  ; lda #mb_lo, ldx #$0f, ldy #mb_hi, ldz #$0f
+        jsr m_ins
+@offs:  ldy #0                  ; lda #A, ldx #X, ldy #Y, ldz #Z
+        jsr m_ins
+        ldx #m_eom - m_mnem     ; eom
+        jsr m_row
         jmp nl_clear
+
+; m_ins — four `. ldR #$xx` rows and `. map`: Y = 0 the offsets
+; (um_map's A X Y Z by m_src), 4 the megabytes ($0F for X and Z).  The
+; listing's cells hold the loop (map_start the row, map_end Y): every
+; output routine clobbers A, X, Y.  Clobbers A, X, Y.
+m_ins:
+        sty map_end
+        lda #0
+        sta map_start
+@r:     lda map_start           ; the mnemonic: row × 3
+        asl
+        adc map_start           ; (C = 0: asl of 0-3)
+        tax
+        jsr m_row
+        ldx #m_imm - m_mnem     ; " #$"
+        jsr m_put3
+        lda map_start
+        clc
+        adc map_end
+        tay
+        ldx m_src,y
+        lda #$0F                ; ($FF in m_src: the megabyte MAP's X / Z)
+        cpx #$FF
+        beq :+
+        lda um_map,x
+:       jsr io_puthex2
+        inc map_start
+        lda map_start
+        cmp #4
+        bcc @r
+        ldx #m_map - m_mnem
+; m_row — a new row, ". " and the mnemonic at m_mnem + X.
+m_row:  stx map_kind
+        jsr nl_clear
+        ldx #m_dot - m_mnem     ; ". "
+        jsr m_put2
+        ldx map_kind
+; m_put3 — m_mnem's three characters at X (m_put2: two).  Clobbers A, X, Y.
+m_put3: jsr m_put1
+m_put2: jsr m_put1
+m_put1: lda m_mnem,x
+        inx
+        stx map_flat            ; (io_putc clobbers X)
+        jsr io_putc
+        ldx map_flat
+        rts
+
+; m_encode — `M start end flat` / `M start end -` / `M flat` (M5; repl.md
+; § The map in `r` and `M`): the CPU range's 8 K blocks mapped to the
+; flat address — each half's offset (flat - start, mod 1 M), its
+; megabyte, the blocks' enables — or unmapped; checked for both halves
+; first (a half has one offset and one megabyte: `;?offset`), then
+; applied, then the listing.  One flat address: m_find.
+m_encode:
+        ldy #0                  ; a trailing ` -` (unmap) is cut off first:
+:       iny                     ;   the expression reader would take it for
+        lda (rp_ptr),y          ;   a subtraction
+        bne :-
+        sty m_unmap             ; (Y: the NUL's offset, kept a moment)
+:       dey
+        beq :+
+        lda (rp_ptr),y
+        jsr io_is_blank
+        beq :-
+        cmp #'-'
+        bne :+
+        dey
+        lda (rp_ptr),y
+        jsr io_is_blank
+        bne :+
+        lda #0
+        iny
+        sta (rp_ptr),y          ; the `-` gone: the line ends before it
+        lda #$80
+        .byte $2C               ; (bit abs: skips the lda #0)
+:       lda #0
+        sta m_unmap             ; bit 7: unmap
+        jsr addr_arg            ; the start, or the flat address to find
+        bcs :++
+        beq m_syn
+m_ret:  rts                     ; an expression error, printed
+m_syn:  jmp _syntax_err
+m_range:
+        jmp _range_err
+:       jmp m_find
+:       lda rp_flat
+        bne :--
+        lda rp_addr
+        sta m_s
+        lda rp_addr+1
+        sta m_s+1
+        jsr addr_arg            ; the end
+        bcc m_syn
+        lda rp_flat
+        bne m_syn
+        lda rp_addr+1
+        sta m_e
+        bit m_unmap
+        bmi @eoi
+        jsr addr_arg            ; the flat address
+        bcc m_syn
+        lda rp_flat
+        beq m_syn
+        lda rp_addr             ; a whole number of pages from the start
+        cmp m_s
+        bne m_range
+        lda rp_addr+1           ; the offset: flat - start, mod 1 M
+        sec
+        sbc m_s+1
+        sta m_mid
+        lda rp_bank
+        sbc #0
+        and #$0F
+        sta m_top
+        lda rp_bank+1           ; the megabyte: bits 20-27
+        asl
+        asl
+        asl
+        asl
+        sta m_mb
+        lda rp_bank
+        lsr
+        lsr
+        lsr
+        lsr
+        ora m_mb
+        sta m_mb
+@eoi:   ldy #0
+        jsr _require_eoi_or_err
+        lda #0                  ; the masks: each block's enable
+        sta m_mask
+        sta m_mask+2
+        lda m_s+1               ; the first block: the high byte / 32
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        tay
+        lda m_e
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sta map_end             ; the last
+        cpy map_end
+        beq @blk
+        bcc @blk
+        jmp m_range             ; the end below the start
+@blk:   tya                     ; block Y: bit 4 + (Y mod 4) of its half
+        and #3
+        tax
+        lda #$10
+:       dex
+        bmi :+
+        asl
+        bne :-                  ; (always)
+:       ldx #0
+        cpy #4
+        bcc :+
+        ldx #2
+:       ora m_mask,x
+        sta m_mask,x
+        iny
+        cpy map_end
+        beq @blk
+        bcc @blk
+        lda #0                  ; pass 1: check; pass 2: apply
+        sta rp_save2
+@pass:  ldx #0
+@half:  lda m_mask,x
+        beq @next
+        bit m_unmap
+        bmi @unmap
+        eor #$FF                ; the half's other blocks
+        and um_map,x
+        and #$F0
+        beq @set                ; none: the half is free
+        lda um_map,x            ; one offset, one megabyte a half
+        and #$0F
+        cmp m_top
+        bne m_offset
+        lda um_map+1,x
+        cmp m_mid
+        bne m_offset
+        txa
+        lsr
+        tay
+        lda BP_ABS(um_map+4),y  ; (abs,y: the base page's absolute address)
+        cmp m_mb
+        bne m_offset
+@set:   lda rp_save2
+        beq @next
+        lda um_map,x
+        and #$F0
+        ora m_mask,x
+        ora m_top
+        sta um_map,x
+        lda m_mid
+        sta um_map+1,x
+        txa
+        lsr
+        tay
+        lda m_mb
+        sta BP_ABS(um_map+4),y
+        jmp @next
+@unmap: lda rp_save2
+        beq @next
+        lda m_mask,x            ; the blocks' enables cleared
+        eor #$FF
+        and um_map,x
+        sta um_map,x
+        and #$F0
+        bne @next               ; others stay: the offset theirs
+        sta um_map,x            ; none left: the offset and megabyte 0
+        sta um_map+1,x
+        txa
+        lsr
+        tay
+        lda #0
+        sta BP_ABS(um_map+4),y
+@next:  inx
+        inx
+        cpx #4
+        bcc @half
+        inc rp_save2
+        lda rp_save2
+        cmp #2
+        bcc @pass
+        jmp cmd_map_list
+m_offset:
+        lda #<str_offset
+        ldx #>str_offset
+        jmp log_err
+
+; m_find — `M flat`: the CPU addresses the program's map shows it at,
+; a `; cpu  AAAA` row each, or `;?unmapped` (the pages through far_user,
+; as the listing reads them).
+m_find:
+        ldy #0
+        jsr _require_eoi_or_err
+        lda #0
+        sta map_kind            ; the rows printed
+        sta map_start
+@pg:    lda map_start
+        asl
+        asl
+        asl
+        asl
+        sta lens_ptr+1
+        lda #0
+        sta lens_ptr
+        ldx #lens_ptr
+        jsr far_user
+        lda lens_ptr+3          ; the page's flat bits 24-31, 16-23, 12-15
+        cmp rp_bank+1
+        bne @no
+        lda lens_ptr+2
+        cmp rp_bank
+        bne @no
+        lda lens_ptr+1
+        eor rp_addr+1
+        and #$F0
+        bne @no
+        inc map_kind
+        ldy #LOG_INFO
+        lda #<str_m_cpu
+        ldx #>str_m_cpu
+        jsr log_open_puts
+        lda map_start           ; the page, then the flat's offset in it
+        asl
+        asl
+        asl
+        asl
+        sta map_end
+        lda rp_addr+1
+        and #$0F
+        ora map_end
+        tax
+        lda rp_addr
+        jsr io_puthex4
+        jsr log_close
+@no:    inc map_start
+        lda map_start
+        cmp #16
+        bcc @pg
+        lda map_kind
+        beq :+
+        rts
+:       lda #<str_unmapped
+        ldx #>str_unmapped
+        jmp log_err
 
 ; map_row — "; map  AAAA-BBBB H.AAAA kind" for the run in map_*.
 map_row:
@@ -1896,6 +2216,15 @@ str_mb:         .byte " mb:", 0
 str_d030:       .byte " "
 str_d030_tail:  .byte "d030:", 0
 str_map:        .byte "map  ", 0
+m_mnem:         .byte "ldaldxldyldz"        ; `M`'s install rows (M5): the four
+m_map:          .byte "map"                 ;   loads, MAP, EOM, ". " and " #$"
+m_eom:          .byte "eom"
+m_dot:          .byte ". "
+m_imm:          .byte " #$"
+m_src:          .byte 1, 0, 3, 2, 4, $FF, 5, $FF ; um_map's A X Y Z; the megabytes
+str_offset:     .byte "offset", 0
+str_unmapped:   .byte "unmapped", 0
+str_m_cpu:      .byte "cpu  ", 0
 str_k_mapped:   .byte " mapped", 0
 str_k_rom:      .byte " rom", 0
 str_k_io:       .byte " io", 0

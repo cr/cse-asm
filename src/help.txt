@@ -18,6 +18,7 @@ r                 show registers
 r a:xx .. pc:xxxx set a x y z b s pc
 r ml:xxxx mh:xxxx the map, nvebdizc
 M [mb:xxxx d030:xx] the map
+M a e flat (or -)  map, unmap a range
 @ addr            current address
 + [n]   - [n]     forward / back
 e [line]          edit at line

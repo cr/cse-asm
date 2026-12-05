@@ -237,10 +237,10 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (74 bytes; 161 on m65):** on c128 the rows marked c128 beside
+**BSS (74 bytes; 171 on m65):** on c128 the rows marked c128 beside
 them (22 bytes, C8a and C8b; the raw window's five cells moved to
 cse_io.s with it, C8c); on m65 the rows below marked m65
-(31 bytes) and the wider `line_buf`,
+(41 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
 | Variable | Size | Purpose |
@@ -251,6 +251,7 @@ cse_io.s with it, C8c); on m65 the rows below marked m65
 | `tmp_flat`, `tmp_bank` | 1 + 2 | m65: `M`'s rows — a flat address to print |
 | `map_start`, `map_end`, `map_kind` | 3 | m65: `M`'s current run — its first and last 4 K page and its kind (`lens_kind`) |
 | `map_flat`, `map_next` | 3 + 3 | m65: the run's flat bytes 1–3 at its first page, and those the next page continues |
+| `m_s`, `m_e`, `m_mask`, `m_top`, `m_mid`, `m_mb`, `m_unmap` | 2 + 1 + 3 + 1 + 1 + 1 + 1 | m65: `M start end flat`'s start, end page, the halves' block masks (index 0 the lower, 2 the upper: `um_map`'s order), the offset's bits 16–19 and 8–15, the megabyte, bit 7 an unmap (M5) |
 | `cfg_tbl` | 16 | c128: the KERNAL's sixteen `$FF00` values, read through `GETCFG` by main.s's cold start (exported) |
 | `map_from`, `map_run` | 2 | c128: `M`'s current run — its first page and its key (the kind, the RAM bank << 4) |
 | `cnt_flat` | 1 | c128: `s` / `l`'s `rp_cnt`'s space (`parse_ls_args`: its arguments through `addr_arg`, C8b) |
@@ -823,7 +824,7 @@ The debug-session gates of these commands, `t`/`o`, `a` and `R` are
 | Key | Name      | Addressed | Example         | Notes                                    |
 |-----|-----------|-----------|-----------------|------------------------------------------|
 | `r` | registers | —         | `r` or `r a:05 x:07` | Bare = show.  Fields by label in any order and subset: `a:XX` `x:XX` `y:XX` `s:XX` `pc:XXXX` (hex digits), on m65 also `z:XX` `b:XX` and the map halves `ml:XXXX` `mh:XXXX` ([§ The map in `r` and `M`](#the-map-in-r-and-m)), and the 8-character flags field (`nv-bdizc`; uppercase = set, lowercase / `-` / `.` = clear; bit 5 stays 0; on m65 `nvebdizc`, bit 5 the 45GS02's `E`, [debugger.md § `r`](debugger.md#r)).  The whole line is checked before anything is applied; a bad field is `;?syntax`. |
-| `M` | map (m65) | —       | `M`, `M mb:0000 d030:64` | The program's map: one `; map` row per run of 4 K pages with one translation and kind, then the editable row `M mb:LLUU d030:XX`.  Fields `mb:LLUU` (4 hex digits, the megabyte selectors) and `d030:XX` (2) in any order; the whole line is checked first, then applied, then the map listed; a bad field is `;?syntax`.  See [§ The map in `r` and `M`](#the-map-in-r-and-m). |
+| `M` | map (m65) | —       | `M`, `M mb:0000 d030:64`, `M $2000 $7fff 4.2000`, `M $2000 $7fff -`, `M 4.2000` | The program's map: one `; map` row per run of 4 K pages with one translation and kind, then the editable row `M mb:LLUU d030:XX` and the `.` rows that install the map.  `M start end flat` / `-` maps / unmaps a CPU range's 8 K blocks, `M flat` finds where a flat address is visible (M5).  Fields `mb:LLUU` (4 hex digits, the megabyte selectors) and `d030:XX` (2) in any order; the whole line is checked first, then applied, then the map listed; a bad field is `;?syntax`.  See [§ The map in `r` and `M`](#the-map-in-r-and-m). |
 | `M` | MMU (c128) | —      | `M`, `M 15`, `M cr:0e rc:04` | The program's MMU state: one `; map` row per stretch that maps alike, then the editable row `M cr:XX rc:XX d030:XX`.  `M N` sets bank `N`'s state (`$0`–`$13`; above it `;?range`); fields in any order, the whole line checked first, then applied, then listed; a bad field is `;?syntax`.  See [§ The MMU in `M`](#the-mmu-in-m-c128). |
 | `b` | breakpoint| —         | `b $1020`, `b main`, `b -1`, `b *`, `b` | Set (expression; c64: must be in the workspace, m65: where the write guard takes a breakpoint, [§ Banks](#banks-m65); c128: a RAM byte by either address form, [debugger.md § `b`](debugger.md#b); else `;?range`; an address already set reuses its slot), delete slot 1–8, clear all, list the 8 user slots.  An expression error is its `;?expr` row alone; trailing garbage is `;?syntax`.  See [breakpoints.md](breakpoints.md). |
 | `t` | trace     | —         | `t` or `t 5`    | Step into, count = expression (default 1).  No session: cold preview — of `g`'s start, at a current address that names a bank of `j`'s.  Rejects trailing garbage. |
@@ -1562,6 +1563,37 @@ megabyte selectors and `$D030` that re-executes as an edit:
     ; map  d000-dfff ffd.3000 io
     ; map  e000-ffff 3.e000 mapped
     M mb:0000 d030:64
+    . lda #$00
+    . ldx #$e4
+    . ldy #$00
+    . ldz #$83
+    . map
+    . eom
+
+**The encoder** (M5).  `M start end flat` maps the CPU range's 8 K
+blocks (`start`'s to `end`'s) to the flat address — `start` lands on
+`flat`: each half the range touches gets the offset `flat − start`
+(mod 1 M, as the 45GS02 adds it), the flat address's megabyte as its
+selector, and the blocks' enable bits — then lists the map.
+`M start end -` clears the blocks' enables (a half left with none
+loses its offset and megabyte).  `M flat` prints a `; cpu  AAAA` row
+for every CPU address the map shows the flat address at (`far_user`,
+as the listing reads the pages), or `;?unmapped`.  The arguments are
+the expressions every command takes (`h`, `f`, `T`'s shape; a trailing
+` -` is cut off before they are read, since it would read as a
+subtraction).  Refusals, the whole line checked before anything is
+applied: a half has one offset and one megabyte, so mapping blocks of
+a half whose other blocks map elsewhere is `;?offset`; a flat address
+whose low byte differs from `start`'s, or an end below the start, is
+`;?range`; anything else malformed `;?syntax`.  The I/O at
+`$D000–$DFFF` and `$D030`'s ROM banks win over a mapping, and the
+listing shows them so.  **The install rows**: every listing ends with
+the instructions that install the map shown — the megabytes' `MAP`
+(`lda #lo`, `ldx #$0f`, `ldy #hi`, `ldz #$0f`, `map`) when a selector
+is set, then the offsets' (`lda` / `ldx` / `ldy` / `ldz` the operands
+`r`'s `ml` / `mh` show, `map`) and `eom` — as `.` rows: RETURN on
+each assembles it at `@`, the bridge from the calculation to the
+program.  Tests: `test_M_*` (`tests/integration/test_m65_repl.py`).
 
 **Rows in 40 columns.**  A flat prefix is two to four columns wider
 than `AAAA:` (`put_bank` prints at most three digits before the dot:
