@@ -444,6 +444,7 @@ _asm_line_core:
 @cpu_err:
         cmp #$40                ; (A = cat) cat 01: its NMOS profile
         beq @no_upgrade
+@cpu_jmp:                       ; (m65: the `q` suffix's ;?cpu too)
         jmp asm_cpu_error
 .ifdef MEGA_SUPPORT
 @qname: cpx #ASM_CPU_45GS02
@@ -472,22 +473,19 @@ _asm_line_core:
         lda asm_prof
         and #$C0
         cmp #$80
-        beq @q_bad              ; a Q name takes no suffix
+        beq @de_err             ; a Q name takes no suffix (;?syntax)
         lda asm_pidx
         cmp #ASM_ZONE_Q
-        bcc @q_bad
+        bcc @de_err
         cmp #ASM_ZONE_H
-        bcs @q_bad              ; no quad stem
+        bcs @de_err             ; no quad stem
         ldx asm_cpu
         cpx #ASM_CPU_45GS02
-        beq :+
-        jmp asm_cpu_error
-:       inc asm_pidx            ; the Q profile
+        bne @cpu_jmp            ; ;?cpu
+        inc asm_pidx            ; the Q profile
         lda asm_pfx
         ora #PFX_Q
         sta asm_pfx
-        bne @q_done             ; (always)
-@q_bad: jmp asm_error
 @q_done:
 .endif
 
@@ -564,7 +562,7 @@ _asm_line_core:
         jmp _asm_emit
 @not_de:
         beq @no_digit           ; no digit on another key
-@de_err:
+@de_err:                        ; (m65: the `q` suffix's ;?syntax too)
         jmp asm_error
 @no_digit:
 .endif
@@ -646,7 +644,7 @@ _asm_line_core:
         bne @err
 @a_ok:  lda asm_base
         jmp _asm_emit           ; tail call: C = 0
-@err:   jmp asm_error
+@err:   jmp asm_error           ; (m65: zone B's width refusals too)
 
 @not_a:
 ; ── Zone B: REL — branch target ──────────────────────────────────────────────
@@ -683,7 +681,7 @@ _asm_line_core:
         bcc @b_8
         pla
 @b_16:  jsr @b_try16
-        bcs @b_err
+        bcs @err
 @b_emit16:
         jsr _asm_emit
         lda asm_opr
@@ -691,7 +689,7 @@ _asm_line_core:
         lda asm_opr+1
         jmp _asm_emit
 @b_8:   pla                     ; (keeps C)
-        bcs @b_err              ; a forward REL out of reach
+        bcs @err                ; a forward REL out of reach
         jsr _asm_emit
         lda asm_opr
         jmp _asm_emit
@@ -699,7 +697,6 @@ _asm_line_core:
         lda #MODE_REL16
         sta asm_mode
         jmp asm_opcode_lookup
-@b_err: jmp asm_error
 .else
         lda #2                  ; the instruction's length
         jsr _asm_rel8           ; X = offset
