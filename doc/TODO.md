@@ -12193,6 +12193,49 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   D81 images, the usual case, are what was measured.)  Past the
   delta's 3× gate: **the m65's half of A stopped** before any code;
   the ruling goes back to the operator.
+  **The operator's ruling (2026-12-05): "Switch all platforms to the
+  same pre-check.  Warn and prompt sure if overlap can't be
+  excluded."**  **The revised delta (for the operator's Go):**
+  *Design:* every platform loads a PRG with the KERNAL's `LOAD` (the
+  c128 too: its byte loop, `ld_byte` / `ld_guard`, goes — and with it
+  the 1571's burst load comes back), after one pre-check:
+  1. The start: the address given, else the file's header (read on the
+     stream, as the C64 and the m65 read it today).
+  2. The size from the directory: `$0:name` (the drive's own match, the
+     one `LOAD` takes), its first entry's block count *n*, read without
+     printing (`list_directory`'s entry reader).  The payload lies
+     between (*n* − 1) × 254 − 1 and *n* × 254 − 2 bytes: the range
+     [start, start + min − 1] surely lands, up to start + max − 1 it may.
+     A file the listing does not show: `LOAD`'s own error, as today.
+  3. Against the platform's regions (one table per platform, the write
+     guard's: c64 the runtime start to `$FFFF`; m65 `0.1F00–1FFF`, banks
+     2–3; c128 the guard's rows, `span_ok`) and the source (c64 and c128:
+     from `clip_base` up to the floor, in the bank the load goes to):
+     - clear up to max: `LOAD`;
+     - CSE inside the sure part: `;?range`, nothing loaded;
+     - CSE only inside the maybe part: `;!range` (the warning row) and
+       `sure? y/n` — yes: `LOAD` (the user's risk, the guardrails
+       policy), no: nothing loaded;
+     - the source inside either part: `;!unsaved` if dirty, `;!del src?
+       y/n` before the load (`k`'s question) — yes deletes it, then the
+       rest of the check; no: nothing loaded.
+  *Behaviour changes:* the c128 asks before its load, not in the middle
+  of it, and loads by `LOAD` (fast serial / burst on a 1571); every
+  platform reads the directory once per PRG `l` (≈ 100 bytes on the
+  bus: a quarter of a second on a stock 1541); a C64 load into `$00–$7F`
+  still goes where `LOAD` puts it (the live zero page — as today).
+  *Tests first* (C64Emu, M65Emu, C128Emu, the virtual drive): a clear
+  load; a load whose sure part reaches CSE (`;?range`, nothing written);
+  one whose maybe part alone reaches CSE (`;!range`, `sure? y/n`: no —
+  nothing written; yes — loaded); one reaching the source (`del src`:
+  no — the source kept; yes — deleted and loaded); a file the drive does
+  not have.  Tests that pin the c128's byte loop (C8b's mid-load
+  question, the guard stopping mid-file, x128's pause probe's premise)
+  change to the pre-check — listed at Step 3.
+  *Cost line:* the c128's byte loop out (≈ −150 B), the directory size
+  reader and the range check in (≈ +80–120 B shared), the regions as
+  tables: ≈ −40 c128, +60–100 per C64 build (a raise likely), +60–100
+  m65 (131 B of room).  A miss past 50 % comes back to the operator.
 
 - [x] **Behavioural — a name defined twice in a source is no error**
   — **fixed 2026-11-30**: `sym_define` reports a name already defined
