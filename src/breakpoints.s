@@ -84,41 +84,37 @@ step_bp       = bp_table + BP_SLOTS * SLOT_SIZE
 dbg_bp_hit:    .res 1          ; slot# of breakpoint hit ($FF = none)
 
 ; ── the slot walks (SLOT_SIZE bytes a slot) ─────────────────────────
+; X += / -= SLOT_SIZE: SLOT_SIZE inx / dex, or past 5 (m65's 6) through
+; A — one byte shorter, A and C clobbered (no site keeps them), N/Z
+; from the new X either way.
 .macro NEXT_SLOT_X
-  .repeat SLOT_SIZE
+  .if SLOT_SIZE > 5
+        txa
+        clc
+        adc #SLOT_SIZE
+        tax
+  .else
+    .repeat SLOT_SIZE
         inx
-  .endrepeat
+    .endrepeat
+  .endif
 .endmacro
 .macro PREV_SLOT_X
-  .repeat SLOT_SIZE
+  .if SLOT_SIZE > 5
+        txa
+        sec
+        sbc #SLOT_SIZE
+        tax
+  .else
+    .repeat SLOT_SIZE
         dex
-  .endrepeat
+    .endrepeat
+  .endif
 .endmacro
 .macro NEXT_SLOT_Y
   .repeat SLOT_SIZE
         iny
   .endrepeat
-.endmacro
-; SLOT_PTR: rp_ptr := slot X's address — c64 its two bytes; m65 its flat
-; address, all four (a breakpoint is its physical byte: no translation,
-; so a remap since the patch cannot misplace the restore); c128 its two
-; bytes under $3F, bank 0's RAM, for the same reason (the program's
-; $FF00 at a patch and at the unpatch may differ).
-.macro SLOT_PTR
-        lda bp_table,x
-        sta rp_ptr
-        lda bp_table+1,x
-        sta rp_ptr+1
-  .ifdef PLATFORM_WIDE
-        lda bp_table+2,x
-        sta rp_ptr+2
-        lda bp_table+3,x
-        sta rp_ptr+3
-  .endif
-  .ifdef PLATFORM_C128
-        lda #CFG_RAM0           ; bank 0's RAM, whatever the program's $FF00
-        sta rp_ptr+2
-  .endif
 .endmacro
 ; A := the slot's address bytes ORed (0: an empty slot).  m65: the bank
 ; too (0.0000 is no target); c128 the RAM (10.0000, the CPU port's RAM,
@@ -134,7 +130,7 @@ dbg_bp_hit:    .res 1          ; slot# of breakpoint hit ($FF = none)
 ; SLOT_LDA / SLOT_STA (c128) — slot X's byte into A / from A, X kept,
 ; through the raw window (slot_acc, C8c): its RAM's own byte, no
 ; configuration — no MMU state moves it.  c64 and m65 through rp_ptr
-; (SLOT_PTR, FAR_LDA / FAR_STA in the loops).
+; (slot_ptr, FAR_LDA / FAR_STA in the loops).
 .macro SLOT_LDA
         clv
         jsr slot_acc
@@ -193,10 +189,7 @@ dbg_bp_set_flat:
         iny
         cpy #BP_SLOTS
         bne @find
-
-        lda #$FF
-        sec
-        rts
+        beq bp_none             ; (always) the table full
 
 @found: lda rp_ptr
         sta bp_table,x
@@ -225,7 +218,7 @@ dbg_bp_set_flat:
 ;
 dbg_bp_del:
         cmp #BP_SLOTS
-        bcs @bad
+        bcs bp_none
         cmp dbg_bp_hit
         bne @keep
         ldx #$FF
@@ -255,9 +248,6 @@ dbg_bp_del:
         dey
         bne @z
         clc
-        rts
-@bad:   lda #$FF
-        sec
         rts
 
 ; ── dbg_bp_clear / bp_init ──────────────────────────────────────────
@@ -311,6 +301,9 @@ dbg_bp_find_flat:
         iny
         cpy #BP_SLOTS
         bne @loop
+; bp_none — A = $FF, C = 1: dbg_bp_find's miss, dbg_bp_set's full table,
+; dbg_bp_del's bad slot.
+bp_none:
         lda #$FF
         sec
         rts
@@ -338,7 +331,7 @@ patch_all:
         lda #$00
         SLOT_STA
 .else
-        SLOT_PTR                ; rp_ptr := the slot's address
+        jsr slot_ptr            ; rp_ptr := the slot's address
         FAR_LDA rp_ptr
         sta bp_table+BP_SAVED,x
         lda #$00
@@ -366,7 +359,7 @@ unpatch_all:
         lda bp_table+BP_SAVED,x
         SLOT_STA                ; the slot's byte back (c128: its RAM's own)
 .else
-        SLOT_PTR                ; rp_ptr := the slot's address
+        jsr slot_ptr            ; rp_ptr := the slot's address
         lda bp_table+BP_SAVED,x
         FAR_STA rp_ptr
 .endif
@@ -377,6 +370,26 @@ unpatch_all:
         bpl @loop
         rts
 
+
+.ifndef PLATFORM_BP_RAW
+; ── slot_ptr — rp_ptr := slot X's address — c64 its two bytes; m65 its
+; flat address, all four (a breakpoint is its physical byte: no
+; translation, so a remap since the patch cannot misplace the
+; restore).  (c128 reaches the slot's RAM byte through slot_acc.)
+; A clobbered; X, Y kept.
+slot_ptr:
+        lda bp_table,x
+        sta rp_ptr
+        lda bp_table+1,x
+        sta rp_ptr+1
+  .ifdef PLATFORM_WIDE
+        lda bp_table+2,x
+        sta rp_ptr+2
+        lda bp_table+3,x
+        sta rp_ptr+3
+  .endif
+        rts
+.endif
 
 .ifdef PLATFORM_BP_RAW
 ; ── slot_acc — slot X's byte through the raw window (cse_io.s raw_acc:

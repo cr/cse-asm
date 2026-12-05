@@ -176,7 +176,7 @@ overlap rationale.
 
 **On m65** (both routines): a slot holds a flat address, and each
 slot's turn loads all four of its bytes — offset, bank, megabyte —
-into `rp_ptr` (`SLOT_PTR`); the read and the write are `FAR_LDA` /
+into `rp_ptr` (`slot_ptr`); the read and the write are `FAR_LDA` /
 `FAR_STA` through it.  No bank state is consulted, so the byte patched
 is the byte restored whatever the map did in between.  A target is
 whatever `b` and the step gate admit: user memory in banks 0, 1, 4
