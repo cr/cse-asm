@@ -2,8 +2,9 @@
 ; Owner: doc/modules/disk.md
 ;
 ; KERNAL SETLFS/SETNAM/OPEN/CLOSE/CHKIN/CHKOUT/CHRIN/CHROUT/
-; LOAD/CLRCHN/READST.  SAVE is not used: PRG save writes the
-; header and payload through CHROUT.
+; LOAD/CLRCHN/READST, LISTEN/UNLSN (the device probe), and on m65 and
+; c128 SETBNK.  SAVE is not used: PRG save writes the header and
+; payload through CHROUT.
 
         .include "platform.inc"
         .macpack longbranch
@@ -155,15 +156,8 @@ fs_unit:
         lda #':'
         sta open_buf+1
         ldx #2
-@copy:  ldy #0
-@cp:    lda fs_key+2,y
-        beq @suffix
-        sta open_buf,x
-        inx
-        iny
-        bne @cp
+@copy:  jsr _cp_name            ; X = past the name
 
-@suffix:
         ; What the name already ends with:
         ;   ,s or ,p → append ,<mode> (type already set)
         ;   ,r or ,w → already complete, done
@@ -204,10 +198,7 @@ fs_unit:
         sta open_buf,x
         inx
 
-@done:  txa                     ; A = the length
-        ldx #<open_buf
-        ldy #>open_buf
-        KCALL SETNAM
+@done:  jsr _setnam_x            ; the length X
         lda #2
         tay
         jsr _open_lfn
@@ -294,6 +285,29 @@ _fail_ret:
         lda #1
         sec
         rts
+
+; ═════════════════════════════════════════════════════════
+; _cp_name — fs_key's name into open_buf from offset X, its NUL too.
+;   Out: X = the NUL's offset (the length so far), A = 0, Z = 1.
+;   Clobbers Y.  KERNAL-free (dir_pat's, cold on the C64).
+; _setnam_x — SETNAM open_buf, X bytes.  Clobbers A, X, Y.
+; ═════════════════════════════════════════════════════════
+_cp_name:
+        ldy #0
+:       lda fs_key+2,y
+        sta open_buf,x
+        beq _cp_rts
+        inx
+        iny
+        bne :-                  ; (always: the name ends in a NUL)
+_cp_rts:
+        rts
+
+_setnam_x:
+        txa
+        ldx #<open_buf
+        ldy #>open_buf
+        KJMP SETNAM
 
 ; ═════════════════════════════════════════════════════════
 ; _open_lfn — SETLFS A, fs_key's unit, Y, the banks (m65, c128), OPEN.
@@ -783,8 +797,9 @@ _probe_rts:
 ;   the one LOAD takes), dir_quiet $80; out A / X / Y for SETNAM, as
 ;   list_directory takes them.  KERNAL-free: cold on the C64 (CCALL).
 ; disk_load_prg — the KERNAL's LOAD of fs_key's file at rp_addr (SA 0;
-;   c128 in rp_flat's bank).  Out: C = 0, rp_cnt the end (past the last
-;   byte); C = 1 LOAD failed.  fl_buf the drive's status.
+;   c128 in rp_flat's bank), the name from open_buf.  Out: C = 0, rp_cnt
+;   the end (past the last byte); C = 1 LOAD failed.  fl_buf the drive's
+;   status.  LOAD opens no file; the CLOSE 1 after it closes LFN 1.
 ; ═════════════════════════════════════════════════════════
 disk_prg_start:
         lda rp_cnt
@@ -811,14 +826,9 @@ disk_prg_start:
 @r:     rts
 
 .proc disk_load_prg
-        ldy #$FF                ; SETNAM the name, SETLFS 1,unit,0
-@len:   iny
-        lda fs_key+2,y
-        bne @len
-        tya                     ; A = length
-        ldx #<(fs_key+2)
-        ldy #>(fs_key+2)
-        KCALL SETNAM
+        ldx #0                  ; SETNAM the name, SETLFS 1,unit,0
+        jsr _cp_name
+        jsr _setnam_x
         lda #1
         ldy #0
         jsr _setlfs
@@ -846,16 +856,10 @@ dir_pat:
         sta open_buf+1
         ldx #2
         cmp fs_key+3            ;   "N:name": "$N:name"
-        bne @cp
+        bne :+
         dex
-@cp:    ldy #0
-:       lda fs_key+2,y
-        sta open_buf,x
-        beq @go
-        inx
-        iny
-        bne :-
-@go:    txa                     ; the length
+:       jsr _cp_name
+        txa                     ; the length
         ldx #<open_buf
         ldy #>open_buf
         rts

@@ -294,9 +294,12 @@ name and the unit; c128: `rp_flat` = the KERNAL bank (repl.s
 `ld_bank`).  **Out:** C = 0, `rp_cnt` = the end (`LOAD`'s: the first
 byte after the data); C = 1 `LOAD` failed.  `fl_buf` = the drive's
 status.  The KERNAL's `LOAD` with SA=0 on `fs_key`'s unit, the name
-`SETNAM`'d from `fs_key`, to `rp_addr` (`_setlfs`: on m65 bank 0, on
-c128 `rp_flat`'s bank), then `CLOSE 1` and the status.
-**Clobbers:** A, X, Y, `fl_buf`.
+copied from `fs_key` into `open_buf` and `SETNAM`'d there, to
+`rp_addr` (`_setlfs`: on m65 bank 0, on c128 `rp_flat`'s bank), then
+`CLOSE 1` and the status.  The KERNAL's `LOAD` opens no logical file
+(it talks to the drive itself); the `CLOSE 1` closes LFN 1, which
+nothing of CSE's opens.
+**Clobbers:** A, X, Y, `open_buf`, `fl_buf`.
 
 ### disk_read_prg
 **In:** A/X = a byte routine; `fs_key` = the name and the unit.
@@ -528,7 +531,7 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `eof_flag` | 1 | The last `READST` of a read: `fs_getc`'s end and error state; after the counters, which `fs_open` clears with it in one run (asserted) |
 | `fl_buf` | 32 | Drive status line (left by every transfer) / directory line buffer (exported) |
 | `fs_key` | 19 | The stream's name and unit, `"` first: the open's name and the assembler's file key (exported, § fs_key) |
-| `open_buf` | 28 | The open string `fs_open` builds |
+| `open_buf` | 28 | The name the KERNAL gets: the open string `fs_open` builds, `dir_pat`'s pattern, the PRG `LOAD`'s name |
 | `fs_type` | 1 | `fs_open`: the file's type (`s` / `p` / `u`; `r` / `w` for a name that ends so) — the name's own suffix, else the caller's; `disk_save_prg` writes the load address for `p` alone |
 | `dir_n` | 2 | `list_directory`: a line's block count — after the quiet walk the file's, a PRG load's size (exported) |
 | `dir_quiet` | 1 | Bit 7: `list_directory`'s quiet walk (`dir_pat` sets it; cleared: the file was listed; exported) |
@@ -569,8 +572,11 @@ unchanged: `_open_lfn` (SETLFS with `fs_key`'s unit, the m65's and the
 c128's SETBNK, OPEN — the status channel, LFN 2, the c64's and the
 c128's listing; the m65's listing calls SETLFS itself, its SETBNK
 being `DIR_BANK`'s), `_setlfs` (the same without the OPEN, before the
-PRG `LOAD`), `_close2` (CLOSE 2), `_callback` (`jmp (callback)`) and
-`_fail_ret` (A = 1, X = 0).
+PRG `LOAD`), `_close2` (CLOSE 2), `_setnam_x` (SETNAM `open_buf`, X
+bytes: `fs_open`'s name, the PRG `LOAD`'s), `_callback` (`jmp
+(callback)`) and `_fail_ret` (A = 1, X = 0).  One loop, `_cp_name`,
+copies `fs_key`'s name into `open_buf` from an offset, its NUL too
+(KERNAL-free: `fs_open`'s, `dir_pat`'s, `disk_load_prg`'s).
 
 **SEQ I/O uses callbacks** so disk.s never depends on editor.s.  The
 editor passes its insert function for loading and its read function
@@ -584,8 +590,9 @@ logical files open, on success and on error — except `fs_open`, whose
 caller ends the stream with `fs_close`.  When OPEN fails (device not
 present), the KERNAL has already entered LFN 2 in its file table, so
 `fs_open` closes LFN 2 again before returning C = 1 — otherwise every
-later OPEN 2 would fail with "file open".  `disk_load_prg` (KERNAL
-LOAD, LFN 1) closes LFN 1 on both paths.
+later OPEN 2 would fail with "file open".  `disk_load_prg` (the
+KERNAL's LOAD, which opens no logical file) closes LFN 1 after it on
+both paths — a CLOSE of a file CSE never opens.
 
 **The read:** after each CHRIN, `fs_getc` calls READST at once
 (before its caller's work) and keeps it in `eof_flag` — a callback
