@@ -2573,6 +2573,45 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
+- [ ] **`Q` on the c128 leaves the other display as CSE left it** (the
+  operator, 2026-12-06: *"Q leaves the vdc screen filled with cse output
+  and in lowercase mode. Is this something we need to address for the
+  state capture at the userland border as well?"*)
+
+  **Measured** (C128Emu, the debug PRG): `Q` in 80 columns leaves the
+  VDC as BASIC's — 6 cells of text (`READY.`), no attribute in the
+  lower-case set; `Q` in 40 columns after CSE had shown 80 (ESC X)
+  leaves the VDC with CSE's rows (209 cells) and all 2 000 attributes
+  in the lower-case set; `Q` from 40 columns alone leaves the VDC blank.
+  The cause: the exit's `$8E` (upper-case set) and `$93` (clear) are
+  CHROUTs, and the KERNAL's editor writes the active display only.
+
+  **Delta (2026-12-06, for the operator's Go).**
+  - **`Q`:** the same two CHROUTs on the other display too — the
+    KERNAL's `SWAPPER` around them, so each display ends cleared, in
+    BASIC's upper-case set, with the editor's variables its own; then
+    the display `Q` was given back (BASIC's `READY.` there).  About +12
+    B on the c128 (the packed area has 217 B).  Test first: after ESC
+    X to 40 and `Q`, no VDC attribute in the lower-case set and no CSE
+    row left on the VDC; the 80-column case as now.
+  - **The userland border — no change proposed.**  The screens'
+    contents are not program state (userland contract § 3, *On c128*:
+    "the VDC's RAM it changes stays changed"; a fresh start shows the
+    program CSE's screen as `SYS` shows it BASIC's).  The character
+    set *is* program state and is swapped already (`c128_swap`: VM1,
+    LOCKS bit 7, `COLOR` bit 7, the VIC bank).  The one asymmetry: on
+    the VIC the set is global, so CSE's leftover text turns into the
+    program's set with it; on the VDC it is per cell, so the program's
+    own output comes in its set (`COLOR` bit 7) while CSE's leftover
+    cells keep CSE's lower-case set.  Making the VDC follow the VIC —
+    every attribute's bit 7 rewritten at a fresh start and at a break
+    (a 2 000-byte VDC pass each way, ~25 B, a few ms) — would rewrite
+    cells the program may have drawn; the recommendation is to leave it
+    and write the asymmetry into the contract.  The operator's call.
+  - **Docs:** main.md § Exit path (c128), userland_contract.md § 3 *On
+    c128* (the per-cell set, and `Q` clearing both displays), README
+    § On the C128.
+
 - [x] **`C` on the c128: one five-nibble form in both displays** (the
   operator, 2026-12-06: *"Changed my mind on the VIC/VDC split of C.
   Unify C to take five nibbles."*)  Item 5 made `C` act on the active
