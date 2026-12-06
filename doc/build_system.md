@@ -1078,7 +1078,8 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$9500` (since Code review 9,
+  above a floor, `$9600` (since Code review 11, 2026-12-06: −326 B on
+  the 6510 over the whole code base; `$9500` from Code review 9,
   2026-12-05: ~550 B saved in every module, the disassembler's tables
   and the assembler's classifiers cold; `$9100` from Code review 8 the
   same day, the name heap under the I/O, asm_src's pass body cold;
@@ -1091,7 +1092,7 @@ blocks:
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (21, with the floor at `$9500`); a feature that lowers the
+  reserve (22, with the floor at `$9600`); a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %
