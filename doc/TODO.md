@@ -5522,6 +5522,142 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
+### Code review 11 — the whole code base at v1.2: the delta (2026-12-06, for the operator's Go)
+
+*The operator, 2026-12-06: "Activate the cse code review skill and
+apply to the entire codebase.  Join it with the open reclaiming /
+optimization / cleanup TODOs."*  Base: ba2c3101 (VERSION 1.2).
+
+**Why now.**  `make size-trend` against Code review 10's baseline:
+c128 +110 B (trigger: `disk` +152 B, 14.8 % — a move, not growth:
+item 1 gave the c128 its own `disk_load_prg` while repl.s's byte loop
+left, disk + repl +123 B), 6510 +152, m65 +121.  The room that bites:
+**m65 10 B** below its 124th block; c128 27 B in its block, its three
+pockets 23 B packed, 23 B KHIGH, 15 B XHIGH; C64 65 B resident below
+`$D000`, **8 B cold** under the KERNAL (the C64's binding limit).
+Suites at their budgets: main 70 s of 70, tests/c128 76 s of 75.
+
+**Surveyed** read-only by four agents (repl + strings; editor, gap
+buffer, screen, cse_io, log; the assembler core; disk, main,
+debugger, breakpoints, mem, loader, kc_thunks, the macros), each item
+sketched and counted from a listing or a scratch assembly of all three
+builds; the lead spot-checked the largest (the m65's 9-B KERNAL thunks
+against the c128's 5 B; `_asm_emit` keeps A; `disk_load_prg`'s
+`CLOSE 1`; repl's own copy of `io_word_end`).  Estimates: 6510 / m65 /
+c128 bytes, no behaviour change unless marked.
+
+**Round A — repl.s, strings.s (≈ −148 / −167 / −160).**  `cmd_dot`
+writes through `dot_assemble`'s poke (the "changed" flag and on m65 /
+c128 its own range check go: −21 / −29 / −29); `warn_long_lines`'
+dead EOF case and its +1 (−28); `@peek_args` made the global
+`skip_end_ptr1` for its seven inline copies (−20 / −28 / −28); `?`
+through `try_expr` on the non-WIDE builds (−20 / 0 / −20); m65 `C`'s
+two cells to zero page, `io_word_end` for its separators (m65 −20);
+the m65's dead `asm_rel16` clears and `dot_range = _range_err` (m65
+−10); `cnt_blk`, `_require_eoi0`, `print_load`, `rp_brk` for repeated
+sequences (≈ −29); `is_eow_at_ptr1_y` → `io_word_end` (−7); `cmp #$FF;
+beq` → `bmi` ×3 (−8); `info_rows`' cells by a loop (−6 c64 / c128);
+small layout (−9).  Tests first: `;!long` line numbers (a tab line, a
+last line without CR); `.` over unchanged bytes and a refused `.` write
+on m65 / c128; `?` empty and bad; `b` / `t` / `c` at a hit breakpoint;
+`i`'s rows; m65 `C`.
+
+**Round B — editor.s, gap_buffer.s, screen.s, cse_io.s, log.s
+(≈ −56 / −63 / −82).**  One hex digit: `io_puthex2` falls into a new
+`io_puthex1` into `io_putc`'s tail, `_hex_digit` goes, the c128's
+`bank_dot` uses it (−18 / −26 / −27; ~+20 cycles a digit in `m` and
+`d`); `_match` walks `ed_scr` through `skip_gap_scr` (−21, cold); one
+resident `_printable` for the prompt and the key handler (−4; C64 cold
+−11, resident +7); `ed_prompt_key`'s end keys as a table (−5);
+`check_buf_end` inlined (a test-only export, −3); `_sel_row` /
+`_select` keep the low byte in Y (−6); `st_hex4`, `gb_rev`,
+`_line_end` peepholes (−6).  Then, if the cold room allows (it does
+after B's cold items, exactly): the C64's `ed_status_free` + `st_hex4`
+into KCODE (resident −46, cold +49).
+
+**Round C — the assembler core (≈ −71 / −79 / −68; with the two
+loosenings −96 / −104 / −93).**  `asm_line`'s overflow by a wrap flag
+in place of the `_asm_sink` park (−13 / −21 / −13, BSS −2 / −3 / −2;
++6 cycles an emitted byte); its dead `tax` and doubled loads (−3 / −6
+/ −3); `mode_parse`'s error chain laid out in the middle (−12 / −10 /
+−12); `expr`'s depth counting down (−9); `_row` into `_log_msg`'s tail
+(−10 / −7 / −7); `d_bin` falling into `_bin_load` (−4, cold); four
+`jsr expr_adv; jmp` → `bne` (−4; `expr_adv`'s "Out: Z = 0" written
+down); `sym_val` an alias of `expr_val` as `asm_opr` is (−16 / −18 /
+−16 and 2 B of zero page; its audit first: no `expr_val` live across
+`sym_lookup` / `sym_define` / `update_workend`).  **Loosenings, for
+the operator:** L1 — a line feed no longer ends an operand (vestigial:
+a CRLF file's LF starts the next line, where the scanners refuse it
+already; −16); L2 — symtab stops folding names (every label caller
+folds in place already; `fs_key`'s file keys become exact, which drops
+symtab.md's "shifted letters are one key" limit; −9).
+
+**Round D — disk, debugger, breakpoints, mem, kc_thunks, the macros
+(≈ −22 / −190 / −22).**  m65: the KERNAL thunks in the c128's shape —
+`pha; lda #<entry; bne kc_go`, 5 B a thunk in place of 9, one `kc_go`
+with a `jsr (kc_vec)` (−69); `SCR_STA` / `SCR_LDA` and `FAR_LDA` /
+`FAR_STA ed_scr` through per-pointer 6-B entries, 3 B a site (−76;
++12 cycles a cell — **S13 was declined for its cycles** on 2026-11-29,
+the m65's 10 B make it the operator's call again); `far_user`'s
+unmapped cascade as three 8-B tables (−17); `swap_image`'s bank table
+as code (−6).  All: one `_cp_name` and `_setnam_x` for the three name
+copies in disk.s (−12); one `bp_zero` loop for the four breakpoint
+clears (−10).  **Loosening, for the operator:** D2 — `disk_load_prg`
+drops its `CLOSE 1` (the KERNAL's LOAD opens no file; the CLOSE only
+ever closes a user's own LFN 1; −5).
+
+**Round E — the c128's I/O block (room, not bytes: packed −551, KHIGH
+−166, PRG +46).**  The disassembler's tables (RODATA 465 B, KDATA 166
+B) into a new segment at `1.DCE8` beside the screen save, `dasm_insn`
+bracketing the decode with `inc` / `dec MMU_CR`, one more loader job;
+`in_common` / `ram_at_view` / `ram_cfg` there too, behind three
+trampolines (packed −86, PRG +30).  747 of the 792 B left there — the
+same room the v1.3 512-symbol heap wants (§ v1.2 › the c128's room):
+**the operator's choice**; without E the c128 keeps 23 B packed.
+Second wave (it touches dasm.s, the generator's segment, loader.s,
+debugger.s after D).
+
+**Totals (A–D, no loosening, M1 taken):** about −297 / −499 / −332 B.
+The C64's resident room 65 → ~330 B (the runtime floor up a page,
+`$9500` → `$9600`, if the clean build says so) and its cold room
+8 → ~50 B; the m65 ~509 B below its block (budget 123 → 121 if two
+blocks are won); the c128 ~359 B in its block.
+
+**The joined TODO items:**
+- *Cold-area candidates* (M0's survey): **retired** — every candidate
+  is 164–244 B against 8 B of cold room, and resident room is no
+  longer the pressure after A–D; cmd_dot + dot_assemble is 213 B now.
+- *expr, asm_line, addr_mode cold on the C64*: **re-filed**, gated on
+  ≥ 191 B of cold room freed elsewhere (a page off the floor needs
+  that much to leave resident); `dasm_decode` joins it.
+- *Code review 2's `_bit_tab`*: **closed** — one copy in cse_io.s
+  since S6; the deferred list is stale.
+- *The 6510's cold room*, *the review round at M3's gate*, *the review
+  round before the next C64 or c128 code*: **this round**.
+- *The c128's room: the I/O-block review*: **Round E**.
+- *Gap buffer shrink*: not a size item (+60–90 B) — stays a feature
+  idea.
+- *The main suite toward 60 s*: not this round (tests/c128 is over
+  its 75 s too: filed beside it).
+
+**Stale comments and docs** (0 B, in their rounds): symtab.s and
+expr.s say the name heap is in KBSS / under the KERNAL (IOBSS on c64
+and c128); asm_err.s names `expr_eval` (`expr_eval_nb`); asm_line.s's
+`_asm_emit` "X kept" (A too); optimization.md § 22's callers of
+`check_buf_end`; editor.md's `_select` X clobber; disk.md's "LOAD
+opens LFN 1"; the disk.s and loader.s headers; repl.s's m65
+`dot_range` comment and `is_eow`'s blank list.
+
+**How:** the skill's shape — Round A, B, C, D in parallel worktrees
+(Opus), each item its own commit with a `sizes:` line, module docs in
+the same commit, tests first for every listed test; then E if chosen;
+landing with `land.sh`, `verify.sh` over the range, the full suites
+and Tier X; budgets taken at the close; the record, the size baseline
+and the CDD Log entry.
+
+**Asks:** Go for A–D; M1 (the m65's screen thunks: −76 B for +12
+cycles a cell); E or the 512-symbol room; L1, L2, D2.
+
 ### Code review 10 — the c128 and today's additions: the delta (2026-12-05; Go given for A–C, done: the record below)
 
 **Why now.**  `make size-trend` against Code review 9's baseline: c128
