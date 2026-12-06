@@ -30,8 +30,9 @@ bits and also makes the result wide, matching the ABS size pass 0
 gave the then-undefined symbol.
 **Clobbers:** A, X, Y; `_ex_tmp`, `_ex_digits` (ZP; m65 BSS);
 `_ex_depth`, `_mul_tmp`, `_div_rem`, on m65 `_ex_sp`, `_ex_stk`,
-`_ex_far` (BSS); `sym_name`, and through `sym_lookup` `sym_val`,
-`sym_wide`, `sym_fwd` and symtab's ZP scratch.  **Writes
+`_ex_far` (BSS); `sym_name`, and through `sym_lookup` `sym_wide`,
+`sym_fwd` and symtab's ZP scratch (its `sym_val` is `expr_val`: a
+label's value lands where the result is returned).  **Writes
 the input text:** each label character is written back folded — a
 shifted letter ($C1–$DA) becomes $41–$5A in place, every other byte
 is rewritten unchanged — and the byte after each label is NUL'd for
@@ -139,7 +140,7 @@ stack `_ex_stk` (198,
 `sym_fwd`), mem (c64: `kernal_bank_out` / `kernal_bank_in` for the
 wrapper), strings
 (`err_str_lo` / `err_str_hi`), zp (`expr_ptr`,
-`expr_val`, `expr_wide`, `asm_pc`, `sym_name`, `sym_val`, `sym_wide`,
+`expr_val`, `expr_wide`, `asm_pc`, `sym_name`, `sym_wide`,
 `_ex_tmp`, `_ex_digits`)
 
 ## Design

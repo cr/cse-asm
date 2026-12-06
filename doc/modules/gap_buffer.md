@@ -144,7 +144,8 @@ output is mapped in
 The clobber lists below include what a callee pulls in: every
 `gb_insert` can grow the buffer, and growth calls `update_workend`
 → `sym_define` ([symtab.md](symtab.md)), which clobbers A, X, Y,
-`sym_name` / `sym_val` / `sym_wide` and symtab's `_st_*` ZP.  That
+`sym_name` / `sym_val` (`expr_val`'s alias) / `sym_wide` and symtab's
+`_st_*` ZP.  That
 set is written "symtab ZP" below.
 
 ### gb_init

@@ -750,19 +750,7 @@ _log_rts:
         lda expr_fwd            ; pass 1: read a later-defined symbol?
         beq @def                ; → undefined on pass 0: fwd ref
         jmp _fwd_ref_err
-@def:
-.ifdef PLATFORM_WIDE
-        ldx #3                  ; the constant's 32 bits
-:       lda expr_val,x
-        sta sym_val,x
-        dex
-        bpl :-
-.else
-        lda expr_val
-        sta sym_val
-        lda expr_val+1
-        sta sym_val+1
-.endif
+@def:                           ; the value: expr_val, sym_val's alias (zp.s)
         lda expr_wide
         sta sym_wide
         jmp _sym_def

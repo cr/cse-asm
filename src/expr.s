@@ -61,7 +61,7 @@
 .ifdef PLATFORM_KERNAL_BANKED
         .import kernal_bank_out, kernal_bank_in ; mem.s (KERNAL_BANK)
 .endif
-        .importzp sym_name, sym_val, sym_wide
+        .importzp sym_name, sym_wide     ; (sym_val is expr_val: zp.s)
 
 ; ── Imports: strings.s ──────────────────────────────────────
         .import err_str_lo, err_str_hi
@@ -882,20 +882,9 @@ _ex_ovfl:
         ldy #0
         sta (expr_ptr),y
         bcs @err_undef
-        ; sym_val, sym_wide, sym_fwd set by lookup.  A forward read
-        ; (defined later in this pass) is wide: pass 0 sized it ABS.
-.ifdef PLATFORM_WIDE
-        ldx #3                  ; the symbol's 32 bits
-:       lda sym_val,x
-        sta expr_val,x
-        dex
-        bpl :-
-.else
-        lda sym_val
-        sta expr_val
-        lda sym_val+1
-        sta expr_val+1
-.endif
+        ; The value is in expr_val (sym_val is its alias, zp.s); sym_wide
+        ; and sym_fwd set by the lookup.  A forward read (defined later
+        ; in this pass) is wide: pass 0 sized it ABS.
         lda sym_fwd
         ora expr_fwd
         sta expr_fwd

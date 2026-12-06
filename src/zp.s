@@ -128,9 +128,9 @@ asm_tmp:        .res 1          ; scratch; in asm_line the digit suffix
 asm_tmp2:       .res 1          ; scratch; mode_parse's ZPREL zero-page byte
 sym_name:       .res 2          ; pointer to NUL-terminated name string
 .ifdef PLATFORM_WIDE
-sym_val:        .res 4          ; 32-bit symbol value (expr.md § 32-bit values)
+        .res 4                  ; free: sym_val's until it became expr_val's alias
 .else
-sym_val:        .res 2          ; 16-bit symbol value
+        .res 2                  ; free: sym_val's until it became expr_val's alias
 .endif
 sym_wide:       .res 1          ; width flag: 0=ZP, nonzero=ABS
 expr_ptr:       .res 2          ; pointer to PETSCII expression string (in/out)
@@ -141,6 +141,11 @@ expr_wide:      .res 1          ; 0=ZP-eligible, 1=force ABS, 3=FAR
 expr_val:       .res 2          ; 16-bit expression result
 expr_wide:      .res 1          ; 0=ZP-eligible, 1=force ABS
 .endif
+; sym_val, symtab's value in and out, is expr_val: a label's lookup
+; leaves the value where the evaluator returns it, and .const defines
+; the value it evaluated (zp.md § Exported symbols: no expr_val is live
+; across a sym_lookup, sym_define or update_workend).
+sym_val         = expr_val      ; 16-bit (m65 32-bit) symbol value
 
 ; ── gap_buffer.s: the clipboard's start ($21; was _as_ptr's) ────────── $21
 ; The held holes' cells (here, $28, $39, $3F, $43, $7A): hot BSS cells of

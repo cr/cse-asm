@@ -23,7 +23,7 @@ contains a `.segment "ZEROPAGE"` section.
 This document owns the ZP allocation table and the cross-module flag
 table below; other documents point here instead of restating them.
 
-### Exported symbols ($02–$7F: 126 bytes, 4 free)
+### Exported symbols ($02–$7F: 126 bytes, 6 free)
 
 "Section" is the zp.s block the bytes are listed under; "Used by" is
 every module that `.importzp`s at least one of the block's variables
@@ -33,7 +33,7 @@ every module that `.importzp`s at least one of the block's variables
 |-------|---------|-----------|---------|
 | $02–$07 | runtime scratch | `rp_ptr` (2), `rp_ptr2` (2), `rp_tmp` (1), `rp_tmp2` (1) | `rp_ptr`: repl, main, debugger, breakpoints, log, help (m65); `rp_ptr2`: repl, debugger, log, asm_src; `rp_tmp`: repl, log, debugger (m65, `peek_far`); `rp_tmp2`: repl |
 | $08 | asm_line error recovery | `_asm_saved_sp` (1) (m65: zp.s's BSS) | written by asm_line (`asm_line` entry), read by asm_err (`asm_error` longjmp) |
-| $09–$20 | assembler I/O | `asm_pc` (2), `asm_out` (2), `asm_cpu` (1), `asm_len` (1), main's `warm_guard` (1, $0F), `asm_prof` (1), `asm_pidx` (1), `asm_base` (1), main's `stop_cooldown` (1, $13), `asm_mode` (1), `asm_tmp` (1), `asm_tmp2` (1), `sym_name` (2), `sym_val` (2; m65 4), `sym_wide` (1), `expr_ptr` (2; `asm_ptr` is its alias), `expr_val` (2; m65 4), `expr_wide` (1) | asm_line, asm_src, addr_mode, opcode_lookup, expr, symtab, gap_buffer, dasm (`asm_cpu`), debugger (`asm_cpu`), main (`warm_guard`, `stop_cooldown`), repl (also `stop_cooldown`) |
+| $09–$20 | assembler I/O | `asm_pc` (2), `asm_out` (2), `asm_cpu` (1), `asm_len` (1), main's `warm_guard` (1, $0F), `asm_prof` (1), `asm_pidx` (1), `asm_base` (1), main's `stop_cooldown` (1, $13), `asm_mode` (1), `asm_tmp` (1), `asm_tmp2` (1), `sym_name` (2), two free bytes ($19–$1A; m65 four: `sym_val`'s until Code review 11 — it is `expr_val`'s alias, `sym_val = expr_val`, still exported: a lookup leaves the value where the evaluator returns it, `.const` defines the value it evaluated; no `expr_val` is live across a `sym_lookup`, `sym_define` or `update_workend`), `sym_wide` (1), `expr_ptr` (2; `asm_ptr` is its alias), `expr_val` (2; m65 4; `asm_opr` and `sym_val` are its aliases), `expr_wide` (1) | asm_line, asm_src, addr_mode, opcode_lookup, expr, symtab, gap_buffer, dasm (`asm_cpu`), debugger (`asm_cpu`), main (`warm_guard`, `stop_cooldown`), repl (also `stop_cooldown`) |
 | $21–$22 | gap_buffer | `clip_base` (2) — the clipboard's start ([gap_buffer.md](gap_buffer.md)), in the hole `_as_ptr` left (`.res` / `.align` count in `asm_tmp` / `asm_tmp2`); m65 gap_buffer.s's BSS | gap_buffer, editor, asm_src, repl |
 | $23 | asm_src | `_as_wsize` (1) | asm_src |
 | $24–$26 | mnemonic classifier inputs | `mn_c1` (1), `mn_c2` (1), `mn_c3` (1) | written by asm_line, read by mn7 / mn6 |
@@ -60,7 +60,7 @@ every module that `.importzp`s at least one of the block's variables
 | $7E | editor | `ed_quote` (1) — F3: quote mode on ([editor.md § Keystroke dispatch](editor.md#keystroke-dispatch)); m65 zp.s's BSS | editor, main |
 | $7F | editor | `ed_undo` (1) — the last block operation C=+Z can undo, 0 / 1 none ([editor.md § Clipboard and line moves](editor.md#clipboard-and-line-moves), Undo); m65 zp.s's BSS | editor, gap_buffer (`gb_insert`, `gb_backspace`, `gb_init` end it) |
 
-Two holes are left, $2A–$2B and $31–$32 (above).  The other bytes the
+Three holes are left, $19–$1A, $2A–$2B and $31–$32 (above).  The other bytes the
 C64 held unallocated, so that every later address stays put, are
 taken by cells: main.s's four 1-byte
 cells at $0F, $13, $2C and $36, and the hot BSS cells of the gap
@@ -173,7 +173,7 @@ The m65 base page is CSE's own (`0.1F00–0.1F9F`, the resident stub
 above it): it is shared with no one, so its layout is not the C64's.
 Beside the C64's cells (but `scr_src` and `kernal_out`, c64 only:
 the m65 scrolls by DMA and has no KERNAL to bank) it holds the 15 far
-pointers of 4 bytes (30 bytes more than on c64), a 4-byte `expr_val` and `sym_val` (4 more:
+pointers of 4 bytes (30 bytes more than on c64), a 4-byte `expr_val` and a 4-byte hole where `sym_val` was (4 more:
 32-bit values, [expr.md § 32-bit values](expr.md#32-bit-values-m65)),
 symtab's `_st_ptr` (2, where the c64 has `cb_s`) and a
 two-byte `_st_idx` (512 slots, [symtab.md](symtab.md)), and 31 bytes
@@ -211,11 +211,12 @@ the bound is m65_cse.cfg's).  In order:
   `main_loop`, [main.md § Keyboard](main.md#keyboard)).
 - **Then the C64's cells**, in the table's order, with these
   differences:
-  - **No holes but one.**  The cells in the C64's old holes are
+  - **No holes but two.**  The cells in the C64's old holes are
     elsewhere: `clip_base` and `ed_total_lines` are gap_buffer.s's
     BSS, and `cb_s`, `cb_line`, `cb_t` and `asm_pass` end the page
     (below); every later cell follows the one before it.  The C64's
-    hole `$2A–$2B` (`asm_opr`'s) is the m65's `$4C–$4D`, free.  Where the c64 has
+    hole `$2A–$2B` (`asm_opr`'s) is the m65's `$4C–$4D`, free, and its
+    `$19–$1A` (`sym_val`'s) the m65's `$3B–$3E`, free.  Where the c64 has
     `cb_s` (`$39`–`$3A`) the m65 has `_st_ptr`, its table's entry
     pointer.
   - **Pointers first.**  What stays is what needs the page: the far
@@ -304,8 +305,9 @@ terminal block, as on m65's base page), the rest end it:
 | `$8E` | `row_dir` — cse_io.s's row mode for the render: bit 7 the 40 columns' cells direct (the `$D506` bracket open), bit 6 the 80 columns' stream (`row_at`) | `PLATFORM_CELL_DRIVER` |
 | `$8F` | `rp_flat` — repl.s's command address's space (`$80` \| the bank, or `$00`); BSS on m65 | `PLATFORM_ZP_ROOM` |
 
-The C64's holes `$2A–$2B` (once `asm_opr`'s) and `$31–$32` (once
-`disk_ptr`'s) are the c128's `$30–$31` and `$37–$38`, free as well.
+The C64's holes `$19–$1A` (once `sym_val`'s), `$2A–$2B` (once
+`asm_opr`'s) and `$31–$32` (once `disk_ptr`'s) are the c128's
+`$1F–$20`, `$30–$31` and `$37–$38`, free as well.
 
 The tail lies inside the transitions' swap (`$00–$8F`): the user's
 bytes there are saved and restored around every run like the rest of

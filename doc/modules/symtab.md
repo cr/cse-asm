@@ -14,8 +14,9 @@
 
 ### sym_define
 **In:** `sym_name` (ZP, pointer to NUL-terminated name in main RAM),
-`sym_val` (ZP, 16-bit value; m65 32-bit), `sym_wide` (ZP, 0=ZP 1=ABS),
-`sym_stamp` (BSS, the stamp to write)
+`sym_val` (ZP, 16-bit value; m65 32-bit — `expr_val`'s alias,
+[zp.md](zp.md)), `sym_wide` (ZP, 0=ZP 1=ABS), `sym_stamp` (BSS, the
+stamp to write)
 **Out:** C=0 success, and `sym_fwd` (BSS) = 0 iff the name was
 already defined with the stamp `sym_stamp` — earlier in the same pass:
 a duplicate, which asm_src reports — nonzero for a new name or an
@@ -36,7 +37,8 @@ byte gets bit 7 = width and bit 6 = `sym_stamp`
 **In:** `sym_name` (ZP, pointer to NUL-terminated name in main RAM),
 `sym_stamp` (BSS)
 **Out:** C=0 found, C=1 not found.  When found: `sym_val` (ZP,
-16-bit; m65 32-bit), `sym_wide` (ZP, 0=ZP 1=ABS), `sym_fwd` (BSS):
+16-bit; m65 32-bit — `expr_val`: the lookup writes the evaluator's
+result cell), `sym_wide` (ZP, 0=ZP 1=ABS), `sym_fwd` (BSS):
 nonzero iff the entry's stamp differs from `sym_stamp` — the symbol
 was defined in an earlier pass only, so this read is a forward
 reference in the current pass.  When not found, `sym_val`,
