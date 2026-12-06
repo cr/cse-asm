@@ -284,11 +284,11 @@ to the text colour where it would be hard to read on the background
 `C` alone lists all twelve, one per line, then the command that sets
 them:
 
-    ; 0f border
+    ; 0c border
     ; 0b background
     ...
     ; 0c info
-    C 0f 0b 0f 0e 18 12 14 0c 0e 0a 12 0c
+    C 0c 0b 0f 0e 18 12 14 0c 0e 0a 12 0c
 
 Edit that last line in place and press RETURN to try other colours —
 border and background `00`–`ff`, the rest `00`–`1f` (`10`–`1f` are
@@ -310,8 +310,8 @@ shipped); every named theme follows as a short subroutine, and line
     40 gosub 1000: rem default
     ...
     70 run "cse"
-    1000 rem default (concrete fbf): one poke a colour - edit the values here
-    1010 poke $1ef1,$0f: rem border
+    1000 rem default (concrete cbf): one poke a colour - edit the values here
+    1010 poke $1ef1,$0c: rem border
     1020 poke $1ef2,$0b: rem background
     1030 poke $1ef3,$0f: rem foreground
     ...
@@ -320,7 +320,7 @@ shipped); every named theme follows as a short subroutine, and line
     1200 rem cloudy (fc1)
     1210 poke $1ef1,$0f:poke $1ef2,$0c: ...
     1220 ... :poke $1efc,$0f:return
-    1300 rem concrete (fbf)
+    1300 rem concrete (cbf)
     ...
 
 For colours of your own, find them with `C` in CSE, quit (`Q`), then
@@ -334,7 +334,7 @@ machine the boot stub has not run on since power-on.
 <table>
 <tr>
   <td align="center" width="33%"><img src="img/theme-CLOUDY.png" width="240" alt="CLOUDY"><br><sub>CLOUDY <code>fc1</code><br><i>C64 default</i></sub></td>
-  <td align="center" width="33%"><img src="img/theme-CONCRETE.png" width="240" alt="CONCRETE"><br><sub>CONCRETE <code>fbf</code><br><i>MEGA65 default</i></sub></td>
+  <td align="center" width="33%"><img src="img/theme-CONCRETE.png" width="240" alt="CONCRETE"><br><sub>CONCRETE <code>cbf</code><br><i>MEGA65 default</i></sub></td>
   <td align="center" width="33%"><img src="img/theme-ASPHALT.png" width="240" alt="ASPHALT"><br><sub>ASPHALT <code>fc0</code><br>&nbsp;</sub></td>
 </tr>
 <tr>

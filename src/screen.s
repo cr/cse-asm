@@ -74,7 +74,7 @@ SCR_H     = SCREEN_HEIGHT
 ; where x is a C64 color index 0-F; c128 also -DTHEME_VBG=x -DTHEME_VFG=x,
 ; the VDC's own RGBI colours 0-F (screen.md § Theme System, On c128).
 ; The Makefile always passes them (default THEME=CLOUDY, fc1ef; m65
-; CONCRETE, fbf); the fallback below (RADIOACTIVITY, cb514) applies only
+; CONCRETE, cbf1e); the fallback below (RADIOACTIVITY, cb514) applies only
 ; to a build without the flags.
 ;
 ; BSS (not RODATA) because the `C BFS` REPL command rewrites

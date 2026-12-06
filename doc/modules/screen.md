@@ -584,7 +584,7 @@ first three and take a three-digit code too; the c128 build needs all
 five and refuses three with a message — no VDC pair is derived.  The
 default is CLOUDY (`fc1ef`, white on grey) on the C64 and the c128
 builds, readable on a C64 monitor and in both C128 displays, and
-CONCRETE (`fbf1e`, light grey on dark grey) on the m65,
+CONCRETE (`cbf1e`, light grey on dark grey with a grey border) on the m65,
 where the highlighting's colours read best (§ The highlighting
 palette; the Makefile's `THEME ?=` by platform).  The
 Makefile maps names through `_THEME_MAP` and passes
@@ -637,7 +637,7 @@ job's options follow each other in BSS (asserted), one copy.
 | Name          | Code  | Border | Bg     | Fg     | VDC bg / fg |
 |---------------|-------|--------|--------|--------|-------------|
 | CLOUDY        | fc1ef | lt grey | grey   | white  | lt grey / white |
-| CONCRETE      | fbf1e | lt grey | dk grey | lt grey | dk grey / lt grey |
+| CONCRETE      | cbf1e | grey   | dk grey | lt grey | dk grey / lt grey |
 | ASPHALT       | fc0e0 | lt grey | grey   | black  | lt grey / black |
 | JIFFY         | e612f | lt blue | blue   | white  | dk blue / white |
 | GREENLAND     | d514f | lt grn | green  | white  | dk green / white |

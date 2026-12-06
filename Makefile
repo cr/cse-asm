@@ -172,7 +172,7 @@ endif
 # ── Theme selection ──────────────────────────────────────────────────────
 # make THEME=fc1ef  →  border=F bg=C fg=1 (the VIC's), then the VDC's own
 # bg=E fg=F (CLOUDY, the C64 and c128 builds' default; m65's is CONCRETE,
-# fbf1e, where the highlighting reads best).  Predefined names: `make
+# cbf1e, where the highlighting reads best).  Predefined names: `make
 # themes` (screen.md § Theme System owns the table), or a hex code of
 # five digits, or three for the C64 and m65 builds (they read the first
 # three; the c128 build needs all five — no VDC pair is derived):
@@ -184,7 +184,7 @@ else
 endif
 
 # Named theme → 3-digit hex code
-_THEME_MAP = CLOUDY=fc1ef CONCRETE=fbf1e ASPHALT=fc0e0 JIFFY=e612f \
+_THEME_MAP = CLOUDY=fc1ef CONCRETE=cbf1e ASPHALT=fc0e0 JIFFY=e612f \
              GREENLAND=d514f MOSS=d5d45 RADIOACTIVITY=cb514 MATRIX=00504 \
              HERCULES=0090c MILKYWAY=0010f BRUCELEE=770d0 LEEBRUCE=0070d \
              MSPIGGY=a218f ORANGE=880c0 MUDDY=990c0 C64=e6e23 C128=dbd07 \

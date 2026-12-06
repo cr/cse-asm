@@ -1984,7 +1984,7 @@ alone too — prints the colours in effect, one info line each, then
 the command that sets them all, a plain row the user can edit and
 RETURN on in place:
 
-    ; 0f border
+    ; 0c border
     ; 0b background
     ; 0f foreground
     ; 0e label
@@ -1996,7 +1996,7 @@ RETURN on in place:
     ; 0a error
     ; 12 warning
     ; 0c info
-    C 0f 0b 0f 0e 18 12 14 0c 0e 0a 12 0c
+    C 0c 0b 0f 0e 18 12 14 0c 0e 0a 12 0c
 
 `C 00 06 0e` sets border, background and foreground and lets the rules
 choose the nine highlight colours for them; `C 0f 0b 0f 0e 18 12 14 03`

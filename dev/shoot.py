@@ -25,7 +25,7 @@ sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "dev"), str(ROOT / "tests" / "in
 import hello_src
 
 THEMES = dict(t.split("=") for t in (
-    "CLOUDY=fc1 CONCRETE=fbf ASPHALT=fc0 JIFFY=e61 GREENLAND=d51 MOSS=d5d "
+    "CLOUDY=fc1 CONCRETE=cbf ASPHALT=fc0 JIFFY=e61 GREENLAND=d51 MOSS=d5d "
     "RADIOACTIVITY=cb5 MATRIX=005 HERCULES=009 MILKYWAY=001 BRUCELEE=770 "
     "LEEBRUCE=007 MSPIGGY=a21 ORANGE=880 MUDDY=990 C64=e6e C128=dbd MEGA=661").split())
 STOP, UP, CR = 0x03, 0x91, 0x0D

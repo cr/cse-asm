@@ -649,15 +649,15 @@ uncompressed.
       50 rem the vic palette is the rom's: a palette statement here
       60 rem changes it (e.g. palette color 11,3,3,3)
       70 run "cse"
-      1000 rem default (concrete fbf): one poke a colour - edit the values here
-      1010 poke $1ef1,$0f: rem border
+      1000 rem default (concrete cbf): one poke a colour - edit the values here
+      1010 poke $1ef1,$0c: rem border
       …
       1120 poke $1efc,$0c: rem info
       1130 return
       1200 rem cloudy (fc1)
       1210 poke $1ef1,$0f:poke $1ef2,$0c:poke $1ef3,$01:poke $1ef4,$0e:poke $1ef5,$18:poke $1ef6,$12
       1220 poke $1ef7,$14:poke $1ef8,$0f:poke $1ef9,$0e:poke $1efa,$0a:poke $1efb,$12:poke $1efc,$0f:return
-      1300 rem concrete (fbf)
+      1300 rem concrete (cbf)
       …
 
   Line 5 ends at READY after a `Q`: CSE leaves the quit marker at

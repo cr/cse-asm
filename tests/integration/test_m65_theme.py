@@ -27,7 +27,7 @@ import m65_autoboot                                             # noqa: E402
 
 NAMES = ["border", "background", "foreground", "label", "mnemonic", "number",
          "string", "comment", "symbol", "error", "warning", "info"]
-CONCRETE = [0x0F, 0x0B, 0x0F, 0x0E, 0x18, 0x12, 0x14, 0x0C, 0x0E, 0x0A, 0x12, 0x0C]
+CONCRETE = [0x0C, 0x0B, 0x0F, 0x0E, 0x18, 0x12, 0x14, 0x0C, 0x0E, 0x0A, 0x12, 0x0C]
 UNSET = 0xFF
 # The palette rule's branches (screen.md § The highlighting palette), as
 # (background, foreground): every accent kept; the greys darkest first
@@ -138,7 +138,7 @@ def test_the_command_row_runs_again_where_it_stands(s):
     s.type("C")
     p = s.v("io_cy")
     row = p - 1
-    text = shown(s)[-1].replace("C 0f 0b 0f", "C 00 0b 0f", 1)
+    text = shown(s)[-1].replace("C 0c 0b 0f", "C 00 0b 0f", 1)
     s.write_row(row, text)
     s.enter_on(row)
     assert theme(s)[0] == 0x00
@@ -217,14 +217,14 @@ def test_the_stub_gosubs_the_default_and_has_a_short_subroutine_a_theme():
     subroutine per named theme — `rem name (code)`, the twelve POKEs in
     C's order with the palette rules' values, RETURN."""
     themes = theme_map()
-    assert ("concrete", "fbf") in themes and len(themes) >= 18
-    lines = m65_autoboot.stub("fbf", themes).strip().split("\n")
+    assert ("concrete", "cbf") in themes and len(themes) >= 18
+    lines = m65_autoboot.stub("cbf", themes).strip().split("\n")
     assert re.fullmatch(r"5 if peek\(\$1efd\)=81 and peek\(\$1efe\)=174 then poke \$1efd,0: end:.*",
                         lines[0])                       # the quit check (main.md § Exit path)
     assert any(re.fullmatch(r"\d+ poke \$1ef0,\$c5: rem marker.*", ln) for ln in lines)
     gosub, = [ln for ln in lines if re.match(r"\d+ gosub ", ln)]
     assert re.fullmatch(r"\d+ gosub 1000: rem default", gosub)
-    assert any(ln.startswith("1000 rem default (concrete fbf)") for ln in lines)
+    assert any(ln.startswith("1000 rem default (concrete cbf)") for ln in lines)
     run, = [ln for ln in lines if ln.endswith('run "cse"')]
     assert int(run.split()[0]) < 1000                    # before the subroutines
     poke = re.compile(r"poke \$1ef([1-9a-c]),\$([0-9a-f]{2})")
