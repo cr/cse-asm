@@ -193,7 +193,7 @@ shorter at each of their ~100 access sites:
 |------|------|------|
 | `cb_line` | 2 | `_to_line`'s target; paste: the line count before |
 | `cb_s` | 2 | a start in the text (`_sel_bytes`, the swaps) |
-| `cb_t` | 2 | `_sel_row`: the row's line; `_select`: the mark's; the swaps: the lower line's start |
+| `cb_t` | 2 | `_sel_row`: the row's line's high byte; `_select`: the mark's; the swaps: the lower line's start |
 
 Four proc-local scratch bytes (`ed_render_range` (2),
 `advance_to_vcol`, `ed_handle_key`) are BSS
@@ -253,8 +253,8 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_to_match` | `cb_s` | — | the cursor there, `ed_cur_line` counting the CRs crossed, then `_find_here` |
 | `_find_here` | — | — | `PR_POS` := `gap_hi` (the match after `_to_match`, the cursor's byte at the prompt's open), then `_cap_col` (§ Long lines, *The capped column*) |
 | `_mark_policy` / `_mark_clear` | A = the key (kept) / — | — | the mark kept (the first 10 of `ed_keys`) or cleared |
-| `_select` | — | `sel_lo`, `sel_hi` | the selected lines: the mark's to the cursor's, or the cursor's |
-| `_sel_row` | `rl_row`, `ed_tmp` = the row drawn | — | `ed_render_line`'s tail: the row inverted when its line is within `sel_lo` … `sel_hi` |
+| `_select` | — | `sel_lo`, `sel_hi` | the selected lines: the mark's to the cursor's, or the cursor's; clobbers A, X, Y, `cb_t+1` |
+| `_sel_row` | `rl_row`, `ed_tmp` = the row drawn | X kept | `ed_render_line`'s tail: the row inverted when its line is within `sel_lo` … `sel_hi`; clobbers A, Y, `cb_t+1` |
 | `_sel_redraw` | `sel_l0`, `sel_m0` | — | at the end of a key: `_select`, then `ed_render` when the line or the mark changed and a mark is or was set |
 | `_to_line` | A/X = a line | — | the cursor to col 0 of that line (of the last line when there are fewer) |
 | `_sel_bytes` | — | `cb_s`, `ed_tmp`, `cb_eof` | the selected lines as the bytes before the cursor (the cursor after them); the mark is its caller's to clear, when the key acts |

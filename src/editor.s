@@ -1237,7 +1237,8 @@ SEG_XCODE
 
 ; ── _sel_row — the row just drawn (rl_row; ed_tmp its screen start)
 ; inverted when its line, ed_top_line + rl_row, is selected (sel_lo ..
-; sel_hi while a mark is set).  Clobbers A, Y.
+; sel_hi while a mark is set).  X kept (ed_render_line's tail).
+; Clobbers A, Y, cb_t+1.
 .proc _sel_row
         lda ed_mark1
         ora ed_mark1+1
@@ -1245,20 +1246,19 @@ SEG_XCODE
         lda ed_top_line
         clc
         adc rl_row
-        sta cb_t
+        tay                     ; Y = the line's low byte
         lda ed_top_line+1
         adc #0
-        sta cb_t+1
-        lda cb_t                ; line < sel_lo → not selected
-        cmp sel_lo
-        lda cb_t+1
+        sta cb_t+1              ; its high byte (in A too)
+        cpy sel_lo              ; line < sel_lo → not selected
         sbc sel_lo+1
         bcc @r
-        lda sel_hi              ; sel_hi < line → not selected
-        cmp cb_t
-        lda sel_hi+1
-        sbc cb_t+1
-        bcc @r
+        clc                     ; line > sel_hi (line - sel_hi - 1 ≥ 0)
+        tya                     ;   → not selected
+        sbc sel_hi
+        lda cb_t+1
+        sbc sel_hi+1
+        bcs @r
         ldy LAST_COL
 @lp:    SCR_LDA ed_tmp
         ora #$80
@@ -1269,7 +1269,7 @@ SEG_XCODE
 .endproc
 
 ; ── _select — sel_lo / sel_hi: the mark's line to the cursor's, either
-; order, or the cursor's line without a mark.  Clobbers A.
+; order, or the cursor's line without a mark.  Clobbers A, X, Y, cb_t+1.
 .proc _select
         ldx #1                  ; sel_lo = sel_hi = the cursor's line
 @c:     lda ed_cur_line,x
@@ -1280,21 +1280,19 @@ SEG_XCODE
         lda ed_mark1
         ora ed_mark1+1
         beq @r
-        lda ed_mark1            ; cb_t = the mark's line
-        sec
+        lda ed_mark1            ; the mark's line: Y its low byte,
+        sec                     ;   cb_t+1 its high byte
         sbc #1
-        sta cb_t
+        tay
         lda ed_mark1+1
         sbc #0
         sta cb_t+1
-        lda cb_t                ; the mark ≥ the cursor's: the last, else the first
-        cmp ed_cur_line
-        lda cb_t+1
+        cpy ed_cur_line         ; the mark ≥ the cursor's: the last, else the first
         sbc ed_cur_line+1
         ldx #sel_hi - sel_lo
         bcs :+
         ldx #0
-:       lda cb_t
+:       tya
         sta sel_lo,x
         lda cb_t+1
         sta sel_lo+1,x
