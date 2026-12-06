@@ -5522,7 +5522,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
-### Code review 11 — the whole code base at v1.2: the delta (2026-12-06, for the operator's Go)
+### Code review 11 — the whole code base at v1.2: the delta (2026-12-06; Go given for A–D with M1)
 
 *The operator, 2026-12-06: "Activate the cse code review skill and
 apply to the entire codebase.  Join it with the open reclaiming /
@@ -5657,6 +5657,10 @@ and the CDD Log entry.
 
 **Asks:** Go for A–D; M1 (the m65's screen thunks: −76 B for +12
 cycles a cell); E or the 512-symbol room; L1, L2, D2.
+
+**The operator's answer (2026-12-06): "Go, A–D, take M1."**  Rounds A
+to D with M1; E, L1, L2 and D2 not taken (left as they stand above, for
+a later ruling).
 
 ### Code review 10 — the c128 and today's additions: the delta (2026-12-05; Go given for A–C, done: the record below)
 
