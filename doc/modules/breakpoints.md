@@ -95,11 +95,14 @@ miss) and `end_debug_body` (`$FF`).  Readers (`repl.s`): the break panel
 
 ### bp_init
 **In:** none
-**Out:** `bp_table` zeroed (all 40 bytes; 60 on m65); `dbg_bp_hit = $FF`.
-**Clobbers:** A, X.
+**Out:** `bp_table` zeroed (all 40 bytes; 50 on c128, 60 on m65); `dbg_bp_hit = $FF`.
+**Clobbers:** A, X, Y.
 
 Cold-init entry for the table: `dbg_bp_clear` over all ten slots (the
-two share one body).  Called once at boot by `main.s`'s
+two share one body).  The four clears — `bp_init`, `dbg_bp_clear`,
+`dbg_bp_del`, `dbg_step_clear` — end in one loop, `bp_zero` (Y bytes
+of `bp_table` from offset X; C kept, so `dbg_bp_del`'s C=0 is its
+slot offset's).  Called once at boot by `main.s`'s
 `_main`, never on a warmstart: the table survives `cse_recover`
 ([memory_design.md § Breakpoint invariant](../memory_design.md#breakpoint-invariant)).
 `debugger.s::dbg_init` handles step-state zeroing and ZP-buffer
@@ -139,7 +142,7 @@ slot later.
 **In:** none
 **Out:** slots 0–7 zeroed, `dbg_bp_hit = $FF`.  Slots 8–9 (step)
 untouched.
-**Clobbers:** A, X.
+**Clobbers:** A, X, Y.
 
 ### dbg_bp_find
 **In:** A = addr lo, X = addr hi
@@ -209,7 +212,7 @@ guard's, or `brk_stub` in common RAM
 ### dbg_step_clear
 **In:** none
 **Out:** slots 8–9 (step pair) zeroed.  Slots 0–7 (user) untouched.
-**Clobbers:** A, X.
+**Clobbers:** A, X, Y.
 
 Called by `debugger.s::arm_step_bp` on m65 and c128 before installing
 fresh step BPs (the c64's writes every byte that counts itself:

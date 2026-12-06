@@ -239,16 +239,47 @@ dbg_bp_del:
 .endif
 .ifdef PLATFORM_C64
         asl
-        asl                     ; slot × 4
+        asl                     ; slot × 4 (A < 8: C=0)
         tax
 .endif
+        ldy #SLOT_SIZE          ; C=0 from the offset, kept by bp_zero
+        bne bp_zero             ; always
+
+; ── dbg_step_clear ────────────────────────────────────────────────────
+; Zero both step slots (the last STEP_SLOTS × SLOT_SIZE bytes).
+; Clobbers: A, X, Y.
+;
+dbg_step_clear:
+        ldx #BP_SLOTS * SLOT_SIZE
+        ldy #STEP_SLOTS * SLOT_SIZE
+        bne bp_zero             ; always
+
+; ── dbg_bp_clear / bp_init ──────────────────────────────────────────
+; dbg_bp_clear: delete all user-visible breakpoints (slots 0–7); the
+; step slots untouched.  bp_init: zero the full table (TOTAL_SLOTS ×
+; SLOT_SIZE: 40 bytes, c128 50, m65 60).  Both set dbg_bp_hit = $FF.
+; bp_init is called once by _main at cold init, before dbg_init (which
+; handles the step state and the ZP-buffer seed).
+; Clobbers: A, X, Y.
+;
+dbg_bp_clear:
+        ldy #BP_SLOTS * SLOT_SIZE
+        .byte $2C               ; BIT abs: skip bp_init's ldy
+bp_init:
+        ldy #TOTAL_SLOTS * SLOT_SIZE            ; 40 (c128 50, m65 60)
+        lda #$FF
+        sta dbg_bp_hit
+        ldx #0
+        ; falls into bp_zero
+
+; ── bp_zero — bp_table's Y bytes from offset X := 0 (Y ≥ 1).  The four
+; clears' one loop.  Out: A = 0, Y = 0, X past the run; C kept.
+bp_zero:
         lda #0
-        ldy #SLOT_SIZE
 @z:     sta bp_table,x
         inx
         dey
         bne @z
-        clc
         rts
 
 .ifdef PLATFORM_FLAT
@@ -270,27 +301,6 @@ slot_offset:
         tax
         rts
 .endif
-
-; ── dbg_bp_clear / bp_init ──────────────────────────────────────────
-; dbg_bp_clear: delete all user-visible breakpoints (slots 0–7); the
-; step slots untouched.  bp_init: zero the full table (TOTAL_SLOTS ×
-; SLOT_SIZE: 40 bytes, m65 60).  Both set dbg_bp_hit = $FF.
-; bp_init is called once by _main at cold init, before dbg_init (which
-; handles the step state and the ZP-buffer seed).
-; Clobbers: A, X.
-;
-dbg_bp_clear:
-        ldx #BP_SLOTS * SLOT_SIZE - 1
-        .byte $2C               ; BIT abs: skip bp_init's ldx
-bp_init:
-        ldx #TOTAL_SLOTS * SLOT_SIZE - 1        ; 39 (m65 59)
-        lda #$FF
-        sta dbg_bp_hit
-        lda #0
-@z:     sta bp_table,x
-        dex
-        bpl @z
-        rts
 
 ; ── dbg_bp_find ───────────────────────────────────────────────────────
 ; Search user-visible slots 0–7 for a matching address.
@@ -481,16 +491,3 @@ slot_eq:
   .endif
 @r:     rts
 .endif
-
-
-; ── dbg_step_clear ────────────────────────────────────────────────────
-; Zero both step slots (the last STEP_SLOTS × SLOT_SIZE bytes).
-; Clobbers: A, X.
-;
-dbg_step_clear:
-        lda #0
-        ldx #STEP_SLOTS * SLOT_SIZE - 1
-@z:     sta step_bp,x
-        dex
-        bpl @z
-        rts
