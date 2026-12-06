@@ -980,6 +980,23 @@ def test_run_stop_ends_a_prompt_and_stays_in_the_editor(session):
     assert s.v("state") == repl
 
 
+class TestPrintableKeys:
+    """editor.md § Keystroke dispatch: a key no command takes is typed
+    when printable — $20-$7E and $C1-$DA; in quote mode (F3) the C=
+    graphics $A1-$BF too — and otherwise ignored (nothing inserted)."""
+
+    @pytest.mark.parametrize("quote,typed", [
+        (0, [0x20, 0x7E, 0xC1, 0xDA]),
+        (1, [0x20, 0x7E, 0xA1, 0xB0, 0xBF, 0xC1, 0xDA]),
+    ])
+    def test_the_printable_keys(self, cse_prg, quote, typed):
+        emu = make_emu(cse_prg)
+        emu.memory[emu.sym("ed_quote")] = quote
+        ignored = [0x1F, 0x7F, 0x80, 0xC0, 0xDB, 0xFF] + ([] if quote else [0xB0])
+        type_keys(emu, sorted(typed + ignored))
+        assert read_back(emu) == bytes(sorted(typed))
+
+
 class TestRenderCharacters:
     """editor.md § Rendering: PETSCII → screen code as the REPL's
     io_putc (pet_to_scr) — `@ [ £ ] ↑ ←`, the letters, the C= graphics."""

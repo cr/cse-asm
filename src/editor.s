@@ -192,12 +192,16 @@ ST_FREE_COL = 22
 .endif
 ST_FREE_N = * - st_free
 
-; The keys the mark survives (the first 10: _mark_policy) and, from the
+; The keys that end a prompt (pr_ends' 7: ed_prompt_key); from ed_keys
+; the keys the mark survives (its first 10: _mark_policy) and, from its
 ; 6th, the C= (MEGA) keys + B X C K J V F G U D T E Z in ed_clip_key's
 ; order (editor.md § Clipboard and line moves, § Find and go-to,
 ; § Page, top and end).
+pr_ends:
+        .byte CH_STOP, CH_ESC
 ed_keys:
         .byte CH_CURS_UP, CH_CURS_DOWN, CH_CURS_LEFT, CH_CURS_RIGHT, CH_HOME
+PR_ENDS = * - pr_ends
 clip_keys:
         .byte $BF, $BD, $BC, $A1, $B5, $BE, $BB, $A5, $B8, $AC, $A3, $B1, $AD
 CLIP_KEYS = * - clip_keys
@@ -1994,31 +1998,21 @@ _view_mid:
 ; blips here (ed_handle_key only syncs the cursor after it).
 .proc ed_prompt_key
         sta PR_KEY
-        ldx #@ends_n - 1        ; a key that ends it?
-:       cmp @ends,x
+        ldx #PR_ENDS - 1        ; a key that ends it?
+:       cmp pr_ends,x
         beq @close
         dex
         bpl :-
-        bmi @keys               ; (always)
-@close: lda #0                  ; the prompt ends: the bar rebuilt
-        sta ed_prompt
-        jmp ed_render_status
-@keys:  cmp #CH_ENTER
+        cmp #CH_ENTER
         beq @ret
         cmp #CH_DEL
         beq @del
         ldx ed_prompt
         cpx #P_GOTO
         beq @digit
-        cmp #$20                ; find: a printable ($20-$7E, $C1-$DA)
+        jsr _printable          ; find: a printable
         bcc @no
-        cmp #$7F
-        bcc @char
-        cmp #$C1
-        bcc @no
-        cmp #$DB
-        bcs @no
-@char:  ldx PR_LEN              ; the text full?
+        ldx PR_LEN              ; the text full?
         cpx #PR_MAX
         bcs @no
         sta PR_TEXT,x
@@ -2028,6 +2022,10 @@ _view_mid:
         bcs @move
         dec PR_LEN              ; no match: the text as it was
 @no:    jmp io_blip
+
+@close: lda #0                  ; the prompt ends: the bar rebuilt
+        sta ed_prompt
+        jmp ed_render_status
 
 @digit: cmp #$30                 ; go to: a digit ($30-$39), at most 5
         bcc @no
@@ -2083,10 +2081,6 @@ _view_mid:
         jsr _view_fix
         jsr ed_render
         jmp @close
-
-@ends:  .byte CH_STOP, CH_ESC, CH_HOME, CH_CURS_UP, CH_CURS_DOWN
-        .byte CH_CURS_LEFT, CH_CURS_RIGHT
-@ends_n = * - @ends
 .endproc
 
 ; ── _pr_draw — the prompt field: its keyword and the text typed after
@@ -2267,6 +2261,21 @@ _find_here:
         sta PR_POS+1
         jmp _cap_col
 SEG_XCODE
+
+; ── _printable — C=1 when A is a printable key, $20-$7E or $C1-$DA
+; (ed_handle_key's and the find prompt's).  A, X, Y kept.
+.proc _printable
+        cmp #$7F
+        bcs @hi
+        cmp #$20                ; $20-$7E: C=1
+        rts
+@hi:    cmp #$DB
+        bcs @no
+        cmp #$C1                ; $C1-$DA: C=1
+        rts
+@no:    clc
+        rts
+.endproc
 
 ; ── ed_handle_key — main keystroke dispatcher ─────────────────
 ; Input: A = PETSCII key code
@@ -2506,22 +2515,14 @@ SEG_XCODE
         beq @clip
         dex
         bpl @ck
-        ; Check printable: $20-$7E or $C1-$DA
-@gfx:   cmp #$20
-        bcc @ignore              ; control char → ignore
-        cmp #$7F
-        bcc @printable          ; $20-$7E → printable
-        cmp #$C1
-        bcs @hi
-        ldx ed_quote            ; $7F-$C0: in quote mode $A1-$BF,
-        beq @ignore              ;   the C= letters' graphics
+@gfx:   jsr _printable          ; $20-$7E or $C1-$DA
+        bcs @printable
+        ldx ed_quote            ; else in quote mode $A1-$BF, the C=
+        beq @ignore             ;   letters' graphics
         cmp #$A1
-        bcc @ignore   
+        bcc @ignore
         cmp #$C0
-        bcc @printable
-        bcs @ignore   
-@hi:    cmp #$DB
-        bcs @ignore              ; $DB+ → ignore
+        bcs @ignore
 @printable:                     ; A = the key
         jsr _ins_capped
         bcc @reject             ; over the cap or the buffer full → refuse char
