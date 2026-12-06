@@ -98,7 +98,7 @@ EX_BYTES     = 2
 ; ── BSS ────────────────────────────────────────────────────
 .segment "BSS"
 last_err:    .res 1
-_ex_depth:   .res 1              ; parse_factor nesting depth (reset per eval)
+_ex_depth:   .res 1              ; parse_factor levels left (reset per eval)
 expr_fwd:    .res 1              ; bit 7: undefined read; other bits: sym_fwd read
 _mul_tmp:    .res EX_BYTES       ; multiply: shifted operand; divide: trial
 _div_rem:    .res EX_BYTES       ; divide: remainder
@@ -238,11 +238,12 @@ expr_eval_nb:
 .proc _expr_eval_inner
         lda #0
         sta expr_wide            ; start narrow
-        sta _ex_depth
         sta expr_fwd
 .ifdef PLATFORM_WIDE
         sta _ex_sp               ; the operand stack: empty
 .endif
+        lda #EXPR_MAX_DEPTH+1    ; the factor levels left (parse_factor)
+        sta _ex_depth
         jsr parse_expr           ; (the factor skips leading blanks)
         bcs @out                 ; A = the error
         lda #ERR_UNDEFINED       ; soft error: parsed through an
@@ -639,6 +640,24 @@ _ex_mul_ch:                     ; parse_mul's operators, OP_MUL .. OP_SHR
         .byte '*', '/', '<', '>'
 SEG_XCODE
 
+; ═══════════════════════════════════════════════════════════
+; parse_factor — single value or unary operator
+;   Depth guard: every '(' and unary prefix recurses through here,
+;   so counting the levels left (_ex_depth, from EXPR_MAX_DEPTH + 1)
+;   bounds the recursion (and its stack use) at EXPR_MAX_DEPTH levels
+;   above the innermost value; one more returns ERR_OVERFLOW.  `inc`
+;   keeps the body's A and C.  parse_factor_adv first steps past a
+;   prefix character.
+; ═══════════════════════════════════════════════════════════
+parse_factor_adv:
+        jsr _ex_adv_ptr
+parse_factor:
+        dec _ex_depth
+        bmi _ex_ovfl            ; one level too many: ERR_OVERFLOW, C=1
+        jsr _parse_factor_body
+        inc _ex_depth
+        rts
+
 ; _ex_lit_done — a literal's end: no digit is exp val; else its class
 _ex_lit_done:
         lda _ex_digits
@@ -998,26 +1017,6 @@ _ex_ovfl:
         rts
 .endproc
 
-; ═══════════════════════════════════════════════════════════
-; parse_factor — single value or unary operator
-;   Depth guard: every '(' and unary prefix recurses through here,
-;   so counting entries bounds the recursion (and its stack use) at
-;   EXPR_MAX_DEPTH levels; one more returns ERR_OVERFLOW.  `dec`
-;   keeps the body's A and C.  parse_factor_adv first steps past a
-;   prefix character.
-; ═══════════════════════════════════════════════════════════
-parse_factor_adv:
-        jsr _ex_adv_ptr
-parse_factor:
-        inc _ex_depth
-        lda _ex_depth
-        cmp #EXPR_MAX_DEPTH+2   ; levels above the innermost value
-        bcs @deep
-        jsr _parse_factor_body
-        dec _ex_depth
-        rts
-@deep:  lda #ERR_OVERFLOW        ; C=1 from the cmp
-        rts
 
 .ifdef PLATFORM_WIDE
 ; ═══════════════════════════════════════════════════════════
@@ -1135,17 +1134,14 @@ is_ident:
 .endif
 
 ; ═══════════════════════════════════════════════════════════
-; expr_error_str — return pointer to error string.  last_err always
-; holds a code of the table (0 .. ERR_DIVZERO; m65 .. ERR_RANGE):
-; expr_eval, asm_line's ERR_OVERFLOW and repl's ERR_RANGE (m65) are its
-; writers.
+; expr_error_str — return pointer to error string (A/X).  last_err
+; always holds a code of the table (0 .. ERR_DIVZERO; m65 ..
+; ERR_RANGE): expr_eval, asm_line's ERR_OVERFLOW and repl's ERR_RANGE
+; (m65) are its writers.  Clobbers Y.
 ; ═══════════════════════════════════════════════════════════
 .proc expr_error_str
-        ldx last_err
-        lda err_str_lo,x
-        pha
-        lda err_str_hi,x
-        tax
-        pla
+        ldy last_err
+        lda err_str_lo,y
+        ldx err_str_hi,y
         rts
 .endproc

@@ -87,7 +87,7 @@ restores whatever it found).
 strings.s).  `last_err` always holds one of the table's codes — its
 writers are `expr_eval`, `asm_line` (3) and, on m65, the REPL's
 `addr_flat` (7) — so no other value is checked for.
-**Clobbers:** A, X
+**Clobbers:** Y
 
 ### The scanner helpers
 
@@ -123,8 +123,8 @@ operand lives on the hardware stack ([§ Width propagation](#width-propagation))
 m65: none — both are expr.s's
 BSS, `_ex_tmp` 4 bytes ([zp.md § The m65 base page](zp.md#the-m65-base-page)).
 
-**BSS (7 bytes; 218 on m65):** `last_err` (1, exported), `_ex_depth` (1, nesting
-depth), `expr_fwd` (1, exported), `_mul_tmp` (2), `_div_rem` (2).
+**BSS (7 bytes; 218 on m65):** `last_err` (1, exported), `_ex_depth` (1, the
+nesting levels left), `expr_fwd` (1, exported), `_mul_tmp` (2), `_div_rem` (2).
 m65: `_ex_tmp` (4), `_ex_digits` (1), `_mul_tmp` and
 `_div_rem` 4 each, `_ex_far` (1), `expr_bank` (2, exported,
 [§ 32-bit values](#32-bit-values-m65)), `_ex_sp` (1) and the operand
