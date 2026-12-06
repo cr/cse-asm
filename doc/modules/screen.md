@@ -616,10 +616,9 @@ loader puts over the build's (`theme_defaults`) before `theme_init`
 copies them ([loader.md](loader.md), *On c128*).
 
 **Runtime:** the REPL's `C` command updates the same three bytes
-(1, 2 or 3 hex digits for fg / bg+fg / border+bg+fg) and calls
-`restore_colors` ([repl.md § `C`](repl.md#c--color-uppercase)); on
-c128 in 80 columns it updates the VDC's two instead (1 or 2 digits for
-fg / bg+fg), the VIC's three kept.  On
+(exactly three hex digits, border, background, foreground; c128 the
+five, in either display) and calls `restore_colors` ([repl.md §
+`C`](repl.md#c--color-uppercase)).  On
 m65 `C` takes up to twelve bytes: the three, then the nine highlight
 colours into `hl_user` (§ The highlighting palette).
 

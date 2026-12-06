@@ -267,11 +267,10 @@ built-in one; the MEGA65's and the C128's disks start CSE in CONCRETE
 too, from their boot stubs, unless you change them (below).
 The pictures below show the C64's start screen in each theme.
 
-**On the C64 and the C128**, `C` takes one to three adjacent hex
-digits: the foreground (`C 1`), background and foreground (`C c1`), or
-border, background and foreground (`C fc1`).  In the C128's 80
-columns `C` takes the VDC's own background and foreground instead
-(`C ef`; [§ On the C128](#on-the-c128)).
+**On the C64 and the C128**, `C` takes a theme's code: three adjacent
+hex digits on the C64 — border, background and foreground (`C cbf`) —
+and five on the C128, then the VDC's own background and foreground
+(`C cbf1e`, in either display; [§ On the C128](#on-the-c128)).
 
 **On the MEGA65** there are twelve colours: border, background and
 text, then the highlighting's label, mnemonic, number, string,
@@ -572,7 +571,7 @@ The names and the address arguments: [Files and disks](#files-and-disks).
 
 | Command | Syntax | Description |
 |---------|--------|-------------|
-| `C` | `C [F \| GF \| BGF]` | Show or set colours: 1–3 adjacent hex digits (SHIFT+C); in the C128's 80 columns 1–2, the VDC's; on the MEGA65 up to twelve hex bytes ([§ On the MEGA65](#on-the-mega65)) |
+| `C` | `C [BGF]` | Show or set colours: three adjacent hex digits (SHIFT+C); on the C128 five, `BGFbf`; on the MEGA65 up to twelve hex bytes ([§ On the MEGA65](#on-the-mega65)) |
 | `k` | `k` | Delete the source (asks `;!del src? y/n`) |
 | `x` | `x` | Clear screen |
 | `R` | `R` | Warmstart — redraws the screen and ends any debug session (asks `;!init? y/n`; SHIFT+R) |
@@ -590,10 +589,10 @@ machine into BASIC 65, as at power-on: your program in bank 0
 survives, the source text does not.
 
 On the C64 and the C128, colour values are hex digits `0`–`f`, written together:
-`C 6` sets the text colour; `C 06` background and text; `C 0e6`
-border, background and text.  `C` alone shows the current three
-(`; color: fc1`); in the C128's 80 columns one or two, the VDC's
-background and text (`; color: ef`).  On the MEGA65 `C` takes up to twelve bytes
+`C 0e6` sets border, background and text; on the C128 two more, the
+VDC's background and text (`C 0e673`).  Fewer or more digits are
+`;?syntax`.  `C` alone shows the current ones (`; color: cbf`; the
+C128's `; color: cbf1e`).  On the MEGA65 `C` takes up to twelve bytes
 ([§ Themes](#themes)).
 
 **Recovering the display.**  If your program has trashed the
@@ -1560,8 +1559,8 @@ press RESET, or type `BOOT`) with the disk in the drive and it prints
   starts at 1 MHz and keeps what it sets.
 - **Colours.**  CONCRETE by default.  The VDC has its own sixteen
   colours, and each theme names a background and a text colour of its
-  own for them (the VDC has no border): in 80 columns `C` sets those
-  two, raw, and in 40 the VIC's three.  The C128 theme is the machine's
+  own for them (the VDC has no border): `C` takes all five, raw, in
+  either display.  The C128 theme is the machine's
   own colours as BASIC leaves them, light cyan on black in 80 columns.
   [doc/modules/screen.md § Theme System](doc/modules/screen.md#theme-system)
   has the table.

@@ -717,8 +717,10 @@ class TestBadExpressionAborts:
 # ── C, x, i ──────────────────────────────────────────────────
 
 class TestColorApply:
-    """repl.md § `C`: 1, 2 or 3 hex digits set fg / bg+fg /
-    border+bg+fg and apply them at once; bare `C` shows them."""
+    """repl.md § `C`: exactly three hex digits — border, background,
+    foreground — set and applied at once; fewer or more is `;?syntax`
+    and changes nothing (the operator, 2026-12-06); bare `C` shows
+    them."""
 
     def _theme(self, cpu):
         return tuple(cpu.memory[cpu.sym(n)] for n in
@@ -728,17 +730,22 @@ class TestColorApply:
         for n, v in zip(("theme_border", "theme_bg", "theme_fg"), (b, g, f)):
             cpu.memory[cpu.sym(n)] = v
 
-    @pytest.mark.parametrize("cmd,want", [("C 6", (1, 2, 6)),
-                                          ("C 06", (1, 0, 6)),
-                                          ("C 0e6", (0, 0xE, 6))])
-    def test_digits_set_and_apply(self, rsyms, cmd, want):
+    def test_three_digits_set_and_apply(self, rsyms):
         cpu = make_cpu(rsyms)
         self._set(cpu, 1, 2, 3)
-        run(cpu, rsyms, cmd)
+        run(cpu, rsyms, "C 0e6")
+        want = (0, 0xE, 6)
         assert self._theme(cpu) == want
         assert cpu.memory[0xD020] & 0x0F == want[0]
         assert cpu.memory[0xD021] & 0x0F == want[1]
         assert cpu.memory[0xD800] & 0x0F == want[2]
+
+    @pytest.mark.parametrize("cmd", ["C 6", "C 06", "C 0e6f"])
+    def test_another_count_is_refused(self, rsyms, cmd):
+        cpu = make_cpu(rsyms)
+        self._set(cpu, 1, 2, 3)
+        assert ";?syntax" in run(cpu, rsyms, cmd)
+        assert self._theme(cpu) == (1, 2, 3)
 
     def test_bare_shows_and_keeps(self, rsyms):
         cpu = make_cpu(rsyms)

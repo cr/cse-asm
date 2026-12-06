@@ -2573,7 +2573,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
-- [ ] **`C` on the c128: one five-nibble form in both displays** (the
+- [x] **`C` on the c128: one five-nibble form in both displays** (the
   operator, 2026-12-06: *"Changed my mind on the VIC/VDC split of C.
   Unify C to take five nibbles."*)  Item 5 made `C` act on the active
   display's own colours (three digits in 40 columns, two in 80); the
@@ -2607,6 +2607,23 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   - **Docs:** repl.md § `C` (c128), screen.md § Theme System (*On
     c128*, *Runtime*), README (§ Themes, the command table's `C` row,
     § On the C128 *Colours*), autoboot's REMs unchanged.
+
+  **The operator's ruling (2026-12-06), in place of (a) and (b):** *"On
+  the c64, C will always expect three nibbles and five on the c128, no
+  special handling, appropriate error if less."*  `C` takes exactly the
+  theme's length — three digits on the C64, five on the c128 — or
+  none (`C` alone shows them); fewer, or more, is `;?syntax` and changes
+  nothing.  The C64's one- and two-digit forms go too (a behaviour
+  change there, pinned by its test first).  The m65's twelve bytes
+  unchanged.
+
+  **Landed 2026-12-06.**  One constant, `THEME_N` (3; c128 5), sets
+  `C`'s digit cap, its exact count and the `; color:` row's span; the
+  c128's `MODE_80` branches went.  Sizes: 6510 20 785 → 20 792 (+7, the
+  count's check), m65 0, c128 23 690 → 23 673 (−17).  Tests:
+  TestColorApply (three digits set; `C 6`, `C 06`, `C 0e6f` refused,
+  nothing changed), the c128's `C 0e673` in each display, five counts
+  refused, `C` alone showing five.
 
 - [x] **The D71 boots: a boot sector and `autoboot.c128`** (the
   operator, 2026-12-06: *"design a D71 autoboot block that runs

@@ -31,9 +31,9 @@ finds the VDC active; ConfigTear on.  K1:
 - the colours: the theme's five nibbles (screen.md § Theme System, *On
   c128*), CONCRETE `cbf1e` — the VIC's three in 40 columns, the VDC's own
   two raw in 80: register 26's background, the attribute $F1 and every
-  attribute the text's colour; `C` takes the active display's (three
-  digits in 40 columns, two in 80), leaves the other's, and shows the
-  active display's; a third digit in 80 columns is `;?syntax`;
+  attribute the text's colour; `C` takes exactly the five in either
+  display and shows the five; another count is `;?syntax`, nothing
+  changed;
 - the build: every named theme five digits (C128 the stock machine's,
   `dbd07`), the c128 build refuses a three-digit THEME.
 """
@@ -299,34 +299,38 @@ def test_concrete_in_80_columns(at_prompt_80):
     assert lower_case_everywhere(emu)
 
 
-@pytest.mark.parametrize("cmd,bg,fg", [("\xc3 6", 0x1, 0x6),      # `C`: SHIFT+C; the text alone
-                                        ("\xc3 73", 0x7, 0x3),    # raw: the VDC's light cyan, light blue
-                                        ("\xc3 00", 0x0, 0x0)],   # the two equal: as given
-                         ids=["text", "both", "same"])
-def test_c_in_80_columns_takes_the_vdcs_two(at_prompt_80, cmd, bg, fg):
+@pytest.mark.parametrize("start", ["at_prompt", "at_prompt_80"], ids=["40", "80"])
+def test_c_takes_the_five_in_either_display(request, start):
+    """repl.md § `C` (c128): exactly five digits — the VIC's border,
+    background, text, the VDC's background, text — in either display
+    (the operator, 2026-12-06), each applied at once."""
+    emu = request.getfixturevalue(start)
+    type_line(emu, "\xc3 0e673")                                   # `C`: SHIFT+C
+    assert theme(emu) == (0x0, 0xE, 0x6, 0x7, 0x3)
+    assert emu.vdc.regs[26] == 0xF7
+    io = emu.memory.io_read
+    assert (io(0x020) & 0x0F, io(0x021) & 0x0F) == (0x0, 0xE)
+    if start == "at_prompt_80":
+        assert text_colours(emu) == (0x3, {0x3})
+        assert emu.memory.phys[ATTR] & 0x80                        # the set kept
+    else:
+        assert {io(0x800 + k) & 0x0F for k in range(1000)} == {0x6}
+    assert any(t.endswith("color: 0e673") for t in rows(emu))
+
+
+@pytest.mark.parametrize("cmd", ["\xc3 3", "\xc3 73", "\xc3 0e6", "\xc3 e673", "\xc3 0e6731"])
+def test_c_refuses_another_count(at_prompt_80, cmd):
     emu = at_prompt_80
     type_line(emu, cmd)
-    assert theme(emu) == CONCRETE[:3] + (bg, fg)                   # the VIC's three kept
-    assert emu.vdc.regs[26] == 0xF0 | bg
-    assert text_colours(emu) == (fg, {fg})
-    assert emu.memory.phys[ATTR] & 0x80                            # the set kept
-    assert any(t.endswith(f"color: {bg:x}{fg:x}") for t in rows(emu))
-
-
-def test_c_in_80_columns_refuses_a_third_digit(at_prompt_80):
-    emu = at_prompt_80
-    type_line(emu, "\xc3 123")
     assert any(";?syntax" in t for t in rows(emu))
     assert theme(emu) == CONCRETE
     assert text_colours(emu) == (0xE, {0xE})
 
 
-def test_c_in_40_columns_leaves_the_vdcs_two(at_prompt):
+def test_c_alone_shows_the_five(at_prompt):
     emu = at_prompt
-    type_line(emu, "\xc3 123")
-    assert theme(emu) == (0x1, 0x2, 0x3, 0x1, 0xE)
-    assert emu.vdc.regs[26] == 0xF1
-    assert any(t.endswith("color: 123") for t in rows(emu))
+    type_line(emu, "\xc3")
+    assert any(t.endswith("color: cbf1e") for t in rows(emu))
 
 
 # ── the build's themes ────────────────────────────────────────────

@@ -1076,7 +1076,7 @@ runs ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)).
 | `?`   | calc    | —         | `? $1000+20`         | Expression calculator: hex (`$xx` below 256, `$xxxx` from 256 on), decimal, and for values below 256 binary and signed; a value from 256 to `$ffff` also in 16-bit binary in 80 columns, never a 32-bit one; and last, when the row has room for it, the value's bytes as characters in quotes, lowest byte first — one, two or, for a 32-bit value, four — each shown as `m`'s character column shows a byte, `.` for one that is not printable: `? "a"` ends in `"a"`, `? $4241` in `"ab"`; on m65 a value outside 16 bits as `$xxxxxxxx` and its decimal ([§ Banks](#banks-m65)).  Takes exactly one expression; rejects trailing garbage. |
 | `k`   | kill    | —         | `k`                  | Delete the source buffer (gated) |
 | `B`   | block   | —         | `B $40` or `B`       | Set block size (expression; 0 or an error keeps it); always shows `; blk=XXXX`.  Rejects trailing garbage. |
-| `C`   | color   | —         | `C 6`, `C 06`, `C 0e6`, `C` | Set fg / bg+fg / border+bg+fg from 1–3 adjacent hex digits; bare = show.  See [§ `C`](#c--color-uppercase). |
+| `C`   | color   | —         | `C 0e6`, `C` (c128 `C 0e673`) | Set border, background, foreground from exactly three adjacent hex digits (c128: five, then the VDC's background and foreground; m65: up to twelve bytes); bare = show.  See [§ `C`](#c--color-uppercase). |
 | `u`   | cpu     | —         | `u 6502`, `u 6510`, `u 45gs02` | Set the CPU mode for `.`, `a` and the disassembler; always shows the modes. |
 | `Q`   | quit    | —         | `Q`                  | Exit CSE (gated) |
 | `R`   | reset   | —         | `R`                  | Warmstart (gated); ends any debug session, redraws the screen |
@@ -1942,39 +1942,37 @@ BASIC's `SYS` starts a program.
 
 ### `C` — Color (uppercase)
 
-**c64.**  Takes 1, 2 or 3 adjacent hex digits — the last one, two or three of
-border, background, foreground, one loop over screen.s's three theme
-bytes (in that order, asserted) — and applies them at once
+**c64.**  Takes exactly three adjacent hex digits — border, background,
+foreground, one loop over screen.s's three theme bytes (in that order,
+asserted) — and applies them at once
 (`restore_colors`: border, background, colour RAM; on m65 also the
 highlighting palette, [screen.md § The highlighting
 palette](screen.md#the-highlighting-palette-m65) — and the colour RAM
 refilled with the new text colour, so every row on the screen takes
 it, the highlighting of rows drawn before included; a row drawn after
-is highlighted again); anything after
-the digits other than spaces / `;` is `;?syntax` and changes nothing.
+is highlighted again); fewer or more digits, or anything after
+the digits other than spaces / `;`, is `;?syntax` and changes nothing
+(the operator, 2026-12-06: the theme's length exactly, `THEME_N`).
 Every form ends with `; color: BGF` (border, background, foreground).
 Tests: `TestColorApply`, the `C0x` case of
 `test_trailing_garbage_is_an_error_and_changes_nothing` (c64);
 test_m65_theme.py (m65).
 
-    C 6          text = blue
-    C 06         background = black, text = blue
     C 0e6        border = black, background = light blue, text = blue
     C            show the current colours
 
-**c128.**  The c64's command on the active display's own colours, raw
-([screen.md § Theme System](screen.md#theme-system), *On c128*).  In 40
-columns: the VIC's border, background, foreground, as the c64's; the
-VDC's two are kept.  In 80 columns: 1 or 2 digits, the last one or two
-of the VDC's background and foreground (its RGBI colours 0–F), the
-VIC's three kept; a third digit is `;?syntax` and changes nothing.  The
-attributes are refilled at once, as the colour RAM is in 40, and the
-form ends with the active display's colours: `; color: BGF` in 40
-columns, `; color: GF` in 80.  ESC X changes no colour: each display
-shows its own.  Tests: the colour tests of
+**c128.**  The c64's command over the c128's five theme nibbles, raw
+([screen.md § Theme System](screen.md#theme-system), *On c128*):
+exactly five digits — the VIC's border, background, foreground, then
+the VDC's background and foreground (its RGBI colours 0–F) — in either
+display; another count is `;?syntax` and changes nothing.  Both
+displays' colours are applied at once (the VDC's attributes refilled as
+the colour RAM is), and the form ends with the five: `; color: BGFbf`.
+ESC X changes no colour.  Tests: the colour tests of
 `tests/c128/test_c128_vdc_display.py`.
 
-    C 73         80 columns: background = light cyan, text = light blue
+    C 0e673      VIC: border black, background light blue, text blue;
+                 VDC: background light cyan, text light blue
 
 **m65** (Phase H14).  Takes up to twelve hex bytes of one or two
 digits, separated by blanks, by position: border, background,
