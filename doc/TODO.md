@@ -2609,9 +2609,13 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   before `RUN"AUTOBOOT.C128"` (the first try, pointing at it, gave
   `?SYNTAX ERROR IN 0` on x128); `c1541` writes its BAM back at the end
   of a run, so the sector's allocation is a `c1541` run of its own
-  between the format and the writes; `make run PLATFORM=c128` now
-  mounts the D71 and lets the C128 boot it (an autostart would wait for
-  a `READY.` the boot never shows).  `autoboot.c128` is 2 blocks (its
+  between the format and the writes; `make run PLATFORM=c128` at first
+  mounted the D71 and let the C128 boot it — slow on a true drive (~12 s
+  to the prompt without warp), so, by the operator (2026-12-06: *"Have
+  the d71 attached, but start the prg directly as with the c64."*), it
+  injects the PRG (`-autostartprgmode 1`, ~1.5 s) with `run.d71` on
+  unit 8, the D71's copy with the boot sector's `CBM` blanked (the boot
+  would come first otherwise: x128 has no switch for it).  `autoboot.c128` is 2 blocks (its
   REMs), the D71 1 230 blocks free.  Sizes: c128 **+18 B** as
   estimated (24 021 → 24 039, 25 B left in block 94); 6510, 6502, m65
   0.  Tests: test_c128_autoboot.py (6: the sector, the refusals, the
@@ -2620,6 +2624,14 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   test_c128_loader.py's run already);
   test_c128_d71.py's start is now the power-on boot from a copy whose
   stub carries C64's colours (`e6e23`), CSE's theme then theirs.
+
+- [x] **CONCRETE on every build** (the operator, 2026-12-06: *"Switch
+  c64 and c128 to the concrete theme."*; its border grey, `cbf1e`, the
+  same day): the Makefile's `THEME ?= CONCRETE` for all three; the
+  c128 D71's `autoboot.c128` follows (the c128 build's THEME).  Sizes 0
+  on every build (the theme bytes only).  Open: README's pictures — the
+  C64 and C128 shots of § A look are CLOUDY, the CONCRETE theme shot has
+  the old light-grey border (dev/shoot.py retakes them).
 
 ### Aligned with the C128 and the cartridges
 

@@ -221,18 +221,22 @@ def test_c128_disk_writes_its_d71_from_the_c128_release_prg():
     assert ".d64" not in r.stdout and "-exo" not in r.stdout
 
 
-def test_c128_run_starts_x128_with_its_d71():
+def test_c128_run_starts_x128_with_the_release_prg_and_a_d71_that_does_not_boot():
     """build_system.md § Build targets, *Run*: PLATFORM=c128 starts
     $(X128) — never x64sc, never a C64 build directory — with the c128
-    D71 on unit 8, which the C128 boots (its boot sector, autoboot.c128,
-    the release PRG); no autostart, which would wait for a READY. the
-    boot never shows."""
+    release PRG injected (`-autostartprgmode 1`) and on unit 8 run.d71,
+    the D71's copy with its boot sector's `CBM` blanked (else the C128
+    boots the disk first)."""
     r = _make_n("run", "PLATFORM=c128", "X128=/opt/x128")
     assert r.returncode == 0, r.stderr
-    start = [ln for ln in r.stdout.splitlines() if ln.startswith("/opt/x128 ")]
+    out = r.stdout.replace("\\\n", " ")
+    run = str(ROOT / "build/release/c128/run.d71")
+    assert f"cp {ROOT / 'build/release/c128/cse.d71'} {run}" in out
+    assert any(ln.endswith(f"-attach {run} -bpoke 1 0 0 0 0 0") for ln in out.splitlines())
+    start = [ln for ln in out.splitlines() if ln.startswith("/opt/x128 ")]
     assert len(start) == 1, r.stdout
-    assert "-autostart" not in start[0]
-    assert start[0].rstrip().endswith("-8 " + str(ROOT / "build/release/c128/cse.d71"))
+    assert "-autostartprgmode 1 -autostart" in start[0] and "build/release/c128/cse-c128.prg" in start[0]
+    assert start[0].rstrip().endswith("-8 " + run)
     assert "x64sc" not in r.stdout and "/6510/" not in r.stdout
 
 

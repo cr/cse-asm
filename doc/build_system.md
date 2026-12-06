@@ -359,7 +359,7 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Bundle | `make bundle` | The three platforms' releases, then the release bundle in `build/bundle/` ([§ The release bundle](#the-release-bundle)) |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
 | Disk (single) | `make disk` | `c64`: a D64 per build in the build dir (for quick iteration); `m65`: as `release`, the distribution D81; `c128`: the release PRG on `build/release/c128/cse.d71` ([§ The c128 builds](#the-c128-builds)) |
-| Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: its D71 on unit 8, which the C128 boots; `X128=` names the binary) |
+| Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG injected, a copy of its D71 that does not boot on unit 8; `X128=` names the binary) |
 | Tables | `make tables` | Run the generators, `dev/mnemonic_tables.py`, `dev/dasm_tables.py` and `dev/help_text.py`, when a generator or its input is newer than `build/.tables.stamp` ([§ Table generation](#table-generation)) |
 | Tests | `make test` | Build both debug + release, check the ROMs, then run pytest on its `testpaths` (Tier U and Tier I; Tier X runs by path, [§ Running tests](#running-tests)) |
 | Check ROMs | `make check-roms` | Fail with copy instructions when `rom/kernal_cbm.bin` is missing (a prerequisite of `test`) |
@@ -397,7 +397,7 @@ absolute address.
 | `PLATFORM` | `c64` | Target platform (`c64` / `m65` / `c128`).  `c128` builds the C128 PRG ([§ The c128 builds](#the-c128-builds)): `release`, `debug`, `size`.  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
 | `XMEGA65` | `/Applications/xmega65.app/Contents/MacOS/xmega65` | The xmega65 executable: `make run PLATFORM=m65` starts it, and `tests/xmega65.py` reads the same environment variable (Tier X, the M65Emu recordings) |
 | `CPU` | `6510` on `c64`; `45gs02` on `m65` (fixed) | Target CPU for `run`/`disk`/`size` (`c64`: `6502` / `6510`; any other is refused) |
-| `THEME` | `CLOUDY` (m65: `CONCRETE`) | Named theme or hex code: five digits, the VIC's three and the VDC's two (`make themes` for list); the C64 and m65 builds read the first three and take three, the c128 build needs five |
+| `THEME` | `CONCRETE` | Named theme or hex code: five digits, the VIC's three and the VDC's two (`make themes` for list); the C64 and m65 builds read the first three and take three, the c128 build needs five |
 | `TAB_WIDTH` | `8` | Editor tab-stop column width |
 | `VERSION` | `1.1.1` | Version string embedded in splash + D64 / D81 label |
 | `C128_BOOT_MSG` | `cse $(VERSION)` | The c128 D71's boot message: the KERNAL prints `BOOTING <message>...` ([§ The c128 builds](#the-c128-builds)) |
@@ -455,7 +455,7 @@ Passed as `make OPTION=value`:
 | `PLATFORM` | `c64` `m65` `c128` | `c64` | Selects the platform's builds ([§ Builds and CPU sets](#builds-and-cpu-sets)); sets `PLATFORM_C64`, `PLATFORM_M65` or `PLATFORM_C128` |
 | `CPU` | `c64`: `6502` `6510`; `m65`: `45gs02` (fixed) | `6510` / `45gs02` | Selects the build within the platform; sets its defines ([§ Builds and CPU sets](#builds-and-cpu-sets)) |
 | `ROMSET` | `cbm` `mega` | `cbm` | ROM set for `make run` (see below) |
-| `THEME` | name or hex | `CLOUDY` (m65: `CONCRETE`) | Colour theme for the REPL |
+| `THEME` | name or hex | `CONCRETE` | Colour theme for the REPL |
 | `TAB_WIDTH` | 1 2 4 8 16 32 | `8` | Editor tab stop interval.  A power of two, so `col mod TAB_WIDTH` is a single `and`; any other value is a build error.  8 matches every C64-era toolchain convention. |
 
 ### Builds and CPU sets
@@ -761,16 +761,16 @@ writes the two parts:
   `c1541` writes its BAM back at the end of a run — before any file is
   written;
 - **`autoboot.c128`**, BASIC 7 tokenised by `petcat -w70 -l 1c01`, one
-  linear program from the c128 build's `THEME` (CLOUDY by default, so
+  linear program from the c128 build's `THEME` (CONCRETE by default, so
   the stub starts as the built-in look and is the place to change it):
 
       10 rem cse's colours: edit the values, keep line 20 (cse 1.1.1)
       20 poke 656,197: rem marker ($0290): the values below are cse's
-      30 poke 657,15: rem vic border: light grey
-      40 poke 658,12: rem vic background: grey
-      50 poke 659,1: rem vic text: white
-      60 poke 660,14: rem vdc background: light grey
-      70 poke 661,15: rem vdc text: white
+      30 poke 657,12: rem vic border: grey
+      40 poke 658,11: rem vic background: dark grey
+      50 poke 659,15: rem vic text: light grey
+      60 poke 660,1: rem vdc background: dark grey
+      70 poke 661,14: rem vdc text: light grey
       80 run "cse"
 
   `run "cse"` loads the PRG over the stub and runs it; its loader takes
@@ -784,9 +784,14 @@ with the KERNAL's fast serial: the release ships it raw on this D71
 (C7).  `make release PLATFORM=c128` writes the D71 too, as the m65's
 release writes its D81; `make disk PLATFORM=c128` is that release.  `make run PLATFORM=c128`
 builds that disk and starts `x128` with the user's own configuration
-(its ROMs, its window, the 40 / 80 key as set there) and the D71 on
-unit 8, which the C128 boots (on a 1571: `x128`'s drive type is the
-user's configuration).
+(its ROMs, its window, the 40 / 80 key as set there), the release PRG
+injected and run as the C64's `make run` starts its PRG
+(`-autostartprgmode 1`: VICE's default, a file system on unit 8, finds
+nothing beside an image there), and on unit 8 `run.d71`, the D71's copy
+with its boot sector's `CBM` blanked — the C128 would boot the D71 at
+power-on before the autostart, which takes seconds on a true drive (on
+a 1571: `x128`'s drive type is the user's configuration).  The
+distribution D71 stays as built.
 
 ### Segments by visibility
 

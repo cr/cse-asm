@@ -194,7 +194,7 @@ directives on one page.
 
 ## A look
 
-The C64 and the C128 in CLOUDY, the MEGA65 in CONCRETE — each one's
+The C64, the C128 and the MEGA65 in CONCRETE — each one's
 default theme.
 
 <table>
@@ -262,11 +262,10 @@ one with `make THEME=NAME`, or any border, background and foreground
 as hex digits, `make THEME=cb514` (on the C64 and the MEGA65 three do,
 `make THEME=cb5`; the C128 takes its 80 columns' background and
 foreground as two more) — and the `C` command changes
-the colours while it runs.  CLOUDY is the default on the C64 and the
-C128, CONCRETE on the MEGA65 (the syntax highlighting reads best on
-its dark grey) —
-the built-in ones; the MEGA65's disk starts CSE in CONCRETE too, its
-boot stub's `default`, unless its GOSUB is changed (below).
+the colours while it runs.  CONCRETE is the default on all three
+(the MEGA65's syntax highlighting reads best on its dark grey) — the
+built-in one; the MEGA65's and the C128's disks start CSE in CONCRETE
+too, from their boot stubs, unless you change them (below).
 The pictures below show the C64's start screen in each theme.
 
 **On the C64 and the C128**, `C` takes one to three adjacent hex
@@ -333,8 +332,8 @@ machine the boot stub has not run on since power-on.
 
 <table>
 <tr>
-  <td align="center" width="33%"><img src="img/theme-CLOUDY.png" width="240" alt="CLOUDY"><br><sub>CLOUDY <code>fc1</code><br><i>C64 default</i></sub></td>
-  <td align="center" width="33%"><img src="img/theme-CONCRETE.png" width="240" alt="CONCRETE"><br><sub>CONCRETE <code>cbf</code><br><i>MEGA65 default</i></sub></td>
+  <td align="center" width="33%"><img src="img/theme-CLOUDY.png" width="240" alt="CLOUDY"><br><sub>CLOUDY <code>fc1</code><br>&nbsp;</sub></td>
+  <td align="center" width="33%"><img src="img/theme-CONCRETE.png" width="240" alt="CONCRETE"><br><sub>CONCRETE <code>cbf</code><br><i>the default</i></sub></td>
   <td align="center" width="33%"><img src="img/theme-ASPHALT.png" width="240" alt="ASPHALT"><br><sub>ASPHALT <code>fc0</code><br>&nbsp;</sub></td>
 </tr>
 <tr>
@@ -1548,7 +1547,7 @@ press RESET, or type `BOOT`) with the disk in the drive and it prints
   background and text (decimal, 0–15) —, line 80 runs CSE, which starts
   in them.  Find colours with `C` in CSE (in each display), quit (`Q`),
   `DLOAD "AUTOBOOT.C128"`, change the POKEs, `DSAVE "@AUTOBOOT.C128"`.
-  Without line 20 CSE starts in its built-in colours (CLOUDY).  The
+  Without line 20 CSE starts in its built-in colours (CONCRETE).  The
   boot message is the build's `C128_BOOT_MSG` (`make release
   PLATFORM=c128 C128_BOOT_MSG="my cse"`).
 
@@ -1561,7 +1560,7 @@ press RESET, or type `BOOT`) with the disk in the drive and it prints
 - **Speed.**  With the VDC CSE runs at 2 MHz (the VIC-II's picture
   does not survive that); with the VIC-II at 1 MHz.  Your program
   starts at 1 MHz and keeps what it sets.
-- **Colours.**  CLOUDY by default.  The VDC has its own sixteen
+- **Colours.**  CONCRETE by default.  The VDC has its own sixteen
   colours, and each theme names a background and a text colour of its
   own for them (the VDC has no border): in 80 columns `C` sets those
   two, raw, and in 40 the VIC's three.  The C128 theme is the machine's

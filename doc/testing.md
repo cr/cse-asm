@@ -1366,7 +1366,7 @@ typed `5`), a break after a program moved the VDC's screen address and
 turned its cursor on gets the KERNAL's layout back, the cursor off and
 the theme's background, `Q` leaves 1 MHz, a `j` in 80 columns starts
 the program at 1 MHz as BASIC's `SYS` does; the colours — the theme's
-five nibbles, CLOUDY in 40 columns (the VIC's registers, the colour
+five nibbles, CONCRETE in 40 columns (the VIC's registers, the colour
 RAM) and in 80 (register 26, `$F1` and every attribute), `C` in 80
 columns taking the VDC's two raw and recolouring at once, a third digit
 `;?syntax`, `C` in 40 columns leaving the VDC's two, every named theme

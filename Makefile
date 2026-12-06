@@ -170,18 +170,14 @@ else
 endif
 
 # ── Theme selection ──────────────────────────────────────────────────────
-# make THEME=fc1ef  →  border=F bg=C fg=1 (the VIC's), then the VDC's own
-# bg=E fg=F (CLOUDY, the C64 and c128 builds' default; m65's is CONCRETE,
-# cbf1e, where the highlighting reads best).  Predefined names: `make
+# make THEME=cbf1e  →  border=C bg=B fg=F (the VIC's), then the VDC's own
+# bg=1 fg=E (CONCRETE, every build's default: light grey on dark grey,
+# where the m65's highlighting reads best).  Predefined names: `make
 # themes` (screen.md § Theme System owns the table), or a hex code of
 # five digits, or three for the C64 and m65 builds (they read the first
 # three; the c128 build needs all five — no VDC pair is derived):
 # make THEME=cb514
-ifeq ($(PLATFORM),m65)
-  THEME ?= CONCRETE
-else
-  THEME ?= CLOUDY
-endif
+THEME ?= CONCRETE
 
 # Named theme → 3-digit hex code
 _THEME_MAP = CLOUDY=fc1ef CONCRETE=cbf1e ASPHALT=fc0e0 JIFFY=e612f \
@@ -485,6 +481,7 @@ bundle:
 # Uses the release profile.
 D64 = $(ROOT)build/release/$(_$(CPU)_SUBDIR)/cse.d64
 C128_D71 = $(ROOT)build/release/c128/cse.d71
+C128_RUN_D71 = $(ROOT)build/release/c128/run.d71
 
 .PHONY: disk
 ifeq ($(PLATFORM),m65)
@@ -534,8 +531,11 @@ $(TABLE_OUTS): $(TABLES_STAMP)
 # release's D81 on unit 8.  Never from
 # automation: Tier X starts xmega65 -headless (tests/xmega65.py).
 # c128: x128 with the user's own configuration (its ROMs, its windows,
-# the 40 / 80 key as set there), the c128 D71 on unit 8: the C128 boots
-# it (its boot sector, autoboot.c128, the release PRG).  Never from automation: Tier X starts x128 -console
+# the 40 / 80 key as set there), the release PRG injected and RUN
+# (-autostartprgmode 1: VICE's default, a file system on unit 8, finds
+# nothing beside an image there) and on unit 8 run.d71 — the D71 with
+# its boot sector's CBM blanked, else the C128 boots the disk at power-on
+# before the autostart, the slow way; the distribution D71 untouched.  Never from automation: Tier X starts x128 -console
 # (tests/x128.py).
 .PHONY: run
 ifeq ($(PLATFORM),m65)
@@ -543,7 +543,10 @@ run: release
 	$(XMEGA65) -prg $(ROOT)build/release/m65/cse-m65.prg -prgmode 65 -8 $(DIST_D81)
 else ifeq ($(PLATFORM),c128)
 run: disk
-	$(X128) -8 $(C128_D71)
+	cp $(C128_D71) $(C128_RUN_D71)
+	$(C1541) -attach $(C128_RUN_D71) -bpoke 1 0 0 0 0 0
+	$(X128) -autostartprgmode 1 -autostart $(ROOT)build/release/c128/cse-c128.prg \
+	  -8 $(C128_RUN_D71)
 else
 run: release
 	$(VICE) -kernal $(KERNAL_IMG) -basic $(BASIC_IMG) -chargen $(CHARGEN_IMG) \
@@ -692,7 +695,7 @@ help:
 	@printf "\nOptions (prefix any target):\n"
 	@printf "  %-20s %s\n" "PLATFORM=c64|m65"    "platform (default: c64; m65: one PRG, its D81)"
 	@printf "  %-20s %s\n" "CPU=6510|6502" "target CPU (default: 6510)"
-	@printf "  %-20s %s\n" "THEME=NAME|BGF"      "colour theme (default: CLOUDY; m65 CONCRETE)"
+	@printf "  %-20s %s\n" "THEME=NAME|BGF"      "colour theme (default: CONCRETE)"
 	@printf "  %-20s %s\n" "TAB_WIDTH=N"         "editor tab width, 1|2|4|8|16|32 (default: 8)"
 	@printf "  %-20s %s\n" "VERSION=STRING"      "version string (default: $(VERSION))"
 	@printf "  %-20s %s\n" "C128_BOOT_MSG=TEXT"  "the c128 D71's boot message (default: cse VERSION)"

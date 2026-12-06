@@ -582,11 +582,10 @@ is defined for backgrounds 0–15, § Bugs in TODO).
 VDC's background and foreground).  The C64 and m65 builds read the
 first three and take a three-digit code too; the c128 build needs all
 five and refuses three with a message — no VDC pair is derived.  The
-default is CLOUDY (`fc1ef`, white on grey) on the C64 and the c128
-builds, readable on a C64 monitor and in both C128 displays, and
-CONCRETE (`cbf1e`, light grey on dark grey with a grey border) on the m65,
-where the highlighting's colours read best (§ The highlighting
-palette; the Makefile's `THEME ?=` by platform).  The
+default is CONCRETE (`cbf1e`, light grey on dark grey with a grey
+border) on every build (the operator, 2026-12-06; the C64 and the c128
+had CLOUDY, `fc1ef`, until then), where the m65's highlighting colours
+read best (§ The highlighting palette; the Makefile's `THEME ?=`).  The
 Makefile maps names through `_THEME_MAP` and passes
 `-DTHEME_BOR=N -DTHEME_BG=N -DTHEME_FG=N`, and for a five-digit code
 `-DTHEME_VBG=N -DTHEME_VFG=N` ([build_system.md](../build_system.md)).
@@ -610,8 +609,8 @@ apart); C128 is the stock machine's colours instead, what a program
 started from BASIC sees: light green on dark grey with a light green
 border on the VIC, light cyan on black on the VDC (`c128_case.json`:
 `$F1` = `$07` at READY. in 80 columns; `c128_editor.json`: register
-26 = `$F0`).  CLOUDY (`fc1ef`) is a grey background and white text on
-the VIC, a light grey background and white text on the VDC.  The D71's
+26 = `$F0`).  CONCRETE (`cbf1e`) is light grey text on dark grey on
+the VIC, and on the VDC alike.  The D71's
 `autoboot.c128` hands CSE five values of its own at `$0290`, which the
 loader puts over the build's (`theme_defaults`) before `theme_init`
 copies them ([loader.md](loader.md), *On c128*).

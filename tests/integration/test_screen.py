@@ -40,12 +40,12 @@ def row_is(emu, row, sc):
 
 # ── the default theme, restore_colors ──────────────────────────────────────
 
-def test_the_default_theme_is_cloudy(cse_prg):
-    """The default THEME is CLOUDY, fc1: light grey, grey, white
+def test_the_default_theme_is_concrete(cse_prg):
+    """The default THEME is CONCRETE, cbf: grey, dark grey, light grey
     (screen.md § Theme System)."""
     emu = make_emu(cse_prg)
     assert [emu.memory[emu.sym(n)] for n in ("theme_border", "theme_bg", "theme_fg")] \
-        == [0xF, 0xC, 0x1]
+        == [0xC, 0xB, 0xF]
 
 
 def test_restore_colors(cse_prg):
