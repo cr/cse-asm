@@ -2573,6 +2573,62 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
+- [ ] **The c128's distribution mirrors the C64's: exomized on disk, a
+  D64 too** (the operator, 2026-12-06: *"There are plenty c128 users who
+  only have a 1541, so the platform also needs a d41 with just the
+  binary as distribution image. Both 1571 and 1541 especially are slow
+  enough to merit exo compression. Activate it for the on-disk prg on
+  the c128. The emulator run should still run the uncompressed prg,
+  though. Essentially the c64 system should be mirrored."*)  The 1541's
+  image is a D64 ("d41" read as the 1541's format).
+
+  **Recorded first (x128, 2026-12-06):** exomizer's C128 SFX (`sfx sys
+  -t128 -n`: 23 683 → 18 175 B, −23 %) — its stub `SYS7181`, its
+  decruncher at `$1C0D` (`sei`, `$FF00` = `$3F`) — decrunches the PRG and
+  enters the loader at `$1C0D` with the machine of a raw `RUN`
+  (c128_premise.json): SP, the stack above it, `$FF00`, `$D501–$D50B`,
+  `$D030`, the port, the vectors, `$0A04`, the 40 / 80 flag and window,
+  `$9D`, `$0A1C` and pages 2–3's unwritten cells all equal; X `$11`
+  (not 0) and P's C and Z set, which the loader's first instructions
+  overwrite; in the zero page BASIC's current line `$3B–$3C` (311, the
+  stub's line number, not 10 — inside `Q`'s `$01–$8F` snapshot, read by
+  no one: BASIC's warm start resets it) and eight KERNAL / decruncher
+  cells in `$9E–$FF`.  build_system.md's reason for shipping the c128
+  raw ("Exomizer's C128 decruncher would leave its own machine at the
+  `SYS`") does not hold.
+
+  **Delta (for the operator's Go):**
+  - **The c128 release** gains `cse-c128-exo.prg` (`exomizer sfx sys
+    -t128 -n -q`, as the C64's `-exo.prg` with the C128's target) beside
+    the raw `cse-c128.prg`.
+  - **The D71** holds the exomized PRG as `cse` (with its boot sector
+    and `autoboot.c128` as now: `RUN "CSE"` loads the SFX).
+  - **A D64**, `build/release/c128/cse.d64`, named `cse <VERSION>`, id
+    `01`: the exomized PRG as `cse` alone — the 1541 owner's disk (no
+    boot sector: `LOAD"CSE",8` and `RUN`, as the C64's D64).
+  - **The bundle**: `cse-c128-exo.prg` and `cse-c128.d64` added (nine
+    files), as the C64's `cse-c64-exo.prg` and `cse-c64.d64`.
+  - **`make run PLATFORM=c128`** unchanged: the raw PRG injected,
+    `run.d71` attached.
+  - **The budget gate** stays on the raw PRG (as the C64's).
+  - **Tests first:** test_makefile_guards — the c128 disk targets write
+    the exomized PRG to both images (and the D64 holds `cse` alone);
+    test_release_bundle — nine files, each disk's contents;
+    test_c128_autoboot — the D71's `cse` is the `-exo.prg`; Tier X
+    (x128): the D71 boots the SFX to CSE's prompt (as now, the file is
+    the SFX), and the SFX's premise against c128_premise.json (X and P's
+    C/Z excepted) — the recording above as a test, ~5 s; the D64 on a
+    1541: `LOAD"CSE",8`, `RUN` to the prompt (~+10 s of Tier X: 54 s
+    of 60 today — or the D64 case on the 1571's module instead, by the
+    operator's leave).
+  - **Docs:** build_system.md (§ The c128 builds' disk image and the
+    reason above replaced by the recording; the release bundle's table
+    and count; directory layout), README (§ Downloads table; § On the
+    C128: the D71 boots, the D64 for a 1541), testing.md (Tier X).
+  - **Cost:** 0 B in any PRG; the D71 and the D64 load 5.5 K less
+    (on a 1541 at the KERNAL's ~400 B/s, ~14 s less; the decrunch
+    ~1–2 s at 1 MHz).
+
 - [x] **`Q` on the c128 leaves the other display as CSE left it** (the
   operator, 2026-12-06: *"Q leaves the vdc screen filled with cse output
   and in lowercase mode. Is this something we need to address for the
