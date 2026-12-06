@@ -17,7 +17,7 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export io_init
         .export io_putc, io_repc, io_puts, io_puts_tmp
         .export pet_to_scr, scr_to_pet
-        .export io_puthex4, io_puthex2, io_putdec, io_putdec_pd
+        .export io_puthex4, io_puthex2, io_puthex1, io_putdec, io_putdec_pd
         .export io_utoa, dec_buf
         .export io_clear_eol
         .export io_getc, io_kbhit
@@ -663,6 +663,7 @@ io_is_tab:
 ; A = PETSCII char
 io_putc:
         jsr pet_to_scr         ; A = screen code
+io_putsc:                       ; A = a screen code (io_puthex1's)
         tay
         jsr _io_scr_setup      ; preserves Y
         tya
@@ -731,38 +732,26 @@ io_puthex4:
         ; fall through to puthex2
 
 ; ── io_puthex2 — write 2 hex digits ─────────────────────────
-; A = byte value
+; A = byte value; each digit through io_putc's tail (at the last
+; column the lo nibble overwrites the hi one, as io_putc does)
 io_puthex2:
         pha                     ; save byte
-        jsr _io_scr_setup
-        pla
-        pha                     ; save byte again
         lsr                     ; shift hi nibble down
         lsr
         lsr
         lsr
-        ldy IO_CX
-        jsr _hex_digit          ; hi nibble
-        jsr _col_clamp          ; at the last column the lo nibble
-        pla                     ;   overwrites it, as io_putc does
-        jsr _hex_digit          ; lo nibble
-        jmp _col_clamp
+        jsr io_puthex1          ; hi nibble
+        pla                     ; lo nibble: fall through
 
-; _hex_digit — the low nibble of A as a screen code ($30–$39, a–f
-; $01–$06) at _io_scr + Y; Y + 1.  Clobbers A.
-_hex_digit:
+; ── io_puthex1 — the low nibble of A as one hex digit, a screen code
+; ($30–$39, a–f $01–$06), written as io_putc writes
+io_puthex1:
         and #$0F
         cmp #10
         bcc :+
         sbc #$39                ; a–f: borrows (C = 0), so the adc
 :       adc #$30                ;   makes n − 9; 0–9: n + $30
-        SCR_STA _io_scr
-.ifdef PLATFORM_COLOUR_CELLS
-        lda io_colour           ; the cell's colour (Z = Y still)
-        SCR_COL_NEXT _io_col
-.endif
-        iny
-        rts
+        bpl io_putsc            ; (always: below $40)
 
 ; ── io_utoa — 16-bit unsigned to PETSCII decimal in dec_buf ──
 ;

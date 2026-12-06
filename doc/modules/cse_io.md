@@ -299,23 +299,22 @@ plain `lda (_io_tmp),y`: CSE's view is the CPU's (the c128's `$7E`).
   col 39 overwrite col 39
 - CUR_ROW unchanged
 
-### io_puthex2
+### io_puthex2 / io_puthex1
 
-**In:** A = byte value
+**In:** A = byte value (`io_puthex1`: its low nibble)
 **Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
 
-**Behavior:**
-1. Compute screen address from scr_lo/scr_hi[CUR_ROW]
-2. Write the digit of v >> 4 at CUR_COL
-3. Write the digit of v & $0F at CUR_COL + 1, clamped at 39 as
-   `io_putc` clamps: a pair started in the last column writes its
-   high digit there and then its low digit over it — nothing reaches
-   the next row
-4. Advance CUR_COL by 2 (clamped at 39)
+**Behavior:** `io_puthex2` writes the digit of v >> 4, then falls
+into `io_puthex1` for the digit of v & $0F.  Each digit is one
+`io_putc` cell — entered at `io_putsc`, `io_putc`'s tail after its
+`pet_to_scr` — so each advances CUR_COL clamped at 39 as `io_putc`
+does: a pair started in the last column writes its high digit there
+and then its low digit over it — nothing reaches the next row.
 
 **Output screen codes:** $30–$39 for 0–9, $01–$06 for a–f
-(lowercase), by arithmetic (`_hex_digit`: n + $30, or n − 9 from 10
-on) — no table.
+(lowercase), by arithmetic (n + $30, or n − 9 from 10 on) — no
+table.  `io_puthex1` is exported for log.s's `bank_dot` (c128: a
+bank's one digit).
 
 ### io_puthex4
 

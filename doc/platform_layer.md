@@ -1157,7 +1157,7 @@ colour of the cell an `SCR_STA` just wrote, Y unchanged: m65's Z is
 Y still) — the colour-cells trait, [§ Traits](#traits): on c64 `lda
 (ptr),y` / `sta (ptr),y`, on m65 the far access `FAR_LDA` / `FAR_STA`
 expand to (Z clobbered) — today's bytes on both.  Every
-access to a cell names them: cse_io.s (`io_putc`, `_hex_digit`,
+access to a cell names them: cse_io.s (`io_putc`,
 `io_clear_eol`), screen.s (`cursor_show`), editor.s
 (`ed_render_line`, `_sel_row`, `ed_status_pos`, `st_hex4`,
 `ed_render_status`, `_pr_draw`),

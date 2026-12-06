@@ -156,13 +156,13 @@ address, its one or two digits and the dot through `bank_dot` (below):
 
 ### bank_dot (c128)
 **In:** A = a bank (`$00`–`$13`).  **Out:** it in hex, one digit
-through `io_putc` or — a raw bank — two through `io_puthex2`, and `.`: a bank address's prefix `H.`, `info_line_head`'s and
+through `io_puthex1` or — a raw bank — two through `io_puthex2`, and `.`: a bank address's prefix `H.`, `info_line_head`'s and
 repl.s's `io_addr`'s (exported; `PLATFORM_FLAT` without
 `PLATFORM_WIDE`: the m65's wider prefix is repl.s's `put_bank`).
 **Clobbers:** A, X, Y.
 
 **Depends on:** cse_io (`io_putc`, `io_puts`, `io_putdec_pd`,
-`io_puthex4`, `io_clear_eol`, `_io_scr_setup`, `_io_scr`), screen
+`io_puthex4`, c128 `io_puthex2` / `io_puthex1`, `io_clear_eol`, `_io_scr_setup`, `_io_scr`), screen
 (`newline`; m65 `hl_pal`, `theme_fg`), zp (`rp_tmp`, m65 `io_colour`, `rp_ptr`, `rp_ptr2`, `rp_addr`, `rp_cnt`,
 `rp_save2`, `_info_mode`, `fk_chain`),
 strings (`str_free_suf`, `str_tag_prg`, `str_tag_out`)
