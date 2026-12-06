@@ -3849,10 +3849,7 @@ show_break_result:
         ; Regs.  cur_addr := brk_pc regardless of variant (and rp_addr,
         ; the disas's address).
         jsr emit_reg
-        lda brk_pc
-        sta rp_addr
-        lda brk_pc+1
-        sta rp_addr+1
+        jsr rp_brk
         SPACE_CPU
         jsr store_curaddr
 
@@ -4088,6 +4085,22 @@ direct:
         jmp log_err
 .endproc
 
+; ── cnt_blk — rp_cnt := block_size (`d`, `m`, `s`'s bare length);
+; rp_brk — rp_addr := brk_pc (the break panel, `t`'s pre-step row).
+; Clobber A; the other flags but N and Z kept (C: cmd_write's).
+cnt_blk:
+        lda block_size
+        sta rp_cnt
+        lda block_size+1
+        sta rp_cnt+1
+        rts
+rp_brk:
+        lda brk_pc
+        sta rp_addr
+        lda brk_pc+1
+        sta rp_addr+1
+        rts
+
 ; ═══════════════════════════════════════════════════════════
 ; cmd_disasm — 'd' command
 ;   rp_ptr = args (ignored)
@@ -4105,10 +4118,7 @@ direct:
 
         ; block_size bytes from addr: count them down (an instruction
         ; may end past the count); stop after one that wraps past $FFFF
-        lda block_size
-        sta rp_cnt
-        lda block_size+1
-        sta rp_cnt+1
+        jsr cnt_blk
 @loop:  lda rp_cnt
         ora rp_cnt+1
         beq @done
@@ -4214,10 +4224,7 @@ direct:
         jsr _require_eoi0
 
         ; Dump block_size bytes in 8-col rows
-        lda block_size
-        sta rp_cnt
-        lda block_size+1
-        sta rp_cnt+1
+        jsr cnt_blk
 
 @d_lp:  lda rp_cnt+1
         bne @d_full             ; ≥ 256 left: a full row
@@ -5110,10 +5117,7 @@ cmd_step_into:
         ; below for the post-step show_break_result emission.
         ; io_clear_eol wipes any leftover chars from the prior
         ; (possibly longer) info-row content.
-        lda brk_pc
-        sta rp_addr
-        lda brk_pc+1
-        sta rp_addr+1
+        jsr rp_brk
         jsr emit_dot
         jsr io_clear_eol
 @skip_log:
@@ -5958,7 +5962,11 @@ parse_ls_args:
 ; print_op_name — print "; verb "name"..." log line (stays open).
 ;   In: A/X = verb string ptr.  The name is fs_key's, "N:" before it
 ;   when its unit is not cur_device (repl.md § The unit prefix).
+;   print_load — the same with "load" (str_load_pfx).
 ; ═══════════════════════════════════════════════════════════
+print_load:
+        lda #<str_load_pfx
+        ldx #>str_load_pfx
 print_op_name:
         ldy #LOG_INFO
         jsr log_open_puts
@@ -6017,9 +6025,7 @@ print_op_name:
 
 @do_load:
 
-        lda #<str_load_pfx
-        ldx #>str_load_pfx
-        jsr print_op_name
+        jsr print_load
 
         jsr ed_load_source     ; A=error: 0=ok, 1=disk/empty, 2=too large
         beq seq_ok_done         ; A already reflects status (Z)
@@ -6036,9 +6042,7 @@ print_op_name:
         ldx #>str_load
         jsr mmu_gate            ; off the rest state: `;!mmu`, `load? y/n`
 .endif
-        lda #<str_load_pfx
-        ldx #>str_load_pfx
-        jsr print_op_name
+        jsr print_load
         jsr disk_prg_start      ; rp_addr the start; C=1: none
         bcs @fail
 .ifdef PLATFORM_DISK_ACC
@@ -6158,10 +6162,7 @@ seq_ok_done:
         lda rp_cnt
         ora rp_cnt+1
         bne @end_nonzero
-        lda block_size          ; bare: block_size, as a length
-        sta rp_cnt
-        lda block_size+1
-        sta rp_cnt+1
+        jsr cnt_blk             ; bare: block_size, as a length
         bcs @len                ; (C=1 from the mode's lsr: always)
 @end_nonzero:
         lda rp_cnt              ; end - start, once
@@ -7392,9 +7393,7 @@ cmd_data:
         jsr fs_name             ; fs_key: as written, a prefix its unit
         jcs get_filename::too_long
         jsr dat_here            ; the rows go in before the cursor's line
-        lda #<str_load_pfx
-        ldx #>str_load_pfx
-        jsr print_op_name       ; `; load "name"...`
+        jsr print_load          ; `; load "name"...`
         lda #0
         sta dat_n
         lda #<dat_byte
