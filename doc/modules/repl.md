@@ -130,7 +130,8 @@ disabled (`rp_dis_bp` = slot × `SLOT_SIZE`: × 4, on m65 × 6) enabled
 again, `rp_dis_bp` = $FF.
 Called by `post_run_cleanup` (a step landed), `cmd_step` (a step was
 refused) and main.s's `end_debug_body` (the session ended).
-**In:** `rp_dis_bp`.  **Out:** as above.  **Clobbers:** A, X.
+**In:** `rp_dis_bp`.  **Out:** as above.  **Clobbers:** A, X, Y
+(`dbg_step_clear`'s `bp_zero`).
 
 ### post_run_cleanup
 Called by `main_loop_top` after user code broke back into the kernel

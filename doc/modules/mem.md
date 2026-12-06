@@ -408,7 +408,11 @@ shadows: on m65 the KERNAL is mapped in every map.
 - `CCALL` does not nest (c64): an inner `CCALL` from cold code would
   find `kernal_out` = 2, leave the banking alone in `cold_enter` and
   then, in its `cold_leave`, clear the flag and bank the KERNAL in
-  under the running cold code.  No cold routine makes a `CCALL`.
+  under the running cold code.  No cold routine makes a `CCALL`, and
+  no resident routine that cold code calls does either (cold code
+  reaches `ed_render_status` through `ed_render`: the C64's workend
+  field is banked there by `KERNAL_BANK out` / `in`, which do nothing
+  inside a batch).
 - `debugger.s::peek_user` (step targets through a ZP vector) picks
   `userland_zp_buf` by `ZP_SAVE_LEN`: with the c64's `$80` the test
   is the address's bit 7 (and assumes `ZP_SAVE_LO` = 0), else a

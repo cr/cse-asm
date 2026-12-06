@@ -7561,7 +7561,7 @@ edit_plain:
 ; breakpoint cmd_step disabled (rp_dis_bp = slot × SLOT_SIZE) enabled again,
 ; rp_dis_bp := $FF.  Shared by post_run_cleanup (step landed), cmd_step
 ; (step refused) and main.s's end_debug_body (session ended).
-; Clobbers: A, X.
+; Clobbers: A, X, Y (dbg_step_clear's bp_zero).
 step_cleanup:
         lda #STEP_NONE
         sta step_state

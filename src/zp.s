@@ -376,7 +376,8 @@ scr_src:        .res 2          ; newline's scroll: the source row pointer
 
 ; ── editor.s: the clipboard's line (was disk.s's filename pointer's) ── $7A
 .ifndef PLATFORM_CELLS_IN_BSS
-cb_t:           .res 2          ; _sel_row: the row's line; _select: the mark's
+cb_t:           .res 2          ; _sel_row: the row's line's high byte; _select:
+                                ;   the mark's (cb_t+1; the low byte is unused)
 .endif
 
 ; ── editor.s: the open prompt (editor.md § Find and go-to) ─────────── $7C
@@ -434,8 +435,9 @@ ed_undo:        .res 1
 cb_s:           .res 2          ; editor.s: a start in the text
 cb_line:        .res 2          ; editor.s: _to_line's target / the line count
                                 ;   before a paste
-cb_t:           .res 2          ; editor.s: _sel_row: the row's line; _select:
-                                ;   the mark's
+cb_t:           .res 2          ; editor.s: _sel_row: the row's line's high
+                                ;   byte; _select: the mark's (cb_t+1; the low
+                                ;   byte is unused)
 asm_pass:       .res 1          ; asm_err.s: 0 = pass 0, 1 = pass 1
 .endif
 
