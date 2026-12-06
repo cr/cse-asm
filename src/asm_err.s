@@ -3,7 +3,7 @@
 ; asm_err.s — Assembler error state + longjmp unwind
 ;
 ; Owns the error-signalling contract for the single-line assembler
-; pipeline: asm_line -> addr_mode -> _au_read_val -> expr_eval.  Any
+; pipeline: asm_line -> addr_mode -> _au_read_val -> expr_eval_nb.  Any
 ; error anywhere in that chain lands here; the handler unwinds the
 ; 6502 SP to the snapshot taken at asm_line entry and returns 0 (Z = 1)
 ; to asm_line's caller in one step (longjmp-style).

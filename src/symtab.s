@@ -62,11 +62,12 @@ SYM_P0       = $40              ; pass-0 stamp (scope bit 6)
 .ifdef PLATFORM_SYM_512
 SYM_HEAP_SIZE = $1F00           ; the name heap's bytes: IOBSS, 3.0100-3.1FFF
 .else
-SYM_HEAP_SIZE = 2304            ; the name heap's bytes: KBSS, beside the table
+SYM_HEAP_SIZE = 2304            ; the name heap's bytes: IOBSS, under the I/O
 .endif
 
-; ── KBSS: the table and the name heap (c64: under the KERNAL; m65: the
-; data window's top) — the linker's places, doc/memory_design.md
+; ── KBSS: the table (c64: under the KERNAL; m65: the data window's
+; top); the name heap is IOBSS, below — the linker's places,
+; doc/memory_design.md
 .segment "KBSS"
 .ifdef PLATFORM_SYM_512
         .align 256              ; sym_probe: the table from a page (lo base 0)

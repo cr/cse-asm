@@ -196,7 +196,8 @@ expr_add_y:
 ;
 ; expr_eval owns its own KERNAL banking — callers don't manage
 ; it.  Symbol lookups inside the expression go through sym_lookup,
-; which reads sym_table / sym_heap under KERNAL.  By bracketing
+; which reads sym_table under the KERNAL and the name heap under the
+; I/O (c64: both with the KERNAL out, $01 = $34).  By bracketing
 ; the whole evaluation with one bank pair here, the inner
 ; sym_lookup calls keep this banking (they save and restore $01;
 ; inside an asm_assemble batch, kernal_out=1 makes both helpers
