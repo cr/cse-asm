@@ -33,7 +33,6 @@
         .import gb_insert, gb_backspace
         .import gb_cursor_left, gb_cursor_right, gb_home, gb_at_base
         .import gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len
-        .import check_buf_end
         .import update_workend
 
         .import io_sync, io_blip
@@ -315,7 +314,7 @@ _line_end:
         jsr _at_eol
         beq @r
         jsr gb_cursor_right
-        jmp _line_end
+        bne _line_end           ; (always: gb_cursor_right's inc, Z = 0)
 @r:     rts
 
 ; ── _peek_left — C=1: A = the byte before the cursor (gap_lo - 1, read
@@ -409,8 +408,8 @@ _sel_snap:
 .endproc
 
 ; ── skip_gap_scr — if ed_scr == gap_lo, set ed_scr = gap_hi; then
-; check_buf_end's carry (gap_buffer.s): C=1 at the text's end.
-; Uses ed_scr as the pointer (in/out)
+; C=1 at the text's end (ed_scr at BUF_END: page-aligned, the high
+; byte decides).  Uses ed_scr as the pointer (in/out)
 ; Clobbers: A
 .proc skip_gap_scr
         lda ed_scr
@@ -420,7 +419,9 @@ _sel_snap:
         cmp gap_lo+1
         bne @done
         jsr _ed_scr_ghi
-@done:  jmp check_buf_end
+@done:  lda ed_scr+1
+        cmp #>BUF_END
+        rts
 .endproc
 
 ; ── ed_sync_cursor — push editor cursor to KERNAL cursor ─────

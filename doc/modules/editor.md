@@ -219,7 +219,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one; the bar is the caller's (`ed_handle_key`: the position, or RETURN's full rebuild) |
 | `_copy_row` | X = source row, `ed_scr` = destination row | — | the whole width; X kept |
 | `skip_one_line` | `ed_scr` | `ed_scr` (advanced); C=1 | advance `ed_scr` past one line (C=1 at the text's end or from the CR's compare: `ed_render_line`'s overflow branches on it) |
-| `skip_gap_scr` | `ed_scr` | `ed_scr` = `gap_hi` when it was `gap_lo`; C=1 at the text's end | `check_buf_end`'s carry; clobbers A |
+| `skip_gap_scr` | `ed_scr` | `ed_scr` = `gap_hi` when it was `gap_lo`; C=1 at the text's end | `ed_scr`'s high byte against `BUF_END`'s (page-aligned); clobbers A |
 | `_ed_scr_row` | X = a row | `ed_scr` = the row's screen address (m65: with its bank) | |
 | `_ed_scr_top` / `_ed_scr_ghi` / `_ed_scr_glo` | — | `ed_scr` = `ed_top_ptr` / `gap_hi` / `gap_lo` | the buffer-pointer setters (m65: in `BANK_SRC`, their shared tail `_ed_scr_src`) |
 | `_ed_scr_back` | `ed_scr` | C=1: `ed_scr` one byte back, A = that byte; C=0: at `buf_base` | over the gap: at `gap_hi` it continues from `gap_lo`, so it reads the text's bytes only, never the gap's |
@@ -277,7 +277,7 @@ page-aligned, so the `BUF_END` compares read the high byte only
 ed_read_byte, gb_insert,
 gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
 gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len,
-check_buf_end, update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
+update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
 io_blip, io_is_tab, pet_to_scr, io_utoa, dec_buf, scr_lo, scr_hi), mem (c64:
 cold_enter, cold_leave), expr (parse_decimal: the go-to's number),
 disk (disk_save_seq, disk_load_seq,

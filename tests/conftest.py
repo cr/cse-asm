@@ -801,7 +801,6 @@ class GapBufferSymbols:
         self.ed_read_byte       = s["ed_read_byte"]
         self.ed_read_line       = s["ed_read_line"]
         self.ed_src             = s["ed_src"]
-        self.check_buf_end      = s["check_buf_end"]
         self.define_ws_syms     = s["define_ws_syms"]
         self.update_workend     = s["update_workend"]
 

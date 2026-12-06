@@ -46,7 +46,6 @@
         .export cb_len
         .export ed_read_rewind, ed_read_byte, ed_read_line
         .export ed_src, ed_src_text     ; the line loop's byte source (asm_src: .inc)
-        .export check_buf_end
         .export define_ws_syms, update_workend
 
         ; ZP vars (declared in zp.s)
@@ -492,14 +491,14 @@ _back_n:
 ; A/X = the end (exclusive).  The bytes between reversed in place.
 ; Clobbers A, Y, ed_scr, save_ptr.
 .proc gb_rev
-        sta ed_scr              ; ed_scr = the last byte
+        sta ed_scr              ; ed_scr = the end
         stx ed_scr+1
-        lda ed_scr
-        bne :+
+        SRC_BANKS
+@lp:    lda ed_scr              ; ed_scr - 1: the last byte, then the
+        bne :+                  ;   byte before the one just swapped
         dec ed_scr+1
 :       dec ed_scr
-        SRC_BANKS
-@lp:    lda save_ptr+1          ; while save_ptr < ed_scr
+        lda save_ptr+1          ; while save_ptr < ed_scr
         cmp ed_scr+1
         bcc @swap
         bne @r
@@ -514,13 +513,9 @@ _back_n:
         pla
         FAR_STA ed_scr
         inc save_ptr
-        bne :+
+        bne @lp
         inc save_ptr+1
-:       lda ed_scr
-        bne :+
-        dec ed_scr+1
-:       dec ed_scr
-        jmp @lp
+        bne @lp                 ; (always: the text below $FF00)
 @r:     rts
 .endproc
 
@@ -736,16 +731,6 @@ ed_src_text:
         tax                     ; -1
         rts
 @src:   jmp (ed_src)
-.endproc
-
-; ══════════════════════════════════════════════════════════
-; ══════════════════════════════════════════════════════════
-; Returns: C=1 if ed_scr >= BUF_END (past end), C=0 if still in buffer
-; (BUF_END page-aligned: the high byte decides).  Clobbers: A
-.proc check_buf_end
-        lda ed_scr+1
-        cmp #>BUF_END
-        rts
 .endproc
 
 ; ── gb_at_base — Z=1 when the cursor is at the text's start (gap_lo =

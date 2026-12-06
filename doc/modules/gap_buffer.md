@@ -7,7 +7,7 @@
 | File | Role |
 |------|------|
 | [`src/gap_buffer.s`](../../src/gap_buffer.s) | implementation |
-| [`tests/unit/test_gap_buffer.py`](../../tests/unit/test_gap_buffer.py) | test contract — Tier-U bundled coverage (40 tests) |
+| [`tests/unit/test_gap_buffer.py`](../../tests/unit/test_gap_buffer.py) | test contract — Tier-U bundled coverage (37 tests) |
 
 The editor's Tier I tests, [`tests/integration/test_editor.py`](../../tests/integration/test_editor.py)
 (owned by [editor.md](editor.md)), exercise this module transitively.
@@ -345,14 +345,6 @@ depend on this to compose repeated reads into a stream walk.
   what callers can rely on is that `read_ptr` is stable across
   repeated EOF calls.
 
-### check_buf_end
-**In:** `ed_scr` = pointer to check.
-**Out:** C=1 if `ed_scr >= BUF_END` (past end); C=0 if still in
-buffer — `BUF_END` page-aligned, the high byte decides.
-**Clobbers:** A.
-
-Shared helper for `editor.s`'s rendering code.
-
 ### define_ws_syms / update_workend
 **In:** none
 **Out:** `define_ws_syms` registers the `workstart` symbol at `$0800`
@@ -404,7 +396,7 @@ constants on m65.
 
 ## Test contract
 
-Full Tier U coverage via `tests/unit/test_gap_buffer.py` (40 tests).
+Full Tier U coverage via `tests/unit/test_gap_buffer.py` (37 tests).
 The tests check the interface — the text read back, the line count,
 the dirty flag, the refusals, the clipboard — not the gap's pointers:
 
@@ -419,7 +411,6 @@ the dirty flag, the refusals, the clipboard — not the gap's pointers:
 | `TestGbInsertFull` (1) | `gb_insert` on a full buffer: C = 0, the byte discarded, nothing written past the gap. |
 | `TestGbInitLeaf` (1) | `gb_init` does not reach the symbol table (`$0000`–`$0007` untouched with `_st_heap` = 0). |
 | `TestWorkspaceSymbols` (2) | `define_ws_syms` registers `workstart = $0800` and `workend = buf_base - 1`; `update_workend` tracks growth. |
-| `TestBufferBoundsState` (3) | `check_buf_end` below, at and past `BUF_END`. |
 | `TestClipboard` (13) | `gb_clip_copy` (the bytes before the cursor below `buf_base`, the text kept, dirty untouched; C=1 adds the CR; the old one dropped; refused below the floor, the old one kept), `gb_delete` (line count, dirty), `gb_clip_put` (twice, line count; empty and no-room refusals), the growth carrying it, cursor moves and deletes never touching it, the document wins (an insert drops it and grows; without one at the floor refused), the reader and line count never seeing it, `gb_clip_drop` / `gb_init`. |
 | `TestGbRev` (3) | `gb_rev` for 0, 1 and 300 bytes (empty, one, a page crossed). |
 

@@ -697,18 +697,17 @@ pointer assignment embedded inside it.
         cmp #>BUF_END
         ...
 
-; after: two helpers (skip_gap_scr + check_buf_end) called together
+; after: one helper, both phases (skip_gap_scr: C=1 at the end)
         jsr skip_gap_scr
-        jsr check_buf_end
         bcs @eof
 ```
 
-The two helpers compose into a single logical operation.  Each
-call site drops from 13+ bytes to 6+branch.
+The helper is the single logical operation.  Each call site drops
+from 13+ bytes to 3+branch.
 
-Used in: `editor.s`'s `skip_gap_scr` with `gap_buffer.s`'s
-`check_buf_end` — `ed_render_line` (3 sites), `skip_one_line`,
-`ed_render_range`, `ed_scroll_up`, `ed_scroll_down`, `line_vwidth`.
+Used in: `editor.s`'s `skip_gap_scr` (its end test inline since Code
+review 11, the separate `check_buf_end` gone) — `ed_render_line`,
+`skip_one_line`, `line_vwidth_from` and the find's `_match`.
 
 ### 25. Swap register roles to eliminate BSS and shuffling
 

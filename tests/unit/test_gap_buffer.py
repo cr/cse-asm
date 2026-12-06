@@ -19,7 +19,6 @@ Public surface of gap_buffer.s:
   gb_ensure_room                                — buffer growth
   ed_read_rewind, ed_read_byte, ed_read_line    — sequential reader
   ed_total_lines, clip_base                     — BSS state
-  check_buf_end                                 — scan terminator
   gb_clip_copy, gb_delete, gb_clip_put, gb_clip_drop, gb_rev
 """
 
@@ -358,19 +357,6 @@ class TestWorkspaceSymbols:
         after = self._lookup(cpu, mem, gb_syms, gb_syms.s_workend)
         assert after == (_buf_base(mem, gb_syms) - 1) & 0xFFFF
         assert after < initial
-
-
-# ── check_buf_end ─────────────────────────────────────────────
-
-class TestBufferBoundsState:
-
-    @pytest.mark.parametrize("off,past", [(-1, 0), (0, 1), (1, 1)])
-    def test_check_buf_end(self, gb_syms, off, past):
-        """C=1 at or past BUF_END, C=0 below it."""
-        cpu, mem = make_cpu(gb_syms)
-        _w(mem, gb_syms.s["ed_scr"], gb_syms.BUF_END + off)
-        _jsr(cpu, mem, gb_syms.check_buf_end)
-        assert cpu.p & 1 == past
 
 
 # ── The clipboard below the text (gap_buffer.md § The clipboard below the
