@@ -396,10 +396,13 @@ pattern](#gating-pattern)); a rarely used body goes behind `@h_cold`
   expression error; `try_expr` has already printed `;?expr <detail>`.
   A command with an optional argument acts on "empty" only and does
   nothing on an error ([§ Single-expression command contract](#single-expression-command-contract)).
+  `try_expr::now` has no empty case (an empty line is the expression's
+  error): `?` on c64 and c128.
 - `try_expr_or_err` — `try_expr`, then on success
   `_require_eoi_or_err` on the rest of the line.  Same C/Z results;
   trailing garbage never returns (pop-trick).
-- `_require_eoi_or_err` — Y = offset from `rp_ptr`; accepts only
+- `_require_eoi_or_err` — Y = offset from `rp_ptr` (`_require_eoi0`:
+  from `rp_ptr` itself, Y = 0); accepts only
   blanks (space, $A0, tab: `io_is_blank`) then NUL or `;`.  On anything else it pops its
   caller's return address and jumps to `log_err` (`;?syntax`), whose
   `rts` returns to `main_loop`: the handler body stops at the check.

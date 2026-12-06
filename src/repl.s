@@ -1535,8 +1535,7 @@ m_range:
         dex
         bne :-
         sta m_mb
-@eoi:   ldy #0
-        jsr _require_eoi_or_err
+@eoi:   jsr _require_eoi0
         lda m_e                 ; the blocks: the high byte / 32, the last
         lsr
         lsr
@@ -1644,8 +1643,7 @@ m_page: asl
 ; a `; cpu  AAAA` row each, or `;?unmapped` (the pages through far_user,
 ; as the listing reads them).
 m_find:
-        ldy #0
-        jsr _require_eoi_or_err
+        jsr _require_eoi0
         lda #0
         sta map_kind            ; the rows printed
         sta map_start
@@ -2579,7 +2577,11 @@ parse_hex2_ptr1:
 ; on log_err's RTS popping exec_line's caller.  A NESTED sub-proc
 ; (caller of caller of exec_line) MUST NOT call this helper —
 ; would discard the wrong frame.
+;
+; _require_eoi0 — the same from (rp_ptr) itself (Y = 0).
 ; ═══════════════════════════════════════════════════════════
+_require_eoi0:
+        ldy #0
 _require_eoi_or_err:
 @lp:    lda (rp_ptr),y
         beq @ok
@@ -2677,10 +2679,8 @@ try_addr_or_err:
 .proc try_expr_or_err
         jsr try_expr
 ::try_eoi:
-        bcc @r                  ; empty/error — return as-is
-        ldy #0
-        jmp _require_eoi_or_err ; tail-call (preserves stack contract)
-@r:     rts
+        bcs _require_eoi0       ; tail-call (preserves stack contract)
+        rts                     ; empty/error — return as-is
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
@@ -2688,6 +2688,8 @@ try_addr_or_err:
 ;   C=1: success (result in expr_val, rp_ptr advanced)
 ;   C=0, Z=1: empty (NUL or ';')
 ;   C=0, Z=0: expression error (`;?expr …` already printed)
+; try_expr::now — no empty case: an empty line is expr_eval's error
+;   (non-WIDE `?`; on WIDE ta_mode is this call's mode, not set here).
 ; ═══════════════════════════════════════════════════════════
 .proc try_expr
 .ifdef PLATFORM_WIDE
@@ -2697,9 +2699,8 @@ try_addr_or_err:
         sta ta_flat
 .endif
         jsr skip_end_ptr1
-        beq @empty
-        ; set expr_ptr = rp_ptr
-        lda rp_ptr
+        beq empty
+now:    lda rp_ptr              ; expr_ptr = rp_ptr
         sta expr_ptr
         lda rp_ptr+1
         sta expr_ptr+1
@@ -2736,7 +2737,7 @@ try_addr_or_err:
         lda #1                  ; Z=0: error, not empty
         clc
         rts
-@empty: lda #0                  ; Z=1: empty
+empty:  lda #0                  ; Z=1: empty
         clc
         rts
 .endproc
@@ -4194,8 +4195,7 @@ direct:
 @ed_done:
         ; Final-arg garbage check: reject non-EOW after the last HH
         ; (pop-trick), before any byte is written.
-        ldy #0
-        jsr _require_eoi_or_err
+        jsr _require_eoi0
 .ifdef PLATFORM_FAR
         jsr run_write_ok        ; the whole run: not into the ROM banks
                                 ;   (repl.md § Banks)
@@ -4219,8 +4219,7 @@ direct:
         ; rp_ptr is already skipped past whitespace and past any hex4
         ; ADDR we parsed.  Legit EOLs (NUL, ';', spaces-then-those)
         ; pass; anything else is garbage and aborts the dump.
-        ldy #0
-        jsr _require_eoi_or_err
+        jsr _require_eoi0
 
         ; Dump block_size bytes in 8-col rows
         lda block_size
@@ -7096,27 +7095,27 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @a_tail:
         jmp io_clear_eol
 @h_calc:; ? — calculator
+.ifdef PLATFORM_WIDE
         lda rp_ptr
         sta expr_ptr
         lda rp_ptr+1
         sta expr_ptr+1
-.ifdef PLATFORM_WIDE
         jsr expr_eval32         ; `?` takes 32 bits (expr.md § 32-bit values)
-.else
-        jsr expr_eval
-.endif
         cmp #2                  ; rc
         jcs expr_err_line
-
-        ; Single-expression command — reject trailing garbage
-        ; (Escape Analysis class-wide, via shared helper).
-        ; expr_eval advanced expr_ptr, not rp_ptr — sync first.
-        lda expr_ptr
-        sta rp_ptr
+        lda expr_ptr            ; expr_eval advanced expr_ptr, not
+        sta rp_ptr              ;   rp_ptr — sync first
         lda expr_ptr+1
         sta rp_ptr+1
-        ldy #0
-        jsr _require_eoi_or_err
+.else
+        jsr try_expr::now       ; nothing is expr_eval's error too;
+        bcs :+                  ;   rp_ptr past the expression
+        rts                     ; an error, printed
+:
+.endif
+        ; Single-expression command — reject trailing garbage
+        ; (Escape Analysis class-wide, via shared helper).
+        jsr _require_eoi0
 
         ; hex display
         ldy #LOG_INFO
@@ -7258,8 +7257,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta rp_ptr2
         lda #>dir_name
         sta rp_ptr2+1
-@d_txt: ldy #0
-        jsr _require_eoi_or_err ; (pops this handler on text after it)
+@d_txt: jsr _require_eoi0       ; (pops this handler on text after it)
         jsr fs_unit             ; X = the text's unit, Y = its prefix
         tya
         beq @d_exp
