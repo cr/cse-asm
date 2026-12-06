@@ -279,7 +279,7 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 | `hft_len` | 1 | `h` / `f`: the pattern's length; `T`: bit 7, the copy runs downwards |
 | `zp_stage_buf` | 8 (m65 16; `MEM_ROW_MAX`) | User-ZP staging buffer for `m` dump, `m` edit's parsed bytes, `.` disasm, `?`'s character bytes ([§ User-ZP view](#user-zp-view)) |
 | `wl_vcol` | 1 | `warn_long_lines`: visual column of the current line |
-| `wl_line` | 2 | `warn_long_lines`: 0-based line number |
+| `wl_line` | 2 | `warn_long_lines`: 1-based line number |
 
 **Depends on:** asm_src (`asm_assemble`, `seg_print_save`,
 `cpu_names`, `cpu_lookup`, `asm_set_cpu`; m65 `asm_def_bank`), asm_line (`asm_line`,

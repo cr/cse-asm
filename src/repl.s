@@ -5751,50 +5751,29 @@ TAB_MASK_WL = TAB_WIDTH - 1
 ; ═══════════════════════════════════════════════════════════
 .proc warn_long_lines
         jsr ed_read_rewind
-        lda #0
+        ldx #0                  ; line 1
+        stx wl_line+1
+        inx
+        stx wl_line
+        bne @new                ; always
+@eol:   jsr @check_vcol         ; a line ends: check it, count it
+        inc wl_line
+        bne @new
+        inc wl_line+1
+@new:   lda #0
         sta wl_vcol
-        sta wl_line
-        sta wl_line+1
-
 @byte:  jsr ed_read_byte
         cpx #$FF
-        beq @check_last         ; EOF
-
+        beq @check_vcol         ; EOF: the last line (an empty one never warns)
         cmp #$0D
         beq @eol
-
-        ; Compute visual width of byte
-        jsr io_is_tab           ; $A0 or $09
-        beq @tab
-        ; Non-tab: width = 1
-        inc wl_vcol
-        jmp @byte
-
-@tab:   ; next tab stop: vcol + TAB_WIDTH - (vcol & TAB_MASK)
-        ;                  = (vcol | TAB_MASK) + 1
+        jsr io_is_tab           ; $A0 or $09: to the next tab stop,
+        bne @one                ;   (vcol | TAB_MASK) + 1
         lda wl_vcol
         ora #TAB_MASK_WL
-        clc
-        adc #1
         sta wl_vcol
+@one:   inc wl_vcol
         jmp @byte
-
-@eol:   ; End of line — check if vcol > LINE_MAX
-        jsr @check_vcol
-        ; Advance line counter, reset vcol
-        inc wl_line
-        bne :+
-        inc wl_line+1
-:       lda #0
-        sta wl_vcol
-        jmp @byte
-
-@check_last:
-        ; EOF — check the last line if it had any content
-        lda wl_vcol
-        beq @done
-        jsr @check_vcol
-@done:  rts
 
 @check_vcol:
         lda wl_vcol
@@ -5806,20 +5785,14 @@ TAB_MASK_WL = TAB_WIDTH - 1
         ldx #>str_long
         jsr log_open_puts
         lda wl_line
-        clc
-        adc #1
-        sta rp_tmp
-        lda wl_line+1
-        adc #0
-        tax
-        lda rp_tmp
+        ldx wl_line+1
         jsr io_putdec
         jsr log_close
 @ok:    rts
 
 .segment "BSS"
 wl_vcol: .res 1                 ; visual column of the current line
-wl_line: .res 2                 ; 0-based line number
+wl_line: .res 2                 ; 1-based line number
 .segment "CODE"
 .endproc
 
