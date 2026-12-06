@@ -3823,8 +3823,7 @@ show_break_result:
         cmp #DBG_BRK
         bne @no_slot
         lda dbg_bp_hit
-        cmp #$FF
-        beq @no_slot
+        bmi @no_slot
         lda #' '
         jsr io_putc
         lda dbg_bp_hit
@@ -5029,8 +5028,7 @@ cmd_step_into:
         lda #$FF
         sta rp_dis_bp
         lda dbg_bp_hit
-        cmp #$FF
-        beq @no_disable
+        bmi @no_disable
 .ifdef PLATFORM_FLAT
         jsr slot_offset         ; X = slot × SLOT_SIZE
 .else
@@ -7309,8 +7307,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 
         ; delete hit breakpoint before continuing
         lda dbg_bp_hit
-        cmp #$FF
-        beq @c_enter
+        bmi @c_enter
         jsr dbg_bp_del
 @c_enter:
         ; User BRK skip: if brk_pc points at a $00 opcode (lazy-debug
@@ -7575,8 +7572,7 @@ step_cleanup:
         sta step_rom            ; the `;!rom` note's bit
         jsr dbg_step_clear
         ldx rp_dis_bp
-        cpx #$FF
-        beq :+
+        bmi :+
         lda #1
         sta bp_table+BP_FLAGS,x
 :       lda #$FF
