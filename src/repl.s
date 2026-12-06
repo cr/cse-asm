@@ -3575,10 +3575,9 @@ zp_ea:
 ; ═══════════════════════════════════════════════════════════
 .proc emit_mem
 .ifndef PLATFORM_GEOMETRY
-        cmp #0
-        bne @n0
-        lda #8
-@n0:    cmp #9
+        tax
+        dex
+        cpx #8
         bcc @ok
         lda #8
 @ok:    sta rp_opc              ; cols (borrowing rp_opc)
@@ -6658,25 +6657,24 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sta rp_ptr2
         lda info_map+1,x
         sta rp_ptr2+1
-        lda info_map+2,x
-        sta rp_addr
-        lda info_map+3,x
-        sta rp_addr+1
-        lda info_map+4,x
-        sta rp_cnt
-        lda info_map+5,x
-        sta rp_cnt+1
-        lda info_map+6,x
+        ldy #0                  ; the range: rp_addr, then rp_cnt (zp.s
+@f:     lda info_map+2,x        ;   declares them in a row); X past it
+        sta BP_ABS(rp_addr),y
+        inx
+        iny
+        cpy #4
+        bne @f
+        lda info_map+6-4,x
         sta rp_ptr
 .ifdef PLATFORM_BANKS
-        lda info_map+8,x
+        lda info_map+8-4,x
         sta info_bank
 .endif
         txa
         clc
-        adc #INFO_ROW
+        adc #INFO_ROW-4
         pha                     ; the next row
-        lda info_map+7,x
+        lda info_map+7-4,x
         sta rp_ptr+1
         beq @free               ; desc 0: a free row
         lda _info_mode
