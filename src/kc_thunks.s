@@ -22,7 +22,9 @@
 
 .ifdef PLATFORM_M65
         .export kc_go                   ; dev/m65_macros_test.s's thunk
+        .export thunk_first, thunk_last ; loader.s's gate reads every thunk's entry
 
+thunk_first:
         KC_THUNK CHKIN
         KC_THUNK CHKOUT
         KC_THUNK CHRIN
@@ -42,7 +44,9 @@
         KC_THUNK SYSFLAGS
         KC_THUNK UNLSN
         KC_THUNK VECTOR
+thunk_last:
         KC_THUNK CHROUT, last   ; the most called: falls into kc_go
+        .assert (thunk_last - thunk_first) .mod KC_THUNK_SIZE = 0 .and thunk_last - thunk_first < $100, error, "loader.s's gate: Y steps by KC_THUNK_SIZE"
 
 ; kc_go — A = the entry's low byte, the caller's A on the stack: the
 ; entry ($FFxx, through kc_vec: no self-modifying code) with B = 0,

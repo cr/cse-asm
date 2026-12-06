@@ -106,7 +106,8 @@ relocation is complete (on m65: the address it writes into the
 stub's cold target; on c128 also `c_exit_irq`, the exit stub's
 operand); on m65 also mem (the `BORDER` segment's image,
 which it copies to `STUB_BASE`, and `stub_cold`), screen
-(`theme_defaults`, which it patches from the boot stub's hand-off), the
+(`theme_defaults`, which it patches from the boot stub's hand-off),
+kc_thunks (`thunk_first`, `thunk_last`: the gate's entries), the
 Hypervisor's
 `hyppo_getversion` and `hyppo_rom_writeenable`
 ([platform_layer.md § Constants](../platform_layer.md#constants)),
@@ -222,7 +223,11 @@ image in bank 0):
 1. The gate, before anything is written: `hyppo_getversion` reports
    Hyppo 1.2 or later, and every jump-table entry CSE calls
    ([platform_layer.md § Constants](../platform_layer.md#constants))
-   holds `$4C` or `$6C`.  Otherwise the message through `CHROUT`, and
+   holds `$4C` or `$6C` — the entries read from the KERNAL thunks
+   themselves, each one's `lda #<entry` in the load image
+   (kc_thunks.s's `thunk_first` … `thunk_last`, `KC_THUNK_SIZE` apart:
+   [platform_layer.md § KERNAL calls](../platform_layer.md#kernal-calls)),
+   so the list checked is the list called.  Otherwise the message through `CHROUT`, and
    `rts` to BASIC.  The gate checks capabilities, not a ROM version
    number (ROM 920413, the floor, has no `VERSIONQ`).
 2. `sei`; reset the stack pointer to `STACK_TOP`.

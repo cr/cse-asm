@@ -746,7 +746,9 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; entry is $FFxx): m65 B = 0 around the call through kc_vec, c128 the
 ; trampoline kcall in common RAM.  `last` nonblank: the thunk falls
 ; into what must follow it, kc_go.
+KC_THUNK_SIZE = 5                       ; a thunk but the last (loader.s's gate)
 .macro KC_THUNK entry, last
+        .assert >(entry) = $FF, error, "KC_THUNK: an entry outside $FFxx (kc_go passes the low byte)"
         .export .ident(.concat("kc_", .string(entry)))
 .ident(.concat("kc_", .string(entry))):
         pha                             ; the caller's A on the stack

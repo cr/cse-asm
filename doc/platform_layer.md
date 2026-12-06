@@ -310,7 +310,9 @@ compatibility constraints](build_system.md#rom-compatibility-constraints)).
 A call site is 3 bytes; the entry runs with the thunk's and
 `kc_go`'s returns on the stack, 2 bytes more than an inline sequence
 would put there.  The last thunk falls into `kc_go`
-(`KC_THUNK entry, last`).  `KCALL` / `KJMP` import
+(`KC_THUNK entry, last`); `KC_THUNK` asserts the entry is `$FFxx`,
+and loader.s's gate reads the thunks' entries (`thunk_first` …
+`thunk_last`, `KC_THUNK_SIZE` = 5 apart).  `KCALL` / `KJMP` import
 `kc_<entry>`, so an entry without a thunk is an unresolved external
 at link time; a thunk nothing calls fails
 `test_m65_every_kernal_thunk_is_called` (the release map's imports;

@@ -51,7 +51,7 @@ The C128's ROM installation and the cartridges are planned
 ├─────────────────────────────────────────────────────────────────────┤
 │ L2  screen, symtab, log, asm_err                                    │  structured services
 ├─────────────────────────────────────────────────────────────────────┤
-│ L1  mem, cse_io, mn_classify (mn6 / mn7)                            │  primitive services
+│ L1  mem, cse_io, mn_classify (mn6 / mn7), kc_thunks (m65, c128)     │  primitive services
 ├─────────────────────────────────────────────────────────────────────┤
 │ L0  zp, strings, *_tables, oplen_tbl, dasm_mne_idx, help_text       │  pure data
 └─────────────────────────────────────────────────────────────────────┘
@@ -112,6 +112,7 @@ kernel re-entry
 | asm_err.s | 2 | Assembler error state + longjmp unwind (asm_error, asm_syntax_error, asm_expr_error, asm_cpu_error, asm_err_code) | [asm_err.md](modules/asm_err.md) |
 | mem.s | 1 | Memory manager: banking, ZP save/restore, segment queries, the m65 resident stub | [mem.md](modules/mem.md) |
 | cse_io.s | 1 | Raw screen I/O, keyboard, PETSCII→screencode | [cse_io.md](modules/cse_io.md) |
+| kc_thunks.s | 1 | m65, c128: the KERNAL-call thunks, one per entry the build calls | [platform_layer.md](platform_layer.md#kernal-calls) |
 | mn_classify.s | 1 | Build-time dispatcher: selects mn6 or mn7 | [mn_classify.md](modules/mn_classify.md) |
 | mn7.s / mn6.s | 1 | Perfect hash mnemonic classifier (mn7: 102 on c64-6510, 68 in the CMOS mode, 98 on m65; mn6: 56) | [mn_classify.md](modules/mn_classify.md) |
 | zp.s | 0 | Central zero-page layout (all user ZP + shared cross-module flags) | [zp.md](modules/zp.md) |
@@ -137,7 +138,7 @@ sibling permitted by [rule 2](#dependency-rules).
 
 | Module | → depends on |
 |---|---|
-| loader | main, mem (m65), zp (m65) (+ linker symbols) |
+| loader | main, mem (m65), zp (m65), kc_thunks (m65: the gate's entries) (+ linker symbols) |
 | main | repl, editor, help (m65), debugger, asm_line, breakpoints, gap_buffer, expr (m65), screen, symtab, log, mem, cse_io, strings, zp |
 | repl | main, asm_src, editor, disk, debugger, asm_line, breakpoints, gap_buffer, dasm, expr, symtab, screen, log, asm_err, mem, cse_io, strings, zp (+ linker symbols) |
 | asm_src | disk, asm_line, gap_buffer, expr, symtab, screen, log, asm_err, mem, cse_io, strings, zp |

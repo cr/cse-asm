@@ -182,6 +182,7 @@ zero_pages:
         .import __KDATA_SIZE__, __KCODE_SIZE__
         .import __FDATA_LOAD__, __FDATA_RUN__, __FDATA_SIZE__
         .import __BSS_RUN__, __BSS_SIZE__
+        .import thunk_first, thunk_last         ; kc_thunks.s: the entries CSE calls
 
 .segment "LOADER"
 
@@ -194,16 +195,18 @@ loader_entry:
         bne @entries                            ; 2.x or later
         cpx #2
         bcc @refuse
-@entries:
-        ldy #entries_end - entries - 1
-@entry: ldx entries,y
+@entries:                                       ; each thunk's `lda #<entry`
+        ldy #<(thunk_last - thunk_first)        ;   (kc_thunks.s), in the load image
+@entry: ldx thunk_first - __CODE_RUN__ + __CODE_LOAD__ + 2,y
         lda KERNAL_JUMP_PAGE,x
         cmp #$4C                                ; JMP abs
         beq @next
         cmp #$6C                                ; JMP (abs)
         bne @refuse
-@next:  dey
-        bpl @entry
+@next:  tya                                     ; (C = 1: the compare's equal)
+        sbc #KC_THUNK_SIZE
+        tay
+        bcs @entry
 
         ; ── 2. Interrupts off; the stack from its top ──
         sei
@@ -263,35 +266,6 @@ loader_entry:
         iny
         bne @msg
 @done:  rts
-
-; The low bytes of the jump-table entries CSE calls: each one asserted
-; to lie in KERNAL_JUMP_PAGE, or the gate would test a stray byte.
-.macro ENTRY e
-        .assert >(e) = >KERNAL_JUMP_PAGE, error, "a jump-table entry outside $FFxx"
-        .byte <(e)
-.endmacro
-entries:
-        ENTRY GETIN
-        ENTRY PLOT
-        ENTRY SETLFS
-        ENTRY SETNAM
-        ENTRY OPEN
-        ENTRY CLOSE
-        ENTRY CHKIN
-        ENTRY CHKOUT
-        ENTRY CLRCHN
-        ENTRY CHRIN
-        ENTRY CHROUT
-        ENTRY LOAD
-        ENTRY READST
-        ENTRY LISTEN
-        ENTRY UNLSN
-        ENTRY VECTOR
-        ENTRY SETBNK
-        ENTRY SCRORG
-        ENTRY SYSFLAGS
-        ENTRY SCANSTOPKEY
-entries_end:
 
 refusal:
         .byte "cse needs MEGA65 ROM 920413+ (Hyppo 1.2+)", $0D, 0
