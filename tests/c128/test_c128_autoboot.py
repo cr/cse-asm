@@ -68,8 +68,8 @@ def test_a_bad_message_is_refused(message):
 
 
 def test_the_stub_is_one_linear_program():
-    lines = c128_autoboot.stub("fc1ef", "1.2").strip().split("\n")
-    assert lines[0].startswith("10 rem ")
+    lines = c128_autoboot.stub("fc1ef").strip().split("\n")
+    assert lines[0] == "10 rem cse's colours: edit the values, keep line 20"   # no version to go stale
     assert lines[1] == "20 poke 656,197: rem marker ($0290): the values below are cse's"
     assert lines[2:7] == ["30 poke 657,15: rem vic border: light grey",
                           "40 poke 658,12: rem vic background: grey",

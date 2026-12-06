@@ -767,7 +767,7 @@ writes the two parts:
   linear program from the c128 build's `THEME` (CONCRETE by default, so
   the stub starts as the built-in look and is the place to change it):
 
-      10 rem cse's colours: edit the values, keep line 20 (cse 1.2)
+      10 rem cse's colours: edit the values, keep line 20
       20 poke 656,197: rem marker ($0290): the values below are cse's
       30 poke 657,12: rem vic border: grey
       40 poke 658,11: rem vic background: dark grey

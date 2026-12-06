@@ -104,7 +104,7 @@ def run(tmp_path_factory):
     work = tmp_path_factory.mktemp("d71")
     boot = work / "boot.d71"                           # the release's, another stub
     shutil.copy(D71, boot)
-    (work / "autoboot.bas").write_text(c128_autoboot.stub(BOOT_THEME, "test"))
+    (work / "autoboot.bas").write_text(c128_autoboot.stub(BOOT_THEME))
     subprocess.run(["petcat", "-w70", "-l", "1c01", "-o", str(work / "autoboot.prg"),
                     "--", str(work / "autoboot.bas")], check=True, capture_output=True)
     c1541("-attach", str(boot), "-delete", "autoboot.c128",

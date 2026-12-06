@@ -424,7 +424,7 @@ _d71:
 	@# in a c1541 run of its own (c1541 writes its BAM back at the end of
 	@# a run), before any file is written
 	python3 $(ROOT)dev/c128_autoboot.py $(_THEME_CODE) "$(C128_BOOT_MSG)" \
-	  $(_REL)/c128/boot.bin $(_REL)/c128/autoboot.bas $(VERSION)
+	  $(_REL)/c128/boot.bin $(_REL)/c128/autoboot.bas
 	$(PETCAT) -w70 -l 1c01 -o $(_REL)/c128/autoboot.prg -- $(_REL)/c128/autoboot.bas
 	$(C1541) -format "cse $(VERSION),01" d71 $(C128_D71)
 	$(C1541) -attach $(C128_D71) -bpoke 18 0 4 20 254

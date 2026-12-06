@@ -4,7 +4,7 @@ autoboot.c128 (build_system.md § The c128 builds).
 
 Owner: doc/build_system.md
 
-    python3 dev/c128_autoboot.py <BGFbf> <message> <sector.bin> <autoboot.bas> <version>
+    python3 dev/c128_autoboot.py <BGFbf> <message> <sector.bin> <autoboot.bas>
 
 <BGFbf> is the c128 build's theme code (five hex digits: the VIC's
 border, background, text, then the VDC's background and text); the
@@ -63,12 +63,12 @@ def sector(message):
     return out + bytes(256 - len(out))
 
 
-def stub(code, version):
+def stub(code):
     """autoboot.c128's text for the theme `code` (five hex digits)."""
     values = [int(c, 16) for c in code.lower()]
     if len(values) != 5:
         raise ValueError(f"theme {code!r}: five hex digits")
-    lines = [f"10 rem cse's colours: edit the values, keep line 20 (cse {version})",
+    lines = ["10 rem cse's colours: edit the values, keep line 20",
              f"20 poke {HANDOFF},{MARK}: rem marker (${HANDOFF:04x}): the values below are cse's"]
     for k, (v, (what, names)) in enumerate(zip(values, NAMES)):
         lines.append(f"{30 + 10 * k} poke {HANDOFF + 1 + k},{v}: rem {what}: {names[v]}")
@@ -77,11 +77,11 @@ def stub(code, version):
 
 
 def main(argv):
-    if len(argv) != 6:
+    if len(argv) != 5:
         sys.exit(__doc__.split("\n\n")[1])
-    code, message, sector_out, bas_out, version = argv[1:]
+    code, message, sector_out, bas_out = argv[1:]
     try:
-        boot, text = sector(message), stub(code, version)
+        boot, text = sector(message), stub(code)
     except ValueError as e:
         sys.exit(f"c128_autoboot.py: {e}")
     with open(sector_out, "wb") as f:
