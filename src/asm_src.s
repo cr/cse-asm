@@ -299,8 +299,8 @@ _edb_comma:
         jsr expr_skip_ws
         cmp #','
         bne _edb_rts
-        jsr expr_adv
-        jmp _edb_loop
+        jsr expr_adv            ; (Z = 0)
+        bne _edb_loop
 _edb_rts:
         rts
 
@@ -692,6 +692,7 @@ _log_msg:
         ldx _line_num+1
         jsr io_putdec
         puts s_err_sep          ; ": "
+_log_tail:                      ; (_row's too: the text pushed lo, hi)
         pla
         tax                     ; msg hi
         pla                     ; msg lo
@@ -903,13 +904,14 @@ _fail_err:                      ; fail: a file not read or not written
 _fail_row:
         jsr _fail_err
         lda asm_pass
-        beq @r
+        beq _fr_rts
         KIN
         lda #<fl_buf
         ldx #>fl_buf
         jsr log_info
         KOUT
-@r:     rts
+_fr_rts:                        ; (_row's pass 0 too)
+        rts
 
 ; _k_open / _k_close / _k_save / _k_orow — the stream opened for reading
 ; (X = its type; fs_open) and closed (fs_close), disk.s's disk_save_prg
@@ -969,7 +971,7 @@ _row_file:
 _row_proj:
         jsr _proj_ax
 _row:   ldy asm_pass
-        beq _row_rts
+        beq _fr_rts
         pha
         txa
         pha
@@ -978,14 +980,7 @@ _row:   ldy asm_pass
         lda #<str_tag_file
         ldx #>str_tag_file
         jsr log_open_puts       ; "; file "
-        pla
-        tax
-        pla
-        jsr io_puts
-        jsr log_close
-        KOUT
-_row_rts:
-        rts
+        jmp _log_tail           ; the name, the row closed, KOUT
 
 ; _kin / _kout — KIN / KOUT's bodies (c64): $01 bit 1 set / cleared, A
 ; and C kept.
@@ -1253,14 +1248,14 @@ d_bin:  jsr _fname              ; X = the name's length
         lda (expr_ptr),y
         jsr io_word_end
         bne @at
-        jsr expr_adv
-        jmp _bin_load
+        jsr expr_adv            ; (Z = 0)
+        bne _bin_load
 @noarg: lda _bin_m
-        bmi @go                 ; no load address: in line
+        bmi _bin_load           ; no load address: in line
         inc _bin_m              ; a PRG at its own: 2
 @at:    inc _bin_m              ; at the argument: 1
         lda asm_pass
-        beq @r                  ; the sizing pass: nothing of a placed file
+        beq _bin_rts            ; the sizing pass: nothing of a placed file
 .ifdef PLATFORM_ASM_CB
         lda asm_spc
         pha
@@ -1280,37 +1275,13 @@ d_bin:  jsr _fname              ; X = the name's length
 .endif
         lda _bin_m
         lsr
-        bcc @go                 ; 2: the file's own address (_bin_load)
+        bcc _bin_load           ; 2: the file's own address
         jsr d_org               ; the argument, as .org's
         lda asm_errors
         eor _dir_errs
         ora _oor
         bne _bin_back           ; refused: nothing read
-@go:    jmp _bin_load
-@r:     rts
-
-; _bin_back — a placed file's end: the program counter popped, a
-; segment there again.
-_bin_back:
-.ifdef PLATFORM_WIDE
-        ldx #3
-:       pla
-        sta expr_val,x
-        dex
-        bpl :-
-        jmp _set_org
-.else
-        pla
-        sta expr_val+1
-        pla
-        sta expr_val
-  .ifdef PLATFORM_ASM_CB
-        pla
-        jmp _org_spc
-  .else
-        jmp _set_org
-  .endif
-.endif
+                                ; (falls into _bin_load)
 
 ; _bin_load — .bin's file: opened, a PRG's load address read — at its
 ; own (_bin_m 2) the origin, in the open segment's bank; else dropped —,
@@ -1354,7 +1325,31 @@ _bin_load:
 @back:  lda _bin_m
         and #$7F
         bne _bin_back
+_bin_rts:                       ; (d_bin's sizing pass too)
         rts
+
+; _bin_back — a placed file's end: the program counter popped, a
+; segment there again.
+_bin_back:
+.ifdef PLATFORM_WIDE
+        ldx #3
+:       pla
+        sta expr_val,x
+        dex
+        bpl :-
+        jmp _set_org
+.else
+        pla
+        sta expr_val+1
+        pla
+        sta expr_val
+  .ifdef PLATFORM_ASM_CB
+        pla
+        jmp _org_spc
+  .else
+        jmp _set_org
+  .endif
+.endif
         SEG_XCODE
 
 ; _proj_ax — A/X := the project's name: cur_project_name, or "out"
@@ -1940,8 +1935,8 @@ BASIC_REM = $8F
 @ecp:   ldy #0
         lda (expr_ptr),y
         jsr @put
-        jsr expr_adv
-        jmp @exp
+        jsr expr_adv            ; (Z = 0)
+        bne @exp
 
 ; @put — append A to _insn_buf; on overflow drop the return address and
 ; report `too long` (ends the line).  Preserves Y.  Clobbers X.

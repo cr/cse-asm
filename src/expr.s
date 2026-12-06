@@ -170,7 +170,9 @@ skip_sp:
         beq :-
         rts
 
-; ── expr_adv — expr_ptr += 1.  Keeps A, X, Y.
+; ── expr_adv — expr_ptr += 1.  Keeps A, X, Y.  Out: Z = 0 — no text
+; buffer ends at $FFFF (expr_ptr never wraps to $0000 here), so a caller
+; may branch back on `bne`.
 expr_adv:
 _ex_adv_ptr:
         inc expr_ptr
@@ -1010,8 +1012,8 @@ _ex_ovfl:
 @ovfl_pla:
         pla
 @ovfl:  jmp _ex_ovfl
-@next:  jsr _ex_adv_ptr
-        jmp @loop
+@next:  jsr _ex_adv_ptr         ; (Z = 0)
+        bne @loop
 @done:  jmp _ex_class
 @shl1:  EX_ASL expr_val
         rts

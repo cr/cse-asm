@@ -104,7 +104,7 @@ go-to (the digits typed, ended by a NUL).
 | Routine | In | Out | Clobbers |
 |---|---|---|---|
 | `expr_skip_ws` | `expr_ptr` | `expr_ptr` past white space ($20, $A0, $09); A = the character there, Y = 0, Z = 0 (also at a NUL) | A, Y |
-| `expr_adv` | `expr_ptr` | `expr_ptr` + 1 | — |
+| `expr_adv` | `expr_ptr` | `expr_ptr` + 1; Z = 0 (no text buffer ends at `$FFFF`: a caller loops back by `bne`) | — |
 | `expr_add_y` | `expr_ptr`, Y | `expr_ptr` + Y | A |
 | `is_ident` | A | A folded (`fold_char_a`); C = 0 iff it is a letter $41–$5A, a digit or `.` | flags |
 | `parse_decimal` | `expr_ptr` at a digit | `expr_val` = the decimal number, `expr_ptr` past it; C = 1 past `$FFFF` (m65 `$FFFFFFFF`; m65 takes a flat literal `H.AAAA` first) | A, X, Y, `_ex_tmp` (m65 `_ex_digits`); ORs its class into `expr_wide` |
