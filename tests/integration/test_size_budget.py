@@ -26,8 +26,8 @@ BLOCK = 256
 
 # build → (release PRG, budget in whole 256-byte blocks)
 BUDGET = {
-    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      83),   # ≤ 21 248 B (2026-12-05: item 1, the l pre-check)
-    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  123),   # ≤ 31 488 B (2026-12-05: M5, M's MAP encoder)
+    "c64-6510":   (ROOT / "build/release/6510/cse.prg",      82),   # ≤ 20 992 B (2026-12-06: Code review 11)
+    "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  121),   # ≤ 30 976 B (2026-12-06: Code review 11)
 }
 
 

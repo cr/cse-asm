@@ -1057,7 +1057,10 @@ blocks back the same day: the 6502 81 (20 706 B), the c128 94
 (23 927 B, its floor `1.8800`).  Item 1's pre-check of a PRG `l`
 (the start, the directory's block count, CSE's regions and the source
 before the KERNAL's `LOAD`, on every platform; +154 B on each C64
-build) raised the 6510 to 83 and the 6502 to 82.  The
+build) raised the 6510 to 83 and the 6502 to 82.  Code review 11
+(2026-12-06, the whole code base at v1.2, the c64-6502 build retired
+the same day) took the 6510 to 82 (20 785 B), the m65 to 121 (30 894
+B) and the c128 to 93 (23 690 B, its floor still `1.8800`).  The
 same file holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
