@@ -2573,6 +2573,41 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
+- [ ] **`C` on the c128: one five-nibble form in both displays** (the
+  operator, 2026-12-06: *"Changed my mind on the VIC/VDC split of C.
+  Unify C to take five nibbles."*)  Item 5 made `C` act on the active
+  display's own colours (three digits in 40 columns, two in 80); the
+  theme stays five nibbles, `C` becomes display-independent.
+
+  **Delta (2026-12-06, for the operator's Go).**
+  - **`C` on the c128** takes the theme's five nibbles in either
+    display — the VIC's border, background, text, the VDC's background,
+    text — and `; color:` shows all five (`; color: cbf1e`).  ESC X
+    changes nothing (as now).  The C64 and the m65 unchanged.
+  - **The question — what fewer digits mean:**
+    - **(a) the last N of the five** (recommended): any suffix of the
+      theme code, the C64's own rule (`C 1` the text, `C c1` background
+      and text) carried to five.  On the c128: `C 1e` the VDC's pair,
+      `C f1e` the VIC's text and the VDC's pair, `C cbf1e` all.  The
+      cost of the rule: `C 6` there sets the VDC's text, not the VIC's —
+      a C64 habit (`C 0e6`) lands on the c128's last three, not on its
+      VIC three.
+    - **(b) 1–3 digits the VIC's last N, 4 the last four, 5 all five**:
+      the C64's habit keeps working in 40 columns; the VDC's pair only
+      through four or five digits.
+  - **Code:** `show_theme_colors` and `C`'s parse lose their `MODE_80`
+    branches; one constant, the theme's length (3; c128 5), sets the
+    digit cap, the last index and the row's span.  (a): c128 about
+    −24 B; (b): about −18 B.  C64 and m65 byte for byte.
+  - **Tests first:** test_c128_vdc_display.py's `C` tests (today's
+    per-display ones replaced): in each display `C cbf1e` sets the five
+    (register 26, the attributes, the VIC's registers, the colour RAM);
+    the shorter forms by the chosen rule; six digits `;?syntax`, nothing
+    changed; `C` shows five in either display.
+  - **Docs:** repl.md § `C` (c128), screen.md § Theme System (*On
+    c128*, *Runtime*), README (§ Themes, the command table's `C` row,
+    § On the C128 *Colours*), autoboot's REMs unchanged.
+
 - [x] **The D71 boots: a boot sector and `autoboot.c128`** (the
   operator, 2026-12-06: *"design a D71 autoboot block that runs
   autoboot.c128 and write that to the distribution image as part of the
