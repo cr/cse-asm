@@ -1836,7 +1836,10 @@ RAM 1 from the source up by the run's last byte; in RAM 0 the run's
 overlap with each row of a table, common RAM's routines, the
 interrupt page and the vectors; the MMU's `$D505–$D50A` where the
 address shows the I/O; RAM 2 and 3 never —
-`dest_ok` and `run_write_ok` its entries).
+`dest_ok` and `run_write_ok` its entries).  An `f` or `T` run that
+would carry past `$FFFF` into the next bank is refused (`;?range`,
+nothing written) — a source range across the bank edge is read, `h`
+searches across it; the m65 takes such a run whole (§ Banks).
 
 #### The MMU in `M` (c128)
 

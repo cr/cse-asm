@@ -12095,7 +12095,52 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   holds nothing — or what a `.bas` assembly put there, which `RUN`
   runs as today.
 
+- [ ] **Behavioural — after `Q`, BASIC 7's `RUN` fails on code at
+  `workstart`** (item 4 Part B, 2026-12-06).  The C64's exit clears
+  `BASIC_START − 1` (main.s's c64 path), the c128's leaves `0.1C00` as
+  the user left it: `@ 0.1C00`, `. lda #$01`, `Q`, then `RUN` — `?syntax
+  error`, also with `10 PRINT 42` typed (with `00` there: ` 42`).
+  Fix: `stx BASIC_START − 1` after `c_exit`'s `stx MMU_CR` (X = 0, bank
+  15 shows RAM 0's `$1C00`): +3 B of COMMON.
+- [ ] **Behavioural — a function-key expansion under way survives a
+  break** (item 4 Part B).  The C128 KERNAL's interrupt starts an
+  expansion (`$C6AD` → `$CF00`: `$D1` KYNDX, `$D2` KEYIDX) and `GETIN`
+  serves `$D1` before `NDX`; CSE's flush clears `NDX` alone
+  (platform.inc `IO_KBD_FLUSH`, screen.s).  F3 held while a program
+  loops, then RUN/STOP+RESTORE: CSE's REPL types `directory`
+  (`2001:directory`, `;?expr undef`); F7's `LIST` + RETURN would run
+  `l ist`.  Fix: `sta KYNDX` beside `sta NDX`, c128 only (on the C64
+  `$D1` is PNT): +2 B.
+- [ ] **Behavioural — an NMI before `take_break` puts `$04` into a
+  program's `$D506`** (item 4 Part B).  `irq_rcr` is one byte for the
+  IRQ's and the NMI's read: a program with `$D506` = `$00` that BRKs,
+  an NMI swept over the 46 steps to `save_userland_state` — at eight
+  (`c_entry` + 3 to `take_break`, RESTORE alone and RUN/STOP+RESTORE)
+  the program resumes with `$D506` = `$04` (the suite's sweep keeps
+  `$D506` = `$04` and cannot see it).  Fix: the NMI's read its own byte
+  (`nmi_rcr`), `@back128` restores from it, the userland NMI's path
+  copies it to `irq_rcr` before `take_break`: ~+8 B.
+- [ ] **Behavioural — `m` and the step read the zero page from physical
+  page 0 when the program moved it** (item 4 Part B).  `take_break`
+  puts P0 back at page 0 (debugger.s), `peek_user` reads
+  `userland_zp_buf`: with P0 at `0.13`, the program's `$10/$11` =
+  `$2040` (`0.1310`) and `0.0010` = `$2080`, `m $0010` shows `80 20`
+  and `t` over `JMP ($0010)` arms the step at `$2080` — the program runs
+  on to its own BRK.  Fix: on the c128 read CPU page 0 through
+  `um_p0`'s page (and that page from the image), or state the limit in
+  debugger.md.
+
 ### Bugs — both platforms
+
+- [ ] **Severe — `T` between a CPU address and a bank address always
+  copies upwards** (item 4 Part B, 2026-12-06; c128 and m65).
+  `transfer` (repl.s) takes two spaces for two RAMs (`eor` of the
+  flags, `bmi @up`): where they alias, an overlapping copy smears —
+  `T $2000 $20ff 0.2001` on the c128 leaves `0.2000–0.2100` all `00`
+  (the same copy within one space is right); the m65's `T $3000 $30ff
+  0.3001` likewise.  Fix: the direction by the 16-bit offsets alone (it
+  does not matter where the RAMs differ, and is right where they
+  alias): −4 B.
 
 - [x] **Behavioural — a 16-character project cannot save its binary**
   (M2's A1, Step 2 finding 5; recorded 2026-12-04 on `x128`'s
@@ -12477,6 +12522,24 @@ delta.
   back where it found it — one place in tests/emu_base.py, then the
   three paths' suites.
 
+- [ ] **Harness — the c128 tier's key wait has no bound** (item 4
+  Part B, 2026-12-06): tests/c128/conftest.py's `type_line` loops
+  `while emu.memory[NDX]` (a `sei; jmp *` program: still looping after
+  20 s, 10.2 M steps) and `idle`'s `while True` loops while main_loop
+  comes round with keys left.  Fix: a step budget, `TimeoutError` past
+  it; `idle`'s iterations counted.
+- [ ] **Harness — C128Emu's boot cache key leaves out emu_base.py and
+  m65emu/devices.py** (item 4 Part B): `_state_key` (harness.py) hashes
+  c128emu/*.py, the ROMs and c128_mem.json; the harness imports both
+  files.  Live: the key still loads the pickle of 4 December across
+  three later commits to them (none changed the c128's boot).  Fix: add
+  both to the hash.
+- [ ] **Cosmetic — dev/shoot.py draws the c128's 40 columns in the
+  C64's glyphs** (item 4 Part B): `chargen[base + …]` without
+  `+ 0x1000` (the ROM's lower half is the C64's set): img/c128-splash.png
+  and img/theme-C128.png match the C64's half in 43 and 48 cells, the
+  c128's in none.  Fix: `0x1000 +`, then retake the two shots.
+
 - [ ] **C128Emu's ConfigTear guard checks the wrong bytes** (the C128
   port's code review, 2026-12-03).  The rebuild fires inside the
   store, where py65's `pc` is the store's opcode + 1, so
@@ -12575,8 +12638,19 @@ delta.
   `sym_wide` back; no caller keeps `expr_ptr` live across one today.
   Fix: the two stores under `.ifdef PLATFORM_WIDE` (c128 −5 B).
 
-- [ ] **Hypotheses from the same review, not confirmed** (2026-12-03;
-  each to be reproduced before it is filed as a bug):
+- [x] **Hypotheses from the same review — reproduced 2026-12-06 (item 4's
+  Part B, C128Emu / M65Emu at e55dd481; probes outside the repo):**
+  seven confirmed and filed (§ Bugs — c128: `Q` and `0.1C00`, the
+  function-key expansion, `irq_rcr`, `peek_user` and P0; § Bugs — both
+  platforms: `T` across two spaces — **severe**; § Pre-release › Test
+  gaps: the unbounded key wait, the boot cache key, shoot.py's c128
+  glyphs), one a documented limit (`dest_ok` across `0.FFFF`: now in
+  repl.md § Banks (c128) too), one refuted (the m65's mode switch
+  through `BSOUT`: `vic_reset` takes CSE's own `scr_width` /
+  `scr_height`; ESC 4 / 5 then BRK left CSE in its 80 × 25,
+  `$D031 E0`, `$D058 50`).  The original entry: **Hypotheses from the
+  same review, not confirmed** (2026-12-03; each to be reproduced before
+  it is filed as a bug):
   - c128 `Q` leaves `0.1C00` as it is (the c64 clears `BASIC_START - 1`);
     with code assembled at `workstart`, BASIC 7's RUN may fail — if
     BASIC 7 needs the byte 0 as BASIC 2 does.
