@@ -25,7 +25,7 @@
         .export edit_plain              ; main.s: RUN/STOP's entry into the editor
 
 ; ── Imports: log.s ─────────────────────────────────────────
-        .import io_is_blank, io_is_tab  ; cse_io.s
+        .import io_is_blank, io_is_tab, io_word_end  ; cse_io.s
         .import log_open, log_open_puts, log_close
         .import log_line, log_err, log_warn, log_info
         .import prg_line, free_line
@@ -2436,17 +2436,13 @@ store_curaddr:
 
 ; ───────────────────────────────────────────────────────────
 ; is_eow_at_ptr1_y — is the byte at (rp_ptr),y an end-of-word?
-;   EOW = space ($20), NUL ($00), or ';' (comment start).
-;   Returns Z=1 on match, Z=0 otherwise.  Preserves X, Y.
-;   Clobbers A.
+;   EOW = NUL, ';' (comment start) or white space (space, $A0, $09):
+;   io_word_end's.  Returns Z=1 on match, Z=0 otherwise; A = the byte.
+;   Preserves X, Y.
 ; ───────────────────────────────────────────────────────────
 is_eow_at_ptr1_y:
         lda (rp_ptr),y
-        beq @r                  ; NUL → Z set
-        jsr io_is_blank
-        beq @r                  ; white space → Z set
-        cmp #';'                ; ; → Z set; anything else → Z clear
-@r:     rts
+        jmp io_word_end
 
 ; ───────────────────────────────────────────────────────────
 ; _hex_val_to_char — nibble (0-15) in A → PETSCII hex char
@@ -3056,6 +3052,8 @@ SPAN    .set 5                  ;   VDC's background and text
 ; sets them all.  Entered by exec_line's dispatch (a jmp: the error
 ; tails' rts returns from the command).
 ; ───────────────────────────────────────────────────────────
+c_pass = rp_save                        ; cmd_color: 0 check, 1 set
+c_val = rp_tmp2                         ;   the byte read
 .proc cmd_color
         lda #0
         sta c_pass
@@ -3067,8 +3065,7 @@ SPAN    .set 5                  ;   VDC's background and text
         iny
         bne @byte
 @nb:    cmp #0
-        beq @end
-        cmp #';'
+        jsr io_word_end
         beq @end
         cpx #12
         bcs @syn                ; a thirteenth byte
@@ -3086,10 +3083,7 @@ SPAN    .set 5                  ;   VDC's background and text
         sta c_val
         iny
 @sep:   lda (rp_ptr),y          ; then a blank, NUL or ';'
-        beq @val
-        cmp #';'
-        beq @val
-        jsr io_is_blank
+        jsr io_word_end
         bne @syn
 @val:   cpx #2                  ; border, background: 00-ff; the rest
         bcc @in                 ;   00-1f
@@ -3182,8 +3176,6 @@ c_names:
         .byte "symbol", 0, "error", 0, "warning", 0, "info", 0
 c_noff: .byte 0, 7, 18, 29, 35, 44, 51, 58, 66, 73, 79, 87
 .segment "BSS"
-c_pass: .res 1                          ; cmd_color: 0 check, 1 set
-c_val:  .res 1                          ;   the byte read
 c_k:    .res 1                          ;   the position shown
 .segment "CODE"
 .endif

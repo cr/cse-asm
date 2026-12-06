@@ -242,10 +242,10 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (74 bytes; 147 on c128, 170 on m65):** on c128 the rows marked
+**BSS (74 bytes; 147 on c128, 168 on m65):** on c128 the rows marked
 c128 beside them (C8a and C8b; the raw window's five cells moved to
 cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m65
-(41 bytes) and the wider `line_buf`,
+(39 bytes) and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
 | Variable | Size | Purpose |
@@ -265,7 +265,7 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 | `last_cmd` | 1 | Repeatable command byte |
 | `cur_save` | 2 | `j` / `g`: `cur_addr` before the start, restored on a cancel or refusal (`cur_stash`) |
 | `cur_save_spc` (m65, c128) | 3 (c128 1) | … and its space (`cur_flat`, m65 `cur_bank`) |
-| `c_pass`, `c_val`, `c_k` (m65) | 1 + 1 + 1 | `cmd_color` (§ `C`): the pass (0 check, 1 set), the byte read, the position shown |
+| `c_k` (m65) | 1 | `cmd_color` (§ `C`): the position shown (its pass, 0 check / 1 set, and the byte read are zp.s's `rp_save` and `rp_tmp2`) |
 | `block_size` | 2 | Block size |
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
 | `dat_n` | 1 | `D`: the open row's characters so far (0: a row starts; `DAT_ROW`, 36: its end); `$80`: the buffer was full |
@@ -302,7 +302,7 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 `userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
 `free_line`, `info_line*`, `puts_imm`; m65 `info_bank`), cse_io
-(`io_is_blank`, `io_is_tab`, the output and cursor routines; on m65
+(`io_is_blank`, `io_is_tab`, `io_word_end`, the output and cursor routines; on m65
 also the SYSFLAGS helper `PLAT_HYGIENE` imports), screen, strings,
 zp (`state`, `dbg_reason`, `warm_cont`, `ed_dirty`, `asm_cpu`, `cur_device`,
 `cur_project_name`, `fk_chain`, `run_user_pending`, `stop_cooldown`, `_info_mode`, `expr_ptr`, `expr_val`,
