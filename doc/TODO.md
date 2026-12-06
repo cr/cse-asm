@@ -2573,6 +2573,54 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
+- [ ] **One distribution folder, one naming scheme, every platform**
+  (the operator, 2026-12-06: *"make PLATFORM=c128 doesn't behave the
+  same as the other platforms. Make them all output the distribution
+  files to the same folder and with the same consistent naming
+  scheme."*)
+
+  **Today:**
+
+  | | c64 | m65 | c128 |
+  |---|---|---|---|
+  | PRG | `build/release/6510/cse.prg` | `build/release/m65/cse-m65.prg` | `build/release/c128/cse-c128.prg` |
+  | exomized | `build/release/6510/cse-exo.prg` | — | `build/release/c128/cse-c128-exo.prg` |
+  | disks | `build/cse-c64.d64` (`make disk`: also `build/release/6510/cse.d64`) | `build/cse-m65.d81` | `build/release/c128/cse.d71`, `cse.d64` |
+  | `make bundle` | copies all of them, renamed, into `build/bundle/` | | |
+
+  **Delta (for the operator's Go):**
+  - **One folder, `build/dist/`**, which every platform's `make` /
+    `make release` / `make disk` writes its distribution files into,
+    named as the bundle names them: `cse-<platform>.prg`,
+    `cse-<platform>-exo.prg` (c64, c128), `cse-<platform>.d64` /
+    `.d71` / `.d81`.  After `make` on each platform:
+    `cse-c64.prg`, `cse-c64-exo.prg`, `cse-c64.d64`; `cse-m65.prg`,
+    `cse-m65.d81`; `cse-c128.prg`, `cse-c128-exo.prg`, `cse-c128.d71`,
+    `cse-c128.d64`.
+  - **`make bundle`** = the three releases; the bundle *is*
+    `build/dist/` (no copy step, `build/bundle/` gone); CI uploads
+    `build/dist/`.
+  - **`make disk`** = `make release` on every platform (the C64's extra
+    per-CPU `build/release/6510/cse.d64` from the two-CPU days goes).
+  - **The build directories keep their intermediates** (objects, maps,
+    labels, the link's PRG): the distribution files are copied from
+    there.  *The question:* also rename the C64's build directory
+    `6510` → `c64` and its PRG `cse.prg` → `cse-c64.prg`, so build
+    directories and names are `build/<profile>/<platform>/cse-<platform>.prg`
+    on all three — consistent, but ~30 files follow the path (tests,
+    dev tools, docs, the skill's reference); or keep them, the
+    distribution folder being the contract.
+  - **`make run`** reads the PRG and the disk from `build/dist/` (c128:
+    `run.d71` stays a scratch copy in its build directory).
+  - **Tests first:** test_makefile_guards (each platform's release
+    writes its files to `build/dist/` under the scheme; `disk` is
+    `release`), test_release_bundle (the bundle is `build/dist/`, nine
+    files), the c128 tests and Tier X modules that open the D71 / D64.
+  - **Docs:** build_system.md (§ Build targets, § Directory layout,
+    § The release bundle, the c128 / m65 builds), project_layout.md,
+    README (where a build's files are), CI's comment.
+  - **Cost:** 0 B in any PRG.
+
 - [x] **The c128's distribution mirrors the C64's: exomized on disk, a
   D64 too** (the operator, 2026-12-06: *"There are plenty c128 users who
   only have a 1541, so the platform also needs a d41 with just the
