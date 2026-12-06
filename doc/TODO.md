@@ -2113,7 +2113,7 @@ commit clean-built and checked in a scratch tree, the suite (1 501,
   stops at twelve.  **Found, not in the round** (filed in § Pre-release ›
   Bugs — m65): `C`'s foreground 16–31 indexes `pet_colour` past its 16 bytes.
 - **Deferred, each verified against the landed tree** (cycles, not
-  size, or out of scope): dasm.s's own copy of `_bit_tab` (8 B; opcode_lookup.s
+  size, or out of scope): *(the `_bit_tab` items closed: one copy in cse_io.s since S6 — Code review 11 checked)* dasm.s's own copy of `_bit_tab` (8 B; opcode_lookup.s
   has the other, neither exports it — one export and one import); the
   `_scr_dst` unroll (+5 B for −21 instructions a DMA job); a DMA fill
   for `hl_row`'s padding (cycles on every editor row, ~+20 B); Z as
@@ -2347,7 +2347,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
 
 **Follow-ups from C7c's rulings** (2026-12-04, filed at C7d):
-- [ ] **The c128's room: the I/O-block review.**  *(2026-12-05: the
+- [ ] **The c128's room: the I/O-block review.**  *(Code review 11's Round E, surveyed and counted — dasm's tables and three debugger routines, packed −551, KHIGH −166, PRG +46 — not taken: the operator's choice against the 512-symbol room.)*  *(2026-12-05: the
   name heap took 2 304 B of the block and gave the packed area nine
   pages — [the record](#the-c128s-name-heap-under-the-io-the-record-2026-12-05);
   792 B are left there.)*  I/O-free,
@@ -4751,7 +4751,7 @@ debug builds link.
 **Follow-ups:**
 - [x] **The c128's symbol-name heap under the I/O** — the operator's
   "heap next" (2026-12-04).  **Done 2026-12-05**, the record below.
-- [ ] **The 6510's cold room: 34 B.**  The next cold byte there costs
+- [x] *(Code review 11: 49 B cold, 97 B resident, the floor `$9600`.)* **The 6510's cold room: 34 B.**  The next cold byte there costs
   a resident one; a Code Review round over the cold code (repl.s's
   cold half, editor.s) is the way back — it joins the next gate.
 - [ ] **Everyday use** (the operator's): how `.out` / `.bin` feel —
@@ -4992,7 +4992,7 @@ tests/c128 299 in 65 s, Tier X 55; the debug builds link.
 - [ ] **`D`'s arguments** (the operator: "args will come later"): the
   form (`.dw`, `.str` / `.scr`), the row's width, a part of the file,
   the count row.
-- [ ] The review round over M3's code and the cold halves, at M3's
+- [x] *(Code review 11.)* The review round over M3's code and the cold halves, at M3's
   gate (the 6510's cold room: 14 B; resident 142 B) — the cleanup this
   cycle's page stands on.
 
@@ -5135,7 +5135,7 @@ Tier X 55.
   SCROLL on the MEGA65 (`$D611` bit 5 is xemu's, unrecorded), a page
   stop during `$` on a 1541 / 1571 (the drive left the talker while
   the keyboard is read).
-- [ ] **The review round is due now**: the C64 has 16 B / 2 B resident
+- [x] *(Code review 11.)* **The review round is due now**: the C64 has 16 B / 2 B resident
   and 14 B / 295 B cold; tests/c128 runs 73 s of its 75.
 
 ### Code review 8 — the C64's room: the delta (2026-12-05; Go given, done: the record below)
@@ -5263,7 +5263,7 @@ KERNAL-free audit covers the call macros).  Tier X has no C64
 machine: the C64's new layout is proven on C64Emu with the real ROM,
 and belongs on the hardware walk.
 
-**Deferred, verified as candidates**: expr.s, asm_line.s, addr_mode.s
+**Deferred, verified as candidates** *(re-judged by Code review 11: gated on ≥ 191 B of cold room freed elsewhere — a page off the floor needs that much to leave resident; `dasm_decode` joins them)*: expr.s, asm_line.s, addr_mode.s
 and opcode_lookup.s (1 810 B resident on the C64) run KERNAL-free but
 are entered by the REPL with the KERNAL in — an entry stub each, and
 ~1 200 B more cold room than there is; the cold halves of repl.s and
@@ -5514,7 +5514,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
 58.
 
 **Follow-ups:**
-- [ ] **A review round before the next C64 or c128 code** (Code review 9, [the record](#code-review-9-the-record-2026-12-05)): 26 / 12 B
+- [x] *(Code review 11.)* **A review round before the next C64 or c128 code** (Code review 9, [the record](#code-review-9-the-record-2026-12-05)): 26 / 12 B
   resident on the C64, 60 B over three pockets on the c128.  The
   status bar's drawing is resident on the C64 (`SEG_XCODE`); the
   editor's render path is a candidate for its cold half.
@@ -5522,7 +5522,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
-### Code review 11 — the whole code base at v1.2: the delta (2026-12-06; Go given for A–D with M1)
+### Code review 11 — the whole code base at v1.2: the delta (2026-12-06; Go given for A–D with M1, done: the record below)
 
 *The operator, 2026-12-06: "Activate the cse code review skill and
 apply to the entire codebase.  Join it with the open reclaiming /
@@ -5661,6 +5661,91 @@ cycles a cell); E or the 512-symbol room; L1, L2, D2.
 **The operator's answer (2026-12-06): "Go, A–D, take M1."**  Rounds A
 to D with M1; E, L1, L2 and D2 not taken (left as they stand above, for
 a later ruling).
+
+### Code review 11: the record (2026-12-06)
+
+The operator's Go for Rounds A–D with M1 (E, L1, L2, D2 not taken).
+Four read-only survey agents, then one worktree agent per round, all
+four in parallel from ab9dee76; each round landed by `land.sh` (the
+three builds after every cherry-pick; one doc conflict in
+platform_layer.md, combined), every landed commit clean-built in a
+scratch worktree (sizes equal to the landing's), the suites and Tier X
+on the result.
+
+| Round | Commits | 6510 | m65 | c128 |
+|---|---|---|---|---|
+| B — editor, gap buffer, screen, cse_io, log | a33a546f..ba4dae08 (7) | −75 | −86 | −87 |
+| A — repl, strings | dae44434..07b5b09c (11) | −157 | −183 | −169 |
+| D — disk, debugger, breakpoints, mem, kc_thunks, the macros (M1) | 154500cf..88972432 (8) | −23 | −236 | −23 |
+| C — the assembler core | d9f814e3..d6485cfe (7) | −71 | −79 | −68 |
+| **Total** | | **−326** | **−584** | **−347** |
+
+Sizes ab9dee76 → 01bb067e: 6510 21 111 → 20 785 (budget 83 → 82),
+m65 31 478 → 30 894 (123 → 121), c128 24 037 → 23 690 (94 → 93).  The
+estimate was −297 / −499 / −332: every round met or beat its line (B's
+`gb_rev` loop −9 for −2, D's `far_user` tables −38 for −17, the m65
+gate reading the thunks' entries −17 unlisted).  **Room:** the C64's
+runtime floor `$9500` → `$9600` (b5344d75; the reserve 22 pages to the
+`$8000` line), 97 B resident below `$D000` above it (65 before, a page
+won) and 49 B cold under the KERNAL (8 before); the m65 82 B below its
+121st block (10 before its 124th); the c128 217 B packed, 87 B KHIGH,
+106 B XHIGH (23 / 23 / 15 before), its floor still `1.8800`.
+
+**Cycles bought with bytes** (each in the delta): M1, every m65 cell
+access through `_io_scr` / `ed_scr` a call (~+12 cycles a cell: io_putc,
+hl_row's read, the gap buffer's copies, copy_1000); one hex digit
+through `io_putc`'s tail (~+20 cycles a digit in `m` and `d`); the
+assembler's wrap flag (+6 cycles an emitted byte).  Round C's depth
+guard and B's `gb_rev` and `_sel_row` give a few back.
+
+**Proof beyond the suites:** Round C's differential sweep — 208 525
+cases over the four CPU sets (every key × 80+ operand shapes, forward
+references on both passes, the `$FFFF` wrap, 4 000 expressions, every
+error text) against the base: no difference but `asm_line`'s C on the
+wrap's success path (now 0, as its header says; no caller reads it);
+the expression recursion's deepest SP unchanged.  Round D's `far_user`
+sweep — 4 DDRs × 8 ports × 32 `$D030` values × 16 pages, both entries:
+equal to the base byte for byte.
+
+**Found on the way:** `TestClipboardFullBuffer`'s fixture counted its
+29-character lines from the buffer's floor, so the line above the
+cursor was the remainder — empty once the runtime start rose a page,
+and the refused-cut test failed on the first UP, before the cut
+(362b83cf: counted from the end; passes at the base and at HEAD).  A
+round agent's CCALL from resident code that cold code calls failed 17
+find and go-to tests (CCALL does not nest): the C64's workend field
+went cold behind `KERNAL_BANK out` / `in` instead, and mem.md's caveat
+says so (7619949f).  The project memory's note that `_asm_emit`
+clobbers A was wrong (it keeps A and X).
+
+**Contract changes** (each checked against every caller): new
+`io_puthex1` (cse_io.s; `_hex_digit` gone); `check_buf_end` gone (its
+test with it: gap_buffer.md 37 tests); `_select` clobbers Y, `_match` /
+`_search` `ed_scr` (not `ed_tmp`); `_sel_row` / `_select` read
+`cb_t+1` only; repl's `skip_end_ptr1`, `try_expr::now`,
+`_require_eoi0`, `dot_assemble::poke`; `dot_range` gone (the m65's
+`jmp _range_err`); `wl_line` 1-based; `_asm_emit` refuses the byte after
+a wrap itself, `asm_line` returns C = 0; `expr_error_str` clobbers Y;
+`expr_adv` "Out: Z = 0"; mode_parse's four global exit labels gone;
+`sym_val` an alias of `expr_val` (zero-page holes c64 `$19–$1A`, c128
+`$1F–$20`, m65 `$3B–$3E`); the m65's thunks `pha; lda #<entry; bne
+kc_go` with `jsr (kc_vec)` (new raw-byte macros `M45_INA`,
+`M45_JSR_IND`), its loader's gate reading the thunks' entries;
+`bp_zero` (the four clears clobber Y; `step_cleanup` too); disk.s's
+`_cp_name` / `_setnam_x` (`disk_load_prg` names from `open_buf`, the
+KERNAL's call sequence unchanged); `swap_image` by code; `far_user`'s
+two tables.  kc_thunks.s has a layer (L1) in architecture.md.
+
+**Not taken, as ruled:** Round E (the c128's I/O block: packed −551,
+KHIGH −166 for PRG +46 — the room the v1.3 512-symbol heap wants), L1
+(a line feed ending an operand, −16), L2 (symtab's folding, −9), D2
+(`disk_load_prg`'s `CLOSE 1`, −5; disk.md now says LOAD opens no
+file).  **Skipped:** B's E6 (−7 for +12 cycles a rendered character).
+
+**Open:** the main suite runs 70–72 s of its 70 and tests/c128 73–76 s
+of its 75 under the session's load: the suites' cleanup (§ v1.2) is due
+before more tests.  Size baseline reset (`make size-baseline`); the CDD
+Log has the round's entry.
 
 ### Code review 10 — the c128 and today's additions: the delta (2026-12-05; Go given for A–C, done: the record below)
 
@@ -14445,7 +14530,7 @@ shape; *project-specific* items belong to CSE alone.
   far-home check no longer reads as a `FAR_BANK`).  About −98 B in
   all.  Take it when the m65's window is short of room, not before.
 
-- [ ] **Cold-area candidates, kept for later** (M0's survey,
+- [x] *(Retired by Code review 11: every candidate is 164–244 B, cold room was 8 B, and the round freed resident room instead.)* **Cold-area candidates, kept for later** (M0's survey,
   2026-11-30; the operator: not now — the room under the KERNAL, 523 B
   on the 6510, is the file family's).  KERNAL-free, cold, without a
   stack escape, each behind one resident thunk of ~9 B: `cmd_dot` +

@@ -34,6 +34,59 @@ is per-session, the project's working state recap.
 
 ---
 
+## The c128's colours and boot, the 6502 build retired, Code review 11 (2026-12-06)
+
+Item 5 (five theme nibbles on the c128, `C` raw per display), CONCRETE
+everywhere, the D71's autoboot, the c64-6502 build retired, VERSION
+1.2; then Code review 11 over the whole code base: −326 / −584 / −347 B
+(6510 / m65 / c128), the C64's floor up a page.
+
+### What worked
+- **A Delta stop for each operator request, even the short ones**:
+  every loop (item 5, the autoboot, the retirement, the review) ended
+  in a committed Delta and an answer before code; two of the answers
+  changed the design (C128's stock colours, M1 taken against its
+  earlier refusal).
+- **Recording the machine before trusting a ROM entry**: `$AFA5` was
+  BASIC 7's direct mode, which reads past its first byte — found in two
+  x128 runs and a disassembly, not by guessing the boot sector again.
+- **Four survey agents that counted on scratch assemblies**: every
+  round came in at or under its line (−326 against −297 on the 6510,
+  −584 against −499 on the m65); the agents' own differential sweeps
+  (208 525 assembler cases, the m65 `far_user` lens grid) proved the
+  rewrites before landing.
+- **Rounds by file ownership, run in parallel**: one doc conflict in
+  33 landed commits, combined by hand.
+
+### What didn't work
+- **A test that held a layout by accident**: the clipboard full-buffer
+  fixture passed on each round alone and failed on the landed sum, at
+  exactly the commit that raised the runtime start a page.  The
+  agents' suites cannot see a combined layout; the integrator's suite
+  after landing is the only place it shows.
+- **A plan's count read from a summary**: the retirement Delta said
+  "seven files → five" for a bundle of nine; the test, not the Delta,
+  had the number.
+- **The suites at their budgets all day** (main 70–72 s of 70,
+  tests/c128 73–79 s of 75): every round's new tests pushed them, and
+  the session's load made the numbers soft.
+
+### Suggested amendments
+- C (project): a test fixture that fills memory to a layout bound
+  states the bound it depends on, or builds its content from the end
+  it tests (the clipboard fixture's repair).
+- C (project): the integrator runs the main suite after the *last*
+  landing of a parallel round set before taking budgets — not only each
+  agent in its worktree (it was done here; the skill says it, the brief
+  should repeat it).
+
+### Closing summary
+A day of operator rulings turned into small loops, each with its stop,
+then a whole-code-base review that paid for v1.2's remaining features:
+the C64 has 97 B resident and 49 B cold over a raised floor, the m65
+82 B in its block, the c128 217 / 87 / 106 B in its three pockets.
+The suites' time is the open debt.
+
 ## The run premise, the c128's NITs and `i`, Code review 10 (2026-12-05)
 
 The run premise's font selection as userland state (all three), the
