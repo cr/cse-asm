@@ -21,7 +21,7 @@ states the seam's contract and points there.
 |------|------|
 | [`src/platform.inc`](../src/platform.inc) | header — every platform constant and macro, selected by `.ifdef` |
 | [`src/m45_ops.inc`](../src/m45_ops.inc) | header — the 45GS02-only instructions as raw-byte macros ([§ Raw-byte instructions](#raw-byte-instructions)) |
-| [`src/kc_thunks.s`](../src/kc_thunks.s) | implementation — the KERNAL-call thunks, one per entry the build calls: the m65's with `kc_pre`, `kc_ret`; the c128's with `kc_go` and the trampoline `kcall` ([§ KERNAL calls](#kernal-calls)) |
+| [`src/kc_thunks.s`](../src/kc_thunks.s) | implementation — the KERNAL-call thunks, one per entry the build calls, each into `kc_go`: the m65's calls the entry through `kc_vec` with `B = 0`; the c128's is the trampoline `kcall` ([§ KERNAL calls](#kernal-calls)) |
 | [`dev/audit_platform_literals.py`](../dev/audit_platform_literals.py) | implementation — the literal audit (the address-literal classes, the per-file counts), the base-page, stack-top, raw-byte, KERNAL-call, KERNAL-free, far-home and trait checks; platform.inc's traits per platform and the evaluation of a file's conditionals for a platform |
 | [`tests/unit/test_platform_audit.py`](../tests/unit/test_platform_audit.py) | test contract — the literal audit, the base-page, stack-top, raw-byte, KERNAL-call, KERNAL-free (the KERNAL-call macros derived from platform.inc) and far-home checks; every m65 and c128 KERNAL-call thunk called |
 | [`dev/macro_cost.py`](../dev/macro_cost.py) | implementation — each macro's sites and expanded bytes per release build, from ca65 listings with the build's flags ([§ Gates](#gates), *Macro cost*) |
@@ -296,13 +296,21 @@ N/Z (on m65 they follow `A`).
 
 On m65 the jump table needs `B = 0` (book I-3) and CSE runs with its
 own base page, so every entry CSE calls has a thunk in
-`src/kc_thunks.s` (m65 only), made by `KC_THUNK entry`:
-`kc_<entry>:` `jsr kc_pre` · `jsr entry` · `jmp kc_ret` — `kc_pre` is
-`pha` · `lda #0` · `tab` · `pla` · `rts`, `kc_ret` the same with
-`lda #CSE_BP`, so `A` and `C` are kept on both sides and N/Z follow
-`A` (the `pla`).  A call site is 3 bytes; the thunk costs 2 stack
-bytes more than an inline sequence would.  The last thunk falls into
-`kc_ret` (`KC_THUNK entry, last`).  `KCALL` / `KJMP` import
+`src/kc_thunks.s`, made by `KC_THUNK entry` — the c128's shape:
+
+    kc_<entry>: pha · lda #<entry · bne kc_go     ; 5 B an entry
+    kc_go:      sta kc_vec · lda #$FF · sta kc_vec+1 · inc a · tab · pla
+                jsr (kc_vec) · pha · lda #CSE_BP · tab · pla · rts
+
+Every entry is `$FFxx`, so the thunk passes its low byte; `kc_go`
+calls the entry through `kc_vec` (2 B of BSS, its high byte stored on
+every call: no self-modifying code, [build_system.md § ROM
+compatibility constraints](build_system.md#rom-compatibility-constraints)).
+`A` and `C` are kept on both sides and N/Z follow `A` (the `pla`s).
+A call site is 3 bytes; the entry runs with the thunk's and
+`kc_go`'s returns on the stack, 2 bytes more than an inline sequence
+would put there.  The last thunk falls into `kc_go`
+(`KC_THUNK entry, last`).  `KCALL` / `KJMP` import
 `kc_<entry>`, so an entry without a thunk is an unresolved external
 at link time; a thunk nothing calls fails
 `test_m65_every_kernal_thunk_is_called` (the release map's imports;
@@ -314,7 +322,7 @@ or `jmp` to an entry's name is a site the KERNAL-call check refuses
 `B = CSE_BP`.  The entries are the `$FFxx` names of [§ Constants](#constants);
 loader.s is exempt, as both its bodies run before CSE's base page
 exists, with `B = 0`; kc_thunks.s names its entries through
-`KC_THUNK`, whose `jsr entry` is platform.inc's.  `KCALL_B0 entry`
+`KC_THUNK`, which passes their low bytes to `kc_go`.  `KCALL_B0 entry`
 (m65) is the bare `jsr` for code that already runs under the
 prerequisites — the resident stub's
 NMI entry, which reads the STOP key with `B = 0` before it switches to
@@ -1469,7 +1477,9 @@ The macros are the instructions the m65 platform bodies use:
 | `M45_LDZ_IMM value` | `LDZ #value` |
 | `M45_TAB`, `M45_TZA` | `TAB`, `TZA` |
 | `M45_PHY`, `M45_PLY`, `M45_PLX`, `M45_PLZ` | `PHY`, `PLY`, `PLX`, `PLZ` |
+| `M45_INA` | `INC A` — `kc_go`'s `$FF` + 1, the 0 `TAB` takes |
 | `M45_JMP_IND_X addr` | `JMP (addr,X)` — the resident stub's dispatch to its three CSE targets |
+| `M45_JSR_IND addr` | `JSR (addr)` — `kc_go`'s call of the KERNAL entry through `kc_vec` |
 | `M45_SEE`, `M45_TSY`, `M45_TYS` | `SEE`, `TSY`, `TYS` — a break's entry (main.s's `take_break`): the 8-bit stack, the stack's page read and set |
 | `M45_CLE` | `CLE` — `PLAT_TO_USER`: the program's `E` back when `reg_p`'s bit 5 is clear |
 | `M45_FAR_LDA zp`, `M45_FAR_STA zp`, `M45_FAR_CMP zp` | `LDA [zp],Z`, `STA [zp],Z`, `CMP [zp],Z`: the `EOM` prefix before `(zp),Z` |

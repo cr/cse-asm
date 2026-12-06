@@ -56,6 +56,10 @@ M45_OPS_INC = 1
         .byte $FB               ; PLZ
 .endmacro
 
+.macro M45_INA
+        .byte $1A               ; INC A (kc_go: $FF + 1, the 0 TAB takes)
+.endmacro
+
 ; ── the stack mode: E and SPH (take_break, PLAT_TO_USER) ─────────────
 .macro M45_SEE
         .byte $03               ; SEE: E = 1, the 8-bit stack
@@ -76,6 +80,12 @@ M45_OPS_INC = 1
 ; ── the 65C02's indexed indirect jump (the stub's dispatch) ──────────
 .macro M45_JMP_IND_X addr
         .byte $7C               ; JMP (addr,X)
+        .word addr
+.endmacro
+
+; ── the 4510's indirect call (kc_thunks.s's kc_go: the KERNAL entry) ─
+.macro M45_JSR_IND addr
+        .byte $22               ; JSR (addr)
         .word addr
 .endmacro
 

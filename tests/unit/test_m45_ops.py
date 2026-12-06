@@ -24,10 +24,12 @@ CONTRACT = {
     "M45_PLY": ("PLY", "implied"),
     "M45_PLX": ("PLX", "implied"),
     "M45_PLZ": ("PLZ", "implied"),
+    "M45_INA": ("INC", "accumulator"),              # kc_thunks.s's kc_go
     "M45_FAR_LDA": ("LDA", "[indirect],Z"),
     "M45_FAR_STA": ("STA", "[indirect],Z"),
     "M45_FAR_CMP": ("CMP", "[indirect],Z"),         # symtab.s: the name compare (FAR_CMP)
     "M45_JMP_IND_X": ("JMP", "(indirect,X)"),
+    "M45_JSR_IND": ("JSR", "(indirect)"),           # kc_go: the KERNAL entry
     "M45_SEE": ("SEE", "implied"),
     "M45_CLE": ("CLE", "implied"),
     "M45_TSY": ("TSY", "implied"),

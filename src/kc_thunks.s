@@ -1,18 +1,18 @@
 ; kc_thunks.s — the KERNAL-call thunks (m65, c128)
 ; Owner: doc/platform_layer.md
 ;
-; c128: one 5-byte thunk per entry, `pha` · `lda #<entry` · `bne kc_go`,
-; into the trampoline kcall, which runs in common RAM (memory_design.md
-; § Common RAM (c128)): A X Y C pass through, N/Z follow A, C V I come
-; back as the entry left them (the m65's contract).
-; One thunk kc_<entry> per KERNAL jump-table entry the m65 build calls
+; One thunk kc_<entry> per KERNAL jump-table entry the build calls
 ; (platform_layer.md § KERNAL calls): KCALL entry is `jsr kc_<entry>`,
-; KJMP entry `jmp kc_<entry>`.  Each thunk runs the entry with B = 0,
-; as the jump table needs (book I-3), and returns with B = CSE_BP; A,
-; X, Y and C pass through both ways, N/Z follow A (kc_pre's and
-; kc_ret's PLA).  An entry called without a thunk here is an unresolved
-; external at link time; a thunk nothing calls is a test failure
-; (test_platform_audit, the m65's and the c128's lists).  The Makefile builds it for PLATFORM=m65 and
+; KJMP entry `jmp kc_<entry>`.  A thunk is 5 bytes, `pha` · `lda
+; #<entry` · `bne kc_go` (KC_THUNK; every entry is $FFxx), into the
+; one kc_go: m65 — the entry runs with B = 0, as the jump table needs
+; (book I-3), and returns with B = CSE_BP; c128 — the trampoline
+; kcall, which runs in common RAM (memory_design.md § Common RAM
+; (c128)).  A X Y C pass through both ways, N/Z follow A (the PLAs),
+; C V I come back as the entry left them.  An entry called without a
+; thunk here is an unresolved external at link time; a thunk nothing
+; calls is a test failure (test_platform_audit, the m65's and the
+; c128's lists).  The Makefile builds it for PLATFORM=m65 and
 ; PLATFORM=c128.
 
         .setcpu "6502"
@@ -21,7 +21,7 @@
         .segment "CODE"
 
 .ifdef PLATFORM_M65
-        .export kc_pre, kc_ret
+        .export kc_go                   ; dev/m65_macros_test.s's thunk
 
         KC_THUNK CHKIN
         KC_THUNK CHKOUT
@@ -42,19 +42,29 @@
         KC_THUNK SYSFLAGS
         KC_THUNK UNLSN
         KC_THUNK VECTOR
-        KC_THUNK CHROUT, last   ; the most called: falls into kc_ret
+        KC_THUNK CHROUT, last   ; the most called: falls into kc_go
 
-; kc_ret — B = CSE_BP again, A and C kept, N/Z from A.
-kc_ret: pha
+; kc_go — A = the entry's low byte, the caller's A on the stack: the
+; entry ($FFxx, through kc_vec: no self-modifying code) with B = 0,
+; then B = CSE_BP again; A X Y C both ways, N/Z from A (the PLAs).
+; The entry runs with two returns on the stack, the thunk's caller's
+; and kc_go's (4 bytes).
+kc_go:  sta kc_vec
+        lda #$FF                ; the jump table's page, stored on every
+        sta kc_vec+1            ;   call (a BSS cell has no initial value)
+        M45_INA                 ; A = 0
+        M45_TAB                 ; B = 0 for the KERNAL
+        pla                     ; the caller's A
+        M45_JSR_IND kc_vec
+        pha
         lda #CSE_BP
-:       M45_TAB
+        M45_TAB
         pla
         rts
 
-; kc_pre — B = 0 for the KERNAL, A and C kept, N/Z from A.
-kc_pre: pha
-        lda #0
-        beq :-                  ; always: the shared TAB
+        .segment "BSS"
+kc_vec: .res 2                  ; kc_go's entry
+        .segment "CODE"
 .endif
 
 .ifdef PLATFORM_C128

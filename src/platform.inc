@@ -742,26 +742,17 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 .endmacro
 
 ; KC_THUNK entry — the entry's thunk, kc_<entry> (kc_thunks.s): A X Y
-; C kept, N/Z from A.  m65: B = 0 around the call (kc_pre, kc_ret);
-; c128: A pushed, the entry's low byte to the trampoline (kc_go).
-; `last` nonblank: the thunk falls into what must follow it — m65
-; kc_ret, c128 kc_go.
+; C kept, N/Z from A.  A pushed, the entry's low byte to kc_go (every
+; entry is $FFxx): m65 B = 0 around the call through kc_vec, c128 the
+; trampoline kcall in common RAM.  `last` nonblank: the thunk falls
+; into what must follow it, kc_go.
 .macro KC_THUNK entry, last
         .export .ident(.concat("kc_", .string(entry)))
 .ident(.concat("kc_", .string(entry))):
-  .ifdef PLATFORM_M65
-        jsr kc_pre
-        jsr entry
-    .ifblank last
-        jmp kc_ret
-    .endif
-  .endif
-  .ifdef PLATFORM_C128                  ; the entry's low byte to the trampoline
-        pha                             ;   (kc_thunks.s's kcall, common RAM): A on the stack
+        pha                             ; the caller's A on the stack
         lda #<entry
-    .ifblank last
+  .ifblank last
         bne kc_go                       ; always: no entry's low byte is $00
-    .endif
   .endif
 .endmacro
 

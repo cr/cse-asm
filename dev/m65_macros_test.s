@@ -2,7 +2,7 @@
 ; Owner: doc/platform_layer.md
 ;
 ; Assembled with -DPLATFORM_M65 and linked with src/kc_thunks.s (the
-; KCALL thunks, kc_pre / kc_ret) by dev/m65_test.cfg;
+; KCALL thunks' kc_go) by dev/m65_test.cfg;
 ; tests/unit/test_platform_m65.py runs each entry on M65Emu in clean
 ; mode with B = CSE_BP, as kernel code runs.
 
@@ -10,7 +10,7 @@
 CSE_IO_S = 1                    ; this file holds scr_bank itself (as cse_io.s does)
         .include "platform.inc"
 
-        .import kc_pre, kc_ret          ; kc_thunks.s
+        .import kc_go                   ; kc_thunks.s
 
         FAR_HOMES fp, USER, SRC  ; may hold a user address: FAR_BANK clears its megabyte
         FAR_HOMES fq, SRC        ; never does: its megabyte is nobody's to write
@@ -25,9 +25,12 @@ scr_bank: .res 1                ; FAR_BANK_SCREEN's source (cse_io.s's, in the P
 
         .segment "CODE"
 
-; A stand-in KERNAL entry: records A, X, Y, P and B as it finds them,
-; returns A = $5A, X = $A5, Y = $3C, C = 1.
-fake_entry:
+; A stand-in KERNAL entry at FAKE_ENTRY, in the jump table's page as
+; every entry is (kc_go calls $FFxx; the test puts a `jmp fake_body`
+; there): records A, X, Y, P and B as it finds them, returns A = $5A,
+; X = $A5, Y = $3C, C = 1.
+FAKE_ENTRY = $FF80
+fake_body:
         php
         sta seen+0
         stx seen+1
@@ -42,14 +45,15 @@ fake_entry:
         sec
         rts
 
-        KC_THUNK fake_entry     ; kc_fake_entry, as kc_thunks.s's
+        KC_THUNK FAKE_ENTRY, last       ; kc_FAKE_ENTRY, as kc_thunks.s's,
+        jmp kc_go                       ;   into kc_go from here
 
 t_kcall:
-        KCALL fake_entry
+        KCALL FAKE_ENTRY
         rts
 
 t_kjmp:
-        KJMP fake_entry
+        KJMP FAKE_ENTRY
 
 t_far_lda:
         FAR_LDA fp
