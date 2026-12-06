@@ -2132,7 +2132,7 @@ _view_mid:
 ; start, the gap stepped over.  Not from the cursor: a match in a long
 ; line's hidden part leaves the capped cursor left of it, and RETURN
 ; would find it again (editor.md § Find).  C=1 found, cb_s = the match.
-; Clobbers A, X, Y, cb_t, ed_tmp.
+; Clobbers A, X, Y, cb_t, ed_scr.
 .proc _search
         ldx PR_POS
         stx cb_s
@@ -2186,36 +2186,25 @@ _view_mid:
 .endproc
 
 ; ── _match — C=1 when PR_TEXT is the text at cb_s (over the gap, not
-; past the text's end).  Clobbers A, X, Y, ed_tmp.
+; past the text's end).  Clobbers A, X, Y, ed_scr.
 .proc _match
         lda cb_s
-        sta ed_tmp
+        sta ed_scr
         lda cb_s+1
-        sta ed_tmp+1
-        FAR_BANK ed_tmp, BANK_SRC
+        sta ed_scr+1
+        FAR_BANK ed_scr, BANK_SRC
         ldx #0
 @lp:    cpx PR_LEN
         bcs @r                  ; all of it (C = 1)
-        lda ed_tmp              ; at the gap: past it
-        cmp gap_lo
-        bne :+
-        lda ed_tmp+1
-        cmp gap_lo+1
-        bne :+
-        lda gap_hi
-        sta ed_tmp
-        lda gap_hi+1
-        sta ed_tmp+1
-:       lda ed_tmp+1            ; at the end: no
-        cmp #>BUF_END
-        beq @no
+        jsr skip_gap_scr        ; at the gap: past it; at the end: no
+        bcs @no                 ;   (X kept)
         ldy #0
-        FAR_LDA ed_tmp
+        FAR_LDA ed_scr
         cmp PR_TEXT,x
         bne @no
-        inc ed_tmp
+        inc ed_scr
         bne :+
-        inc ed_tmp+1
+        inc ed_scr+1
 :       inx
         bne @lp                 ; (always)
 @no:    clc

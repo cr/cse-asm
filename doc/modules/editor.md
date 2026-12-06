@@ -248,7 +248,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_pr_draw` | — | — | the prompt field: the keyword and the text typed, status cols 1–17 |
 | `_search` | A = 0 from the find position (`PR_POS`), 1 after it | C=1 found, `cb_s` = the match | the find's text, wrapping, the gap stepped over (`_next`, `_match`) |
 | `_next` | `cb_s` | `cb_s` = the next position | the text's end, then its start; the gap stepped over; clobbers A |
-| `_match` | `cb_s` | C=1 when the find's text (`PR_TEXT`) is the text at `cb_s` | over the gap, not past the text's end; clobbers A, X, Y, `ed_tmp` |
+| `_match` | `cb_s` | C=1 when the find's text (`PR_TEXT`) is the text at `cb_s` | walks `ed_scr` through `skip_gap_scr`: over the gap, not past the text's end; clobbers A, X, Y, `ed_scr` |
 | `_to_match` | `cb_s` | — | the cursor there, `ed_cur_line` counting the CRs crossed, then `_find_here` |
 | `_find_here` | — | — | `PR_POS` := `gap_hi` (the match after `_to_match`, the cursor's byte at the prompt's open), then `_cap_col` (§ Long lines, *The capped column*) |
 | `_mark_policy` / `_mark_clear` | A = the key (kept) / — | — | the mark kept (the first 10 of `ed_keys`) or cleared |

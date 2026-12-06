@@ -179,6 +179,8 @@ CASES = [
          prompt=(P_FIND, b"C")),
     Clip("find wraps to the start", ABCDE, k(DOWN) * 3, k(FIND) + b"B", ABCDE, 1, 0, dirty=0,
          prompt=(P_FIND, b"B")),
+    Clip("a match over the gap: the cursor inside it", b"AAB", k(RIGHT), k(FIND) + b"AA",
+         b"AAB", 0, 0, dirty=0, prompt=(P_FIND, b"AA")),
     Clip("find refuses a character with no match", ABC, b"", k(FIND) + b"Z", ABC, 0, 0,
          blip=True, dirty=0, prompt=(P_FIND, b"")),
     Clip("RETURN finds the next", b"XA\rXB\rXC", b"", k(FIND) + b"X" + k(RETURN),
