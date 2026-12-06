@@ -12153,6 +12153,31 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   0.3001` likewise.  Fix: the direction by the 16-bit offsets alone (it
   does not matter where the RAMs differ, and is right where they
   alias): −4 B.
+  **The delta (2026-12-06, for the operator's Go).**  Read in the
+  code: `transfer` compares the whole addresses (the c128's bank in
+  `rp_flat`, the m65's `rp_bank`) and takes two spaces for two RAMs —
+  both wrong where names alias: on the c128 a CPU address at rest is
+  RAM 0 as `0.xxxx` is, and the KERNAL's banks `0.` and `f.` show RAM 0
+  below `$4000` alike (`T f.2000 f.20ff 0.2001` smears too, both flat);
+  on the m65 a CPU address under the premise's map is `0.xxxx`.
+  *Design:* **c128** — the direction by the 16-bit offsets alone, in
+  every case (a c128 run never crosses a bank edge: `dest_ok`; where
+  the RAMs differ the direction does not matter).  **m65** — two flat
+  addresses as today (one linear space: a run across a bank edge must
+  compare the bank); otherwise the 16-bit offsets: (a) exact where the
+  CPU window is the identity (the premise's map, `0.xxxx`), wrong only
+  for a CPU address under a far map that aliases a flat range at
+  another offset — documented as a limit; or (b) the CPU end translated
+  through the lens (`far_user`) first and compared flat: exact, ~+15 B
+  — past the m65's 7 B to its 123rd block (a raise).  Recommended: (a).
+  **c64:** one space, unchanged.
+  *Tests first:* c128 `T $2000 $20ff 0.2001` and `T f.2000 f.20ff
+  0.2001` — the block moved one up intact (failed before: `00`
+  smeared); m65 `T $3000 $30ff 0.3001` likewise; the existing `T` tests
+  (one space both ways, two RAMs, the m65's flat run across a bank
+  edge) unchanged.
+  *Docs:* repl.md § `h`, `f`, `T` (the direction rule; (a)'s limit).
+  *Cost line:* c128 ≈ −8 B, m65 ≈ −2 to +4 B (a), c64 0.
 
 - [x] **Behavioural — a 16-character project cannot save its binary**
   (M2's A1, Step 2 finding 5; recorded 2026-12-04 on `x128`'s
