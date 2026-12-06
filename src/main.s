@@ -550,12 +550,18 @@ cse_exit_to_basic:
 .ifdef PLATFORM_C128
         sei
         KCALL RESTOR            ; before the ZP: an NMI finds the KERNAL's
-        lda #$8E                ; BASIC's upper-case/graphics set, the
-        KCALL CHROUT            ;   SHIFT+C= switch free (as the C64's warm
-        lda #$0C                ;   start and the m65's reset leave it)
+        lda #2                  ; both displays, the other one through
+@disp:  pha                     ;   SWAPPER and back (the editor writes
+        lda #$8E                ;   the active one only): BASIC's
+        KCALL CHROUT            ;   upper-case/graphics set, the SHIFT+C=
+        lda #$0C                ;   switch free (as the C64's warm start
+        KCALL CHROUT            ;   and the m65's reset leave it), the
+        lda #$93                ;   screen cleared
         KCALL CHROUT
-        lda #$93                ; the screen cleared
-        KCALL CHROUT
+        KCALL SWAPPER
+        pla
+        lsr
+        bne @disp               ; (2, 1: twice; READY. where Q was given)
         jsr fkey_swap           ; BASIC's (or the last program's) keys back
         lda #D030_CSE           ; 1 MHz, as RUN left it: BASIC does not
         sta CLK_D030            ;   inherit CSE's 2 MHz

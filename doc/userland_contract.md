@@ -608,7 +608,14 @@ sets at `$2000` — and its own RAM at `$1000–$17FF` holds the editor's
 screen save; at every return from the program CSE writes back the
 screen and attribute addresses and the VDC's cursor mode, and every
 redraw the VDC's background (register 26), so a program may move
-them, but the VDC's RAM it changes stays changed.
+them, but the VDC's RAM it changes stays changed.  The character set is
+the program's state on both displays (`c128_swap`: the VIC's VM1 and
+bank, the lock, `COLOR` bit 7) — but the VDC chooses it per cell: a
+program's own output comes in its set, while the cells CSE left on the
+VDC keep CSE's lower-case set until the program writes them (on the
+VIC the set is global, so CSE's rows change with it).  CSE leaves the
+VDC's cells as they are at a start and a break (the operator,
+2026-12-06).
 CSE's disk commands work in the monitor's spaces: `s` of a PRG reads
 each byte as `m` does, `l` is the KERNAL's `LOAD` into the KERNAL bank
 that writes where `m` would — at a 16-bit address through the view (at

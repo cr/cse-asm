@@ -2573,7 +2573,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
-- [ ] **`Q` on the c128 leaves the other display as CSE left it** (the
+- [x] **`Q` on the c128 leaves the other display as CSE left it** (the
   operator, 2026-12-06: *"Q leaves the vdc screen filled with cse output
   and in lowercase mode. Is this something we need to address for the
   state capture at the userland border as well?"*)
@@ -2611,6 +2611,13 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   - **Docs:** main.md § Exit path (c128), userland_contract.md § 3 *On
     c128* (the per-cell set, and `Q` clearing both displays), README
     § On the C128.
+
+  **The operator's answer: "Go, border as is."  Landed 2026-12-06:**
+  `Q`'s three CHROUTs in a loop of two with `KCALL SWAPPER` between
+  (the thunk was there), c128 23 673 → 23 683 (+10 B); the 6510 and
+  m65 0.  Tests: `Q` from 40 after 80 leaves the VDC blank with no
+  lower-case attribute, BASIC's `READY.` in 40; `Q` from 80 as before.
+  The contract states the VDC's per-cell set.
 
 - [x] **`C` on the c128: one five-nibble form in both displays** (the
   operator, 2026-12-06: *"Changed my mind on the VIC/VDC split of C.

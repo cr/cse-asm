@@ -1574,7 +1574,8 @@ press RESET, or type `BOOT`) with the disk in the drive and it prints
 - **The disk** is the serial bus's: a 1571 loads with the KERNAL's
   fast serial, a 1541 or 1581 works too.
 - **Quitting.**  `Q` returns to BASIC 7's `READY.` at 1 MHz, in the
-  display CSE was in and in BASIC's upper-case set; your program in
+  display CSE was in and in BASIC's upper-case set, with both screens
+  cleared; your program in
   bank 0 stays.  CSE's own `10 SYS 7181` is gone: BASIC holds no
   program unless a `.bas` assembly put its line there.
 

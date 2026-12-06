@@ -927,7 +927,11 @@ no ZP, no CPU port.  What a user may expect afterwards is
 upper-case/graphics set and the SHIFT+C= switch free through `BSOUT`
 (`$8E`, `$0C`: as the C64's warm start and the m65's reset leave it,
 not CSE's lower-case set); the screen cleared
-through `BSOUT` (`$93`); the function keys' lengths swapped back
+through `BSOUT` (`$93`) — the three on both displays, the other one
+through the KERNAL's `SWAPPER` and back (the editor writes the active
+display only: a `Q` from 40 columns left the VDC with CSE's rows in
+the lower-case set, 2026-12-06), so BASIC's `READY.` comes on the
+display `Q` was given in; the function keys' lengths swapped back
 (BASIC's, or the last program's); the cold-ZP snapshot restored to
 `$01–$8F`;
 then the common-RAM exit stub, `stx $FF00` (X = 0, the restore's
