@@ -2573,7 +2573,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
-- [ ] **One distribution folder, one naming scheme, every platform**
+- [x] **One distribution folder, one naming scheme, every platform**
   (the operator, 2026-12-06: *"make PLATFORM=c128 doesn't behave the
   same as the other platforms. Make them all output the distribution
   files to the same folder and with the same consistent naming
@@ -2620,6 +2620,19 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     § The release bundle, the c128 / m65 builds), project_layout.md,
     README (where a build's files are), CI's comment.
   - **Cost:** 0 B in any PRG.
+
+  **The operator: "Go, rename too."  Landed 2026-12-06:** the C64's
+  build directory `c64` and its PRG `cse-c64.prg` (`-exo.prg` with it);
+  every release copies its PRGs to `build/dist/` and writes its disks
+  there (`DIST`); `make disk` is `release` everywhere; `make bundle`
+  empties `build/dist/` and runs the three releases; `make run` reads
+  `build/dist/`; CI uploads `build/dist/`.  28 files followed the paths
+  (tests, dev tools, CI, docs) and the review skill's reference.  PRGs
+  byte for byte as before (the C64's compared against the old
+  `build/release/6510/cse.prg`).  The old `build/release/6510/`,
+  `build/debug/6510/`, `build/cse-c64.d64`, `build/cse-m65.d81` and
+  `build/bundle/` are left on disk, stale (no `make clean` in the main
+  checkout).
 
 - [x] **The c128's distribution mirrors the C64's: exomized on disk, a
   D64 too** (the operator, 2026-12-06: *"There are plenty c128 users who

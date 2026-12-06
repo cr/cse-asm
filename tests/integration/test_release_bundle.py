@@ -3,7 +3,8 @@
 Owner: doc/build_system.md
 
 Contract source: [build_system.md § The release bundle](../../doc/build_system.md#the-release-bundle):
-`make bundle` leaves exactly the nine release files in build/bundle/,
+`make bundle` leaves exactly the nine release files in build/dist/ (each platform's
+release writes its own there; the bundle is the three),
 named `cse-<platform>[-<cpu>[-exo]].prg` (a platform's default CPU
 without its part) and `cse-<platform>.d64` / `.d71` / `.d81`; each PRG
 is its release build byte for byte; the D64 holds the c64's exomizer
@@ -24,7 +25,7 @@ import subprocess
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "build" / "bundle"
+OUT = ROOT / "build" / "dist"
 REL = ROOT / "build" / "release"
 C1541 = shutil.which("c1541")
 
@@ -32,14 +33,14 @@ pytestmark = pytest.mark.skipif(C1541 is None, reason="no c1541 on PATH (VICE's 
                                 "tool): the bundle's disk images cannot be written")
 
 PRGS = {
-    "cse-c64.prg":          REL / "6510" / "cse.prg",
-    "cse-c64-exo.prg":      REL / "6510" / "cse-exo.prg",
+    "cse-c64.prg":          REL / "c64" / "cse-c64.prg",
+    "cse-c64-exo.prg":      REL / "c64" / "cse-c64-exo.prg",
     "cse-c128.prg":         REL / "c128" / "cse-c128.prg",
     "cse-c128-exo.prg":     REL / "c128" / "cse-c128-exo.prg",
     "cse-m65.prg":          REL / "m65" / "cse-m65.prg",
 }
 DISKS = {
-    "cse-c64.d64": {"cse": REL / "6510" / "cse-exo.prg"},
+    "cse-c64.d64": {"cse": REL / "c64" / "cse-c64-exo.prg"},
     "cse-c128.d71": {"autoboot.c128": REL / "c128" / "autoboot.prg",  # the boot stub, first
                      "cse": REL / "c128" / "cse-c128-exo.prg"},
     "cse-c128.d64": {"cse": REL / "c128" / "cse-c128-exo.prg"},       # a 1541's

@@ -9,7 +9,7 @@ For each `doc/modules/*.md`:
   - Find the `**BSS (N bytes)**` claim, or `**BSS (N bytes; M on
     m65)**` where the m65 build's count differs.
   - Look up the corresponding `<module>.o` BSS size in both linker maps
-    (build/debug/6510/cse.map and build/debug/m65/cse.map): N is the
+    (build/debug/c64/cse.map and build/debug/m65/cse.map): N is the
     c64 count, M (or N, when no M is stated) the m65 count.  A module
     only one platform links is checked against that platform's map.
   - Report mismatch.
@@ -32,7 +32,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 MODULES_DIR = ROOT / "doc" / "modules"
 MAPS = {
-    "c64": ROOT / "build" / "debug" / "6510" / "cse.map",
+    "c64": ROOT / "build" / "debug" / "c64" / "cse.map",
     "m65": ROOT / "build" / "debug" / "m65" / "cse.map",
 }
 MAP_PATH = MAPS["c64"]

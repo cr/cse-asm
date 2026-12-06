@@ -404,4 +404,4 @@ that need ZP addressing (`_src_ptr`, `_buf_ptr` in
   Only one classifier is linked per build (selected by `USE_MN6`).
 - **Address annotations**: the `── $XX` comments in zp.s are
   informational, taken from the linker map.  When the layout changes,
-  update them from `build/release/6510/cse.map` (or `trial.map`).
+  update them from `build/release/c64/cse.map` (or `trial.map`).

@@ -337,8 +337,8 @@ production PRG); pick each independently.
 
 ### Exomizer compression
 
-Each build also produces an exomizer SFX-compressed PRG
-(`cse-exo.prg`) alongside the uncompressed one.  The SFX is a
+The c64 and c128 builds also produce an exomizer SFX-compressed PRG
+(`cse-<platform>-exo.prg`) alongside the uncompressed one.  The SFX is a
 self-extracting binary: on `RUN`, exomizer's decrunch stub
 decompresses the payload in-place, then the BASIC SYS stub and
 loader run normally.  About a third smaller than the raw PRG
@@ -356,10 +356,10 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Target | Command | Output |
 |--------|---------|--------|
 | All (default) | `make` | Same as `release` |
-| Release | `make release` | `c64`: both CPU variants, optimized + exomizer + D64; `c128`: the c128 PRG + D71, uncompressed; `m65`: the m65 PRG + D81, uncompressed |
-| Bundle | `make bundle` | The three platforms' releases, then the release bundle in `build/bundle/` ([§ The release bundle](#the-release-bundle)) |
+| Release | `make release` | The platform's build, optimized, and its distribution files in `build/dist/` ([§ The release bundle](#the-release-bundle)): `c64` the PRG, its exomizer SFX, the D64; `c128` the PRG, its SFX, the D71 and the D64; `m65` the PRG and the D81 |
+| Bundle | `make bundle` | `build/dist/` emptied, then the three platforms' releases into it: the release bundle |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
-| Disk (single) | `make disk` | `c64`: a D64 per build in the build dir (for quick iteration); `m65`: as `release`, the distribution D81; `c128`: the release PRG on `build/release/c128/cse.d71` ([§ The c128 builds](#the-c128-builds)) |
+| Disk | `make disk` | Same as `release`, on every platform |
 | Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG injected, a copy of its D71 that does not boot on unit 8; `X128=` names the binary) |
 | Tables | `make tables` | Run the generators, `dev/mnemonic_tables.py`, `dev/dasm_tables.py` and `dev/help_text.py`, when a generator or its input is newer than `build/.tables.stamp` ([§ Table generation](#table-generation)) |
 | Tests | `make test` | Build both debug + release, check the ROMs, then run pytest on its `testpaths` (Tier U and Tier I; Tier X runs by path, [§ Running tests](#running-tests)) |
@@ -420,18 +420,24 @@ python`), `PYTEST` (`pipenv run pytest`), `VICE` (`x64sc`), `C1541`,
 
     build/
       release/
-        6510/   cse.prg  cse-exo.prg  cse.map  cse.lbl  cse.dbg
+        c64/    cse-c64.prg  cse-c64-exo.prg  cse.map  cse.lbl  cse.dbg
                 trial.prg  trial.map  c64_cse.cfg  version.inc
                 .build_flags  src/*.o  src/*.d
         m65/    cse-m65.prg  cse.map  cse.lbl  cse.dbg  version.inc
+                autoboot.bas  autoboot.prg
                 .build_flags  src/*.o  src/*.d  (no -exo.prg, no trial)
+        c128/   cse-c128.prg  cse-c128-exo.prg  cse.map  cse.lbl  cse.dbg
+                trial.prg  trial.map  c128_cse.cfg  boot.bin  autoboot.bas
+                autoboot.prg  run.d71 (make run's)  version.inc  ...
       debug/
-        6510/   cse.prg  cse.map  cse.lbl  cse.dbg  ...  (no -exo.prg)
+        c64/    cse-c64.prg  cse.map  cse.lbl  cse.dbg  ...  (no -exo.prg)
         m65/    cse-m65.prg  ...
-      cse-c64.d64         distribution D64 (from release, the C64 PRG)
-      cse-m65.d81         distribution D81 (from release, the m65 PRG)
-      bundle/             the release bundle (`make bundle`): the PRGs and
-                          both disk images under their release names
+        c128/   cse-c128.prg  ...
+      dist/               the distribution files, every platform's release
+                          writing its own (the release bundle):
+                          cse-c64.prg  cse-c64-exo.prg  cse-c64.d64
+                          cse-c128.prg  cse-c128-exo.prg  cse-c128.d71
+                          cse-c128.d64  cse-m65.prg  cse-m65.d81
       .tables.stamp       `make tables`
       version.inc         the test bundles' (`VERSION_STRING "test"`)
       <bundle>.bin .map .lbl .flags
@@ -631,9 +637,10 @@ starts it too, with the built-in theme ([§ The release bundle](#the-release-bun
 load fast enough that packing buys nothing; every m65 output is
 uncompressed.
 
-- `make release PLATFORM=m65` writes `build/release/m65/cse-m65.prg`.
+- `make release PLATFORM=m65` writes `build/release/m65/cse-m65.prg`
+  and copies it to `build/dist/cse-m65.prg`.
 - `make release PLATFORM=m65` and `make disk PLATFORM=m65` write
-  `build/cse-m65.d81` too, formatted and written by `c1541` (VICE's
+  `build/dist/cse-m65.d81` too, formatted and written by `c1541` (VICE's
   disk tool writes D81 as well as D64; disk name `cse <version>`, id
   `01`), holding the boot stub as `autoboot.c65`, the file the MEGA65
   boots from the default disk at reset, and the PRG as `cse` — the
@@ -686,10 +693,10 @@ uncompressed.
   ([TODO § The m65 cartridge](TODO.md#the-m65-cartridge-later-release)).
 
 **Run.**  `make run PLATFORM=m65` builds the release PRG and the D81
-and starts `$(XMEGA65)` with both: `-prg build/release/m65/cse-m65.prg
+and starts `$(XMEGA65)` with both: `-prg build/dist/cse-m65.prg
 -prgmode 65` loads the PRG into the MEGA65's memory and RUNs it once
 BASIC 65 is up (a MEGA65-mode PRG at `$2001` needs no `-go64`), and
-`-8 build/cse-m65.d81` mounts the D81 as unit 8 — the C64 run's
+`-8 build/dist/cse-m65.d81` mounts the D81 as unit 8 — the C64 run's
 `-autostart` PRG plus `-8` D64.  xmega65 starts with its own
 configuration — the user's SD image and ROM, its window, its keymap —
 so the run is what the user sees on a MEGA65.  In xmega65's default
@@ -747,9 +754,9 @@ the bodies of two macros.
 `make disk PLATFORM=c128` builds the release PRG, exomizes it with the
 C128's decruncher (`exomizer sfx sys -t128 -n -q`: `cse-c128-exo.prg`,
 23 683 → 18 175 B), and writes two images with it as `cse`, as the
-C64's D64 holds its `-exo.prg`: `build/release/c128/cse.d71` — a 1571
+C64's D64 holds its `-exo.prg`: `build/dist/cse-c128.d71` — a 1571
 image, double-sided — with its boot (the C128 boots the disk at
-power-on, RESET or `BOOT`), and `build/release/c128/cse.d64` — a 1541's
+power-on, RESET or `BOOT`), and `build/dist/cse-c128.d64` — a 1541's
 image, the PRG alone, for the C128 owners with a 1541 (`LOAD"CSE",8`
 and `RUN`, on either disk).  `dev/c128_autoboot.py`
 writes the two parts:
@@ -1147,23 +1154,26 @@ blocks:
 
 ## The release bundle
 
-`make bundle` builds the release of the three platforms and gathers
-what a release ships in `build/bundle/`: every release PRG, named
-`cse-<platform>[-<cpu>[-exo]].prg` — a platform's default CPU (`c64`:
-6510; `c128`: 6510, the only one; `m65`: 45GS02) without its part —
-and the disk images, `cse-<platform>.d64` / `.d71` / `.d81` (the c128
-both a D71 and a D64): nine files.
+Every platform's `make` / `make release` / `make disk` writes its
+distribution files into one folder, `build/dist/`, under one scheme
+(the operator, 2026-12-06): the PRG `cse-<platform>.prg`, its exomizer
+SFX `cse-<platform>-exo.prg` (c64, c128), the disk images
+`cse-<platform>.d64` / `.d71` / `.d81` (the c128 both a D71 and a
+D64); the build directories hold the intermediates
+(`build/<profile>/<platform>/`).  `make bundle` empties `build/dist/`
+and runs the three releases: the folder is then the release bundle,
+nine files, which CI uploads.
 
 | File | Is |
 |------|----|
-| `cse-c64.prg` | `release/6510/cse.prg` |
-| `cse-c64-exo.prg` | `release/6510/cse-exo.prg` |
+| `cse-c64.prg` | `release/c64/cse-c64.prg` |
+| `cse-c64-exo.prg` | `release/c64/cse-c64-exo.prg` |
 | `cse-c128.prg` | `release/c128/cse-c128.prg` |
 | `cse-c128-exo.prg` | `release/c128/cse-c128-exo.prg` (the C128's decruncher: [§ The c128 builds](#the-c128-builds)) |
 | `cse-m65.prg` | `release/m65/cse-m65.prg` (the m65 ships raw: [§ The m65 builds](#the-m65-builds)) |
 | `cse-c64.d64` | `cse` (the C64's exomizer build; the 6502's `cse-6502` until v1.1.1) |
-| `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128's exomizer build): `release/c128/cse.d71` |
-| `cse-c128.d64` | `cse` (the c128's exomizer build) alone, a 1541's: `release/c128/cse.d64` |
+| `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128's exomizer build) |
+| `cse-c128.d64` | `cse` (the c128's exomizer build) alone, a 1541's |
 | `cse-m65.d81` | `cse` (the m65 PRG), `autoboot.c65` (its boot stub) |
 
 The names on a disk carry no platform part.  The c64's image holds
@@ -1298,7 +1308,7 @@ protocol works regardless of which KERNAL is loaded.
 
 `make test` requires both the **debug** and **release** builds.
 Most tests (including C64Emu-based tests) run against the debug
-6510 PRG (`build/debug/6510/cse.prg`, the default build), which has
+C64 PRG (`build/debug/c64/cse-c64.prg`, the default build), which has
 full symbol coverage via its `.lbl` file (all labels); the m65 tests
 run against the debug m65 PRG the same way.  The
 `cse_release_prg` fixture serves the shipping binary:

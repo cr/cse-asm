@@ -29,8 +29,8 @@ from c64emu import C64Emu
 
 
 def setup():
-    prg = ROOT / "build" / "debug" / "6510" / "cse.prg"
-    map_path = ROOT / "build" / "debug" / "6510" / "cse.map"
+    prg = ROOT / "build" / "debug" / "c64" / "cse-c64.prg"
+    map_path = ROOT / "build" / "debug" / "c64" / "cse.map"
     emu = C64Emu()
     emu.load_prg(prg, map_path)
     emu.init_cse()

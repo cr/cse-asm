@@ -48,7 +48,7 @@ BUILDS = {
     "m65-45gs02": ["PLATFORM=m65"],
     "c128-6510":  ["PLATFORM=c128"],
 }
-MAP_DIR = {"c64-6510": "6510", "m65-45gs02": "m65",
+MAP_DIR = {"c64-6510": "c64", "m65-45gs02": "m65",
            "c128-6510": "c128"}
 
 MACRO_DEF = re.compile(r"^\s*\.macro\s+(\w+)", re.IGNORECASE)

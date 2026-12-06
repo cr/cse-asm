@@ -32,7 +32,7 @@ the walk starts.
 
 Run each PRG cleanly on a freshly-booted C64.
 
-- [ ] **A1.** `LOAD "CSE",8,1` + `RUN` (`cse-exo.prg`, the 6510
+- [ ] **A1.** `LOAD "CSE",8,1` + `RUN` (`cse-c64-exo.prg`, the 6510
       build).  Splash shows version, ZP/RAM/work line counts, manual
       URL, `0800:` prompt.  No flicker, no error tones.  The build
       starts as 6502 (`lax $ff` is `;?cpu`); after `u 6510`, illegal

@@ -83,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: cse-bundle
-          path: build/bundle/
+          path: build/dist/
           if-no-files-found: error
 
   release:

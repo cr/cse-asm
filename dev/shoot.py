@@ -106,7 +106,7 @@ def c64_build(theme):
         subprocess.run(["make", "-s", "release", f"THEME={theme}"], cwd=ROOT, check=True,
                        capture_output=True)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / "build/release/6510/cse.prg", dst)
+        shutil.copy(ROOT / "build/release/c64/cse-c64.prg", dst)
     return dst
 
 

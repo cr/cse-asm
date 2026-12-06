@@ -6,7 +6,7 @@ Owner: doc/modules/editor.md
 Tests the real editor.s code (gap buffer, insert, read-back, line reader)
 against the production binary.  Replaces the Python mirror anti-pattern.
 
-Requires: build/debug/6510/cse.prg (auto-built by the cse_prg fixture).
+Requires: build/debug/c64/cse-c64.prg (auto-built by the cse_prg fixture).
 """
 
 import pytest

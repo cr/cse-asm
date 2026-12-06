@@ -33,7 +33,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 def zp_size_from_lbl():
     """Read __ZP_LAST__ from the linker map.  This is the FIRST FREE
     byte after CSE's ZP.  CSE ZP runs $02..__ZP_LAST__-1."""
-    lbl = ROOT / "build" / "debug" / "6510" / "cse.lbl"
+    lbl = ROOT / "build" / "debug" / "c64" / "cse.lbl"
     if not lbl.exists():
         return None
     try:
@@ -60,8 +60,8 @@ def zp_free_bytes():
 
 
 def prg_size(variant):
-    p = ROOT / "build" / "release" / variant / (
-        "cse.prg" if variant == "6510" else f"cse-{variant}.prg")
+    platform = "c64" if variant == "6510" else variant      # the c64's build is the 6510's
+    p = ROOT / "build" / "release" / platform / f"cse-{platform}.prg"
     return p.stat().st_size if p.exists() else None
 
 

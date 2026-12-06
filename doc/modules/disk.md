@@ -502,9 +502,10 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
 - **RUN/STOP+RESTORE** during `l`, `s` or `$` reaches `cse_refresh`
   through the NMI stub and `disk_abort`, as on c64.
 
-The disk image: `make disk PLATFORM=c128` writes
-`build/release/c128/cse.d71`, the release PRG as `cse` — the D71, the
-C128's distribution media (the operator, 2026-12-02)
+The disk images: `make disk PLATFORM=c128` writes
+`build/dist/cse-c128.d71` and `build/dist/cse-c128.d64`, the release
+PRG exomized as `cse` — the C128's distribution media (the operator,
+2026-12-02 and 2026-12-06)
 ([build_system.md § The c128 builds](../build_system.md#the-c128-builds)).
 
 ### Memory

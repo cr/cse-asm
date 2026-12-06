@@ -89,7 +89,7 @@ def test_the_sfx_enters_the_loader_with_the_run_premise(built):
 
 
 def test_the_d64_loads_and_runs_on_a_1541(built):
-    with x128.X128(disk=REL / "cse.d64") as vc:          # .d64: a 1541, true drive
+    with x128.X128(disk=ROOT / "build" / "dist" / "cse-c128.d64") as vc:          # .d64: a 1541, true drive
         vc.wait_for_ready(60)
         vc.feed(b'LOAD"CSE",8\rRUN\r')
         vc.resume()

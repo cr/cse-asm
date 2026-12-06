@@ -858,12 +858,12 @@ def gb_syms():
 import subprocess
 
 # Debug 6510 PRG, the default build (default for most tests)
-_DBG_PRG = ROOT / "build" / "debug" / "6510" / "cse.prg"
-_DBG_MAP = ROOT / "build" / "debug" / "6510" / "cse.map"
+_DBG_PRG = ROOT / "build" / "debug" / "c64" / "cse-c64.prg"
+_DBG_MAP = ROOT / "build" / "debug" / "c64" / "cse.map"
 
 # Release 6510 PRG (for E2E integration tests)
-_REL_PRG = ROOT / "build" / "release" / "6510" / "cse.prg"
-_REL_MAP = ROOT / "build" / "release" / "6510" / "cse.map"
+_REL_PRG = ROOT / "build" / "release" / "c64" / "cse-c64.prg"
+_REL_MAP = ROOT / "build" / "release" / "c64" / "cse.map"
 
 
 # Profiles brought up to date in this session.  `make` is incremental

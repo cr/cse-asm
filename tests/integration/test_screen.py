@@ -10,7 +10,7 @@ cursor_hide, vic_reset.  C64Emu treats the VIC-II registers as flat RAM:
 vic_reset's values are checked, the VIC's response is the VICE
 checklist's (screen.md § vic_reset).
 
-Requires: build/debug/6510/cse.prg (auto-built by the cse_prg fixture).
+Requires: build/debug/c64/cse-c64.prg (auto-built by the cse_prg fixture).
 """
 
 from c64emu import C64Emu, SCREEN, COLS, ROWS, COLOR_RAM

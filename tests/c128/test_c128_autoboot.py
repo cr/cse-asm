@@ -43,7 +43,7 @@ import c128_autoboot                                             # noqa: E402
 
 ENTRY = 0x1C0D                          # the loader: the SYS's target
 HANDOFF, MARK = 0x0290, 0xC5
-D71 = ROOT / "build" / "release" / "c128" / "cse.d71"
+D71 = ROOT / "build" / "dist" / "cse-c128.d71"
 
 
 # ── the boot sector ──────────────────────────────────────────────────

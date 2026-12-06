@@ -72,9 +72,9 @@ def test_m65_run_starts_xmega65_with_the_release_prg():
     assert "-DPLATFORM_M65" in r.stdout                  # the m65 PRG is built
     start = [ln for ln in r.stdout.splitlines() if ln.startswith("/opt/xm65 ")]
     assert len(start) == 1, r.stdout
-    assert "build/release/m65/cse-m65.prg" in start[0]
+    assert "build/dist/cse-m65.prg" in start[0]
     assert "-prgmode 65" in start[0] and "-headless" not in start[0]
-    assert "-8 " in start[0] and start[0].endswith("build/cse-m65.d81")
+    assert "-8 " in start[0] and start[0].endswith("build/dist/cse-m65.d81")
     assert "x64" not in r.stdout and "-autostart" not in r.stdout   # not VICE
 
 
@@ -201,8 +201,8 @@ def test_the_c64_build_is_the_6510s():
     r = _make_n("release")
     assert r.returncode == 0, r.stderr
     assert "-DPLATFORM_C64" in r.stdout and "-DPLATFORM_M65" not in r.stdout
-    prgs = set(re.findall(r"build/\w+/(\w+)/cse[\w-]*\.prg", r.stdout))
-    assert prgs == {"6510"}
+    prgs = set(re.findall(r"build/(?:release|debug)/(\w+)/cse[\w-]*\.prg", r.stdout))
+    assert prgs == {"c64"}
     assert "-DCPU_6502" not in r.stdout and "-DUSE_MN6" not in r.stdout
     assert "CMOS_SUPPORT" not in r.stdout and "cse-cmos" not in r.stdout
 
@@ -222,7 +222,7 @@ def test_c128_disk_writes_its_d71_and_d64_from_the_exomized_prg():
     """build_system.md § The c128 builds: `make disk PLATFORM=c128`
     exomizes the release PRG with the C128's decruncher
     (cse-c128-exo.prg) and writes it as `cse` to build/release/c128/
-    cse.d71 (beside the boot) and to build/release/c128/cse.d64 (alone,
+    cse.d71 (beside the boot) and to build/dist/cse-c128.d64 (alone,
     the 1541 owner's disk) — the C64's shape (the operator,
     2026-12-06)."""
     r = _make_n("disk", "PLATFORM=c128")
@@ -230,8 +230,8 @@ def test_c128_disk_writes_its_d71_and_d64_from_the_exomized_prg():
     out = r.stdout.replace("\\\n", " ")
     assert re.search(r"exomizer sfx sys -t128 -n -q -o \S*build/release/c128/cse-c128-exo\.prg "
                      r"\S*build/release/c128/cse-c128\.prg", out), out
-    assert re.search(r"-format .* d71 \S*build/release/c128/cse\.d71", out), out
-    assert re.search(r"-format .* d64 \S*build/release/c128/cse\.d64", out), out
+    assert re.search(r"-format .* d71 \S*build/dist/cse-c128\.d71", out), out
+    assert re.search(r"-format .* d64 \S*build/dist/cse-c128\.d64", out), out
     writes = re.findall(r"-write (\S+) (\S+)", out)
     assert [w for w in writes if w[1] == "cse"] == \
         [(str(ROOT / "build/release/c128/cse-c128-exo.prg"), "cse")] * 2
@@ -248,11 +248,11 @@ def test_c128_run_starts_x128_with_the_release_prg_and_a_d71_that_does_not_boot(
     assert r.returncode == 0, r.stderr
     out = r.stdout.replace("\\\n", " ")
     run = str(ROOT / "build/release/c128/run.d71")
-    assert f"cp {ROOT / 'build/release/c128/cse.d71'} {run}" in out
+    assert f"cp {ROOT / 'build/dist/cse-c128.d71'} {run}" in out
     assert any(ln.endswith(f"-attach {run} -bpoke 1 0 0 0 0 0") for ln in out.splitlines())
     start = [ln for ln in out.splitlines() if ln.startswith("/opt/x128 ")]
     assert len(start) == 1, r.stdout
-    assert "-autostartprgmode 1 -autostart" in start[0] and "build/release/c128/cse-c128.prg" in start[0]
+    assert "-autostartprgmode 1 -autostart" in start[0] and "build/dist/cse-c128.prg" in start[0]
     assert "-drive8type 1571" in start[0]                        # a D71 needs a 1571
     assert start[0].rstrip().endswith("-8 " + run)
 
@@ -266,13 +266,13 @@ def test_c128_run_boot_1_boots_the_run_disk():
     assert r.returncode == 0, r.stderr
     out = r.stdout.replace("\\\n", " ")
     run = str(ROOT / "build/release/c128/run.d71")
-    assert f"cp {ROOT / 'build/release/c128/cse.d71'} {run}" in out
+    assert f"cp {ROOT / 'build/dist/cse-c128.d71'} {run}" in out
     assert "-bpoke 1 0 0 0 0 0" not in out                      # the boot stays
     assert any(ln.endswith(f"-attach {run} -delete cse -write "
-                           f"{ROOT / 'build/release/c128/cse-c128.prg'} cse") for ln in out.splitlines()), out
+                           f"{ROOT / 'build/dist/cse-c128.prg'} cse") for ln in out.splitlines()), out
     start = [ln for ln in out.splitlines() if ln.startswith("/opt/x128 ")]
     assert start == [f"/opt/x128 -drive8type 1571 -autostart {run}"], out
-    assert "x64sc" not in r.stdout and "/6510/" not in r.stdout
+    assert "x64sc" not in r.stdout and "build/release/c64/" not in r.stdout
 
 
 def test_c128_release_writes_its_d71():
@@ -281,6 +281,38 @@ def test_c128_release_writes_its_d71():
     its D81."""
     r = _make_n("release", "PLATFORM=c128")
     assert r.returncode == 0, r.stderr
-    assert re.search(r"-format .* d71 \S*build/release/c128/cse\.d71", r.stdout), r.stdout
-    assert re.search(r"-format .* d64 \S*build/release/c128/cse\.d64", r.stdout), r.stdout
+    assert re.search(r"-format .* d71 \S*build/dist/cse-c128\.d71", r.stdout), r.stdout
+    assert re.search(r"-format .* d64 \S*build/dist/cse-c128\.d64", r.stdout), r.stdout
     assert re.search(r"-write \S*build/release/c128/cse-c128-exo\.prg cse\b", r.stdout)
+
+
+# ── every platform: one distribution folder, one naming scheme ──────
+# (the operator, 2026-12-06; build_system.md § The release bundle)
+
+DIST = ROOT / "build" / "dist"
+DIST_FILES = {
+    "c64": {"cse-c64.prg": "build/release/c64/cse-c64.prg",
+            "cse-c64-exo.prg": "build/release/c64/cse-c64-exo.prg"},
+    "m65": {"cse-m65.prg": "build/release/m65/cse-m65.prg"},
+    "c128": {"cse-c128.prg": "build/release/c128/cse-c128.prg",
+             "cse-c128-exo.prg": "build/release/c128/cse-c128-exo.prg"},
+}
+DIST_DISKS = {"c64": ["cse-c64.d64"], "m65": ["cse-m65.d81"],
+              "c128": ["cse-c128.d71", "cse-c128.d64"]}
+
+
+@pytest.mark.parametrize("platform", list(DIST_FILES))
+@pytest.mark.parametrize("goal", ["release", "disk"])
+def test_each_platform_writes_its_distribution_to_build_dist(platform, goal):
+    """`make` / `make release` / `make disk` write the platform's PRGs and
+    disk images into build/dist/, named cse-<platform>[-exo].prg and
+    cse-<platform>.<d64|d71|d81>; the build directory is
+    build/<profile>/<platform>/ on all three."""
+    r = _make_n(goal, f"PLATFORM={platform}")
+    assert r.returncode == 0, r.stderr
+    out = r.stdout.replace("\\\n", " ")
+    for name, src in DIST_FILES[platform].items():
+        assert f"cp {ROOT / src} {DIST / name}" in out, (name, out)
+    for disk in DIST_DISKS[platform]:
+        assert re.search(rf"-format .* {disk[-3:]} {re.escape(str(DIST / disk))}", out), (disk, out)
+    assert "build/cse-" not in out.replace("build/dist/cse-", "")     # nothing beside dist

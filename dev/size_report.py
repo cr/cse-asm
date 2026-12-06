@@ -71,7 +71,7 @@ def read_modules(map_path):
 
 def main():
     ROOT  = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    BUILD = os.environ.get("BUILD", os.path.join(ROOT, "build", "6510"))
+    BUILD = os.environ.get("BUILD", os.path.join(ROOT, "build", "release", "c64"))
     MAP   = os.path.join(BUILD, "cse.map")
     DBG   = os.path.join(BUILD, "cse.dbg")
     PRG   = os.environ.get("PRG", os.path.join(BUILD, "cse.prg"))

@@ -51,7 +51,7 @@ import x128
 from emu_base import decode_screen_codes
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-D71 = ROOT / "build" / "release" / "c128" / "cse.d71"
+D71 = ROOT / "build" / "dist" / "cse-c128.d71"
 sys.path.insert(0, str(ROOT / "dev"))
 import c128_autoboot                                             # noqa: E402
 

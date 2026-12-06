@@ -2389,7 +2389,7 @@ linking-down closure + a stub for linker scaffolding) into a bare
 banked memory, no interrupts — just the module's code + its data.
 
 Integration-tier tests load the debug 6510 PRG
-(`build/debug/6510/cse.prg`, the default build) into `C64Emu` — the
+(`build/debug/c64/cse-c64.prg`, the default build) into `C64Emu` — the
 m65 tests the debug m65 PRG into `M65Emu` — and call into any function
 by its `.lbl`-file address.  Debug builds include `-g`
 symbols, so the `.lbl` file contains all labels rather than just

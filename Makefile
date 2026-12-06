@@ -4,10 +4,10 @@
 #
 # Targets
 #   all          Build release (default, same as 'release')
-#   release      Build the platform's targets, optimized + exomizer + D64
-#                (PLATFORM=m65: the m65 PRG + D81)
-#   bundle       The release bundle in build/bundle/: both platforms'
-#                release PRGs and disk images, named for release
+#   release      Build the platform's targets, optimized (+ exomizer) and
+#                its disk image(s), into build/dist/ (PLATFORM=m65 / c128)
+#   bundle       The release bundle: the three platforms' releases into
+#                build/dist/
 #   debug        Build the platform's targets with -g (full symbols)
 #   tables       Regenerate the generated tables in src/ (the three
 #                generators: dev/mnemonic_tables.py, dev/dasm_tables.py,
@@ -24,10 +24,9 @@
 #   themes       List the colour themes
 #   help         Show this message
 #
-# The C64 build is the 6510's:
-#   build/release/6510/cse*.prg   (optimized + exomizer)
-#   build/debug/6510/cse*.prg     (with -g, full .lbl)
-# PLATFORM=m65 / c128 build theirs instead (build/{release,debug}/m65, c128).
+# Every platform builds in build/<profile>/<platform>/ (c64, m65, c128) and
+# writes its distribution files to build/dist/: cse-<platform>.prg,
+# cse-<platform>-exo.prg (c64, c128), cse-<platform>.d64 / .d71 / .d81.
 #
 # The VS64 extension manages build/build.ninja for IDE builds; this
 # Makefile is the command-line interface and covers the full pipeline.
@@ -118,8 +117,8 @@ PLATFORM_DEFS = $(_$(PLATFORM)_PDEFS)
 
 _6510_DEFS    = -DCPU_6510 -DDEFAULT_CPU=0 -DCPU_CEIL=1 -DTAB_WIDTH=$(TAB_WIDTH)
 _6510_MN      = mn7 mn7_tables
-_6510_SUBDIR  = 6510
-_6510_PRG     = cse.prg
+_6510_SUBDIR  = c64
+_6510_PRG     = cse-c64.prg
 
 ifeq ($(PLATFORM),c64)
   ifneq ($(CPU),6510)
@@ -399,8 +398,8 @@ $(PRG_EXO): $(PRG)
 	$(EXOMIZER) sfx sys $(strip $(_EXO_TARGET) -n) -q -o $@ $<
 
 # -----------------------------------------------------------------------
-# _dist — the c64 distribution D64: the compressed builds, the default
-# one (6510) as "cse"; _d81 — the m65's D81: the raw PRG as "cse" and
+# _dist — the c64's: its PRGs to build/dist/ and the D64, the compressed
+# build as "cse"; _d81 — the m65's D81: the raw PRG as "cse" and
 # its boot stub as "autoboot.c65", the file the MEGA65 boots from the
 # default disk: dev/m65_autoboot.py writes it for STUB_THEME and the map,
 # petcat -w65 tokenises it (build_system.md § The m65 builds).  The
@@ -408,21 +407,27 @@ $(PRG_EXO): $(PRG)
 # release bundle).
 # -----------------------------------------------------------------------
 _REL = $(ROOT)build/release
-DIST_D64 = $(ROOT)build/cse-c64.d64
-DIST_D81 = $(ROOT)build/cse-m65.d81
+DIST = $(ROOT)build/dist
+DIST_D64 = $(DIST)/cse-c64.d64
+DIST_D81 = $(DIST)/cse-m65.d81
 
 .PHONY: _d81
 _d81:
+	@mkdir -p $(DIST)
+	cp $(_REL)/m65/cse-m65.prg $(DIST)/cse-m65.prg
 	@rm -f $(DIST_D81)
 	python3 $(ROOT)dev/m65_autoboot.py $(_STUB_CODE) $(_REL)/m65/autoboot.bas $(_THEME_MAP)
 	$(PETCAT) -w65 -o $(_REL)/m65/autoboot.prg -- $(_REL)/m65/autoboot.bas
 	$(C1541) -format "cse $(VERSION),01" d81 $(DIST_D81) \
 	  -write $(_REL)/m65/autoboot.prg autoboot.c65 \
 	  -write $(_REL)/m65/cse-m65.prg cse
-	@echo "  disk  cse-m65.d81"
+	@echo "  disk  build/dist/cse-m65.d81"
 
 .PHONY: _d71
 _d71:
+	@mkdir -p $(DIST)
+	cp $(_REL)/c128/cse-c128.prg $(DIST)/cse-c128.prg
+	cp $(_REL)/c128/cse-c128-exo.prg $(DIST)/cse-c128-exo.prg
 	@rm -f $(C128_D71)
 	@# the boot sector and autoboot.c128; track 1 sector 0 taken in the
 	@# BAM (18/0: track 1's count 21 -> 20, its first bitmap byte's bit 0)
@@ -436,69 +441,46 @@ _d71:
 	$(C1541) -attach $(C128_D71) -bwrite $(_REL)/c128/boot.bin 1 0 \
 	  -write $(_REL)/c128/autoboot.prg autoboot.c128 \
 	  -write $(_REL)/c128/cse-c128-exo.prg cse
-	@echo "  disk  cse.d71 (c128)"
+	@echo "  disk  build/dist/cse-c128.d71"
 	@rm -f $(C128_D64)
 	$(C1541) -format "cse $(VERSION),01" d64 $(C128_D64) \
 	  -write $(_REL)/c128/cse-c128-exo.prg cse
-	@echo "  disk  cse.d64 (c128, a 1541's)"
+	@echo "  disk  build/dist/cse-c128.d64 (a 1541's)"
 
 .PHONY: _dist
 _dist:
+	@mkdir -p $(DIST)
+	cp $(_REL)/c64/cse-c64.prg $(DIST)/cse-c64.prg
+	cp $(_REL)/c64/cse-c64-exo.prg $(DIST)/cse-c64-exo.prg
 	@rm -f $(DIST_D64)
 	$(C1541) -format "cse $(VERSION),01" d64 $(DIST_D64) \
-	  -write $(_REL)/6510/cse-exo.prg cse
-	@echo "  disk  $$($(C1541) -attach $(DIST_D64) -list 2>/dev/null | grep -c prg) files on cse-c64.d64"
+	  -write $(_REL)/c64/cse-c64-exo.prg cse
+	@echo "  disk  build/dist/cse-c64.d64"
 
 # -----------------------------------------------------------------------
-# bundle — the release bundle in build/bundle/: the three platforms'
-# release PRGs, named cse-<platform>[-<cpu>[-exo]].prg (a platform's
-# default CPU without its part), and their disk images cse-c64.d64,
-# cse-c128.d71 and cse-m65.d81 (build_system.md § The release bundle)
+# bundle — the release bundle: every platform's release into build/dist/
+# (build_system.md § The release bundle), the folder emptied first
 # -----------------------------------------------------------------------
-BUNDLE = $(ROOT)build/bundle
-
 .PHONY: bundle
 bundle:
+	@rm -f $(DIST)/cse-*
 	@$(MAKE) --no-print-directory release PLATFORM=c64
 	@$(MAKE) --no-print-directory release PLATFORM=c128
 	@$(MAKE) --no-print-directory release PLATFORM=m65
-	@mkdir -p $(BUNDLE)
-	@rm -f $(BUNDLE)/cse-*
-	cp $(_REL)/6510/cse.prg          $(BUNDLE)/cse-c64.prg
-	cp $(_REL)/6510/cse-exo.prg      $(BUNDLE)/cse-c64-exo.prg
-	cp $(_REL)/c128/cse-c128.prg     $(BUNDLE)/cse-c128.prg
-	cp $(_REL)/c128/cse-c128-exo.prg $(BUNDLE)/cse-c128-exo.prg
-	cp $(_REL)/m65/cse-m65.prg       $(BUNDLE)/cse-m65.prg
-	cp $(DIST_D64) $(DIST_D81) $(BUNDLE)/
-	cp $(C128_D71)                   $(BUNDLE)/cse-c128.d71
-	cp $(C128_D64)                   $(BUNDLE)/cse-c128.d64
-	@echo "  bundle  $$(ls $(BUNDLE) | wc -l | tr -d ' ') files in build/bundle"
+	@echo "  bundle  $$(ls $(DIST) | wc -l | tr -d ' ') files in build/dist"
 
 # -----------------------------------------------------------------------
-# disk — the C64 build's D64 (for quick iteration);
-#        m65: the release's D81; c128: the release PRG exomized with the
-#        C128's decruncher as "cse" on build/release/c128/cse.d71 (with
-#        its boot) and cse.d64 (alone, a 1541's), as the C64's D64
-#        (build_system.md § The c128 builds)
+# disk — the release, on every platform: its disk images are in build/dist/
+# (c64: cse-c64.d64; m65: cse-m65.d81; c128: the PRG exomized with the
+# C128's decruncher on cse-c128.d71, with its boot, and cse-c128.d64,
+# alone, a 1541's — build_system.md § The c128 builds)
 # -----------------------------------------------------------------------
-# Uses the release profile.
-D64 = $(ROOT)build/release/$(_$(CPU)_SUBDIR)/cse.d64
-C128_D71 = $(ROOT)build/release/c128/cse.d71
-C128_D64 = $(ROOT)build/release/c128/cse.d64
+C128_D71 = $(DIST)/cse-c128.d71
+C128_D64 = $(DIST)/cse-c128.d64
 C128_RUN_D71 = $(ROOT)build/release/c128/run.d71
 
 .PHONY: disk
-ifeq ($(PLATFORM),m65)
 disk: release
-else ifeq ($(PLATFORM),c128)
-disk: release
-else
-disk:
-	@$(MAKE) --no-print-directory _one CPU=$(CPU) _PROFILE=release _LABEL="$(CPU) $(PRG_NAME)"
-	@rm -f $(D64)
-	$(C1541) -format "cse $(VERSION),01" d64 $(D64) \
-	  -write $(ROOT)build/release/$(_$(CPU)_SUBDIR)/$(basename $(PRG_NAME))-exo.prg cse
-endif
 
 # -----------------------------------------------------------------------
 # tables — regenerate generated .s table files from Python
@@ -548,23 +530,23 @@ $(TABLE_OUTS): $(TABLES_STAMP)
 .PHONY: run
 ifeq ($(PLATFORM),m65)
 run: release
-	$(XMEGA65) -prg $(ROOT)build/release/m65/cse-m65.prg -prgmode 65 -8 $(DIST_D81)
+	$(XMEGA65) -prg $(DIST)/cse-m65.prg -prgmode 65 -8 $(DIST_D81)
 else ifeq ($(PLATFORM),c128)
 run: disk
 	cp $(C128_D71) $(C128_RUN_D71)
 ifeq ($(BOOT),1)
-	$(C1541) -attach $(C128_RUN_D71) -delete cse -write $(ROOT)build/release/c128/cse-c128.prg cse
+	$(C1541) -attach $(C128_RUN_D71) -delete cse -write $(DIST)/cse-c128.prg cse
 	$(X128) -drive8type 1571 -autostart $(C128_RUN_D71)
 else
 	$(C1541) -attach $(C128_RUN_D71) -bpoke 1 0 0 0 0 0
-	$(X128) -drive8type 1571 -autostartprgmode 1 -autostart $(ROOT)build/release/c128/cse-c128.prg \
+	$(X128) -drive8type 1571 -autostartprgmode 1 -autostart $(DIST)/cse-c128.prg \
 	  -8 $(C128_RUN_D71)
 endif
 else
 run: release
 	$(VICE) -kernal $(KERNAL_IMG) -basic $(BASIC_IMG) -chargen $(CHARGEN_IMG) \
 	  $(VICE_ROMFLAGS) \
-	  -autostart $(ROOT)build/release/$(_$(CPU)_SUBDIR)/$(PRG_NAME) \
+	  -autostart $(DIST)/cse-c64.prg \
 	  -8 $(DIST_D64)
 endif
 
@@ -687,9 +669,9 @@ themes:
 help:
 	@printf "%-15s %s\n" "all"          "Build release (default)"
 	@printf "%-15s %s\n" "release"      "Build the C64 build, optimized + exomizer + D64 (PLATFORM=m65 / c128: theirs)"
-	@printf "%-15s %s\n" ""             "  build/release/6510/cse*.prg"
+	@printf "%-15s %s\n" ""             "  build/release/<platform>/, the files in build/dist/"
 	@printf "%-15s %s\n" "debug"        "Build the C64 build with -g (full symbols; PLATFORM=m65 / c128: theirs)"
-	@printf "%-15s %s\n" ""             "  build/debug/6510/cse*.prg"
+	@printf "%-15s %s\n" ""             "  build/debug/<platform>/"
 	@printf "%-15s %s\n" "disk"         "Create D64 with the compressed PRG; PLATFORM=m65: the D81; c128: its D71 and D64"
 	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (ROMSET=cbm|mega); PLATFORM=m65: xmega65; c128: x128"
 	@printf "%-15s %s\n" "tables"       "Regenerate the generated tables in src/ (the three generators)"
