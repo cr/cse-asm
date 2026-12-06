@@ -279,7 +279,7 @@ No C compiler, no `c64.lib` — the entire codebase is hand-written
 
 ### Version propagation
 
-`VERSION` is defined in the Makefile (default `1.1.1`).  It flows
+`VERSION` is defined in the Makefile (default `1.2`).  It flows
 to the binary and to the distribution disk via two mechanisms:
 
 1. **Source string** — the Makefile writes
@@ -399,7 +399,7 @@ absolute address.
 | `CPU` | `6510` on `c64`; `45gs02` on `m65` (fixed) | The C64 build's CPU, `6510` only (`6502`, the retired c64-6502 build, and any other are refused) |
 | `THEME` | `CONCRETE` | Named theme or hex code: five digits, the VIC's three and the VDC's two (`make themes` for list); the C64 and m65 builds read the first three and take three, the c128 build needs five |
 | `TAB_WIDTH` | `8` | Editor tab-stop column width |
-| `VERSION` | `1.1.1` | Version string embedded in splash + D64 / D81 label |
+| `VERSION` | `1.2` | Version string embedded in splash + D64 / D81 label |
 | `C128_BOOT_MSG` | `cse $(VERSION)` | The c128 D71's boot message: the KERNAL prints `BOOTING <message>...` ([§ The c128 builds](#the-c128-builds)) |
 | `ROMSET` | `cbm` | KERNAL/BASIC/CHARGEN set for `run` (`cbm` / `mega`) |
 | `INTROSPECT` | unset | `=1` disables the user-ZP redirect in `m`/`.` (see above); any other value leaves it on |
@@ -758,7 +758,7 @@ writes the two parts:
   operands point one byte before the text), which crunches and executes
   `RUN"AUTOBOOT.C128"`.  The message is the Makefile's
   **`C128_BOOT_MSG`** (default `cse $(VERSION)`: `BOOTING CSE
-  1.1.1...`; printable characters, no `"`, at most 64 — the script
+  1.2...`; printable characters, no `"`, at most 64 — the script
   refuses others).  The sector is taken in the BAM (18/0: track 1's
   count 21 → 20, its bitmap's bit 0) in a `c1541` run of its own —
   `c1541` writes its BAM back at the end of a run — before any file is
@@ -767,7 +767,7 @@ writes the two parts:
   linear program from the c128 build's `THEME` (CONCRETE by default, so
   the stub starts as the built-in look and is the place to change it):
 
-      10 rem cse's colours: edit the values, keep line 20 (cse 1.1.1)
+      10 rem cse's colours: edit the values, keep line 20 (cse 1.2)
       20 poke 656,197: rem marker ($0290): the values below are cse's
       30 poke 657,12: rem vic border: grey
       40 poke 658,11: rem vic background: dark grey

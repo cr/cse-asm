@@ -206,7 +206,7 @@ THEME_DEFS := $(shell printf '%s' "$(_THEME_CODE)" | sed 's/./& /g' | \
   if (NF == 5) printf " -DTHEME_VBG=%d -DTHEME_VFG=%d", m[$$4], m[$$5]}')
 
 # ── Version / build date ──────────────────────────────────────────────────
-VERSION  ?= 1.1.1
+VERSION  ?= 1.2
 BUILD_YEAR := $(shell date +%Y)
 
 # ── The c128 D71's boot message ──────────────────────────────────────────
