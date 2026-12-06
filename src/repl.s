@@ -4012,11 +4012,12 @@ direct:
         bcs @try_mne            ; not changed → try mnemonic
         FAR_LDA rp_ptr2
         cmp rp_hexbuf,y
-        bne @write
+        bne @write              ; one differs: write them all
         iny
-        bne @cmp
-@write: lda rp_cnt
-        jsr dot_assemble::poke
+        bne @cmp                ; always
+@write: lda rp_cnt              ; as an instruction's bytes (m65, c128:
+        jsr dot_assemble::poke  ;   the run checked whole; refused, it
+                                ;   returns past this handler)
 
 @show:  ; emit_dot, advance cur_addr, newline
         ; if rp_cnt (nbytes) > 0, skip clear_eol
