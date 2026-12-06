@@ -1348,7 +1348,7 @@ sibling): `j` at a break goes on at the address, the session kept;
 map after `M`'s edit, the edited view back at the program's end) and a
 plain `j` does not; m65 `;!mmu` after a `j` that changed the map.  Tier X
 (`tests/emulator/test_c128_d71.py`): the c128 D71 on a true-drive 1571
-in `x128` (the KERNAL's fast serial), `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541
+in `x128` (the KERNAL's fast serial), the power-on boot — `BOOTING` and the message, `autoboot.c128` (the test's copy with C64's colours), CSE at the prompt in them — `$` as `c1541
 -list` and the status, a PRG `s` with its status and `l` back, the
 source `s` listed and read back by `c1541` after `x128` quits, and
 (C8b) a PRG `l` into RAM 1 running into the source: the load pauses on

@@ -221,15 +221,17 @@ def test_c128_disk_writes_its_d71_from_the_c128_release_prg():
     assert ".d64" not in r.stdout and "-exo" not in r.stdout
 
 
-def test_c128_run_starts_x128_with_the_release_prg_and_its_d71():
+def test_c128_run_starts_x128_with_its_d71():
     """build_system.md § Build targets, *Run*: PLATFORM=c128 starts
     $(X128) — never x64sc, never a C64 build directory — with the c128
-    release PRG and the c128 D71 on unit 8."""
+    D71 on unit 8, which the C128 boots (its boot sector, autoboot.c128,
+    the release PRG); no autostart, which would wait for a READY. the
+    boot never shows."""
     r = _make_n("run", "PLATFORM=c128", "X128=/opt/x128")
     assert r.returncode == 0, r.stderr
     start = [ln for ln in r.stdout.splitlines() if ln.startswith("/opt/x128 ")]
     assert len(start) == 1, r.stdout
-    assert "-autostart" in start[0] and "build/release/c128/cse-c128.prg" in start[0]
+    assert "-autostart" not in start[0]
     assert start[0].rstrip().endswith("-8 " + str(ROOT / "build/release/c128/cse.d71"))
     assert "x64sc" not in r.stdout and "/6510/" not in r.stdout
 

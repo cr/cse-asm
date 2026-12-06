@@ -611,7 +611,10 @@ started from BASIC sees: light green on dark grey with a light green
 border on the VIC, light cyan on black on the VDC (`c128_case.json`:
 `$F1` = `$07` at READY. in 80 columns; `c128_editor.json`: register
 26 = `$F0`).  CLOUDY (`fc1ef`) is a grey background and white text on
-the VIC, a light grey background and white text on the VDC.
+the VIC, a light grey background and white text on the VDC.  The D71's
+`autoboot.c128` hands CSE five values of its own at `$0290`, which the
+loader puts over the build's (`theme_defaults`) before `theme_init`
+copies them ([loader.md](loader.md), *On c128*).
 
 **Runtime:** the REPL's `C` command updates the same three bytes
 (1, 2 or 3 hex digits for fg / bg+fg / border+bg+fg) and calls

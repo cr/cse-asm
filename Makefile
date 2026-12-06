@@ -216,6 +216,12 @@ THEME_DEFS := $(shell printf '%s' "$(_THEME_CODE)" | sed 's/./& /g' | \
 VERSION  ?= 1.1.1
 BUILD_YEAR := $(shell date +%Y)
 
+# ── The c128 D71's boot message ──────────────────────────────────────────
+# At power-on, RESET or BOOT the C128 KERNAL prints `BOOTING <message>...`
+# from the D71's boot sector, then runs autoboot.c128 (build_system.md
+# § The c128 builds).  Printable characters, no `"`, at most 64.
+C128_BOOT_MSG ?= cse $(VERSION)
+
 # ── Introspection flag ───────────────────────────────────────────────────
 # INTROSPECT=1 drops the user-ZP redirect in `m` and `.` so those
 # commands show CSE's live ZP as-is.  For CSE developers only — breaks
@@ -422,7 +428,17 @@ _d81:
 .PHONY: _d71
 _d71:
 	@rm -f $(C128_D71)
-	$(C1541) -format "cse $(VERSION),01" d71 $(C128_D71) \
+	@# the boot sector and autoboot.c128; track 1 sector 0 taken in the
+	@# BAM (18/0: track 1's count 21 -> 20, its first bitmap byte's bit 0)
+	@# in a c1541 run of its own (c1541 writes its BAM back at the end of
+	@# a run), before any file is written
+	python3 $(ROOT)dev/c128_autoboot.py $(_THEME_CODE) "$(C128_BOOT_MSG)" \
+	  $(_REL)/c128/boot.bin $(_REL)/c128/autoboot.bas $(VERSION)
+	$(PETCAT) -w70 -l 1c01 -o $(_REL)/c128/autoboot.prg -- $(_REL)/c128/autoboot.bas
+	$(C1541) -format "cse $(VERSION),01" d71 $(C128_D71)
+	$(C1541) -attach $(C128_D71) -bpoke 18 0 4 20 254
+	$(C1541) -attach $(C128_D71) -bwrite $(_REL)/c128/boot.bin 1 0 \
+	  -write $(_REL)/c128/autoboot.prg autoboot.c128 \
 	  -write $(_REL)/c128/cse-c128.prg cse
 	@echo "  disk  cse.d71 (c128)"
 
@@ -518,8 +534,8 @@ $(TABLE_OUTS): $(TABLES_STAMP)
 # release's D81 on unit 8.  Never from
 # automation: Tier X starts xmega65 -headless (tests/xmega65.py).
 # c128: x128 with the user's own configuration (its ROMs, its windows,
-# the 40 / 80 key as set there), the release PRG autostarted, the c128
-# D71 on unit 8.  Never from automation: Tier X starts x128 -console
+# the 40 / 80 key as set there), the c128 D71 on unit 8: the C128 boots
+# it (its boot sector, autoboot.c128, the release PRG).  Never from automation: Tier X starts x128 -console
 # (tests/x128.py).
 .PHONY: run
 ifeq ($(PLATFORM),m65)
@@ -527,7 +543,7 @@ run: release
 	$(XMEGA65) -prg $(ROOT)build/release/m65/cse-m65.prg -prgmode 65 -8 $(DIST_D81)
 else ifeq ($(PLATFORM),c128)
 run: disk
-	$(X128) -autostart $(ROOT)build/release/c128/cse-c128.prg -8 $(C128_D71)
+	$(X128) -8 $(C128_D71)
 else
 run: release
 	$(VICE) -kernal $(KERNAL_IMG) -basic $(BASIC_IMG) -chargen $(CHARGEN_IMG) \
@@ -679,5 +695,6 @@ help:
 	@printf "  %-20s %s\n" "THEME=NAME|BGF"      "colour theme (default: CLOUDY; m65 CONCRETE)"
 	@printf "  %-20s %s\n" "TAB_WIDTH=N"         "editor tab width, 1|2|4|8|16|32 (default: 8)"
 	@printf "  %-20s %s\n" "VERSION=STRING"      "version string (default: $(VERSION))"
+	@printf "  %-20s %s\n" "C128_BOOT_MSG=TEXT"  "the c128 D71's boot message (default: cse VERSION)"
 	@printf "  %-20s %s\n" "ROMSET=cbm|mega"     "KERNAL set for 'run' (default: cbm)"
 	@printf "  %-20s %s\n" "INTROSPECT=1"        "disable user-ZP redirect in m/. (CSE devs only)"

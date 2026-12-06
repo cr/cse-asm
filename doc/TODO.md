@@ -2511,7 +2511,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
-- [ ] **The D71 boots: a boot sector and `autoboot.c128`** (the
+- [x] **The D71 boots: a boot sector and `autoboot.c128`** (the
   operator, 2026-12-06: *"design a D71 autoboot block that runs
   autoboot.c128 and write that to the distribution image as part of the
   build. Make the boot message easily configurable in the build config.
@@ -2602,6 +2602,24 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     only — the loader is not resident; 43 B left in block 94 → ~25);
     C64 and m65 0 B.  The D71 gains the boot sector and a 1-block
     `autoboot.c128`.
+
+  **Landed 2026-12-06** as the Delta, with three findings on the way:
+  `$AFA5` is BASIC 7's direct mode (`$4DCD`: Y:X into `TXTPTR`, then
+  `CHRGET`, which reads past that byte) — the operands point one byte
+  before `RUN"AUTOBOOT.C128"` (the first try, pointing at it, gave
+  `?SYNTAX ERROR IN 0` on x128); `c1541` writes its BAM back at the end
+  of a run, so the sector's allocation is a `c1541` run of its own
+  between the format and the writes; `make run PLATFORM=c128` now
+  mounts the D71 and lets the C128 boot it (an autostart would wait for
+  a `READY.` the boot never shows).  `autoboot.c128` is 2 blocks (its
+  REMs), the D71 1 230 blocks free.  Sizes: c128 **+18 B** as
+  estimated (24 021 → 24 039, 25 B left in block 94); 6510, 6502, m65
+  0.  Tests: test_c128_autoboot.py (6: the sector, the refusals, the
+  stub, the D71's sector and BAM, the loader's handoff — one run: the
+  real loader costs ~4 s on C128Emu, and the no-marker case is
+  test_c128_loader.py's run already);
+  test_c128_d71.py's start is now the power-on boot from a copy whose
+  stub carries C64's colours (`e6e23`), CSE's theme then theirs.
 
 ### Aligned with the C128 and the cartridges
 

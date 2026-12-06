@@ -48,7 +48,15 @@ through the resident stub's cold entry.
 **In:** the run premise: the BASIC 7 line at `$1C01` (`10 SYS7181`)
 has just entered here, `$1C0D`, in bank 15 (`$FF00` = `$00`,
 `c128_premise.json`).
-**Out:** does not return.  BASIC's program NEWed first, while RAM 0
+**Out:** does not return.  First, with RAM 0 in view, the D71's boot
+stub's theme: with the marker `$C5` at `$0290` (`THEME_HANDOFF`,
+platform.inc — CSE's row of common RAM, past `COMMON`), the five bytes
+after it over `theme_defaults` in the load image (RODATA moves with
+CODE in one job), as the m65's loader takes its twelve; read before the
+`COMMON` job, so the order keeps the two apart; the marker stays, so a
+later `RUN "CSE"` by hand starts in the boot's colours too
+([build_system.md § The c128 builds](../build_system.md#the-c128-builds),
+*The disk image*).  Then BASIC's program NEWed, while RAM 0
 is in view (the line's link `$1C01/$1C02` = 0, BASIC 7's end of text
 `$1210` = `$1C03`): after `Q` BASIC holds no program but what a `.bas`
 assembly put there, and `RUN` cannot enter the loader again.  The RAM installation is in place —
@@ -132,7 +140,11 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
   (the loader's pointers live in `$22–$25`).
   Unit-tier isolation would need synthesised linker symbols and is
   not productive ([testing.md § Principle 9](../testing.md), Pattern A).
-- **c128.**  `tests/c128/test_c128_loader.py` (the c128 path): the
+- **c128.**  `tests/c128/test_c128_autoboot.py`: the marker and five
+  values at `$0290` before the real loader runs — `theme_defaults`
+  holds them at `_main` (without the marker the build's: the loader
+  test below, `$0290` = `$00`).
+  `tests/c128/test_c128_loader.py` (the c128 path): the
   release PRG placed where `LOAD` puts it in the booted C128Emu, `RUN`
   typed — the real path —, the loader runs to `_main`; bank 1, the
   mirrored interrupt page and common RAM must equal

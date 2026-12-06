@@ -16,6 +16,9 @@
 .ifdef PLATFORM_THEMES
         .export theme_defaults
 .endif
+.ifdef PLATFORM_C128
+        .export theme_defaults          ; the loader's: autoboot.c128's theme
+.endif
         .export vic_reset
         .export kernal_screen_reset
 .ifdef PLATFORM_KERNAL_CHARSET

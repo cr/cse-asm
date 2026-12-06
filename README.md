@@ -1537,7 +1537,20 @@ file `NAME`, until `; file` names your project again.
 ## On the C128
 
 CSE runs in C128 mode (not C64 mode: there the C64 build runs).  The
-disk is a D71, the 1571's, and holds the release's PRG, `cse-c128.prg`, as `cse`: `LOAD "CSE",8` and `RUN`.
+disk is a D71, the 1571's, and holds the release's PRG, `cse-c128.prg`,
+as `cse`, and a boot stub, `autoboot.c128`: switch the C128 on (or
+press RESET, or type `BOOT`) with the disk in the drive and it prints
+`BOOTING CSE ...` and starts CSE; `LOAD "CSE",8` and `RUN` work too.
+
+- **Your own default colours.**  `autoboot.c128` is a short BASIC 7
+  program: line 20 POKEs a marker, lines 30–70 the five colours with a
+  REM naming each — the VIC's border, background and text, the VDC's
+  background and text (decimal, 0–15) —, line 80 runs CSE, which starts
+  in them.  Find colours with `C` in CSE (in each display), quit (`Q`),
+  `DLOAD "AUTOBOOT.C128"`, change the POKEs, `DSAVE "@AUTOBOOT.C128"`.
+  Without line 20 CSE starts in its built-in colours (CLOUDY).  The
+  boot message is the build's `C128_BOOT_MSG` (`make release
+  PLATFORM=c128 C128_BOOT_MSG="my cse"`).
 
 - **Two displays.**  CSE starts on the display the C128 shows — the
   VIC-II's 40 columns, or the VDC's 80 when the 40/80 key was down at

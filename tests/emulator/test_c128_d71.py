@@ -12,7 +12,12 @@ the drive's own DOS, the KERNAL's fast serial as a C128 drives a 1571,
 none of C128Emu's traps.  Typed through the
 KERNAL's buffer (x128's feed), CSE's letters as PETSCII capitals:
 
-- `LOAD"CSE",8` and `RUN` start CSE from the disk to the prompt;
+- the disk boots from power-on: the KERNAL reads the boot sector,
+  prints `BOOTING` and the message, and runs `autoboot.c128`, which
+  hands CSE its colours and runs `cse` to the prompt — the test's copy
+  of the D71 carries an `autoboot.c128` with other colours than the
+  build's (C64's, `e6e23`), so CSE's theme shows the boot path
+  (build_system.md § The c128 builds);
 - `$` lists the disk as c1541 does — the name, the id, `cse` and its
   blocks, blocks free — then the drive's status (on a real C128 the
   device probe's flags said "not present" before C5: no status);
@@ -40,11 +45,17 @@ import time
 
 import pytest
 
+import sys
+
 import x128
 from emu_base import decode_screen_codes
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 D71 = ROOT / "build" / "release" / "c128" / "cse.d71"
+sys.path.insert(0, str(ROOT / "dev"))
+import c128_autoboot                                             # noqa: E402
+
+BOOT_THEME = "e6e23"                                    # C64's: not the build's
 PROMPT = bytes([0x31, 0x03, 0x30, 0x30, 0x3A])          # "1c00:"
 PROMPT_ROW = re.compile(r"^(?:[01]\.)?[0-9a-f]{4}:$")
 OK = "; 00, ok,00,00"
@@ -91,13 +102,19 @@ def run(tmp_path_factory):
     subprocess.run(["make", "disk", "PLATFORM=c128"], cwd=ROOT, check=True,
                    capture_output=True)
     work = tmp_path_factory.mktemp("d71")
-    out = {"c1541": c1541("-attach", str(D71), "-list")}
-    with x128.X128(disk=D71) as vc:
-        vc.wait_for_ready(60)
-        vc.feed(b'LOAD"CSE",8\rRUN\r')
-        vc.resume()
+    boot = work / "boot.d71"                           # the release's, another stub
+    shutil.copy(D71, boot)
+    (work / "autoboot.bas").write_text(c128_autoboot.stub(BOOT_THEME, "test"))
+    subprocess.run(["petcat", "-w70", "-l", "1c01", "-o", str(work / "autoboot.prg"),
+                    "--", str(work / "autoboot.bas")], check=True, capture_output=True)
+    c1541("-attach", str(boot), "-delete", "autoboot.c128",
+          "-write", str(work / "autoboot.prg"), "autoboot.c128")
+    out = {"c1541": c1541("-attach", str(boot), "-list")}
+    with x128.X128(disk=boot) as vc:
+        out["booting"] = booting(vc)
         vc.wait_for_screen(PROMPT, timeout=120)
         out["start"] = rows(vc)
+        out["theme"] = tuple(vc.read(label("theme_border"), 5, bank="ram01"))
         out["dir"] = typed(vc, "$")
         vc.write(0x3000, DATA, bank="ram00")
         out["save"] = typed(vc, 's "t1" $3000 $300f')
@@ -125,13 +142,26 @@ def run(tmp_path_factory):
         out["at"] = at
         vc.quit()                                          # the D71 written back
         disk = work / "cse.d71"
-        shutil.copy(vc.work / D71.name, disk)
+        shutil.copy(vc.work / boot.name, disk)
     out["after"] = c1541("-attach", str(disk), "-list")
     c1541("-attach", str(disk), "-read", "t1.", str(work / "t1.prg"))
     c1541("-attach", str(disk), "-read", "src,s", str(work / "src.seq"))
     out["t1"] = (work / "t1.prg").read_bytes()
     out["src_file"] = (work / "src.seq").read_bytes()
     return out
+
+
+def booting(vc, timeout=60):
+    """Run until the KERNAL's `BOOTING ...` row shows; that row."""
+    end = time.time() + timeout
+    while True:
+        line = [t for t in rows(vc) if t.startswith("booting")]
+        if line:
+            return line[0]
+        if time.time() > end:
+            raise TimeoutError("no BOOTING row\n" + "\n".join(rows(vc)))
+        vc.resume()
+        time.sleep(0.1)
 
 
 def label(name):
@@ -179,9 +209,13 @@ def listing(text):
     return out
 
 
-def test_the_d71_starts_cse_to_the_prompt(run):
+def test_the_d71_boots_cse_to_the_prompt_in_the_stubs_colours(run):
+    msg = re.search(r'^C128_BOOT_MSG\s*\?=\s*(.*)$', (ROOT / "Makefile").read_text(), re.M).group(1)
+    ver = re.search(r"^VERSION\s*\?=\s*(\S+)", (ROOT / "Makefile").read_text(), re.M).group(1)
+    assert run["booting"].startswith("booting " + msg.replace("$(VERSION)", ver)), run["booting"]
     assert run["start"][24] == "1c00:"
     assert any(r.startswith("; cse v") for r in run["start"])
+    assert run["theme"] == tuple(int(c, 16) for c in BOOT_THEME)
 
 
 def test_dollar_lists_the_disk_as_c1541_does_then_the_status(run):

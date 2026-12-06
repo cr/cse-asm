@@ -37,9 +37,9 @@
 | [`tests/x128.py`](../tests/x128.py) | implementation — the `x128` driver on VICE's binary monitor (start with the four ROMs of `rom/`, memory per bank, registers, checkpoints, reset, the keyboard feed, the display; why Tier X on `x128` cannot run here, `missing()`) for Tier X on `x128` and the C128Emu recordings |
 | [`dev/probe_long_prg_name.py`](../dev/probe_long_prg_name.py) | implementation — M2's probe on `x128`'s true-drive 1571 (run by hand): a 16-character stem's 17-character derived PRG name against the drive's DOS; prints the fact, writes no golden |
 | [`dev/capture_c128_mem.py`](../dev/capture_c128_mem.py), [`_premise`](../dev/capture_c128_premise.py), [`_irq`](../dev/capture_c128_irq.py), [`_editor`](../dev/capture_c128_editor.py), [`_far`](../dev/capture_c128_far.py), [`_vdc`](../dev/capture_c128_vdc.py), [`_kcall`](../dev/capture_c128_kcall.py), [`_boot`](../dev/capture_c128_boot.py), [`_pause`](../dev/capture_c128_pause.py), [`_case`](../dev/capture_c128_case.py) | implementation — record `c128_*.json` in `x128`, refusing a ROM other than `rom/`'s (run by hand); `_pause` prints C8b's fact (a paused fast-serial `CHRIN` transfer goes on) and writes no golden; `_case` records where the KERNAL keeps the font selection (VM1, LOCKS, COLOR after `$0E` `$0B` `$8E` `$0C`, 40 and 80 columns) |
-| [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 75 s budget — 60 s until C8b, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), 80 columns (`test_c128_vdc_display.py`), the transitions (`test_c128_transit.py`), the monitor and the debugger (`test_c128_monitor.py`), the source editor (`test_c128_source_editor.py`), the disk on a virtual 1541 (`test_c128_disk.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
+| [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 75 s budget — 60 s until C8b, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), 80 columns (`test_c128_vdc_display.py`), the transitions (`test_c128_transit.py`), the monitor and the debugger (`test_c128_monitor.py`), the source editor (`test_c128_source_editor.py`), the disk on a virtual 1541 (`test_c128_disk.py`), the D71's boot sector, `autoboot.c128` and the loader's theme handoff (`test_c128_autoboot.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/emulator/test_c128_boot.py`](../tests/emulator/test_c128_boot.py) | test contract (Tier X on x128) — x128 boots `rom/`'s pinned C128 ROMs, and a typed BASIC program leaves the same screen on x128 and on C128Emu; the c128 release PRG, `RUN` on both, shows the same splash and prompt |
-| [`tests/emulator/test_c128_d71.py`](../tests/emulator/test_c128_d71.py) | test contract (Tier X on x128) — the c128 D71 (`make disk PLATFORM=c128`) on a true-drive 1571: `LOAD"CSE",8` and `RUN` to the prompt, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)); an `a` there — its names under the I/O with the real MMU and interrupts |
+| [`tests/emulator/test_c128_d71.py`](../tests/emulator/test_c128_d71.py) | test contract (Tier X on x128) — the c128 D71 (`make disk PLATFORM=c128`) on a true-drive 1571: the power-on boot (`BOOTING` and the message, `autoboot.c128`) to the prompt in the stub's colours, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)); an `a` there — its names under the I/O with the real MMU and interrupts |
 | [`tests/xmega65.py`](../tests/xmega65.py) | implementation — the xmega65 driver (headless start on a cloned SD image, optionally with a given ROM on it and a PRG it runs or a D81 it autoloads; uartmon commands; typing through the `ADDKEY` driver, `addkeys()`, and one key until it is taken, `type_key()`; a breakpoint hit in a given base page, `run_to_page()`; the mounted D81 read back, `mounted_d81()`; why Tier X cannot run here, `missing()`) for Tier X and the M65Emu recordings |
 | [`tests/unit/test_xmega65.py`](../tests/unit/test_xmega65.py) | test contract — the driver's `run_to`: the registers at the hit |
 | [`dev/capture_m65_golden.py`](../dev/capture_m65_golden.py) | implementation — records `m65_cpu.json` in xmega65 |
@@ -81,6 +81,7 @@
 | [`dev/instruction_set.py`](../dev/instruction_set.py) | implementation — authoritative opcode database; back-link-exempt (shared verbatim with bbbc64) |
 | [`dev/hashes.py`](../dev/hashes.py) | implementation — hash function definitions; back-link-exempt (shared verbatim with bbbc64) |
 | [`dev/size_report.py`](../dev/size_report.py) | implementation — binary size analysis |
+| [`dev/c128_autoboot.py`](../dev/c128_autoboot.py) | implementation — the c128 D71's boot: its boot sector (`CBM`, the message `C128_BOOT_MSG`, `RUN"AUTOBOOT.C128"` through BASIC 7's direct mode at `$AFA5`) and `autoboot.bas` (BASIC 7 text): the marker and the theme's five POKEs to `$0290`, `run "cse"` ([§ The c128 builds](#the-c128-builds), *The disk image*) |
 | [`dev/m65_autoboot.py`](../dev/m65_autoboot.py) | implementation — the m65 D81's boot stub: `autoboot.bas` (BASIC 65 text): a verbose `default` subroutine for `STUB_THEME` and a short one per named theme, the twelve colours by the palette's rules ([§ The m65 builds](#the-m65-builds), *Distribution*) |
 | [`dev/size_trend.py`](../dev/size_trend.py) | implementation — every release build, module by module, against the last CDD Code Review's baseline; its triggers ([§ Size gate](#size-gate), *Size trend*) |
 | [`dev/size_baseline.json`](../dev/size_baseline.json) | generated — the baseline, by `make size-baseline` at a Code Review round's close; back-link-exempt (JSON) |
@@ -358,7 +359,7 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Bundle | `make bundle` | The three platforms' releases, then the release bundle in `build/bundle/` ([§ The release bundle](#the-release-bundle)) |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
 | Disk (single) | `make disk` | `c64`: a D64 per build in the build dir (for quick iteration); `m65`: as `release`, the distribution D81; `c128`: the release PRG on `build/release/c128/cse.d71` ([§ The c128 builds](#the-c128-builds)) |
-| Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG autostarted, its D71 on unit 8; `X128=` names the binary) |
+| Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: its D71 on unit 8, which the C128 boots; `X128=` names the binary) |
 | Tables | `make tables` | Run the generators, `dev/mnemonic_tables.py`, `dev/dasm_tables.py` and `dev/help_text.py`, when a generator or its input is newer than `build/.tables.stamp` ([§ Table generation](#table-generation)) |
 | Tests | `make test` | Build both debug + release, check the ROMs, then run pytest on its `testpaths` (Tier U and Tier I; Tier X runs by path, [§ Running tests](#running-tests)) |
 | Check ROMs | `make check-roms` | Fail with copy instructions when `rom/kernal_cbm.bin` is missing (a prerequisite of `test`) |
@@ -399,6 +400,7 @@ absolute address.
 | `THEME` | `CLOUDY` (m65: `CONCRETE`) | Named theme or hex code: five digits, the VIC's three and the VDC's two (`make themes` for list); the C64 and m65 builds read the first three and take three, the c128 build needs five |
 | `TAB_WIDTH` | `8` | Editor tab-stop column width |
 | `VERSION` | `1.1.1` | Version string embedded in splash + D64 / D81 label |
+| `C128_BOOT_MSG` | `cse $(VERSION)` | The c128 D71's boot message: the KERNAL prints `BOOTING <message>...` ([§ The c128 builds](#the-c128-builds)) |
 | `ROMSET` | `cbm` | KERNAL/BASIC/CHARGEN set for `run` (`cbm` / `mega`) |
 | `INTROSPECT` | unset | `=1` disables the user-ZP redirect in `m`/`.` (see above); any other value leaves it on |
 
@@ -739,17 +741,52 @@ the bodies of two macros.
 **The disk image** (C5): `make disk PLATFORM=c128` builds the release
 PRG and writes `build/release/c128/cse.d71` — a 1571 image,
 double-sided, the C128's distribution media (the operator, 2026-12-02)
-— with the PRG as `cse`, uncompressed:
-`LOAD"CSE",8` and `RUN` start it.  Exomizer's C128 decruncher would
+— with the PRG as `cse`, uncompressed, and its boot (the operator,
+2026-12-06): the C128 boots the disk at power-on, RESET or `BOOT`, and
+`LOAD"CSE",8` and `RUN` start it as before.  `dev/c128_autoboot.py`
+writes the two parts:
+
+- the **boot sector**, track 1 sector 0 (the KERNAL reads it into
+  `$0B00`): `CBM`, four zero bytes (no further sectors), the message
+  and its NUL — the KERNAL prints `BOOTING <message>...` —, an empty
+  file name (the KERNAL loads nothing itself), then `ldx` / `ldy` /
+  `jmp $AFA5`: BASIC 7's jump table entry to its direct mode (`$4DCD`:
+  Y:X into `TXTPTR`, then `CHRGET`, which reads past that byte, so the
+  operands point one byte before the text), which crunches and executes
+  `RUN"AUTOBOOT.C128"`.  The message is the Makefile's
+  **`C128_BOOT_MSG`** (default `cse $(VERSION)`: `BOOTING CSE
+  1.1.1...`; printable characters, no `"`, at most 64 — the script
+  refuses others).  The sector is taken in the BAM (18/0: track 1's
+  count 21 → 20, its bitmap's bit 0) in a `c1541` run of its own —
+  `c1541` writes its BAM back at the end of a run — before any file is
+  written;
+- **`autoboot.c128`**, BASIC 7 tokenised by `petcat -w70 -l 1c01`, one
+  linear program from the c128 build's `THEME` (CLOUDY by default, so
+  the stub starts as the built-in look and is the place to change it):
+
+      10 rem cse's colours: edit the values, keep line 20 (cse 1.1.1)
+      20 poke 656,197: rem marker ($0290): the values below are cse's
+      30 poke 657,15: rem vic border: light grey
+      40 poke 658,12: rem vic background: grey
+      50 poke 659,1: rem vic text: white
+      60 poke 660,14: rem vdc background: light grey
+      70 poke 661,15: rem vdc text: white
+      80 run "cse"
+
+  `run "cse"` loads the PRG over the stub and runs it; its loader takes
+  the five over the build's theme when the marker is there
+  ([loader.md](modules/loader.md), *On c128*).  No quit check, as the
+  c65's line 5 has: `Q` on the C128 ends at `READY.`, it does not
+  reboot.  Exomizer's C128 decruncher would
 leave its own machine at the `SYS`, not the run premise the loader is
 recorded against (`c128_premise.json`), and a 1571 loads the raw PRG
 with the KERNAL's fast serial: the release ships it raw on this D71
 (C7).  `make release PLATFORM=c128` writes the D71 too, as the m65's
 release writes its D81; `make disk PLATFORM=c128` is that release.  `make run PLATFORM=c128`
 builds that disk and starts `x128` with the user's own configuration
-(its ROMs, its window, the 40 / 80 key as set there), the release PRG
-autostarted and the D71 on unit 8 (on a 1571: `x128`'s drive type is
-the user's configuration).
+(its ROMs, its window, the 40 / 80 key as set there) and the D71 on
+unit 8, which the C128 boots (on a 1571: `x128`'s drive type is the
+user's configuration).
 
 ### Segments by visibility
 
@@ -1093,7 +1130,7 @@ and one disk image per platform, `cse-<platform>.d64` / `.d71` /
 | `cse-c128.prg` | `release/c128/cse-c128.prg` (the c128 ships raw: [§ The c128 builds](#the-c128-builds)) |
 | `cse-m65.prg` | `release/m65/cse-m65.prg` (the m65 ships raw: [§ The m65 builds](#the-m65-builds)) |
 | `cse-c64.d64` | `cse` (the 6510's exomizer build), `cse-6502` (the 6502's) |
-| `cse-c128.d71` | `cse` (the c128 PRG): `release/c128/cse.d71` |
+| `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128 PRG): `release/c128/cse.d71` |
 | `cse-m65.d81` | `cse` (the m65 PRG), `autoboot.c65` (its boot stub) |
 
 The names on a disk carry no platform part.  The c64's image holds

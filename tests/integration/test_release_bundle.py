@@ -8,7 +8,8 @@ named `cse-<platform>[-<cpu>[-exo]].prg` (a platform's default CPU
 without its part) and `cse-<platform>.d64` / `.d71` / `.d81`; each PRG
 is its release build byte for byte; the D64 holds the c64's exomizer
 builds, the default one (6510) as `cse` and the 6502's as `cse-6502`,
-the D71 the c128's raw PRG as `cse`, the D81 the m65's boot stub as
+the D71 the c128's boot stub as `autoboot.c128`, then its raw PRG as
+`cse`, the D81 the m65's boot stub as
 `autoboot.c65`, the file the MEGA65 boots, then its PRG as `cse`; each
 disk is named `cse <VERSION>`, id `01`.
 c1541 (VICE's disk tool) writes and reads the images; without it the
@@ -41,7 +42,8 @@ PRGS = {
 DISKS = {
     "cse-c64.d64": {"cse": REL / "6510" / "cse-exo.prg",
                     "cse-6502": REL / "6502" / "cse-6502-exo.prg"},
-    "cse-c128.d71": {"cse": REL / "c128" / "cse-c128.prg"},
+    "cse-c128.d71": {"autoboot.c128": REL / "c128" / "autoboot.prg",  # the boot stub, first
+                     "cse": REL / "c128" / "cse-c128.prg"},
     "cse-m65.d81": {"autoboot.c65": REL / "m65" / "autoboot.prg",   # the boot stub, first
                     "cse": REL / "m65" / "cse-m65.prg"},
 }

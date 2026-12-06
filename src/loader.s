@@ -338,6 +338,7 @@ install_jobs:
         .import __COMMON_LOAD__, __COMMON_RUN__, __COMMON_SIZE__
         .import __KBSS_RUN__, __KBSS_SIZE__, __BSS_RUN__, __BSS_SIZE__
         .import c_exit_irq      ; main.s: the exit stub's $0A04
+        .import theme_defaults  ; screen.s: the build's theme (RODATA)
 
 ; The job: six bytes, the copier's state, loaded to $02-$07 (Y's start
 ; first: the job loop loads it last and keeps it in A).
@@ -373,6 +374,15 @@ loader_entry:
         bpl @sv                 ;   them for Q
         lda #CFG_LOADER         ; BASIC out: the image and this code are
         sta MMU_CR              ;   RAM 0, the ROM's page above the MMU
+        lda THEME_HANDOFF       ; autoboot.c128's theme: with the marker,
+        cmp #THEME_MARK         ;   its five over theme_defaults in the
+        bne @no_theme           ;   load image (RODATA moves with CODE in
+        ldx #5 - 1              ;   one job) — read before the COMMON job,
+@theme: lda THEME_HANDOFF + 1,x ;   which may one day reach it; the marker
+        sta theme_defaults - __CODE_RUN__ + __CODE_LOAD__,x
+        dex                     ;   stays: RUN "CSE" by hand gets them too
+        bpl @theme
+@no_theme:
         lda #0                  ;   the KERNAL's; the loader's BASIC line
         sta BASIC_START         ;   NEWed while RAM 0 is in view (the
         sta BASIC_START + 1     ;   first link 0, the end of text past
