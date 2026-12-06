@@ -289,11 +289,11 @@ _asm_m65_mode:
 _asm_prefixes:
         pha
         lda asm_pfx
-        and #PFX_Q
-        beq :+
+        lsr                     ; C = PFX_Q (bit 0)
+        .assert PFX_Q = 1, error, "_asm_prefixes shifts PFX_Q into C"
+        bcc :+
         lda #$42
-        jsr _asm_emit
-        lda #$42
+        jsr _asm_emit           ; (A kept)
         jsr _asm_emit
 :       lda asm_pfx
         and #PFX_FAR
@@ -389,9 +389,8 @@ _asm_line_core:
         jsr expr_add_y          ; asm_ptr += Y (Y is reset before the zones)
 
         ; ── classify mnemonic ─────────────────────────────────────────────────
-        jsr mn_classify
+        jsr mn_classify         ; X = the slot (mn7, mn6)
         bcs _asm_err            ; unknown mnemonic
-        tax
         lda mn_base_op,x
         sta asm_base
         lda mn_profile,x
@@ -598,10 +597,9 @@ _asm_line_core:
         jsr _asm_emit           ; emit opcode byte
 
         ; Emit operand bytes: 0, 1, or 2 depending on the mode.
-        ldx asm_mode
-        lda asm_oplen,x         ; operand byte count for this mode
+        ldy asm_mode
+        ldx asm_oplen,y         ; X = the operand bytes for this mode
         beq @gh_done            ; 0 bytes → done
-        tax                     ; X = oplen (1 or 2)
 
         ; Emit asm_opr[0]  (always present for 1- and 2-byte operands)
         lda asm_opr
@@ -622,12 +620,12 @@ _asm_line_core:
         bne @not_a
 
 ; ── Zone A: implied — the operand must be empty ──────────────────────────────
-; End of line or a ';' comment (whitespace already skipped, Y=0).
+; End of line or a ';' comment (whitespace already skipped, Y=0: no
+; blank here, so io_word_end's word end is exactly these two).
         lda (asm_ptr),y
-        beq @a_ok
-        cmp #';'
+        jsr io_word_end         ; NUL, ';'
         bne @err
-@a_ok:  lda asm_base
+        lda asm_base
         jmp _asm_emit           ; tail call: C = 0
 @err:   jmp asm_error           ; (m65: zone B's width refusals too)
 
