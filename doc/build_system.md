@@ -444,7 +444,6 @@ python`), `PYTEST` (`pipenv run pytest`), `VICE` (`x64sc`), `C1541`,
                           test bundles (`conftest.Bundle`, built with -g;
                           list in testing.md § conftest bundles)
       <module>_<tag>.o    their objects
-      m65_state/<ROM>/    M65Emu's post-boot snapshots, one per ROM (dev/capture_m65_state.py)
 
 PRG names are the same in both profiles — the `release/` vs `debug/`
 directory disambiguates.
@@ -1395,7 +1394,10 @@ listing the places searched, when there is none.  The xmega65 driver
 finds the SD image (`mega65.img`) in the same directory.
 
 M65Emu takes its ROM from a post-boot snapshot, not from this file.
-`dev/capture_m65_state.py` records one snapshot per ROM it is given —
+`dev/capture_m65_state.py` records one snapshot per ROM it is given,
+into `rom/m65_state/<ROM>/` beside the ROMs (gitignored, as the ROM it
+holds; `make clean` removes `build/` only, so the snapshots and the
+m65 tests survive it — the operator, 2026-12-06) —
 by default `rom/mega65.rom`, after the discovery — booting xmega65 on
 it through the session's SD clone, and refuses to record when the ROM
 xmega65 booted differs from the one given

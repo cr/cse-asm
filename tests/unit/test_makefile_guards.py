@@ -316,3 +316,11 @@ def test_each_platform_writes_its_distribution_to_build_dist(platform, goal):
     for disk in DIST_DISKS[platform]:
         assert re.search(rf"-format .* {disk[-3:]} {re.escape(str(DIST / disk))}", out), (disk, out)
     assert "build/cse-" not in out.replace("build/dist/cse-", "")     # nothing beside dist
+
+
+def test_clean_removes_build_and_nothing_under_rom():
+    """`make clean` removes build/ — the ROMs and the M65Emu snapshots
+    beside them (rom/m65_state/) stay (the operator, 2026-12-06)."""
+    r = _make_n("clean")
+    assert r.returncode == 0, r.stderr
+    assert [ln for ln in r.stdout.splitlines() if ln.strip()] == [f"rm -rf {ROOT}/build"]

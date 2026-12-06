@@ -12,7 +12,7 @@ plus the m65 PRG's start: enter_premise() puts a ROM's run premise in
 place (run_premise() reads it from m65_premise.json), install_prg()
 the machine the m65 loader installs.  Started either blank or from a post-boot
 snapshot that dev/capture_m65_state.py records from xmega65, one per
-ROM, into build/m65_state/<ROM version>/ (snapshot_dirs() lists them;
+ROM, into rom/m65_state/<ROM version>/ (snapshot_dirs() lists them;
 the fixture m65_snapshot in tests/conftest.py runs a test on each):
 
     chip.bin       chip RAM, $00000-$5FFFF (the ROM image included)
@@ -41,7 +41,7 @@ from .memory import COLOUR, M65Memory
 from .mpu45gs02 import MPU45GS02
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-STATE_DIR = ROOT / "build" / "m65_state"
+STATE_DIR = ROOT / "rom" / "m65_state"   # beside the ROMs: make clean removes build/ only
 CAPTURE = "python dev/capture_m65_state.py [--rom PATH]..."
 FORMAT = 3                  # of the snapshot; state.json's "format"
 # The MEGA65 ROMs the m65 build is verified on (build_system.md § MEGA65

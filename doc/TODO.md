@@ -2573,7 +2573,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
-- [ ] **`make clean` must not cost the tests their M65Emu snapshots**
+- [x] **`make clean` must not cost the tests their M65Emu snapshots**
   (the operator, 2026-12-06: *"A make clean breaks make tests? That's not
   really acceptable."*)  `make clean` is `rm -rf build`, and
   `build/m65_state/<ROM>/` holds M65Emu's post-boot snapshots, which
@@ -2602,6 +2602,14 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     (§ Directory layout, the owned-files row), rom/README.md, the
     review skill's worktree setup.
   - **Cost:** 0 B.
+
+  **The operator: "Go."  Landed 2026-12-06** as the Delta: `STATE_DIR`
+  `rom/m65_state/` (the two snapshots moved there), `rom/m65_state/`
+  gitignored, the capture script's docstring, the skip message (one text
+  for M65Emu's and Tier X's), conftest's `snapshot_skip_note` and its
+  `pytest_terminal_summary` ("N tests skipped: no M65Emu post-boot
+  snapshot in rom/m65_state/ — record it …", checked with the snapshots
+  hidden); the review skill's worktree setup copies `rom/` alone.
 
 - [x] **One distribution folder, one naming scheme, every platform**
   (the operator, 2026-12-06: *"make PLATFORM=c128 doesn't behave the

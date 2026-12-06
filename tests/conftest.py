@@ -943,12 +943,34 @@ def cse_c128_release_prg():
 
 # ── M65Emu's post-boot snapshots, one per ROM ─────────────────────────────
 # testing.md § The m65 PRG on M65Emu, *ROMs*: a test taking
-# `m65_snapshot` runs on the newest snapshot under build/m65_state/; one
+# `m65_snapshot` runs on the newest snapshot under rom/m65_state/; one
 # taking `m65_snapshot_each` runs once per snapshot (ids: the ROM
 # versions), for what differs between ROM versions.  Both are skipped,
 # with the command that records one, when there is none.
 
 from m65emu.harness import CAPTURE, SnapshotMissing, load_snapshot, snapshot_dirs  # noqa: E402
+
+SNAPSHOT_SKIP = "no M65Emu post-boot snapshot in rom/m65_state/"
+
+
+def snapshot_skip_note(skipped):
+    """The terminal summary's line for the tests skipped for want of an
+    M65Emu snapshot (their skip reason starts with SNAPSHOT_SKIP), or
+    None when none were."""
+    n = sum(1 for r in skipped
+            if isinstance(r.longrepr, tuple) and SNAPSHOT_SKIP in str(r.longrepr[2]))
+    if not n:
+        return None
+    return (f"{n} tests skipped: {SNAPSHOT_SKIP} — record it (xmega65, a MEGA65 "
+            f"ROM): {CAPTURE}")
+
+
+def pytest_terminal_summary(terminalreporter):
+    """Say once, at the end, when the m65 tests skipped for want of a
+    snapshot (a `make clean` used to remove it with build/)."""
+    note = snapshot_skip_note(terminalreporter.stats.get("skipped", []))
+    if note:
+        terminalreporter.write_sep("!", note, red=True, bold=True)
 
 _M65_SNAPSHOTS = snapshot_dirs()
 _M65_LOADED = {}
@@ -956,7 +978,7 @@ _M65_LOADED = {}
 
 def _m65_load(d):
     if d is None:
-        pytest.skip(f"no M65Emu post-boot snapshot in build/m65_state/; run: {CAPTURE}")
+        pytest.skip(f"{SNAPSHOT_SKIP}; run: {CAPTURE}")
     if d not in _M65_LOADED:
         try:
             _M65_LOADED[d] = load_snapshot(d)

@@ -86,3 +86,27 @@ def test_load_snapshot_refuses_a_missing_or_an_outdated_snapshot(tmp_path):
         load_snapshot(tmp_path)
     (tmp_path / "state.json").write_text(json.dumps({"format": FORMAT}))
     assert load_snapshot(tmp_path)["reference"] == {"runs": []}
+
+
+def test_the_snapshots_live_beside_the_roms_out_of_make_cleans_reach():
+    """testing.md § The m65 PRG on M65Emu: the snapshots are in
+    rom/m65_state/<ROM>/, beside the ROMs they are made from — `make
+    clean` removes build/ only (the operator, 2026-12-06)."""
+    from m65emu import harness
+    assert harness.STATE_DIR == harness.ROOT / "rom" / "m65_state"
+
+
+def test_a_missing_snapshot_is_said_once_at_the_end():
+    """conftest's terminal summary: the count of tests skipped for want
+    of a snapshot and the command that records one; nothing when none
+    skipped for it."""
+    from types import SimpleNamespace
+    from conftest import snapshot_skip_note
+    skip = lambda msg: SimpleNamespace(longrepr=("t.py", 1, f"Skipped: {msg}"))   # noqa: E731
+    reports = [skip("no M65Emu post-boot snapshot in rom/m65_state/; run: x"),
+               skip("no M65Emu post-boot snapshot in rom/m65_state/; run: x"),
+               skip("no C128 ROMs")]
+    note = snapshot_skip_note(reports)
+    assert note.startswith("2 tests skipped: no M65Emu post-boot snapshot in rom/m65_state/")
+    assert "capture_m65_state.py" in note
+    assert snapshot_skip_note([skip("no C128 ROMs")]) is None

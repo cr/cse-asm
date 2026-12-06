@@ -20,6 +20,8 @@ rom/*_c128.bin
 
 # Proprietary MEGA65 ROM (not distributable; make m65-rom copies it)
 rom/mega65.rom
+# M65Emu's post-boot snapshots (they hold the ROM; dev/capture_m65_state.py)
+rom/m65_state/
 
 # Local ROM testing artifacts
 rom/*_patched.bin

@@ -5,7 +5,7 @@ Owner: doc/build_system.md
 
 Boots xmega65, on each MEGA65 ROM given, to the BASIC 65 prompt, stops
 the CPU in trace mode and reads, over uartmon, the state M65Emu starts
-from, into build/m65_state/<ROM version>/ (tests/m65emu/harness.py has
+from, into rom/m65_state/<ROM version>/ (tests/m65emu/harness.py has
 the file list):
 
 - chip RAM (the ROM image included), colour RAM, and the I/O page
@@ -27,8 +27,9 @@ Each ROM reaches xmega65 on the session's SD clone (tests/xmega65.py,
 rom=); the script refuses to record when the booted ROM differs from
 the one given.  Without --rom it records rom/mega65.rom, which it
 first copies from xmega65's data directory (dev/find_m65_rom.py,
-`make m65-rom`).  A snapshot holds the MEGA65 ROM, so it stays in
-build/ and is never committed.  Run it by hand (about 25 s per ROM);
+`make m65-rom`).  A snapshot holds the MEGA65 ROM, so it stays beside
+the ROMs in rom/ (gitignored, out of `make clean`'s reach) and is never
+committed.  Run it by hand (about 25 s per ROM);
 pytest never starts xmega65.  Re-run it after an xmega65 or ROM
 update.
 
@@ -121,7 +122,7 @@ def reference_run(xm, name, code, single_step, chip, colour):
 
 
 def record(rom_path):
-    """Boot `rom_path`, capture, and write build/m65_state/<version>/."""
+    """Boot `rom_path`, capture, and write rom/m65_state/<version>/."""
     data = pathlib.Path(rom_path).read_bytes()
     check_native(data)
     out = STATE_DIR / snapshot_name(data)

@@ -6,7 +6,7 @@ Contract source: [doc/testing.md § M65Emu](../../doc/testing.md#m65emu--the-m65
 
 The silent-failure guards (testing.md § What earns a test, K5) for the
 harness every m65 test runs on, on the post-boot snapshots
-dev/capture_m65_state.py records in xmega65 (build/m65_state/<ROM
+dev/capture_m65_state.py records in xmega65 (rom/m65_state/<ROM
 version>/, never committed); skipped, with the command that makes one,
 when there is none.  The snapshot's reference runs are replayed in the
 order they were recorded and must leave the registers and memory

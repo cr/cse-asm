@@ -1682,7 +1682,9 @@ user needs; this manual does not depend on them.
 - For the MEGA65 build: [xmega65](https://github.com/lgblgblgb/xemu)
   for `make run PLATFORM=m65`; the MEGA65 ROM, copied from xmega65 by
   `make m65-rom`; and, for its tests, the post-boot snapshots that
-  `dev/capture_m65_state.py` records in xmega65
+  `dev/capture_m65_state.py` records in xmega65 into `rom/m65_state/`
+  (`make clean` leaves them; a test run says at its end when they are
+  missing)
   ([doc/build_system.md § MEGA65 ROM](doc/build_system.md#mega65-rom)).
 - For the C128 build's tests: the four C128 ROMs, copied from VICE
   ([rom/README.md § C128 ROMs](rom/README.md#c128-roms--gitignored-not-in-the-repo)).

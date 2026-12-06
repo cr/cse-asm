@@ -489,13 +489,16 @@ is Tier X.
 xmega65 on each MEGA65 ROM it is given (`--rom PATH`, repeatable;
 default `rom/mega65.rom`) to the BASIC 65 prompt, stops the CPU in
 trace mode and reads, over uartmon, a post-boot state into
-`build/m65_state/<ROM version>/` (the six digits of the ROM's
+`rom/m65_state/<ROM version>/` — beside the ROMs, out of `make clean`'s
+reach, gitignored as the ROM it holds — (the six digits of the ROM's
 `V9xxxxx` string, e.g. `920413/`) — one snapshot per ROM M65Emu is
 checked on.  The m65 tiers run on every snapshot present, and the
 verified ROMs ([build_system.md § MEGA65 ROM](build_system.md#mega65-rom))
 must all be there: a run with some snapshots but not every verified
 ROM's fails (`test_m65_roms.py`), naming the capture to run; with
-none, the m65 tests skip.  The ROM reaches xmega65 on the session's SD clone
+none, the m65 tests skip, and the run's terminal summary says so once,
+with the count and the capture command (conftest's `snapshot_skip_note`).
+The ROM reaches xmega65 on the session's SD clone
 ([§ Tier X](#tier-x--xmega65-m65-automated)):
 
 - `chip.bin` (384 KB, the ROM image included), `colour.bin` (32 KB),

@@ -129,8 +129,8 @@ def snapshot_dir(request):
     """The fixture's snapshot directory, or skip (none captured)."""
     import pytest
     if request.param is None:
-        pytest.skip("no M65Emu snapshot (it holds the ROM): "
-                    "python dev/capture_m65_state.py --rom PATH")
+        pytest.skip("no M65Emu post-boot snapshot in rom/m65_state/ (it holds the "
+                    "ROM); run: python dev/capture_m65_state.py --rom PATH")
     return request.param
 
 
