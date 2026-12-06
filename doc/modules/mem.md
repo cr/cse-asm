@@ -121,6 +121,12 @@ CPU's view does after the resume.  For the address's 4 K page:
 | `$E000–$FFFF`, unmapped, `$D030` bit 7 or the port's HIRAM | `2.E000–2.FFFF` | bank 0 |
 | anything else | bank 0 | bank 0 |
 
+The unmapped rows are two `KDATA` tables, not a chain of compares:
+`fu_port` gives, per configuration, the banks it shows (BASIC,
+KERNAL, character ROM, I/O, one bit each), `um_d030`'s four ROM bits
+join them, and `fu_pbits` masks the bits a page from `$8000` up can
+show — none left is RAM, the I/O bit the I/O, any other the ROM.
+
 The port's configuration is `(port | ~DDR) & 7`, as the C64's; every
 row is `M65Memory._rebuild`'s, which the recordings in
 `m65_mem.json` hold.  At a fresh start the bank state is the run
@@ -219,7 +225,7 @@ and masks, one `EOM`), every register, P and SP the user's.
 exit ([debugger.md](debugger.md)).
 **Clobbers:** — (the BRK's own frame).
 
-**BSS (128 bytes; 7 on m65):** `userland_zp_buf` (c64), `far_user`'s seven
+**BSS (128 bytes; 6 on m65):** `userland_zp_buf` (c64), `far_user`'s six
 (m65), in the table below.
 
 **State:**
@@ -232,7 +238,7 @@ exit ([debugger.md](debugger.md)).
 | `um_map` | 6 | CSE's base page, `$00–$05` (m65) | the user's `MAP` setting as `hyppo_get_mapping` writes it — the trap writes at a page start, so these are the page's first six bytes |
 | `userland_zp_buf` (m65) | 2 | CSE's base page (m65) | the user's CPU port, `$00` and `$01`: the stub writes it under the user map, where only bank 0 is visible |
 | `um_d030` | 1 | CSE's base page (m65) | the user's `$D030` |
-| `lens_kind`, `fu_w`, `fu_page`, `fu_hi`, `fu_lo`, `fu_mb`, `fu_cfg` | 7 (m65) | BSS | `far_user`'s: the translation's kind (`LENS_RAM` / `LENS_IO` / …, read by the REPL, `repl.s`'s map row), the write lens, and the half, page and port it decoded (§ far_user) |
+| `lens_kind`, `fu_w`, `fu_page`, `fu_hi`, `fu_lo`, `fu_mb` | 6 (m65) | BSS | `far_user`'s: the translation's kind (`LENS_RAM` / `LENS_IO` / …, read by the REPL, `repl.s`'s map row), the write lens, and the half and page it decoded (§ far_user) |
 
 On m65 `userland_zp_buf` is the
 captured CPU port (§ Design, *ZP swap on m65*).

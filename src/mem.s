@@ -159,7 +159,22 @@ fu_page:        .res 1          ; the 4 K page, 0-15
 fu_hi:          .res 1          ; the half's MAP operands: X or Z,
 fu_lo:          .res 1          ;   A or Y
 fu_mb:          .res 1          ;   and its megabyte
-fu_cfg:         .res 1          ; (port | ~DDR) & 7
+.segment "KDATA"                ; m65: in CSE's window, as KCODE
+; The unmapped pages from $8000 up (mem.md § far_user): the banks a
+; port configuration shows (fu_port, by (port | ~DDR) & 7), $D030's
+; ROM bits beside them, and the bits a page can show (fu_pbits, by
+; the page - 8): none set RAM, FU_IO the I/O, any other the ROM.
+FU_BASIC        = $01           ; LORAM + HIRAM: $A000-$BFFF
+FU_KERNAL       = $02           ; HIRAM: $E000-$FFFF
+FU_CHAR         = $04           ; configurations 1-3: $D000-$DFFF
+FU_IO           = $40           ; configurations 5-7: $D000-$DFFF
+FU_D030_ROMS    = $B8           ; $D030 bits 3 4 5 7: ROM8 ROMA ROMC ROME
+fu_port:        .byte 0, FU_CHAR, FU_KERNAL | FU_CHAR, FU_BASIC | FU_KERNAL | FU_CHAR
+                .byte 0, FU_IO, FU_KERNAL | FU_IO, FU_BASIC | FU_KERNAL | FU_IO
+fu_pbits:       .byte $08, $08                          ; $8000 $9000: ROM8
+                .byte $10 | FU_BASIC, $10 | FU_BASIC    ; $A000 $B000: ROMA
+                .byte $20, FU_CHAR | FU_IO              ; $C000: ROMC; $D000
+                .byte $80 | FU_KERNAL, $80 | FU_KERNAL  ; $E000 $F000: ROME
 .segment "KCODE"                ; m65: cold code (CSE's window holds it in the open)
 far_user_w:
         php
@@ -235,46 +250,34 @@ fu_go:  sta fu_w
         lda #LENS_MAPPED
         jmp @done
 @unmapped:
+        ; What shows at the page: the configuration's banks (fu_port)
+        ; and $D030's ROM bits, each masked by the page's (fu_pbits):
+        ; none RAM, the I/O bit I/O, any other ROM.
         lda userland_zp_buf     ; the configuration: (port | ~DDR) & 7
         eor #$FF
         ora userland_zp_buf+1
         and #7
-        sta fu_cfg
+        tay
+        lda um_d030
+        and #FU_D030_ROMS       ; ROM8, ROMA, ROMC, ROME
+        ora fu_port,y
         ldy fu_page
         cpy #8
-        bcc @ram
-        lda um_d030
-        cpy #$A
-        bcs @ab
-        and #$08                ; $8000-$9FFF: ROM8
-        bne @rom
+        bcc @ram                ; $0000-$7FFF: RAM
+        and fu_pbits - 8,y
         beq @ram
-@ab:    cpy #$C
-        bcs @c
-        and #$10                ; $A000-$BFFF: ROMA, or LORAM+HIRAM
-        bne @rom
-        lda fu_cfg
-        and #3
-        cmp #3
-        beq @rom
-        bne @ram
-@c:     bne @def                ; Z from cpy #$C: $C000 page?
-        and #$20                ; $C000-$CFFF: ROMC
-        bne @rom
-        beq @ram
-@def:   cpy #$D
-        bne @ef
-        lda fu_cfg              ; $D000-$DFFF: I/O above 4, ROM 1-3, else RAM
-        cmp #5
-        bcs @io
-        and #3
-        bne @rom
-        beq @ram
-@ef:    and #$80                ; $E000-$FFFF: ROME, or HIRAM
-        bne @rom
-        lda fu_cfg
-        and #2
-        bne @rom
+        asl                     ; the I/O bit (6) to N
+        bpl @rom
+@io:    lda 1,x                 ; FFD.3000-FFD.3FFF: the MEGA65
+        and #$0F                ;   personality's registers
+        ora #IO_FLAT_HI
+        sta 1,x
+        lda #BANK_IO
+        sta 2,x
+        lda #MB_IO
+        sta 3,x
+        lda #LENS_IO
+        bne @done               ; always
 @ram:   lda #0
         sta 2,x
         sta 3,x
@@ -286,16 +289,6 @@ fu_go:  sta fu_w
         lda #BANK_IROM          ; the ROM image, bank 2
 :       sta 2,x
         lda #LENS_ROM
-        bne @done
-@io:    lda 1,x                 ; FFD.3000-FFD.3FFF: the MEGA65
-        and #$0F                ;   personality's registers
-        ora #IO_FLAT_HI
-        sta 1,x
-        lda #BANK_IO
-        sta 2,x
-        lda #MB_IO
-        sta 3,x
-        lda #LENS_IO
 @done:  sta lens_kind
         pla
         tay
