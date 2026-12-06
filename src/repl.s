@@ -3208,8 +3208,7 @@ c_k:    .res 1                          ;   the position shown
         cpy WIDTH
         bcc @loop
 
-        ; trim trailing spaces, then NUL-terminate
-        ldy WIDTH
+        ; trim trailing spaces, then NUL-terminate (Y = WIDTH)
 @trim:  dey
         bmi @zero               ; line was all spaces
         lda line_buf,y
@@ -5576,7 +5575,7 @@ inc_ptr1:
         bne @done
         lda #0
         sta cur_project_name,y
-        jmp @sl
+        beq @sl
 @done:  rts
 .endproc
 
@@ -7505,7 +7504,7 @@ dat_undo:
         beq @m
         jsr gb_backspace
         dec dat_n
-        jmp @l
+        bne @l
 @m:     lda #$80
         sta dat_n
         rts

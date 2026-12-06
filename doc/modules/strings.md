@@ -140,6 +140,7 @@ or suffix/prefix substrings:
 | `str_dir_l` | `str_lines` | duplicate `"l "` |
 | `str_full` | `s_sym_full + 4` | suffix — `"full"` within `"sym full"` |
 | `str_tag_src` | `str_del_src + 4` | suffix — `"src"` within `"del src"` |
+| `err_none` | `str_tag_file + 5` | suffix — `""`, the NUL ending `"file "` |
 
 **Depends on:** nothing (pure RODATA leaf — no callable routines,
 no ZP, no BSS).  It `.include`s the build's `version.inc`.

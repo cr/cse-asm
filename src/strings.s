@@ -305,7 +305,7 @@ err_str_hi:
         .byte >str_range
 .endif
 
-err_none:      .byte 0
+err_none       = str_tag_file + 5        ; "" — str_tag_file's NUL
 err_expected:  .byte "exp val", 0
 err_overflow:  .byte "ovfl", 0
 err_paren:     .byte "exp )", 0
