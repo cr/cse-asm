@@ -2384,6 +2384,57 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 - [ ] **The main suite back toward 60 s** once the v1.2 features
   stand: what to keep and what to drop (C7c ruling 5's cleanup).
 
+- [ ] **The c64-6502 build retired** (the operator, 2026-12-06:
+  *"Retire the 6502 build for the c64. The size gains are too small to
+  justify the distribution complexity. The 6502-only code stays as the
+  assembler/disassembler must remain portable."*)
+
+  **Delta (2026-12-06, for the operator's Go).**  What goes is the
+  *product*; what stays is the *code* and its tests.
+  - **Goes — the build and its distribution:** the Makefile's c64
+    `CPU=6502` (`_6502_DEFS` / `_MN` / `_SUBDIR` / `_PRG`; `release`
+    and `debug` build the C64's 6510 PRG alone; `CPU=6502` with
+    `PLATFORM=c64` refused with a message naming the retirement, as an
+    unknown CPU is today); `build/{release,debug}/6502/`; the D64's
+    `cse-6502` (the D64 holds `cse` alone); the bundle's
+    `cse-c64-6502.prg` and `cse-c64-6502-exo.prg` (seven files → five);
+    the size gate's c64-6502 budget and floor, `size-trend`'s and
+    `macro-cost`'s c64-6502 rows, `dev/size_baseline.json`'s entry,
+    `audit_doc_numbers.py`'s "PRG size 6502"; `make help`'s mentions.
+  - **Stays — the 6502-only code:** `CPU_6502`, `USE_MN6`, `mn6.s` and
+    its generated `mn6_tables.s` (`dev/mnemonic_tables.py` keeps
+    writing it), every `.ifdef CPU_6502` path in the asm / dasm modules,
+    `CPU_CEIL=0`.  They stay built and tested by the **test bundles**
+    (`conftest.py`'s `"6502"` set: asm_core / asm_src / dasm on mn6,
+    `asm_6502_syms`) — the assembler and disassembler as a plain 6502
+    system links them.  `conftest.PROD_DEFS["6502"]` becomes that
+    set's own definition (no Makefile variable left to mirror):
+    `test_build_parity.py` compares the 6510 and 45GS02 defines only,
+    and a comment names the 6502 set the portability set.
+  - **Tests:** the whole-PRG tests parametrised on the C64's PRGs
+    (`cse_prg_per_cpu`: `u`'s set and its listing in test_repl.py, the
+    border code's place in test_platform_audit.py,
+    test_kernel_transition.py's) run on the 6510 PRG alone;
+    test_makefile_guards' "the c64 builds are the 6502 and the 6510"
+    becomes "the c64 build is the 6510's" plus the refusal of
+    `CPU=6502`; test_release_bundle's five files and the D64's `cse`
+    alone; test_size_budget without the c64-6502 rows.  The unit tests
+    of the 6502 CPU set (mn6's classifier, the asm / dasm bundles in
+    mode 6502) unchanged.
+  - **Docs:** README (the downloads table's two rows, "Two builds" in
+    § On the C64, the CPU modes table's "C64, 6502 build" column, the
+    `;?cpu` row's example), build_system.md (§ Builds and CPU sets, the
+    release bundle's table and count, the size gate's table, the
+    options table's `CPU`), architecture.md, glossary.md, the module
+    docs that name the 6502 build (mn_classify, opcode_lookup, asm_line,
+    dasm, debugger, repl: their "c64-6502" as a build — kept where they
+    mean the CPU set), vice_test_plan.md; the CDD Log and the TODO's
+    history stay as written.  The v1.2 release notes say it: v1.1.x
+    shipped the 6502 build, v1.2 does not.
+  - **Cost:** C64 6510, m65, c128 0 B.  `make release` and the main
+    suite lose one C64 link and its tests (a few seconds of the 70 s).
+    Memory notes naming the 6502 build's size updated.
+
 **The c128 port, filed after its close:**
 - [x] **`C` in the active display's own colours; 2 MHz with the VDC**
   (the operator, 2026-12-04: *"C should expose raw vdc values in vdc
