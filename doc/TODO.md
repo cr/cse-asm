@@ -2511,6 +2511,98 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
+- [ ] **The D71 boots: a boot sector and `autoboot.c128`** (the
+  operator, 2026-12-06: *"design a D71 autoboot block that runs
+  autoboot.c128 and write that to the distribution image as part of the
+  build. Make the boot message easily configurable in the build config.
+  autoboot.c128 is a lean version of autoboot.c65. It loads cse.prg,
+  pokes a magic value and the five values of the default theme (with
+  REM comments saying which color is being set) into a lowmem region
+  that cse uses anyway, then runs cse, and cse grabs those values if the
+  magic is right and overrides its internal defaults with them.
+  autoboot.c128 doesn't need subs for all the themes, just one lean
+  linear program."*)
+
+  **Delta (2026-12-06, for the operator's Go).**
+  - **The boot sector** (track 1, sector 0 — the C128 KERNAL reads it at
+    power-on and RESET, and on `BOOT`, into `$0B00`): `CBM`, then four
+    zero bytes (no further sectors to load), the message and its NUL
+    (the KERNAL prints `BOOTING <message>...`), an empty file name (NUL:
+    the KERNAL loads nothing itself), then the code it calls at
+    `$0B00` + its offset: `ldx #<cmd` · `ldy #>cmd` · `jmp $AFA5`
+    (BASIC 7's jump table: execute the command at Y:X — `$AFA5` reads
+    `JMP $4DCD` in the pinned ROM), `cmd` = `RUN"AUTOBOOT.C128"` and its
+    NUL.  About 40 B in all.  A new `dev/c128_bootsector.py` writes the
+    256 bytes from the message; `_d71` puts them in place with c1541's
+    `bwrite` and allocates the sector in the BAM (`bpoke` on 18/0:
+    track 1's free count 21 → 20, bit 0 cleared) before any file is
+    written, so no file lands on it.  To verify on x128 at Step 4:
+    `$AFA5`'s entry as the boot path calls it (the fallback: the code
+    puts `RUN"AUTOBOOT.C128"` and RETURN into the keyboard buffer and
+    returns).
+  - **The message** is a Makefile variable, `C128_BOOT_MSG ?= cse
+    $(VERSION)` (the KERNAL prints `BOOTING CSE 1.1.1...`), beside
+    `VERSION`; listed in `make help` and build_system.md's options
+    table.  Refused by the script past 64 characters or with a `"`.
+  - **`autoboot.c128`** — BASIC 7, tokenised by `petcat -w70` (load
+    address `$1C01`), written by the same script from the c128 build's
+    THEME (CLOUDY, `fc1ef`, by default: the stub starts as the
+    built-in look and is the place to edit it), one linear program:
+
+        10 rem cse's colours: edit the values, keep line 20 (cse 1.1.1)
+        20 poke 656,197: rem marker ($0290): the values below are cse's
+        30 poke 657,15: rem vic border: light grey
+        40 poke 658,12: rem vic background: grey
+        50 poke 659,1: rem vic text: white
+        60 poke 660,14: rem vdc background: light grey
+        70 poke 661,15: rem vdc text: white
+        80 run "cse"
+
+    `RUN "CSE"` loads and runs `cse` (the PRG loads at `$1C01`, over
+    this program; the POKEs are made first).  Decimal values: BASIC 7
+    has no `$` literals.  No quit check (the c65's line 5): `Q` on the
+    C128 ends at READY, it does not reboot.
+  - **The handoff: `$0290`–`$0295`**, the marker `$C5` (the m65's) and
+    the five, in CSE's own row of common RAM (`i`'s `cse` row
+    `0.0200–02A1`: BASIC's input buffer, `COMMON` at `$0204–$027B`
+    today).  The BASIC line that ran the stub (`RUN"AUTOBOOT.C128"`
+    from the boot sector, 17 B from `$0200`) is done with before the
+    POKEs.  New in platform.inc's c128 section: `THEME_HANDOFF = $0290`,
+    `THEME_MARK = $C5`, `THEME_HANDOFF_LEN = 5`.
+  - **The loader** (c128, before the jobs, in the RAM 0 view): marker
+    right → the five over `theme_defaults` in the load image
+    (`theme_defaults - __CODE_RUN__ + __CODE_LOAD__`, RODATA moves with
+    CODE in one job), as the m65's loader takes its twelve.  The marker
+    stays (the m65's rule): a later `RUN "CSE"` by hand starts in the
+    boot's colours too; a power-on without the disk has none.  The
+    handoff is read before the `COMMON` job, so `COMMON` may grow over
+    it later (the order, not the address, keeps them apart; a comment
+    says so).
+  - **Tests first:** unit — the script's sector (`CBM`, the zeros, the
+    message, the empty name, the code's operands pointing at the
+    command, the command's text), the message refusals, the stub's
+    listing (the marker line, five POKEs `$0291`–`$0295` with the
+    theme's values and their colour names, `run "cse"` last); c128
+    (C128Emu) — the cold start with `$C5` and five values at `$0290`
+    starts in them (`theme_border`… and register 26 / the attributes),
+    without the marker or with another byte in the build's; Tier X
+    (x128, true-drive 1571) — the D71 boots from power-on to CSE's
+    prompt in the stub's colours (the test's copy of the D71 gets an
+    `autoboot.c128` with other values, so the boot path is what
+    shows), and `BOOTING` with the message on the way; `$` lists
+    `autoboot.c128` beside `cse`.
+  - **Docs:** build_system.md § The c128 builds (the D71's contents, the
+    boot sector, `C128_BOOT_MSG`, the stub) and its options table;
+    loader.md (the c128 handoff); userland_contract.md (`0.0290–0295`
+    in CSE's row: the boot's colours); screen.md § Theme System (*On
+    c128*: the boot stub's colours over the build's); README § On the
+    C128 (the disk boots; your own default colours, as § Your own
+    default on the MEGA65); test_c128_d71.py's docstring.
+  - **Cost (estimate):** c128 PRG **+18 B** in the loader (the PRG
+    only — the loader is not resident; 43 B left in block 94 → ~25);
+    C64 and m65 0 B.  The D71 gains the boot sector and a 1-block
+    `autoboot.c128`.
+
 ### Aligned with the C128 and the cartridges
 
 The C128 and cartridge architecture evolves in the background
