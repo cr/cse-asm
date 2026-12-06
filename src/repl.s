@@ -235,6 +235,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_tag_ext, str_code, info_bank        ; strings.s, log.s
         .import str_ioport, str_stack, str_kernal, str_screen, str_common, str_keys
         .import str_tag_cpu, str_tag_stk, str_tag_sys, str_tag_scr   ; i's bank-0 rows
+        .import str_tag_top
         .import __KBSS_RUN__, __COMMON_RUN__, __COMMON_SIZE__   ; i, the guard
         .import reg_cfg, um_rcr                         ; debugger.s: the program's $FF00, $D506
         .import seed_c128, c128_premise                 ; debugger.s: `R`, `a`, the gate
@@ -505,7 +506,11 @@ info_map:
         .byte SPC_FLAT | 0
         .addr str_tag_work, PROG_LO, PROG_HI, 0         ; the program region
         .byte SPC_FLAT | 0
-        .addr str_tag_sys,  PROG_HI + 1, $FFFF, str_kernal ; the MMU, the interrupt page
+        .addr str_tag_sys,  PROG_HI + 1, $FF44, str_kernal ; the MMU, the interrupt entries
+        .byte SPC_FLAT | 0
+        .addr str_tag_top,  $FF45,   $FFF9,   0         ; the jump table's RAM copy, never
+        .byte SPC_FLAT | 0                              ;   run: a trampoline's room
+        .addr str_tag_sys,  $FFFA,   $FFFF,   str_kernal ; the vectors
         .byte SPC_FLAT | 0
         .addr str_tag_ext,  BUF_FLOOR, 0,     0         ; up to the source
         .byte SPC_FLAT | 1                              ;   (and its row's bank)

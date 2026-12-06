@@ -106,7 +106,7 @@ str_map_warn:   .byte "map", 0
 ; table is in XHIGH)
         .export str_tag_ext, str_code
         .export str_ioport, str_stack, str_kernal, str_screen, str_common, str_keys
-        .export str_tag_stk, str_tag_sys, str_tag_scr
+        .export str_tag_stk, str_tag_sys, str_tag_scr, str_tag_top
         SEG_XDATA_K
 str_tag_ext:    .byte "ext", 0
 str_code:       .byte "code", 0
@@ -119,6 +119,7 @@ str_common:     .byte "common", 0
 str_keys:       .byte "keys", 0
 str_tag_stk:    .byte "stk", 0
 str_tag_sys:    .byte "sys", 0
+str_tag_top:    .byte "top", 0          ; bank 0's free patch in the top page
 .segment "RODATA"
 .endif
 .ifndef CPU_45GS02

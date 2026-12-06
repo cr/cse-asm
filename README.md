@@ -1311,6 +1311,7 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
     ; low  0.0b00-0fff  1280b free
     ; low  0.1100-1bff  2816b free
     ; work 0.1c00-feff 58112b free
+    ; top  0.ff45-fff9   181b free
     ; ext  1.0400-86ff 33536b free
 
 | Region | Address | Use |
