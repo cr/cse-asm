@@ -71,9 +71,11 @@ SCR_H     = SCREEN_HEIGHT
 
 ; ── Theme (BSS — defaults applied by theme_init at startup) ─
 ; Build-time selection: -DTHEME_BOR=x -DTHEME_BG=x -DTHEME_FG=x
-; where x is a C64 color index 0-F.  The Makefile always passes them
-; (default THEME=CLOUDY, fc1; m65 CONCRETE, fbf); the fallback below (RADIOACTIVITY,
-; cb5) applies only to a build without the flags.
+; where x is a C64 color index 0-F; c128 also -DTHEME_VBG=x -DTHEME_VFG=x,
+; the VDC's own RGBI colours 0-F (screen.md § Theme System, On c128).
+; The Makefile always passes them (default THEME=CLOUDY, fc1ef; m65
+; CONCRETE, fbf); the fallback below (RADIOACTIVITY, cb514) applies only
+; to a build without the flags.
 ;
 ; BSS (not RODATA) because the `C BFS` REPL command rewrites
 ; these at runtime — on the planned CRT target RODATA lives in
@@ -86,6 +88,14 @@ SCR_H     = SCREEN_HEIGHT
 .endif
 .ifndef THEME_FG
   THEME_FG = 5
+.endif
+.ifdef PLATFORM_C128
+.ifndef THEME_VBG
+  THEME_VBG = 1
+.endif
+.ifndef THEME_VFG
+  THEME_VFG = 4
+.endif
 .endif
 
         .segment "BSS"
@@ -100,6 +110,10 @@ pg_up:        .res 1            ; NOSCROLL_UP at the last poll (0: down)
 theme_border: .res 1
 theme_bg:     .res 1
 theme_fg:     .res 1
+.ifdef PLATFORM_C128
+theme_vbg:    .res 1            ; the VDC's background, register 26 (0-F, raw)
+theme_vfg:    .res 1            ; the VDC's text, the attributes' colour (0-F)
+.endif
 .ifdef PLATFORM_HILITE
 hl_user:      .res 9            ; m65: classes 1-9 as C set them, a palette
                                 ;   index 0-31, $FF = by the rules (screen.md
@@ -165,18 +179,6 @@ pet_colour:
         .byte $81, $95, $96, $97, $98, $99, $9A, $9B
 .endif
 .ifdef PLATFORM_C128
-; restore_colors: CSE's VIC-to-VDC mapping (screen.md § Theme System, On
-; c128; the operator, 2026-12-03): a VIC colour's nearest RGBI colour in
-; the low nibble (but grey: light grey, as CLOUDY's background reads) — register 26's background, the attributes' text —, the
-; high nibble register 26's foreground, the KERNAL's $F (c128_editor.json:
-; 26 = $F0).  vdc_second: the text's colour when its first would be the
-; background's, from colour 8: only 8 and 9, C and F share a VDC colour.
-; test_c128_vdc_display.py holds both to the table.
-vdc_colour:
-        .byte $F0, $FF, $F8, $F7, $FA, $F4, $F2, $FD
-        .byte $FC, $FC, $F9, $F1, $FE, $F5, $F3, $FE
-vdc_second:                     ; colours 8-F
-        .byte $F8, $F1, $FE, $FE, $F1, $FE, $FE, $FF
 ; vic_reset: the VDC's layout as the KERNAL's 80 columns have it
 ; (c128_editor.json: the layout registers), last to first
 vdc_lay_r:  .byte 12, 13, 20, 21, 10
@@ -217,12 +219,15 @@ vic_sets:                       ; 80 x 25, 80 x 50, 40 x 25
 
         .segment "RODATA"
 ; the theme CSE starts with (§ Theme System): border, background,
-; foreground; m65: then hl_user's nine ($FF: by the rules) — the loader
+; foreground; c128: then the VDC's background and text; m65: then hl_user's nine ($FF: by the rules) — the loader
 ; overwrites them from the boot stub's POKEs (loader.md) — and the DMA
 ; job's constant options (sj_opt: the F018B format, the option codes of
 ; both megabytes; scr_dma writes the megabytes)
 theme_defaults:
         .byte THEME_BOR, THEME_BG, THEME_FG
+.ifdef PLATFORM_C128
+        .byte THEME_VBG, THEME_VFG
+.endif
 .ifdef PLATFORM_HILITE
         .res 9, $FF
         .byte DMA_OPT_F018B, DMA_OPT_SRC_MB, 0, DMA_OPT_DST_MB
@@ -237,7 +242,7 @@ THEME_LEN = * - theme_defaults
 ; before restore_colors.  Clobbers A, X.
 ; ═════════════════════════════════════════════════════════
 .proc theme_init
-        ldx #THEME_LEN - 1      ; the theme (m65: then hl_user, sj_opt, in a row)
+        ldx #THEME_LEN - 1      ; the theme (c128: five; m65: then hl_user, sj_opt, in a row)
 @c:     lda theme_defaults,x
         sta theme_border,x
         dex
@@ -245,6 +250,9 @@ THEME_LEN = * - theme_defaults
         rts
 .endproc
         .assert theme_bg = theme_border + 1 && theme_fg = theme_border + 2, error, "the theme bytes in a row"
+.ifdef PLATFORM_C128
+        .assert theme_vbg = theme_border + 3 && theme_vfg = theme_border + 4, error, "the five theme bytes in a row"
+.endif
 .ifdef PLATFORM_HILITE
         .assert hl_user = theme_border + 3, error, "the twelve theme bytes in a row"
         .assert sj_opt = theme_border + 12, error, "theme_init: sj_opt after hl_user"
@@ -353,29 +361,20 @@ THEME_LEN = * - theme_defaults
         lda theme_bg
         sta VIC_BG
 .ifdef PLATFORM_C128
-        tax                     ; the VDC's background, in either display
-        lda vdc_colour,x        ;   (the VDC has no border of its own; a
-        ldx #26                 ;   colour is 0-15, the C command's digit)
-        jsr vdc_put             ; (A kept: the background's VDC colour)
-        ; 80 columns: the text's VDC colour (the theme's through
-        ; vdc_colour; vdc_second when that is the background's VDC
-        ; colour while the theme's two VIC colours differ) into the
-        ; editor's attribute's low nibble, its high one kept (bit 7: the
-        ; set), and every attribute, $0800-$0FFF, filled with it by the
-        ; VDC's block fill — from $07FF, the screen page's unused last
-        ; byte, eight blocks of 256 — as the VIC's colour RAM is filled
-        ; (screen.md § Theme System).  40 columns: nothing.
+        lda theme_vbg           ; the VDC's background, in either display:
+        ora #$F0                ;   the theme's own, raw (the VDC has no
+        ldx #26                 ;   border); the high nibble the KERNAL's
+        jsr vdc_put             ;   $F (c128_editor.json: 26 = $F0)
+        ; 80 columns: the theme's VDC text colour, raw, into the editor's
+        ; attribute's low nibble, its high one kept (bit 7: the set), and
+        ; every attribute, $0800-$0FFF, filled with it by the VDC's block
+        ; fill — from $07FF, the screen page's unused last byte, eight
+        ; blocks of 256 — as the VIC's colour RAM is filled (screen.md
+        ; § Theme System).  40 columns: nothing.
         bit MODE_80
         bpl @vic
-        ldx theme_fg
-        cmp vdc_colour,x
-        bne @own                ; the text's differs
-        cpx theme_bg
-        beq @own                ; the theme's own two equal: kept
-        lda vdc_second - 8,x    ; (a collision: X is 8 or above)
-        bne @set                ; always ($Fx)
-@own:   lda vdc_colour,x
-@set:   eor ATTR_80
+        lda theme_vfg
+        eor ATTR_80
         and #$0F
         eor ATTR_80             ; the text's low nibble, the high kept
         sta ATTR_80

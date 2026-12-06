@@ -1953,11 +1953,19 @@ test_m65_theme.py (m65).
     C 0e6        border = black, background = light blue, text = blue
     C            show the current colours
 
-**c128.**  The c64's command; the colours are VIC colours in both
-displays.  In 80 columns the VDC shows them through CSE's VIC-to-VDC
-mapping and the text's attributes are refilled at once, as the colour
-RAM is in 40 ([screen.md § Theme System](screen.md#theme-system), *On
-c128*); the border is the VIC's alone.
+**c128.**  The c64's command on the active display's own colours, raw
+([screen.md § Theme System](screen.md#theme-system), *On c128*).  In 40
+columns: the VIC's border, background, foreground, as the c64's; the
+VDC's two are kept.  In 80 columns: 1 or 2 digits, the last one or two
+of the VDC's background and foreground (its RGBI colours 0–F), the
+VIC's three kept; a third digit is `;?syntax` and changes nothing.  The
+attributes are refilled at once, as the colour RAM is in 40, and the
+form ends with the active display's colours: `; color: BGF` in 40
+columns, `; color: GF` in 80.  ESC X changes no colour: each display
+shows its own.  Tests: the colour tests of
+`tests/c128/test_c128_vdc_display.py`.
+
+    C 73         80 columns: background = light cyan, text = light blue
 
 **m65** (Phase H14).  Takes up to twelve hex bytes of one or two
 digits, separated by blanks, by position: border, background,

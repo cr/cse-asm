@@ -2385,7 +2385,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   stand: what to keep and what to drop (C7c ruling 5's cleanup).
 
 **The c128 port, filed after its close:**
-- [ ] **`C` in the active display's own colours; 2 MHz with the VDC**
+- [x] **`C` in the active display's own colours; 2 MHz with the VDC**
   (the operator, 2026-12-04: *"C should expose raw vdc values in vdc
   mode and raw vic values in vic mode.  Also 2mhz in vdc mode."*).
   Today `C` takes and shows VIC colours (0–F) in both displays, and
@@ -2454,7 +2454,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     | JIFFY | e61**2f** | dk blue / white | | ORANGE | 880**c0** | brown / black |
     | GREENLAND | d51**4f** | dk green / white | | MUDDY | 990**c0** | brown / black |
     | MOSS | d5d**45** | dk green / lt green | | C64 | e6e**23** | dk blue / lt blue |
-    | RADIOACTIVITY | cb5**14** | dk grey / dk green | | C128 | dbd**15** | dk grey / lt green |
+    | RADIOACTIVITY | cb5**14** | dk grey / dk green | | C128 | dbd**07** | black / lt cyan |
     | MATRIX | 005**04** | black / dk green | | MEGA | 661**2f** | dk blue / white |
     | HERCULES | 009**0c** | black / brown | | MILKYWAY | 001**0f** | black / white |
 
@@ -2464,8 +2464,10 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     pair).  `-DTHEME_VBG`, `-DTHEME_VFG` beside the three; screen.s's
     fallback RADIOACTIVITY gets `14`.  `make themes` lists five digits
     and the VDC's colour names; `dev/m65_autoboot.py` takes each code's
-    first three.  *Question:* C128 by the mapping is `15`; the real
-    machine's own 80 columns are light cyan on black, `07`.
+    first three.  C128 is the exception, by the operator's answer
+    (2026-12-06: *"Use the default VDC and VIC colors that apps would
+    see if started from BASIC in stock config."*): `dbd07`, the stock
+    machine's (the mapping would give `15`).
   - **Tests first:** `test_c128_vdc_display.py`'s table test replaced:
     `C 73` in 80 columns → register 26's low nibble 7, every attribute's
     low nibble 3, `ATTR_80`'s high nibble kept, the VIC's three
@@ -2492,6 +2494,22 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   `BRK`, `$D030` and the rest of the start state against the
   40-column recording); a difference becomes its own Delta.  A test
   pins `$D030` at an 80-column `j`.
+
+  **Landed 2026-12-06.**  Part A as the Delta, C128 `dbd07`; the
+  `; color:` row and `C`'s two caps reshaped so the C64 code is byte
+  for byte the base's (the `; color:` loop indexes the c128's five
+  from their end, `SPAN`).  Part B recorded on x128 (an 80-column
+  `RUN` of the premise probe): `$D030` = `$FC`, the rest of the start
+  state as the 40-column recording but the editor's 40 / 80 flag
+  (`$D7` = `$80`) and window (`$E7` = 79) — no code;
+  `test_a_start_in_80_columns_is_basics_sys` pins it.  Sizes: c128
+  **−15 B** (24 036 → 24 021, 43 B left in block 94); 6510, 6502 and
+  m65 byte-identical to the base (clean builds compared, the m65's
+  autoboot stub too).  Tests: test_c128_vdc_display.py 26 → 31 (the
+  mapping's table and collision cases gone; the VDC's raw two, the
+  third digit's refusal, 40 columns leaving the VDC's pair, the map's
+  five digits with C128 the stock colours, the Makefile's refusal, the
+  80-column start).
 
 ### Aligned with the C128 and the cartridges
 

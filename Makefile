@@ -170,11 +170,13 @@ else
 endif
 
 # ── Theme selection ──────────────────────────────────────────────────────
-# make THEME=fc1  →  border=F bg=C fg=1 (CLOUDY, the C64 and c128 builds'
-# default — on the c128's VDC dark grey and white; m65's is CONCRETE, fbf,
-# where the highlighting reads best).  Predefined names: `make themes`
-# (screen.md § Theme System owns the table), or a 3-digit hex code:
-# make THEME=cb5
+# make THEME=fc1ef  →  border=F bg=C fg=1 (the VIC's), then the VDC's own
+# bg=E fg=F (CLOUDY, the C64 and c128 builds' default; m65's is CONCRETE,
+# fbf1e, where the highlighting reads best).  Predefined names: `make
+# themes` (screen.md § Theme System owns the table), or a hex code of
+# five digits, or three for the C64 and m65 builds (they read the first
+# three; the c128 build needs all five — no VDC pair is derived):
+# make THEME=cb514
 ifeq ($(PLATFORM),m65)
   THEME ?= CONCRETE
 else
@@ -182,10 +184,11 @@ else
 endif
 
 # Named theme → 3-digit hex code
-_THEME_MAP = CLOUDY=fc1 CONCRETE=fbf ASPHALT=fc0 JIFFY=e61 \
-             GREENLAND=d51 MOSS=d5d RADIOACTIVITY=cb5 MATRIX=005 \
-             HERCULES=009 MILKYWAY=001 BRUCELEE=770 LEEBRUCE=007 \
-             MSPIGGY=a21 ORANGE=880 MUDDY=990 C64=e6e C128=dbd MEGA=661
+_THEME_MAP = CLOUDY=fc1ef CONCRETE=fbf1e ASPHALT=fc0e0 JIFFY=e612f \
+             GREENLAND=d514f MOSS=d5d45 RADIOACTIVITY=cb514 MATRIX=00504 \
+             HERCULES=0090c MILKYWAY=0010f BRUCELEE=770d0 LEEBRUCE=0070d \
+             MSPIGGY=a218f ORANGE=880c0 MUDDY=990c0 C64=e6e23 C128=dbd07 \
+             MEGA=6612f
 _THEME_CODE := $(patsubst $(THEME)=%,%,$(filter $(THEME)=%,$(_THEME_MAP)))
 ifeq ($(_THEME_CODE),)
   _THEME_CODE := $(THEME)
@@ -199,9 +202,15 @@ ifeq ($(_STUB_CODE),)
   _STUB_CODE := $(STUB_THEME)
 endif
 
+ifeq ($(PLATFORM),c128)
+  ifneq ($(words $(shell printf '%s' "$(_THEME_CODE)" | sed 's/./& /g')),5)
+    $(error THEME=$(THEME): the c128 build needs five hex digits (the VIC's border, background, text, then the VDC's background, text))
+  endif
+endif
 THEME_DEFS := $(shell printf '%s' "$(_THEME_CODE)" | sed 's/./& /g' | \
   awk '{split("0123456789abcdef",h,""); for(i=1;i<=16;i++)m[substr("0123456789abcdef",i,1)]=i-1; \
-  printf "-DTHEME_BOR=%d -DTHEME_BG=%d -DTHEME_FG=%d", m[$$1], m[$$2], m[$$3]}')
+  printf "-DTHEME_BOR=%d -DTHEME_BG=%d -DTHEME_FG=%d", m[$$1], m[$$2], m[$$3]; \
+  if (NF == 5) printf " -DTHEME_VBG=%d -DTHEME_VFG=%d", m[$$4], m[$$5]}')
 
 # ── Version / build date ──────────────────────────────────────────────────
 VERSION  ?= 1.1.1
@@ -629,15 +638,19 @@ themes:
 	@echo "Available themes (make THEME=NAME):"
 	@echo ""
 	@c="black white red cyan purple green blue yellow orange brown lt_red dk_grey grey lt_green lt_blue lt_grey"; \
+	v="black dk_grey dk_blue lt_blue dk_green lt_green dk_cyan lt_cyan dk_red lt_red dk_purple lt_purple brown yellow lt_grey white"; \
 	for t in $(_THEME_MAP); do \
 	  name=$${t%%=*}; code=$${t##*=}; \
 	  b=$$(echo $$c | awk -v i=$$((16#$${code:0:1}+1)) '{print $$i}'); \
 	  g=$$(echo $$c | awk -v i=$$((16#$${code:1:1}+1)) '{print $$i}'); \
 	  f=$$(echo $$c | awk -v i=$$((16#$${code:2:1}+1)) '{print $$i}'); \
-	  printf "  %-15s %s  %s / %s / %s\n" "$$name" "$$code" "$$b" "$$g" "$$f"; \
+	  vb=$$(echo $$v | awk -v i=$$((16#$${code:3:1}+1)) '{print $$i}'); \
+	  vf=$$(echo $$v | awk -v i=$$((16#$${code:4:1}+1)) '{print $$i}'); \
+	  printf "  %-15s %s  %s / %s / %s  VDC %s / %s\n" "$$name" "$$code" "$$b" "$$g" "$$f" "$$vb" "$$vf"; \
 	done
 	@echo ""
-	@echo "Or use any 3-digit hex code: make THEME=f0f"
+	@echo "Or a hex code: make THEME=f0f15 (the C64 and m65 builds take three digits"
+	@echo "too; the c128 build needs the VDC's background and text as well)"
 
 .PHONY: help
 help:

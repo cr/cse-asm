@@ -267,8 +267,7 @@ def c128(theme, view, out, columns):
         if columns == 80:
             attr = vc.read(0x0800, 2000, bank="vdc")
             font = vc.read(0x2000, 0x2000, bank="vdc")
-            bg_vic = vc.read(syms["theme_bg"], 1, bank="ram01")[0] & 15
-            bg = RGBI[vc.read(syms["vdc_colour"] + bg_vic, 1, bank="ram01")[0] & 15]
+            bg = RGBI[vc.read(syms["theme_border"] + 3, 1, bank="ram01")[0] & 15]   # theme_vbg
         else:
             vic = vc.read(0xD000, 0x30, bank="io")
             col = vc.read(0xD800, 1000, bank="io")

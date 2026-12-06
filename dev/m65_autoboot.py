@@ -9,6 +9,8 @@ Owner: doc/build_system.md (§ The m65 builds, *Distribution*)
 one hex digit each: the Makefile's STUB_THEME, CONCRETE, resolved as
 `make THEME=` resolves a name); the NAME=BGF arguments are the named
 themes (the Makefile's _THEME_MAP, screen.md § Theme System's table).
+A code's first three digits are read: the map's five carry the c128's
+VDC pair after them.
 The stub is BASIC 65 text for `petcat -w65`: line 5 ends at READY when
 CSE's quit marker ($51 $AE at $1EFD, main.md § Exit path) is there,
 clearing it; then the marker POKE to $1EF0, `gosub 1000`, a note on the
@@ -78,7 +80,7 @@ THEME_STEP = 100                 # a named theme's lines: REM, POKEs, POKEs + RE
 
 def themes_of(args):
     """[(name, code)] from NAME=BGF arguments (the Makefile's _THEME_MAP)."""
-    return [(a.split("=")[0].lower(), a.split("=")[1].lower()) for a in args]
+    return [(a.split("=")[0].lower(), a.split("=")[1].lower()[:3]) for a in args]
 
 
 def pokes(code):
@@ -113,7 +115,7 @@ def stub(code, themes=()):
     STUB_THEME — to edit), `run "cse"`; then the named `themes`
     ([(name, code)]) as short subroutines from line 1200, one a hundred
     lines, for a GOSUB to pick instead."""
-    code = code.lower()
+    code = code.lower()[:3]
     themes = list(themes)
     name = next((n for n, c in themes if c == code), None)
     head = ["5 if peek($1efd)=81 and peek($1efe)=174 then poke $1efd,0: end:"

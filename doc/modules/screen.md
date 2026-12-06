@@ -52,8 +52,8 @@ through cse_io's VDC body, the geometry from `SCRORG` with the screen
 at the VDC's `$0000`, the clear, the scroll and the erase the KERNAL
 editor's on the VDC; `vic_reset` also writes back the VDC's screen
 and attribute addresses and its cursor off (`vdc_lay_r` / `vdc_lay_v`),
-and `restore_colors` its colours from the theme through CSE's VIC-to-VDC
-mapping (§ Theme System, *On c128*): the attributes by the VDC's block
+and `restore_colors` its colours from the theme's own VDC pair
+(§ Theme System, *On c128*): the attributes by the VDC's block
 fill from `$07FF` (the screen page's unused last byte: the fill's byte
 written there first), eight blocks of 256 for `$0800–$0FFF`.
 `screen_mode_set` (`PLATFORM_ESC_MODES`, m65 and c128): on c128 A is
@@ -65,7 +65,8 @@ on c128 `$D030` bit 0 for the display: 2 MHz with the VDC),
 ### theme_init
 **In:** none
 **Out:** `theme_border` / `theme_bg` / `theme_fg` = the build-time
-`THEME_BOR` / `THEME_BG` / `THEME_FG`, copied from `theme_defaults`.
+`THEME_BOR` / `THEME_BG` / `THEME_FG`, copied from `theme_defaults`;
+c128 also `theme_vbg` / `theme_vfg` = `THEME_VBG` / `THEME_VFG`.
 m65: the twelve bytes from `theme_border` on — the theme, then
 `hl_user` — = `theme_defaults` (§ Theme System), and the DMA job's
 constant options after them (`sj_opt`: the F018B format and the two
@@ -531,9 +532,10 @@ only) — the c64 `newline` scroll's source row pointer; the destination
 row pointer is cse_io's transient `_io_scr`.  The m65 scroll copies by
 DMA: no `scr_src` there.
 
-**BSS (7 bytes; 47 on m65, 9 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1) and, with NO SCROLL (m65, c128), `pg_off` (1), `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
-`theme_fg` (1) — in this order (the REPL's `C` indexes them; repl.s
-asserts it) — runtime color theme, set by `theme_init`, rewritten
+**BSS (7 bytes; 47 on m65, 11 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1) and, with NO SCROLL (m65, c128), `pg_off` (1), `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
+`theme_fg` (1), c128 then `theme_vbg` (1), `theme_vfg` (1) — in this
+order (the REPL's `C` indexes them; screen.s and repl.s assert it) —
+runtime color theme, set by `theme_init`, rewritten
 by the REPL's `C` command, read by `restore_colors` and the REPL's
 colour display.  BSS, not RODATA, so it stays writable on a CRT build
 ([TODO.md § R5](../TODO.md#r5--cartridge-rom-crt)), where RODATA lives in ROM.  m65: the theme, then
@@ -547,8 +549,8 @@ time), `sj_tmp` (1, `vic_reset`'s table offset, the saves' colour-buffer
 page and the palette's background bit) and
 `hl_pal` (10, § The highlighting palette).
 
-**RODATA (3 bytes; 219 on m65):** `theme_defaults` (3, the build's
-theme, `theme_init`'s source; m65 16, the twelve of § Theme System —
+**RODATA (3 bytes; 219 on m65, 31 on c128):** `theme_defaults` (3, the
+build's theme, `theme_init`'s source; c128 5; m65 16, the twelve of § Theme System —
 exported, the loader patches them — and `sj_opt`'s four bytes: the
 three option codes and the source megabyte's slot, which `scr_dma`
 writes every job), and on m65 `hl_colour` (10), `hl_reads` (40:
@@ -569,54 +571,53 @@ platform.inc's operand defines), KERNAL (m65: `CHROUT` directly).
 ## Theme System
 
 Three BSS bytes control the color scheme: `theme_border`,
-`theme_bg`, `theme_fg`.  Values are C64 color indices 0–F (m65: `C`
+`theme_bg`, `theme_fg`; on c128 two more follow them, `theme_vbg`,
+`theme_vfg`, the VDC's own (*On c128*, below).  Values are C64 color
+indices 0–F (m65: `C`
 takes border and background 0–255, the others 0–31; the palette rule
 is defined for backgrounds 0–15, § Bugs in TODO).
 
-**Build-time selection:** `make THEME=NAME` or `make THEME=BGF`
-(three hex nybbles: border, background, foreground).  The default is
-CLOUDY (`fc1`, white on grey) on the C64 and the c128 builds, readable
-on a C64 monitor and in both C128 displays, and CONCRETE (`fbf`, light
-grey on dark grey) on the m65,
+**Build-time selection:** `make THEME=NAME` or `make THEME=BGFbf`
+(five hex nybbles: the VIC's border, background, foreground, then the
+VDC's background and foreground).  The C64 and m65 builds read the
+first three and take a three-digit code too; the c128 build needs all
+five and refuses three with a message — no VDC pair is derived.  The
+default is CLOUDY (`fc1ef`, white on grey) on the C64 and the c128
+builds, readable on a C64 monitor and in both C128 displays, and
+CONCRETE (`fbf1e`, light grey on dark grey) on the m65,
 where the highlighting's colours read best (§ The highlighting
 palette; the Makefile's `THEME ?=` by platform).  The
 Makefile maps names through `_THEME_MAP` and passes
-`-DTHEME_BOR=N -DTHEME_BG=N -DTHEME_FG=N`
-([build_system.md](../build_system.md)).  screen.s's own fallback
-(RADIOACTIVITY, `cb5`) applies only when it is assembled without the
-`-DTHEME_*` flags.
+`-DTHEME_BOR=N -DTHEME_BG=N -DTHEME_FG=N`, and for a five-digit code
+`-DTHEME_VBG=N -DTHEME_VFG=N` ([build_system.md](../build_system.md)).
+screen.s's own fallback (RADIOACTIVITY, `cb514`) applies only when it
+is assembled without the `-DTHEME_*` flags.
 
-**On c128** the theme is VIC colours, 0–F, in both displays; the VDC
-shows each through CSE's VIC-to-VDC mapping (`vdc_colour`, RODATA, by
-the nearest colour of VICE's palettes, colodore for the VIC and the
-RGBI default for the VDC; the operator, 2026-12-03) — the VDC has no
-border, its background is the theme's background, its text the
-theme's text:
-
-| VIC | 0 black | 1 white | 2 red | 3 cyan | 4 purple | 5 green | 6 blue | 7 yellow | 8 orange | 9 brown | A lt red | B dk grey | C grey | D lt green | E lt blue | F lt grey |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| VDC | 0 black | F white | 8 dk red | 7 lt cyan | A dk purple | 4 dk green | 2 dk blue | D yellow | C brown | C brown | 9 lt red | 1 dk grey | E lt grey | 5 lt green | 3 lt blue | E lt grey |
-| second | — | — | — | — | — | — | — | — | 8 dk red | 1 dk grey | E lt grey | E lt grey | 1 dk grey | E lt grey | E lt grey | F white |
-
-Green takes the VDC's dark green, its second, so that it and light
-green stay apart; grey takes the VDC's light grey, though its nearest by
-distance is dark grey: CLOUDY's grey background then reads on the VDC
-as it does on the VIC (the operator, 2026-12-03).  The VIC colours that
-share a VDC colour — orange and brown, grey and light grey — and the VDC's colours no VIC colour reaches
-(dark cyan, light purple) are the mapping's only losses: `C` takes every
-VIC colour in either display and nothing is refused.  When the text's
-VDC colour would equal the background's while their VIC colours differ,
-the text takes the second row's colour (`vdc_second`; the second
-nearest, but dark grey's is light grey, not brown: a grey stays grey).
-Only a text colour that shares its VDC colour with another VIC colour
-reaches that row — orange, brown, grey, light grey, all 8 or above —
-so `vdc_second` holds colours 8–F, eight bytes.
-CLOUDY (`fc1`) is a grey background and white text on the VIC, a light
-grey background and white text on the VDC.
+**On c128** a theme is five nibbles (the operator, 2026-12-06): the
+VIC's border, background and text, 0–F, for 40 columns, and the VDC's
+own background and text, 0–F in its RGBI colours (0 black, 1 dark
+grey, 2 dark blue, 3 light blue, 4 dark green, 5 light green, 6 dark
+cyan, 7 light cyan, 8 dark red, 9 light red, A dark purple, B light
+purple, C brown, D yellow, E light grey, F white), for 80.  Both are
+raw: nothing is translated between them.  `restore_colors` writes the
+VDC's background to register 26 in either display (its high nibble the
+KERNAL's `$F`; the VDC has no border), and in 80 columns the VDC's text
+into the editor's attribute `$F1` and every attribute.  The named
+themes' VDC pairs were derived once, 2026-12-06, by the nearest-colour
+mapping CSE used until then (VICE's colodore palette for the VIC, its
+RGBI default for the VDC; grey taken as light grey, the two greens kept
+apart); C128 is the stock machine's colours instead, what a program
+started from BASIC sees: light green on dark grey with a light green
+border on the VIC, light cyan on black on the VDC (`c128_case.json`:
+`$F1` = `$07` at READY. in 80 columns; `c128_editor.json`: register
+26 = `$F0`).  CLOUDY (`fc1ef`) is a grey background and white text on
+the VIC, a light grey background and white text on the VDC.
 
 **Runtime:** the REPL's `C` command updates the same three bytes
 (1, 2 or 3 hex digits for fg / bg+fg / border+bg+fg) and calls
-`restore_colors` ([repl.md § `C`](repl.md#c--color-uppercase)).  On
+`restore_colors` ([repl.md § `C`](repl.md#c--color-uppercase)); on
+c128 in 80 columns it updates the VDC's two instead (1 or 2 digits for
+fg / bg+fg), the VIC's three kept.  On
 m65 `C` takes up to twelve bytes: the three, then the nine highlight
 colours into `hl_user` (§ The highlighting palette).
 
@@ -633,26 +634,26 @@ values to `0.1EF1`–`0.1EFC`, then runs `cse`
 `theme_init` copies the table; the theme bytes, `hl_user` and the DMA
 job's options follow each other in BSS (asserted), one copy.
 
-| Name          | Code | Border | Bg     | Fg     |
-|---------------|------|--------|--------|--------|
-| CLOUDY        | fc1  | lt grey| grey   | white  |
-| CONCRETE      | fbf  | lt grey| dk grey| lt grey|
-| ASPHALT       | fc0  | lt grey| grey   | black  |
-| JIFFY         | e61  | lt blue| blue   | white  |
-| GREENLAND     | d51  | lt grn | green  | white  |
-| MOSS          | d5d  | lt grn | green  | lt grn |
-| RADIOACTIVITY | cb5  | grey   | dk grey| green  |
-| MSPIGGY       | a21  | lt red | red    | white  |
-| BRUCELEE      | 770  | yellow | yellow | black  |
-| LEEBRUCE      | 007  | black  | black  | yellow |
-| MATRIX        | 005  | black  | black  | green  |
-| MILKYWAY      | 001  | black  | black  | white  |
-| HERCULES      | 009  | black  | black  | brown  |
-| ORANGE        | 880  | orange | orange | black  |
-| MUDDY         | 990  | brown  | brown  | black  |
-| C64           | e6e  | lt blue| blue   | lt blue|
-| C128          | dbd  | lt grn | dk grey| lt grn |
-| MEGA          | 661  | blue   | blue   | white  |
+| Name          | Code  | Border | Bg     | Fg     | VDC bg / fg |
+|---------------|-------|--------|--------|--------|-------------|
+| CLOUDY        | fc1ef | lt grey | grey   | white  | lt grey / white |
+| CONCRETE      | fbf1e | lt grey | dk grey | lt grey | dk grey / lt grey |
+| ASPHALT       | fc0e0 | lt grey | grey   | black  | lt grey / black |
+| JIFFY         | e612f | lt blue | blue   | white  | dk blue / white |
+| GREENLAND     | d514f | lt grn | green  | white  | dk green / white |
+| MOSS          | d5d45 | lt grn | green  | lt grn | dk green / lt green |
+| RADIOACTIVITY | cb514 | grey   | dk grey | green  | dk grey / dk green |
+| MSPIGGY       | a218f | lt red | red    | white  | dk red / white |
+| BRUCELEE      | 770d0 | yellow | yellow | black  | yellow / black |
+| LEEBRUCE      | 0070d | black  | black  | yellow | black / yellow |
+| MATRIX        | 00504 | black  | black  | green  | black / dk green |
+| MILKYWAY      | 0010f | black  | black  | white  | black / white |
+| HERCULES      | 0090c | black  | black  | brown  | black / brown |
+| ORANGE        | 880c0 | orange | orange | black  | brown / black |
+| MUDDY         | 990c0 | brown  | brown  | black  | brown / black |
+| C64           | e6e23 | lt blue | blue   | lt blue | dk blue / lt blue |
+| C128          | dbd07 | lt grn | dk grey | lt grn | black / lt cyan |
+| MEGA          | 6612f | blue   | blue   | white  | dk blue / white |
 
 **Dependants:** `Makefile` (`_THEME_MAP`)
 

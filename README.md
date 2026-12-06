@@ -259,7 +259,9 @@ msg:    .str "hello, mega65", 13, 0
 
 CSE ships with eighteen colour themes, chosen at build time — pick
 one with `make THEME=NAME`, or any border, background and foreground
-as three hex digits, `make THEME=cb5` — and the `C` command changes
+as hex digits, `make THEME=cb514` (on the C64 and the MEGA65 three do,
+`make THEME=cb5`; the C128 takes its 80 columns' background and
+foreground as two more) — and the `C` command changes
 the colours while it runs.  CLOUDY is the default on the C64 and the
 C128, CONCRETE on the MEGA65 (the syntax highlighting reads best on
 its dark grey) —
@@ -269,8 +271,9 @@ The pictures below show the C64's start screen in each theme.
 
 **On the C64 and the C128**, `C` takes one to three adjacent hex
 digits: the foreground (`C 1`), background and foreground (`C c1`), or
-border, background and foreground (`C fc1`).  The C128's 80 columns
-show the same theme in the VDC's colours ([§ On the C128](#on-the-c128)).
+border, background and foreground (`C fc1`).  In the C128's 80
+columns `C` takes the VDC's own background and foreground instead
+(`C ef`; [§ On the C128](#on-the-c128)).
 
 **On the MEGA65** there are twelve colours: border, background and
 text, then the highlighting's label, mnemonic, number, string,
@@ -571,7 +574,7 @@ The names and the address arguments: [Files and disks](#files-and-disks).
 
 | Command | Syntax | Description |
 |---------|--------|-------------|
-| `C` | `C [F \| GF \| BGF]` | Show or set colours: 1–3 adjacent hex digits (SHIFT+C); on the MEGA65 up to twelve hex bytes ([§ On the MEGA65](#on-the-mega65)) |
+| `C` | `C [F \| GF \| BGF]` | Show or set colours: 1–3 adjacent hex digits (SHIFT+C); in the C128's 80 columns 1–2, the VDC's; on the MEGA65 up to twelve hex bytes ([§ On the MEGA65](#on-the-mega65)) |
 | `k` | `k` | Delete the source (asks `;!del src? y/n`) |
 | `x` | `x` | Clear screen |
 | `R` | `R` | Warmstart — redraws the screen and ends any debug session (asks `;!init? y/n`; SHIFT+R) |
@@ -591,7 +594,8 @@ survives, the source text does not.
 On the C64 and the C128, colour values are hex digits `0`–`f`, written together:
 `C 6` sets the text colour; `C 06` background and text; `C 0e6`
 border, background and text.  `C` alone shows the current three
-(`; color: fc1`).  On the MEGA65 `C` takes up to twelve bytes
+(`; color: fc1`); in the C128's 80 columns one or two, the VDC's
+background and text (`; color: ef`).  On the MEGA65 `C` takes up to twelve bytes
 ([§ Themes](#themes)).
 
 **Recovering the display.**  If your program has trashed the
@@ -1545,10 +1549,10 @@ disk is a D71, the 1571's, and holds the release's PRG, `cse-c128.prg`, as `cse`
   does not survive that); with the VIC-II at 1 MHz.  Your program
   starts at 1 MHz and keeps what it sets.
 - **Colours.**  CLOUDY by default.  The VDC has its own sixteen
-  colours: CSE shows the theme there through a table of the nearest
-  ones (the VDC has no border; grey and light grey share its light
-  grey, orange and brown its brown), and text that would vanish into
-  the background takes the next nearest colour.
+  colours, and each theme names a background and a text colour of its
+  own for them (the VDC has no border): in 80 columns `C` sets those
+  two, raw, and in 40 the VIC's three.  The C128 theme is the machine's
+  own colours as BASIC leaves them, light cyan on black in 80 columns.
   [doc/modules/screen.md § Theme System](doc/modules/screen.md#theme-system)
   has the table.
 - **Keys.**  TAB is the editor's tab, as SHIFT+SPACE; C= is its command

@@ -3038,17 +3038,30 @@ addr_arg:
         lda #<str_color
         ldx #>str_color
         jsr log_open_puts
-        ldx #<-3                ; border, background, foreground (in a row)
+SPAN    .set 3                  ; the theme's bytes: border, background,
+.ifdef PLATFORM_C128            ;   foreground (in a row); c128: then the
+SPAN    .set 5                  ;   VDC's background and text
+.endif
+        ldx #<-SPAN             ; X from -SPAN: the first byte
+.ifdef PLATFORM_C128
+        bit MODE_80             ; 80 columns: the VDC's two, from -2;
+        bpl @lp                 ;   40: the VIC's three, -5 to -2
+        ldx #<-2
+.endif
 @lp:    txa
         pha
-        lda theme_border + 3 - $100,x
+        lda theme_border + SPAN - $100,x
         jsr _hex_val_to_char
         jsr io_putc             ; (clobbers X, Y)
         pla
         tax
         inx
+.ifdef PLATFORM_C128
+        beq @end                ; the VDC's two: at 0
+        cpx #<-2                ; the VIC's three: at -2
+.endif
         bne @lp
-        jmp log_close
+@end:   jmp log_close
 .endproc
 .else
 ; ───────────────────────────────────────────────────────────
@@ -7071,6 +7084,12 @@ cmd_info_full:                  ; `i`: C=0, the full map
         bcs @C_eoi
         iny
         cpy #3
+.ifdef PLATFORM_C128
+        bcs @C_eoi
+        bit MODE_80             ; 80 columns: at most 2, the VDC's (a
+        bpl @C_count            ;   third digit is trailing garbage)
+        cpy #2
+.endif
         bcc @C_count
 @C_eoi:
         ; Reject trailing garbage BEFORE any color is applied: from
@@ -7079,8 +7098,13 @@ cmd_info_full:                  ; `i`: C=0, the full map
         sty rp_save
         jsr _require_eoi_or_err
         ldy rp_save             ; N digits: the last N of border bg fg
-        beq @C_show
+        beq @C_show             ;   (c128 80 columns: of the VDC's bg fg)
         ldx #2
+.ifdef PLATFORM_C128
+        bit MODE_80
+        bpl @C_lp
+        ldx #4                  ; theme_vfg
+.endif
 @C_lp:  dey
         jsr hex_val_at_ptr1     ; (keeps X, Y)
         sta theme_border,x

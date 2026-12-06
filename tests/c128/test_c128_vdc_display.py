@@ -25,16 +25,25 @@ finds the VDC active; ConfigTear on.  K1:
 - the recover path (`cse_recover`) sets `$D030` bit 0 for the active
   display;
 - `Q` leaves 1 MHz for BASIC;
-- the colours: CLOUDY (fc1) in both displays, the VDC's through CSE's
-  VIC-to-VDC mapping (screen.md § Theme System, *On c128*) — its
-  background, the attribute $F1 and every attribute the text's colour;
-  `C` recolours the attributes at once, and text that would land on the
-  background's VDC colour takes its second choice.
+- a `j` in 80 columns starts the program at 1 MHz, as BASIC's `SYS`
+  with the VDC showing does (x128, 2026-12-06: `$D030` = `$FC` in both
+  displays);
+- the colours: the theme's five nibbles (screen.md § Theme System, *On
+  c128*), CLOUDY `fc1ef` — the VIC's three in 40 columns, the VDC's own
+  two raw in 80: register 26's background, the attribute $F1 and every
+  attribute the text's colour; `C` takes the active display's (three
+  digits in 40 columns, two in 80), leaves the other's, and shows the
+  active display's; a third digit in 80 columns is `;?syntax`;
+- the build: every named theme five digits (C128 the stock machine's,
+  `dbd07`), the c128 build refuses a three-digit THEME.
 """
 
 import pytest
 
-from conftest import idle, type_line
+import re
+import subprocess
+
+from conftest import ROOT, idle, type_line
 
 D030, MODE_80 = 0x030, 0xD7
 ESC = 0x1B
@@ -173,8 +182,7 @@ def test_a_break_gets_the_vdcs_layout_back(at_prompt_80):
     regs = vdc(emu).regs
     assert (regs[12], regs[13], regs[20], regs[21]) == (0x00, 0x00, 0x08, 0x00)
     assert regs[10] & 0x60 == 0x20                                 # the cursor off
-    bg = emu.memory.phys[0x10000 + emu.sym("theme_bg")] & 0x0F
-    assert regs[26] & 0x0F == VDC[bg]                              # CSE's mapping
+    assert regs[26] == 0xF0 | theme(emu)[3]                        # the theme's VDC background
     assert rows(emu)[24].endswith(":")
     assert any("brk" in t for t in rows(emu))
 
@@ -229,17 +237,36 @@ def test_q_leaves_1_mhz(at_prompt_80):
     assert mhz2(emu) == 0
 
 
-# ── the colours (the operator, 2026-12-03) ─────────────────────────
+# ── a start in 80 columns (the operator, 2026-12-04) ───────────────
 
-#      0  1   2  3  4   5  6  7   8   9  A  B  C  D  E  F   (screen.md § Theme System)
-VDC = [0, 15, 8, 7, 10, 4, 2, 13, 12, 12, 9, 1, 14, 5, 3, 14]
-SECOND = [None] * 8 + [8, 1, 14, 14, 1, 14, 14, 15]    # the reachable: 8-F
-ATTR, CLOUDY = 0xF1, (0xF, 0xC, 0x1)
+D030_THEN_BRK = bytes([0xAD, 0x30, 0xD0,                # lda $d030
+                       0x8D, 0x00, 0x31,                # sta $3100
+                       0x00, 0x00])                     # brk
+
+
+def test_a_start_in_80_columns_is_basics_sys(at_prompt_80):
+    """A program started in 80 columns finds $D030 as BASIC's SYS with
+    the VDC showing leaves it: $FC, 1 MHz (x128, 2026-12-06 — BASIC
+    switches to 2 MHz only for FAST); CSE's own 2 MHz back after the
+    break."""
+    emu = at_prompt_80
+    emu.memory.phys[0x3000:0x3000 + len(D030_THEN_BRK)] = D030_THEN_BRK
+    type_line(emu, "J 0F.3000")                         # bank 15: the I/O
+    assert any("brk" in t for t in rows(emu))
+    assert emu.memory.phys[0x3100] == 0xFC
+    assert mhz2(emu) == 1
+
+
+# ── the colours (the operator, 2026-12-03, 2026-12-06) ─────────────
+
+ATTR, CLOUDY = 0xF1, (0xF, 0xC, 0x1, 0xE, 0xF)
 
 
 def theme(emu):
+    """The five nibbles: border, background, text (the VIC's), then
+    the VDC's background and text."""
     a = 0x10000 + emu.sym("theme_border")
-    return tuple(emu.memory.phys[a:a + 3])
+    return tuple(emu.memory.phys[a:a + 5])
 
 
 def lower_case_everywhere(emu):
@@ -254,44 +281,79 @@ def text_colours(emu):
     return emu.memory.phys[ATTR] & 0x0F, {b & 0x0F for b in emu.vdc.ram[0x0800:0x0800 + 2000]}
 
 
-def test_the_tables_are_the_documented_mapping(at_prompt):
-    """vdc_colour holds all sixteen; vdc_second the colours a collision
-    reaches — a text colour whose VDC colour another VIC colour shares,
-    every one of them 8 or above — from colour 8 on (eight bytes)."""
-    emu = at_prompt
-    collide = {fg for fg in range(16) for bg in range(16) if fg != bg and VDC[fg] == VDC[bg]}
-    assert min(collide) >= 8 and all(SECOND[fg] is not None for fg in collide)
-    for name, want in (("vdc_colour", VDC), ("vdc_second", SECOND[8:])):
-        a = 0x10000 + emu.sym(name)
-        assert [b & 0x0F for b in emu.memory.phys[a:a + len(want)]] == want, name
-
-
 def test_cloudy_in_40_columns(at_prompt):
     emu = at_prompt
     assert theme(emu) == CLOUDY
     io = emu.memory.io_read
     assert (io(0x020) & 0x0F, io(0x021) & 0x0F) == (0xF, 0xC)
     assert {emu.memory.io_read(0x800 + k) & 0x0F for k in range(1000)} == {0x1}
-    assert emu.vdc.regs[26] & 0x0F == VDC[0xC]
+    assert emu.vdc.regs[26] & 0x0F == 0xE                          # the VDC's own, in either display
 
 
 def test_cloudy_in_80_columns(at_prompt_80):
     emu = at_prompt_80
     assert theme(emu) == CLOUDY
-    assert emu.vdc.regs[26] & 0x0F == VDC[0xC] == 14               # light grey, as the VIC's grey reads
+    assert emu.vdc.regs[26] == 0xFE                                # light grey; $F the KERNAL's high nibble
     assert text_colours(emu) == (15, {15})                         # white
     assert emu.memory.phys[ATTR] & 0x80                            # the lower-case set kept
     assert lower_case_everywhere(emu)
 
 
-@pytest.mark.parametrize("cmd,bg,fg", [("\xc3 6", 0xC, 0x6),      # `C`: SHIFT+C; blue text
-                                        ("\xc3 0E6", 0xE, 0x6),
-                                        ("\xc3 CF", 0xC, 0xF),    # both light grey: the second
-                                        ("\xc3 00", 0x0, 0x0)],   # the theme's own: kept
-                         ids=["text", "all", "collision", "same"])
-def test_c_recolours_the_vdc(at_prompt_80, cmd, bg, fg):
+@pytest.mark.parametrize("cmd,bg,fg", [("\xc3 6", 0xE, 0x6),      # `C`: SHIFT+C; the text alone
+                                        ("\xc3 73", 0x7, 0x3),    # raw: the VDC's light cyan, light blue
+                                        ("\xc3 00", 0x0, 0x0)],   # the two equal: as given
+                         ids=["text", "both", "same"])
+def test_c_in_80_columns_takes_the_vdcs_two(at_prompt_80, cmd, bg, fg):
     emu = at_prompt_80
     type_line(emu, cmd)
-    want = SECOND[fg] if VDC[fg] == VDC[bg] and fg != bg else VDC[fg]
-    assert emu.vdc.regs[26] & 0x0F == VDC[bg]
-    assert text_colours(emu) == (want, {want})
+    assert theme(emu) == CLOUDY[:3] + (bg, fg)                     # the VIC's three kept
+    assert emu.vdc.regs[26] == 0xF0 | bg
+    assert text_colours(emu) == (fg, {fg})
+    assert emu.memory.phys[ATTR] & 0x80                            # the set kept
+    assert any(t.endswith(f"color: {bg:x}{fg:x}") for t in rows(emu))
+
+
+def test_c_in_80_columns_refuses_a_third_digit(at_prompt_80):
+    emu = at_prompt_80
+    type_line(emu, "\xc3 123")
+    assert any(";?syntax" in t for t in rows(emu))
+    assert theme(emu) == CLOUDY
+    assert text_colours(emu) == (0xF, {0xF})
+
+
+def test_c_in_40_columns_leaves_the_vdcs_two(at_prompt):
+    emu = at_prompt
+    type_line(emu, "\xc3 123")
+    assert theme(emu) == (0x1, 0x2, 0x3, 0xE, 0xF)
+    assert emu.vdc.regs[26] == 0xFE
+    assert any(t.endswith("color: 123") for t in rows(emu))
+
+
+# ── the build's themes ────────────────────────────────────────────
+
+def theme_map():
+    text = (ROOT / "Makefile").read_text()
+    m = re.search(r"^_THEME_MAP\s*=\s*((?:.*\\\n)*.*)$", text, re.M)
+    return dict(t.split("=") for t in m.group(1).replace("\\\n", " ").split())
+
+
+def test_every_named_theme_has_five_nibbles():
+    """screen.md § Theme System: the VIC's three, the VDC's two.  C128 is
+    the stock machine's: VIC light green on dark grey with a light green
+    border; VDC light cyan (c128_case.json: $F1 = 07 at READY. in 80
+    columns) on black (register 26 = $F0, c128_editor.json)."""
+    themes = theme_map()
+    assert len(themes) >= 18
+    assert all(re.fullmatch(r"[0-9a-f]{5}", c) for c in themes.values()), themes
+    assert themes["CLOUDY"] == "fc1ef" and themes["C128"] == "dbd07"
+
+
+@pytest.mark.parametrize("theme, ok", [("CLOUDY", True), ("fc1ef", True), ("fc1", False)])
+def test_the_c128_build_needs_five_digits(theme, ok):
+    r = subprocess.run(["make", "-n", "-B", "PLATFORM=c128", f"THEME={theme}"], cwd=ROOT,
+                       capture_output=True, text=True)
+    assert (r.returncode == 0) == ok, r.stderr
+    if ok:
+        assert "-DTHEME_VBG=14 -DTHEME_VFG=15" in r.stdout
+    else:
+        assert "five" in r.stderr
