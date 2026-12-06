@@ -380,7 +380,8 @@ pattern](#gating-pattern)); a rarely used body goes behind `@h_cold`
 - `rp_ptr` points past the command character and the blanks after
   it (`skip_sp_ptr1`: space, $A0, tab): at the first argument byte,
   `;` or NUL.  A handler skips the blanks between its arguments
-  itself (`skip_sp_ptr1`, `skip_peek_ptr1`, `try_expr`).
+  itself (`skip_sp_ptr1` alias `skip_peek_ptr1`: the next byte in A, Z
+  from it; `skip_end_ptr1`: Z also on `;`, the line's end; `try_expr`).
 - `cur_addr` already holds the `AAAA:` prefix value.
 - The stack is exactly as `main_loop`'s `jsr exec_line` left it:
   the handler runs at exec_line's level (entered by the RTS

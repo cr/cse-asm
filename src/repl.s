@@ -1323,9 +1323,7 @@ map_reg_field:
 ; `M mb:LLUU d030:XX`.
 ; ───────────────────────────────────────────────────────────
 cmd_map:
-        jsr skip_peek_ptr1
-        beq @list
-        cmp #';'
+        jsr skip_end_ptr1
         beq @list
         lda rp_ptr
         sta rp_addr
@@ -1741,9 +1739,7 @@ map_row:
 ; map_fields — one pass over `M`'s fields (rp_save2: 0 check, 1 apply).
 ; C=1 a field is malformed.
 map_fields:
-@next:  jsr skip_peek_ptr1
-        beq @ok
-        cmp #';'
+@next:  jsr skip_end_ptr1
         beq @ok
         cmp #'m'
         beq @mb
@@ -1801,9 +1797,7 @@ map_fields:
 ; editable row `M cr:XX rc:XX d030:XX`.
 ; ───────────────────────────────────────────────────────────
 cmd_map:
-        jsr skip_peek_ptr1
-        beq @list
-        cmp #';'
+        jsr skip_end_ptr1
         beq @list
         ldy #0                  ; a field has a colon; else one expression
 @sc:    lda (rp_ptr),y
@@ -1899,9 +1893,7 @@ bank_set:
 ; map_fields — `M`'s fields into cmd_map's copy of the bank state
 ; (zp_stage_buf).  C=1 a field is malformed.
 map_fields:
-@next:  jsr skip_peek_ptr1
-        beq @ok
-        cmp #';'
+@next:  jsr skip_end_ptr1
         beq @ok
         ldx #2                  ; which name begins here?
 @name:  stx rp_save
@@ -2367,26 +2359,29 @@ warn_if_debug:
         jmp log_warn            ; tail-call
 
 ; ───────────────────────────────────────────────────────────
-; skip_sp_ptr1 — skip spaces at (rp_ptr), advancing rp_ptr
+; skip_sp_ptr1 / skip_peek_ptr1 — skip blanks at (rp_ptr), advancing
+; rp_ptr.  Returns: A = the first other byte, Y = 0, Z from A.
 ; ───────────────────────────────────────────────────────────
 skip_sp_ptr1:
+skip_peek_ptr1:
         ldy #0
         lda (rp_ptr),y
         jsr io_is_blank         ; space, $A0, $09
         bne @done
         jsr inc_ptr1
         jmp skip_sp_ptr1
-@done:  rts
+@done:  cmp #0                  ; Z from the byte
+        rts
 
 ; ───────────────────────────────────────────────────────────
-; skip_peek_ptr1 — skip spaces then load first non-space char
-;   Returns: A = first non-space byte at (rp_ptr), Y = 0.
+; skip_end_ptr1 — skip_peek_ptr1, then does the line end there?
+;   Returns: A = the byte, Y = 0; Z=1 on NUL or ';', Z=0 otherwise.
 ; ───────────────────────────────────────────────────────────
-skip_peek_ptr1:
-        jsr skip_sp_ptr1
-        ldy #0
-        lda (rp_ptr),y
-        rts
+skip_end_ptr1:
+        jsr skip_peek_ptr1
+        beq @r                  ; NUL
+        cmp #';'
+@r:     rts
 
 ; ───────────────────────────────────────────────────────────
 ; load_curaddr — copy cur_addr (m65, c128: and its space) to rp_addr.
@@ -2701,9 +2696,7 @@ try_addr_or_err:
         lda #0
         sta ta_flat
 .endif
-        jsr skip_peek_ptr1
-        beq @empty
-        cmp #';'
+        jsr skip_end_ptr1
         beq @empty
         ; set expr_ptr = rp_ptr
         lda rp_ptr
@@ -4052,10 +4045,8 @@ direct:
         ;   empty / comment → silent redisplay (@show, valid)
         ;   a-z letter      → dot_assemble path
         ;   anything else   → syntax error (`. .`, `. ,`, `. $`)
-        jsr skip_peek_ptr1
-        beq @show               ; NUL after skip — bare `.`, redisplay
-        cmp #';'
-        beq @show               ; comment — redisplay
+        jsr skip_end_ptr1
+        beq @show               ; NUL or comment — redisplay
         cmp #'a'
         bcc @syn_err            ; non-letter garbage → syntax error
         cmp #'z'+1
@@ -4314,11 +4305,9 @@ direct:
         bcs @r
         ldx #HFT_DST
         jsr rec_st
-        jsr skip_peek_ptr1      ; nothing after it
-        beq :+
-        cmp #';'
+        jsr skip_end_ptr1       ; nothing after it
         bne @syntax
-:       ldx #HFT_DST
+        ldx #HFT_DST
         jsr dest_ok
         bcs @range
         jmp transfer
@@ -4405,9 +4394,7 @@ hft_count:
 hft_pattern:
         ldx #0
 @item:  stx hft_len
-        jsr skip_peek_ptr1      ; A = the next byte, Y = 0
-        beq @end
-        cmp #';'
+        jsr skip_end_ptr1       ; A = the next byte, Y = 0
         beq @end
         cmp #$22                ; "
         beq @text
@@ -5402,9 +5389,7 @@ set_run_mode:
 ;      is invalid.  rp_ptr advanced.
 ; Clobbers: A, X, Y, rp_tmp, rp_tmp2, rp_save.
 .proc reg_fields
-@next:  jsr skip_peek_ptr1      ; A = char, Y = 0
-        beq @ok
-        cmp #';'
+@next:  jsr skip_end_ptr1       ; A = char, Y = 0
         beq @ok
 .ifdef PLATFORM_BANK_STATE
         cmp #'m'                ; `ml:XXXX` / `mh:XXXX`: the program's MAP
@@ -5864,7 +5849,7 @@ parse_ls_args:
         sta cnt_flat             ; rp_cnt's space: a CPU address
 .endif
 
-        jsr @peek_args
+        jsr skip_end_ptr1
         beq @cl_none             ; no first arg
 
 .ifdef PLATFORM_DISK_ACC
@@ -5890,7 +5875,7 @@ parse_ls_args:
         sta rp_cnt+1
 .endif
 
-        jsr @peek_args
+        jsr skip_end_ptr1
         beq @cl_args
         ; second-arg candidate present; parse it before we disturb
         ; rp_addr
@@ -5924,7 +5909,7 @@ parse_ls_args:
         lda expr_val+1
         sta rp_cnt+1
 .endif
-        jsr @peek_args          ; a third word: trailing garbage
+        jsr skip_end_ptr1       ; a third word: trailing garbage
         beq @cl_args
         pla                     ; return past cmd_load / cmd_write (its
         pla                     ;   first call): ;?syntax, nothing done
@@ -5948,13 +5933,6 @@ parse_ls_args:
         adc #0                  ; SEQ 2 / PRG 1
 @r:     rts
 
-        ; @peek_args: check if another numeric arg follows.
-        ; Returns Z=1 on terminator (NUL / ';'), Z=0 otherwise.
-@peek_args:
-        jsr skip_peek_ptr1      ; A = first non-space byte; Y = 0
-        beq @term               ; NUL → Z=1
-        cmp #';'                ; ';' → Z=1; else Z=0
-@term:  rts
 
 ; ═══════════════════════════════════════════════════════════
 ; compose_disk_name — the CBM DOS filename into disk.s's fs_key.
