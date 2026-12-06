@@ -100,6 +100,17 @@ def test_the_d71_carries_the_boot(tmp_path):
     listing = subprocess.run(c1541 + ["-list"], check=True, capture_output=True,
                              text=True).stdout
     assert re.search(r'"autoboot\.c128"\s+prg', listing) and re.search(r'"cse"\s+prg', listing)
+    # the stub carries the default theme (CONCRETE), the build's
+    make = (ROOT / "Makefile").read_text()
+    name = re.search(r"^THEME \?= (\w+)", make, re.M).group(1)
+    code = re.search(rf"\b{name}=([0-9a-f]{{5}})", make).group(1)
+    assert (name, code) == ("CONCRETE", "cbf1e")
+    stub = (ROOT / "build" / "release" / "c128" / "autoboot.bas").read_text()
+    assert stub == c128_autoboot.stub(code)
+    subprocess.run(c1541 + ["-read", "autoboot.c128", str(tmp_path / "ab.prg")],
+                   check=True, capture_output=True)
+    assert (tmp_path / "ab.prg").read_bytes() == \
+        (ROOT / "build" / "release" / "c128" / "autoboot.prg").read_bytes()
 
 
 # ── the loader's handoff ─────────────────────────────────────────────
