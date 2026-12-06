@@ -98,13 +98,15 @@ _str_A: .byte 'A', 0    ; PETSCII "A\0" — sym_lookup probe for shadow detectio
         SEG_XCODE
 
 ; The scanning helpers chain into one another; each keeps X (mode_parse
-; carries the mode in X to its exit through _au_check_end).
+; carries the mode in X to its exit through its end check, @check_end).
 ;
 ;   _au_next_ws    iny, then asm_skip_ws
 ;   _au_next_end   iny, then _au_ws_end
 ;   _au_ws_end     asm_skip_ws, then _au_is_end
-;   _au_rpar_end   require ')', then _au_iny_check
-;   _au_iny_check  iny, then _au_check_end
+;
+; mode_parse's own exits chain the same way, in its middle (every form
+; reaches them by a branch): @ix requires `X`, then @rpar_end requires
+; `)`, then @iny_check (iny), then @check_end (the operand's end).
 
 ; ─── asm_skip_ws ─────────────────────────────────────────────────────────────
 ; Advance Y past spaces ($20) and tabs ($A0, $09).
@@ -140,22 +142,6 @@ _au_is_end:
         rts
 @yes:   sec
         rts
-
-; ─── _au_check_end ───────────────────────────────────────────────────────────
-; Skip whitespace, then require end-of-expression (null, LF, ';').
-; Jumps to asm_syntax_error if any other (non-comment) character follows.
-; Ends every successfully-parsed operand: X (the mode) kept.
-_au_rpar_end:
-        cmp #SC_RPAR
-        bne _au_syn
-_au_iny_check:
-        iny
-_au_check_end:
-        jsr _au_ws_end          ; the operand ends here, or a ';' comment
-        bcc _au_syn             ;   follows (the only comment marker)
-        rts
-
-_au_syn: jmp asm_syntax_error
 
 ; ─── _au_fwd_narrow ───────────────────────────────────────────────────────────
 ; For a zero-page-only form, after _au_read_val gave a wide value: one
@@ -287,7 +273,7 @@ mode_parse:
         ; Pass-1 shadow detection runs FIRST, then we explicitly set Y=1
         ; (past the 'A', which expr_add_y put at offset 0).  This avoids a tya/pha/pla/tay
         ; pair around sym_lookup + log_warn — both clobber Y, but Y is
-        ; dead until we set it for `_au_check_end` below.  Pass 0 is
+        ; dead until we set it for `@check_end` below.  Pass 0 is
         ; suppressed so each shadow site produces exactly one warning
         ; (mode_parse runs once per pass; warning fires only on pass 1).
         lda asm_pass
@@ -312,7 +298,7 @@ mode_parse:
 @no_shdw:
         ldy #1                  ; consume 'A' (Y is dead here)
         ldx #MODE_ACC
-        jmp _au_check_end       ; validate end (Y advances past trailing ws)
+        bne @check_end          ; (always) the end (Y past trailing ws)
 
 @not_acc:
         ; ── IMM: '#' (the only role '#' has) ────────────────────────────────
@@ -322,7 +308,7 @@ mode_parse:
         bcs @syn                ; '#' with no value
         jsr _au_read_val        ; parse value expression
         ldx #MODE_IMM
-        jmp _au_check_end
+        bne @check_end          ; (always)
 
 @ret_imp:
         ldx #MODE_IMP
@@ -350,10 +336,10 @@ mode_parse:
         jsr _au_next_ws         ; past ','
         inx                     ; ZPX / ABX
         cmp #SC_X
-        beq @iny_chk
+        beq @iny_check
         inx                     ; ZPY / ABY
         cmp #SC_Y
-        beq @iny_chk
+        beq @iny_check
         ; Not X or Y → ZPREL: expr,expr — the zero-page byte to asm_tmp2,
         ; the branch target (both bytes) to asm_opr.  Only a set with the
         ; digit zones has a ZPREL row (BBR / BBS); elsewhere the form is
@@ -367,7 +353,7 @@ mode_parse:
         sta asm_tmp2
         jsr _au_read_val        ; parse second operand → asm_opr
         ldx #MODE_ZPREL
-        jmp _au_check_end
+        bne @check_end          ; (always)
 .endif
 .ifdef MEGA_SUPPORT
         ; ── Far: '[' — [$nn] → ZPI, [$nn],Z → ZPIZ, _au_far = 1 ──────────────
@@ -385,9 +371,28 @@ mode_parse:
         bcs @ret_zpi
 .endif
 
-@syn:   jmp asm_syntax_error
-@iny_chk:
-        jmp _au_iny_check
+; ── the exits: a form that ends here branches in, X = its mode (every
+; MODE_* a form branches in with is nonzero: its `bne` is always) ──
+        .assert MODE_ACC <> 0 && MODE_IMM <> 0 && MODE_ZPREL <> 0 && MODE_AIX <> 0 && MODE_INX <> 0 && MODE_ISPY <> 0, error, "a mode_parse exit branches by bne"
+.ifndef HAS_ZONE_D
+@syn:   jmp asm_syntax_error    ; the X / Y test above falls in: no other index
+.endif
+@ixn:   jsr _au_next_ws         ; past ','
+@ix:    cmp #SC_X               ; the `X)` of AIX and INX; X = the mode
+        bne @syn
+        jsr _au_next_ws         ; past 'X'
+@rpar_end:                      ; require ')', then the end
+        cmp #SC_RPAR
+        bne @syn
+@iny_check:                     ; past the last character, then the end
+        iny
+@check_end:                     ; white space, then the operand ends here
+        jsr _au_ws_end          ;   or a ';' comment follows (the only
+        bcc @syn                ;   comment marker); X (the mode) kept
+        rts
+.ifdef HAS_ZONE_D                       ; (ZPREL and far end in a branch:
+@syn:   jmp asm_syntax_error            ;   here, in reach of m65's ISPY)
+.endif
 
         ; ── Indirect family: '(' ─────────────────────────────────────────────
 @indirect:
@@ -413,13 +418,9 @@ mode_parse:
         jsr asm_skip_ws
         ldx #MODE_IND
         cmp #SC_COMM
-        bne @rpar               ; ($nnnn) → IND
+        bne @rpar_end           ; ($nnnn) → IND
         ldx #MODE_AIX           ; ($nnnn,X) → AIX
-        jsr _au_next_ws         ; past ','
-@ix:    cmp #SC_X               ; the `X)` of AIX and INX; X = the mode
-        bne @syn
-        jsr _au_next_ws         ; past 'X'
-@rpar:  jmp _au_rpar_end
+        bne @ixn                ; (always)
 
 @ind_1b:
         ; 1-byte indirect: ZPI / INX / INY  (asm_opr already set by _au_read_val)
@@ -440,22 +441,26 @@ mode_parse:
 .ifdef MEGA_SUPPORT
         ldx #MODE_ZPIZ          ; ($nn),Z / [$nn],Z → ZPIZ
         cmp #SC_Z
-        beq @iny_chk
+        beq @iny_check
         ldx _au_far             ; [$nn],Y is no form
         bne @syn
 .endif
         ldx #MODE_INY           ; ($nn),Y → INY
 @y_end: cmp #SC_Y               ; X = the mode
-        beq @iny_chk
+        beq @iny_check
         bne @syn
 
-@inx:   jsr _au_next_ws         ; past ','
+@inx:
 .ifdef MEGA_SUPPORT
+        jsr _au_next_ws         ; past ','
         cmp #SC_S
         beq @ispy
-.endif
         ldx #MODE_INX           ; ($nn,X) → INX
         bne @ix                 ; (always)
+.else
+        ldx #MODE_INX           ; ($nn,X) → INX
+        bne @ixn                ; (always)
+.endif
 
 .ifdef MEGA_SUPPORT
 @ispy:                          ; ($nn,SP),Y or ($nn,S),Y → ISPY
