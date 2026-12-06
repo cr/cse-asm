@@ -1206,12 +1206,16 @@ its registers in `C128Memory`, added when a test or the boot needs it:
 
 **The guard — `ConfigTear`** (K5; no test time; on with `tear_check`).
 After a write to an MMU register — `$FF00`, a load through
-`$FF01–$FF04`, `$D500–$D50A` — the next instruction's bytes must be
-those the configuration before the write showed at that address: the
-same physical bytes, or a copy of them at the same address (the
-KERNAL's interrupt page mirrored into RAM 1 is such a copy, by
-design); otherwise the run stops with `ConfigTear`, naming the
-address, the bytes before and after, and the new configuration.  It is
+`$FF01–$FF04`, `$D500–$D50A` — the next instruction's bytes, all of
+them from its opcode (where PC goes after the writing instruction)
+through its length, must be those the configuration before the write
+showed at that address: the same physical bytes, or a copy of them at
+the same address (the KERNAL's interrupt page mirrored into RAM 1 is
+such a copy, by design); otherwise the run stops with `ConfigTear`,
+naming the address, the bytes before and after, and the new
+configuration.  The write is taken as the CPU's (the harness's own MMU
+writes are made with `tear_check` off); `test_c128_guard.py` holds it
+with banks that differ in the next instruction's operand alone.  It is
 [memory_design.md § Principles (c128)](memory_design.md#principles-c128)'s
 principle 4 held at run time, for CSE's code and the KERNAL's alike.
 No clean mode: the c128 build emits no raw-byte opcodes.

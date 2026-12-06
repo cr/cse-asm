@@ -15,8 +15,8 @@ cached in build/c128_state/<key>/ (the key: the four ROMs' and this
 package's SHA-256) — it holds ROM bytes, so it is never committed.
 
 The ConfigTear guard (`tear_check`): after a write to an MMU register,
-the next instruction's bytes must be those the configuration before
-the write showed at that address — the same physical bytes, or a copy
+the next instruction's bytes — opcode and operand — must be those the
+configuration before the write showed at that address — the same physical bytes, or a copy
 at the same address (memory_design.md § Principles (c128), 4); else
 the run stops with ConfigTear.
 """
@@ -59,6 +59,13 @@ CFG_CSE = 0x7E                   # RAM 1 everywhere, I/O in: CSE's configuration
 MSGFLG = 0x9D                    # the KERNAL's message flag: $00 at a RUN-started
                                  # PRG's SYS, $80 at READY. (c128_premise.json)
 HIROM = 0x30                     # $FF00's high-ROM bits: 00 the KERNAL
+
+
+# An instruction's length by its opcode, as py65 runs it: by its
+# addressing mode; an opcode py65 does not implement steps over two bytes.
+_LENGTH = [2 if name == "???" else
+           {"imp": 1, "acc": 1, "abs": 3, "abx": 3, "aby": 3, "ind": 3}.get(mode, 2)
+           for name, mode in MPU.disassemble]
 
 
 class ConfigTear(AssertionError):
@@ -141,23 +148,37 @@ class C128Emu(EmuBase):
     def _config_changed(self, old_rd):
         """ConfigTear: the next instruction's bytes must not change —
         the same physical bytes, or a copy of them at the same address
-        (the KERNAL's interrupt page mirrored into RAM 1 is one)."""
+        (the KERNAL's interrupt page mirrored into RAM 1 is one).  The
+        write is the CPU's, inside its instruction: py65 has moved PC
+        one past the opcode, so the next instruction starts at that
+        opcode + its length (a write never branches) — where PC stands
+        after the step.  It is compared through its whole length, the
+        length its opcode has under the configuration before."""
         if not self.tear_check:
             return
-        mem, pc = self._mem, self._cpu.pc
-        before = []
-        for a in range(pc, pc + 3):
+        mem = self._mem
+
+        def byte(rd, a):
             a &= 0xFFFF
-            base = old_rd[a >> 8]
-            before.append(None if base < 0 or a < 2 or 0xFF00 <= a <= 0xFF04
-                          else mem.phys[base + (a & 0xFF)])
-        after = [None if b is None else mem[(pc + k) & 0xFFFF]
-                 for k, b in enumerate(before)]
+            if a < 2 or 0xFF00 <= a <= 0xFF04:     # the port, the MMU: in every
+                return None                       #   configuration
+            base = rd[a >> 8]
+            return -1 if base < 0 else mem.phys[base + (a & 0xFF)]   # -1: I/O
+
+        op = (self._cpu.pc - 1) & 0xFFFF
+        nxt = (op + _LENGTH[byte(old_rd, op) or 0]) & 0xFFFF
+        first = byte(old_rd, nxt)
+        n = 1 if first is None or first < 0 else _LENGTH[first]
+        before = [byte(old_rd, nxt + k) for k in range(n)]
+        after = [byte(mem.rd, nxt + k) for k in range(n)]
         if before != after:
+            def show(bs):
+                return " ".join("io" if b == -1 else "--" if b is None
+                                else f"{b:02x}" for b in bs)
             raise ConfigTear(
-                f"${pc:04X}: the next instruction's bytes change from "
-                f"{bytes(b or 0 for b in before).hex()} to {bytes(b or 0 for b in after).hex()} "
-                f"(configuration ${mem.cr:02X}, now {mem.phys_of(pc)})")
+                f"${nxt:04X}: the next instruction's bytes change from "
+                f"{show(before)} to {show(after)} "
+                f"(configuration ${mem.cr:02X}, now {mem.phys_of(nxt)})")
 
     # ── the boot ──────────────────────────────────────────────────
 
