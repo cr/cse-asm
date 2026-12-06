@@ -2573,6 +2573,36 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
+- [ ] **`make clean` must not cost the tests their M65Emu snapshots**
+  (the operator, 2026-12-06: *"A make clean breaks make tests? That's not
+  really acceptable."*)  `make clean` is `rm -rf build`, and
+  `build/m65_state/<ROM>/` holds M65Emu's post-boot snapshots, which
+  only `dev/capture_m65_state.py` with xmega65 and a MEGA65 ROM makes
+  again: after a clean ~350 tests (every m65 one) skip, quietly — on
+  2026-12-06 the main suite reported "351 skipped" and Tier X 29.
+  (C128Emu's `build/c128_state/` is a cache it rebuilds itself.)
+
+  **Delta (for the operator's Go):**
+  - **The snapshots move to `rom/m65_state/<ROM>/`**, beside the ROMs
+    they are made from: gitignored as `rom/mega65.rom` is (a snapshot
+    holds the ROM), out of `make clean`'s reach; a worktree's setup
+    copies `rom/` alone.  `tests/m65emu/harness.py`'s `STATE_DIR`,
+    `dev/capture_m65_state.py` (and its scratch `WORK`, which stays in
+    `build/`), the skip message, `tests/xmega65.py`'s hint and the docs
+    follow; the snapshots now in `build/m65_state/` are moved once.
+  - **A missing snapshot is said once, loudly:** pytest's terminal
+    summary names how many tests skipped for it and the command that
+    records it (today each test skips with the message, unseen in a
+    quiet run).
+  - **Tests first:** the harness's `STATE_DIR` under `rom/`; `make -n
+    clean` removes `build/` and nothing under `rom/`; the summary line
+    when the snapshot is missing (a pytester run, or a check of the
+    hook's text).
+  - **Docs:** testing.md (§ M65Emu's snapshot), build_system.md
+    (§ Directory layout, the owned-files row), rom/README.md, the
+    review skill's worktree setup.
+  - **Cost:** 0 B.
+
 - [x] **One distribution folder, one naming scheme, every platform**
   (the operator, 2026-12-06: *"make PLATFORM=c128 doesn't behave the
   same as the other platforms. Make them all output the distribution
