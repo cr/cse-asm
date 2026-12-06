@@ -562,7 +562,8 @@ reads them there, and an assembly sets `asm_out` to the flat address
 and `asm_pc` to its low word.  A write the guard refuses (below:
 CSE's page, the DOS buffers, banks 2–3), in either space, is
 `;?range`, before any byte is written: a `.` poke or an `m` edit
-checks the run's first and last byte (`run_write_ok`; a run of up to
+checks the run's first and last byte (`run_write_ok`, `.`'s
+`run_n_ok`; a run of up to
 16 bytes crosses at most one page, bank or 4 K edge, and the refused
 regions are whole pages), so a run that would reach one writes
 nothing.  An `m` edit
@@ -571,7 +572,9 @@ parses all its bytes and checks the line's end before it writes any:
 
 The `.` handler (`cmd_dot`) has three modes:
 
-1. **Hex bytes that differ from memory:** write them at `cur_addr`.
+1. **Hex bytes that differ from memory:** write them at `cur_addr`,
+   as an assembled instruction's bytes are written (`dot_assemble`'s
+   `poke` entry, below: on m65 and c128 the run checked whole first).
 2. **Hex bytes that match memory, followed by text:** assemble the
    text (mnemonic + operand) — the path a re-executed `d` row takes.
    The instruction keeps its width: on m65, when the matched bytes are
@@ -1189,8 +1192,7 @@ its instruction, `m`'s edit past its bytes).
 
 **The shared message tails** — each a `jmp` (or a `jsr`) target that
 prints one whole row: `_syntax_err` (`;?syntax`), `_range_err`
-(`;?range`) and `_range_warn` (`;!range`; on m65 `dot_range`, the
-refused write, also drops `.`'s width request first), `no_ctx_err`
+(`;?range`) and `_range_warn` (`;!range`), `no_ctx_err`
 (`;?no ctx`), `expr_err_line` (`;?expr <detail>`: `expr_error_str` of
 the last error — `try_expr`, `?` and `.`'s operand).  A row that opens
 with a string and goes on takes log.s's `log_open_puts`.

@@ -2613,17 +2613,6 @@ _syntax_err:
         jmp log_err
 
 ; ── `;?range` / `;!range` — the shared tails (a `jmp` or a `jsr`).
-; m65 dot_range: a write into the ROM banks (repl.md § Banks), refused
-; before any byte; the `.` re-entry's width request dropped.
-.ifdef PLATFORM_M65
-dot_range:
-        lda #0
-        sta asm_rel16
-        beq _range_err          ; always
-.endif
-.ifdef PLATFORM_C128
-dot_range = _range_err          ; (no REL16 request to drop)
-.endif
 _rom_warn:                      ; `;!rom`: a `t` stepped over a call into
         lda #<str_rom           ;   ROM (post_run_cleanup)
         ldx #>str_rom
@@ -3931,15 +3920,18 @@ brk_at_cur:
 ; accumulator form (an `a` label warned of), an expression error its
 ; own tag (repl.md § Error tag dispatch).  asm_pass = 1: one pass, an
 ; undefined symbol an error (pass 0 would size it with a stand-in).
-; m65 (and the c64 above the user's zero page): asm_line writes
-; straight into user memory.  c128 (and the c64 at $00-$7F): it
-; assembles into rp_hexbuf, then zp_poke writes each byte — the user's
-; image below ZP_SAVE_LEN, as `m`'s do (userland_contract.md § 3) —;
-; on c128 after the write guard took the instruction's every byte
-; (run_n_ok), so a malformed one is `;?syntax` first and a refused one
-; `;?range` (a pop-trick escape: cmd_dot's frame is dropped).
+; The c64 above the user's zero page: asm_line writes straight into
+; user memory.  Elsewhere (the c64 at $00-$7F, m65, c128) it assembles
+; into rp_hexbuf, then `poke` writes each byte through zp_poke — the
+; user's image below ZP_SAVE_LEN, as `m`'s do (userland_contract.md
+; § 3) —; on m65 and c128 after the write guard took the instruction's
+; every byte (run_n_ok), so a malformed one is `;?syntax` first and a
+; refused one `;?range` (a pop-trick escape: cmd_dot's frame is
+; dropped).
 ;   Returns nbytes in A (0: refused, asm_err_code set), Z from it
 ;   (asm_line's too).
+; poke — that write alone: A = nbytes (1 up) in rp_hexbuf to rp_addr;
+;   cmd_dot's typed bytes.  Same return.
 ; ═══════════════════════════════════════════════════════════
 .proc dot_assemble
         lda #1
@@ -3953,10 +3945,10 @@ brk_at_cur:
         sta asm_pc+1
 .ifdef PLATFORM_C64
         sta asm_out+1
-        bne @direct             ; above the user's zero page
+        bne direct              ; above the user's zero page
         lda rp_addr
         cmp #ZP_SAVE_LO + ZP_SAVE_LEN
-        bcs @direct
+        bcs direct
 .endif
         ; into rp_hexbuf, then written as `m` writes (c64: the user's
         ; zero page image; c128, m65: the instruction's every byte
@@ -3971,7 +3963,7 @@ brk_at_cur:
         lda rp_ptr
         ldx rp_ptr+1
         jsr asm_line            ; A = the length (0: refused)
-        tax                     ; Z by the length (asm_line's flags not used)
+poke:   tax                     ; Z by the length (asm_line's flags not used)
         beq @r
 .ifdef PLATFORM_FAR
         pha
@@ -3996,7 +3988,7 @@ brk_at_cur:
         jmp _range_err
 .endif
 .ifdef PLATFORM_C64
-@direct:
+direct:
         lda rp_ptr
         ldx rp_ptr+1
         jmp asm_line            ; tail call
@@ -4036,40 +4028,15 @@ brk_at_cur:
 
         ; Check if bytes changed vs the staged image
         ldy #0
-        sty rp_save             ; changed flag
 @cmp:   cpy rp_cnt
-        bcs @cmp_done
+        bcs @try_mne            ; not changed → try mnemonic
         FAR_LDA rp_ptr2
         cmp rp_hexbuf,y
-        beq @cmatch
-        lda #1
-        sta rp_save
-@cmatch:
+        bne @write
         iny
         bne @cmp
-
-@cmp_done:
-        lda rp_save
-        beq @try_mne            ; not changed → try mnemonic
-
-        ; Write changed bytes (user-ZP aware).
-.ifdef PLATFORM_FAR
-        jsr run_write_ok        ; the whole run: not into the ROM banks
-                                ;   (repl.md § Banks)
-        bcc :+
-        jmp dot_range
-:
-.endif
-        ; zp_stage_prep above may have repointed rp_ptr2 at
-        ; zp_stage_buf; reset to rp_addr so zp_poke's redirect check
-        ; sees the real address.
-        jsr at_rp               ; Y = 0
-@write: cpy rp_cnt
-        bcs @show
-        lda rp_hexbuf,y
-        jsr zp_poke             ; Y=offset, A=byte, rp_ptr2=base
-        iny
-        bne @write
+@write: lda rp_cnt
+        jsr dot_assemble::poke
 
 @show:  ; emit_dot, advance cur_addr, newline
         ; if rp_cnt (nbytes) > 0, skip clear_eol
@@ -4120,10 +4087,6 @@ brk_at_cur:
         jsr dot_assemble        ; Z from A
 .endif
         bne @show               ; success → show result
-.ifdef MEGA_SUPPORT
-        sta asm_rel16           ; A = 0: a refusal before asm_line ran
-                                ; leaves the width request — drop it
-.endif
         ; Dispatch error category (asm_err.s § asm_err_code):
         ;   0 = syntax  → ;?syntax
         ;   1 = expr    → ;?expr <detail>
@@ -4246,7 +4209,7 @@ brk_at_cur:
         jsr run_write_ok        ; the whole run: not into the ROM banks
                                 ;   (repl.md § Banks)
         bcc :+
-        jmp dot_range
+        jmp _range_err
 :
 .endif
         jsr at_rp               ; zp_poke writes rp_ptr2 + Y, from 0
@@ -4850,7 +4813,7 @@ hygiene_after_userland:
         jsr start_bank          ; run_bank: a flat address's, or 0
         bcc :+
         jsr cur_unstash         ; refused: nothing changes
-        jmp dot_range
+        jmp _range_err
 :
 .endif
         lda dbg_reason
@@ -5039,7 +5002,7 @@ cmd_step_into:
 .ifdef PLATFORM_BANK_STATE
         jsr start_bank          ; a flat address: a far start's preview
         bcc :+
-        jmp dot_range
+        jmp _range_err
 :
 .endif
 .ifdef PLATFORM_VIEW
@@ -7049,7 +7012,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr start_bank          ; main's bank (an assembly to a bank)
         bcc :+
         jsr cur_unstash
-        jmp dot_range
+        jmp _range_err
 :
 .endif
 .ifdef PLATFORM_VIEW
