@@ -2637,6 +2637,15 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   the ~10 s estimated: the SFX's premise and the D64 on a 1541; the
   D71's module boots the SFX.  PRG sizes unchanged.
 
+  **`make run PLATFORM=c128`** (the operator, 2026-12-06: "Keep the
+  current setup as default run, but make it controllable by a make
+  arg"): drive 8 a 1571 always (a user's 1541 cannot read the D71:
+  `74,drive not ready`); the default injects the raw PRG beside
+  `run.d71` without its boot (the KERNAL boots drive 8 at every reset,
+  the autostart's too: an intact boot sector runs the disk's program in
+  every autostart mode, tried on x128); `BOOT=1` autostarts `run.d71`
+  with its boot and the raw PRG as `cse` — power-on 2.1 s, RESET 9.3 s.
+
 - [x] **`Q` on the c128 leaves the other display as CSE left it** (the
   operator, 2026-12-06: *"Q leaves the vdc screen filled with cse output
   and in lowercase mode. Is this something we need to address for the

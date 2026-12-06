@@ -253,7 +253,25 @@ def test_c128_run_starts_x128_with_the_release_prg_and_a_d71_that_does_not_boot(
     start = [ln for ln in out.splitlines() if ln.startswith("/opt/x128 ")]
     assert len(start) == 1, r.stdout
     assert "-autostartprgmode 1 -autostart" in start[0] and "build/release/c128/cse-c128.prg" in start[0]
+    assert "-drive8type 1571" in start[0]                        # a D71 needs a 1571
     assert start[0].rstrip().endswith("-8 " + run)
+
+
+def test_c128_run_boot_1_boots_the_run_disk():
+    """build_system.md § The c128 builds: `make run PLATFORM=c128 BOOT=1`
+    autostarts run.d71 with its boot intact and the raw PRG as `cse` —
+    the C128 boots it at power-on (fast, under autostart's warp) and
+    again at every RESET."""
+    r = _make_n("run", "PLATFORM=c128", "BOOT=1", "X128=/opt/x128")
+    assert r.returncode == 0, r.stderr
+    out = r.stdout.replace("\\\n", " ")
+    run = str(ROOT / "build/release/c128/run.d71")
+    assert f"cp {ROOT / 'build/release/c128/cse.d71'} {run}" in out
+    assert "-bpoke 1 0 0 0 0 0" not in out                      # the boot stays
+    assert any(ln.endswith(f"-attach {run} -delete cse -write "
+                           f"{ROOT / 'build/release/c128/cse-c128.prg'} cse") for ln in out.splitlines()), out
+    start = [ln for ln in out.splitlines() if ln.startswith("/opt/x128 ")]
+    assert start == [f"/opt/x128 -drive8type 1571 -autostart {run}"], out
     assert "x64sc" not in r.stdout and "/6510/" not in r.stdout
 
 

@@ -535,11 +535,15 @@ $(TABLE_OUTS): $(TABLES_STAMP)
 # release's D81 on unit 8.  Never from
 # automation: Tier X starts xmega65 -headless (tests/xmega65.py).
 # c128: x128 with the user's own configuration (its ROMs, its windows,
-# the 40 / 80 key as set there), the release PRG injected and RUN
-# (-autostartprgmode 1: VICE's default, a file system on unit 8, finds
-# nothing beside an image there) and on unit 8 run.d71 — the D71 with
-# its boot sector's CBM blanked, else the C128 boots the disk at power-on
-# before the autostart, the slow way; the distribution D71 untouched.  Never from automation: Tier X starts x128 -console
+# the 40 / 80 key as set there) and drive 8 a 1571 (a 1541 cannot read a
+# D71), the release PRG injected and RUN (-autostartprgmode 1: VICE's
+# default, a file system on unit 8, finds nothing beside an image there)
+# and on unit 8 run.d71 — the D71 with its boot sector's CBM blanked,
+# else the C128 boots the disk at power-on before the autostart; no boot
+# at a RESET either.  BOOT=1: run.d71 keeps its boot and holds the raw
+# PRG as "cse", and x128 autostarts it — the boot at power-on (~2 s under
+# autostart's warp) and at every RESET (~9 s on the true drive).  The
+# distribution D71 untouched either way.  Never from automation: Tier X starts x128 -console
 # (tests/x128.py).
 .PHONY: run
 ifeq ($(PLATFORM),m65)
@@ -548,9 +552,14 @@ run: release
 else ifeq ($(PLATFORM),c128)
 run: disk
 	cp $(C128_D71) $(C128_RUN_D71)
+ifeq ($(BOOT),1)
+	$(C1541) -attach $(C128_RUN_D71) -delete cse -write $(ROOT)build/release/c128/cse-c128.prg cse
+	$(X128) -drive8type 1571 -autostart $(C128_RUN_D71)
+else
 	$(C1541) -attach $(C128_RUN_D71) -bpoke 1 0 0 0 0 0
-	$(X128) -autostartprgmode 1 -autostart $(ROOT)build/release/c128/cse-c128.prg \
+	$(X128) -drive8type 1571 -autostartprgmode 1 -autostart $(ROOT)build/release/c128/cse-c128.prg \
 	  -8 $(C128_RUN_D71)
+endif
 else
 run: release
 	$(VICE) -kernal $(KERNAL_IMG) -basic $(BASIC_IMG) -chargen $(CHARGEN_IMG) \
@@ -702,5 +711,6 @@ help:
 	@printf "  %-20s %s\n" "TAB_WIDTH=N"         "editor tab width, 1|2|4|8|16|32 (default: 8)"
 	@printf "  %-20s %s\n" "VERSION=STRING"      "version string (default: $(VERSION))"
 	@printf "  %-20s %s\n" "C128_BOOT_MSG=TEXT"  "the c128 D71's boot message (default: cse VERSION)"
+	@printf "  %-20s %s\n" "BOOT=1"              "c128 run: boot the run disk (the raw PRG as cse), RESET boots again"
 	@printf "  %-20s %s\n" "ROMSET=cbm|mega"     "KERNAL set for 'run' (default: cbm)"
 	@printf "  %-20s %s\n" "INTROSPECT=1"        "disable user-ZP redirect in m/. (CSE devs only)"

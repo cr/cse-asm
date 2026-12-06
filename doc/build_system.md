@@ -402,6 +402,7 @@ absolute address.
 | `TAB_WIDTH` | `8` | Editor tab-stop column width |
 | `VERSION` | `1.2` | Version string embedded in splash + D64 / D81 label |
 | `C128_BOOT_MSG` | `cse $(VERSION)` | The c128 D71's boot message: the KERNAL prints `BOOTING <message>...` ([§ The c128 builds](#the-c128-builds)) |
+| `BOOT` | — | `make run PLATFORM=c128 BOOT=1`: the run disk boots (the raw PRG as `cse`), at power-on and at every RESET ([§ The c128 builds](#the-c128-builds)) |
 | `ROMSET` | `cbm` | KERNAL/BASIC/CHARGEN set for `run` (`cbm` / `mega`) |
 | `INTROSPECT` | unset | `=1` disables the user-ZP redirect in `m`/`.` (see above); any other value leaves it on |
 
@@ -800,14 +801,20 @@ recording refuted it.)  `make release PLATFORM=c128` writes both images
 too, as the m65's release writes its D81; `make disk PLATFORM=c128` is
 that release.  `make run PLATFORM=c128`
 builds that disk and starts `x128` with the user's own configuration
-(its ROMs, its window, the 40 / 80 key as set there), the release PRG
-injected and run as the C64's `make run` starts its PRG
-(`-autostartprgmode 1`: VICE's default, a file system on unit 8, finds
-nothing beside an image there), and on unit 8 `run.d71`, the D71's copy
-with its boot sector's `CBM` blanked — the C128 would boot the D71 at
-power-on before the autostart, which takes seconds on a true drive (on
-a 1571: `x128`'s drive type is the user's configuration).  The
-distribution D71 stays as built.
+(its ROMs, its window, the 40 / 80 key as set there) and drive 8 a 1571
+(`-drive8type 1571`: a 1541, x128's default where the user set none,
+cannot read a D71 — `74,drive not ready`), the release PRG injected and
+run as the C64's `make run` starts its PRG (`-autostartprgmode 1`:
+VICE's default, a file system on unit 8, finds nothing beside an image
+there), and on unit 8 `run.d71`, the D71's copy with its boot sector's
+`CBM` blanked — the C128 boots drive 8 at every reset, the autostart's
+included, so an intact boot sector would run the disk's program, not
+the PRG (tried on x128 in every autostart mode, 2026-12-06); a RESET
+boots nothing then.  **`BOOT=1`** (the operator, 2026-12-06): `run.d71`
+keeps its boot and holds the raw PRG as `cse`, and `x128 -drive8type
+1571 -autostart run.d71` boots it — at power-on in ~2 s (autostart's
+warp), at every RESET in ~9 s (the true drive).  The distribution D71
+stays as built either way.
 
 ### Segments by visibility
 
