@@ -398,6 +398,18 @@ def test_calc_hex_form_follows_the_value(rsyms, cmd, hexform, dec):
     assert get_cur_addr(cpu, rsyms) == 0x1000
 
 
+@pytest.mark.parametrize("cmd,err", [("?", ";?expr exp val"),      # nothing: an
+                                     ("? ;x", ";?expr exp val"),   #   expression wanted
+                                     ("? nosuch", ";?expr undef"),
+                                     ("? 1 2", ";?syntax")])
+def test_calc_without_a_value_is_an_error(rsyms, cmd, err):
+    """repl.md `?`: no expression or a bad one is the expression's error
+    (no empty argument here), trailing garbage `;?syntax`; one row."""
+    cpu = make_cpu(rsyms)
+    run(cpu, rsyms, cmd)
+    assert [r for r in _screen(cpu).split("\n") if r.startswith(";")] == [err]
+
+
 class TestCalculatorCharacters:
     """assembler_syntax.md § Numeric formats, repl.md `?`: quoted
     characters (one or two on the c64, the first the low byte); the
@@ -537,6 +549,21 @@ def test_dot_multi_hex(rsyms):
     cpu = make_cpu(rsyms)
     _dot(cpu, rsyms, ". a9 42")
     assert list(cpu.memory[0x3000:0x3002]) == [0xA9, 0x42]
+
+
+@pytest.mark.parametrize("before,after", [([0xA9, 0x42], [0xA9, 0x43]),   # unchanged: the
+                                          ([0xA9, 0x41], [0xA9, 0x42]),   #   mnemonic; a
+                                          ([0xA2, 0x42], [0xA9, 0x42])],  #   byte changed
+                         ids=["unchanged", "last-changed", "first-changed"])  # : the bytes
+def test_dot_bytes_then_a_mnemonic(rsyms, before, after):
+    """repl.md § The `.` command: a row's bytes that match memory hand
+    its mnemonic to the assembler; any byte that differs is written,
+    the mnemonic not read."""
+    cpu = make_cpu(rsyms)
+    cpu.memory[0x3000:0x3002] = before
+    _dot(cpu, rsyms, ". a9 42 lda #$43")
+    assert list(cpu.memory[0x3000:0x3002]) == after and _errors(cpu) == []
+    assert get_cur_addr(cpu, rsyms) == 0x3002
 
 
 @pytest.mark.parametrize("cmd", [".", ". ; note"])
@@ -743,9 +770,12 @@ def test_i_full_map(rsyms):
         run(cpu, rsyms, "i")
         out = []
         for r in range(ROWS):
-            m = re.match(r"; (\w+)\s+([0-9a-f]{4})-([0-9a-f]{4})", cpu.screen_text(r))
+            m = re.match(r"; (\w+)\s+([0-9a-f]{4})-([0-9a-f]{4})(?: +(\d+)b free)?",
+                         cpu.screen_text(r))
             if m:
                 out.append((m.group(1), int(m.group(2), 16), int(m.group(3), 16)))
+                if m.group(4):                  # a free row: its size
+                    assert int(m.group(4)) == out[-1][2] - out[-1][1] + 1, m.group(0)
         assert out[0][1] == 0x0000 and out[-1] == ("cse", 0xE000, 0xFFFF)
         for (_, _, end), (tag, start, _) in zip(out, out[1:]):
             assert start == end + 1, f"gap/overlap before {tag} ${start:04X}"
@@ -1042,3 +1072,19 @@ def test_warn_long_lines(rsyms):
     cpu.jsr(cpu.sym("warn_long_lines"))
     scr = _screen(cpu)
     assert scr.count("long") == 1 and ";!long L2" in scr, scr
+
+
+@pytest.mark.parametrize("text,warned", [
+    (b"A\r" + b"DDD\xa0" + b"E" * 32 + b"\r" + b"C" * 39 + b"\r" + b"F" * 40, ["2", "4"]),
+    (b"A" * 39 + b"\r" + b"B" * 39, [])], ids=["tab-and-last", "none"])
+def test_warn_long_lines_counts_every_line(rsyms, text, warned):
+    """A tab mid-line runs to the next stop (3 → 8: 8 + 32 = 40 warns);
+    the last line without a CR is checked too, its number 1-based."""
+    cpu = make_cpu(rsyms)
+    cpu.insert_text(text)
+    for i in range(COLS * ROWS):
+        cpu.memory[SCREEN + i] = 0x20
+    cpu.set_cursor(5, 0)
+    cpu.jsr(cpu.sym("warn_long_lines"))
+    rows = [cpu.screen_text(r).rstrip() for r in range(ROWS)]
+    assert [r[len(";!long L"):] for r in rows if r.startswith(";!long L")] == warned, rows

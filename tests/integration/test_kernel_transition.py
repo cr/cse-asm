@@ -770,6 +770,29 @@ def test_c_after_cold_preview_is_clean_exit(session):
     assert s.v("cold_preview_done") == 0
 
 
+def test_a_hit_breakpoint_through_t_and_c(session):
+    """debugger.md § Break panel, § `t`, § `c`: a hit names its slot
+    (`; brk 1 at`); `t` steps off it with the breakpoint disabled for the
+    step and enabled again after; at the next hit `c` deletes it and runs
+    on to the RTS."""
+    s, e = session, session.e
+    for i, b in enumerate((0xEA, 0xE8, 0xEA, 0x60)):        # NOP INX NOP RTS
+        e.memory[0x3000 + i] = b
+    flag = e.sym("bp_table") + 3
+    s.type("b $3001")
+    s.type("j $3000")
+    assert s.v("dbg_bp_hit") == 0 and "; brk 1 at $3001" in s.screen()
+    s.type("t")
+    assert s.w("brk_pc") == 0x3002 and s.v("reg_x") == 1
+    assert "; brk at $3002" in s.screen()
+    assert s.v("rp_dis_bp") == 0xFF and e.memory[flag] == 1, "bp left disabled"
+    s.type("j $3000")
+    assert s.v("dbg_bp_hit") == 0 and s.w("brk_pc") == 0x3001
+    s.type("c")
+    assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 2   # (x: 1 from the first run)
+    assert _bp_count(e) == 0 and e.memory[0x3001] == 0xE8
+
+
 def test_refused_step_restores_state(session):
     """debugger.md § Single-step 5: a step refused with `;!range` leaves
     the session as it was (the hit breakpoint enabled again)."""

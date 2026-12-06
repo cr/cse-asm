@@ -883,7 +883,8 @@ def test_dot_checks_the_whole_instruction(s):
     """memory_design.md § The write guard: `.` with a mnemonic checks
     every byte the instruction writes, not only its first — a `jmp` at
     0.1EFE whose last byte would land in CSE's page 0.1F00 is refused
-    whole (;?range, nothing written); a two-byte one there is not."""
+    whole (;?range, nothing written); a two-byte one there is not; three
+    bytes typed are refused as the `jmp`."""
     fpoke(s, 0, 0x1EFE, [0x00, 0x00])
     cse = fpeek(s, 0, 0x1F00)
     s.line("1efe:. jmp $1000")
@@ -891,6 +892,9 @@ def test_dot_checks_the_whole_instruction(s):
     assert fpeek(s, 0, 0x1EFE, 2) == [0x00, 0x00] and fpeek(s, 0, 0x1F00) == cse
     s.line("1efe:. lda #$5a")
     assert fpeek(s, 0, 0x1EFE, 2) == [0xA9, 0x5A]
+    s.line("1efe:. ea ea ea")                           # bytes: the run likewise
+    s.find(r"^;\?range$")
+    assert fpeek(s, 0, 0x1EFE, 2) == [0xA9, 0x5A] and fpeek(s, 0, 0x1F00) == cse
 
 
 @pytest.mark.parametrize("cmd,bank,addr", [("1600:m 5a", 0, 0x1600),   # low memory

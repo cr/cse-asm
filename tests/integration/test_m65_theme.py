@@ -119,13 +119,17 @@ def test_one_digit_bytes_and_upper_case_are_bytes_too(s):
     assert theme(s)[:3] == [0x00, 0x06, 0x0E]
     s.type("C ff 80")
     assert theme(s)[:2] == [0xFF, 0x80]
+    s.type("C 0 6 e;then a comment")
+    assert theme(s)[:3] == [0x00, 0x06, 0x0E]
 
 
 def test_a_bad_c_changes_nothing(s):
     before = theme(s)
     for cmd, err in (("C 0f 0b 20", "range"),                  # foreground > 1f
                      ("C " + " ".join(["01"] * 13), "syntax"),  # a thirteenth byte
-                     ("C 0g", "syntax")):
+                     ("C 0g", "syntax"),
+                     ("C 0f,0b", "syntax"),                     # a byte ends at a blank,
+                     ("C 0f0", "syntax")):                      #   NUL or ';'
         s.type(cmd)
         assert s.rows()[s.v("io_cy") - 1].rstrip() == f";?{err}", cmd
         assert theme(s) == before, cmd

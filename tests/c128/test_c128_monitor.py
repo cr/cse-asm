@@ -281,7 +281,8 @@ def test_dot_guards_the_instructions_every_byte(at_prompt):
     top = bytes(emu.memory.phys[0xFF05:0x10000])
     mmu = (emu.memory.mcr, emu.memory.rcr, tuple(emu.memory.p0), tuple(emu.memory.p1))
     for at, insn in (("$FF03", "LDA $4433"), ("$FFF9", "LDA $1234"), ("$FFFE", "NOP"),
-                     ("$FFFE", "LDA $1234")):
+                     ("$FFFE", "LDA $1234"),
+                     ("$FF03", "AD 33 44")):              # typed bytes: the run likewise
         type_line(emu, f"@ {at}")
         type_line(emu, f". {insn}")
         assert screen(emu)[23].startswith(";?range"), (at, insn)

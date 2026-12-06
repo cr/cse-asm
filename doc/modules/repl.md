@@ -628,7 +628,9 @@ into CSE's page) is `;?range`, nothing written.
 #### `.` command input-shape matrix
 
 Testing matrix: `tests/integration/test_repl.py` — `test_dot_multi_hex`,
-`test_dot_shows`, and the `. 123` / fourth-pair cases of
+`test_dot_shows`, `test_dot_bytes_then_a_mnemonic` (bytes that match
+memory hand the mnemonic on, any that differs is written), and the
+`. 123` / fourth-pair cases of
 `test_trailing_garbage_is_an_error_and_changes_nothing`.
 
 | After the `.` (+ whitespace) | Behaviour | Example |
@@ -1396,8 +1398,8 @@ vector shadows
 ([memory_design.md § Banked layout](../memory_design.md#banked-layout-e000ffff)).
 
 Contract pinned by `test_i_full_map`: the rows run in address
-order and cover `$0000`–`$FFFF` without gap or overlap; the `src`
-row appears only when source is loaded.
+order and cover `$0000`–`$FFFF` without gap or overlap, a free row's
+size its range's; the `src` row appears only when source is loaded.
 
 **On m65** ([platform_layer.md § Info map](../platform_layer.md#info-map))
 the rows are [memory_design.md § Memory Map — m65](../memory_design.md#memory-map--m65-mega65-mode)'s
