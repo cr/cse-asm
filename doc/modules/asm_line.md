@@ -48,16 +48,16 @@ plain pointer and `_asm_emit`'s store a plain `sta (asm_out),y`
 
 `asm_line` saves the 6502 SP in `_asm_saved_sp` (the unwind point of
 [asm_err.md](asm_err.md)), banks the KERNAL out, calls
-`_asm_line_core`, refuses a wrapped output (below), banks the KERNAL
-back in and returns the byte count.
+`_asm_line_core`, banks the KERNAL back in and returns the byte
+count.
 
 **Output never wraps.**  An instruction whose bytes would run past
 `$FFFF` is refused: `last_err` = 3 and `asm_expr_error` (the REPL
 shows `;?expr ovfl`), and nothing is written at `$0000`/`$0001` (the
-CPU port).  `_asm_emit` parks any byte after the wrap in
-`_asm_sink` (3 bytes; 4 on `MEGA_SUPPORT`, where an instruction is up
-to 5 bytes); `asm_line` refuses when one landed there.  An
-instruction whose last byte is at `$FFFF` is accepted.  On c128 no
+CPU port).  `_asm_emit` sets `_asm_wrap` when `asm_out` wraps from
+`$FFFF` to `$0000` and refuses the next byte before it is written
+(`_asm_line_core` clears the flag first thing).  An instruction whose
+last byte is at `$FFFF` is accepted.  On c128 no
 caller reaches it: its `.` assembles into `rp_hexbuf` (and a run past
 `$FFFF` meets the write guard's vectors row).  The source
 assembler never reaches this check — it assembles into a scratch
@@ -159,7 +159,7 @@ and E) reuses `asm_tmp` as scratch.  The key loop writes `mn_c1`–`mn_c3`
 indexed (`mn_c1,x`): a link-time `.assert` holds them contiguous.  ZPREL's zero-page byte comes in
 `asm_tmp2` ([addr_mode.md](addr_mode.md)).
 
-**BSS (8 bytes; 13 on m65):**
+**BSS (6 bytes; 10 on m65):**
 
 | Variable | Size | Purpose |
 |----------|------|---------|
@@ -169,7 +169,7 @@ indexed (`mn_c1,x`): a link-time `.assert` holds them contiguous.  ZPREL's zero-
 | `reg_sp` | 1 | user stack pointer |
 | `reg_p` | 1 | user status flags |
 | `reg_z`, `reg_b` | 1 each (m65 only) | user Z and B registers |
-| `_asm_sink` | 3 (4 on `MEGA_SUPPORT`) | bytes emitted past a `$FFFF` wrap land here (refused) |
+| `_asm_wrap` | 1 | bit 7: the output wrapped past `$FFFF` — `_asm_emit` refuses a further byte |
 
 **BSS (`MEGA_SUPPORT`, 2 bytes):** `asm_pfx` — the instruction's
 prefixes: bit 0 Q (`$42 $42`), bit 1 far (`$EA`), bit 6 the word's `q`
@@ -451,7 +451,7 @@ an immediate out of range and an output wrap past `$FFFF`;
   own CPU set.
 - The classifier (mn7 and mn6) clobbers Y (Y = `mn_c2`).  `ldy #0`
   is required before zone dispatch.
-- `_asm_emit` clobbers A and Y (on m65 also Z, `FAR_STA`), preserves
+- `_asm_emit` clobbers Y (on m65 also Z, `FAR_STA`), preserves A and
   X and returns C = 0: every zone's success exit is a tail call to it.
 - A digit-zone key is dispatched with its digit check (zones D and E
   come first, from `pidx − ASM_ZONE_D`); every other key is refused

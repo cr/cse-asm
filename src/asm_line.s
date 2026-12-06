@@ -91,9 +91,6 @@ PFX_QSFX   = %01000000      ;          the word had the `q` suffix
 PFX_W16    = %10000000      ;          the caller's REL16 request
         .importzp ASM_ZONE_Q, ASM_ZONE_H
         .import   _au_far
-SINK_SIZE  = 4                  ; a 5-byte instruction may overrun by 4
-.else
-SINK_SIZE  = 3
 .endif
 
 .ifdef PLATFORM_CELLS_IN_BSS
@@ -116,7 +113,7 @@ reg_p:         .res 1          ; saved P (status flags)
 reg_z:         .res 1          ; saved Z  } the KERNAL's frame carries them on
 reg_b:         .res 1          ; saved B  } m65; reg_a + 5 / + 6 for `r` (repl.s)
 .endif
-_asm_sink:     .res SINK_SIZE  ; bytes past a $FFFF wrap land here (refused)
+_asm_wrap:     .res 1          ; bit 7: the output wrapped past $FFFF
 .ifdef MEGA_SUPPORT
         .export asm_rel16
 asm_pfx:       .res 1          ; this instruction's prefixes (PFX_*)
@@ -161,19 +158,6 @@ asm_line:
         ; ── call assembler ──────────────────────────────────────────────
         jsr _asm_line_core
 
-        ; ── output wrapped past $FFFF with bytes to spare? _asm_emit
-        ; parked them in _asm_sink: refuse as an expression overflow.
-        lda asm_out
-        sec
-        sbc #<(_asm_sink+1)
-        tax
-        lda asm_out+1
-        sbc #>(_asm_sink+1)
-        bne @fits
-        cpx #SINK_SIZE          ; asm_out in _asm_sink+1 .. +SINK_SIZE ?
-        bcc _asm_ovfl
-@fits:
-
         ; ── bank back in.  bank_in clobbers A, so reload asm_len after.
         KERNAL_BANK in
         lda asm_len             ; success: return byte count, Z from it
@@ -193,26 +177,26 @@ _asm_imm_chk:
         bit asm_opr
         bpl _asm_ovfl           ; $FF80..$FFFF: -128..-1
 @ok:    rts
-_asm_ovfl:                      ; (asm_line's wrap refusal too)
+_asm_ovfl:                      ; (_asm_emit's wrap refusal too)
         lda #3                  ; ERR_OVERFLOW (expr.md)
         sta last_err
         jmp asm_expr_error
 
 ; ── _asm_emit ────────────────────────────────────────────────────────────────
 ; Write A to [asm_out]; advance asm_out; increment asm_len.  Out: C = 0
-; (every zone's success exit is a tail call here).  X kept.
+; (every zone's success exit is a tail call here).  A and X kept; Y
+; clobbered.  A byte after the output wrapped past $FFFF is refused
+; (_asm_wrap, which the core clears): nothing is written at $0000.
 _asm_emit:
+        bit _asm_wrap
+        bmi _asm_ovfl           ; the byte would land at $0000: the CPU port
         ldy #0
         FAR_STA asm_out
         inc asm_out             ; advance the output pointer
         bne @len
         inc asm_out+1
-        bne @len                ; $FFFF → $0000: never write the CPU port
-        ldy #<_asm_sink         ; park any further byte (asm_line refuses)
-        sty asm_out
-        ldy #>_asm_sink
-        sty asm_out+1
-        FAR_BANK asm_out, BANK_CSE
+        bne @len
+        dec _asm_wrap           ; $FFFF → $0000: no further byte
 @len:   inc asm_len
         clc
         rts
@@ -336,6 +320,7 @@ _asm_line_core:
         lda #0
 .endif
         sta asm_len             ; initialise byte counter
+        sta _asm_wrap           ;   and the wrap flag
 
         ldy #0
         jsr asm_skip_ws         ; leading white space (space, $A0, $09)

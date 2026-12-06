@@ -156,8 +156,8 @@ above keep their order there, and the far pointers among them widen:
     `parse_filename`, `get_filename`, `prg_line` and `cmd_info_cold`'s
     rows set none.
   - `asm_out` — the command's address for a write (`FAR_CUR_W`) in
-    `dot_assemble`; bank 3 for the assembler's `_insn_out` and
-    `_asm_sink` (`_asm_emit`, `process_line`).  (c128: CSE's buffers
+    `dot_assemble`; bank 3 for the assembler's `_insn_out`
+    (`process_line`).  (c128: CSE's buffers
     only, `rp_hexbuf` for `.` — a plain pointer, its stores plain.)
   - `asm_pc` — the current origin, a flat address: `asm_assemble`
     gives it the default segment's bank, a flat `.org` its own, and
