@@ -33,6 +33,8 @@ on its screen).
 
 import re
 
+import pytest
+
 from conftest import idle, screen, type_line
 
 BANK0 = bytes(range(0x10, 0x20))          # distinct patterns at $2000
@@ -109,6 +111,20 @@ def test_the_bank_space_carries_into_the_prompt_and_rows(at_prompt):
     assert rows and ";" not in rows[0]                     # 40 columns: no ASCII column
     type_line(emu, "D 1.2000")
     assert any(r.startswith("1.2000:.  40") for r in screen(emu))
+
+
+@pytest.mark.parametrize("src", ["$2000", "0F.2000"], ids=["cpu", "bank-f"])
+def test_t_one_byte_up_where_the_names_alias(at_prompt, src):
+    """repl.md § `h`, `f`, `T` (the severe T bug, 2026-12-06): the copy's
+    direction by the 16-bit offsets — a CPU address at rest and the
+    KERNAL's bank 15 below $4000 are RAM 0, as `0.xxxx` is; a block moved
+    one byte up there stays intact (before: smeared upwards)."""
+    emu = at_prompt
+    data = bytes((k * 7 + 3) & 0xFF for k in range(0x100))
+    emu.memory.load(0, 0x2000, data)
+    end = src[:-4] + "20FF"
+    type_line(emu, f"\xd4 {src} {end} 0.2001")
+    assert bytes(emu.memory.phys[0x2001:0x2101]) == data
 
 
 def test_a_bank_address_is_a_literal_not_a_factor(at_prompt):

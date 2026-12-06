@@ -977,6 +977,17 @@ def test_f_fills_a_bank_and_t_copies_the_programs_view(s):
     assert fpeek(s, 4, 0x2000, 16) == list(range(0x40, 0x50))
 
 
+def test_t_one_byte_up_from_the_cpu_window_into_its_bank(s):
+    """repl.md § `h`, `f`, `T` (the severe T bug, 2026-12-06): a CPU
+    address and a flat one by their 16-bit offsets — under the premise's
+    map CPU $3000 is 0.3000; a block moved one byte up stays intact
+    (before: smeared upwards)."""
+    data = [(k * 7 + 3) & 0xFF for k in range(0x100)]
+    fpoke(s, 0, 0x3000, data)
+    s.type("T $3000 $30ff 0.3001")
+    assert fpeek(s, 0, 0x3001, 0x100) == data
+
+
 @pytest.mark.parametrize("addr,want", [("$1600", "0.1600"), ("0.1000", "0.1000"),
                                        ("800.0000", "800.0000")])
 def test_a_breakpoint_anywhere_else_is_taken(s, addr, want):

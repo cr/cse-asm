@@ -12144,8 +12144,18 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
 ### Bugs — both platforms
 
-- [ ] **Severe — `T` between a CPU address and a bank address always
-  copies upwards** (item 4 Part B, 2026-12-06; c128 and m65).
+- [x] **Severe — `T` between a CPU address and a bank address always
+  copies upwards** — **fixed 2026-12-06** (the operator's (a)): the
+  direction by the 16-bit offsets on the c128 always, on the m65 unless
+  both addresses are flat (then the whole address); the m65's limit (a
+  CPU address under a far map aliasing a flat range at another offset)
+  in repl.md's `T` row.  Tests: test_c128_monitor.py
+  `test_t_one_byte_up_where_the_names_alias` (`$2000`, `0f.2000` →
+  `0.2001`) and test_m65_repl.py
+  `test_t_one_byte_up_from_the_cpu_window_into_its_bank` (all three
+  failed before: smeared).  c128 24 049 → 24 036 (−13), m65 31 481 →
+  31 480 (−1), c64 0.  The original entry (item 4 Part B, 2026-12-06;
+  c128 and m65).
   `transfer` (repl.s) takes two spaces for two RAMs (`eor` of the
   flags, `bmi @up`): where they alias, an overlapping copy smears —
   `T $2000 $20ff 0.2001` on the c128 leaves `0.2000–0.2100` all `00`

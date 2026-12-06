@@ -4660,30 +4660,28 @@ fill:
         beq @lp                 ; always
 @r:     rts
 
-; ── T: the range to DEST, downwards when DEST is above START in the
-; same space ──
+; ── T: the range to DEST, downwards when DEST is above START — by the
+; 16-bit offsets, which is right where two names reach one RAM (a CPU
+; address in the identity window and 0.xxxx; the c128's banks 0 and f
+; below $4000) and harmless where the RAMs differ; the m65's two flat
+; addresses by the whole address, one linear space (repl.md § `h`,
+; `f`, `T`) ──
 transfer:
         jsr nl_clear            ; the command's row stays
         ldx #HFT_DST
         jsr rec_ld              ; rp = DEST
-.ifdef PLATFORM_FLAT
-        sec
-        lda rp_flat
-        eor hft_rec + HFT_SRC + 2
-        bmi @up                 ; two spaces: upwards (C=1)
-.endif
         lda hft_rec + HFT_SRC   ; START - DEST: C=0 when DEST is above
         cmp rp_addr
         lda hft_rec + HFT_SRC + 1
         sbc rp_addr+1
 .ifdef PLATFORM_WIDE
+        lda rp_flat             ; both flat: the bank too (a run may
+        and hft_rec + HFT_SRC + 2   ;   cross a bank edge; C kept)
+        bpl @up
         lda hft_rec + HFT_SRC + 3
         sbc rp_bank
         lda hft_rec + HFT_SRC + 4
         sbc rp_bank+1
-.elseif .defined(PLATFORM_FLAT)
-        lda hft_rec + HFT_SRC + 2 ; c128: the bank, in the flag
-        sbc rp_flat
 .endif
 @up:    lda #0
         bcs @go
