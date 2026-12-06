@@ -162,6 +162,19 @@ The m65 write guard's one definition
 `bp_flat_ok` (`b`, the step).  Reads are never guarded.
 **Clobbers:** A, flags (X, Y preserved).
 
+### far_lda_<p> / far_sta_<p> (m65 only)
+`far_lda__io_scr`, `far_sta__io_scr`, `far_lda_ed_scr`,
+`far_sta_ed_scr`: the far access through the screen row pointer and
+the editor's `ed_scr` as a call — `PHY` · `PLZ` · `LDA` / `STA
+[p],Z` · `RTS`, 6 B each — which platform.inc's `FAR_LDA` / `FAR_STA`
+(and so `SCR_LDA` / `SCR_STA`) expand to for these two pointers, a
+site 3 bytes ([platform_layer.md § Far memory](../platform_layer.md#far-memory),
+*The called pointers*).
+**In:** Y = the offset from the pointer; `far_sta`: A = the byte.
+**Out:** `far_lda`: A = the byte; the `Z` register = Y.
+**Clobbers:** N/Z (the byte's, `far_sta` Y's) and the `Z` register;
+A, X, Y kept.
+
 ### The resident stub (m65 only)
 
 The entries of the m65's `BORDER` segment, assembled only under
@@ -258,7 +271,8 @@ cross-module flags in `zp.s` ([zp.md](zp.md)).
 view) take their range check and buffer index from these constants.
 
 **Depends on:** zp (`kernal_out`; on m65 also `in_userland`, the bank
-state `um_map`, `userland_zp_buf`, `um_d030` and the stub's targets);
+state `um_map`, `userland_zp_buf`, `um_d030`, the stub's targets and
+the called pointers `_io_scr`, `ed_scr`);
 `platform.inc` (the
 constants above; on m65 `CSE_BP`, the two maps' operands, `KCALL_B0`
 and `HIMEM`); on m65 `src/m45_ops.inc` (`MAP`, `EOM`, `LDZ`, `TAB`,

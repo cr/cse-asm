@@ -652,7 +652,7 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
 | Platform | `FAR_LDA` / `FAR_STA` / `FAR_CMP` | Clobbers |
 |---|---|---|
 | c64 | `lda (name),y` / `sta (name),y` / `cmp (name),y` | load: A, N/Z; store: nothing; compare: the flags |
-| m65 | `PHY` · `PLZ` · `lda [name],z` / `sta [name],z` / `cmp [name],z` (the 45GS02 has no `TYZ`; `PHY` · `PLZ` keeps A) | load: A, N/Z, the `Z` register; store: N/Z, the `Z` register; compare: the flags, the `Z` register |
+| m65 | `PHY` · `PLZ` · `lda [name],z` / `sta [name],z` / `cmp [name],z` (the 45GS02 has no `TYZ`; `PHY` · `PLZ` keeps A); a called pointer `jsr far_lda_<name>` / `far_sta_<name>` (below) | load: A, N/Z, the `Z` register; store: N/Z, the `Z` register; compare: the flags, the `Z` register |
 | c128 (C3b) | a pointer whose homes include `USER`: `jsr far_lda_<name>` / `far_sta_<name>` (below); any other: the c64's | load: A, N/Z; store: N/Z — A, X and Y kept; `FAR_CMP` on a `USER` pointer does not assemble (no site has one) |
 
 **The tail form.**  At a routine's end the call-shaped macros take a
@@ -663,6 +663,17 @@ call (the c128's far and cell entries, the m65's and c128's `SETBNK`
 thunk, the m65's `io_kbd_flush`) it becomes a `jmp`, one byte and an
 `rts` less; elsewhere the plain instructions and the `rts`, the bytes
 the site had.
+
+**The called pointers (m65).**  The two most used pointers, the
+screen row pointer `_io_scr` and the editor's `ed_scr` (`SCR_LDA` /
+`SCR_STA` expand to `FAR_LDA` / `FAR_STA` on m65), have their access
+as a call: mem.s's `far_lda_<name>` / `far_sta_<name>`, `PHY` · `PLZ`
+· the access · `rts` (6 B each), a site 3 bytes in place of 5 (the
+tail form a `jmp`), A, X, Y and the clobbers as inline — the `Z`
+register is `Y` after it, as `SCR_COL_NEXT` needs.  About 12 cycles
+a cell more (the `jsr` and `rts`); the editor's row render
+(`ed_render_line`'s `ed_tmp` stream, its `M45_FAR_LDA ed_scr`) stays
+inline.  platform.inc's `_FAR_CALLED` names the two.
 
 The store's added N/Z clobber matters only at a site that tests a
 flag set before the store; no `FAR_STA` site does: each is followed
@@ -1164,7 +1175,8 @@ cse_io.s's geometry, and two macros.
 colour of the cell an `SCR_STA` just wrote, Y unchanged: m65's Z is
 Y still) — the colour-cells trait, [§ Traits](#traits): on c64 `lda
 (ptr),y` / `sta (ptr),y`, on m65 the far access `FAR_LDA` / `FAR_STA`
-expand to (Z clobbered) — today's bytes on both.  Every
+expand to (Z clobbered; through `_io_scr` and `ed_scr` a call, [§ Far
+memory](#far-memory), *The called pointers*).  Every
 access to a cell names them: cse_io.s (`io_putc`,
 `io_clear_eol`), screen.s (`cursor_show`), editor.s
 (`ed_render_line`, `_sel_row`, `ed_status_pos`, `st_hex4`,

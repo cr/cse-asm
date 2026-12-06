@@ -2,8 +2,9 @@
 ; Owner: doc/modules/mem.md
 ;
 ; Leaf (imports only zp.s's cells: kernal_out; m65
-; also um_map, um_d030, userland_zp_buf, in_userland, stub_brk_target) —
-; consolidates low-level state-preservation primitives:
+; also um_map, um_d030, userland_zp_buf, in_userland, stub_brk_target,
+; and _io_scr, ed_scr for their far entries) — consolidates low-level
+; state-preservation primitives:
 ;
 ;   KERNAL ROM banking (c64; platform.inc's KERNAL_BANK calls them):
 ;     kernal_bank_out    clear $01 bit 1 (honours kernal_out ZP flag)
@@ -340,6 +341,34 @@ far_write_ok:
 @b1:    cmp #$20                ; bank 1: the DOS buffers below $2000
         bcc @no
 @ok:    clc
+        rts
+
+; ═══════════════════════════════════════════════════════════
+; far_lda_<p> / far_sta_<p> — FAR_LDA / FAR_STA through the screen row
+; pointer _io_scr and the editor's ed_scr (platform.inc): the flat
+; access [p],Z with Z = Y as a call, a site 3 bytes in place of 5
+; (platform_layer.md § Far memory, *The called pointers*).  A X Y
+; kept (far_lda: A the byte), Z = Y; N/Z the byte's (far_lda), Y's
+; (far_sta).
+; ═══════════════════════════════════════════════════════════
+        .export far_lda__io_scr, far_sta__io_scr
+        .export far_lda_ed_scr, far_sta_ed_scr
+        .importzp _io_scr, ed_scr
+far_lda__io_scr:
+        _FAR_Z
+        M45_FAR_LDA _io_scr
+        rts
+far_sta__io_scr:
+        _FAR_Z
+        M45_FAR_STA _io_scr
+        rts
+far_lda_ed_scr:
+        _FAR_Z
+        M45_FAR_LDA ed_scr
+        rts
+far_sta_ed_scr:
+        _FAR_Z
+        M45_FAR_STA ed_scr
         rts
 .endif
 

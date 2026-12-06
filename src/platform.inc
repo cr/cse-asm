@@ -1394,7 +1394,8 @@ name:   .res FAR_SIZE
   .endif
 .endmacro
 
-; c128: the far entry `op`<name> (cse_io.s), imported unless defined here.
+; The far entry `op`<name> — c128 (cse_io.s) a USER pointer's, m65
+; (mem.s) a called pointer's —, imported unless defined here.
 .macro _FAR_ENTRY op, name, tail
   .ifndef .ident(.concat(op, .string(name)))
         .import .ident(.concat(op, .string(name)))
@@ -1427,6 +1428,12 @@ name:   .res FAR_SIZE
         M45_PLZ
 .endmacro
 
+; m65: the pointers whose far accesses are called (mem.s's
+; far_lda_<p> / far_sta_<p>, 6 bytes each, a site 3): the screen row
+; pointer and the editor's ed_scr, the most used (platform_layer.md
+; § Far memory, *The called pointers*).
+.define _FAR_CALLED(name) (.xmatch({name}, _io_scr) .or .xmatch({name}, ed_scr))
+
 ; A ← the byte at the pointer + Y.  m65: clobbers Z.  c128: a USER
 ; pointer through its far entry (A X Y kept), any other as on c64.
 ; `tail` nonblank: the routine's end (_TAIL).
@@ -1436,9 +1443,13 @@ name:   .res FAR_SIZE
         _TAIL_RTS tail
   .endif
   .ifdef PLATFORM_M65
+    .if _FAR_CALLED name
+        _FAR_ENTRY "far_lda_", name, tail
+    .else
         _FAR_Z
         M45_FAR_LDA name
         _TAIL_RTS tail
+    .endif
   .endif
   .ifdef PLATFORM_C128
     .ifdef .ident(.concat("FARU_", .string(name)))
@@ -1458,9 +1469,13 @@ name:   .res FAR_SIZE
         _TAIL_RTS tail
   .endif
   .ifdef PLATFORM_M65
+    .if _FAR_CALLED name
+        _FAR_ENTRY "far_sta_", name, tail
+    .else
         _FAR_Z
         M45_FAR_STA name
         _TAIL_RTS tail
+    .endif
   .endif
   .ifdef PLATFORM_C128
     .ifdef .ident(.concat("FARU_", .string(name)))
