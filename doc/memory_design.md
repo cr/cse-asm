@@ -342,8 +342,11 @@ the memory map's body, `cmd_info_cold`, with its `info_map` rows
 ([repl.md § cmd_info](modules/repl.md#cmd_info)), behind the resident entry `cmd_info`, with
 log.s's `info_line` and `free_line`, which only those rows call, the
 hunt / fill / transfer commands `h`, `f`, `T` (`cold_cmd`, behind
-`exec_line`'s resident `@h_cold`), and the undo, C=+Z (in
-`ed_clip_key`).  On m65
+`exec_line`'s resident `@h_cold`), the undo, C=+Z (in
+`ed_clip_key`), and the status bar's workend field (`ed_status_free`,
+`st_hex4`): `ed_render_status`, which cold code calls too, brackets it
+with `KERNAL_BANK out` / `in` in place of a `CCALL`, which does not
+nest ([mem.md § Caveats](modules/mem.md#caveats)).  On m65
 KCODE is a segment of CSE's window like CODE, and `CCALL` is a plain
 `jsr`.
 

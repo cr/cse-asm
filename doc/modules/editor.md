@@ -241,7 +241,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_cap_col` | — | `ed_cur_col` | the cursor's column, at most `LAST_COL` (§ Long lines, *The capped column*); clobbers A, X, Y |
 | `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65: from the right edge, `_ed_status_right`): two `io_utoa` conversions, each cell written once from `dec_buf` (the column + 100, so its tens digit keeps a leading zero); clobbers A, X, Y |
 | `_ed_status_right` (m65, c128) | — | `ed_scr` = the status row + (width − 40): the next row's start − 40 | the c64 bar's cols 19–39 anchored to the right edge; clobbers A, X |
-| `ed_status_free` (c64) | `ed_scr` = the status row | — | `workend` = `clip_base − 1` in cols 29–32, through `st_hex4`; clobbers A, X, Y, `ed_tmp` |
+| `ed_status_free` (c64) | `ed_scr` = the status row | — | `workend` = `clip_base − 1` in cols 29–32, through `st_hex4`; cold code (KCODE, with `st_hex4`): `ed_render_status` brackets the call with `KERNAL_BANK out` / `in` — cold code calls `ed_render_status` too, and inside its `CCALL` the bank helpers are no-ops, where a nested `CCALL` would bank the KERNAL in under it (mem.md § Caveats); clobbers A, X, Y, `ed_tmp` |
 | `st_hex4` (c64) | `ed_tmp`, `ed_scr`, Y = a column | Y + 4 | `ed_tmp` as four reversed hex digits at (`ed_scr`),Y; clobbers A, X |
 | `ed_clip_key` | X = the key's index in `clip_keys` | C=1 done, C=0 refused | the thirteen C= keys (`clip_keys`: B X C K J V F G U D T E Z) through a jump table (§ Clipboard and line moves, § Find and go-to, § Page, top and end) |
 | `ed_prompt_key` | A = the key | — | the open prompt's key (§ Find and go-to); it blips a refusal itself.  The keys that end it are `pr_ends`' seven: RUN/STOP and ESC, then the five of `ed_keys` (the cursor keys, HOME) |
@@ -280,7 +280,7 @@ gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
 gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len,
 update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
 io_blip, io_is_tab, pet_to_scr, io_utoa, dec_buf, scr_lo, scr_hi), mem (c64:
-cold_enter, cold_leave), expr (parse_decimal: the go-to's number),
+cold_enter, cold_leave, kernal_bank_out, kernal_bank_in), expr (parse_decimal: the go-to's number),
 disk (disk_save_seq, disk_load_seq,
 disk_seq_bytes, disk_seq_lines, fs_unit: the status bar's unit), screen (m65: screen_save,
 screen_restore, colour_fill, row_copy, strip_copy), hilite (m65:

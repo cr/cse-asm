@@ -47,6 +47,7 @@
 .endif
 .ifdef PLATFORM_KERNAL_BANKED
         .import cold_enter, cold_leave  ; CCALL (mem.s)
+        .import kernal_bank_out, kernal_bank_in ; KERNAL_BANK (mem.s)
 .endif
         .import disk_save_seq, disk_load_seq
         .import disk_seq_bytes, disk_seq_lines
@@ -640,7 +641,9 @@ _line_back:                     ; ed_scr back to its line's start
         rts
 .endproc
 
-.ifndef PLATFORM_APART                     ; m65: workend fixed, in st_free
+.ifndef PLATFORM_APART                     ; m65, c128: workend fixed, in st_free
+.segment "KCODE"                ; cold (c64: under the KERNAL; KERNAL-free,
+                                ;   screen RAM only — ed_render_status')
 ; ── ed_status_free — the upper free address, workend = clip_base - 1
 ; (below the text and its clipboard), in cols 29-32 of the status row
 ; at ed_scr; falls into st_hex4.  Clobbers A, X, Y, ed_tmp.
@@ -679,6 +682,7 @@ _line_back:                     ; ed_scr back to its line's start
         iny
         rts
 .endproc
+SEG_XCODE
 .endif
 
 ; ── ed_render_status — full status bar rebuild ────────────────
@@ -802,7 +806,13 @@ _line_back:                     ; ed_scr back to its line's start
         bcs @free
 .endif
 .ifndef PLATFORM_APART
-        jsr ed_status_free      ; cols 29-32 (ed_scr the status row)
+        ; cols 29-32 (ed_scr the status row), cold code.  Cold code calls
+        ; ed_render_status too: inside its CCALL the bank helpers are
+        ; no-ops, where a nested CCALL's cold_leave would bank the KERNAL
+        ; in under it
+        KERNAL_BANK out
+        jsr ed_status_free
+        KERNAL_BANK in
 .endif
 .ifdef PLATFORM_GEOMETRY
         rts                     ; (the position went first)
