@@ -671,12 +671,10 @@ _line_back:                     ; ed_scr back to its line's start
         dex
         bpl @byte
         rts
-@dig:   cmp #10                 ; 0-9: $30-$39; a-f: $01-$06
-        bcs @af
-        ora #$30
-        .byte $2C               ; (bit abs: skips the sbc)
-@af:    sbc #9                  ; (C=1)
-        ora #$80                ; reversed
+@dig:   cmp #10                 ; reversed: 0-9 $B0-$B9, a-f $81-$86
+        bcc :+
+        sbc #$39                ; a-f: borrows (C = 0), so the adc
+:       adc #$B0                ;   makes n - 9 + $80; 0-9: n + $B0
         SCR_STA ed_scr
         iny
         rts

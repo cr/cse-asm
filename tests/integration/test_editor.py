@@ -1058,3 +1058,15 @@ class TestRenderCharacters:
         row = emu.screen_text(22)
         assert row[1:16] == "10:abcdefghijkl" and row[16:18] == "  ", repr(row)
         assert row[19:24] == "   w:", repr(row)
+
+    @pytest.mark.parametrize("clip_base", [0xA0F1, 0x5C3B])
+    def test_the_work_field_shows_workend(self, cse_prg, clip_base):
+        """editor.md § Screen layout: `w:` the workspace's start, `-`,
+        and workend = clip_base - 1 in cols 29-32, four hex digits, the
+        letters lowercase (ed_status_free, st_hex4)."""
+        emu = make_emu(cse_prg)
+        base = emu.sym("clip_base")
+        emu.memory[base], emu.memory[base + 1] = clip_base & 0xFF, clip_base >> 8
+        emu.jsr(emu.sym("ed_render_status"))
+        row = emu.screen_text(22)
+        assert row[22:33] == f"w:0800-{clip_base - 1:04x}", repr(row)
