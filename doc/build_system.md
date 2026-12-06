@@ -40,6 +40,7 @@
 | [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 75 s budget — 60 s until C8b, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), 80 columns (`test_c128_vdc_display.py`), the transitions (`test_c128_transit.py`), the monitor and the debugger (`test_c128_monitor.py`), the source editor (`test_c128_source_editor.py`), the disk on a virtual 1541 (`test_c128_disk.py`), the D71's boot sector, `autoboot.c128` and the loader's theme handoff (`test_c128_autoboot.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/emulator/test_c128_boot.py`](../tests/emulator/test_c128_boot.py) | test contract (Tier X on x128) — x128 boots `rom/`'s pinned C128 ROMs, and a typed BASIC program leaves the same screen on x128 and on C128Emu; the c128 release PRG, `RUN` on both, shows the same splash and prompt |
 | [`tests/emulator/test_c128_d71.py`](../tests/emulator/test_c128_d71.py) | test contract (Tier X on x128) — the c128 D71 (`make disk PLATFORM=c128`) on a true-drive 1571: the power-on boot (`BOOTING` and the message, `autoboot.c128`) to the prompt in the stub's colours, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)); an `a` there — its names under the I/O with the real MMU and interrupts |
+| [`tests/emulator/test_c128_exo.py`](../tests/emulator/test_c128_exo.py) | test contract (Tier X on x128) — the c128's exomized PRG: the C128 SFX enters the loader with the run premise (`c128_premise.json`, X and P's C/Z excepted); the D64 on a true-drive 1541, `LOAD"CSE",8` and `RUN` to the prompt ([§ The c128 builds](#the-c128-builds)) |
 | [`tests/xmega65.py`](../tests/xmega65.py) | implementation — the xmega65 driver (headless start on a cloned SD image, optionally with a given ROM on it and a PRG it runs or a D81 it autoloads; uartmon commands; typing through the `ADDKEY` driver, `addkeys()`, and one key until it is taken, `type_key()`; a breakpoint hit in a given base page, `run_to_page()`; the mounted D81 read back, `mounted_d81()`; why Tier X cannot run here, `missing()`) for Tier X and the M65Emu recordings |
 | [`tests/unit/test_xmega65.py`](../tests/unit/test_xmega65.py) | test contract — the driver's `run_to`: the registers at the hit |
 | [`dev/capture_m65_golden.py`](../dev/capture_m65_golden.py) | implementation — records `m65_cpu.json` in xmega65 |
@@ -741,12 +742,15 @@ no loader: the KERNAL's reset scan calls the header's cold-start
 entry.  The two installations differ in two configuration bytes and
 the bodies of two macros.
 
-**The disk image** (C5): `make disk PLATFORM=c128` builds the release
-PRG and writes `build/release/c128/cse.d71` — a 1571 image,
-double-sided, the C128's distribution media (the operator, 2026-12-02)
-— with the PRG as `cse`, uncompressed, and its boot (the operator,
-2026-12-06): the C128 boots the disk at power-on, RESET or `BOOT`, and
-`LOAD"CSE",8` and `RUN` start it as before.  `dev/c128_autoboot.py`
+**The disk images** (C5; the operator, 2026-12-02 and 2026-12-06):
+`make disk PLATFORM=c128` builds the release PRG, exomizes it with the
+C128's decruncher (`exomizer sfx sys -t128 -n -q`: `cse-c128-exo.prg`,
+23 683 → 18 175 B), and writes two images with it as `cse`, as the
+C64's D64 holds its `-exo.prg`: `build/release/c128/cse.d71` — a 1571
+image, double-sided — with its boot (the C128 boots the disk at
+power-on, RESET or `BOOT`), and `build/release/c128/cse.d64` — a 1541's
+image, the PRG alone, for the C128 owners with a 1541 (`LOAD"CSE",8`
+and `RUN`, on either disk).  `dev/c128_autoboot.py`
 writes the two parts:
 
 - the **boot sector**, track 1 sector 0 (the KERNAL reads it into
@@ -780,12 +784,21 @@ writes the two parts:
   the five over the build's theme when the marker is there
   ([loader.md](modules/loader.md), *On c128*).  No quit check, as the
   c65's line 5 has: `Q` on the C128 ends at `READY.`, it does not
-  reboot.  Exomizer's C128 decruncher would
-leave its own machine at the `SYS`, not the run premise the loader is
-recorded against (`c128_premise.json`), and a 1571 loads the raw PRG
-with the KERNAL's fast serial: the release ships it raw on this D71
-(C7).  `make release PLATFORM=c128` writes the D71 too, as the m65's
-release writes its D81; `make disk PLATFORM=c128` is that release.  `make run PLATFORM=c128`
+  reboot.
+
+The SFX (its stub `SYS7181`, its decruncher at `$1C0D`, `sei` and
+`$FF00` = `$3F`) enters the loader at `$1C0D` with the machine a raw
+PRG's `RUN` gives it — recorded on x128 2026-12-06 against
+`c128_premise.json` (`tests/emulator/test_c128_exo.py`): SP, the stack
+above it, `$FF00`, the MMU, `$D030`, the port, the vectors, `$0A04`,
+the 40 / 80 flag and window, `$9D`, `$0A1C` and pages 2–3 equal; X and
+P's C and Z differ, which the loader's first instructions overwrite; in
+the zero page BASIC's current line (`$3B–$3C`, the stub's 311) and
+KERNAL / decruncher cells above `$9D`.  (C7 shipped the c128 raw on the
+assumption that the decruncher would leave its own machine; the
+recording refuted it.)  `make release PLATFORM=c128` writes both images
+too, as the m65's release writes its D81; `make disk PLATFORM=c128` is
+that release.  `make run PLATFORM=c128`
 builds that disk and starts `x128` with the user's own configuration
 (its ROMs, its window, the 40 / 80 key as set there), the release PRG
 injected and run as the C64's `make run` starts its PRG
@@ -1131,17 +1144,19 @@ blocks:
 what a release ships in `build/bundle/`: every release PRG, named
 `cse-<platform>[-<cpu>[-exo]].prg` — a platform's default CPU (`c64`:
 6510; `c128`: 6510, the only one; `m65`: 45GS02) without its part —
-and one disk image per platform, `cse-<platform>.d64` / `.d71` /
-`.d81`: nine files.
+and the disk images, `cse-<platform>.d64` / `.d71` / `.d81` (the c128
+both a D71 and a D64): nine files.
 
 | File | Is |
 |------|----|
 | `cse-c64.prg` | `release/6510/cse.prg` |
 | `cse-c64-exo.prg` | `release/6510/cse-exo.prg` |
-| `cse-c128.prg` | `release/c128/cse-c128.prg` (the c128 ships raw: [§ The c128 builds](#the-c128-builds)) |
+| `cse-c128.prg` | `release/c128/cse-c128.prg` |
+| `cse-c128-exo.prg` | `release/c128/cse-c128-exo.prg` (the C128's decruncher: [§ The c128 builds](#the-c128-builds)) |
 | `cse-m65.prg` | `release/m65/cse-m65.prg` (the m65 ships raw: [§ The m65 builds](#the-m65-builds)) |
 | `cse-c64.d64` | `cse` (the C64's exomizer build; the 6502's `cse-6502` until v1.1.1) |
-| `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128 PRG): `release/c128/cse.d71` |
+| `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128's exomizer build): `release/c128/cse.d71` |
+| `cse-c128.d64` | `cse` (the c128's exomizer build) alone, a 1541's: `release/c128/cse.d64` |
 | `cse-m65.d81` | `cse` (the m65 PRG), `autoboot.c65` (its boot stub) |
 
 The names on a disk carry no platform part.  The c64's image holds

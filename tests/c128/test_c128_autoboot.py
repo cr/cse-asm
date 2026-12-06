@@ -111,6 +111,10 @@ def test_the_d71_carries_the_boot(tmp_path):
                    check=True, capture_output=True)
     assert (tmp_path / "ab.prg").read_bytes() == \
         (ROOT / "build" / "release" / "c128" / "autoboot.prg").read_bytes()
+    subprocess.run(c1541 + ["-read", "cse", str(tmp_path / "cse.prg")],
+                   check=True, capture_output=True)                 # the SFX, as the
+    assert (tmp_path / "cse.prg").read_bytes() == \
+        (ROOT / "build" / "release" / "c128" / "cse-c128-exo.prg").read_bytes()   # C64's D64
 
 
 # ── the loader's handoff ─────────────────────────────────────────────

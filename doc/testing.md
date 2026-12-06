@@ -1353,7 +1353,7 @@ in `x128` (the KERNAL's fast serial), the power-on boot — `BOOTING` and the me
 source `s` listed and read back by `c1541` after `x128` quits, and
 (C8b) a PRG `l` into RAM 1 running into the source: the load pauses on
 the fast serial for `;!del src? y/n`, and after `y` every byte lands
-(~6 s, one `x128` for the module).  80 columns (C6): `tests/c128/conftest.py`'s
+(~6 s, one `x128` for the module).  `tests/emulator/test_c128_exo.py`: the c128's exomized PRG — the C128 SFX enters the loader with the run premise (`c128_premise.json`, X and P's C/Z excepted), and the c128's D64 on a true-drive 1541 loads and runs to the prompt (~4 s).  80 columns (C6): `tests/c128/conftest.py`'s
 `at_prompt_80` is the booted machine with the KERNAL's `SWAPPER` run
 before the PRG is installed (C128Emu boots in 40 columns: the 40/80
 key is not modelled), so CSE's cold start finds the VDC active; on it

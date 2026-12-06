@@ -325,7 +325,7 @@ endif
 ASM_OBJS = $(patsubst %,$(BUILD)/src/%.o,$(ASM_SRCS))
 
 .PHONY: _one
-ifneq ($(or $(filter debug,$(_PROFILE)),$(filter m65 c128,$(PLATFORM))),)
+ifneq ($(or $(filter debug,$(_PROFILE)),$(filter m65,$(PLATFORM))),)
 _one: $(PRG)
 	@printf "  %s  %s bytes  lbl %s syms\n" \
 	  "$(_LABEL)" "$$(wc -c < $(PRG) | tr -d ' ')" \
@@ -384,14 +384,19 @@ endif
 $(PRG): $(ASM_OBJS) $(LCFG) | $(BUILD)/
 	$(LD65) $(LFLAGS) -o $@ --dbgfile $(DBG) -m $(MAP) -Ln $(LBL) $(ASM_OBJS)
 
-# Exomizer SFX: self-extracting compressed PRG (for disk distribution)
+# Exomizer SFX: self-extracting compressed PRG (for disk distribution);
+# c128: the C128's decruncher (-t128) — it enters the loader at $1C0D with
+# a raw RUN's machine (build_system.md § The c128 builds, recorded on x128)
+ifeq ($(PLATFORM),c128)
+  _EXO_TARGET := -t128
+endif
 $(PRG_EXO): $(PRG)
 	@command -v $(EXOMIZER) >/dev/null 2>&1 || { \
 	  printf "\n  *** exomizer not found ***\n\n"; \
 	  printf "  Install via Homebrew:  brew install exomizer\n"; \
 	  printf "  Or from source:       https://bitbucket.org/magli143/exomizer\n\n"; \
 	  exit 1; }
-	$(EXOMIZER) sfx sys -n -q -o $@ $<
+	$(EXOMIZER) sfx sys $(strip $(_EXO_TARGET) -n) -q -o $@ $<
 
 # -----------------------------------------------------------------------
 # _dist — the c64 distribution D64: the compressed builds, the default
@@ -430,8 +435,12 @@ _d71:
 	$(C1541) -attach $(C128_D71) -bpoke 18 0 4 20 254
 	$(C1541) -attach $(C128_D71) -bwrite $(_REL)/c128/boot.bin 1 0 \
 	  -write $(_REL)/c128/autoboot.prg autoboot.c128 \
-	  -write $(_REL)/c128/cse-c128.prg cse
+	  -write $(_REL)/c128/cse-c128-exo.prg cse
 	@echo "  disk  cse.d71 (c128)"
+	@rm -f $(C128_D64)
+	$(C1541) -format "cse $(VERSION),01" d64 $(C128_D64) \
+	  -write $(_REL)/c128/cse-c128-exo.prg cse
+	@echo "  disk  cse.d64 (c128, a 1541's)"
 
 .PHONY: _dist
 _dist:
@@ -458,21 +467,24 @@ bundle:
 	cp $(_REL)/6510/cse.prg          $(BUNDLE)/cse-c64.prg
 	cp $(_REL)/6510/cse-exo.prg      $(BUNDLE)/cse-c64-exo.prg
 	cp $(_REL)/c128/cse-c128.prg     $(BUNDLE)/cse-c128.prg
+	cp $(_REL)/c128/cse-c128-exo.prg $(BUNDLE)/cse-c128-exo.prg
 	cp $(_REL)/m65/cse-m65.prg       $(BUNDLE)/cse-m65.prg
 	cp $(DIST_D64) $(DIST_D81) $(BUNDLE)/
 	cp $(C128_D71)                   $(BUNDLE)/cse-c128.d71
+	cp $(C128_D64)                   $(BUNDLE)/cse-c128.d64
 	@echo "  bundle  $$(ls $(BUNDLE) | wc -l | tr -d ' ') files in build/bundle"
 
 # -----------------------------------------------------------------------
 # disk — the C64 build's D64 (for quick iteration);
-#        m65: the release's D81; c128: the release PRG, uncompressed, as
-#        "cse" on build/release/c128/cse.d71, the C128's distribution
-#        media (build_system.md § The c128 builds: exomizer's C128 SFX
-#        would not leave the run premise)
+#        m65: the release's D81; c128: the release PRG exomized with the
+#        C128's decruncher as "cse" on build/release/c128/cse.d71 (with
+#        its boot) and cse.d64 (alone, a 1541's), as the C64's D64
+#        (build_system.md § The c128 builds)
 # -----------------------------------------------------------------------
 # Uses the release profile.
 D64 = $(ROOT)build/release/$(_$(CPU)_SUBDIR)/cse.d64
 C128_D71 = $(ROOT)build/release/c128/cse.d71
+C128_D64 = $(ROOT)build/release/c128/cse.d64
 C128_RUN_D71 = $(ROOT)build/release/c128/run.d71
 
 .PHONY: disk
@@ -669,7 +681,7 @@ help:
 	@printf "%-15s %s\n" ""             "  build/release/6510/cse*.prg"
 	@printf "%-15s %s\n" "debug"        "Build the C64 build with -g (full symbols; PLATFORM=m65 / c128: theirs)"
 	@printf "%-15s %s\n" ""             "  build/debug/6510/cse*.prg"
-	@printf "%-15s %s\n" "disk"         "Create D64 with the compressed PRG; PLATFORM=m65: the D81; c128: its D71"
+	@printf "%-15s %s\n" "disk"         "Create D64 with the compressed PRG; PLATFORM=m65: the D81; c128: its D71 and D64"
 	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (ROMSET=cbm|mega); PLATFORM=m65: xmega65; c128: x128"
 	@printf "%-15s %s\n" "tables"       "Regenerate the generated tables in src/ (the three generators)"
 	@printf "%-15s %s\n" "test"         "Run all pytest tests (builds debug + release)"

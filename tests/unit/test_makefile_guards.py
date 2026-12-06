@@ -218,17 +218,24 @@ def test_the_retired_6502_build_is_refused():
 
 # ── PLATFORM=c128: the disk image (C5) ─────────────────────────────
 
-def test_c128_disk_writes_its_d71_from_the_c128_release_prg():
+def test_c128_disk_writes_its_d71_and_d64_from_the_exomized_prg():
     """build_system.md § The c128 builds: `make disk PLATFORM=c128`
-    writes build/release/c128/cse.d71 — a D71, the C128's distribution
-    media — with the release PRG, uncompressed, as `cse`; never a D64
-    or an exomized PRG."""
+    exomizes the release PRG with the C128's decruncher
+    (cse-c128-exo.prg) and writes it as `cse` to build/release/c128/
+    cse.d71 (beside the boot) and to build/release/c128/cse.d64 (alone,
+    the 1541 owner's disk) — the C64's shape (the operator,
+    2026-12-06)."""
     r = _make_n("disk", "PLATFORM=c128")
     assert r.returncode == 0, r.stderr
-    write = [ln for ln in r.stdout.splitlines() if "-format" in ln or "-write" in ln]
-    assert any(re.search(r"-format .* d71 \S*build/release/c128/cse\.d71", ln) for ln in write), r.stdout
-    assert re.search(r"-write \S*build/release/c128/cse-c128\.prg cse\b", r.stdout)
-    assert ".d64" not in r.stdout and "-exo" not in r.stdout
+    out = r.stdout.replace("\\\n", " ")
+    assert re.search(r"exomizer sfx sys -t128 -n -q -o \S*build/release/c128/cse-c128-exo\.prg "
+                     r"\S*build/release/c128/cse-c128\.prg", out), out
+    assert re.search(r"-format .* d71 \S*build/release/c128/cse\.d71", out), out
+    assert re.search(r"-format .* d64 \S*build/release/c128/cse\.d64", out), out
+    writes = re.findall(r"-write (\S+) (\S+)", out)
+    assert [w for w in writes if w[1] == "cse"] == \
+        [(str(ROOT / "build/release/c128/cse-c128-exo.prg"), "cse")] * 2
+    assert not any(w[0].endswith("/cse-c128.prg") for w in writes)
 
 
 def test_c128_run_starts_x128_with_the_release_prg_and_a_d71_that_does_not_boot():
@@ -257,4 +264,5 @@ def test_c128_release_writes_its_d71():
     r = _make_n("release", "PLATFORM=c128")
     assert r.returncode == 0, r.stderr
     assert re.search(r"-format .* d71 \S*build/release/c128/cse\.d71", r.stdout), r.stdout
-    assert re.search(r"-write \S*build/release/c128/cse-c128\.prg cse\b", r.stdout)
+    assert re.search(r"-format .* d64 \S*build/release/c128/cse\.d64", r.stdout), r.stdout
+    assert re.search(r"-write \S*build/release/c128/cse-c128-exo\.prg cse\b", r.stdout)

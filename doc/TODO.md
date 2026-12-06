@@ -2573,7 +2573,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
-- [ ] **The c128's distribution mirrors the C64's: exomized on disk, a
+- [x] **The c128's distribution mirrors the C64's: exomized on disk, a
   D64 too** (the operator, 2026-12-06: *"There are plenty c128 users who
   only have a 1541, so the platform also needs a d41 with just the
   binary as distribution image. Both 1571 and 1541 especially are slow
@@ -2628,6 +2628,14 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   - **Cost:** 0 B in any PRG; the D71 and the D64 load 5.5 K less
     (on a 1541 at the KERNAL's ~400 B/s, ~14 s less; the decrunch
     ~1–2 s at 1 MHz).
+
+  **The operator: "Go."  Landed 2026-12-06** as the Delta: the
+  Makefile's exomizer rule takes `-t128` on the c128 (the C64's line
+  unchanged), the c128's `_one` builds the `-exo.prg` in release, `_d71`
+  writes it to the D71 and to `build/release/c128/cse.d64`, the bundle
+  nine files.  Tier X's new module (test_c128_exo.py) runs in ~4 s, not
+  the ~10 s estimated: the SFX's premise and the D64 on a 1541; the
+  D71's module boots the SFX.  PRG sizes unchanged.
 
 - [x] **`Q` on the c128 leaves the other display as CSE left it** (the
   operator, 2026-12-06: *"Q leaves the vdc screen filled with cse output
