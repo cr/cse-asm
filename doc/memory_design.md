@@ -1134,7 +1134,10 @@ addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
       0.1C00–0.FEFF  the user's program (workstart = $1C00, BASIC 7's text start)
       0.FF05–0.FFFF  RAM beneath the KERNAL: the KERNAL's copy of its interrupt page
                      (0.FF05–0.FF44) and the vectors (0.FFFA–0.FFFF), which an interrupt
-                     under $3F enters (a VIC cell, a bank-0 access); the rest the user's
+                     under $3F enters (a VIC cell, a bank-0 access); the rest the user's:
+                     0.FF45-0.FFF9 (181 B, the RAM copy of the jump table the KERNAL
+                     makes at boot and nothing runs: an all-RAM program's interrupt
+                     trampoline fits there)
 
     Bank 1, the RAM installation — the user's, the source, then CSE hanging from the top
       1.0400–        the user's (BASIC's variables)

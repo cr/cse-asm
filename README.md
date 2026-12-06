@@ -1316,7 +1316,11 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
 | Region | Address | Use |
 |--------|---------|-----|
 | Your zero page | `$02`–`$8f` | Your variables (CSE keeps its own apart, as on the C64) |
-| KERNAL | `$0090`–`$01ff`, `$02a2`–`$03ff`, `$0a00`–`$0aff`, `$1000`–`$10ff` (the function keys), `$ff00`–`$ffff` | The KERNAL's, which CSE uses for the screen, the keys and the disk |
+| KERNAL | `$0090`–`$01ff`, `$02a2`–`$03ff`, `$0a00`–`$0aff`, `$1000`–`$10ff` (the function keys) | The KERNAL's, which CSE uses for the screen, the keys and the disk |
+| The top page | `$ff00`–`$ff04` | The MMU's registers, in every bank |
+| | `0.ff05`–`0.ff44`, `0.fffa`–`0.ffff` | **Hands off**: the KERNAL's interrupt entries and the vectors in bank 0's RAM — an interrupt or a break while your program runs with the KERNAL banked out goes through them, and CSE with it (`m`, `.` and `f` refuse to write there) |
+| | `0.ff45`–`0.fff9` | **Yours**: 181 bytes in bank 0 (the RAM copy of the KERNAL's jump table, which nothing runs) — room for your own interrupt trampoline in an all-RAM configuration, beside the KERNAL's entries |
+| | `1.ff05`–`1.ffff` | CSE's (bank 1's top page) |
 | CSE's way in and out | `$0200`–`$02a1` | BASIC's input buffer: CSE's routines in common RAM |
 | BASIC's low memory | `$0800`–`$09ff`, `$0b00`–`$0fff`, `$1100`–`$1bff` | Yours: BASIC does not run while CSE or your program has the machine (write `$1100`–`$12ff` and BASIC finds your bytes after `Q`) |
 | Workspace | `0.1c00`–`0.feff` | Your programs and data |
