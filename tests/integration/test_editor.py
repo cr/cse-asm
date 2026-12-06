@@ -805,10 +805,10 @@ class TestClipboardFullBuffer:
         post = b"EF"
         lo = end - len(post)
         pre = bytearray(b"Z" * (lo - base))
-        for k in range(29, len(pre), 30):
-            pre[k] = 0x0D                                   # lines of 29
-        pre[-len(last) - 1] = 0x0D                          # a last pre line
-        pre[-len(last):] = last
+        for k in range(len(pre) - len(last) - 1, -1, -30):
+            pre[k] = 0x0D                                   # lines of 29, counted from
+        pre[-len(last):] = last                             #   the end: the layout's
+                                                            #   size moves only the first
         m[base:lo] = pre
         m[lo:end] = post
         m[base - 3:base] = self.CLIP
