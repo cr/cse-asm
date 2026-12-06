@@ -1370,9 +1370,7 @@ peek_far:
 ; the resume installs; else C=0, the pointer as it was (debugger.md
 ; § swap_image).  Clobbers: A, Y.
 .segment "RODATA"
-SI_RUNS = 6
-si_bank: .byte 0, 0, BANK_IO, BANK_IO, BANK_IO, BANK_IO    ; the pointer's bank
-si_mb:   .byte 0, 0, MB_IO, MB_IO, MB_IO, MB_IO            ;   and megabyte
+SI_RUNS = 6                     ; runs 0-1 in bank 0, 2-5 in the I/O (FFD.3xxx)
 si_hi:   .byte $01, $03, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI
 si_lo:   .byte $1C, $14, $20, $70, $30, $68   ; 0.011C 0.0314 $D020 $D070 $D030 $D068
 si_n:    .byte 4, 6, 2, 1, 1, 3
@@ -1381,12 +1379,15 @@ si_imh:  .byte >um_kmap, >um_vec, >um_vic, >(um_vic + 2), >BP_ABS(um_d030), >(um
 .segment "CODE"
 swap_image:
         ldy #SI_RUNS - 1
-@r:     lda 2,x
-        cmp si_bank,y
-        bne @n
-        lda 3,x
-        cmp si_mb,y
-        bne @n
+@r:     cpy #2                  ; C: an I/O run
+        lda 2,x                 ; the bank: 0, or BANK_IO
+        bcc :+
+        eor #BANK_IO
+:       bne @n
+        lda 3,x                 ; the megabyte: 0, or MB_IO
+        bcc :+
+        eor #MB_IO
+:       bne @n
         lda 1,x
         cmp si_hi,y
         bne @n

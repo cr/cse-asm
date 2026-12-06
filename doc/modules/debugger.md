@@ -393,9 +393,11 @@ REPL's CPU lens ([repl.md § Banks](repl.md#banks-m65), *The swapped
 cells*) and `peek_user` read and write through it, so a break's
 `m` shows the value the program had and an edit there is the value
 the resume installs.  `$00` / `$01` are the lens's own redirect
-(`userland_zp_buf`).  A table of five runs (RODATA, 35 bytes, seven
-columns of five): the bank, the megabyte, the offset's high and low
-byte, the length, the copy's address low and high.
+(`userland_zp_buf`).  A table of six runs (RODATA, 30 bytes, five
+columns of six): the offset's high and low byte, the length, the
+copy's address low and high; the bank and megabyte are the run's
+place in it — runs 0–1 in bank 0, 2–5 in the I/O (`BANK_IO`,
+`MB_IO`).
 
 ### arm_step_bp
 **In:** `step_next_lo`, `step_next_hi`
