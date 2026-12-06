@@ -106,9 +106,8 @@ platform:
 
 | Platform | File | What it is |
 |----------|------|------------|
-| C64 | `cse-c64.d64` | Disk image for VICE or a real 1541: `cse` (the 6510 build) and `cse-6502`, both compressed |
-| C64 | `cse-c64.prg`, `cse-c64-exo.prg` | The 6510 build — the default; it knows the illegal opcodes too — raw and exomizer-compressed |
-| C64 | `cse-c64-6502.prg`, `cse-c64-6502-exo.prg` | The 6502 build — legal opcodes only, a little smaller — raw and compressed |
+| C64 | `cse-c64.d64` | Disk image for VICE or a real 1541: `cse`, compressed |
+| C64 | `cse-c64.prg`, `cse-c64-exo.prg` | CSE for the C64 — it knows the illegal opcodes too — raw and exomizer-compressed |
 | C128 | `cse-c128.d71` | Disk image for x128 or a real 1571: `cse` |
 | C128 | `cse-c128.prg` | The C128 build |
 | MEGA65 | `cse-m65.d81` | Disk image for the MEGA65's drive, its SD card or xemu: `cse`, and `autoboot.c65`, which the MEGA65 boots and which starts `cse` in your colours |
@@ -920,12 +919,12 @@ assembler accepts and how the disassembler reads memory.  `u` shows
 and sets it in the REPL (`; cpu: 6502* 6510`, the active one
 starred); `.cpu` sets it in a source, from its line on.
 
-| Mode | Instructions | C64, 6510 build | C64, 6502 build | C128 | MEGA65 |
-|------|--------------|:---:|:---:|:---:|:---:|
-| `6502` | the 56 documented instructions | ✓ (at start) | ✓ | ✓ (at start) | ✓ |
-| `6510` | 6502 + the illegal opcodes | ✓ | | ✓ | |
-| `4510` | 6502 + the 4510's: the Z register, `bra`, `bsr`, `phx`/`ply`…, `trb`/`tsb`, `inw`/`dew`, `map`, the bit instructions | | | | ✓ |
-| `45gs02` | 4510 + the quad (`q`) and 32-bit pointer (`[ ]`) forms | | | | ✓ (at start) |
+| Mode | Instructions | C64 | C128 | MEGA65 |
+|------|--------------|:---:|:---:|:---:|
+| `6502` | the 56 documented instructions | ✓ (at start) | ✓ (at start) | ✓ |
+| `6510` | 6502 + the illegal opcodes | ✓ | ✓ | |
+| `4510` | 6502 + the 4510's: the Z register, `bra`, `bsr`, `phx`/`ply`…, `trb`/`tsb`, `inw`/`dew`, `map`, the bit instructions | | | ✓ |
+| `45gs02` | 4510 + the quad (`q`) and 32-bit pointer (`[ ]`) forms | | | ✓ (at start) |
 
 A mnemonic of another mode of the build is `;?cpu`; one that no mode
 of the build knows is `;?syntax`.  The debugger's steps follow the
@@ -1458,7 +1457,7 @@ leading `;` makes the row a comment, so RETURN on it does nothing.
 | Tag | Meaning |
 |-----|---------|
 | `;?syntax` | The command or instruction could not be parsed: unknown mnemonic or addressing mode, a branch out of reach, extra text after the arguments, a bad `r` field, a missing closing `"` |
-| `;?cpu` | Mnemonic isn't valid for the current CPU mode (`lax` in mode `6502` on the C64's 6510 build, `taz` in mode `6502` on the MEGA65) |
+| `;?cpu` | Mnemonic isn't valid for the current CPU mode (`lax` in mode `6502` on the C64, `taz` in mode `6502` on the MEGA65) |
 | `;?expr <detail>` | Expression error.  `<detail>` is one of: `exp val` (expected a value), `ovfl` (overflow), `exp )` (missing parenthesis), `undef` (undefined symbol), `div0` (divide by zero); on the MEGA65 also `range` (a value too wide for the argument) |
 | `;?bad val` | `b -N` with N not 1–8 |
 | `;?range` | An address outside your memory (`b`); on the MEGA65 a `C` colour out of its range; a save of 0 bytes; on the C128 an `l` to a place no KERNAL bank reaches; `h` / `f` / `T` with an END below START or a range over 64 K; `f` / `T` writing into CSE's memory (C64: the source text, CSE, `$e000`–`$ffff`; MEGA65: CSE's page, the DOS buffers, banks 2–3).  On the MEGA65 also a write by `m` or `.` into those, a breakpoint there or in the I/O, a start in a bank outside `$2000`–`$7fff` of banks 1, 4 and 5, and `h` / `f` / `T` with a CPU START and a flat END |
@@ -1521,10 +1520,9 @@ file `NAME`, until `; file` names your project again.
 
 ## On the C64
 
-- **Two builds.**  `cse` is the 6510 build: it starts in the `6502`
-  mode, and `u 6510` (or `.cpu 6510`) adds the illegal opcodes.
-  `cse-6502` knows the documented instructions only and is a little
-  smaller.  Everything else is the same.
+- **CPU modes.**  CSE starts in the `6502` mode, and `u 6510` (or
+  `.cpu 6510`) adds the illegal opcodes.  (v1.1 also shipped a 6502-only
+  build, `cse-6502`; v1.2 retires it — it saved little.)
 - **The screen** is the C64's 40 × 25.  A source line is 39 columns
   wide.
 - **Memory.**  CSE, your source and your program share the 64 K: the

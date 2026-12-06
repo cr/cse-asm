@@ -20,7 +20,8 @@ import sys
 
 import pytest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "dev"))
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "dev"))
 import mnemonic_tables as M                      # noqa: E402
 import instruction_set as I                      # noqa: E402
 
@@ -40,23 +41,19 @@ def test_each_set_holds_exactly_its_keys(cpu_set, n):
     assert len(_set_keys(cpu_set)) == n
 
 
-# ── oplen_tbl: the 6502 PRG's lengths against instruction_set.py (D-P4b-5) ──
+# ── oplen_tbl: the 6502 set's lengths against instruction_set.py (D-P4b-5) ──
 
-def test_oplen_tbl_in_the_6502_prg_matches_instruction_set():
-    """The 6502 build's debugger steps with the `oplen_tbl` linked into
-    its PRG.  Read it from the PRG and hold every opcode to
-    dev/instruction_set.py, the independent source: each row of the
-    6510 view has length 1 + its mode's operand bytes; an opcode no row
-    names has length 1."""
-    from conftest import _PER_CPU_PRG, _ensure_all_debug_built, SymbolTable
-    _ensure_all_debug_built()
-    prg_path, map_path = _PER_CPU_PRG["6502"]
-    data = prg_path.read_bytes()
-    load = data[0] | data[1] << 8
-    s = SymbolTable(map_path.with_suffix(".lbl"))
-    # oplen_tbl is RODATA: in the PRG at its load position.
-    off = s["oplen_tbl"] - s["__RODATA_RUN__"] + s["__RODATA_LOAD__"] - load + 2
-    tbl = data[off:off + 64]
+def test_oplen_tbl_matches_instruction_set():
+    """A debugger built for the plain 6502 (`CPU_6502`: no build since the
+    c64-6502's retirement, the code kept portable) steps with
+    `oplen_tbl`.  Read the generated table from src/oplen_tbl.s and hold
+    every opcode to dev/instruction_set.py, the independent source: each
+    row of the 6510 view has length 1 + its mode's operand bytes; an
+    opcode no row names has length 1."""
+    import re
+    text = (ROOT / "src" / "oplen_tbl.s").read_text()
+    tbl = bytes(int(h, 16) for h in re.findall(r"\$([0-9A-F]{2})", text.split("oplen_tbl:")[1]))
+    assert len(tbl) == 64
     length = [(tbl[op >> 2] >> ((op & 3) * 2)) & 3 for op in range(256)]
 
     named = set()

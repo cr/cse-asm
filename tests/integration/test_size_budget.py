@@ -9,7 +9,7 @@ Contract source: [doc/TODO.md § M65](../../doc/TODO.md#m65--the-45gs02-assemble
 target may move a C64 build into a new block.
 
 BUDGET is each build's unpacked release PRG size in whole 256-byte
-blocks: the two C64 builds' and the m65 build's
+blocks: the C64 build's (6510; the 6502's retired 2026-12-06) and the m65 build's
 ([build_system.md § Size gate](../../doc/build_system.md#size-gate)).
 Growth inside the current block is free; the gate fails only on a
 crossing.
@@ -26,7 +26,6 @@ BLOCK = 256
 
 # build → (release PRG, budget in whole 256-byte blocks)
 BUDGET = {
-    "c64-6502":   (ROOT / "build/release/6502/cse-6502.prg", 82),   # ≤ 20 992 B (2026-12-05: item 1, the l pre-check)
     "c64-6510":   (ROOT / "build/release/6510/cse.prg",      83),   # ≤ 21 248 B (2026-12-05: item 1, the l pre-check)
     "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  123),   # ≤ 31 488 B (2026-12-05: M5, M's MAP encoder)
 }
@@ -57,7 +56,6 @@ def test_release_prg_within_budget(release_built, build):
 # workspace is $0800 up to it.  A ratchet: a won page raises the floor
 # at a round's close; lowering it is a commit of its own.
 RUNTIME_FLOOR = {
-    "c64-6502": (ROOT / "build/release/6502/cse.map", 0x9500),   # Code review 9 (was $9100)
     "c64-6510": (ROOT / "build/release/6510/cse.map", 0x9500),
 }
 

@@ -494,10 +494,10 @@ def test_comment_and_unknown(rsyms, cmd, err):
     assert get_cur_addr(cpu, rsyms) == 0x1000
 
 
-# ── u: the CPU set per C64 build (build_system.md § Builds and CPU sets) ──
+# ── u: the C64 build's CPU set (build_system.md § Builds and CPU sets) ──
 
 import asm_dasm_runner as _R  # noqa: E402
-CPU_SETS = {c: list(_R.MT.CPU_SETS[c][1]) for c in ("6502", "6510")}
+CPU_SET = list(_R.MT.CPU_SETS["6510"][1])
 CPU_VALUE = dict(_R.MT.ASM_CPU)
 
 
@@ -514,22 +514,20 @@ def _u(prg, cmd, start=0):
     return emu.memory[emu.sym("asm_cpu")], decode_screen_codes(emu.screen_row(5))
 
 
-class TestCpuSetPerBuild:
-    @pytest.mark.parametrize("name", ["6510", "45gs02"])
-    def test_u_selects_exactly_the_set(self, cse_prg_per_cpu, name):
+class TestCpuSet:
+    @pytest.mark.parametrize("name", ["6502", "45gs02"])
+    def test_u_selects_exactly_the_set(self, cse_prg, name):
         """From the set's top member, so a selection changes asm_cpu:
-        `6510` is a member on one build only, `45gs02` on none."""
-        build = cse_prg_per_cpu[0].parent.name
-        top = CPU_VALUE[CPU_SETS[build][-1]]
-        got, _ = _u(cse_prg_per_cpu, f"u {name}", start=top)
-        assert got == (CPU_VALUE[name] if name in CPU_SETS[build] else top)
+        `6502` is a member, `45gs02` is not."""
+        top = CPU_VALUE[CPU_SET[-1]]
+        got, _ = _u(cse_prg, f"u {name}", start=top)
+        assert got == (CPU_VALUE[name] if name in CPU_SET else top)
 
-    def test_u_lists_the_set_and_marks_the_active_one(self, cse_prg_per_cpu):
-        build = cse_prg_per_cpu[0].parent.name
-        top = CPU_SETS[build][-1]
-        _, row = _u(cse_prg_per_cpu, "u", start=CPU_VALUE[top])
+    def test_u_lists_the_set_and_marks_the_active_one(self, cse_prg):
+        top = CPU_SET[-1]
+        _, row = _u(cse_prg, "u", start=CPU_VALUE[top])
         assert row.strip() == "; cpu: " + " ".join(
-            n + ("*" if n == top else "") for n in CPU_SETS[build])
+            n + ("*" if n == top else "") for n in CPU_SET)
 
 
 # ── . (dot): repl.md § `.` command input-shape matrix ────────

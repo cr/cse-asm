@@ -188,7 +188,7 @@ def test_introspect_only_when_1(value, on):
     assert ("-DINTROSPECT" in r.stdout) == on
 
 
-# ── PLATFORM=c64: the 6502 and 6510 builds (D-P4b-1) ───────────────
+# ── PLATFORM=c64: the 6510 build (D-P4b-1; the 6502's retired 2026-12-06) ──
 
 def test_an_unknown_c64_cpu_is_refused():
     """No c64 build has the 65C02: the CMOS mode has no build (D-P4b-1)."""
@@ -197,13 +197,23 @@ def test_an_unknown_c64_cpu_is_refused():
     assert "CPU=65c02" in r.stderr
 
 
-def test_c64_builds_are_the_6502_and_the_6510():
+def test_the_c64_build_is_the_6510s():
     r = _make_n("release")
     assert r.returncode == 0, r.stderr
     assert "-DPLATFORM_C64" in r.stdout and "-DPLATFORM_M65" not in r.stdout
     prgs = set(re.findall(r"build/\w+/(\w+)/cse[\w-]*\.prg", r.stdout))
-    assert prgs == {"6510", "6502"}
+    assert prgs == {"6510"}
+    assert "-DCPU_6502" not in r.stdout and "-DUSE_MN6" not in r.stdout
     assert "CMOS_SUPPORT" not in r.stdout and "cse-cmos" not in r.stdout
+
+
+def test_the_retired_6502_build_is_refused():
+    """build_system.md § Builds and CPU sets: the c64-6502 build is
+    retired (the operator, 2026-12-06); its code stays, built by the
+    test bundles."""
+    r = _make_n("release", "CPU=6502")
+    assert r.returncode != 0
+    assert "CPU=6502" in r.stderr and "retired" in r.stderr
 
 
 # ── PLATFORM=c128: the disk image (C5) ─────────────────────────────

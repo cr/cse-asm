@@ -115,9 +115,8 @@ rol a
 rol                  ; same as `rol a` — bare form = ACC
 ```
 
-The mnemonics of the build's CPU set — the 6502's on c64-6502, the
-6502's and the 6510's on c64-6510, the 6502's, 4510's and 45GS02's on
-the m65 build
+The mnemonics of the build's CPU set — the 6502's and the 6510's on
+the C64 and the C128, the 6502's, 4510's and 45GS02's on the m65 build
 ([build_system.md § Builds and CPU sets](build_system.md#builds-and-cpu-sets)).
 Operands support the full expression syntax (labels, arithmetic, lo/hi
 byte operators, etc.).

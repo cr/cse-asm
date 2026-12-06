@@ -3,11 +3,11 @@
 Owner: doc/build_system.md
 
 Contract source: [build_system.md § The release bundle](../../doc/build_system.md#the-release-bundle):
-`make bundle` leaves exactly the nine release files in build/bundle/,
+`make bundle` leaves exactly the seven release files in build/bundle/,
 named `cse-<platform>[-<cpu>[-exo]].prg` (a platform's default CPU
 without its part) and `cse-<platform>.d64` / `.d71` / `.d81`; each PRG
 is its release build byte for byte; the D64 holds the c64's exomizer
-builds, the default one (6510) as `cse` and the 6502's as `cse-6502`,
+build (6510) as `cse` (the c64-6502 build retired 2026-12-06),
 the D71 the c128's boot stub as `autoboot.c128`, then its raw PRG as
 `cse`, the D81 the m65's boot stub as
 `autoboot.c65`, the file the MEGA65 boots, then its PRG as `cse`; each
@@ -34,14 +34,11 @@ pytestmark = pytest.mark.skipif(C1541 is None, reason="no c1541 on PATH (VICE's 
 PRGS = {
     "cse-c64.prg":          REL / "6510" / "cse.prg",
     "cse-c64-exo.prg":      REL / "6510" / "cse-exo.prg",
-    "cse-c64-6502.prg":     REL / "6502" / "cse-6502.prg",
-    "cse-c64-6502-exo.prg": REL / "6502" / "cse-6502-exo.prg",
     "cse-c128.prg":         REL / "c128" / "cse-c128.prg",
     "cse-m65.prg":          REL / "m65" / "cse-m65.prg",
 }
 DISKS = {
-    "cse-c64.d64": {"cse": REL / "6510" / "cse-exo.prg",
-                    "cse-6502": REL / "6502" / "cse-6502-exo.prg"},
+    "cse-c64.d64": {"cse": REL / "6510" / "cse-exo.prg"},
     "cse-c128.d71": {"autoboot.c128": REL / "c128" / "autoboot.prg",  # the boot stub, first
                      "cse": REL / "c128" / "cse-c128.prg"},
     "cse-m65.d81": {"autoboot.c65": REL / "m65" / "autoboot.prg",   # the boot stub, first

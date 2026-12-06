@@ -33,38 +33,6 @@
     "symtab": 287
    }
   },
-  "c64-6502": {
-   "prg": 20706,
-   "modules": {
-    "addr_mode": 350,
-    "asm_err": 20,
-    "asm_line": 299,
-    "asm_src": 2758,
-    "breakpoints": 233,
-    "cse_io": 447,
-    "dasm": 331,
-    "dasm_tables": 530,
-    "debugger": 477,
-    "disk": 1114,
-    "editor": 3786,
-    "expr": 1062,
-    "gap_buffer": 832,
-    "loader": 138,
-    "log": 261,
-    "main": 1070,
-    "mem": 81,
-    "mn6": 41,
-    "mn6_tables": 246,
-    "mn_asm_tables": 66,
-    "mn_modes": 28,
-    "opcode_lookup": 39,
-    "oplen_tbl": 64,
-    "repl": 5301,
-    "screen": 305,
-    "strings": 540,
-    "symtab": 287
-   }
-  },
   "m65-45gs02": {
    "prg": 31357,
    "modules": {

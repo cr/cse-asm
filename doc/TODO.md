@@ -2384,7 +2384,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 - [ ] **The main suite back toward 60 s** once the v1.2 features
   stand: what to keep and what to drop (C7c ruling 5's cleanup).
 
-- [ ] **The c64-6502 build retired** (the operator, 2026-12-06:
+- [x] **The c64-6502 build retired** (the operator, 2026-12-06:
   *"Retire the 6502 build for the c64. The size gains are too small to
   justify the distribution complexity. The 6502-only code stays as the
   assembler/disassembler must remain portable."*)
@@ -2397,7 +2397,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     `PLATFORM=c64` refused with a message naming the retirement, as an
     unknown CPU is today); `build/{release,debug}/6502/`; the D64's
     `cse-6502` (the D64 holds `cse` alone); the bundle's
-    `cse-c64-6502.prg` and `cse-c64-6502-exo.prg` (seven files → five);
+    `cse-c64-6502.prg` and `cse-c64-6502-exo.prg` (nine files → seven);
     the size gate's c64-6502 budget and floor, `size-trend`'s and
     `macro-cost`'s c64-6502 rows, `dev/size_baseline.json`'s entry,
     `audit_doc_numbers.py`'s "PRG size 6502"; `make help`'s mentions.
@@ -2434,6 +2434,17 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   - **Cost:** C64 6510, m65, c128 0 B.  `make release` and the main
     suite lose one C64 link and its tests (a few seconds of the 70 s).
     Memory notes naming the 6502 build's size updated.
+
+  **Landed 2026-12-06** as the Delta.  On the way: the debugger's
+  `CPU_6502` step by `oplen_tbl` also stays (the 6502-only code), and
+  its table is now tested from the generated `src/oplen_tbl.s` against
+  `instruction_set.py` (it was read from the 6502 PRG); the stepping
+  path itself has no build or bundle that runs it.  `cse_prg_per_cpu`
+  is gone (its tests run on `cse_prg`), `.cpu`'s build-set test drops
+  its 6502-set case (the asm bundles' 6502 set covers it).  The bundle
+  is seven files (it was nine: the TODO's "seven → five" was a
+  miscount).  Generic "the C64 builds" wording elsewhere in the docs
+  left as is (the c64 platform's release and debug builds).
 
 **The c128 port, filed after its close:**
 - [x] **`C` in the active display's own colours; 2 MHz with the VDC**

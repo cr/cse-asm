@@ -20,10 +20,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MAKEFILE = (ROOT / "Makefile").read_text()
 
 # The Makefile names each build's -D set `_<cpu set>_DEFS` (m65: 45gs02).
-# The CMOS mode (65c02) has no build: its bundles' set lives in PROD_DEFS
-# alone (build_system.md § Builds and CPU sets).
-_MAKE_VAR = {c: f"_{c}_DEFS" for c in ("6502", "6510", "45gs02")}
-_NO_BUILD = {"65c02"}
+# The CMOS mode (65c02) and the plain 6502 (the c64-6502 build retired
+# 2026-12-06: its code kept portable) have no build: their bundles' sets
+# live in PROD_DEFS alone (build_system.md § Builds and CPU sets).
+_MAKE_VAR = {c: f"_{c}_DEFS" for c in ("6510", "45gs02")}
+_NO_BUILD = {"65c02", "6502"}
 
 
 def _makefile_var(var):
@@ -34,7 +35,7 @@ def _makefile_var(var):
 
 def test_prod_defs_match_makefile():
     assert set(PROD_DEFS) == set(_MAKE_VAR) | _NO_BUILD
-    assert "_65c02_DEFS" not in MAKEFILE
+    assert all(f"_{c}_DEFS" not in MAKEFILE for c in _NO_BUILD)
     for config, var in _MAKE_VAR.items():
         defs = [d for d in _makefile_var(var) if not d.startswith("-DTAB_WIDTH")]
         assert PROD_DEFS[config] == defs, config

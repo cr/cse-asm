@@ -150,9 +150,11 @@ Both assembler and disassembler respect the active CPU mode.
 
 Which modes a build offers is fixed at build time by its CPU set
 ([build_system.md § Builds and CPU sets](build_system.md#builds-and-cpu-sets)).
-A 6502-only build excludes all illegal code, saving space.  No
-target has a 65C02; the assembler and disassembler keep a tested CMOS
-mode for a later port to one.
+No target has a 65C02 or a plain 6502 (the c64-6502 build, which
+excluded the illegal code to save space, retired 2026-12-06: the
+saving was too small for a second distribution); the assembler and
+disassembler keep a tested CMOS mode and a tested plain-6502 set for a
+later port to either.
 
 **Expression calculator** (`?` command):
 

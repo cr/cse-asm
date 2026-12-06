@@ -3,9 +3,10 @@
 ;
 ; Packed opcode → instruction length, 64 bytes: 256 opcodes × 2 bits.
 ; byte = opcode >> 2; position = opcode & 3 (pos 0 = bits 1:0 … pos 3 = bits 7:6).
-; The 6510 view's lengths, for the 6502 build only (its views list no
-; illegal opcode); none on the 6510 and m65 builds (the debugger steps
-; by the disassembler's 6510 / 45GS02 length).
+; The 6510 view's lengths, for a CPU_6502 build only (its views list no
+; illegal opcode; no build since 2026-12-06, the code kept portable);
+; none on the 6510 and m65 builds (the debugger steps by the
+; disassembler's 6510 / 45GS02 length).
 
 .ifdef CPU_6502
         .export oplen_tbl

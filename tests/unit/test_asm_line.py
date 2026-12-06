@@ -15,7 +15,7 @@ range, branch reach, the accumulator against a label `A`, the bit-op
 digit.
 
 Bundles: asm_core per set — `asm_syms` (the CMOS mode), `asm_6510_syms`
-(c64-6510), `asm_6502_syms` (c64-6502, -DUSE_MN6).
+(c64-6510), `asm_6502_syms` (the plain-6502 portability set, -DUSE_MN6).
 """
 
 import pytest

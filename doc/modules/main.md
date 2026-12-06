@@ -13,7 +13,7 @@
 [testing.md § Principles](../testing.md#principles), item 9.  No dedicated test file
 for `main.s`; it is exercised at Tier I on the production PRG in
 [`tests/integration/test_kernel_transition.py`](../../tests/integration/test_kernel_transition.py):
-cold init (`test_cold_init` on both C64 builds: no
+cold init (`test_cold_init` on the C64 build: no
 `cse_brk_handler` / `cse_recover` on the way, BASIC's bytes planted in
 the ZP, `$80` kept, the VIC in CSE's text mode over a program's
 sprites, IRQs and VIC bank; `test_cold_init_terminal_state`), the BRK/NMI

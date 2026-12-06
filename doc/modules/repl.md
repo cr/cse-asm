@@ -2103,7 +2103,7 @@ line's move and the view are editor.s's cold `ed_go_line`
 and always prints them, the active one marked `*`
 (`; cpu: 6502* 6510`).  The modes are the build's CPU set
 ([build_system.md § Builds and CPU sets](../build_system.md#builds-and-cpu-sets)):
-the 6502 build offers 6502 alone, the 6510 build 6502 and 6510, the
+the C64 and C128 builds offer 6502 and 6510, the
 m65 build 6502, 4510 and 45gs02 (`; cpu: 6502 4510 45gs02*`).  The
 table lists the builds' names only: `65c02`, the CMOS mode's name in
 `cpu_names`, belongs to no build and so to no `u`.

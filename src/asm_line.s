@@ -421,7 +421,7 @@ _asm_line_core:
         ; asm_prof bits 7:6 are the key's category; a set holds only its
         ; own keys, so each set's gate sees only its own categories
         ; (asm_line.md § asm_cpu × category gate matrix):
-        ;   c64-6502              cat 00 only — no gate
+        ;   the plain 6502        cat 00 only — no gate
         ;   c64-6510              00 accept; 10 (illegal) on the 6510 only
         ;   the CMOS mode, m65    00 accept; 01 the extension profile on
         ;   (SET_EXT)             the set's upper CPUs, the NMOS one on the

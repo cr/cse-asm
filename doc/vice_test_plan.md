@@ -38,9 +38,7 @@ Run each PRG cleanly on a freshly-booted C64.
       starts as 6502 (`lax $ff` is `;?cpu`); after `u 6510`, illegal
       opcodes are accepted by `.`/`a` (e.g. `lax $ff`); `stz $12` is
       `;?syntax` (no CPU of the set has it).
-- [ ] **A2.** Same with `cse-6502-exo.prg` (6502 build).  Illegal
-      mnemonics are rejected by `.`/`a` with `;?syntax` (the 6502
-      build's classifier does not know them).
+- [ ] **A2.** *(retired 2026-12-06 with the c64-6502 build.)*
 
 ## B. Theme gallery
 

@@ -19,7 +19,7 @@ Lines are NUL-terminated; a $FF sentinel marks EOF for the mock reader.
 import pytest
 from py65.devices.mpu6502 import MPU
 
-from conftest import _AS, _PER_CPU_PRG, SymbolTable, _ensure_all_debug_built
+from conftest import _AS, SymbolTable
 
 _MAX_STEPS = 1_000_000  # safety limit for two-pass assembly
 
@@ -594,15 +594,13 @@ def _c64_assemble(cse_prg, source):
     return emu, emu.a | (emu.x << 8)
 
 
-@pytest.mark.parametrize("build,name,taken", [
-    ("6510", "6510", True), ("6502", "6510", False), ("6510", "6503", False)])
-def test_cpu_directive_takes_the_build_set(build, name, taken):
+@pytest.mark.parametrize("name,taken", [("6510", True), ("6503", False)])
+def test_cpu_directive_takes_the_build_set(cse_prg, name, taken):
     """assembler_syntax.md § .cpu: a member of the build's set is taken and
     governs the lines after it (`lax` is the 6510's); anything else is one
     error and the start CPU (the REPL's 6502) stays.  `stz` is no word on
-    either C64 set, one error at any CPU."""
-    _ensure_all_debug_built()
-    _, errors = _c64_assemble(_PER_CPU_PRG[build], f".cpu {name}\n.org $1000\nlax $12\nstz $12")
+    the C64's set, one error at any CPU."""
+    _, errors = _c64_assemble(cse_prg, f".cpu {name}\n.org $1000\nlax $12\nstz $12")
     cpu = name if taken else "6502"
     assert errors == (not taken) + (cpu != "6510") + 1
 

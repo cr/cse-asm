@@ -942,7 +942,7 @@ brk_stub:
 ; LDP — A := the instruction's byte + Y (step_next_pc's operand reads):
 ; c64 `lda (rp_ptr2),y` (2 bytes), m65 and c128 the disassembler's copy
 ; of them (_dasm_in: no far access).  LDP_AT the byte + off: the copy's
-; byte itself where there is one (all but the 6502 build).
+; byte itself where there is one (all but a CPU_6502 build).
 .macro LDP
   .ifdef PLATFORM_FAR
         lda _dasm_in,y
@@ -965,7 +965,7 @@ brk_stub:
 ; step_next_hi (0 = unused; the two slots are alike).
 ;
 ;   Linear:        step_next_lo = brk_pc + length: the disassembler's 6510
-;                  length (the 6502 build: oplen_tbl, the same lengths); on
+;                  length (a CPU_6502 build: oplen_tbl, the same lengths); on
 ;                  m65 its 45GS02 length, prefixes included
 ;   Cond branch:   STEP_INTO arms the taken target and the fall-through,
 ;                  STEP_OVER the fall-through; on m65 BBR / BBS and the

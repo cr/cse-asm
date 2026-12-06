@@ -49,12 +49,6 @@ def emu(cse_prg):
     return _loaded(cse_prg)
 
 
-@pytest.fixture
-def emu_per_cpu(cse_prg_per_cpu):
-    """Each production debug PRG in turn (6510 / 6502), loaded."""
-    return _loaded(cse_prg_per_cpu)
-
-
 def _bp_count(e):
     """The set user breakpoints (slots 0-7 of bp_table, 4 bytes each), counted
     here: a slot is set when its address is not $0000 (breakpoints.md
@@ -238,8 +232,8 @@ def _boot(cse_prg, planted):
     return e, hits
 
 
-def test_cold_init(cse_prg_per_cpu):
-    """On every C64 build (the Principle-16 fault was layout- and
+def test_cold_init(cse_prg):
+    """On the C64 build (the Principle-16 fault was layout- and
     CMOS-dependent): cold init reaches the prompt without ever entering
     cse_brk_handler or cse_recover (the silent fault-and-recover), in
     the REPL, no session.  From BASIC's zero page (step 2): CSE's ZP is
@@ -248,11 +242,11 @@ def test_cold_init(cse_prg_per_cpu):
     `vic_reset` (main.md § Layer 1): the VIC in CSE's text mode,
     sprites and its IRQs off, VIC bank 0, whatever a program before
     CSE left."""
-    clean, hits = _boot(cse_prg_per_cpu, planted=False)
+    clean, hits = _boot(cse_prg, planted=False)
     assert hits == [], f"cold init entered the fault path: {hits}"
     assert (clean.memory[clean.sym("state")], clean.memory[clean.sym("in_userland")],
             clean.memory[clean.sym("dbg_reason")]) == (1, 0, DBG_NONE)
-    dirty, hits = _boot(cse_prg_per_cpu, planted=True)
+    dirty, hits = _boot(cse_prg, planted=True)
     assert hits == []
     for name in ("in_userland", "warm_cont", "kernal_out",
                  "ed_prompt", "fk_chain", "ed_quote", "ed_undo"):
@@ -882,8 +876,8 @@ class TestArmStepBp:
     patch_all passes by — its saved byte is not cleared (no reader looks
     at an unarmed slot's other bytes)."""
 
-    def test_an_unarmed_slot_is_address_0_its_saved_byte_kept(self, emu_per_cpu):
-        e = emu_per_cpu
+    def test_an_unarmed_slot_is_address_0_its_saved_byte_kept(self, emu):
+        e = emu
         sb = e.sym("step_bp")
         for i, b in enumerate([0x78, 0x56, 0xCD, 0x01, 0x34, 0x12, 0xAB, 0x01]):
             e.memory[sb + i] = b                    # a past step's slots
@@ -914,10 +908,11 @@ class TestNmosStep:
         e.jsr(e.sym("step_next_pc"))
         return e.read_word(e.sym("step_next_lo")), e.read_word(e.sym("step_next_hi"))
 
-    def test_every_linear_opcode_steps_by_its_6510_length(self, emu_per_cpu):
-        """Both builds (the 6502 build from oplen_tbl, the 6510 build from
-        the disassembler's 6510 view): every linear opcode by the 6510
-        view's length (dev/instruction_set.py; 1 for an opcode no row
+    def test_every_linear_opcode_steps_by_its_6510_length(self, emu):
+        """The C64 build (from the disassembler's 6510 view; a CPU_6502
+        debugger, no build since 2026-12-06, steps from oplen_tbl —
+        test_mnemonic_tables.py holds that table): every linear opcode by
+        the 6510 view's length (dev/instruction_set.py; 1 for an opcode no row
         names)."""
         import sys
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "dev"))
@@ -929,7 +924,7 @@ class TestNmosStep:
         for op in range(256):
             if op in flow or op & 0x1F == 0x10:
                 continue
-            got = self._next(emu_per_cpu, [op, 0x34, 0x12])
+            got = self._next(emu, [op, 0x34, 0x12])
             assert got == (0x1000 + want[op], 0), f"${op:02X}: {got[0] - 0x1000}"
 
     def test_jmp_ind_wraps_the_page(self, emu):

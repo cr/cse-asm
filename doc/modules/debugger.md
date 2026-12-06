@@ -332,7 +332,7 @@ the 6510, m65 and c128 builds the disassembler decodes the instruction
 in the view of the CPU that runs the program — the 6510, the 45GS02 —
 (`dasm_insn`, X = that view, `asm_cpu` untouched), and the operands are
 read from its copy, `_dasm_in` (c64: a branch's offset through
-`rp_ptr2`, as on the 6502 build).
+`rp_ptr2`, as a `CPU_6502` build reads it).
 **Out:** `step_next_lo` = where the step stops, `step_next_hi` = a
 second stop for a branch under STEP_INTO; 0 = none (both 0 for BRK).
 **Clobbers:** A, X, Y, `rp_ptr`, `rp_ptr2`; on the 6510, m65
@@ -452,11 +452,11 @@ mem.s's (c64; on m65 zp.s's base-page cells `$06–$07`).
 `userland_zp_buf`; m65: `stub_user`, `brk_stub`, `far_user`),
 breakpoints (`patch_all`, `step_bp`, `dbg_step_clear`, `dbg_bp_hit`;
 `step_bp_arm` on m65, `bp_slot_put` on c128), cse_io (c128: `raw_page`, `in_common`'s and
-`ram_at_view`'s page), oplen_tbl (the 6502 build) or dasm (the 6510 and m65 builds:
+`ram_at_view`'s page), oplen_tbl (a `CPU_6502` build: none since 2026-12-06, the code kept portable) or dasm (the 6510 and m65 builds:
 `dasm_insn`, `_dasm_in`), zp (`rp_ptr`, `rp_ptr2`, `lens_ptr` and `rp_tmp` on m65,
-`in_userland`, `dbg_reason`; `_dasm_ptr` but on the 6502 build, `_dasm_pfx` on m65; on m65
+`in_userland`, `dbg_reason`; `_dasm_ptr` but on a `CPU_6502` build, `_dasm_pfx` on m65; on m65
 `userland_zp_buf`, `um_map`, `um_d030`, `vec_buf`); `.include`s `bp.inc`, and
-`cpu_set.inc` but on the 6502 build (`ASM_CPU_6510`, `ASM_CPU_45GS02`)
+`cpu_set.inc` but on a `CPU_6502` build (`ASM_CPU_6510`, `ASM_CPU_45GS02`)
 and `run_state.inc` (`MODE_JUMP`, `MODE_RESUME`)
 
 ## Debug session
@@ -622,7 +622,7 @@ leaves a disabled slot behind.
 
 | Instruction at `brk_pc` | `step_next_lo` | `step_next_hi` |
 |---|---|---|
-| linear | `PC + length`, the 6510's lengths whatever `asm_cpu` holds: on the 6510 build the disassembler's (`dasm_insn` in the view X = 1), on the 6502 build `oplen_tbl` (its views list no illegal opcode) | — |
+| linear | `PC + length`, the 6510's lengths whatever `asm_cpu` holds: on the 6510 build the disassembler's (`dasm_insn` in the view X = 1), on a `CPU_6502` build `oplen_tbl` (its views list no illegal opcode; no such build since 2026-12-06) | — |
 | conditional branch, `t` | taken target | `PC + 2` |
 | conditional branch, `o` | `PC + 2` | — |
 | `JMP abs` | operand | — |

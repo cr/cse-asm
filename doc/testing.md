@@ -1854,7 +1854,7 @@ session, copied into each test, not a cold start per test
     placement, row minimality, no foreign entries per CPU set) is
     pinned by the generator's own checks, which raise;
     `tests/unit/test_mnemonic_tables.py` keeps each set's keys, the
-    `oplen_tbl` in the 6502 PRG against `instruction_set.py` and the
+    generated `oplen_tbl` against `instruction_set.py` and the
     hash seed's independence.
 
     **TDD Maintenance rule.**  Axiomatic modules are not flagged

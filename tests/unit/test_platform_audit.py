@@ -371,12 +371,12 @@ def _map_segment_end(map_path, name):
     return int(m.group(2), 16)
 
 
-def test_c64_border_code_lies_below_basic_rom(cse_prg_per_cpu):
+def test_c64_border_code_lies_below_basic_rom(cse_prg):
     """userland_contract.md § 5.3: every routine that runs while the
     program's $01 is live is in the BORDER segment (read from the debug
     build's debug info), and that segment ends below $A000 in both the
-    debug and the release map of each C64 build."""
-    _, map_path = cse_prg_per_cpu
+    debug and the release map of the C64 build."""
+    _, map_path = cse_prg
     map_path = pathlib.Path(map_path)
     seg = _dbg_label_segments(map_path.with_suffix(".dbg"))
     outside = {n: seg.get(n) for n in BORDER_SYMBOLS if seg.get(n) != "BORDER"}

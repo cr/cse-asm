@@ -24,11 +24,10 @@
 #   themes       List the colour themes
 #   help         Show this message
 #
-# CPU= selects the target for run/disk/size (default: 6510).
-# Both 'release' and 'debug' always build the two C64 builds (6510, 6502):
-#   build/release/{6510,6502}/cse*.prg   (optimized + exomizer)
-#   build/debug/{6510,6502}/cse*.prg     (with -g, full .lbl)
-# PLATFORM=m65 builds the m65 one instead (build/{release,debug}/m65).
+# The C64 build is the 6510's:
+#   build/release/6510/cse*.prg   (optimized + exomizer)
+#   build/debug/6510/cse*.prg     (with -g, full .lbl)
+# PLATFORM=m65 / c128 build theirs instead (build/{release,debug}/m65, c128).
 #
 # The VS64 extension manages build/build.ninja for IDE builds; this
 # Makefile is the command-line interface and covers the full pipeline.
@@ -77,15 +76,14 @@ else ifneq ($(PLATFORM),c64)
 endif
 
 # ── CPU target selection ──────────────────────────────────────────────────
-# CPU= selects target for run/disk/size.  release/debug build both.
 # Each build serves a CPU set; DEFAULT_CPU is the asm_cpu it starts with
 # (`.cpu` / `u` switch within the set).  See doc/build_system.md
 # § Builds and CPU sets.
-# make CPU=6502   → mn6 classifier; CPU set 6502; starts as 6502
-# make CPU=6510   → mn7 classifier; CPU set 6502, 6510; starts as 6502
-#                   (the default target)
-# Any other CPU is refused.  No target has the 65C02: the assembler's CMOS
-# mode (CPU_65C02, CMOS_SUPPORT) is built only as test bundles.
+# CPU=6510 (the C64's one) → mn7 classifier; CPU set 6502, 6510; starts
+#                   as 6502
+# Any other CPU is refused.  The c64-6502 build (mn6, the legal set) is
+# retired (2026-12-06): its code (CPU_6502, USE_MN6) stays, built only as
+# test bundles, as the assembler's CMOS mode (CPU_65C02, CMOS_SUPPORT) is.
 CPU ?= 6510
 
 # ── ROM set selection ────────────────────────────────────────────────────
@@ -123,15 +121,14 @@ _6510_MN      = mn7 mn7_tables
 _6510_SUBDIR  = 6510
 _6510_PRG     = cse.prg
 
-_6502_DEFS    = -DCPU_6502 -DUSE_MN6 -DDEFAULT_CPU=0 -DCPU_CEIL=0 -DTAB_WIDTH=$(TAB_WIDTH)
-_6502_MN      = mn6 mn6_tables
-_6502_SUBDIR  = 6502
-_6502_PRG     = cse-6502.prg
-
 ifeq ($(PLATFORM),c64)
-  ifeq ($(filter 6510 6502,$(CPU)),)
+  ifneq ($(CPU),6510)
     ifneq ($(filter-out $(_NON_PRG_GOALS),$(or $(MAKECMDGOALS),all)),)
-      $(error CPU=$(CPU): no such c64 build; CPU=6510 and CPU=6502 are)
+      ifeq ($(CPU),6502)
+        $(error CPU=6502: the c64-6502 build is retired (2026-12-06); the C64 build is CPU=6510)
+      else
+        $(error CPU=$(CPU): no such c64 build; CPU=6510 is)
+      endif
     endif
   endif
 endif
@@ -265,7 +262,6 @@ release:
 else
 release:
 	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=release _LABEL="6510  cse.prg"
-	@$(MAKE) --no-print-directory _one CPU=6502  _PROFILE=release _LABEL="6502  cse-6502.prg"
 	@$(MAKE) --no-print-directory _dist
 endif
 
@@ -286,7 +282,6 @@ debug:
 else
 debug:
 	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=debug _LABEL="6510  cse.prg"
-	@$(MAKE) --no-print-directory _one CPU=6502  _PROFILE=debug _LABEL="6502  cse-6502.prg"
 endif
 
 # -----------------------------------------------------------------------
@@ -442,8 +437,7 @@ _d71:
 _dist:
 	@rm -f $(DIST_D64)
 	$(C1541) -format "cse $(VERSION),01" d64 $(DIST_D64) \
-	  -write $(_REL)/6510/cse-exo.prg cse \
-	  -write $(_REL)/6502/cse-6502-exo.prg cse-6502
+	  -write $(_REL)/6510/cse-exo.prg cse
 	@echo "  disk  $$($(C1541) -attach $(DIST_D64) -list 2>/dev/null | grep -c prg) files on cse-c64.d64"
 
 # -----------------------------------------------------------------------
@@ -463,8 +457,6 @@ bundle:
 	@rm -f $(BUNDLE)/cse-*
 	cp $(_REL)/6510/cse.prg          $(BUNDLE)/cse-c64.prg
 	cp $(_REL)/6510/cse-exo.prg      $(BUNDLE)/cse-c64-exo.prg
-	cp $(_REL)/6502/cse-6502.prg     $(BUNDLE)/cse-c64-6502.prg
-	cp $(_REL)/6502/cse-6502-exo.prg $(BUNDLE)/cse-c64-6502-exo.prg
 	cp $(_REL)/c128/cse-c128.prg     $(BUNDLE)/cse-c128.prg
 	cp $(_REL)/m65/cse-m65.prg       $(BUNDLE)/cse-m65.prg
 	cp $(DIST_D64) $(DIST_D81) $(BUNDLE)/
@@ -472,7 +464,7 @@ bundle:
 	@echo "  bundle  $$(ls $(BUNDLE) | wc -l | tr -d ' ') files in build/bundle"
 
 # -----------------------------------------------------------------------
-# disk — single-CPU D64 (for quick iteration with make CPU=... disk);
+# disk — the C64 build's D64 (for quick iteration);
 #        m65: the release's D81; c128: the release PRG, uncompressed, as
 #        "cse" on build/release/c128/cse.d71, the C128's distribution
 #        media (build_system.md § The c128 builds: exomizer's C128 SFX
@@ -615,7 +607,6 @@ endif
 .PHONY: size-trend size-baseline macro-cost _release-all _print-asm
 _release-all:
 	@$(MAKE) --no-print-directory _one CPU=6510 _PROFILE=release _LABEL="6510 cse.prg"
-	@$(MAKE) --no-print-directory _one CPU=6502 _PROFILE=release _LABEL="6502 cse-6502.prg"
 	@$(MAKE) --no-print-directory _one PLATFORM=m65 _PROFILE=release _LABEL="m65   cse-m65.prg"
 	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=release _LABEL="c128  cse-c128.prg"
 size-trend: _release-all
@@ -674,16 +665,16 @@ themes:
 .PHONY: help
 help:
 	@printf "%-15s %s\n" "all"          "Build release (default)"
-	@printf "%-15s %s\n" "release"      "Build the two C64 builds, optimized + exomizer + D64 (PLATFORM=m65: m65)"
-	@printf "%-15s %s\n" ""             "  build/release/{6510,6502}/cse*.prg"
-	@printf "%-15s %s\n" "debug"        "Build the two C64 builds with -g (full symbols; PLATFORM=m65: m65)"
-	@printf "%-15s %s\n" ""             "  build/debug/{6510,6502}/cse*.prg"
-	@printf "%-15s %s\n" "disk"         "Create D64 with compressed PRG (CPU=6510|6502); PLATFORM=m65: the D81; c128: its D71"
-	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (CPU=, ROMSET=cbm|mega); PLATFORM=m65: xmega65; c128: x128"
+	@printf "%-15s %s\n" "release"      "Build the C64 build, optimized + exomizer + D64 (PLATFORM=m65 / c128: theirs)"
+	@printf "%-15s %s\n" ""             "  build/release/6510/cse*.prg"
+	@printf "%-15s %s\n" "debug"        "Build the C64 build with -g (full symbols; PLATFORM=m65 / c128: theirs)"
+	@printf "%-15s %s\n" ""             "  build/debug/6510/cse*.prg"
+	@printf "%-15s %s\n" "disk"         "Create D64 with the compressed PRG; PLATFORM=m65: the D81; c128: its D71"
+	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (ROMSET=cbm|mega); PLATFORM=m65: xmega65; c128: x128"
 	@printf "%-15s %s\n" "tables"       "Regenerate the generated tables in src/ (the three generators)"
-	@printf "%-15s %s\n" "test"         "Run all pytest tests (builds both debug + release)"
+	@printf "%-15s %s\n" "test"         "Run all pytest tests (builds debug + release)"
 	@printf "%-15s %s\n" "check-roms"   "Fail with copy instructions if rom/kernal_cbm.bin is missing"
-	@printf "%-15s %s\n" "size"         "Size breakdown of selected PRG (CPU=)"
+	@printf "%-15s %s\n" "size"         "Size breakdown of the platform's PRG"
 	@printf "%-15s %s\n" "size-trend"   "Every release build against dev/size_baseline.json (CDD Code Review)"
 	@printf "%-15s %s\n" "size-baseline" "Record dev/size_baseline.json (at a Code Review round's close)"
 	@printf "%-15s %s\n" "macro-cost"   "Each macro's sites and expanded bytes per release build"
@@ -693,8 +684,8 @@ help:
 	@printf "%-15s %s\n" "themes"       "List available color themes"
 	@printf "%-15s %s\n" "help"         "Show this message"
 	@printf "\nOptions (prefix any target):\n"
-	@printf "  %-20s %s\n" "PLATFORM=c64|m65"    "platform (default: c64; m65: one PRG, its D81)"
-	@printf "  %-20s %s\n" "CPU=6510|6502" "target CPU (default: 6510)"
+	@printf "  %-20s %s\n" "PLATFORM=c64|m65|c128" "platform (default: c64; m65, c128: one PRG, its disk)"
+	@printf "  %-20s %s\n" "CPU=6510"      "the C64 build's CPU (the only one; 6502 retired)"
 	@printf "  %-20s %s\n" "THEME=NAME|BGF"      "colour theme (default: CONCRETE)"
 	@printf "  %-20s %s\n" "TAB_WIDTH=N"         "editor tab width, 1|2|4|8|16|32 (default: 8)"
 	@printf "  %-20s %s\n" "VERSION=STRING"      "version string (default: $(VERSION))"

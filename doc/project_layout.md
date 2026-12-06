@@ -124,8 +124,8 @@ cse/
 │
 └── build/                  Build output (git-ignored;
                             build_system.md § Directory layout)
-    ├── release/{6510,6502,m65}/    Optimized PRGs, exomizer SFX, map, lbl, objects
-    ├── debug/{6510,6502,m65}/      -g PRGs with full .lbl
+    ├── release/{6510,m65,c128}/    Optimized PRGs, exomizer SFX, map, lbl, objects
+    ├── debug/{6510,m65,c128}/      -g PRGs with full .lbl
     ├── cse-c64.d64         Distribution D64 (both CPU variants, compressed)
     ├── cse-m65.d81         Distribution D81 of the m65 build (the raw PRG)
     ├── bundle/             The release bundle (make bundle)

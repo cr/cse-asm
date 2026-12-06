@@ -16,7 +16,7 @@ Fixtures provided
 -----------------
 asm_syms        — asm_core bundle, the CMOS mode (65c02 PROD_DEFS, CMOS_SUPPORT)
 asm_6510_syms   — asm_core bundle, 6510 PROD_DEFS (no CMOS_SUPPORT)
-asm_6502_syms   — asm_core bundle, 6502 PROD_DEFS (USE_MN6)
+asm_6502_syms   — asm_core bundle, 6502 PROD_DEFS (USE_MN6; the portability set)
 dasm_bundle(c)  — dasm bundle per CPU set (c ∈ PROD_DEFS)
 dasm_syms       — dasm bundle, the CMOS mode (test_dasm.py)
 as_syms         — asm_src bundle        (test_asm_src.py)
@@ -25,7 +25,6 @@ log_syms        — log bundle            (test_log.py)
 gb_syms         — gap_buffer bundle     (test_gap_buffer.py)
 cse_prg         — debug 6510 PRG (prg, map) for C64Emu
 cse_release_prg — release 6510 PRG (prg, map)
-cse_prg_per_cpu — each debug C64 PRG in turn (6510, 6502)
 
 Test bundle architecture
 ------------------------
@@ -190,6 +189,9 @@ class SymbolTable:
 #             most asm_core tests.
 #   "6510"  — c64-6510 (mn7, legal + illegal keys).
 #   "6502"  — USE_MN6 + mn6: only the 56 legal NMOS mnemonics classify.
+#             No build has it since the c64-6502 build's retirement
+#             (2026-12-06): these bundles keep the assembler and the
+#             disassembler portable to a plain 6502 system.
 
 # Common sources across the asm_core bundle configs.
 _AC_COMMON_SOURCES = [
@@ -228,7 +230,8 @@ def _ac_sources(config):
 # `_<cpu>_DEFS` minus TAB_WIDTH (build_system.md § Builds and CPU sets;
 # testing.md Principle 10).  Keys are the generator's CPU-set names
 # (dev/mnemonic_tables.py CPU_SETS).  Pinned against the Makefile by
-# tests/unit/test_build_parity.py.
+# tests/unit/test_build_parity.py — but "6502" and "65c02", which no
+# build has: their definitions are these.
 # The platform define every test bundle is assembled with, mirroring
 # the Makefile's PLATFORM_DEFS (doc/platform_layer.md § Platforms and
 # defines); test_build_parity.py holds the two equal.
@@ -365,7 +368,8 @@ class AsmCoreSymbols(_BundleImage):
     Parameter `config`:
       "65c02" — the CMOS mode (-DCMOS_SUPPORT; no production build).
                The default.
-      "6510", "6502" — the C64 builds' sets (c64-6502 on mn6).
+      "6510" — the C64 build's set; "6502" — the portability set (mn6,
+               no build since 2026-12-06).
       "45gs02" — the m65 build's set, run on M65Emu.
     """
 
@@ -903,35 +907,6 @@ def cse_release_prg():
     _ensure_release_built()
     return _REL_PRG, _REL_MAP
 
-
-# Per-CPU-build PRG fixture for multi-CPU integration-test parity
-# (testing.md Principle 18).  Yields the (prg, map) tuple for each C64
-# build in turn — pytest expands a consuming test 2× under the parameter
-# id "6510" / "6502".  Reuses `make debug`'s output.
-#
-# Use this for COARSE smoke checks of the boot path on each build
-# (e.g. "cold init reaches main_loop_top").  Detailed per-target
-# contract assertions stay on the canonical `cse_prg` fixture (the 6510
-# build) — see Principle 18 for the division of labour.
-
-_PER_CPU_PRG = {
-    "6510": (_DBG_PRG, _DBG_MAP),
-    "6502": (ROOT / "build" / "debug" / "6502" / "cse-6502.prg",
-             ROOT / "build" / "debug" / "6502" / "cse.map"),
-}
-
-
-def _ensure_all_debug_built():
-    """Bring both debug C64 PRGs up to date (one `make debug`)."""
-    _make("debug")
-
-
-@pytest.fixture(scope="session", params=["6510", "6502"])
-def cse_prg_per_cpu(request):
-    """Session-scoped: yields each C64 debug PRG in turn.
-    Pytest parametrises the consuming test once per build."""
-    _ensure_all_debug_built()
-    return _PER_CPU_PRG[request.param]
 
 
 # ── The m65 PRG (testing.md § The m65 PRG on M65Emu, *Fixtures*) ──────────

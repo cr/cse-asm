@@ -14,8 +14,9 @@ Generates into src/:
     mn6_tables.s    – mn6 classifier: hash T, fp_c2, fp / base_op / profile
     mn7_tables.s    – mn7 classifier: hash T, fp / base_op / profile (and on
                       m65 the mn7gs keys)
-    oplen_tbl.s     – packed opcode → length (the 6502 build's only; the 6510
-                      and m65 debuggers step by the disassembler's length)
+    oplen_tbl.s     – packed opcode → length (a CPU_6502 build's only — none
+                      since the c64-6502's retirement, the code kept portable;
+                      the 6510 and m65 debuggers step by the disassembler's length)
     cpu_set.inc     – the constants the modules `.include`: the mode index,
                       the asm_cpu values, and per set INSN_MAX, SET_EXT,
                       HAS_ZONE_D
@@ -769,8 +770,8 @@ def write_oplen_table():
     """oplen_tbl.s — packed opcode → length, 2 bits per opcode, 64 bytes.
 
     Packing: byte[opc >> 2], bits (opc & 3) * 2; lengths from
-    oplen_lengths(), the 6510 view's.  Only the 6502 build's debugger
-    step reads it (its views list no illegal opcode); the 6510 and m65
+    oplen_lengths(), the 6510 view's.  Only a CPU_6502 debugger's step
+    reads it (no build since 2026-12-06; the code kept portable) (its views list no illegal opcode); the 6510 and m65
     builds have none (the step takes the disassembler's 6510 / 45GS02
     length — debugger.md § Next-PC).
     """
@@ -780,9 +781,10 @@ def write_oplen_table():
     lines = _header('oplen_tbl.s', [
         'Packed opcode → instruction length, 64 bytes: 256 opcodes × 2 bits.',
         'byte = opcode >> 2; position = opcode & 3 (pos 0 = bits 1:0 … pos 3 = bits 7:6).',
-        'The 6510 view\'s lengths, for the 6502 build only (its views list no',
-        'illegal opcode); none on the 6510 and m65 builds (the debugger steps',
-        'by the disassembler\'s 6510 / 45GS02 length).'])
+        'The 6510 view\'s lengths, for a CPU_6502 build only (its views list no',
+        'illegal opcode; no build since 2026-12-06, the code kept portable);',
+        'none on the 6510 and m65 builds (the debugger steps by the',
+        'disassembler\'s 6510 / 45GS02 length).'])
     lines += ['.ifdef CPU_6502', '        .export oplen_tbl', '', '.segment "RODATA"', '']
     lines += _bytes('oplen_tbl', pack(oplen_lengths())) + ['.endif']
     path = _write('oplen_tbl.s', lines)

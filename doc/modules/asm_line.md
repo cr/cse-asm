@@ -125,7 +125,7 @@ The character after the word must be whitespace ($20, $A0 or $09), the
 end of the line or `;`.  A digit on any other key, a digit-zone key
 without a digit, `q` on a key with no Q form, any other fourth
 character, or a fifth character is `;?syntax` — `inxy`, `lda4`,
-`nopx`.  On a build without the digit zones (c64-6502, c64-6510)
+`nopx`.  On a set without the digit zones (c64-6510, the plain 6502)
 `rmb0` is `;?syntax`: `RMB` is no key of its set.  `lda
 x` is `LDA` with the label `x`; `ldax` is no word.
 
@@ -197,8 +197,9 @@ the set's `SET_EXT`, `HAS_ZONE_D` —
 
 ## Build-time variants
 
-Four variants — two C64 builds, the CMOS mode (bundles only) and the
-m65 build (see
+Four variants — the C64 build, the plain 6502 and the CMOS mode
+(bundles only; the c64-6502 build retired 2026-12-06, its code kept
+portable) and the m65 build (see
 [build_system.md § Builds and CPU sets](../build_system.md#builds-and-cpu-sets)).
 Each instantiates this module with different `-D` flags, and the
 generated `cpu_set.inc` derives the set's switches from them: the
@@ -207,7 +208,7 @@ the module ships as distinct binaries, each with its own contract.
 
 | Variant | Feature `-D` flags | Classifier | Gate (`SET_EXT`: extension / `cat` 11) | Illegal gate | Fixed zones (`HAS_ZONE_D`) | Accepts |
 |---|---|---|---|---|---|---|
-| **c64-6502** | `CPU_6502` `USE_MN6` | mn6 (56 legal only) | — (not compiled) | — (not compiled) | A B | legal NMOS |
+| **the plain 6502** (bundles only) | `CPU_6502` `USE_MN6` | mn6 (56 legal only) | — (not compiled) | — (not compiled) | A B | legal NMOS |
 | **c64-6510** | `CPU_6510` | mn7 (102: legal + illegal) | — (not compiled) | **compiled in** | A B | legal + illegals |
 | **the CMOS mode** (bundles only) | `CPU_65C02` `CMOS_SUPPORT` | mn7 (68: legal + CMOS) | compiled in | — (not compiled) | A B D E | legal + CMOS |
 | **m65-45gs02** | `CPU_45GS02` `MEGA_SUPPORT` | mn7gs, m65 keys (98) | compiled in, with the Q names | — | A B D E | legal + 4510 (the 65C02's instructions among them); Q and far forms at `asm_cpu=4` |
@@ -215,10 +216,10 @@ the module ships as distinct binaries, each with its own contract.
 Every build also passes `DEFAULT_CPU`, `CPU_CEIL` and `TAB_WIDTH`
 (Makefile `_<cpu>_DEFS`); asm_line reads none of them.
 
-A set's classifier accepts every key of the set (56 on c64-6502, 102
+A set's classifier accepts every key of the set (56 on the plain 6502, 102
 on c64-6510, 68 in the CMOS mode, 98 on m65) and no other, so the
 gate sees only the set's own categories and only the gate the set
-needs is compiled: none on c64-6502 (every key is `cat` 00), the
+needs is compiled: none on the plain 6502 (every key is `cat` 00), the
 illegal gate on c64-6510, the extension gate (`SET_EXT`) in the CMOS
 mode and on m65.  The gate is the sole defence against the user
 asking for an instruction of a set member the current `asm_cpu` is

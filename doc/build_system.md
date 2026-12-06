@@ -30,8 +30,8 @@
 | [`tests/unit/test_makefile_guards.py`](../tests/unit/test_makefile_guards.py) | test contract — `make release` / `debug PLATFORM=m65` build the m65-45gs02 PRG through `src/m65_cse.cfg` in one link, `CPU` ignored, the D81 with the release; `make run TARGET=m65` starts `$(XMEGA65)` with the release PRG and the D81 on unit 8, not VICE; an unknown platform is refused, and the 65C02 as a C64 CPU; each m65 region below what lies above it; the C64 config's KHIGH area (KDATA then KCODE, to the vectors) above the KBSS blocks, which do not overlap, and `REPL_SCREEN` under the I/O; `-DINTROSPECT` only with `INTROSPECT=1` |
 | [`tests/integration/test_m65_roms.py`](../tests/integration/test_m65_roms.py) | test contract — the verified MEGA65 ROMs (§ MEGA65 ROM): with any M65Emu snapshot present, each verified ROM has one, of the current snapshot format |
 | [`tests/emulator/test_m65_boot.py`](../tests/emulator/test_m65_boot.py) | test contract (Tier X) — the m65 PRG boots to `_main` in xmega65 on each ROM, the installed machine M65Emu's `install_prg()` makes; `typed_run`, the typed-key loop most typed Tier X tests share |
-| [`tests/unit/test_build_parity.py`](../tests/unit/test_build_parity.py) | test contract — bundle `PROD_DEFS` equal the Makefile's `-D` sets (the CMOS mode has no Makefile build) |
-| [`tests/unit/test_mnemonic_tables.py`](../tests/unit/test_mnemonic_tables.py) | test contract — each CPU set's mnemonic keys, the 6502 PRG's `oplen_tbl`, the hash seed's independence |
+| [`tests/unit/test_build_parity.py`](../tests/unit/test_build_parity.py) | test contract — bundle `PROD_DEFS` equal the Makefile's `-D` sets (the CMOS mode and the plain 6502 have no Makefile build) |
+| [`tests/unit/test_mnemonic_tables.py`](../tests/unit/test_mnemonic_tables.py) | test contract — each CPU set's mnemonic keys, the generated `oplen_tbl`, the hash seed's independence |
 | [`tests/m65emu/`](../tests/m65emu/) | implementation — M65Emu, the m65 harness: `MPU45GS02` (`mpu45gs02.py`), its decode table from the compendium fixture (`isa.py`), the CPU golden-file format (`golden.py`), `M65Memory` (`memory.py`), the devices — DMA controller, keyboard queue, CIA1 matrix port, VIC interrupt latch, CIA2 interrupt control, the Hypervisor traps (`devices.py`) —, the `M65Emu` harness, its per-ROM snapshot loading, the run premise (`enter_premise`, `run_premise`) and the m65 PRG's installed machine (`install_prg`) (`harness.py`), the raw-byte macros as the CPU decodes them (`m45_ops.py`) ([testing.md § M65Emu](testing.md#m65emu--the-m65-integration-harness)) |
 | [`tests/c128emu/`](../tests/c128emu/) | implementation — C128Emu, the c128 harness: `C128Memory` with the MMU, common RAM and the page pointers (`memory.py`), the devices — VIC latch, raster and unused bits, CIA1 with the extra key lines and the serial port's flag, CIA2, the VDC (`devices.py`) —, the `C128Emu` harness, its boot of the real ROMs cached per ROM set and source, the `ConfigTear` guard (`harness.py`), the recordings' probe cases — a small assembler and their run on C128Emu (`probe.py`) ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/x128.py`](../tests/x128.py) | implementation — the `x128` driver on VICE's binary monitor (start with the four ROMs of `rom/`, memory per bank, registers, checkpoints, reset, the keyboard feed, the display; why Tier X on `x128` cannot run here, `missing()`) for Tier X on `x128` and the C128Emu recordings |
@@ -293,7 +293,7 @@ to the binary and to the distribution disk via two mechanisms:
    pass `"cse $(VERSION),01"` to `c1541 -format`, so the D64's and the
    D81's label (visible in `$` listings) carries the version.
 
-PRG filenames (`cse.prg`, `cse-6502.prg`, `cse-m65.prg` in the build
+PRG filenames (`cse.prg`, `cse-m65.prg`, `cse-c128.prg` in the build
 directories; the bundle's `cse-c64.prg` … of [§ The release
 bundle](#the-release-bundle)) are **not** versioned: the platform and
 CPU parts are architectural, the version lives in the splash and the
@@ -396,7 +396,7 @@ absolute address.
 |----------|---------|--------|
 | `PLATFORM` | `c64` | Target platform (`c64` / `m65` / `c128`).  `c128` builds the C128 PRG ([§ The c128 builds](#the-c128-builds)): `release`, `debug`, `size`.  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
 | `XMEGA65` | `/Applications/xmega65.app/Contents/MacOS/xmega65` | The xmega65 executable: `make run PLATFORM=m65` starts it, and `tests/xmega65.py` reads the same environment variable (Tier X, the M65Emu recordings) |
-| `CPU` | `6510` on `c64`; `45gs02` on `m65` (fixed) | Target CPU for `run`/`disk`/`size` (`c64`: `6502` / `6510`; any other is refused) |
+| `CPU` | `6510` on `c64`; `45gs02` on `m65` (fixed) | The C64 build's CPU, `6510` only (`6502`, the retired c64-6502 build, and any other are refused) |
 | `THEME` | `CONCRETE` | Named theme or hex code: five digits, the VIC's three and the VDC's two (`make themes` for list); the C64 and m65 builds read the first three and take three, the c128 build needs five |
 | `TAB_WIDTH` | `8` | Editor tab-stop column width |
 | `VERSION` | `1.1.1` | Version string embedded in splash + D64 / D81 label |
@@ -421,14 +421,12 @@ python`), `PYTEST` (`pipenv run pytest`), `VICE` (`x64sc`), `C1541`,
         6510/   cse.prg  cse-exo.prg  cse.map  cse.lbl  cse.dbg
                 trial.prg  trial.map  c64_cse.cfg  version.inc
                 .build_flags  src/*.o  src/*.d
-        6502/   cse-6502.prg  cse-6502-exo.prg  ...
         m65/    cse-m65.prg  cse.map  cse.lbl  cse.dbg  version.inc
                 .build_flags  src/*.o  src/*.d  (no -exo.prg, no trial)
       debug/
         6510/   cse.prg  cse.map  cse.lbl  cse.dbg  ...  (no -exo.prg)
-        6502/   cse-6502.prg  ...
         m65/    cse-m65.prg  ...
-      cse-c64.d64         distribution D64 (from release, both C64 CPUs)
+      cse-c64.d64         distribution D64 (from release, the C64 PRG)
       cse-m65.d81         distribution D81 (from release, the m65 PRG)
       bundle/             the release bundle (`make bundle`): the PRGs and
                           both disk images under their release names
@@ -453,7 +451,7 @@ Passed as `make OPTION=value`:
 | Option | Values | Default | Effect |
 |--------|--------|---------|--------|
 | `PLATFORM` | `c64` `m65` `c128` | `c64` | Selects the platform's builds ([§ Builds and CPU sets](#builds-and-cpu-sets)); sets `PLATFORM_C64`, `PLATFORM_M65` or `PLATFORM_C128` |
-| `CPU` | `c64`: `6502` `6510`; `m65`: `45gs02` (fixed) | `6510` / `45gs02` | Selects the build within the platform; sets its defines ([§ Builds and CPU sets](#builds-and-cpu-sets)) |
+| `CPU` | `c64`: `6510`; `m65`: `45gs02`; `c128`: `6510` (each fixed; c64 `6502` retired) | `6510` / `45gs02` | The platform's build; sets its defines ([§ Builds and CPU sets](#builds-and-cpu-sets)) |
 | `ROMSET` | `cbm` `mega` | `cbm` | ROM set for `make run` (see below) |
 | `THEME` | name or hex | `CONCRETE` | Colour theme for the REPL |
 | `TAB_WIDTH` | 1 2 4 8 16 32 | `8` | Editor tab stop interval.  A power of two, so `col mod TAB_WIDTH` is a single `and`; any other value is a build error.  8 matches every C64-era toolchain convention. |
@@ -465,15 +463,20 @@ CPUs the assembler and disassembler serve at run time (`.cpu`, `u`);
 the build's `CPU` is the set's top member.  `asm_cpu` holds one
 member, as a global enumeration — **0 = 6502, 1 = 6510, 2 = 65C02,
 3 = 4510, 4 = 45GS02** — so a value means the same CPU in every build.
-`CPU_CEIL` is the top member's `asm_cpu` value.
+`CPU_CEIL` is the top member's `asm_cpu` value.  Two sets have no
+build and are built as test bundles only, so the assembler and
+disassembler stay portable: the CMOS mode and the plain 6502 (the
+c64-6502 build retired 2026-12-06 — the operator: its size gain did not
+justify a second C64 distribution; `CPU=6502` with `PLATFORM=c64` is
+refused, naming the retirement).
 
 | Build | `PLATFORM` / `CPU` | Defines | CPU set (`asm_cpu`) | Default `asm_cpu` | Classifier |
 |---|---|---|---|---|---|
-| c64-6502 | `c64` / `6502` | `PLATFORM_C64` `CPU_6502` `USE_MN6` `CPU_CEIL=0` | 6502 (0) | 0 | `mn6` |
 | c64-6510 | `c64` / `6510` | `PLATFORM_C64` `CPU_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
 | m65-45gs02 | `m65` / `45gs02` | `PLATFORM_M65` `CPU_45GS02` `MEGA_SUPPORT` `CPU_CEIL=4` | 6502, 4510, 45GS02 (0, 3, 4) | 4 | `mn7gs` (the m65 keys) |
 | c128-6510 | `c128` / `6510` | `PLATFORM_C128` `CPU_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
 | *the CMOS mode* (no build) | — | `CPU_65C02` `CMOS_SUPPORT` `CPU_CEIL=2` | 6502, 65C02 (0, 2) | 2 | `mn7` |
+| *the plain 6502* (no build: c64-6502 retired 2026-12-06) | — | `CPU_6502` `USE_MN6` `CPU_CEIL=0` | 6502 (0) | 0 | `mn6` |
 
 No target has a 65C02.  The assembler and the disassembler keep a
 **CMOS mode** for a later port to a 65C02 machine: the CPU set
@@ -513,7 +516,7 @@ the consumer is part of):
 | asm_line CPU gate ([asm_line.md](modules/asm_line.md#asm_cpu--category-gate-matrix)) | legal NMOS, NMOS profiles | + 6510 illegals | + 65C02 extension and 65C02-only keys (the CMOS mode) | + 4510 extension and 4510-only keys | as 3 + Q forms and far operands |
 | dasm view ([dasm.md](modules/dasm.md#design)) | 6502 view bitmap | 6510 map | 65C02 map (the CMOS mode) | 4510 map | 4510 map + prefix peel |
 | `.cpu` (`set_cpu`) and `u` | accepted in every set | c64-6510 | the CMOS mode | m65-45gs02 | m65-45gs02 |
-| `DEFAULT_CPU` (main.s) | c64-6502, c64-6510 | — | the CMOS mode | — | m65-45gs02 |
+| `DEFAULT_CPU` (main.s) | c64-6510, c128-6510, the plain 6502 | — | the CMOS mode | — | m65-45gs02 |
 | debugger step ([debugger.md § Next-PC](modules/debugger.md#next-pc)) | NMOS step (c64); m65: the 45GS02 step | NMOS step | — | the 45GS02 step | the 45GS02 step (m65 does not read `asm_cpu`) |
 
 The m65 build ships as a PRG and a D81
@@ -944,7 +947,8 @@ never carries 4510 or 45GS02 entries.  The m65 block adds what only
 its set needs: a third mask plane, the zone bounds, the Q map,
 byte-wide dasm modes, and its tables in KDATA.  The exception is
 `oplen_tbl.s`: one 64-byte table (2 bits per opcode), the 6510's
-lengths, for the 6502 build only (its views list no illegal opcode);
+lengths, for a `CPU_6502` build only (its views list no illegal opcode;
+no such build since 2026-12-06, the code kept portable);
 none for the 6510 and m65 builds, whose debugger steps by the
 disassembler's 6510 / 45GS02 length.  A set is validated derive-or-die: the tables must reproduce
 every row of every view of the set (on m65 the prefixed rows too) and
@@ -1004,7 +1008,7 @@ re-recording holds.
 ### Size gate
 
 `tests/integration/test_size_budget.py` holds each release PRG
-(unpacked, with its load address; the two C64 builds and m65-45gs02)
+(unpacked, with its load address; c64-6510 and m65-45gs02)
 to its budget in whole 256-byte blocks, `BUDGET`, and each C64
 build's runtime start to its floor, `RUNTIME_FLOOR`.  The c128-6510
 PRG has the same gate on the c128 path (`tests/c128/test_c128_size.py`,
@@ -1074,7 +1078,7 @@ blocks:
   KCODE (it still loads from the PRG), so the workspace has a gate of
   its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$9500` on both C64 builds (since Code review 9,
+  above a floor, `$9500` (since Code review 9,
   2026-12-05: ~550 B saved in every module, the disassembler's tables
   and the assembler's classifiers cold; `$9100` from Code review 8 the
   same day, the name heap under the I/O, asm_src's pass body cold;
@@ -1130,11 +1134,9 @@ and one disk image per platform, `cse-<platform>.d64` / `.d71` /
 |------|----|
 | `cse-c64.prg` | `release/6510/cse.prg` |
 | `cse-c64-exo.prg` | `release/6510/cse-exo.prg` |
-| `cse-c64-6502.prg` | `release/6502/cse-6502.prg` |
-| `cse-c64-6502-exo.prg` | `release/6502/cse-6502-exo.prg` |
 | `cse-c128.prg` | `release/c128/cse-c128.prg` (the c128 ships raw: [§ The c128 builds](#the-c128-builds)) |
 | `cse-m65.prg` | `release/m65/cse-m65.prg` (the m65 ships raw: [§ The m65 builds](#the-m65-builds)) |
-| `cse-c64.d64` | `cse` (the 6510's exomizer build), `cse-6502` (the 6502's) |
+| `cse-c64.d64` | `cse` (the C64's exomizer build; the 6502's `cse-6502` until v1.1.1) |
 | `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128 PRG): `release/c128/cse.d71` |
 | `cse-m65.d81` | `cse` (the m65 PRG), `autoboot.c65` (its boot stub) |
 

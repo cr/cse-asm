@@ -116,15 +116,6 @@ CHECKS = [
         "context": "6510 PRG size",
         "tolerance": 200,  # exomizer compression varies
     },
-    {
-        "name": "PRG size 6502",
-        "regex": re.compile(
-            r"\b6502(?:[^\n]{0,80}?)(\d{5})\s*(?:B|bytes)\b", re.IGNORECASE),
-        "claimed": lambda m: int(m.group(1)),
-        "expected": lambda m: prg_size("6502"),
-        "context": "6502 PRG size",
-        "tolerance": 200,
-    },
     # Test-count claims "N tests passing", "N passing"
     # Tolerance ~25 covers (a) the ~18 currently-skipped tests, since
     # the doc may say "passing" while collect-only counts everything,
@@ -203,7 +194,6 @@ def main():
     print(f"  ZP used bytes:  {zp_used_bytes()}")
     print(f"  ZP free bytes:  {zp_free_bytes()}")
     print(f"  PRG 6510:       {prg_size('6510')} B")
-    print(f"  PRG 6502:       {prg_size('6502')} B")
     print(f"  Test count:     {test_count()}")
     print()
 
