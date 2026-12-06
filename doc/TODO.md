@@ -11572,6 +11572,18 @@ CDD Log, *v1.1 release*).
 
 ### Bugs — m65
 
+- [ ] **Behavioural — a false `;!map` with the I/O over block 6 and the
+  ROM at `$E000`** (item 4 Part C, 2026-12-06; xmega65 920421 and
+  M65Emu).  A program that maps block 6 onto the I/O (`MAP` A `00` X
+  `E0` Y `60` Z `4C`, the megabytes 0 / `$FF`), leaves block 7 unmapped,
+  sets `$D030` = `$E4` (the ROM at `$E000`) and BRKs: the trap ran (the
+  marker overwritten) but `um_map` holds block 6's bit, `take_break`
+  reports `;!map` and ends the session (no `c`; nothing corrupted).  The
+  case Phase V's V10 refutation missed (it took the KERNAL to come
+  through block 7 alone).  Fix (V10's own plan): the stub presets
+  `um_map + 5`, `take_break` accepts bit 6 when the trap wrote `$FF`
+  there.
+
 - [x] **Behavioural — a break from a program turns the CRT emulation
   off** — **fixed 2026-11-30**: `vic_reset` writes `$D054` after its
   table, read-modify-write (`VIC4_CTRL_C_USER` = `$28` kept,
@@ -12399,6 +12411,20 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
 
 ### Bugs — C64
 
+- [ ] **Behavioural — a CIA2 NMI is never acknowledged on the C64: RESTORE
+  dead afterwards** (item 4 Part C, 2026-12-06; x64sc, VICE 3.10).
+  `cse_nmi_handler`'s RESTORE-alone path never reads `$DD0D`: CIA2's
+  timer A running with its NMI enabled while CSE has the machine — one
+  NMI reached the handler in ~3 s, then `$DD0D` read `$81` (unread,
+  `/NMI` held low); one real read let exactly one more in.  A program
+  that uses RS-232 or a CIA2 timer NMI and breaks: RESTORE (and
+  RUN/STOP+RESTORE, the same line) is dead for the session, the
+  program's RS-232 dead after `c` (inferred: the monitor cannot press
+  RESTORE; the m65's hardware fact, bc3029a).  The m65 reads
+  `CIA2_ICR` in `PLAT_TO_USER`; the C64 never.  Fix: read `$DD0D` in the
+  handler's kernel path (and at the resume as the m65 does); its own
+  loop.
+
 - [x] **After `Q`, BASIC's conversion vectors `$03–$05` hold the
   loader's pointers** — **fixed 2026-12-05**: the loader's `ptr1` /
   `ptr2` move to `$22–$25`, BASIC's INDEX temporaries (set before
@@ -12540,7 +12566,7 @@ delta.
   and img/theme-C128.png match the C64's half in 43 and 48 cells, the
   c128's in none.  Fix: `0x1000 +`, then retake the two shots.
 
-- [ ] **C128Emu's ConfigTear guard checks the wrong bytes** (the C128
+- [x] **Fixed 2026-12-06 (item 4 Part C, e6717a88)**: the guard finds the next instruction at the store's opcode + its length and compares it whole (both sides through the page tables, never an I/O read; RAM turning I/O under it is a tear); test `test_a_switch_that_changes_only_the_next_operand_tears` (before: no tear, the run went to 1.3400); the tier green, no real tear found.  **C128Emu's ConfigTear guard checks the wrong bytes** (the C128
   port's code review, 2026-12-03).  The rebuild fires inside the
   store, where py65's `pc` is the store's opcode + 1, so
   `_config_changed` (tests/c128emu/harness.py) compares the store's
@@ -12602,7 +12628,7 @@ delta.
   test_m65_debugger.py 140–440 and 720–960, the rest of test_loader.py,
   tests/emulator's flat, map-record, step and help files.
 
-- [ ] **Two probes** (S4): (a) c64 — `cse_nmi_handler`'s RESTORE-alone
+- [x] **Both reproduced 2026-12-06 (item 4 Part C), filed as bugs** (§ Bugs — C64: the CIA2 NMI never acknowledged; § Bugs — m65: the false `;!map`).  **Two probes** (S4): (a) c64 — `cse_nmi_handler`'s RESTORE-alone
   path never reads `$DD0D`, so a CIA2 NMI (KERNAL RS-232) is never
   acknowledged and `/NMI` may stay low: RS-232 under CSE and RESTORE
   afterwards (C64Emu); (b) m65 — a map with block 7 unmapped and `$D030`
@@ -12610,9 +12636,9 @@ delta.
   I/O: a false `;!map`? (Tier X).
 
 - [ ] **The re-review's gaps (2026-11-28; Phase V):** listed at § v1.1
-  — plan › Phase V, *Test gaps found by the re-review*.
+  — plan › Phase V, *Test gaps found by the re-review*.  *Narrowed 2026-12-06 (item 4 Part C; V1–V5 and V8 closed): open — (V7) `r` and `t` after `;!stk 0` / `;!map` (the m65 tests type only `m`); a c64 BRK and NMI with the KERNAL out and a DDR not the default, and the register / P / port round trip (only `$37` BRK/NMI and a `$34` IRQ are covered); a step chain under a bank state not the premise's (every `t N` runs under the premise); the stub's `;!map` stores landing in the program's RAM.*
 
-- [ ] **M65Emu's jiffy clock is not usable on m65** (possibly stale:
+- [x] **Closed 2026-12-06 (item 4 Part C)**: an idle loop with I clear and the clock on, 350 000 steps (5× the case) on 920413 and 920421 — SP back at `$F0` / `$EE` at every sample, the handler once a tick, `$D019` acknowledged: no runaway.  *Open beside it, a side finding:* an `o` over a long JSR with the clock on under the premise's map broke at `$200B` — the KERNAL's IRQ (`3.FA82`) reads `$1104` and with bit 0 set calls BASIC 65's IRQ part at `$2006`, which the snapshot (`$C1`) has set and `install_prg` does not model; one xmega65 read of `$1104` from a `j`-started program decides whether M65Emu's premise is wrong there.  **M65Emu's jiffy clock is not usable on m65** (possibly stale:
   `tests/integration/test_m65emu.py`'s
   `test_jiffy_tick_runs_the_kernals_frame_work` runs the KERNAL's
   handler with the clock on, and test_m65devices.py pins the latch's
