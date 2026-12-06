@@ -2415,6 +2415,84 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   `cmd_color`'s c128 body; on the c128 the packed area has 35 B, so it
   lands in `XHIGH` (639 B) or after the I/O-block review.
 
+  **Delta (2026-12-06, for the operator's Go).**  The operator's design
+  (2026-12-06): *"C in VIC mode acts on the three vic colors, in VDC
+  mode it acts on the two VDC colors, all raw without translation. …
+  each theme defines five nibbles on the c128 going forward. The color
+  matching algorithm can be removed, there is no automatic setting
+  anymore."*
+
+  *Part A — five nibbles, raw `C`:*
+  - **The theme.**  On the c128 five BSS bytes in a row: `theme_border`,
+    `theme_bg`, `theme_fg` (VIC, 0–F, as today), then `theme_vbg`,
+    `theme_vfg` (the VDC's own RGBI colours, 0–F: register 26's
+    background, the attributes' text).  `theme_defaults` grows to five
+    bytes on the c128 (`theme_init`'s copy loop unchanged:
+    `THEME_LEN`).  The C64 and the m65 keep three.
+  - **`restore_colors`** writes `theme_vbg` (high nibble `$F`, the
+    KERNAL's, as today) to register 26 in either display, and in 80
+    columns `theme_vfg` into `ATTR_80`'s low nibble and the attribute
+    fill, as today.  `vdc_colour` (16 B) and `vdc_second` (8 B) and the
+    collision rule are gone; `dev/shoot.py` reads `theme_vbg`.
+  - **`C`** in 40 columns: 1–3 digits, the last N of border, background,
+    text — the VIC's, as today; the VDC's two untouched.  In 80
+    columns: 1–2 digits, the last N of the VDC's background, text; the
+    VIC's three untouched; a third digit is a syntax error (the
+    pop-trick, the theme untouched).  The `; color:` row shows the
+    active display's: three digits in 40 columns, two in 80.  ESC X
+    changes nothing in the theme: each display shows its own two or
+    three (`restore_colors` already writes both).
+  - **The build.**  `_THEME_MAP`'s codes become five digits, the VDC
+    pair derived once, now, by the mapping being removed (no named
+    theme reaches its collision rule):
+
+    | Theme | Code | VDC | | Theme | Code | VDC |
+    |---|---|---|---|---|---|---|
+    | CLOUDY | fc1**ef** | lt grey / white | | BRUCELEE | 770**d0** | yellow / black |
+    | CONCRETE | fbf**1e** | dk grey / lt grey | | LEEBRUCE | 007**0d** | black / yellow |
+    | ASPHALT | fc0**e0** | lt grey / black | | MSPIGGY | a21**8f** | dk red / white |
+    | JIFFY | e61**2f** | dk blue / white | | ORANGE | 880**c0** | brown / black |
+    | GREENLAND | d51**4f** | dk green / white | | MUDDY | 990**c0** | brown / black |
+    | MOSS | d5d**45** | dk green / lt green | | C64 | e6e**23** | dk blue / lt blue |
+    | RADIOACTIVITY | cb5**14** | dk grey / dk green | | C128 | dbd**15** | dk grey / lt green |
+    | MATRIX | 005**04** | black / dk green | | MEGA | 661**2f** | dk blue / white |
+    | HERCULES | 009**0c** | black / brown | | MILKYWAY | 001**0f** | black / white |
+
+    `THEME=` takes a name or three or five hex digits; the C64 and m65
+    builds use the first three (a five-digit code builds them too); the
+    c128 build refuses a three-digit code with a message (no automatic
+    pair).  `-DTHEME_VBG`, `-DTHEME_VFG` beside the three; screen.s's
+    fallback RADIOACTIVITY gets `14`.  `make themes` lists five digits
+    and the VDC's colour names; `dev/m65_autoboot.py` takes each code's
+    first three.  *Question:* C128 by the mapping is `15`; the real
+    machine's own 80 columns are light cyan on black, `07`.
+  - **Tests first:** `test_c128_vdc_display.py`'s table test replaced:
+    `C 73` in 80 columns → register 26's low nibble 7, every attribute's
+    low nibble 3, `ATTR_80`'s high nibble kept, the VIC's three
+    unchanged; `C 5` → the text alone; `C 123` → `?syntax`, nothing
+    changed; `C` → `; color: 73`; in 40 columns `C 123` leaves the
+    VDC's pair; the cold start shows CLOUDY's `ef`.  The Makefile's
+    refusal by `make -n` (no build).
+  - **Docs:** screen.md § Theme System (*On c128* rewritten, the mapping
+    table and its rules gone, the themes table five digits),
+    repl.md § `C`, platform_layer.md's `restore_colors` row,
+    build_system.md (`THEME`), README § Themes and the C128's
+    *Colours*, the Makefile's comments.
+  - **Cost, measured** (a prototype in a scratch worktree, clean
+    build): c128 **−13 B** (24 036 → 24 023; 41 B left in block 94):
+    −24 B the two tables, −17 B `restore_colors`, +2 B the defaults,
+    +12 B `C`'s two caps and end index, +12 B the `; color:` row's
+    start and end.  C64 and m65: 0 B (the map only).
+
+  *Part B — 2 MHz at a start:* the operator's ruling stands (a `j` /
+  `g` in 80 columns starts as BASIC's `SYS` would with the VDC
+  showing).  BASIC itself never switches to 2 MHz (that is `FAST`), so
+  the expectation is `$D030 = $FC` in both displays — today's run
+  premise, no code.  To record on `x128` first (an 80-column `SYS` to a
+  `BRK`, `$D030` and the rest of the start state against the
+  40-column recording); a difference becomes its own Delta.  A test
+  pins `$D030` at an 80-column `j`.
+
 ### Aligned with the C128 and the cartridges
 
 The C128 and cartridge architecture evolves in the background
