@@ -1,19 +1,28 @@
 ; loader.s — Discardable bootstrap for PRG builds
 ; Owner: doc/modules/loader.md
 ;
-; Runs once at startup from the LOADER segment ($080D).
-; Copies CODE+RODATA from their load position to the runtime
-; position in high memory, zeros BSS, copies KDATA + KCODE (the cold
-; code) as one block under the KERNAL, then jumps to main.s's
-; cold_steps (cold init's one-time steps, in this segment too), which
-; end in _main (now at its runtime address).
-; _main reclaims the loader's memory as workspace.
+; Runs once at startup from the LOADER segment, after the BASIC SYS
+; line; installs the image the PRG carries at its run addresses, then
+; enters cold init.  One entry, loader_entry, a body per platform
+; (doc/modules/loader.md § Design):
 ;
-; Copy direction: **top-down** (backward memcpy — highest byte
-; first).  CSE always has dst > src for both copies (CODE+RODATA,
-; KDATA+KCODE: payload lives low, runtime lives high), so backward
-; copy is always safe.  See doc/build_system.md § The ld65
-; load/run split.
+; c64 ($080D) — copies BORDER + CODE + RODATA from their load position
+;   to the runtime position in high memory, zeros BSS, copies KDATA +
+;   KCODE (the cold code) as one block under the KERNAL, then jumps to
+;   main.s's cold_steps (cold init's one-time steps, in this segment
+;   too), which end in _main (now at its runtime address); _main
+;   reclaims the loader's memory as workspace.  Copy direction:
+;   top-down (highest byte first) — dst > src for both copies (the
+;   payload lives low, the runtime high), so a backward copy is safe
+;   (doc/build_system.md § The ld65 load/run split).
+; m65 ($200D, `10 SYS 8205`) — the gate (Hyppo 1.2+, the jump-table
+;   entries CSE calls), then the install: the boot stub's theme, the
+;   resident stub to STUB_BASE and CSE's base page cleared, banks 2-3
+;   writable, one DMA job list (CODE … KCODE and the far data to bank
+;   3, BSS cleared), then _main through the stub's cold entry.
+; c128 ($1C0D, `10 SYS 7181`) — the RAM installation into bank 1 and
+;   common RAM through a copier in page 1, its jobs a table (copies
+;   and fills), then _main under CSE's configuration.
 
         .setcpu "6502"
         .include "platform.inc"
