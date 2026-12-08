@@ -320,7 +320,9 @@ then needs a backward target or a `jmp`.
 
 On m65 zone B computes `d = target − (asm_pc + 2)` once, 16 bits:
 `REL`'s offset when it fits a byte, `REL16`'s in any case, probing
-the profile for each mode through `asm_opcode_lookup`.
+the profile for each mode through `asm_opcode_lookup`, then emits
+through zone G/H's tail (the opcode and `asm_oplen[mode]` bytes of
+`asm_opr`: 1 for `REL`, 2 for `REL16`; a branch has no prefix).
 
 **Width request** (`MEGA_SUPPORT`): `asm_rel16` set by the caller
 makes a profile that has `REL16` take it whatever the distance.  The

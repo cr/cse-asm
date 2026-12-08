@@ -576,7 +576,8 @@ _asm_line_core:
         bcs @err
 .ifdef MEGA_SUPPORT
         jsr _asm_prefixes       ; $42 $42 if Q, $EA if far (A kept)
-.endif
+@emit_op:                       ; (m65: zone B's branches, A = the opcode;
+.endif                          ;   asm_mode REL / REL16, no prefix)
         jsr _asm_emit           ; emit opcode byte
 
         ; Emit operand bytes: 0, 1, or 2 depending on the mode.
@@ -634,7 +635,7 @@ _asm_line_core:
         bit asm_pfx
         bpl @b_auto
         jsr @b_try16
-        bcc @b_emit16
+        bcc @emit_op            ; REL16: opcode, two bytes
 @b_auto:
         lda #MODE_REL
         sta asm_mode
@@ -646,19 +647,12 @@ _asm_line_core:
         bne @b_8                ; a forward target takes REL
         bcc @b_8
         pla
-@b_16:  jsr @b_try16
-        bcs @err
-@b_emit16:
-        jsr _asm_emit
-        lda asm_opr
-        jsr _asm_emit
-        lda asm_opr+1
-        jmp _asm_emit
+@b_16:  jsr @b_try16           ; C = 1: no REL16
+        pha                     ;   (the pla below keeps C)
 @b_8:   pla                     ; (keeps C)
-        bcs @err                ; a forward REL out of reach
-        jsr _asm_emit
-        lda asm_opr
-        jmp _asm_emit
+        bcs @err                ; out of range, or a forward REL out of reach
+        bcc @emit_op            ; the opcode and asm_oplen's 1 (REL) or
+                                ;   2 (REL16) bytes of asm_opr
 @b_try16:                       ; C = 0, A = the REL16 opcode
         lda #MODE_REL16
         sta asm_mode
