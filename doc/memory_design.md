@@ -49,7 +49,7 @@ it states where the cartridges are heading.
    at $0400 (m65: the KERNAL's screen, § Memory Map — m65).  Entering
    the editor saves the REPL screen (1000 bytes) to the RAM under the
    I/O (`IOBSS`: `$D900–$DCE7`)
-   ([§ Memory Map — Runtime](#memory-map--runtime-c64-builds); m65:
+   ([§ Memory Map — Runtime](#memory-map--runtime-c64); m65:
    `REPL_SCREEN` in the data window); leaving it restores the
    screen.  The editor view is always reconstructable from the gap
    buffer; only the REPL screen needs saving.
@@ -192,7 +192,7 @@ run is owned by [userland_contract.md](userland_contract.md):
 § 2 (state tiers), § 3 (memory regions), § 4 (stack), § 5 (vector
 and banking hazards).
 
-## Memory Map — Runtime (C64 builds)
+## Memory Map — Runtime (C64)
 
     $0000-$00FF  Zero page
       $00-$01    CPU I/O port
@@ -285,7 +285,7 @@ The ordering rule for batch callers is in
 
 The symbol-name heap (2304 B) and the REPL screen save (1000 B) are
 not here but under the I/O, `$D000–$DCE7` (the `IOBSS` segment;
-[§ Memory Map — Runtime](#memory-map--runtime-c64-builds)).  The heap
+[§ Memory Map — Runtime](#memory-map--runtime-c64)).  The heap
 needs no banking of its own there: symtab touches names only with the
 KERNAL out, and CSE's KERNAL-out is `$01` = `$34` — LORAM and HIRAM
 both 0: all RAM, the I/O out with the ROMs.  It lay under the KERNAL

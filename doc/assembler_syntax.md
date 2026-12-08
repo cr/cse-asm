@@ -341,7 +341,7 @@ bank 4).
 instructions and data directives alike — must land in the workspace,
 `workstart` ≤ address ≤ `workend` (on the C64 `$0800` up to the byte
 below the clipboard and the source text,
-[memory_design.md § Memory Map](memory_design.md#memory-map--runtime-c64-builds);
+[memory_design.md § Memory Map](memory_design.md#memory-map--runtime-c64);
 on m65 the program region `$2000–$BFFF` of bank 0 and the flat segments
 above), the same range the breakpoint gate accepts.  A byte outside it
 (CSE's own code above the source, I/O, the RAM under the KERNAL, zero

@@ -344,7 +344,7 @@ what the start began with;
 | CSE runtime | runtime start – $CFFF | **No** — overwriting CSE is fatal.  A PRG `l` whose blocks may reach it, or the source, asks first ([repl.md § The PRG `l`'s pre-check](modules/repl.md#the-prg-ls-pre-check)) |
 | I/O | $D000–$DFFF | Yes |
 | RAM under the I/O | $D000–$D8FF | **No** — the symbol names (since Code review 8, 2026-12-05): a program that writes there loses its labels until the next `a` |
-| RAM under the I/O | $D900–$DCE7 | Clobbered when the editor opens — the REPL screen save ([memory_design.md § Memory Map — Runtime](memory_design.md#memory-map--runtime-c64-builds)); live only while the editor is open, when no program runs.  Sprites or a character set kept under the I/O (VIC bank 3) go above $D3E7 |
+| RAM under the I/O | $D900–$DCE7 | Clobbered when the editor opens — the REPL screen save ([memory_design.md § Memory Map — Runtime](memory_design.md#memory-map--runtime-c64)); live only while the editor is open, when no program runs.  Sprites or a character set kept under the I/O (VIC bank 3) go above $D3E7 |
 | RAM under the I/O | $DCE8–$DFFF | Yes |
 | Banked under KERNAL | $E000–$FFFF | **No** — CSE owns the banked layout |
 

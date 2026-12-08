@@ -6994,6 +6994,15 @@ bugs filed before are in [§ Pre-release](#pre-release)'s Bugs lists
   source) for `m` and `.`, or README says the C64 does not guard them
   (the guardrails ruling — refuse only what breaks CSE — points at a
   guard).
+- [ ] **c128, decision — the assembler refuses more than README lists**
+  (P3, typed live; README group G3).  *Reproduction:* `.org $0400` ·
+  `nop` gives `;?6: range`.  *Promise:* README.md § the write guard's
+  c128 list (common RAM's routines, RAM 1 from the source up, the
+  interrupt page and vectors, the MMU) and memory_design.md § The write
+  guard (c128) — the assembler writes bank 0 from `workstart` up or the
+  bank a `.org` names.  *The operator's choice, with the C64 entry
+  above:* the assembler's c128 range widened to what the guard allows,
+  or README lists the assembler's own range.
 - [ ] **All, low — `;?fail` with no drive is followed by an empty `;`
   row** (P3; P5 on the c128).  *Reproduction:* no drive on unit 12:
   `$ 12` → `;?fail` · `;`; no unit 9: `.out "9:lvl2"` in a source,
@@ -7036,6 +7045,10 @@ record of; each waits for the operator's word.
   build does not offer), src/repl.s:7202–7210 (`cpu_names`) — and
   README.md:918–919 says nothing either way.  Kept, or an answer
   (`;?cpu`, as the assembler gives for another build's mnemonic)?
+- [ ] **The c128's F-key codes** (doc pass G2a): main.md § the F-keys
+  says the codes are the same "on both platforms"; the c128's KERNAL
+  codes were not checked — confirm on C128Emu and word main.md for all
+  three.
 
 ## M65 — open work (R7)
 

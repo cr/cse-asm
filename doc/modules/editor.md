@@ -8,7 +8,7 @@
 |------|------|
 | [`src/editor.s`](../../src/editor.s) | implementation |
 | [`tests/integration/test_editor.py`](../../tests/integration/test_editor.py) | test contract |
-| [`tests/integration/test_m65_source_editor.py`](../../tests/integration/test_m65_source_editor.py) | test contract — the editor on the m65 PRG ([§ On m65](#on-m65-the-layout-follows-the-mode)): what m65 changes — the layout per mode, the source in bank 2, the 79 cap, the 47-row view, the colour RAM and the screen save, a mode change between visits — and representatives of the two matrices that cross the bank-2 far pointers; one ROM |
+| [`tests/integration/test_m65_source_editor.py`](../../tests/integration/test_m65_source_editor.py) | test contract — the editor on the m65 PRG ([§ On m65](#on-m65-and-c128-the-layout-follows-the-mode)): what m65 changes — the layout per mode, the source in bank 2, the 79 cap, the 47-row view, the colour RAM and the screen save, a mode change between visits — and representatives of the two matrices that cross the bank-2 far pointers; one ROM |
 | [`tests/integration/editor_cap.py`](../../tests/integration/editor_cap.py) | test contract — the line cap's matrix (§ Long lines and the overflow indicator): every entry point, a case that fits and one that would pass the cap; run in full by test_editor.py (c64), four cases by test_m65_source_editor.py (80 × 25) and the same four by tests/c128/test_c128_source_editor.py (40 × 25 and 80 × 25) |
 | [`tests/integration/editor_clip.py`](../../tests/integration/editor_clip.py) | test contract — the clipboard's and the line moves' matrix (§ Clipboard and line moves): each key from a load, the view on forty lines, swaps with a clipboard present, the undo; run in full by test_editor.py (c64), seven cases by test_m65_source_editor.py (80 × 25) and the same seven by tests/c128/test_c128_source_editor.py (40 × 25; in 80 × 25 the selection's) |
 | [`tests/integration/editor_seq.py`](../../tests/integration/editor_seq.py) | test contract — seeded random key sequences against a line model ([testing.md § Principles](../testing.md#principles), item 22): the text, the cursor's line, the refusals, the view's least move and every source row's render after every key, the undo among the keys; one seed, run by test_editor.py (c64, 100 steps) and tests/c128/test_c128_source_editor.py (50 steps in 40 × 25, 30 in 80 × 25) |
@@ -421,8 +421,7 @@ An open prompt ends with it (`refresh_body` clears `ed_prompt`).
 1. Save the REPL cursor (`IO_CX`, `IO_CY`).
 2. Save REPL screen RAM (1000 bytes) to the REPL screen save, the
    RAM under the I/O (`IOBSS`: `$D900–$DCE7`, after the name heap) ([memory_design.md § Memory
-   Map — Runtime (C64
-   builds)](../memory_design.md#memory-map--runtime-c64-builds)):
+   Map — Runtime (C64)](../memory_design.md#memory-map--runtime-c64)):
    `copy_1000` writes it with `$01` = `$34` (all RAM) and puts `$01`
    back.  Then the context strip: copy two REPL rows — starting two
    rows above the REPL cursor row, or row 0 when the cursor is in
@@ -629,7 +628,7 @@ The sequential reader passes both tab bytes through as is; the assembler's
 whitespace skipper treats `$A0` and `$09` as whitespace
 (`io_is_blank`).
 
-### On m65: the layout follows the mode
+### On m65 and c128: the layout follows the mode
 
 The editor uses the whole screen of the current mode.  Every number
 in § Screen layout is the run-time geometry

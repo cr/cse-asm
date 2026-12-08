@@ -2,7 +2,7 @@
 
 Owner: doc/modules/editor.md
 
-Contract source: [doc/modules/editor.md § On m65: the layout follows the mode](../../doc/modules/editor.md#on-m65-the-layout-follows-the-mode),
+Contract source: [doc/modules/editor.md § On m65 and c128: the layout follows the mode](../../doc/modules/editor.md#on-m65-and-c128-the-layout-follows-the-mode),
 [doc/modules/gap_buffer.md](../../doc/modules/gap_buffer.md) (*On m65*: the
 source region, `LINE_MAX`), [doc/modules/asm_src.md § Caveats](../../doc/modules/asm_src.md#caveats),
 [doc/platform_layer.md § Screen save](../../doc/platform_layer.md#screen-save).
