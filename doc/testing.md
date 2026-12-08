@@ -2453,10 +2453,14 @@ On construction:
   below `$E000`, or the harness started the run there) and not by an
   interrupt entry; a trap on a jump-table entry (a virtual drive's)
   that returns into the ROM is the ROM's flow.  A KCODE label that
-  shares the address of a KERNAL jump-table entry (`$FF81`–`$FFF3`,
-  every third byte) is not checked: the entry is called from below
-  `$E000` with the KERNAL in by design, and the two cannot be told
-  apart (the cold code reaches up there since M3's `.out` / `.bin`).  With the KERNAL out,
+  shares the address of a ROM entry (`C64Emu.ROM_ENTRIES`) is not
+  checked: a KERNAL jump-table entry (`$FF81`–`$FFF3`, every third
+  byte) is called from below `$E000` with the KERNAL in by design, the
+  IRQ/BRK entry `$FF48` is where a BRK below `$E000` goes through the
+  vector, the NMI entry `$FE43` an NMI's — the two cannot be told
+  apart (the cold code reaches up there since M3's `.out` / `.bin`; a
+  debug build's label on `$FF48` gave 38 false failures, Code review
+  12; test_c64emu_banking.py).  With the KERNAL out,
   a PC under it outside KCODE is cold code that reached a KERNAL
   routine.  Either stops the run with `RuntimeError`, so every test
   that runs cold code checks the rule.  `test_a_cold_call_without_ccall_stops`

@@ -92,3 +92,14 @@ def test_input_bit_read_returns_external():
     emu.memory[0x00] = 0x00          # all input
     emu.memory[0x01] = 0x00          # latched doesn't matter
     assert emu.memory[0x01] == BankedMemory.DEFAULT_EXTERNAL_01
+
+
+def test_the_kcode_guard_skips_the_kernals_entries():
+    """testing.md § C64Emu: a KCODE label at an address the ROM enters
+    by itself — a jump-table entry ($FF81-$FFF3), the IRQ/BRK entry
+    $FF48 (a BRK from below $E000 reaches it through the vector), the NMI
+    entry $FE43 — cannot be told from the ROM's own flow, so the guard
+    does not watch it (a debug build put a label on $FF48: 38 false
+    failures)."""
+    syms = {"a": 0xE100, "b": 0xFF48, "c": 0xFE43, "d": 0xFF84, "e": 0xFF49}
+    assert C64Emu.kcode_labels(syms, 0xE000, 0x2000) == {0xE100, 0xFF49}

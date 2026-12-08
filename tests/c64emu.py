@@ -231,16 +231,23 @@ class C64Emu(EmuBase):
         self._kcode = (run, run + size) if run and size else None
         self._high_check = self._kcode_guard if self._kcode else None
         if self._kcode:
-            # the KERNAL's jump table ($FF81-$FFF3, an entry every 3
-            # bytes) is called from below $E000 with the KERNAL in by
-            # design: a KCODE label that shares an entry's address
-            # cannot be told from it, so it is not checked
-            jump_table = range(0xFF81, 0xFFF6, 3)
-            self._kcode_labels = {a for a in self._syms.values()
-                                  if run <= a < run + size
-                                  and a not in jump_table}
+            self._kcode_labels = self.kcode_labels(self._syms, run, size)
         self._high_step = self._int_step = -2
         self._resume_pc = None
+
+    # The addresses the ROM enters by itself with the KERNAL in: the jump
+    # table ($FF81-$FFF3, an entry every 3 bytes, called from below
+    # $E000 by design), the IRQ/BRK entry $FF48 (a BRK below $E000
+    # reaches it through the vector, no _fire_interrupt) and the NMI
+    # entry $FE43.  A KCODE label sharing one cannot be told from it.
+    ROM_ENTRIES = frozenset(range(0xFF81, 0xFFF6, 3)) | {0xFF48, 0xFE43}
+
+    @classmethod
+    def kcode_labels(cls, syms, run, size):
+        """The KCODE labels the guard watches: those in KCODE's range
+        that are not a ROM entry (ROM_ENTRIES)."""
+        return {a for a in syms.values()
+                if run <= a < run + size and a not in cls.ROM_ENTRIES}
 
     def _run(self, stop, max_cycles, watch=(), what="run"):
         """EmuBase._run.  For the KCODE guard a run's first PC is the
@@ -265,8 +272,8 @@ class C64Emu(EmuBase):
         KCODE's range too (UDTIM; on the 6510 the NMI entry), so a call
         without CCALL is a jump from below $E000, not an interrupt
         entry, to one of KCODE's labels — but one that shares the
-        address of a KERNAL jump-table entry ($FF81-$FFF3), which is
-        called just so (_load_symbols).  A trap on a jump-table entry
+        address of a ROM entry (ROM_ENTRIES: the jump table, the IRQ/BRK
+        and NMI entries), which the ROM's own flow reaches just so.  A trap on a jump-table entry
         (a virtual drive's) runs the routine without a step and returns
         into the ROM at the same step: the ROM's flow too."""
         lo, hi = self._kcode
