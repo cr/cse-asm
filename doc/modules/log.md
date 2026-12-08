@@ -33,7 +33,9 @@ stop at the first `;?` row, whichever command printed it.  On m65 the
 row is coloured by its level ([screen.md § The highlighting
 palette](screen.md#the-highlighting-palette-m65), which owns the
 colours): `io_colour` := `hl_pal`'s class 7 (an error, `;?`), 8 (a
-warning, `;!`) or 9 (any other level, `;`), after the auto-advance (so a scroll's new
+warning, `;!`) or 9 (an info line, `; `) — the level's low two bits
+index `lv_class`, a 4-byte RODATA table (`.assert`ed against the three
+levels) — after the auto-advance (so a scroll's new
 row is not); the colour ends with the text: `log_close` ends the span
 before its clear ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)).
 
@@ -156,7 +158,8 @@ address, its one or two digits and the dot through `bank_dot` (below):
 `prg_row`), which set it back to `$00`.
 
 **State:** m65 and c128: `info_bank` (BSS, 1 byte, exported); RODATA
-`str_bank_size` (`65536b`, the whole bank's size).
+`str_bank_size` (`65536b`, the whole bank's size); m65 RODATA
+`lv_class` (4 bytes, § log_open).
 
 ### bank_dot (c128)
 **In:** A = a bank (`$00`–`$13`).  **Out:** it in hex, one digit

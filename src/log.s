@@ -68,6 +68,13 @@ CL_LOG_INFO = 9
 .include "log.inc"
 .include "macros.inc"           ; `puts` macro (calls puts_imm below)
 
+.ifdef PLATFORM_COLOUR_CELLS
+.segment "RODATA"
+; log_open: a level's hl_pal class by its low two bits (' ' 0, '!' 1, '?' 3)
+lv_class:       .byte CL_LOG_INFO, CL_LOG_WARN, CL_LOG_INFO, CL_LOG_ERR
+        .assert (LOG_INFO & 3) = 0 && (LOG_WARN & 3) = 1 && (LOG_ERR & 3) = 3, error, "lv_class: the levels' low bits"
+.endif
+
 .ifdef PLATFORM_BANKS
 .segment "BSS"
 info_bank:      .res 1          ; the bank info_line_head writes before
@@ -134,15 +141,11 @@ log_open:
 :
 .ifdef PLATFORM_COLOUR_CELLS
         pla                         ; the row's colour by its level, after
-        pha                         ;   the advance (log.md § log_open)
-        ldx #CL_LOG_INFO
-        cmp #LOG_ERR
-        bne :+
-        ldx #CL_LOG_ERR
-:       cmp #LOG_WARN
-        bne :+
-        ldx #CL_LOG_WARN
-:       lda hl_pal,x
+        pha                         ;   the advance (log.md § log_open):
+        and #3                      ;   the level's low two bits pick its
+        tax                         ;   class
+        ldy lv_class,x
+        lda hl_pal,y
         sta io_colour
 .endif
         lda #';'
