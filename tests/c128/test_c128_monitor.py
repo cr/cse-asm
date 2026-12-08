@@ -658,3 +658,21 @@ def test_no_image_writes(at_prompt, c128_debug_prg):
     for (name, a, b), old, new in zip(spans, before, image()):
         diff = [f"1.{a - 0x10000 + i:04X}" for i in range(b - a) if old[i] != new[i]]
         assert diff == [], f"{name} written at {diff[:8]}"
+
+
+def test_r_fields_take_their_digits_exactly(at_prompt):
+    """debugger.md § `r`: a register's field is two hex digits, pc's
+    four, then an end of field; any other count, or a non-digit, is
+    `;?syntax` and changes nothing."""
+    emu = at_prompt
+    m = emu.memory
+    type_line(emu, "R PC:1234 A:5A X:0F")
+    assert emu.read_word(emu.sym("brk_pc")) == 0x1234
+    assert (m[emu.sym("reg_a")], m[emu.sym("reg_x")]) == (0x5A, 0x0F)
+    for bad in ("R A:1", "R A:123", "R A:", "R A:5G", "R PC:123", "R PC:12345",
+                "R X:01 PC:12"):
+        type_line(emu, bad)
+        assert any(r.startswith(";?syntax") for r in screen(emu)), bad
+        assert emu.read_word(emu.sym("brk_pc")) == 0x1234, bad
+        assert (m[emu.sym("reg_a")], m[emu.sym("reg_x")]) == (0x5A, 0x0F), bad
+        type_line(emu, "")

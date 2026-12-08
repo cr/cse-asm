@@ -326,6 +326,22 @@ def test_r_with_a_malformed_field_changes_nothing(emu):
     assert (m[emu.sym("reg_z")], m[emu.sym("reg_b")]) == (0x77, 0x00)
 
 
+@pytest.mark.parametrize("bad", ["r a:1", "r a:123", "r a:", "r a:5g",
+                                 "r pc:123", "r pc:12345", "r z:01 pc:12"])
+def test_r_fields_take_their_digits_exactly(emu, bad):
+    """debugger.md § `r`: two hex digits a register, four pc, then an
+    end of field; any other count, or a non-digit, is `;?syntax` and
+    changes nothing."""
+    run_line(emu, "r pc:1234 a:5a b:0f", "emit_reg")
+    m = emu.memory
+    want = (0x1234, 0x5A, 0x0F)
+    assert (m[emu.sym("brk_pc")] | m[emu.sym("brk_pc") + 1] << 8,
+            m[emu.sym("reg_a")], m[emu.sym("reg_b")]) == want
+    run_line(emu, bad, "_syntax_err")
+    assert (m[emu.sym("brk_pc")] | m[emu.sym("brk_pc") + 1] << 8,
+            m[emu.sym("reg_a")], m[emu.sym("reg_b")]) == want
+
+
 # ── T7: the user-ZP view ───────────────────────────────────────────
 
 def test_user_zp_view_shows_the_captured_port_and_base_page_0(emu):

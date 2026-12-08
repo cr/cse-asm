@@ -1298,7 +1298,7 @@ beneath it, `m 1.2000` bank 1's RAM — the m65's forms), the user's zero page f
 image; the prompt and the rows in the bank space (`1.2000:`) re-execute
 there; `a` writes its code into bank 0; `b`, `j`, `t` and `o` run a
 program from bank 0 and step it there, `c` past a BRK at any address;
-`i` shows the two banks; the write guard refuses common RAM's routines
+`i` shows the two banks; `r`'s fields take exactly their digits (two, pc four; any other count `;?syntax`, nothing changed); the write guard refuses common RAM's routines
 and bank 1 from the source up (`.` at its instruction's every byte: `.
 lda $4433` at `$FF03` is `;?range`, a malformed one `;?syntax` first), a breakpoint where
 the guard refuses it (C8c: a KERNAL bank's ROM, the source, the

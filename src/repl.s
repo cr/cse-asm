@@ -5377,7 +5377,8 @@ set_run_mode:
 ; In:  rp_ptr = first field, rp_save2 = 0 check only / 1 apply.
 ; Out: C=0 all fields valid (applied when rp_save2 != 0); C=1 a field
 ;      is invalid.  rp_ptr advanced.
-; Clobbers: A, X, Y, rp_tmp, rp_tmp2, rp_save.
+; m65, c128: a field's digits through hex_field (hex_acc).
+; Clobbers: A, X, Y, rp_tmp, rp_tmp2 (c64), rp_save; m65, c128 hex_acc.
 .proc reg_fields
 @next:  jsr skip_end_ptr1       ; A = char, Y = 0
         beq @ok
@@ -5440,6 +5441,18 @@ set_run_mode:
         cmp #':'
         bne @err
         iny
+.ifdef PLATFORM_MAP_CMD
+        stx rp_save             ; the field (hex_field clobbers X)
+        txa
+        ldx #2                  ; its digits: 2, pc 4; then end of field
+        cmp #4
+        bne :+
+        ldx #4
+:       jsr hex_field           ; rp_ptr past them
+        bcs @err
+        ldx rp_save
+        lda hex_acc
+.else
         tya
         jsr adv_ptr1            ; past the label
         ; Digits: 2, or 4 for pc; then end of field.
@@ -5471,6 +5484,7 @@ set_run_mode:
         tya
         jsr adv_ptr1
         lda rp_tmp
+.endif
         cpx #4
 .ifdef CPU_45GS02
         beq @pc                 ; 5-6 are z b, stored as the others
@@ -5485,7 +5499,11 @@ set_run_mode:
 @pc:    ldy rp_save2
         beq @to_next
         sta brk_pc
+.ifdef PLATFORM_MAP_CMD
+        lda hex_acc+1
+.else
         lda rp_tmp2
+.endif
         sta brk_pc+1
         bcs @to_next            ; always (C=1 from cpx #4)
 .endproc
