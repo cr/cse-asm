@@ -10,9 +10,7 @@ jiffy tick that latches $D019's raster bit (the C128 KERNAL's frame
 interrupt is the raster's), RESTORE in $DD0D, keys into the KERNAL's
 buffer.  A blank C128Emu() has no boot (the ROMs if rom/ holds them);
 `booted()` returns a copy of the machine the real ROMs boot to READY.,
-made once per session from the Z80's hand-over (c128_mem.json) and
-cached in build/c128_state/<key>/ (the key: the four ROMs' and this
-package's SHA-256) — it holds ROM bytes, so it is never committed.
+made once per session from the Z80's hand-over (c128_mem.json).
 
 The ConfigTear guard (`tear_check`): after a write to an MMU register,
 the next instruction's bytes — opcode and operand — must be those the
@@ -23,10 +21,8 @@ the run stops with ConfigTear.
 
 import copy
 import functools
-import hashlib
 import json
 import pathlib
-import pickle
 import re
 
 import pytest
@@ -42,7 +38,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ROM_DIR = ROOT / "rom"
 ROM_FILES = {"kernal": "kernal_c128.bin", "basiclo": "basiclo_c128.bin",
              "basichi": "basichi_c128.bin", "chargen": "chargen_c128.bin"}
-STATE_DIR = ROOT / "build" / "c128_state"
 GOLDEN = ROOT / "tests" / "fixtures" / "golden"
 
 KEYD = 0x034A                    # the KERNAL's keyboard buffer (recorded)
@@ -135,13 +130,6 @@ class C128Emu(EmuBase):
         new._ram = memoryview(new._mem.phys)[:0x10000]
         new._mem.on_rebuild = new._config_changed
         return new
-
-    def __getstate__(self):
-        return {k: v for k, v in self.__dict__.items() if k != "_ram"}
-
-    def __setstate__(self, state):
-        self.__dict__.update(state)
-        self._ram = memoryview(self._mem.phys)[:0x10000]
 
     # ── the guard ─────────────────────────────────────────────────
 
@@ -310,16 +298,6 @@ class C128Emu(EmuBase):
 
 # ── the session's booted machine ──────────────────────────────────
 
-def _state_key():
-    h = hashlib.sha256()
-    for name in ROM_FILES:
-        h.update(roms().get(name, b""))
-    for src in sorted(pathlib.Path(__file__).parent.glob("*.py")):
-        h.update(src.read_bytes())
-    h.update((GOLDEN / "c128_mem.json").read_bytes())
-    return h.hexdigest()[:16]
-
-
 _BOOTED = None
 
 
@@ -331,13 +309,6 @@ def booted():
     if why:
         pytest.skip(why)
     if _BOOTED is None:
-        path = STATE_DIR / _state_key() / "booted.pickle"
-        if path.exists():
-            _BOOTED = pickle.loads(path.read_bytes())
-        else:
-            emu = C128Emu()
-            emu.boot()
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(pickle.dumps(emu))
-            _BOOTED = emu
+        _BOOTED = C128Emu()
+        _BOOTED.boot()
     return copy.deepcopy(_BOOTED)

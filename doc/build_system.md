@@ -1391,7 +1391,7 @@ The four C128 ROMs (`rom/kernal_c128.bin`, `basiclo_c128.bin`,
 C128 ROM set and listed in `.gitignore`, as the C64's are
 ([rom/README.md § C128 ROMs](../rom/README.md#c128-roms--gitignored-not-in-the-repo), which pins
 each to its SHA-256).  `C128Emu` boots them in emulation, once per
-session, into `build/c128_state/`; `x128` is started with the same
+session, in memory; `x128` is started with the same
 files.  Without them the tests of `tests/c128/` that need them skip,
 naming the missing file; the recorders refuse to record when a file
 differs from its pinned hash.

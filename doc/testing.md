@@ -1096,7 +1096,11 @@ register — the guard's and the tests' question):
 - **The page table**: 256 entries, one per CPU page, rebuilt when an
   MMU register, `$00` or `$01` is written — a page, not M65Memory's
   4 KB, because common RAM comes in 1 K steps and the page pointers
-  move single pages.  A byte access is one lookup and one index.
+  move single pages.  A byte access is one lookup and one index.  A
+  table is built once per MMU state and kept, keyed by every input it
+  reads (the configuration, `$D506`, both page pointers' page and
+  bank, the bank mask); a test holds a kept table to one built afresh
+  over a walk of states.
   `load()` puts bytes into a RAM bank directly, as the loader's copy
   and a monitor do.  `written23` flags each cell of RAM 0's pages 2–3
   the CPU has written since power-on (the run premise's replay).
@@ -1148,11 +1152,8 @@ its registers in `C128Memory`, added when a test or the boot needs it:
   the KERNAL's and the editor's initialisation, both displays', the
   disk-boot attempt (no unit 8), BASIC 7's cold start, to `READY.` and
   the editor's key wait.  The booted machine is made once per session
-  and cached in `build/c128_state/<key>/`, the key the SHA-256 of the
-  four ROMs and of `tests/c128emu/`'s sources, so a model change boots
-  again; each test gets a copy.  It holds ROM bytes, so it is never
-  committed; without the ROMs the c128 tests skip, naming the file
-  missing ([rom/README.md § C128 ROMs](../rom/README.md#c128-roms--gitignored-not-in-the-repo)).
+  (under a second), in memory; each test gets a copy.  Without the
+  ROMs the c128 tests skip, naming the file missing ([rom/README.md § C128 ROMs](../rom/README.md#c128-roms--gitignored-not-in-the-repo)).
 - **The run loops** are `EmuBase`'s; `jsr()` stops at a sentinel
   compared by PC only, as M65Emu's.  An interrupt pushes the 6502's
   frame and takes its vector from `$FFFA–$FFFF` in the configuration

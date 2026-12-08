@@ -41,8 +41,11 @@ page $D000-$DFFF (bit 0 clear; with it set and the KERNAL mapped, the
 character ROM's upper 4 K).  A page-table entry is the physical base
 its reads (`rd`) and writes (`wr`) go to, or _IO; a write to a ROM
 page writes the RAM under it.  The table is rebuilt when an MMU
-register or the CPU port is written (`rebuilds` counts), and then
-`on_rebuild(old_rd)` is called if set (the ConfigTear guard).
+register or the CPU port is written, and then `on_rebuild(old_rd)` is
+called if set (the ConfigTear guard).  A table is built once per MMU
+state and kept (`_TABLES`, keyed by every input `_table()` reads: the
+configuration, $D506, both page pointers' page and bank, `bank_mask`;
+the ROMs' places are constants), as tuples no one changes in place.
 
 I/O registers a device claims (`attach()`) go to the device; every
 other register is plain storage, and `io_log` counts the CPU's
@@ -65,6 +68,8 @@ _IO = -1
 PORT_PINS = 0x50                 # $01's inputs: bit 4 (cassette), bit 6 (CAPS up)
 MCR_READ_ONE = 0x30              # $D505: GAME / EXROM high, no cartridge
 VERSION = 0x20                   # $D50B
+
+_TABLES = {}                     # _key() -> (rd, wr): a page table per MMU state
 
 
 class C128Memory:
@@ -92,7 +97,6 @@ class C128Memory:
         self.key_40_80_up = True                  # $D505 bit 7
         self.ddr, self.port, self.pins = 0, 0, PORT_PINS
         self.written23 = bytearray(0x200)        # RAM 0's pages 2-3: written since power-on
-        self.rebuilds = 0
         self.on_rebuild = None
         self.rd = self.wr = None
         self._rebuild()
@@ -282,9 +286,23 @@ class C128Memory:
 
     # ── the page table ────────────────────────────────────────────
 
+    def _key(self):
+        """Every input `_table()` reads."""
+        return (self.cr, self.rcr, self.p0[0], self.p0[1], self.p1[0], self.p1[1],
+                self.bank_mask)
+
     def _rebuild(self):
-        self.rebuilds += 1
         old = self.rd
+        key = self._key()
+        table = _TABLES.get(key)
+        if table is None:
+            table = _TABLES[key] = self._table()
+        self.rd, self.wr = table
+        if self.on_rebuild is not None and old is not None:
+            self.on_rebuild(old)
+
+    def _table(self):
+        """The page table of the MMU state as it stands, built afresh."""
         cfg, rcr = self.cr, self.rcr
         bank = (cfg >> 6) & self.bank_mask
         size = (0x400, 0x1000, 0x2000, 0x4000)[rcr & 3]
@@ -327,6 +345,4 @@ class C128Memory:
                 else:
                     r = ROM_AT["kernal"] + addr - 0xC000
             rd[page], wr[page] = r, ram
-        self.rd, self.wr = rd, wr
-        if self.on_rebuild is not None and old is not None:
-            self.on_rebuild(old)
+        return tuple(rd), tuple(wr)

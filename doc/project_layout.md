@@ -137,7 +137,6 @@ cse/
                             build_system.md § Directory layout)
     ├── release/{c64,m65,c128}/     Optimized PRGs, exomizer SFX, map, lbl, objects
     ├── debug/{c64,m65,c128}/       -g PRGs with full .lbl
-    ├── c128_state/         C128Emu's booted state per ROM set (tests/c128emu/harness.py)
     ├── m65_state_capture/  dev/capture_m65_state.py's working files
     ├── dist/               The distribution files, every platform's release
     │                       (cse-<platform>[-exo].prg, .d64 / .d71 / .d81):
