@@ -3826,7 +3826,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release) *(moved to [§ The v1.2 release](#the-v12-release-open), 2026-12-08)*.
 - The hardware walk: `$ "9:…"` with two real drives *(moved to [§ The hardware walk](#the-hardware-walk), 2026-12-08)*.
 
-### The test suites' cleanup: the delta (2026-12-08, awaiting the operator's Go)
+### The test suites' cleanup: the delta (2026-12-08, Go given)
 
 *The operator, 2026-12-08: "Clean up the tests.  Retire overtesting and
 transient dev testing.  Reduce overall testing complexity without
@@ -3985,6 +3985,10 @@ if it links only where a 6502 CPU set reads it.
    - (i) not now: merging test_m65_boot into test_m65_d81 (loses the
      `-prg` start `make run` uses).
 3. The `oplen_tbl` item as its own loop.
+
+**The operator's answer (2026-12-08): "Go as recommended."**  H, R, C,
+W and the doc fixes; rulings (a)–(i) as recommended; `oplen_tbl` its
+own loop.
 
 ### Code review 12 — the whole code base: the delta (2026-12-08, Go given, done: the record below)
 
