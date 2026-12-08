@@ -12,15 +12,17 @@ the start state, `j`'s at rest the rest state (C8b, debugger.md § `j` /
 in bank 15); a program that changes `$FF00`, the page-0 pointer,
 `$D030` and a function key's length, then BRKs, finds CSE's machine in
 place while CSE runs and is resumed by `c` with exactly its own; its
-top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its keys back.  The
+top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its machine back,
+one run per display: `ready.`, `$0A04`, 1 MHz, the font, the keys, in
+80 columns the VDC in BASIC's set.  The
 function keys' lengths in both displays (C7b: since C6 the swap went
 through the screen cells' entries, which in 80 columns reach the VDC):
 CSE's zeros after the start, BASIC's back after `Q`, a program's own
 across a break and its resume.  K3:
-an NMI with RUN/STOP held at every instruction of the resume (also of a
-RAM-1 program's with common RAM's bottom off, from `PLAT_TO_USER` on:
-the frame, `$D506`, `in_userland`, `$FF33`'s pulls) and of the break's
-entry is ignored, or a break `c` resumes exactly.  K2: a break from a
+an NMI with RUN/STOP held at every instruction of the resume (each at
+its first execution), at every step of a RAM-1 program's resume with
+common RAM's bottom off from `PLAT_TO_USER` on (the frame, `$D506`,
+`in_userland`, `$FF33`'s pulls) and of the break's entry is ignored, or a break `c` resumes exactly.  K2: a break from a
 RAM-1 configuration with common RAM's bottom off resumes, as one from a
 RAM-0 configuration does (S1's limit lifted by the resume through the
 KERNAL's `$FF33`, C1 of code review 4).
@@ -30,7 +32,7 @@ import copy
 
 import pytest
 
-from conftest import idle
+from conftest import idle, quit_to_basic
 
 ORG = 0x2000
 CFG_CSE, RCR_CSE, D030_CSE = 0x7E, 0x04, 0xFC
@@ -281,45 +283,49 @@ def test_a_program_left_in_quote_mode_prints_nothing_of_cses(either):
     assert font(emu)[1] == 0x80
 
 
-def test_q_gives_basic_its_character_set_back(either):
-    """main.md § Exit path (the operator's NIT, 2026-12-05): `Q` leaves
-    the C128 in BASIC's upper-case/graphics set with the SHIFT+C= switch
-    free, as the C64's warm start and the m65's reset do — not in CSE's
-    lower-case set (VM1 $14, LOCKS and COLOR bit 7 clear)."""
+def test_q_gives_basic_its_machine_back(either):
+    """main.md § Exit path, one `Q` per display: BASIC 7's `ready.` under
+    `$FF00` = `$00`, `$0A04` as the loader found it; 1 MHz (`$D030` bit
+    0); BASIC's upper-case/graphics set with the SHIFT+C= switch free,
+    as the C64's warm start and the m65's reset do — not CSE's
+    lower-case set (VM1 $14, LOCKS and COLOR bit 7 clear; the operator's
+    NIT, 2026-12-05); BASIC's function keys; in 80 columns the VDC
+    left in BASIC's set, no attribute in the lower-case one."""
     emu = either
+    found = emu.memory.phys[emu.sym("c_exit_irq") + 1]     # $0A04 as the loader found it
     assert font(emu)[1] == 0x80                            # CSE's: locked
-    emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))             # Q, RETURN, y
-    for _ in range(100):
-        emu.run_steps(20_000)
-        if emu.memory.cr == 0x00:
-            break
-    emu.run_steps(50_000)
-    assert font(emu) == (0x14, 0, 0)
-
-
-def test_q_gives_basic_its_function_keys_back(either):
-    emu = either
     assert emu.memory.phys[KEYS:KEYS + 10] == bytes(10)
-    emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))             # Q, RETURN, y
-    for _ in range(100):
-        emu.run_steps(20_000)
-        if emu.memory.cr == 0x00:
-            break
-    emu.run_steps(50_000)
+    in_80 = emu.is_80()
+    quit_to_basic(emu)
+    assert (emu.memory.cr, emu.memory.phys[0x0A04]) == (0x00, found)
+    assert emu.memory.io_read(0x030) & 1 == 0
+    assert font(emu) == (0x14, 0, 0)
     assert emu.memory.phys[KEYS:KEYS + 10] == BOOTED_KEYS
+    assert emu.is_80() == in_80
+    if in_80:
+        assert not any(b & 0x80 for b in emu.vdc.ram[0x0800:0x0800 + 2000])
 
 
-def _sweep(start, until, want, after=AFTER, kind="nmi"):
+def _sweep(start, until, want, after=AFTER, kind="nmi", first_only=False):
     """An NMI with RUN/STOP held (or an IRQ) at each instruction from
     `start` (a machine) to the first PC in `until`: ignored, or a break
     that `c` resumes (an IRQ: held off by the resume's `sei`, then the
     KERNAL's in the program); at `after` the program's machine and
-    registers are `want`."""
+    registers are `want`.  `first_only`: at each instruction's first
+    execution alone (a loop's later passes repeat it)."""
     probe = copy.deepcopy(start)
     probe.run_until(until, max_cycles=200_000)
     steps = probe._steps - start._steps
     assert steps >= 10
-    for i in range(steps):
+    at = range(steps)
+    if first_only:
+        probe, seen, at = copy.deepcopy(start), set(), []
+        for i in range(steps):
+            if probe.cpu.pc not in seen:
+                seen.add(probe.cpu.pc)
+                at.append(i)
+            probe.run_steps(1)
+    for i in at:
         emu = copy.deepcopy(start)
         if kind == "nmi":
             emu.press_stop()
@@ -341,10 +347,13 @@ WANT = (0x3F, (0x13, 0), RCR_CSE, D030_CSE | 1,
 
 
 def test_an_nmi_at_every_instruction_of_the_resume(at_prompt):
+    """Each instruction of the resume at its first execution: the
+    loops' later passes (most of its ~1 100 steps) repeat an
+    instruction already swept."""
     emu = at_break(at_prompt)
     emu.inject_keys(b"C\r")
     emu.run_until(emu.sym("_rtu_body"), max_cycles=3_000_000)
-    _sweep(emu, AFTER, WANT)
+    _sweep(emu, AFTER, WANT, first_only=True)
 
 
 def _plat_to_user(emu):

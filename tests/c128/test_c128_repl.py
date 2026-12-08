@@ -7,10 +7,9 @@ Contract source: [doc/testing.md § The c128 PRG on C128Emu](../../doc/testing.m
 Needs the C128 ROMs.  K1: the cold start reaches the prompt on the
 VIC's screen (40 columns), the splash above it; `? 1+1` prints 2; a
 newline at the last row scrolls the screen (40 columns: CSE's own, inside
-the `$D506` bracket, the editor's link bits as `ESC V` leaves them); `Q` (yes) leaves
-through the exit stub to BASIC 7's `READY.` in bank 15, `$0A04` as the
-loader found it (platform_layer.md § Cold start and exit).  ConfigTear
-on throughout.
+the `$D506` bracket, the editor's link bits as `ESC V` leaves them).
+`Q` is test_c128_transit.py's (one run per display).  ConfigTear on
+throughout.
 """
 
 from conftest import idle, type_line
@@ -34,18 +33,6 @@ def test_a_command_runs_and_the_last_row_scrolls(at_prompt):
     assert rows[23].split()[:3] == [";", "$02", "2"]
     assert rows[24] == "1c00:"
     assert rows[:22] == before[2:24]                  # two rows up (ESC V)
-
-
-def test_q_leaves_for_basic_7s_ready(at_prompt):
-    emu = at_prompt
-    found = emu.memory.phys[emu.sym("c_exit_irq") + 1]     # $0A04 as the loader found it
-    emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))             # Q, RETURN, y
-    for _ in range(100):
-        emu.run_steps(20_000)
-        if "ready." in [emu.screen_text(r) for r in range(25)]:
-            break
-    assert "ready." in [emu.screen_text(r) for r in range(25)]
-    assert (emu.memory.cr, emu.memory.phys[0x0A04]) == (0x00, found)
 
 
 def test_clr_keeps_the_rows_prompt_or_makes_an_empty_one(at_prompt):

@@ -24,7 +24,8 @@ finds the VDC active; ConfigTear on.  K1:
   on the new one, both ways (S3, the C128 review);
 - the recover path (`cse_recover`) sets `$D030` bit 0 for the active
   display;
-- `Q` leaves 1 MHz for BASIC;
+- `Q` from 40 columns after 80 clears the VDC too (the rest of `Q`, one
+  run per display, is test_c128_transit.py's);
 - a `j` in 80 columns starts the program at 1 MHz, as BASIC's `SYS`
   with the VDC showing does (x128, 2026-12-06: `$D030` = `$FC` in both
   displays);
@@ -43,7 +44,7 @@ import pytest
 import re
 import subprocess
 
-from conftest import ROOT, idle, type_line
+from conftest import ROOT, idle, quit_to_basic, type_line
 
 D030, MODE_80 = 0x030, 0xD7
 SWAPPER = 0xFF5F                                    # the KERNAL's 40 / 80 switch
@@ -227,21 +228,6 @@ def test_the_recover_path_sets_the_speed(request, start, mhz):
 
 # ── Q ─────────────────────────────────────────────────────────────
 
-def quit_to_basic(emu):
-    emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))                     # Q, RETURN, y
-    for _ in range(100):
-        emu.run_steps(20_000)
-        if "ready." in rows(emu):
-            break
-    assert "ready." in rows(emu)
-
-
-def test_q_leaves_1_mhz(at_prompt_80):
-    emu = at_prompt_80
-    quit_to_basic(emu)
-    assert mhz2(emu) == 0
-
-
 def vdc_left(emu):
     """(cells of text, attributes in the lower-case set) on the VDC."""
     ram = emu.vdc.ram
@@ -263,13 +249,6 @@ def test_q_from_40_columns_clears_the_vdc_too(at_prompt_80):
     assert [t for t in rows(emu) if t] == ["ready."]                # BASIC's, after its CR
     emu.jsr(SWAPPER)                                               # the VDC's editor: cleared,
     assert (emu.memory.phys[0xEB], emu.memory.phys[0xEC]) == (0, 0)  # the cursor home
-
-
-def test_q_from_80_columns_leaves_basics_vdc(at_prompt_80):
-    emu = at_prompt_80
-    quit_to_basic(emu)
-    assert emu.is_80()
-    assert vdc_left(emu)[1] == 0
 
 
 # ── a start in 80 columns (the operator, 2026-12-04) ───────────────

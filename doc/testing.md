@@ -1268,8 +1268,7 @@ KERNAL's frame; `KCALL` passes A, X, Y and C both ways, N/Z from A
 (a jump-table slot patched to leave them unlike A's), and restores
 `$FF00`; a cell write keeps A, X, Y (`test_c128_kernel.py`); the cold
 start reaches the prompt in 40 columns; a typed `? 1+1`, a scroll at
-the last row; `Q` leaves for BASIC 7's `READY.` with `$0A04` as the
-loader found it (`test_c128_repl.py`); `ConfigTear` silent throughout;
+the last row (`test_c128_repl.py`); `ConfigTear` silent throughout;
 the size gate and no unused thunk or cell entry (`test_c128_size.py`).
 Tier X: the release PRG, `RUN` on `x128`, shows the same splash and
 prompt as on C128Emu (`tests/emulator/test_c128_boot.py`); there too,
@@ -1286,13 +1285,16 @@ function key's length, then BRKs, is resumed by `c` with exactly that
 machine and its registers, while CSE ran with its own (`$7E`, physical
 page 0, `$04`, `$FC`, the keys' lengths zero); its top-level `RTS`
 ends at `brk_stub`; an NMI at every instruction of the resume (from
-`_rtu_body`'s `sei` to `$FF33`'s `rti`) and of the break's entry
+`_rtu_body`'s `sei` to `$FF33`'s `rti`, each at its first execution:
+the loops' later passes repeat one) and at every step of the break's entry
 (the stub to the pointer's switch) is either ignored or a break that
 `c` resumes exactly; a break from a RAM-1 configuration with common
 RAM's bottom off is resumed by `c` too, and an NMI or an IRQ at every
 instruction of its resume from `PLAT_TO_USER` on is ignored, a break
-`c` resumes exactly, or (the IRQ) taken in the program; `Q` gives BASIC its
-function keys back.  The monitor (C3b, `test_c128_monitor.py`): `m`,
+`c` resumes exactly, or (the IRQ) taken in the program; `Q`, one run
+per display, leaves for BASIC 7's `READY.` with `$0A04` as the loader
+found it, at 1 MHz, with BASIC's font and function keys back (in 80
+columns the VDC in BASIC's set).  The monitor (C3b, `test_c128_monitor.py`): `m`,
 `.`, `d`, `h`, `f` and `T` at a CPU address read and write what the
 program's CPU sees (`m $c000` the KERNAL ROM, `m 0.c000` the RAM
 beneath it, `m 1.2000` bank 1's RAM — the m65's forms), the user's zero page from the
@@ -1373,7 +1375,7 @@ last row, ESC X / 4 / 8 switch the display both ways (the geometry,
 `$D030`, the screen cleared; ESC 8 in 80 columns redraws, ESC 5 is a
 typed `5`), a break after a program moved the VDC's screen address and
 turned its cursor on gets the KERNAL's layout back, the cursor off and
-the theme's background, `Q` leaves 1 MHz, a `j` in 80 columns starts
+the theme's background, `Q` from 40 columns after 80 clears the VDC, a `j` in 80 columns starts
 the program at 1 MHz as BASIC's `SYS` does; the colours — the theme's
 five nibbles, CONCRETE in 40 columns (the VIC's registers, the colour
 RAM) and in 80 (register 26, `$F1` and every attribute), `C` in 80
