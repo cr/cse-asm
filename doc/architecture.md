@@ -132,36 +132,44 @@ Generated files (do not edit — regenerate with `make tables`):
 ## Dependency Graph
 
 Per-module dependencies, as the `.import`/`.importzp` statements of
-`src/*.s` resolve them (the module that exports each symbol).
+`src/*.s` resolve them (the module that exports each symbol: the
+edges `dev/check_deps.py`'s `scan` / `module_edges` give).  A
+platform in parentheses marks an edge only that platform's build
+assembles (the release objects' imports); the edges a `platform.inc`
+macro adds where it expands are not listed — `KCALL`'s `kc_<entry>`
+thunks (kc_thunks, m65 and c128: from cse_io, disk, screen, main,
+repl, and on m65 debugger) and the m65's far and bank macros' entries
+in mem.
 Every entry goes to a strictly lower layer, or to a same-layer
 sibling permitted by [rule 2](#dependency-rules).
 
 | Module | → depends on |
 |---|---|
-| loader | main, mem (m65), zp (m65), kc_thunks (m65: the gate's entries) (+ linker symbols) |
-| main | repl, editor, help (m65), debugger, asm_line, breakpoints, gap_buffer, expr (m65), screen, symtab, log, mem, cse_io, strings, zp |
-| repl | main, asm_src, editor, disk, debugger, asm_line, breakpoints, gap_buffer, dasm, expr, symtab, screen, log, asm_err, mem, cse_io, strings, zp (+ linker symbols) |
-| asm_src | disk, asm_line, gap_buffer, expr, symtab, screen, log, asm_err, mem, cse_io, strings, zp |
-| editor | disk, gap_buffer, screen (m65), mem, cse_io, zp (+ linker symbols) |
+| loader | main, screen (m65, c128: `theme_defaults`), mem (m65), kc_thunks (m65: the gate's entries), zp (m65) (+ linker symbols) |
+| main | repl, asm_src, editor, help (m65), disk, debugger, asm_line, breakpoints, gap_buffer, expr (m65), screen, symtab, log, mem (m65), cse_io, strings, zp (+ linker symbols) |
+| repl | main, asm_src, editor, disk, debugger, asm_line, breakpoints, gap_buffer, dasm, expr, hilite (m65), symtab, screen, log, asm_err, mem, cse_io, strings, zp (+ linker symbols) |
+| asm_src | disk, asm_line, addr_mode, gap_buffer, expr, symtab, screen, log, asm_err, mem (c64, m65), cse_io, strings, zp |
+| editor | disk, gap_buffer, expr, hilite (m65), screen (m65), mem (c64, m65), cse_io, zp (+ linker symbols) |
 | help (m65) | help_text, screen, cse_io, zp |
 | disk | screen, log, cse_io, strings, zp |
-| debugger | asm_line, breakpoints, oplen_tbl (a `CPU_6502` build: none since 2026-12-06), dasm (the 6510 and m65 builds), mem, zp |
-| asm_line | addr_mode, opcode_lookup, expr, mn_classify, mn_asm_tables, mn_modes, asm_err, mem, cse_io, zp |
-| breakpoints | zp |
+| debugger | asm_line, breakpoints, oplen_tbl (a `CPU_6502` build: none since 2026-12-06), dasm, mem, cse_io (c128), zp |
+| asm_line | addr_mode, opcode_lookup, expr, mn_classify, mn_asm_tables, mn_modes, asm_err, mem (c64), cse_io, zp |
+| breakpoints | cse_io (c128), zp |
 | gap_buffer | symtab, strings, zp (+ linker symbols) |
 | addr_mode | expr, symtab, log, asm_err, cse_io, strings, zp |
-| opcode_lookup | mn_asm_tables, mn_modes, zp |
-| expr | symtab, mem, cse_io, strings, zp |
-| dasm | dasm_tables, mem, zp (`.include`s dasm_mne_idx.s, cpu_set.inc) |
+| opcode_lookup | mn_asm_tables, mn_modes, cse_io, zp |
+| expr | symtab, mem (c64), cse_io, strings, zp |
+| dasm | dasm_tables, mem (c64), cse_io, zp (`.include`s dasm_mne_idx.s, cpu_set.inc) |
+| hilite (m65) | cse_io, zp |
 | screen | cse_io, zp |
-| symtab | mem, zp |
+| symtab | mem (c64), zp |
 | log | screen, cse_io, strings, zp |
-| asm_err | mem, zp |
-| mem | zp (+ linker symbols) |
+| asm_err | mem (c64), zp |
+| mem | zp (c64, m65) |
 | cse_io | zp |
 | mn_classify | mn6 / mn7, mn6_tables / mn7_tables |
 | mn6 / mn7 | mn6_tables / mn7_tables, zp |
-| zp, strings, *_tables, oplen_tbl, dasm_mne_idx, help_text | (leaves) |
+| zp, strings, *_tables, oplen_tbl, dasm_mne_idx, help_text, kc_thunks | (leaves) |
 
 No module exports state for a higher layer to reach down into:
 the shared flags, `cur_project_name` and the output-formatter
