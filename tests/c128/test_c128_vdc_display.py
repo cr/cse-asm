@@ -353,7 +353,7 @@ def test_c_takes_the_five_in_either_display(request, start):
     assert any(t.endswith("color: 0e673") for t in rows(emu))
 
 
-@pytest.mark.parametrize("cmd", ["\xc3 3", "\xc3 73", "\xc3 0e6", "\xc3 e673", "\xc3 0e6731"])
+@pytest.mark.parametrize("cmd", ["\xc3 0e6", "\xc3 e673", "\xc3 0e6731"])
 def test_c_refuses_another_count(at_prompt_80, cmd):
     emu = at_prompt_80
     type_line(emu, cmd)

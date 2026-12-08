@@ -1299,7 +1299,7 @@ beneath it, `m 1.2000` bank 1's RAM — the m65's forms), the user's zero page f
 image; the prompt and the rows in the bank space (`1.2000:`) re-execute
 there; `a` writes its code into bank 0; `b`, `j`, `t` and `o` run a
 program from bank 0 and step it there, `c` past a BRK at any address;
-`i` shows the two banks; `r`'s fields take exactly their digits (two, pc four; any other count `;?syntax`, nothing changed); the write guard refuses common RAM's routines
+`i` shows the two banks (`r`'s fields, the same `PLATFORM_MAP_CMD` code, are test_m65_debugger.py's); the write guard refuses common RAM's routines
 and bank 1 from the source up (`.` at its instruction's every byte: `.
 lda $4433` at `$FF03` is `;?range`, a malformed one `;?syntax` first), a breakpoint where
 the guard refuses it (C8c: a KERNAL bank's ROM, the source, the
@@ -1321,9 +1321,9 @@ cell for cell with the cursor, `$FF00` `$7E` and `$D506` `$04` after;
 an IRQ and an NMI (RESTORE alone) at every instruction of
 `copy_1000`'s bracket and of one pass of its loops come back to the
 copy, the save whole; the line cap's, the clipboard's and the bottom
-row's representatives (the m65's, at 39 columns); the random key
-sequences against the line model (`editor_seq`, seed 4, 50 steps:
-100 took 9 s).  `C128Ed` reads CSE's cells physically (page 0 and
+row's representatives (the m65's, at 39 columns); the 40 columns' random
+key sequences are test_editor.py's (the same seed and model; the c128
+runs them in 80 columns, below).  `C128Ed` reads CSE's cells physically (page 0 and
 common RAM below `$0400`, bank 1 above) and stops a run only in CSE's
 code under `$7E`: a run stopped after a fixed count of steps can be
 inside a cell routine, whose `$3F` makes the CPU's view of `$BFDB`

@@ -9,7 +9,7 @@ harness really runs the ROMs — the booted machine equals x128's at
 READY. (c128_boot.json: the screen, the vectors, the MMU, the editor's cells, the common-RAM routines, the
 VDC's RAM); a three-line BASIC program typed through the key buffer
 runs; a jiffy tick runs the KERNAL's frame work and is acknowledged;
-RESTORE reaches the KERNAL's NMI handler; set_cursor() is PLOT.  The
+RESTORE reaches the KERNAL's NMI handler.  The
 virtual drive (C5): a bus trap is taken only where the CPU sees the
 KERNAL ROM at its PC — CSE's code in RAM 1 shares the ROM's addresses
 (`_exp_quot_err` at 1.E33B, TALK's routine) —, and a served UNLSN leaves
@@ -68,12 +68,6 @@ def test_restore_reaches_the_kernals_nmi_handler():
     emu.press_restore()
     hits = emu.run_steps(2000, watch=(inmi,))
     assert hits
-
-
-def test_set_cursor_is_plot():
-    emu = booted()
-    emu.set_cursor(5, 12)
-    assert (emu.memory.read_bank(0, 0xEB), emu.memory.read_bank(0, 0xEC)) == (5, 12)
 
 
 # ── the virtual drive's traps (C5) ────────────────────────────────

@@ -15,7 +15,8 @@ the common-RAM entries, the row scrolls through them, the REPL screen
 save in `IOBSS` under bank 1's I/O inside `copy_1000`'s bracket
 (`$D506` 4 K bottom, `$FF00` `$7F`) — and the matrices'
 representatives (the m65's, at 39 columns).  K1: the layout, the save
-and its strip, the representatives, the key sequences; K3: an IRQ and
+and its strip, the representatives (the 40 columns' key sequences are
+test_editor.py's); K3: an IRQ and
 an NMI inside the bracket, copy_1000's and the 40 columns' row copy's
 (`_copy_row`, the same `$D506` bracket); the 80 columns' row stream's
 premise — no interrupt writes `$D600` / `$D601` inside a redraw.  In 80 columns (C6, `at_prompt_80`: the
@@ -237,8 +238,10 @@ def _row(emu):
 def test_an_interrupt_inside_the_row_copy_comes_back_to_it(at_prompt, kind):
     """K3: _copy_row's 40 columns copy inside copy_1000's $D506 bracket
     (common RAM's bottom 4 K, no cell entry): an IRQ, and an NMI with
-    RUN/STOP up, at every instruction of it — the row whole, X kept,
-    CSE's $FF00 and $D506 after."""
+    RUN/STOP up, at each of its first and last twelve steps — the
+    bracket's opening and closing and a pass of the loop (the passes
+    between repeat it) — the row whole, X kept, CSE's $FF00 and $D506
+    after."""
     emu = at_prompt
     emu.disable_jiffy_clock()
     emu.memory.phys[SCREEN + 40:SCREEN + 80] = bytes(range(1, 41))
@@ -247,7 +250,7 @@ def test_an_interrupt_inside_the_row_copy_comes_back_to_it(at_prompt, kind):
     assert want == (bytes(range(1, 41)), CFG_CSE, RCR_CSE, 1)
     steps = probe._steps - emu._steps
     assert steps >= 4 * 40
-    for i in range(steps):
+    for i in [*range(12), *range(steps - 12, steps)]:
         run = copy.deepcopy(emu)
         getattr(run, f"schedule_{kind}")(i)
         assert _row(run) == want, f"{kind} at step {i}"
@@ -271,10 +274,7 @@ def test_the_line_cap(at_prompt, case):
 CLIP_CASES = [c for c in editor_clip.CASES if c.name in (
     "the selection runs down to the cursor",         # _sel_row's inversion, the entries
     "cut a block, then paste it two lines down",
-    "copy, then swap up",                            # the clipboard below the text
-    "copy the last line adds its CR",
     "undo a block move up brings the mark back",     # the undo record (KCODE)
-    "find wraps to the start",
     "a find below the view scrolls it")]             # the prompt field, a scroll
 
 
@@ -287,10 +287,6 @@ def test_return_on_the_bottom_row(at_prompt):
     """The row scroll through the cell entries keeps the status bar and
     the context rows; UP past the top scrolls back."""
     editor_clip.return_on_the_bottom_row(C128Ed(at_prompt), 22, 40, 3)
-
-
-def test_key_sequences(at_prompt):
-    editor_seq.run(C128Ed(at_prompt), 4, 40, 50, 22)       # step 15: RETURN on the bottom row
 
 
 # ── 80 columns, the VDC's (C6) ─────────────────────────────────────

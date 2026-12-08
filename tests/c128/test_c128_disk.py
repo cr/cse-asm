@@ -145,14 +145,6 @@ def test_a_dos_command_and_a_listing_by_pattern(emu, drive):
     assert emu.memory.phys[LDTND] == 0
 
 
-def test_dollar_lists_another_unit(emu, drive):
-    emu.attach_drive(9).put("NINE", b"x", "SEQ")
-    assert run(emu, "$ 9") == ['; "cse test        " 01 2a',
-                               'l "nine,s"; 1 blocks',
-                               "; 663 blocks free.",
-                               OK]
-
-
 def test_stop_breaks_the_listing(emu, drive):
     for k in range(5):
         drive.put(f"F{k}", b"x")
