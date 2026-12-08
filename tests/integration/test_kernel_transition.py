@@ -1543,6 +1543,38 @@ class TestQueryUserOutcomes:
         s.type("g")
         assert s.e.memory[0x3100] == 0x36
 
+    def _main_at_3010(self, s):
+        """`main` assembled at $3010: INX; STX $3100; RTS."""
+        _insert_source(s, b"\xa0.ORG $3010\rMAIN:\xa0INX\r\xa0STX $3100\r\xa0RTS\r")
+        s.type("a")
+        assert s.w("asm_errors") == 0
+        s.e.memory[0x3100] = 0
+
+    def test_g_gate_cancel_changes_nothing(self, session):
+        """repl.md § The end-debug gate: in a session `g` asks through
+        debug_ask (`;!debug`, `;!go? y/n`); no keeps the session, the
+        break's PC and the current address, and runs nothing."""
+        s = session
+        self._main_at_3010(s)
+        _brk_session(s)
+        cur = s.w("cur_addr")
+        s.start("g")
+        s.keys(b"N")
+        assert ";!debug" in s.screen() and "go? y/n" in s.screen()
+        assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3001
+        assert s.w("cur_addr") == cur and s.e.memory[0x3100] == 0
+
+    def test_g_gate_yes_ends_the_session_and_goes(self, session):
+        """Yes ends the session (cse_end_debug), then `g` runs again:
+        a fresh start at `main`, its RTS the clean exit."""
+        s = session
+        self._main_at_3010(s)
+        _brk_session(s)
+        s.start("g")
+        s.keys(b"Y")
+        assert "go? y/n" in s.screen()
+        assert s.v("dbg_reason") == DBG_RTS and s.e.memory[0x3100] == 1
+
     def test_a_gate_yes_ends_the_session(self, session):
         s = session
         _insert_source(s, "MAIN RTS\r")

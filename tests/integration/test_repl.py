@@ -695,6 +695,20 @@ class TestBadExpressionAborts:
         assert get_cur_addr(cpu, rsyms) == 0x3000
         assert cpu.memory[pending] == 0, "j ran after an expression error"
 
+    @pytest.mark.parametrize("addr,ok", [
+        (0x07FF, False), (0x0800, True),          # workstart
+        (0x5BFF, True), (0x5C00, True),           # below clip_base, its page
+        (0x5C3A, True), (0x5C3B, False),          # workend, clip_base
+        (0x5CFF, False), (0x5D00, False)])
+    def test_b_takes_the_workspace_only(self, rsyms, addr, ok):
+        """debugger.md § `b`: a breakpoint in [workstart, workend], workend
+        = clip_base - 1; outside it `;?range` and no slot."""
+        cpu = make_cpu(rsyms)
+        set_word(cpu, cpu.sym("clip_base"), 0x5C3B)
+        run(cpu, rsyms, f"b ${addr:04x}")
+        assert (_errors(cpu) == []) == ok, _screen(cpu)
+        assert (f"; bp 1: ${addr:04x}" in _screen(cpu)) == ok
+
     def _step_setup(self, rsyms, cmd, reason):
         cpu = make_cpu(rsyms)
         set_cur_addr(cpu, rsyms, 0x3000)
@@ -1106,3 +1120,27 @@ def test_warn_long_lines_counts_every_line(rsyms, text, warned):
     cpu.jsr(cpu.sym("warn_long_lines"))
     rows = [cpu.screen_text(r).rstrip() for r in range(ROWS)]
     assert [r[len(";!long L"):] for r in rows if r.startswith(";!long L")] == warned, rows
+
+
+# ── workend below the clipboard (repl.md § `i`, editor.md § The
+# clipboard; ruling 7 of Code review 12) ──
+
+def test_workend_is_clip_base_minus_one(rsyms):
+    """repl.md: the work row ends at `clip_base - 1` (`workend`); with
+    lines on the clipboard that is below the text's `buf_base`: the
+    symbol `workend` and `i`'s work row both say clip_base - 1."""
+    cpu = make_cpu(rsyms)
+    cpu.jsr(cpu.sym("ed_ensure_init"))
+    base = get_word(cpu, cpu.sym("buf_base"))
+    clip = base - 3
+    cpu.memory[clip:base] = list(b"AB\r")                # a clipboard line
+    set_word(cpu, cpu.sym("clip_base"), clip)
+    cpu.jsr(cpu.sym("update_workend"))
+    cpu.set_cursor(5, 0)
+    rows = run(cpu, rsyms, "? workend").split("\n")
+    out = next(r for r in rows if r.startswith(";") and "$" in r)
+    assert out.split()[1] == f"${clip - 1:04x}", out
+    cpu.set_cursor(0, 0)
+    rows = run(cpu, rsyms, "i").split("\n")
+    work = next(r for r in rows if r.startswith("; work"))
+    assert work.split()[2] == f"0800-{clip - 1:04x}", work
