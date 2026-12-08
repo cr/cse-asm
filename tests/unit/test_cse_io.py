@@ -22,6 +22,7 @@ KERNAL PLOT at $FFF0 is a py65 stand-in over cse_io's own row tables.
 import pytest
 from py65.devices.mpu6502 import MPU
 from conftest import SymbolTable, Bundle, PROD_DEFS, SRC, DEV
+from py65_util import jsr as py65_jsr
 
 SCREEN = 0x0400
 COLS   = 40
@@ -66,7 +67,7 @@ def row_addr(row):
     return SCREEN + row * COLS
 
 
-def make_cpu(io):
+def _machine(io):
     cpu = MPU()
     mem = bytearray(0x10000)
     io.load_into(mem)
@@ -98,20 +99,10 @@ def make_cpu(io):
     return cpu
 
 
-def jsr(cpu, addr, a=0, x=0, y=0, max_steps=10000, carry=None):
-    """Call `addr` and run to its RTS; `carry` sets C first (io_utoa and
-    io_putdec_pd select their mode by it)."""
-    cpu.a = a; cpu.x = x; cpu.y = y
-    if carry is not None:
-        cpu.p = (cpu.p | 1) if carry else (cpu.p & ~1)
-    cpu.pc = addr
-    cpu.memory[0x01FF] = (RTS_ADDR - 1) >> 8
-    cpu.memory[0x01FE] = (RTS_ADDR - 1) & 0xFF
-    cpu.sp = 0xFD
-    steps = 0
-    while cpu.pc != RTS_ADDR and steps < max_steps:
-        cpu.step(); steps += 1
-    assert steps < max_steps, f"JSR ${addr:04X} hung after {max_steps} steps"
+def jsr(cpu, addr, a=0, x=0, y=0, **kw):
+    """py65_util.jsr with A, X, Y zeroed unless given; `carry` sets C
+    first (io_utoa and io_putdec_pd select their mode by it)."""
+    py65_jsr(cpu, addr, a=a, x=x, y=y, sentinel=RTS_ADDR, max_steps=10_000, **kw)
 
 
 def read_line_py(cpu, row):
@@ -169,7 +160,7 @@ SCR_TO_PET = _build_scr_to_pet()
 @pytest.mark.parametrize("name,table", [("pet_to_scr", PET_TO_SCR),
                                         ("scr_to_pet", SCR_TO_PET)])
 def test_codec_matches_its_table(io, name, table):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     got = []
     for val in range(len(table)):
         jsr(cpu, getattr(io, name), a=val)
@@ -184,7 +175,7 @@ def test_white_space(io, name, members):
     """cse_io.md § io_is_blank / io_is_tab / io_word_end: Z = 1 for the
     source's white space (space, $A0, $09) / its tabs ($A0, $09) / a word's
     end (white space, ';', NUL — Z on entry A's load's); A, X, Y kept."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     for val in (0x20, 0xA0, 0x09, 0x08, 0x0A, 0x21, 0x3B, 0x00, 0xFF):
         cpu.p = (cpu.p | 0x02) if val == 0 else (cpu.p & ~0x02)   # A's load
         jsr(cpu, getattr(io, name), a=val, x=0x5A, y=0xA5)
@@ -197,7 +188,7 @@ def test_white_space(io, name, members):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def test_putc_advances_the_cursor_by_one(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     for col in (0, 20):
         cpu.memory[0xD3] = col
         jsr(cpu, io.io_putc, a=0x41)
@@ -205,7 +196,7 @@ def test_putc_advances_the_cursor_by_one(io):
 
 
 def test_putc_clamps_at_39_and_overwrites_there(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xD3] = 39
     jsr(cpu, io.io_putc, a=0x41)     # 'a' → screen $01
     assert cpu.memory[0xD3] == 39
@@ -217,7 +208,7 @@ def test_putc_clamps_at_39_and_overwrites_there(io):
 
 def test_putc_converts_the_control_range_and_ff(io):
     """$00 → $80, $1F → $9F (ORA #$80); $FF → $7F (A - $80)."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     for pet, scr in ((0x00, 0x80), (0x1F, 0x9F), (0xFF, 0x7F)):
         cpu.memory[0xD3] = 0
         jsr(cpu, io.io_putc, a=pet)
@@ -226,7 +217,7 @@ def test_putc_converts_the_control_range_and_ff(io):
 
 @pytest.mark.parametrize("row", [0, 24])
 def test_putc_writes_the_row_of_d6(io, row):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xD6] = row
     jsr(cpu, io.io_sync)
     jsr(cpu, io.io_putc, a=0x41)  # 'a' → screen $01
@@ -235,7 +226,7 @@ def test_putc_writes_the_row_of_d6(io, row):
 
 
 def test_puts_short_string(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     put_string(cpu, b"HI")
     jsr(cpu, io.io_puts, a=0x00, x=0x10)
     assert cpu.memory[SCREEN:SCREEN + 2] == b"\x08\x09"
@@ -243,7 +234,7 @@ def test_puts_short_string(io):
 
 
 def test_puts_empty_string_does_not_advance_the_cursor(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     put_string(cpu, b"")
     cpu.memory[0xD3] = 12
     jsr(cpu, io.io_puts, a=0x00, x=0x10)
@@ -252,7 +243,7 @@ def test_puts_empty_string_does_not_advance_the_cursor(io):
 
 def test_puts_over_length_string_clamps_at_39(io):
     """A 50-character string fills cols 0-39 of its row, no wrap."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     put_string(cpu, b"0123456789" * 5)
     jsr(cpu, io.io_puts, a=0x00, x=0x10)
     assert cpu.memory[0xD3] == 39
@@ -267,7 +258,7 @@ def test_puts_over_length_string_clamps_at_39(io):
 @pytest.mark.parametrize("val,scr", [(0x00, b"00"), (0xA9, b"\x019"), (0xFF, b"\x06\x06")])
 def test_puthex2(io, val, scr):
     """a-f are screen codes $01-$06."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     jsr(cpu, io.io_puthex2, a=val)
     assert cpu.memory[SCREEN:SCREEN + 2] == scr
     assert cpu.memory[0xD3] == 2
@@ -276,7 +267,7 @@ def test_puthex2(io, val, scr):
 def test_puthex2_clamps_at_39_as_putc_does(io):
     """A pair started in the last column: the low digit overwrites the
     high one there, the next row's first cell is untouched."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xD3] = 39
     jsr(cpu, io.io_puthex2, a=0xA9)
     assert cpu.memory[SCREEN + 39] == 0x39
@@ -286,7 +277,7 @@ def test_puthex2_clamps_at_39_as_putc_does(io):
 
 @pytest.mark.parametrize("val,text", [(0x1234, b"1234"), (0xABCD, b"ABCD")])
 def test_puthex4(io, val, text):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     jsr(cpu, io.io_puthex4, a=val & 0xFF, x=val >> 8)
     assert bytes(read_line_py(cpu, 0)) == text
     assert cpu.memory[0xD3] == 4
@@ -294,7 +285,7 @@ def test_puthex4(io, val, text):
 
 @pytest.mark.parametrize("val", [0, 10, 65535])
 def test_putdec(io, val):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     jsr(cpu, io.io_putdec, a=val & 0xFF, x=val >> 8)
     assert screen_digits(cpu, len(str(val))) == str(val)
     assert cpu.memory[0xD3] == len(str(val))
@@ -302,14 +293,14 @@ def test_putdec(io, val):
 
 @pytest.mark.parametrize("val", [0, 1000, 65535])
 def test_putdec_pd_sec_is_a_5_char_space_padded_field(io, val):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     jsr(cpu, io.io_putdec_pd, a=val & 0xFF, x=val >> 8, carry=True)
     assert screen_digits(cpu, 5) == f"{val:5d}"
     assert cpu.memory[0xD3] == 5
 
 
 def test_putdec_pd_clc_is_zero_suppressed_like_putdec(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     jsr(cpu, io.io_putdec_pd, a=42, x=0, carry=False)
     assert screen_digits(cpu, 3) == "42 "
     assert cpu.memory[0xD3] == 2
@@ -317,7 +308,7 @@ def test_putdec_pd_clc_is_zero_suppressed_like_putdec(io):
 
 @pytest.mark.parametrize("val,offset", [(9, 4), (10, 3), (9999, 1), (10000, 0)])
 def test_utoa_clc_returns_the_first_significant_digit(io, val, offset):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     jsr(cpu, io.io_utoa, a=val & 0xFF, x=val >> 8, carry=False)
     assert cpu.a == offset
     assert cpu.memory[io.dec_buf + offset:io.dec_buf + 5] == b"%d" % val
@@ -325,7 +316,7 @@ def test_utoa_clc_returns_the_first_significant_digit(io, val, offset):
 
 def test_utoa_sec_pads_leading_zeros_with_spaces(io):
     """A = 0; the value 0 keeps its last '0'."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     for val, want in ((0, b"    0"), (99, b"   99"), (12345, b"12345")):
         jsr(cpu, io.io_utoa, a=val & 0xFF, x=val >> 8, carry=True)
         assert cpu.a == 0, val
@@ -334,7 +325,7 @@ def test_utoa_sec_pads_leading_zeros_with_spaces(io):
 
 def test_utoa_leaves_dec_buf_5_nul(io):
     """dec_buf[5] is a permanent NUL (asm_src.s reads dec_buf directly)."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     jsr(cpu, io.io_utoa, a=0x34, x=0x12, carry=False)
     assert cpu.memory[io.dec_buf + 5] == 0
 
@@ -345,7 +336,7 @@ def test_utoa_leaves_dec_buf_5_nul(io):
 
 @pytest.mark.parametrize("col", [20, 39])
 def test_clear_eol_from_the_cursor(io, col):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[SCREEN:SCREEN + COLS] = b"\x01" * COLS
     cpu.memory[0xD3] = col
     jsr(cpu, io.io_clear_eol)
@@ -379,7 +370,7 @@ def _install_getc_stub(cpu, threshold, key):
 
 
 def test_getc_loops_past_zero_and_returns_the_raw_byte(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     _install_getc_stub(cpu, threshold=5, key=0x91)   # CURSOR UP, unconverted
     jsr(cpu, io.io_getc)
     assert cpu.a == 0x91
@@ -388,7 +379,7 @@ def test_getc_loops_past_zero_and_returns_the_raw_byte(io):
 
 @pytest.mark.parametrize("count", [0, 255])
 def test_kbhit_returns_c6_verbatim(io, count):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xC6] = count
     jsr(cpu, io.io_kbhit)
     assert (cpu.a, cpu.x) == (count, 0)
@@ -401,7 +392,7 @@ def test_kbhit_returns_c6_verbatim(io, count):
 @pytest.mark.parametrize("row", [0, 24])
 def test_sync_sets_the_four_line_pointers(io, row):
     """$D1/$D2 the screen row, $F3/$F4 its colour row; $D3 kept."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xD3] = 15
     cpu.memory[0xD6] = row
     jsr(cpu, io.io_sync)
@@ -411,7 +402,7 @@ def test_sync_sets_the_four_line_pointers(io, row):
 
 
 def test_no_output_call_moves_d6(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xD6] = 12
     jsr(cpu, io.io_sync)
     put_string(cpu, b"HI")
@@ -423,7 +414,7 @@ def test_no_output_call_moves_d6(io):
 
 def test_io_init_sets_cc(io):
     """$CC = 1 (KERNAL cursor off): cse_io.md § IRQ Safety rests on it."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xCC] = 0
     jsr(cpu, io.io_init)
     assert cpu.memory[0xCC] == 1
@@ -436,7 +427,7 @@ def test_io_init_sets_cc(io):
 def test_blip_sounds_and_ends_with_the_gate_off(io):
     """A tone (a non-zero frequency and volume), the gate off at the end;
     Y kept (Clobbers: A, X)."""
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xD418] = 0
     jsr(cpu, io.io_blip, y=0x5A)
     freq = cpu.memory[0xD400] | cpu.memory[0xD401] << 8
@@ -450,13 +441,13 @@ def test_blip_sounds_and_ends_with_the_gate_off(io):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def test_scr_lo_hi_hold_the_25_row_addresses(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     got = [cpu.memory[io.scr_lo + r] | cpu.memory[io.scr_hi + r] << 8 for r in range(ROWS)]
     assert got == [row_addr(r) for r in range(ROWS)]
 
 
 def test_io_scr_setup_points_io_scr_at_the_row(io):
-    cpu = make_cpu(io)
+    cpu = _machine(io)
     cpu.memory[0xD6] = 24
     jsr(cpu, io._io_scr_setup)
     assert cpu.memory[io._io_scr] | cpu.memory[io._io_scr + 1] << 8 == row_addr(24)

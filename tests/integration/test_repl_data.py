@@ -15,7 +15,7 @@ what it did is read off the editor's text and cells and the rows.
 import pytest
 from c64emu import C64Emu
 
-from test_asm_inc import petscii, project_name, run, rows, set_project_name, src
+from sessions import project_name, rows, run, set_project_name, src
 
 SCREEN_ROW = 2
 LDTND = 0x98                   # KERNAL: number of open logical files

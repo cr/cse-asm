@@ -17,7 +17,9 @@
 | [`dev/mnemonic_tables.py`](../dev/mnemonic_tables.py) | implementation — mnemonic table generator |
 | [`dev/dasm_tables.py`](../dev/dasm_tables.py) | implementation — disassembler table generator |
 | [`tests/conftest.py`](../tests/conftest.py) | implementation — test fixtures and auto-rebuild |
-| [`tests/c64emu.py`](../tests/c64emu.py) | implementation — C64 emulator class (C64Emu) |
+| [`tests/c64emu.py`](../tests/c64emu.py) | implementation — C64 emulator class (C64Emu); `C64Emu.prepared()`, a copy of one loaded (and initialised) machine per PRG |
+| [`tests/sessions.py`](../tests/sessions.py) | implementation — the C64 PRG driven as a user drives it: `Session` (the cold init once per build, a copy per test; conftest's `session` fixture), the function keys, `put_source`, and the REPL-line helpers on a prepared machine (`run`, `rows`, `src`, the project name) |
+| [`tests/py65_util.py`](../tests/py65_util.py) | implementation — the unit tests' py65 call (`jsr`, a JSR run to its RTS) and the PETSCII encoder (`petscii`) the tests share |
 | [`tests/iec_drive.py`](../tests/iec_drive.py) | implementation — the virtual IEC drive the harnesses share (`Drive1541`, `IECBus`; `EmuBase.attach_drive()` puts one on a unit) |
 | [`tests/emu_base.py`](../tests/emu_base.py) | implementation — `EmuBase`, what C64Emu, M65Emu and C128Emu share: registers, run loops, word access, symbols, screen-code decoding, `run_steps()`, the interrupt scheduler and jiffy tick, `KeyMatrix` and the keyboard calls, `place_prg()` and `load_prg()` (placement with segment relocation), `screen_text()`, `set_cursor()`, `init_cse()`, `insert_text()` (the gap buffer seeded through `gb_insert`), PC traps (`add_trap()`), the virtual drives (`attach_drive()`, `detach_drive()`, `drive()`) |
 | [`tests/asm_dasm_runner.py`](../tests/asm_dasm_runner.py) | implementation — the asm_line / dasm_insn runners on py65, or M65Emu for the m65 set, and the listing oracle the instruction-set sweeps use |

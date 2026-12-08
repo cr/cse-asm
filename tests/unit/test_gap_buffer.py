@@ -24,7 +24,8 @@ Public surface of gap_buffer.s:
 
 import pytest
 
-from conftest import make_cpu, push_rts_sentinel, step_until_pc
+from conftest import make_cpu
+from py65_util import jsr
 
 
 # ── Helpers ──────────────────────────────────────────────────
@@ -32,30 +33,26 @@ from conftest import make_cpu, push_rts_sentinel, step_until_pc
 _LINE_BUF  = 0x3100   # scratch buffer for ed_read_line output
 
 
-def _jsr(cpu, mem, addr, a=0, x=0, y=0):
-    """JSR to addr and run until RTS returns to the sentinel."""
-    cpu.a = a; cpu.x = x; cpu.y = y
-    sentinel = push_rts_sentinel(cpu, sentinel=0x01F0)
-    cpu.pc = addr
-    step_until_pc(cpu, sentinel, max_steps=200_000,
-                  what=f"entry=${addr:04X}")
+def _jsr(cpu, addr, a=0, x=0, y=0):
+    """py65_util.jsr with A, X, Y zeroed unless given."""
+    jsr(cpu, addr, a=a, x=x, y=y)
 
 
 def _insert_text(cpu, mem, gb_syms, text):
     """Seed the gap buffer through gb_insert, byte by byte — the
     product's own insert path (typed keys, load_insert)."""
-    _jsr(cpu, mem, gb_syms.ed_ensure_init)
+    _jsr(cpu, gb_syms.ed_ensure_init)
     for ch in text:
-        _jsr(cpu, mem, gb_syms.gb_insert,
+        _jsr(cpu, gb_syms.gb_insert,
              a=ch if isinstance(ch, int) else ord(ch))
 
 
 def _read_back(cpu, mem, gb_syms):
     """Walk the buffer byte-by-byte via ed_read_rewind + ed_read_byte."""
-    _jsr(cpu, mem, gb_syms.ed_read_rewind)
+    _jsr(cpu, gb_syms.ed_read_rewind)
     result = []
     for _ in range(10_000):
-        _jsr(cpu, mem, gb_syms.ed_read_byte)
+        _jsr(cpu, gb_syms.ed_read_byte)
         if cpu.a == 0xFF and cpu.x == 0xFF:
             break
         result.append(cpu.a)
@@ -88,7 +85,7 @@ def _buf_base(mem, gb_syms):
 
 def _read_one_line(cpu, mem, gb_syms):
     """Call ed_read_line(_LINE_BUF).  Returns (line_bytes, eof_flag)."""
-    _jsr(cpu, mem, gb_syms.ed_read_line,
+    _jsr(cpu, gb_syms.ed_read_line,
          a=_LINE_BUF & 0xFF, x=(_LINE_BUF >> 8) & 0xFF)
     if cpu.x == 0xFF:
         return b"", True
@@ -113,7 +110,7 @@ class TestGapBufferInsert:
     def test_total_lines_after_insert(self, gb_syms):
         """The empty buffer is one line; each CR adds one."""
         cpu, mem = make_cpu(gb_syms)
-        _jsr(cpu, mem, gb_syms.ed_ensure_init)
+        _jsr(cpu, gb_syms.ed_ensure_init)
         assert _total_lines(mem, gb_syms) == 1
         _insert_text(cpu, mem, gb_syms, b"A\rB\rC")
         assert _total_lines(mem, gb_syms) == 3
@@ -127,7 +124,7 @@ class TestEdReadLine:
     def test_lines_then_eof(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"AAA\r\rCCC")
-        _jsr(cpu, mem, gb_syms.ed_read_rewind)
+        _jsr(cpu, gb_syms.ed_read_rewind)
         got = [_read_one_line(cpu, mem, gb_syms) for _ in range(4)]
         assert got == [(b"AAA", False), (b"", False), (b"CCC", False), (b"", True)]
 
@@ -140,7 +137,7 @@ class TestEdReadLine:
         cpu, mem = make_cpu(gb_syms)
         text = bytes(0x41 + i % 26 for i in range(n))
         _insert_text(cpu, mem, gb_syms, text + (b"\rZ\r" if cr else b""))
-        _jsr(cpu, mem, gb_syms.ed_read_rewind)
+        _jsr(cpu, gb_syms.ed_read_rewind)
         line, eof = _read_one_line(cpu, mem, gb_syms)
         assert not eof
         assert line == text[:39]
@@ -155,7 +152,7 @@ class TestEdReadLine:
         further calls keep returning EOF and read_ptr stays put."""
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"ONLY\r")
-        _jsr(cpu, mem, gb_syms.ed_read_rewind)
+        _jsr(cpu, gb_syms.ed_read_rewind)
         _read_one_line(cpu, mem, gb_syms)           # consume "ONLY"
         assert _read_one_line(cpu, mem, gb_syms)[1] is True
         stable = _word(mem, gb_syms.read_ptr)
@@ -176,7 +173,7 @@ class TestEdReadLine:
         points it back at the gap buffer."""
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"GAP\r")
-        _jsr(cpu, mem, gb_syms.ed_read_rewind)
+        _jsr(cpu, gb_syms.ed_read_rewind)
         assert _word(mem, gb_syms.ed_src) == gb_syms.ed_read_byte
         text = b"ONE\r" + bytes(0x41 + i % 26 for i in range(45)) + b"\rTWO"
         mem[self._SRC_FN:self._SRC_FN + len(self._SRC_CODE)] = self._SRC_CODE
@@ -189,7 +186,7 @@ class TestEdReadLine:
         assert line == text[4:43] and cpu.x != 0           # truncated at 39
         assert _read_one_line(cpu, mem, gb_syms) == (b"TWO", False)
         assert _read_one_line(cpu, mem, gb_syms) == (b"", True)
-        _jsr(cpu, mem, gb_syms.ed_read_rewind)
+        _jsr(cpu, gb_syms.ed_read_rewind)
         assert _word(mem, gb_syms.ed_src) == gb_syms.ed_read_byte
         assert _read_one_line(cpu, mem, gb_syms) == (b"GAP", False)
 
@@ -201,23 +198,23 @@ class TestGbBackspace:
     def test_backspace_deletes_the_byte_before_the_cursor(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"HELLO")
-        _jsr(cpu, mem, gb_syms.gb_backspace)
+        _jsr(cpu, gb_syms.gb_backspace)
         assert _read_back(cpu, mem, gb_syms) == b"HELL"
 
     def test_backspace_across_cr_decrements_total_lines(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"A\rB")
-        _jsr(cpu, mem, gb_syms.gb_backspace)    # deletes 'B'
+        _jsr(cpu, gb_syms.gb_backspace)    # deletes 'B'
         assert _total_lines(mem, gb_syms) == 2
-        _jsr(cpu, mem, gb_syms.gb_backspace)    # deletes CR
+        _jsr(cpu, gb_syms.gb_backspace)    # deletes CR
         assert _total_lines(mem, gb_syms) == 1
 
     def test_backspace_at_the_start_is_a_noop(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"AB")
-        _jsr(cpu, mem, gb_syms.gb_cursor_left)
-        _jsr(cpu, mem, gb_syms.gb_cursor_left)
-        _jsr(cpu, mem, gb_syms.gb_backspace)
+        _jsr(cpu, gb_syms.gb_cursor_left)
+        _jsr(cpu, gb_syms.gb_cursor_left)
+        _jsr(cpu, gb_syms.gb_backspace)
         assert _read_back(cpu, mem, gb_syms) == b"AB"
 
 
@@ -230,18 +227,18 @@ class TestGbCursorMove:
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"ABCD")
         for name in ("gb_cursor_left", "gb_cursor_left", "gb_cursor_right"):
-            _jsr(cpu, mem, gb_syms.s[name])
+            _jsr(cpu, gb_syms.s[name])
             assert _read_back(cpu, mem, gb_syms) == b"ABCD"
 
     def test_moves_past_the_ends_are_noops(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"AB")
-        _jsr(cpu, mem, gb_syms.gb_cursor_right)     # at the end
+        _jsr(cpu, gb_syms.gb_cursor_right)     # at the end
         assert _read_back(cpu, mem, gb_syms) == b"AB"
         for _ in range(3):                          # past the start
-            _jsr(cpu, mem, gb_syms.gb_cursor_left)
+            _jsr(cpu, gb_syms.gb_cursor_left)
         assert _read_back(cpu, mem, gb_syms) == b"AB"
-        _jsr(cpu, mem, gb_syms.gb_insert, a=ord("X"))
+        _jsr(cpu, gb_syms.gb_insert, a=ord("X"))
         assert _read_back(cpu, mem, gb_syms) == b"XAB"
 
 
@@ -255,14 +252,14 @@ class TestGbHome:
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"ABC")
         for _ in range(2):
-            _jsr(cpu, mem, gb_syms.gb_home)
+            _jsr(cpu, gb_syms.gb_home)
             assert _gap_lo(mem, gb_syms) == _buf_base(mem, gb_syms)
         assert _read_back(cpu, mem, gb_syms) == b"ABC"
 
     def test_multi_line_home_stops_after_cr(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"LINE1\rLINE2")
-        _jsr(cpu, mem, gb_syms.gb_home)
+        _jsr(cpu, gb_syms.gb_home)
         assert _gap_lo(mem, gb_syms) == _buf_base(mem, gb_syms) + 6    # 'L' of LINE2
         assert _read_back(cpu, mem, gb_syms) == b"LINE1\rLINE2"
 
@@ -271,7 +268,7 @@ class TestGbHome:
         cpu, mem = make_cpu(gb_syms)
         _insert_text(cpu, mem, gb_syms, b"LINE1\rLINE2")
         _w(mem, gb_syms.s["ed_tmp"], 0xBEEF)
-        _jsr(cpu, mem, gb_syms.gb_home)
+        _jsr(cpu, gb_syms.gb_home)
         assert _word(mem, gb_syms.s["ed_tmp"]) == 0xBEEF
 
 
@@ -293,15 +290,15 @@ class TestGbInsertFull:
 
     def test_full_buffer_refuses_the_byte(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
-        _jsr(cpu, mem, gb_syms.ed_ensure_init)
+        _jsr(cpu, gb_syms.ed_ensure_init)
         floor = gb_syms.BUF_FLOOR
         mem[floor:floor + 4] = [0x41, 0x42, 0x00, 0x0D]   # "AB" | 1-byte gap | CR
         for sym, val in ((gb_syms.buf_base, floor), (gb_syms.s["clip_base"], floor),
                          (gb_syms.gap_lo, floor + 2), (gb_syms.gap_hi, floor + 3)):
             _w(mem, sym, val)
-        _jsr(cpu, mem, gb_syms.gb_insert, a=0x58)          # X fills the gap
+        _jsr(cpu, gb_syms.gb_insert, a=0x58)          # X fills the gap
         assert cpu.p & 0x01
-        _jsr(cpu, mem, gb_syms.gb_insert, a=0x59)          # Y: no room
+        _jsr(cpu, gb_syms.gb_insert, a=0x59)          # Y: no room
         assert cpu.p & 0x01 == 0
         assert _gap_lo(mem, gb_syms) == floor + 3
         assert bytes(mem[floor:floor + 4]) == b"ABX\r"
@@ -321,7 +318,7 @@ class TestGbInitLeaf:
         canary = bytes([0xA5] * 8)
         mem[0:8] = canary
         _w(mem, gb_syms._st_heap, 0)                       # pre-`sym_clear` state
-        _jsr(cpu, mem, gb_syms.gb_init)
+        _jsr(cpu, gb_syms.gb_init)
         assert bytes(mem[i] for i in range(8)) == canary
 
 
@@ -333,15 +330,15 @@ class TestWorkspaceSymbols:
 
     def _lookup(self, cpu, mem, gb_syms, name_ptr):
         _w(mem, gb_syms.sym_name, name_ptr)
-        _jsr(cpu, mem, gb_syms.sym_lookup)
+        _jsr(cpu, gb_syms.sym_lookup)
         assert not cpu.p & 0x01, "symbol not found"
         return _word(mem, gb_syms.sym_val)
 
     def _setup(self, gb_syms):
         cpu, mem = make_cpu(gb_syms)
-        _jsr(cpu, mem, gb_syms.sym_clear)
-        _jsr(cpu, mem, gb_syms.ed_ensure_init)
-        _jsr(cpu, mem, gb_syms.define_ws_syms)
+        _jsr(cpu, gb_syms.sym_clear)
+        _jsr(cpu, gb_syms.ed_ensure_init)
+        _jsr(cpu, gb_syms.define_ws_syms)
         return cpu, mem
 
     def test_define_ws_syms_registers_workstart_and_workend(self, gb_syms):
@@ -370,14 +367,14 @@ class Gap:
         self.g = gb_syms
         self.cpu, self.mem = make_cpu(gb_syms)
         self.clip_base = gb_syms.s["clip_base"]
-        _jsr(self.cpu, self.mem, gb_syms.ed_ensure_init)
+        _jsr(self.cpu, gb_syms.ed_ensure_init)
 
     def call(self, name, n=None, carry=None, a=0, x=0):
         if n is not None:
             _w(self.mem, self.g.s["ed_tmp"], n)
         if carry is not None:
             self.cpu.p = (self.cpu.p & ~1) | carry
-        _jsr(self.cpu, self.mem, self.g.s[name], a=a, x=x)
+        _jsr(self.cpu, self.g.s[name], a=a, x=x)
         return self.cpu.p & 1
 
     def text(self):
@@ -394,11 +391,11 @@ class Gap:
 
     def left(self, k=1):
         for _ in range(k):
-            _jsr(self.cpu, self.mem, self.g.gb_cursor_left)
+            _jsr(self.cpu, self.g.gb_cursor_left)
 
     def right(self, k=1):
         for _ in range(k):
-            _jsr(self.cpu, self.mem, self.g.gb_cursor_right)
+            _jsr(self.cpu, self.g.gb_cursor_right)
 
     def layout(self, base, pre, clip, post):
         """A state laid out in memory: the clipboard below `base` (buf_base),
@@ -500,7 +497,7 @@ class TestClipboard:
         b.left(120)
         b.right(90)
         for _ in range(5):
-            _jsr(b.cpu, b.mem, gb_syms.gb_backspace)
+            _jsr(b.cpu, gb_syms.gb_backspace)
         assert b.clip() == b"L13\rL14\r"
         assert b.text() == text[:85] + text[90:]
 
@@ -512,7 +509,7 @@ class TestClipboard:
         base = floor + 0x100
         b.layout(base, b"AB", b"K" * 10, b"C" * (gb_syms.BUF_END - base - 2))
         assert _gap_hi(b.mem, gb_syms) == _gap_lo(b.mem, gb_syms)     # gap empty
-        _jsr(b.cpu, b.mem, gb_syms.gb_insert, a=ord("W"))
+        _jsr(b.cpu, gb_syms.gb_insert, a=ord("W"))
         assert b.cpu.p & 1 == 1
         assert b.clip() == b""
         assert b.text().startswith(b"ABW")
@@ -521,7 +518,7 @@ class TestClipboard:
         b = Gap(gb_syms)
         floor = gb_syms.BUF_FLOOR
         b.layout(floor, b"AB", b"", b"C" * (gb_syms.BUF_END - floor - 2))
-        _jsr(b.cpu, b.mem, gb_syms.gb_insert, a=ord("V"))
+        _jsr(b.cpu, gb_syms.gb_insert, a=ord("V"))
         assert b.cpu.p & 1 == 0
 
     def test_the_reader_and_line_count_never_see_it(self, gb_syms):

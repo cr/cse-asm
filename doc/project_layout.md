@@ -98,6 +98,8 @@ cse/
 │   │                       SymbolTable
 │   ├── emu_base.py         EmuBase: what C64Emu, M65Emu and C128Emu share
 │   ├── c64emu.py           C64Emu (py65 + the C64 KERNAL ROM)
+│   ├── sessions.py         Session (the C64 PRG through main_loop), the REPL-line helpers
+│   ├── py65_util.py        the unit tests' py65 jsr and PETSCII encoder
 │   ├── iec_drive.py        the virtual IEC drive (Drive1541, IECBus), the harnesses'
 │   ├── m65emu/             M65Emu: MPU45GS02, M65Memory, devices, harness
 │   ├── c128emu/            C128Emu: C128Memory (the MMU), devices (VDC), harness, ConfigTear

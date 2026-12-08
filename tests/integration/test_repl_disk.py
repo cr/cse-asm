@@ -14,6 +14,7 @@ bytes — and off memory, the editor buffer and the screen.
 
 import pytest
 from c64emu import C64Emu
+from sessions import project_name, run, set_project_name
 
 SCREEN_ROW = 5                 # where each command starts printing
 
@@ -34,38 +35,8 @@ def emu(cse_prg):
     return e
 
 
-def petscii(text):
-    out = []
-    for ch in text.encode("ascii"):
-        if 0x61 <= ch <= 0x7A:
-            ch -= 0x20
-        elif 0x41 <= ch <= 0x5A:
-            ch += 0x80
-        out.append(ch)
-    return out
-
-
-def run(e, line):
-    lb = e.sym("line_buf")
-    data = petscii(line)
-    e.memory[lb:lb + len(data) + 1] = data + [0]
-    e.jsr(e.sym("exec_line"), max_cycles=3_000_000)
-
-
 def set_cur_addr(e, addr):
     e.write_word(e.sym("cur_addr"), addr)
-
-
-def project_name(e):
-    base, out = e.sym("cur_project_name"), bytearray()
-    while e.memory[base + len(out)]:
-        out.append(e.memory[base + len(out)])
-    return bytes(out)
-
-
-def set_project_name(e, name):
-    base = e.sym("cur_project_name")
-    e.memory[base:base + len(name) + 1] = list(name) + [0]
 
 
 def fill(e, start, size):

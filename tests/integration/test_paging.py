@@ -15,8 +15,8 @@ import re
 import pytest
 from c64emu import C64Emu
 
-from test_asm_inc import petscii, src
-from test_kernel_transition import Session
+from py65_util import petscii
+from sessions import Session, src
 
 ROWS, COLS = 25, 40
 MARK = 0x3E                         # `>`

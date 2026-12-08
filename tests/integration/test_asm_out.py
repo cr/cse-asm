@@ -15,7 +15,7 @@ what a job did is read off the drive's files, memory and the rows.
 import pytest
 from c64emu import C64Emu
 
-from test_asm_inc import petscii, src, run, rows, set_project_name
+from sessions import rows, run, set_project_name, src
 
 SCREEN_ROW = 2
 LDTND = 0x98                   # KERNAL: number of open logical files

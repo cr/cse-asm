@@ -11,6 +11,7 @@ Requires: build/debug/c64/cse-c64.prg (auto-built by the cse_prg fixture).
 
 import pytest
 from c64emu import C64Emu
+from sessions import F3, put_source
 
 
 def insert_text(emu, text):
@@ -713,7 +714,6 @@ def test_end_on_a_long_last_line_leaves_the_users_memory_alone(session):
     escape (the Maintenance pass, 2026-11-29): END stored a 200-column
     line's end as the column, and the idle cursor's reverse bit landed at
     row 21 + 200 — the user's byte at $0810 — through main_loop."""
-    from test_kernel_transition import put_source
     s, m = session, session.e.memory
     for a in range(0x0800, 0x0900):
         m[a] = 0x11                                     # a program's bytes
@@ -730,7 +730,6 @@ def test_end_on_a_long_last_line_leaves_the_users_memory_alone(session):
 # moves, its contract matrix (editor_clip.py; m65 runs seven of its cases) ─
 
 import editor_clip                                 # noqa: E402
-from test_kernel_transition import session        # noqa: E402,F401  (the REPL check)
 
 
 @pytest.mark.parametrize("case", editor_clip.CASES, ids=[c.name for c in editor_clip.CASES])
@@ -906,7 +905,6 @@ class TestUndoAcrossTheRepl:
     @staticmethod
     def load(s, text):
         """put_source, then rewound: the cursor at line 1, col 0."""
-        from test_kernel_transition import put_source
         put_source(s, text)
         for _ in text:
             s.call("gb_cursor_left")
@@ -937,7 +935,6 @@ class TestUndoAcrossTheRepl:
         assert s.v("ed_undo") == 0
 
     def test_f3_off_types_the_graphic(self, session):
-        from test_kernel_transition import F3
         s = session
         s.keys(b"\x03" + F3 + bytes([editor_clip.UNDO]))
         row = 0x0400 + 40 * s.e.memory[0xD6]

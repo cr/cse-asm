@@ -24,8 +24,8 @@ Protocol: write command byte + args at $0B00, JSR bp_test_entry.
 """
 
 import pytest
-from py65.devices.mpu6502 import MPU
-from conftest import SymbolTable, Bundle, PROD_DEFS, SRC, DEV
+from conftest import SymbolTable, Bundle, PROD_DEFS, SRC, DEV, make_cpu
+from py65_util import jsr
 
 _RETURN     = 0x0F00
 
@@ -72,34 +72,17 @@ def dbg_syms():
 
 # ── Helpers ──────────────────────────────────────────────────
 
-def make_cpu(dbg_syms):
-    mpu = MPU()
-    mem = bytearray(0x10000)
-    dbg_syms.load_into(mem)
-    # Place RTS at return address
-    mem[_RETURN] = 0x60
-    mpu.memory = mem
-    # Run dbg_init so the debugger state is in the post-cold-boot
-    # shape production code assumes.  Tests that want dirtied state
-    # can freely overwrite after this.
+def fresh(dbg_syms):
+    """conftest.make_cpu's MPU, then dbg_init: the debugger state in the
+    post-cold-boot shape production code assumes (a test that wants it
+    dirtied overwrites it)."""
+    mpu, _ = make_cpu(dbg_syms)
     cmd_init(mpu, dbg_syms)
     return mpu
 
+
 def call(mpu, addr):
-    """JSR to addr and run until RTS returns to _RETURN."""
-    # Push return address - 1 (as JSR does)
-    ret = _RETURN - 1
-    mpu.sp = 0xFD
-    mpu.memory[0x01FE] = ret & 0xFF
-    mpu.memory[0x01FF] = (ret >> 8) & 0xFF
-    mpu.pc = addr
-    cycles = 0
-    while cycles < 50000:
-        mpu.step()
-        cycles += 1
-        if mpu.pc == _RETURN:
-            return
-    raise TimeoutError(f"CPU did not reach ${_RETURN:04X} within 50000 cycles")
+    jsr(mpu, addr, sentinel=_RETURN, max_steps=50_000)
 
 def cmd_init(mpu, syms):
     mpu.memory[CMD] = 0x00
@@ -149,7 +132,7 @@ class TestBpInit:
     """
 
     def test_init_clears_table(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         # Dirty all 10 slots (including step slots 8–9).
         for i in range(10 * BP_SIZE):
             mpu.memory[dbg_syms.bp_table + i] = 0xFF
@@ -166,7 +149,7 @@ class TestBpInit:
 
 class TestBpSet:
     def test_set_one(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         ok, slot = cmd_bp_set(mpu, dbg_syms, 0x20, 0x10)  # $1020
         assert ok
@@ -178,7 +161,7 @@ class TestBpSet:
         assert flags == 1
 
     def test_set_table_full(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         # Fill all 8 slots
         for i in range(BP_SLOTS):
@@ -189,7 +172,7 @@ class TestBpSet:
         assert not ok
 
     def test_set_reuses_deleted_slot(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         # Set slots 0, 1, 2
         cmd_bp_set(mpu, dbg_syms, 0x00, 0x10)
@@ -210,7 +193,7 @@ class TestBpSetDuplicate:
     """breakpoints.md § dbg_bp_set: one breakpoint per address."""
 
     def test_set_same_addr_returns_existing_slot(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_bp_set(mpu, dbg_syms, 0x00, 0x30)
         cmd_bp_set(mpu, dbg_syms, 0x10, 0x30)
         ok, slot = cmd_bp_set(mpu, dbg_syms, 0x00, 0x30)
@@ -220,7 +203,7 @@ class TestBpSetDuplicate:
 
 class TestBpDel:
     def test_del_valid(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         cmd_bp_set(mpu, dbg_syms, 0x00, 0x10)
         ok = cmd_bp_del(mpu, dbg_syms, 0)
@@ -229,7 +212,7 @@ class TestBpDel:
         assert lo == 0 and hi == 0 and saved == 0 and flags == 0
 
     def test_del_invalid_slot(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         ok = cmd_bp_del(mpu, dbg_syms, 8)  # out of range
         assert not ok
@@ -242,14 +225,14 @@ class TestBpHitInvalidation:
     slot (or all slots) drops dbg_bp_hit to $FF."""
 
     def test_del_hit_slot_clears_hit(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_bp_set(mpu, dbg_syms, 0x00, 0x30)
         mpu.memory[dbg_syms.dbg_bp_hit] = 0
         cmd_bp_del(mpu, dbg_syms, 0)
         assert mpu.memory[dbg_syms.dbg_bp_hit] == 0xFF
 
     def test_clear_clears_hit(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_bp_set(mpu, dbg_syms, 0x00, 0x30)
         mpu.memory[dbg_syms.dbg_bp_hit] = 0
         cmd_bp_clear(mpu, dbg_syms)
@@ -258,7 +241,7 @@ class TestBpHitInvalidation:
 
 class TestBpClear:
     def test_clear_all(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         # Set several
         for i in range(5):
@@ -300,7 +283,7 @@ TARGET3 = 0x3020
 
 class TestBpPatch:
     def test_patch_writes_brk(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         # Place known opcodes at target addresses
         mpu.memory[TARGET1] = 0xA9  # LDA #imm
@@ -320,7 +303,7 @@ class TestBpPatch:
         assert saved2 == 0x8D
 
     def test_patch_skips_empty_slots(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         mpu.memory[TARGET1] = 0xA9
         mpu.memory[TARGET2] = 0x8D
@@ -334,7 +317,7 @@ class TestBpPatch:
 class TestBpUnpatch:
     def test_patch_unpatch_roundtrip(self, dbg_syms):
         """Patch + unpatch is idempotent — memory restored exactly."""
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         # Set up 3 breakpoints with different opcodes
         targets = [TARGET1, TARGET2, TARGET3]
@@ -353,14 +336,14 @@ class TestBpPatchedFlag:
     restores only slots patch_all actually patched, and only once."""
 
     def test_unpatch_never_patched_slot_leaves_memory(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         mpu.memory[TARGET1] = 0xA9
         cmd_bp_set(mpu, dbg_syms, TARGET1 & 0xFF, TARGET1 >> 8)
         cmd_bp_unpatch(mpu, dbg_syms)
         assert mpu.memory[TARGET1] == 0xA9
 
     def test_second_unpatch_keeps_user_edit(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         mpu.memory[TARGET1] = 0xA9
         cmd_bp_set(mpu, dbg_syms, TARGET1 & 0xFF, TARGET1 >> 8)
         cmd_bp_patch(mpu, dbg_syms)
@@ -370,7 +353,7 @@ class TestBpPatchedFlag:
         assert mpu.memory[TARGET1] == 0xEA
 
     def test_second_patch_keeps_original(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         mpu.memory[TARGET1] = 0xA9
         cmd_bp_set(mpu, dbg_syms, TARGET1 & 0xFF, TARGET1 >> 8)
         cmd_bp_patch(mpu, dbg_syms)
@@ -381,7 +364,7 @@ class TestBpPatchedFlag:
 
 class TestBpFind:
     def test_find_existing(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         cmd_bp_set(mpu, dbg_syms, 0x20, 0x10)  # $1020
         cmd_bp_set(mpu, dbg_syms, 0x50, 0x20)  # $2050
@@ -390,7 +373,7 @@ class TestBpFind:
         assert slot == 1
 
     def test_find_not_found(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_init(mpu, dbg_syms)
         cmd_bp_set(mpu, dbg_syms, 0x20, 0x10)
         found, slot = cmd_bp_find(mpu, dbg_syms, 0xFF, 0xFF)
@@ -420,7 +403,7 @@ class TestStepSlots:
     (step_bp = bp_table + 32); patch_all/unpatch_all cover them."""
 
     def test_step_slots_patch_and_unpatch(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         mpu.memory[TARGET1] = 0xA9
         mpu.memory[TARGET2] = 0x8D
         arm_step_slot(mpu, dbg_syms, 0, TARGET1)
@@ -431,7 +414,7 @@ class TestStepSlots:
         assert (mpu.memory[TARGET1], mpu.memory[TARGET2]) == (0xA9, 0x8D)
 
     def test_step_slots_not_user_visible(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         arm_step_slot(mpu, dbg_syms, 0, TARGET1)
         assert user_addrs(mpu, dbg_syms) == [(0, 0)] * BP_SLOTS
         found, _ = cmd_bp_find(mpu, dbg_syms, TARGET1 & 0xFF, TARGET1 >> 8)
@@ -444,7 +427,7 @@ class TestStepClear:
     """breakpoints.md § dbg_step_clear: slots 8–9 zeroed, 0–7 kept."""
 
     def test_step_clear_zeroes_only_step_slots(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         cmd_bp_set(mpu, dbg_syms, TARGET1 & 0xFF, TARGET1 >> 8)
         arm_step_slot(mpu, dbg_syms, 0, TARGET2)
         arm_step_slot(mpu, dbg_syms, 1, TARGET3)
@@ -459,7 +442,7 @@ class TestOverlap:
     the user's byte when a step slot shares a breakpoint's address."""
 
     def test_user_bp_and_step_slot_same_addr(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         mpu.memory[TARGET1] = 0xA9
         cmd_bp_set(mpu, dbg_syms, TARGET1 & 0xFF, TARGET1 >> 8)
         arm_step_slot(mpu, dbg_syms, 0, TARGET1)
@@ -469,7 +452,7 @@ class TestOverlap:
         assert mpu.memory[TARGET1] == 0xA9
 
     def test_both_step_slots_same_addr(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
+        mpu = fresh(dbg_syms)
         mpu.memory[TARGET1] = 0xD0
         arm_step_slot(mpu, dbg_syms, 0, TARGET1)
         arm_step_slot(mpu, dbg_syms, 1, TARGET1)

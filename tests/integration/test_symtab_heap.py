@@ -12,7 +12,7 @@ under the I/O, the I/O's own bytes beside them.
 import pytest
 from c64emu import C64Emu
 
-from test_asm_inc import run, rows, src
+from sessions import Session, rows, run, src
 
 HEAP = 2304
 
@@ -50,7 +50,6 @@ def test_a_refused_prompt_key_blips_the_sid_not_the_heap(cse_prg):
     prompt runs cold, at $34 (the I/O out); a refused key's blip
     banks the I/O in for its SID writes, so the RAM behind the SID —
     the name heap — keeps its bytes (Code review 9, E1)."""
-    from test_kernel_transition import Session
     s = Session(cse_prg)
     ram, io = s.e._mem.ram, s.e._mem.io
     for a in range(0xD400, 0xD419):

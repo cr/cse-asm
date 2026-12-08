@@ -14,6 +14,7 @@ did is read off the editor's cursor and view (`ed_cur_line`,
 
 import pytest
 from c64emu import C64Emu
+from py65_util import petscii
 
 ST_REPL, ST_EDIT = 1, 2
 ROWS = 22                              # the C64's ED_ROWS
@@ -28,17 +29,6 @@ def emu(cse_prg):
     e.write_word(e.sym("cur_addr"), 0x3000)
     e.set_cursor(ROW, 0)
     return e
-
-
-def petscii(text):
-    out = []
-    for ch in text.encode("ascii"):
-        if 0x61 <= ch <= 0x7A:
-            ch -= 0x20
-        elif 0x41 <= ch <= 0x5A:
-            ch += 0x80
-        out.append(ch)
-    return bytes(out)
 
 
 def lines(n, text=" nop"):

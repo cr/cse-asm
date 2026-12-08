@@ -22,6 +22,7 @@ import pytest
 
 import asm_dasm_runner as R
 from conftest import AsmCoreSymbols, push_rts_sentinel, step_until_pc
+from py65_util import jsr
 
 I = R.I
 SYNTAX, EXPR, CPU = R.SYNTAX, R.EXPR, R.CPU
@@ -112,10 +113,8 @@ def test_a_narrow_branch_operand_is_a_target(asm_syms):
 _NAME_BUF = 0x3500
 
 
-def _call(syms, mem, mpu, entry):
-    push_rts_sentinel(mpu, sentinel=0xFFFE)
-    mpu.pc = entry
-    step_until_pc(mpu, 0xFFFE, what=f"${entry:04X}")
+def _call(mpu, entry):
+    jsr(mpu, entry, sentinel=0xFFFE, max_steps=50_000)
 
 
 def _assemble(syms, source, asm_cpu=2, asm_pass=1, labels=None):
@@ -124,13 +123,13 @@ def _assemble(syms, source, asm_cpu=2, asm_pass=1, labels=None):
     from conftest import make_cpu
     mpu, mem = make_cpu(syms)
     if labels:
-        _call(syms, mem, mpu, syms.sym_clear)
+        _call(mpu, syms.sym_clear)
         for name, (value, wide) in labels.items():
             mem[_NAME_BUF:_NAME_BUF + len(name) + 1] = name.encode() + b"\0"
             mem[syms.sym_name:syms.sym_name + 2] = bytes([_NAME_BUF & 0xFF, _NAME_BUF >> 8])
             mem[syms.sym_val:syms.sym_val + 2] = value.to_bytes(2, "little")
             mem[syms.sym_wide] = wide
-            _call(syms, mem, mpu, syms.sym_define)
+            _call(mpu, syms.sym_define)
     mem[syms.asm_pass] = asm_pass
     mem[syms._warn_witness] = 0
     src = source.encode("latin-1") + b"\0"

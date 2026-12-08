@@ -37,40 +37,16 @@ with C7b's M1: main.s and repl.s read `__BORDER_RUN__` themselves.)
 """
 
 import pytest
-from py65.devices.mpu6502 import MPU
+
+from conftest import make_cpu
+from py65_util import jsr
 
 
 # ── Fresh-CPU helper ──────────────────────────────────────────────
 
-def make_cpu(mem_syms):
-    """Return a fresh py65 MPU with the mem bundle loaded."""
-    cpu = MPU()
-    mem_syms.load_into(cpu.memory)
-    return cpu
-
-
-def jsr(cpu, addr, *, a=None, x=None, y=None, carry=None):
-    """JSR to addr, run until RTS pops back to sentinel $0300."""
-    if a is not None:
-        cpu.a = a & 0xFF
-    if x is not None:
-        cpu.x = x & 0xFF
-    if y is not None:
-        cpu.y = y & 0xFF
-    if carry is not None:
-        cpu.p = (cpu.p | 1) if carry else (cpu.p & ~1)
-
-    ret = 0x0300
-    cpu.memory[ret] = 0xEA  # NOP sentinel
-    cpu.sp = 0xFD
-    cpu.memory[0x01FF] = ((ret - 1) >> 8) & 0xFF
-    cpu.memory[0x01FE] = (ret - 1) & 0xFF
-    cpu.pc = addr
-    for _ in range(200_000):
-        if cpu.pc == ret:
-            return
-        cpu.step()
-    raise RuntimeError(f"timeout at ${cpu.pc:04X}")
+def fresh(mem_syms):
+    """conftest.make_cpu's MPU (the bundle loaded)."""
+    return make_cpu(mem_syms)[0]
 
 
 # ═════════════════════════════════════════════════════════════════
@@ -81,7 +57,7 @@ class TestKernalBankOut:
     """kernal_bank_out clears bit 1 of $01 when kernal_out == 0."""
 
     def test_clears_bit1_when_set(self, mem_syms):
-        cpu = make_cpu(mem_syms)
+        cpu = fresh(mem_syms)
         cpu.memory[mem_syms.kernal_out] = 0
         cpu.memory[0x01] = 0x37    # BASIC+KERNAL+I/O all in
         jsr(cpu, mem_syms.kernal_bank_out)
@@ -89,7 +65,7 @@ class TestKernalBankOut:
             f"bit 1 not cleared: ${cpu.memory[0x01]:02X}"
 
     def test_preserves_other_bits(self, mem_syms):
-        cpu = make_cpu(mem_syms)
+        cpu = fresh(mem_syms)
         cpu.memory[mem_syms.kernal_out] = 0
         cpu.memory[0x01] = 0xFF    # all bits set
         jsr(cpu, mem_syms.kernal_bank_out)
@@ -101,14 +77,14 @@ class TestKernalBankIn:
     """kernal_bank_in sets bit 1 of $01 when kernal_out == 0."""
 
     def test_sets_bit1_when_clear(self, mem_syms):
-        cpu = make_cpu(mem_syms)
+        cpu = fresh(mem_syms)
         cpu.memory[mem_syms.kernal_out] = 0
         cpu.memory[0x01] = 0x35
         jsr(cpu, mem_syms.kernal_bank_in)
         assert cpu.memory[0x01] == 0x37
 
     def test_preserves_other_bits(self, mem_syms):
-        cpu = make_cpu(mem_syms)
+        cpu = fresh(mem_syms)
         cpu.memory[mem_syms.kernal_out] = 0
         cpu.memory[0x01] = 0x00    # all bits clear
         jsr(cpu, mem_syms.kernal_bank_in)
@@ -143,7 +119,7 @@ class TestZpExchange:
     ($00) of each side carried to the other."""
 
     def test_swaps_live_and_buffer(self, mem_syms):
-        cpu = make_cpu(mem_syms)
+        cpu = fresh(mem_syms)
         live = [(i ^ 0x5A) & 0xFF for i in range(ZP_SAVE_LEN)]
         buf = [(i + 0x80) & 0xFF for i in range(ZP_SAVE_LEN)]
         _prime_zp(cpu, live)
@@ -174,7 +150,7 @@ class TestKernalOutFlagValues:
 
     @pytest.mark.parametrize("flag", [0x01, 0x80])
     def test_short_circuits_on_any_nonzero(self, mem_syms, flag):
-        cpu = make_cpu(mem_syms)
+        cpu = fresh(mem_syms)
         cpu.memory[mem_syms.kernal_out] = flag
         cpu.memory[0x01] = 0x37
         jsr(cpu, mem_syms.kernal_bank_out)

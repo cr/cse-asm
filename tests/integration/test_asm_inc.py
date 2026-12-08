@@ -16,6 +16,8 @@ what an assembly did is read off memory and the screen's rows.
 
 import pytest
 from c64emu import C64Emu
+from py65_util import petscii
+from sessions import Session, project_name, rows, run, set_project_name, src
 
 SCREEN_ROW = 2                 # where each command starts printing
 LDTND = 0x98                   # KERNAL: number of open logical files
@@ -33,46 +35,6 @@ def emu(cse_prg):
     e.attach_drive(8)
     set_project_name(e, b"PROJ")
     return e
-
-
-def petscii(text):
-    out = []
-    for ch in text.encode("ascii"):
-        if 0x61 <= ch <= 0x7A:
-            ch -= 0x20
-        elif 0x41 <= ch <= 0x5A:
-            ch += 0x80
-        out.append(ch)
-    return bytes(out)
-
-
-def src(*lines):
-    """Source lines as the editor holds them: PETSCII, CR-ended."""
-    return b"".join(petscii(l) + b"\r" for l in lines)
-
-
-def run(e, line):
-    lb = e.sym("line_buf")
-    data = petscii(line)
-    e.memory[lb:lb + len(data) + 1] = list(data) + [0]
-    e.jsr(e.sym("exec_line"), max_cycles=20_000_000)
-
-
-def set_project_name(e, name):
-    base = e.sym("cur_project_name")
-    e.memory[base:base + len(name) + 1] = list(name) + [0]
-
-
-def project_name(e):
-    base, out = e.sym("cur_project_name"), bytearray()
-    while e.memory[base + len(out)]:
-        out.append(e.memory[base + len(out)])
-    return bytes(out)
-
-
-def rows(e, first=SCREEN_ROW):
-    return [e.screen_text(r).rstrip() for r in range(first, 25)
-            if e.screen_text(r).strip()]
 
 
 def assemble(e, *lines):
@@ -274,7 +236,6 @@ def test_restore_inside_an_included_file_closes_it(cse_prg):
     """disk.md § disk_abort: RUN/STOP+RESTORE while an included file is
     read reaches refresh_body; LFN 2 is closed, and the next `a` reads
     the editor source whole (no stale byte source)."""
-    from test_kernel_transition import Session
     s = Session(cse_prg)
     e = s.e
     d = e.attach_drive(8)

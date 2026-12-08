@@ -908,6 +908,13 @@ def cse_prg():
     return _prg("debug", "c64")
 
 
+@pytest.fixture
+def session(cse_prg):
+    """A copy of the C64 PRG booted to its idle prompt (tests/sessions.py)."""
+    from sessions import Session
+    return Session(cse_prg)
+
+
 @pytest.fixture(scope="session")
 def cse_release_prg():
     """Session-scoped: release 6510 PRG — for E2E integration tests."""

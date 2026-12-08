@@ -32,7 +32,8 @@ jump into `kplot_stub` so cse_io's `io_sync` reaches it.
 
 import pytest
 
-from conftest import make_cpu, push_rts_sentinel, step_until_pc
+from conftest import make_cpu
+from py65_util import jsr
 
 # ── Screen/layout constants ─────────────────────────────────────────
 SCREEN_BASE = 0x0400
@@ -77,13 +78,9 @@ def _setup(log_syms, row=TEST_ROW, col=0):
     return cpu, mem
 
 
-def _run(cpu, entry, a=0, x=0, y=0, max_steps=200_000):
-    """JSR-sentinel driver: push fake return, set regs, step to
-    sentinel, raise on overflow."""
-    sentinel = push_rts_sentinel(cpu, sentinel=0x01F0)
-    cpu.a = a; cpu.x = x; cpu.y = y
-    cpu.pc = entry
-    step_until_pc(cpu, sentinel, max_steps=max_steps, what=f"entry=${entry:04X}")
+def _run(cpu, entry, a=0, x=0, y=0, **kw):
+    """py65_util.jsr with A, X, Y zeroed unless given."""
+    jsr(cpu, entry, a=a, x=x, y=y, **kw)
 
 
 def _row(mem, row=TEST_ROW):

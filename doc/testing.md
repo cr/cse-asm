@@ -2391,6 +2391,8 @@ tests/
 ├── conftest.py          — Bundle, the bundle and PRG fixtures, SymbolTable
 ├── emu_base.py          — EmuBase: what C64Emu, M65Emu and C128Emu share
 ├── c64emu.py            — C64Emu, the C64 harness
+├── sessions.py          — Session (the C64 PRG through main_loop) and the REPL-line helpers
+├── py65_util.py         — the unit tests' py65 `jsr` and the PETSCII encoder
 ├── iec_drive.py         — the virtual IEC drive, the harnesses' (§ Virtual IEC drives)
 ├── m65emu/              — M65Emu, the m65 harness (§ M65Emu)
 ├── c128emu/             — C128Emu, the c128 harness (§ C128Emu)
@@ -2434,7 +2436,15 @@ and just enough C64 hardware modelling to run CSE code under py65.
 from c64emu import C64Emu
 
 emu = C64Emu()          # rom_path= overrides rom/kernal_cbm.bin
+emu = C64Emu.prepared(prg, map_path, editor=True)   # loaded, init_cse'd: a copy
 ```
+
+`C64Emu.prepared(prg, map_path, init=True, editor=False)` loads the PRG
+(and with `init` runs `init_cse`) once per build and mode and returns a
+deep copy of that machine — a copy is ~0.4 ms against ~4 ms for a fresh
+load ([§ The suite's budget](#the-suites-budget)).  `Session`
+(`tests/sessions.py`, the `session` fixture) does the same for the
+booted machine at its idle prompt.
 
 On construction:
 
@@ -2872,8 +2882,8 @@ pushed by `jsr()` and halts the emulation loop.
 **A REPL command** (`tests/integration/test_repl.py`).  The
 session-scoped `rsyms` fixture resolves the REPL's symbols once
 (`rsyms.exec_line`, `rsyms.line_buf`, `rsyms.cur_addr`, …);
-`rsyms.new_emu()` returns a fresh emulator with the PRG loaded,
-`init_cse()` run, the cursor at row 5 and REPL defaults
+`rsyms.new_emu()` returns a copy of the prepared machine
+(`C64Emu.prepared`: the PRG loaded, `init_cse()` run), the cursor at row 5 and REPL defaults
 (`block_size` = `$0010` and `cur_device` = 8, as cold init sets them;
 `asm_cpu` = 1, the 6510 mode, which cold init does not set — it starts
 in 6502, [build_system.md § Builds and CPU sets](build_system.md#builds-and-cpu-sets)).  A command is the text

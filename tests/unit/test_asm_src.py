@@ -20,6 +20,7 @@ import pytest
 from py65.devices.mpu6502 import MPU
 
 from conftest import _AS, SymbolTable
+from py65_util import petscii
 
 _MAX_STEPS = 1_000_000  # safety limit for two-pass assembly
 
@@ -33,15 +34,8 @@ def _petscii(text: str) -> bytes:
     separator: NUL ($00); a blank line is a lone NUL.  EOF marker: $FF
     (see asm_src_test_stub.s::ed_read_line).
     """
-    result = bytearray()
-    for ch in text:
-        if ch == '\n':
-            result.append(0x00)
-        elif 'a' <= ch <= 'z':
-            result.append(ord(ch) - 0x20)
-        else:
-            result.append(ord(ch))
-    return bytes(result) + b"\x00\xff"
+    lines = (petscii(line, shifted=False) for line in text.split("\n"))
+    return b"\x00".join(lines) + b"\x00\xff"
 
 
 # ── py65 runner ───────────────────────────────────────────────────────────────

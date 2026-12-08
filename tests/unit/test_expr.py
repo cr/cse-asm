@@ -180,28 +180,18 @@ NEGATIVE_ANY = [
 # ═══════════════════════════════════════════════════════════════════
 
 def _petscii(s):
-    """Convert ASCII test string to PETSCII bytes.
-    Operators: # ($23), & ($26), ^ ($5E=↑), ! ($21) are same in ASCII/PETSCII.
-    << and >> use < ($3C) and > ($3E) which are also same."""
-    SPECIAL = {'\\': 0x5C}  # backslash in test string → £ ($5C) in PETSCII
-    out = []
-    for c in s:
-        if c in SPECIAL: out.append(SPECIAL[c])
-        elif 'a' <= c <= 'z': out.append(ord(c) - ord('a') + 0x41)
-        elif 'A' <= c <= 'Z': out.append(ord(c) - ord('A') + 0xC1)
-        else: out.append(ord(c))
-    out.append(0)
-    return bytes(out)
+    """The test string as PETSCII, NUL-terminated (py65_util.petscii; the
+    operators # & ^ ! < > and \\ (£, $5C) are the same bytes in ASCII).
+    test_expr_m65 imports it."""
+    return petscii(s, nul=True)
 
 
-from conftest import make_cpu, push_rts_sentinel, step_until_pc
+from conftest import make_cpu
+from py65_util import jsr, petscii
 
 
-def _call(mpu, mem, entry):
-    """JSR-like: push sentinel to stack, set PC=entry, step to return."""
-    push_rts_sentinel(mpu, sentinel=_RETURN)
-    mpu.pc = entry
-    step_until_pc(mpu, _RETURN, max_steps=100_000, what=f"call ${entry:04X}")
+def _call(mpu, entry):
+    jsr(mpu, entry, sentinel=_RETURN, max_steps=100_000)
 
 
 def _setup(asm_syms):
@@ -211,7 +201,7 @@ def _setup(asm_syms):
 
 def _define_symbols(asm_syms, mpu, mem):
     """Define all test symbols with their wide flags."""
-    _call(mpu, mem, asm_syms.sym_clear)
+    _call(mpu, asm_syms.sym_clear)
     addr = _NAME_BUF
     for name, (value, wide) in SYMBOLS.items():
         enc = _petscii(name)
@@ -221,7 +211,7 @@ def _define_symbols(asm_syms, mpu, mem):
         mem[asm_syms.sym_val]      = value & 0xFF
         mem[asm_syms.sym_val + 1]  = (value >> 8) & 0xFF
         mem[asm_syms.sym_wide]     = wide
-        _call(mpu, mem, asm_syms.sym_define)
+        _call(mpu, asm_syms.sym_define)
         addr += len(enc)
 
 
@@ -234,7 +224,7 @@ def _eval(asm_syms, mpu, mem, input_str, pc=0x1000):
     mem[asm_syms.expr_ptr + 1] = (_STR_BUF >> 8) & 0xFF
     mem[asm_syms.asm_pc]       = pc & 0xFF
     mem[asm_syms.asm_pc + 1]   = (pc >> 8) & 0xFF
-    _call(mpu, mem, asm_syms.expr_eval)
+    _call(mpu, asm_syms.expr_eval)
     rc = mpu.a   # 0=ZP, 1=ABS, 2+=error
     val = mem[asm_syms.expr_val] | (mem[asm_syms.expr_val + 1] << 8)
     return rc, val
@@ -371,9 +361,7 @@ def _run_error_str(asm_syms, last_err_value):
     """Set last_err, call expr_error_str; return (pointer A/X, memory)."""
     cpu, mem = make_cpu(asm_syms)
     mem[asm_syms.last_err] = last_err_value
-    sentinel = push_rts_sentinel(cpu)
-    cpu.pc = asm_syms.expr_error_str
-    step_until_pc(cpu, sentinel, max_steps=100, what="expr_error_str")
+    jsr(cpu, asm_syms.expr_error_str, max_steps=100)
     return cpu.a | cpu.x << 8, mem
 
 

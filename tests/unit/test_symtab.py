@@ -25,6 +25,7 @@ Bundle: zp + strings + symtab + mem + symtab_test_stub.s
 import pytest
 from py65.devices.mpu6502 import MPU
 from conftest import SymbolTable, Bundle, PROD_DEFS, SRC, DEV
+from py65_util import jsr, petscii
 
 _ZP_START   = 0x0000
 _CODE_START = 0x4000
@@ -63,23 +64,12 @@ def symt():
 
 _name_alloc_ptr = _NAME_BUF
 
-def _petscii(s):
-    """Convert ASCII string to PETSCII bytes (NUL-terminated)."""
-    SPECIAL = {'.': 0x2E}
-    out = []
-    for c in s:
-        if c in SPECIAL: out.append(SPECIAL[c])
-        elif 'a' <= c <= 'z': out.append(ord(c) - ord('a') + 0x41)
-        elif 'A' <= c <= 'Z': out.append(ord(c) - ord('A') + 0xC1)
-        else: out.append(ord(c))
-    out.append(0)
-    return bytes(out)
 
 def _place_name(mem, name):
     """Write PETSCII name at next free address."""
     global _name_alloc_ptr
     addr = _name_alloc_ptr
-    enc = _petscii(name)
+    enc = petscii(name, nul=True)
     for i, b in enumerate(enc): mem[addr + i] = b
     _name_alloc_ptr += len(enc)
     return addr
@@ -93,16 +83,8 @@ def _setup_cpu(symt):
     mpu.memory = mem
     return mpu, mem
 
-def _call(mpu, mem, entry):
-    mem[_RETURN] = 0x00
-    mpu.sp = 0xFF
-    mpu.sp -= 1; mem[0x01FF] = (_RETURN - 1) >> 8
-    mpu.sp -= 1; mem[0x01FE] = (_RETURN - 1) & 0xFF
-    mpu.pc = entry
-    for _ in range(50000):
-        if mpu.pc == _RETURN: return
-        mpu.step()
-    pytest.fail(f"Timeout at PC=${mpu.pc:04X}")
+def _call(mpu, entry):
+    jsr(mpu, entry, sentinel=_RETURN, max_steps=50_000)
 
 def _define(symt, mpu, mem, name, value, wide=0):
     addr = _place_name(mem, name)
@@ -113,14 +95,14 @@ def _define(symt, mpu, mem, name, value, wide=0):
     sw = symt.sym_wide
     if sw is not None:
         mem[sw] = wide
-    _call(mpu, mem, symt.sym_define)
+    _call(mpu, symt.sym_define)
     return not (mpu.p & 0x01)
 
 def _lookup(symt, mpu, mem, name):
     addr = _place_name(mem, name)
     mem[symt.sym_name] = addr & 0xFF
     mem[symt.sym_name + 1] = (addr >> 8) & 0xFF
-    _call(mpu, mem, symt.sym_lookup)
+    _call(mpu, symt.sym_lookup)
     found = not (mpu.p & 0x01)
     value = mem[symt.sym_val] | (mem[symt.sym_val + 1] << 8)
     sw = symt.sym_wide
@@ -128,7 +110,7 @@ def _lookup(symt, mpu, mem, name):
     return found, value, wide
 
 def _clear(symt, mpu, mem):
-    _call(mpu, mem, symt.sym_clear)
+    _call(mpu, symt.sym_clear)
 
 # ═══════════════════════════════════════════════════════════════
 # Tests
@@ -220,7 +202,7 @@ def one_name_per_slot(slots=256):
             for rest in itertools.product(alpha, repeat=n - 1):
                 name = first + "".join(rest)
                 h = 0
-                for c in _petscii(name)[:-1]:
+                for c in petscii(name):
                     h = (h * 5 + c) & 0xFF
                 slot = h + 256 * (len(name) & 1) if slots > 256 else h
                 names.setdefault(slot, name)
@@ -279,7 +261,7 @@ class TestDesignGuarantees:
         mem[symt.sym_val] = 0x42
         mem[symt.sym_val + 1] = 0x00
         mem[symt.sym_wide] = 0
-        _call(mpu, mem, symt.sym_define)
+        _call(mpu, symt.sym_define)
         for i in range(7):
             mem[addr + i] = 0xFF
         assert _lookup(symt, mpu, mem, "victim")[:2] == (True, 0x42)
