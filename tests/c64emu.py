@@ -18,6 +18,7 @@ Usage:
     assert emu.a == expected
 """
 
+import copy
 import os
 import pathlib
 
@@ -128,6 +129,24 @@ class BankedMemory:
 
     def __len__(self):
         return 65536
+
+    def __deepcopy__(self, memo):
+        """A copy by slices: `copy.deepcopy` walking 65 536 ints one by
+        one is most of a machine copy's time.  The lists go through the
+        memo, so `C64Emu._ram` (the same list as `ram`) stays aliased in
+        the copy; the ROM images are copied too, so a test that patches
+        one stays isolated."""
+        new = object.__new__(type(self))
+        for k in type(self).__slots__:
+            v = getattr(self, k)
+            if k in ('ram', 'io') or (k.startswith('rom_') and v is not None):
+                nv = v[:]
+                memo[id(v)] = nv
+            else:
+                nv = copy.deepcopy(v, memo)
+            setattr(new, k, nv)
+        memo[id(self)] = new
+        return new
 
     def __getitem__(self, key):
         if isinstance(key, slice):

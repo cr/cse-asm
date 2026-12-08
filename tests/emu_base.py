@@ -110,6 +110,11 @@ def register(name, mask):
     return property(get, put)
 
 
+# The parsed .lbl files, per (path, mtime): a fresh machine's load
+# copies the dict instead of parsing ~2 900 lines again.
+_LBL_CACHE = {}
+
+
 class KeyMatrix:
     """The held keys of the keyboard matrix, as (row, col) cells."""
 
@@ -489,9 +494,11 @@ class EmuBase:
         from conftest import SymbolTable
         lbl_path = pathlib.Path(map_path).with_suffix(".lbl")
         if lbl_path.exists():
-            st = SymbolTable(lbl_path)
-            for name in st.keys():
-                self._syms[name] = st[name]
+            key = (str(lbl_path), lbl_path.stat().st_mtime_ns)
+            if key not in _LBL_CACHE:
+                st = SymbolTable(lbl_path)
+                _LBL_CACHE[key] = {name: st[name] for name in st.keys()}
+            self._syms.update(_LBL_CACHE[key])
 
     def sym(self, name):
         try:
