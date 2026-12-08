@@ -3826,7 +3826,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release) *(moved to [§ The v1.2 release](#the-v12-release-open), 2026-12-08)*.
 - The hardware walk: `$ "9:…"` with two real drives *(moved to [§ The hardware walk](#the-hardware-walk), 2026-12-08)*.
 
-### The test suites' cleanup: the delta (2026-12-08, Go given)
+### The test suites' cleanup: the delta (2026-12-08, Go given, done: the record below)
 
 *The operator, 2026-12-08: "Clean up the tests.  Retire overtesting and
 transient dev testing.  Reduce overall testing complexity without
@@ -3989,6 +3989,78 @@ if it links only where a 6502 CPU set reads it.
 **The operator's answer (2026-12-08): "Go as recommended."**  H, R, C,
 W and the doc fixes; rulings (a)–(i) as recommended; `oplen_tbl` its
 own loop.
+
+### The test suites' cleanup: the record (2026-12-08)
+
+The operator's Go, rulings (a)–(i) as recommended.  Four area agents
+in worktrees from b5b8814f (S1 the C64 / shared tests, S2 the m65's
+and Tier X, S3 the c128 path, S4 the meta / tooling tests), landed one
+commit at a time (four doc conflicts — build_system.md's owner rows,
+editor.md's `editor_seq` row, testing.md's key-sequence paragraph —
+each combined, never one side), then every tier measured alone.
+
+| Area (measured alone, junit) | Tests | Seconds |
+|---|---|---|
+| Main suite — C64 / shared (S1) | 1 126 → 1 159 | 31.2 → 24.2 |
+| Main suite — m65 (S2) | 592 → 558 | 36.2 → 31.1 |
+| Main suite — meta / tooling (S4) | 209 → 178 | 11.8 → 7.2 |
+| **Main suite, wall** | **1 927 → 1 895** | **82 → 65** (budget 70) |
+| **tests/c128** (S3) | **355 → 344** | **75 → 32** (budget 75 → 50) |
+| Tier X — m65 | 47 → 42 | 19.5 → 16.2 |
+| Tier X — c128 | 13 → 12 | 38.6 → 19.0 |
+| **Tier X, wall** | **60 → 54** | **59 → 35** (budget 60 → 50) |
+
+Commits: S4 f919ed6e..c03ba016 (3), S3 1d9da915..9c2f25bb (6), S1
+495926de..d91730a3 (5), S2 7a03bf9a..8cca521d (4).
+
+**Where the time went** (the harnesses, as the survey found): H1 a
+machine copy by slices (6.1 → 0.43 ms) and H2 the `.lbl` parsed once
+(the main suite 82 → ~75 s alone); H3 the c128's page table kept per
+MMU state (tests/c128 75 → ~45 s with no test changed; a 1 500-step
+walk proves a kept table equal to a fresh one, each of the seven key
+inputs checked by mutation); H4 conditions in place of fixed waits (an
+m65 test 2.5 → 0.2 s; Tier X's c128 boot 27.4 → 12.6 s); H5 the make
+dry runs memoised (test_makefile_guards 7.0 → 4.0 s); H6 one loader run
+for the c128 loader's four tests (16.5 → 0.7 s).
+
+**Retired** (~60, each with its twin read side by side; none held
+back): the delta's lists — the C64 / shared duplicates, the m65's eight
+C64 twins and thinned matrices, the c128's duplicates and C7 harness
+tests, test_m65_map_record, test_m65_step (its one fact, `JMP ($xxFF)`
+does not wrap on the 45GS02, re-recorded into the CPU golden by one
+headless xmega65 run), test_version_str, test_m65_base_page_is_full
+(main.s's link-time `.assert`), the `rebuilds` counter and
+build/c128_state's disk cache, `cmd_bp_count`.  Thinned: the NMI sweeps
+to their boundaries (C64: first and last visit of each instruction; the
+c128 resume: each instruction's first execution), key sequences (C64
+100 → 60 steps; the c128 runs 30 in 80 × 25 only), the write-guard and
+`far_user` matrices, the audit self-tests (one flagged and one clean
+row a branch), the platform audit's scan cached.  **Simpler:** `Session`
+→ tests/sessions.py, `M65Session` → tests/m65emu/session.py (every
+`sys.path` insert gone), one py65 helper module, one PETSCII encoder,
+one build helper and one VERSION reader in conftest, one install cache
+for the m65, one size table for all three platforms, one replay module
+for the c128's three recordings, the c128 monitor helpers in its
+conftest.
+
+**White spots covered** (about 50 tests, all passing at the base: no
+bug found): userland_contract.md's C64 cells (SID voices, `$CC`, `$C6`,
+the sprite registers, `$DD02`); a break, RESTORE and STOP+RESTORE with
+the KERNAL banked out (`$35`, `$34`); the user's P restored on `c`
+(c64, c128); which commands repeat on an empty RETURN; a line past 255
+columns; five assembler error texts read; a positive `.align`;
+`warm_guard`'s double fault (c64, m65); `s $0000 $ffff`; `m`'s 8- and
+16-byte limits; the C64's `r` fields; `T` across a bank edge and an `l`
+into page `$FF` (m65); a `$0314` handler at a break, the raw window's
+page-1 pointer put back, an RTS from RAM 1 (c128).  Docs on the way:
+userland_contract.md (the c128's `$0314` at a break; "never leaves
+changed"), repl.md's name lengths (`l` / `s` over 15, `D` over 16),
+debugger.md's m65 `b` range, memory_design.md's REPL matrix sentence,
+testing.md's budgets, main.md's F-key codes (all three: the c128's from
+its KERNAL's tables).
+
+**Open:** the c128 bugs' tests come with their fixes (§ Bugs);
+`oplen_tbl`'s 64 B in every build, its own loop.
 
 ### Code review 12 — the whole code base: the delta (2026-12-08, Go given, done: the record below)
 
@@ -7339,10 +7411,12 @@ record of; each waits for the operator's word.
   build does not offer), src/repl.s:7202–7210 (`cpu_names`) — and
   README.md:918–919 says nothing either way.  Kept, or an answer
   (`;?cpu`, as the assembler gives for another build's mnemonic)?
-- [ ] **The c128's F-key codes** (doc pass G2a): main.md § the F-keys
-  says the codes are the same "on both platforms"; the c128's KERNAL
-  codes were not checked — confirm on C128Emu and word main.md for all
-  three.
+- [x] **The c128's F-key codes** (doc pass G2a): main.md § the F-keys
+  said the codes are the same "on both platforms"; the c128's KERNAL
+  codes were not checked.  *Answered 2026-12-08 (the test cleanup, S3):*
+  the C128 KERNAL's decode tables (`$FA80` plain, `$FAD9` shifted, a
+  copy at `$FBE4`) give F1 `$85`, F3 `$86`, F5 `$87`, F7 `$88`, F2 `$89`
+  … F8 `$8C`, the C64's; main.md now says all three.
 
 ## M65 — open work (R7)
 

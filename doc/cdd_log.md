@@ -34,6 +34,44 @@ is per-session, the project's working state recap.
 
 ---
 
+## The test suites' cleanup (2026-12-08)
+
+Operator-invoked: "Clean up the tests … Report what changes, including
+runtime improvements per testing area."  A delta from four read-only
+surveys (testing.md § What earns a test applied per test, each
+candidate measured), the operator's Go, four area agents, every tier
+re-measured alone: main 82 → 65 s (1 927 → 1 895 tests), tests/c128
+75 → 32 s (355 → 344), Tier X 59 → 35 s (60 → 54); about 60 tests
+retired or thinned, each with its twin, about 50 white-spot tests
+added, none failing.
+
+### What worked
+
+- **Measuring before judging.**  junit per test showed the time sat in
+  the harnesses — a deep copy of 64 K lists, re-parsed symbol files, a
+  256-page table rebuilt on every MMU write, fixed sleeps, repeated
+  make dry runs — so the largest gains changed no test.
+- **A cache proven, not assumed.**  The c128 page-table cache came with
+  a test that compares kept and fresh tables over a walk, and a mutation
+  per key input showed the key complete.
+- **White spots by contract.**  The sweep read the promises (module
+  docs, README, userland_contract.md), not the code; the tests it
+  produced all passed — the code kept promises nobody had pinned.
+
+### What didn't work
+
+- **Doc rows shared by every area conflicted at landing** (four
+  conflicts in owner rows and the key-sequence paragraph); each was
+  combined by hand.  A brief could name the shared rows' one owner.
+
+### Closing summary
+
+Landed f919ed6e..8cca521d (18 commits) and the record; budgets: main
+70 s kept, tests/c128 and Tier X 50 s.  Open: the c128 bugs (tests
+with their fixes), `oplen_tbl` (its own loop).
+
+---
+
 ## Code review 12 and the doc base's Maintenance and Quality pass (2026-12-08)
 
 Operator-invoked, no size trigger (c64 +7, m65 +18, c128 −7 B since

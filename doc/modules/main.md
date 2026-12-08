@@ -969,8 +969,10 @@ end) · `lda #` the byte of `$0A04` the loader found · `sta $0A04` ·
 With a prompt open in the editor (`ed_prompt` ≠
 0) F1–F3 go to `ed_handle_key` like every key — the prompt refuses
 them.  F4–F8 are not CSE's: the REPL writes them as any key, the
-editor ignores them.  The codes are the same on both platforms
-(the m65's from `tests/fixtures/m65_keys.json`).
+editor ignores them.  The codes are the same on all three platforms
+(the m65's from `tests/fixtures/m65_keys.json`; the c128's from its
+KERNAL's decode tables, `$FA80` plain and `$FAD9` shifted: F1 `$85` …
+F8 `$8C`, as on the C64).
 
 #### REPL mode keys
 

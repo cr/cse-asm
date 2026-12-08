@@ -1472,12 +1472,15 @@ cheaper covers it:
 
 The suite (`pytest`: tests/unit and tests/integration) runs in under
 70 s on one core (60 s until C7c's rulings, 2026-12-04: raised for
-active development, to be revisited — what to keep, what to drop —
-when the v1.2 features stand), Tier X (`pytest tests/emulator`) in under 60 s, and
-the c128 path (`pytest tests/c128`: C128Emu's own tests, the c128
-build's Tier U and Tier I) in under 75 s (60 s until C8b, 2026-12-04:
-its transit sweeps are the emulated CPU's own time), the session's
-one boot included.  The budgets stay per path: C7c's rulings (2026-12-04)
+active development; revisited by the test cleanup of 2026-12-08, which
+kept it — 65 s measured alone after it), Tier X (`pytest tests/emulator`)
+in under 50 s (60 s until the cleanup), and the c128 path (`pytest
+tests/c128`: C128Emu's own tests, the c128 build's Tier U and Tier I)
+in under 50 s (75 s until the cleanup; 60 s until C8b), the session's
+one boot included.  The cleanup's lesson: the time was in the
+harnesses — machine copies, symbol parsing, the c128's page-table
+rebuild, fixed waits, repeated `make` dry runs — not in the number of
+tests.  The budgets stay per path: C7c's rulings (2026-12-04)
 raised the main suite's and kept the three paths' budgets apart.
 A change that pushes either over thins tests by § What earns a test in
 the same change; the TDD Analysis states a new test's cost when it is
