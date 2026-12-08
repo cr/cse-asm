@@ -288,8 +288,7 @@ str_tag_file:   .byte "file ", 0         ; `; file NAME` (the org row's column)
 
 ; ── expr error strings + dispatch tables ────────────────────
 
-err_str_lo:
-        .byte <err_none, <err_none             ; 0=ZP, 1=ABS (not errors)
+err_str_lo:                                    ; from rc 2: 0=ZP, 1=ABS are no errors
         .byte <err_expected, <err_overflow
         .byte <err_paren, <err_undefined
         .byte <err_divzero
@@ -297,7 +296,6 @@ err_str_lo:
         .byte <str_range                       ; 7: a 16-bit consumer's range
 .endif
 err_str_hi:
-        .byte >err_none, >err_none
         .byte >err_expected, >err_overflow
         .byte >err_paren, >err_undefined
         .byte >err_divzero
@@ -305,7 +303,6 @@ err_str_hi:
         .byte >str_range
 .endif
 
-err_none       = str_tag_file + 5        ; "" — str_tag_file's NUL
 err_expected:  .byte "exp val", 0
 err_overflow:  .byte "ovfl", 0
 err_paren:     .byte "exp )", 0

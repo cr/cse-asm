@@ -122,9 +122,11 @@ character.
 
 `err_str_lo`, `err_str_hi` (the table `expr_error_str` indexes by
 `last_err`, [expr.md](expr.md)), and `err_overflow` (asm_src's `ovfl`).
-The other `err_*` strings are reached only through the table.  On m65
-the table has an eighth entry, rc 7 → `str_range` (`;?expr range`: a
-value outside what a 16-bit consumer takes).
+The other `err_*` strings are reached only through the table.  The
+table begins at rc 2 (`exp val`): `expr_error_str` is read on an
+error only, so the success codes 0 and 1 have no entry.  On m65 it
+has a sixth entry, rc 7 → `str_range` (`;?expr range`: a value
+outside what a 16-bit consumer takes).
 
 ### Aliases
 
@@ -149,7 +151,6 @@ or suffix/prefix substrings:
 | `str_dir_l` | `str_lines` | duplicate `"l "` |
 | `str_full` | `s_sym_full + 4` | suffix — `"full"` within `"sym full"` |
 | `str_tag_src` | `str_del_src + 4` | suffix — `"src"` within `"del src"` |
-| `err_none` | `str_tag_file + 5` | suffix — `""`, the NUL ending `"file "` |
 
 **Depends on:** nothing (a data leaf — RODATA, the c128's `i`-row
 strings KDATA; no callable routines, no ZP, no BSS).  It `.include`s the build's `version.inc`.

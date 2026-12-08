@@ -55,8 +55,8 @@ leave `$01` bit 1 set and the I flag clear.
 
 | A | Meaning | `expr_error_str` text |
 |---|---------|------|
-| 0 | Success, ZP-eligible (value ≤ $FF, no wide factors) | (empty) |
-| 1 | Success, ABS (16-bit or forced wide) | (empty) |
+| 0 | Success, ZP-eligible (value ≤ $FF, no wide factors) | (none: not an error) |
+| 1 | Success, ABS (16-bit or forced wide) | (none: not an error) |
 | 2 | Error: expected value | `exp val` |
 | 3 | Error: overflow (literal too large, or nesting deeper than 10 levels) | `ovfl` |
 | 4 | Error: mismatched parentheses | `exp )` |
@@ -87,7 +87,9 @@ restores whatever it found).
 `last_err` (table above, from `err_str_lo` / `err_str_hi` in
 strings.s).  `last_err` always holds one of the table's codes — its
 writers are `expr_eval`, `asm_line` (3) and, on m65, the REPL's
-`addr_flat` (7) — so no other value is checked for.
+`addr_flat` (7) — so no other value is checked for.  Called on an
+error only (`last_err` ≥ 2: every caller reaches it from an rc ≥ 2):
+the strings' table begins at rc 2, codes 0 and 1 have no text.
 **Clobbers:** Y
 
 ### The scanner helpers

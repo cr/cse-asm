@@ -1131,11 +1131,12 @@ is_ident:
 ; expr_error_str — return pointer to error string (A/X).  last_err
 ; always holds a code of the table (0 .. ERR_DIVZERO; m65 ..
 ; ERR_RANGE): expr_eval, asm_line's ERR_OVERFLOW and repl's ERR_RANGE
-; (m65) are its writers.  Clobbers Y.
+; (m65) are its writers.  Called on an error only (rc >= 2): the
+; table (strings.s) begins at rc 2.  Clobbers Y.
 ; ═══════════════════════════════════════════════════════════
 .proc expr_error_str
         ldy last_err
-        lda err_str_lo,y
-        ldx err_str_hi,y
+        lda err_str_lo - 2,y    ; (rc 2 up: the table's first)
+        ldx err_str_hi - 2,y
         rts
 .endproc
