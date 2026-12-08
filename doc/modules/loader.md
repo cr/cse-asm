@@ -104,9 +104,9 @@ copier's pointers and the page count) and is put back before `_main`.
 loader's final `jmp` target after
 relocation is complete (on m65: the address it writes into the
 stub's cold target; on c128 also `c_exit_irq`, the exit stub's
-operand); on m65 also mem (the `BORDER` segment's image,
-which it copies to `STUB_BASE`, and `stub_cold`), screen
-(`theme_defaults`, which it patches from the boot stub's hand-off),
+operand); on m65 and c128 screen (`theme_defaults`, which it patches
+from the boot stub's hand-off); on m65 also mem (the `BORDER`
+segment's image, which it copies to `STUB_BASE`, and `stub_cold`),
 kc_thunks (`thunk_first`, `thunk_last`: the gate's entries), the
 Hypervisor's
 `hyppo_getversion` and `hyppo_rom_writeenable`

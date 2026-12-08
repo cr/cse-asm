@@ -40,11 +40,11 @@ matrix, and the stepping machinery as a whole.
 ### dbg_init
 **In:** none
 **Out:** the step-state block (`brk_pc`, `step_state`,
-`step_remaining`, `step_next_lo`, `step_next_hi`; on m65 also `run_bank`, on c128 and m65 `run_kind`) zeroed;
+`step_remaining`, `step_rom`, `step_next_lo`, `step_next_hi`; on m65 also `run_bank`, on c128 and m65 `run_kind`) zeroed;
 `reg_a`, `reg_x`, `reg_y` = 0, `reg_p` = 0 (m65 `$20`: `E` set);
 `dbg_reason = DBG_NONE`; `reg_sp = STACK_TOP`; the CPU-port bytes of
 the ZP exchange buffer seeded: `userland_zp_buf` `[$00] = $2F`,
-`[$01] = $36` (c64; m65 § below); the font record seeded with the run
+`[$01] = $36` (c64; c128 `$2F`, `$73`; m65 § below); the font record seeded with the run
 premise's (`seed_port`, `g`'s start state too: c64 `um_font` = `$15`,
 the DDR seed `$2F` — VIC bank 0's bits —, 0: the upper-case/graphics
 set, the SHIFT+C= switch free; c128 `font_premise`'s `$14`, 0, 0,
@@ -60,8 +60,8 @@ The seed keeps the first exchange from writing `$00` into the DDR
 ([mem.md § CPU-port aware ZP exchange](mem.md#cpu-port-aware-zp-exchange)).
 
 The block is swept as `STEP_STATE_SIZE` bytes from `brk_pc`, the size
-taken from its labels (`_step_state_end − brk_pc`): 10 on c64, 11 on m65,
-where `run_bank` is inside it.  The register shadows are one block in
+taken from its labels (`_step_state_end − brk_pc`): 10 on c64, 11 on
+c128 (`run_kind`), 12 on m65 (`run_bank`, `run_kind`).  The register shadows are one block in
 asm_line.s's BSS (`reg_a x y sp p`, m65 also `z b`; link-time
 `.assert`s), zeroed in one loop before `reg_sp` and the m65 `reg_p`
 get their seeds.

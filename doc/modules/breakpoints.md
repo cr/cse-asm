@@ -226,7 +226,7 @@ byte (address, configuration)
 **Out, Clobbers:** as `dbg_bp_set` / `dbg_bp_find`, which translate
 their CPU address A/X through the program's bank state (`FAR_USER`)
 into `rp_ptr` and fall into these; on c128 the callers translate
-first (debugger.s's `ram_at`: the address and the RAM the program's
+first (debugger.s's `ram_at_view`: the address and the RAM the program's
 state shows there, C=1 for ROM or I/O — the state is debugger.s's, a
 layer above) and call these.  Caller: `repl.s::cmd_brk` calls
 `dbg_bp_set_flat` for a flat literal (`b H.AAAA`).  `dbg_bp_find_flat`
@@ -276,7 +276,7 @@ far tail took before Code review 9 ([zp.md](zp.md)).
 **Depends on:** `zp` (for `rp_ptr`); on m65 also `mem` (`far_user`,
 through `FAR_USER`: a CPU address's flat address); on c128 cse_io's
 raw window, `raw_acc` (its callers translate through debugger.s's
-`ram_at`).  Nothing else.
+`ram_at_view`).  Nothing else.
 This is what makes the module bundle-testable at Tier U with a
 minimal stub (c64), and on m65 with `mem` and no stub.
 
