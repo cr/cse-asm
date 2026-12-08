@@ -4,21 +4,29 @@
 #
 # Targets
 #   all          Build release (default, same as 'release')
-#   release      Build the platform's targets, optimized (+ exomizer) and
-#                its disk image(s), into build/dist/ (PLATFORM=m65 / c128)
+#   release      Build the platform's targets, optimized (+ exomizer on c64
+#                and c128) and its disk image(s), into build/dist/; no
+#                PLATFORM: every platform's
 #   bundle       The release bundle: the three platforms' releases into
 #                build/dist/
-#   debug        Build the platform's targets with -g (full symbols)
+#   debug        Build the platform's targets with -g (full symbols); no
+#                PLATFORM: every platform's
 #   tables       Regenerate the generated tables in src/ (the three
 #                generators: dev/mnemonic_tables.py, dev/dasm_tables.py,
 #                dev/help_text.py)
-#   test         Build debug + release, check the ROMs, run all pytest tests
+#   test         Build debug + release, check the ROMs, then run every tier
+#                of the platforms asked for: the main suite, tests/c128
+#                (c128), Tier X (tests/emulator: c128, m65)
 #   check-roms   Fail with copy instructions when rom/kernal_cbm.bin is missing
 #   m65-rom      Copy the MEGA65 ROM from xmega65's data into rom/mega65.rom
-#   disk         Create a D64 disk image (uses CPU= for PRG selection);
-#                PLATFORM=m65: release's D81
-#   run          Build release and launch in VICE (PLATFORM=m65: xmega65)
-#   size         Exhaustive size breakdown of selected PRG
+#   disk         Same as release: its disk images are in build/dist/
+#   run          Build release and launch in VICE (PLATFORM=m65: xmega65;
+#                c128: x128)
+#   size         Exhaustive size breakdown of the platform's PRG
+#   size-trend   Every release build against dev/size_baseline.json
+#   size-baseline Record dev/size_baseline.json
+#   macro-cost   Each macro's sites and expanded bytes per release build
+#   bundle, help and the rest: `make help`
 #   clean        Remove build/
 #   clean-tables Remove generated table sources in src/
 #   themes       List the colour themes
@@ -48,10 +56,12 @@ XMEGA65   ?= /Applications/xmega65.app/Contents/MacOS/xmega65
 X128      ?= x128
 
 # ── Platform selection ───────────────────────────────────────────────────
-# PLATFORM=c64 (default) builds the two C64 PRGs; PLATFORM=m65 builds
-# the one m65 build, m65-45gs02, its D81 (release, disk), runs
-# it in xmega65 (run) and reports it (size).  Any other platform is
-# refused instead of silently building the C64 PRGs.  TARGET= on the command
+# PLATFORM=c64 builds the C64 PRG (its exomizer SFX and D64 with the
+# release); PLATFORM=m65 builds the one m65 build, m65-45gs02, its D81
+# (release, disk), runs it in xmega65 (run) and reports it (size);
+# PLATFORM=c128 builds the C128 PRG, its SFX, D71 and D64.  Without a
+# PLATFORM see below.  Any other platform is
+# refused instead of silently building the C64 PRG.  TARGET= on the command
 # line is PLATFORM's synonym (make run TARGET=m65).  See
 # doc/build_system.md § Builds and CPU sets.
 ifeq ($(origin TARGET),command line)
@@ -142,8 +152,9 @@ endif
 _45gs02_DEFS  = -DCPU_45GS02 -DMEGA_SUPPORT -DDEFAULT_CPU=4 -DCPU_CEIL=4 -DTAB_WIDTH=$(TAB_WIDTH)
 _45gs02_MN    = mn7 mn7_tables
 
-# Resolve selected CPU (and platform: the m65 build has its own
-# directory and name, doc/build_system.md § The m65 builds)
+# Resolve selected CPU (and platform: the m65 and c128 builds have their
+# own directory and name, doc/build_system.md § The m65 builds, § The
+# c128 builds)
 CPU_DEFS  = $(_$(CPU)_DEFS)
 MN_SRCS   = $(_$(CPU)_MN)
 ifeq ($(PLATFORM),m65)
@@ -181,7 +192,7 @@ endif
 # make THEME=cb514
 THEME ?= CONCRETE
 
-# Named theme → 3-digit hex code
+# Named theme → 5-digit hex code (the VIC's three, the VDC's two)
 _THEME_MAP = CLOUDY=fc1ef CONCRETE=cbf1e ASPHALT=fc0e0 JIFFY=e612f \
              GREENLAND=d514f MOSS=d5d45 RADIOACTIVITY=cb514 MATRIX=00504 \
              HERCULES=0090c MILKYWAY=0010f BRUCELEE=770d0 LEEBRUCE=0070d \
@@ -253,7 +264,7 @@ LFLAGS    = -C $(LCFG)
 all: release
 
 # -----------------------------------------------------------------------
-# release — optimized builds + exomizer + distribution D64
+# release — optimized builds + exomizer (c64, c128) + the disk images
 # -----------------------------------------------------------------------
 .PHONY: release
 ifdef _ALL_PLATFORMS
@@ -522,7 +533,7 @@ $(TABLES_STAMP): $(TABLE_GEN) $(TABLE_DEPS) | $(ROOT)build/
 $(TABLE_OUTS): $(TABLES_STAMP)
 
 # -----------------------------------------------------------------------
-# run — build release, then launch in VICE (c64) or xmega65 (m65)
+# run — build release, then launch in VICE (c64), xmega65 (m65) or x128 (c128)
 # -----------------------------------------------------------------------
 # m65: xmega65 with the user's own configuration (SD image, ROM, keymap);
 # -prg loads the PRG and RUNs it once BASIC 65 is up, -8 mounts the
@@ -563,7 +574,7 @@ run: release
 endif
 
 # -----------------------------------------------------------------------
-# test — run pytest (requires both debug + release builds)
+# test — run pytest's tiers (requires both debug + release builds)
 # -----------------------------------------------------------------------
 .PHONY: test check-roms
 ROM_DIR := $(ROOT)rom

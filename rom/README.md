@@ -73,7 +73,7 @@ LGPL-3.0** (see the upstream repo for the canonical LICENSE).
 
 They serve the optional `ROMSET=mega` mode of `make run`
 ([build_system.md § ROM sets](../doc/build_system.md#rom-sets)):
-the C64 builds of CSE under VICE on an open KERNAL.  No test path
+the C64 build of CSE under VICE on an open KERNAL.  No test path
 needs them; `tests/unit/test_open_roms.py` pins them to the
 upstream files above.
 
@@ -92,6 +92,12 @@ redistributed.  `make m65-rom` (`dev/find_m65_rom.py`) finds it in
 xmega65's data directory and copies it here; where it searches and
 what it accepts is in
 [build_system.md § MEGA65 ROM](../doc/build_system.md#mega65-rom).
+
+`m65_state/<ROM version>/` — **gitignored** — holds M65Emu's
+post-boot snapshot of each ROM, recorded from xmega65 by
+`dev/capture_m65_state.py` (by hand); the snapshots hold the ROM, so
+they are never committed, and `make clean` leaves them
+([build_system.md § MEGA65 ROM](../doc/build_system.md#mega65-rom)).
 
 `mega65_open.rom` is `bin/mega65.rom` of
 [github.com/MEGA65/open-roms](https://github.com/MEGA65/open-roms)

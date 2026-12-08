@@ -99,7 +99,7 @@ PAL64 = [(0, 0, 0), (255, 255, 255), (175, 60, 88), (124, 226, 214), (190, 76, 2
 
 
 def c64_build(theme):
-    """build/shots/<theme>/cse.prg: the 6510 release build with the theme."""
+    """build/shots/c64/<theme>/cse.prg: the c64 release build with the theme."""
     dst = HERE / "c64" / theme / "cse.prg"
     if not dst.exists():
         shutil.rmtree(ROOT / "build/release/6510", ignore_errors=True)

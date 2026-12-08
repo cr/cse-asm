@@ -43,10 +43,12 @@ cse/
 │   ├── disk.s              CBM file I/O (load, save, directory)
 │   ├── mem.s               Memory manager (banking, ZP save/restore, segment queries)
 │   ├── help.s              The HELP popup (m65)
+│   ├── hilite.s            Syntax highlighting (m65)
+│   ├── kc_thunks.s         The KERNAL-call thunks and their trampoline (m65, c128)
 │   ├── help.txt            The popup's cheat sheet (source of help_text.s)
 │   ├── strings.s           Shared strings (RODATA)
 │   ├── zp.s                Central zero-page layout (all modules)
-│   ├── platform.inc        The platform layer: c64 / m65 constants and macros (KCALL…)
+│   ├── platform.inc        The platform layer: c64 / m65 / c128 constants and macros (KCALL…)
 │   ├── m45_ops.inc         45GS02 opcodes as .byte macros (MAP, TAB, …)
 │   ├── *.inc               Shared includes: macros.inc, log.inc, dbg_reason.inc, run_state.inc, bp.inc
 │   ├── mn6_tables.s        ┐
@@ -60,6 +62,8 @@ cse/
 │   ├── help_text.s         ┘
 │   ├── c64_trial.cfg       ld65 trial linker config (size measurement)
 │   ├── c64_cse.cfg.in      ld65 production linker config template
+│   ├── c128_trial.cfg      the c128 build's trial linker config
+│   ├── c128_cse.cfg.in     the c128 build's production linker config template
 │   └── m65_cse.cfg         ld65 linker config of the m65 build (fixed layout)
 │
 ├── dev/                    Development tools (most owned by build_system.md)
@@ -70,10 +74,15 @@ cse/
 │   ├── help_text.py        Generator → src/help_text.s (from src/help.txt)
 │   ├── compute_layout.py   Two-pass link: trial map → production config
 │   ├── size_report.py      make size
+│   ├── size_trend.py, size_baseline.json   make size-trend / size-baseline
+│   ├── macro_cost.py       make macro-cost
+│   ├── c128_autoboot.py    The c128 D71's boot sector and autoboot.c128
+│   ├── m65_autoboot.py     The m65 D81's boot stub (autoboot.c65)
+│   ├── shoot.py, hello_src.py  README screenshots (img/*.png) and their example source
 │   ├── od65_syms.py        Symbol extraction from .o files
 │   ├── check_deps.py       Layer checker (architecture.md § Dependency Rules)
 │   ├── find_m65_rom.py     make m65-rom
-│   ├── scs_*.py, strings.txt   Screen-code sequence analysis and packing
+│   ├── scs_*.py, strings.txt   Shortest-common-superstring analysis and packing of the strings
 │   ├── gen_asm_tests.py    Assembler-test fixture generator
 │   ├── capture_*.py        Golden-file recorders (xmega65; capture_c128_*.py: x128)
 │   ├── audit_*.py          Doc audits (CDD Maintenance)
@@ -110,6 +119,8 @@ cse/
 │   ├── *_mega.bin          MEGA65 Open-ROMs, C64-compatible build (committed)
 │   ├── *_c128.bin          Stock C128 ROMs from VICE (git-ignored; rom/README.md)
 │   ├── mega65.rom          MEGA65 ROM from xmega65 (git-ignored; make m65-rom)
+│   ├── m65_state/<ROM>/    M65Emu's post-boot snapshot per ROM (git-ignored;
+│   │                       dev/capture_m65_state.py; holds the ROM)
 │   └── mega65_open.rom     MEGA65 Open-ROMs, MEGA65 build (committed)
 │
 ├── img/                    Screenshots for README.md (*.png, theme-*.png)
@@ -126,6 +137,8 @@ cse/
                             build_system.md § Directory layout)
     ├── release/{c64,m65,c128}/     Optimized PRGs, exomizer SFX, map, lbl, objects
     ├── debug/{c64,m65,c128}/       -g PRGs with full .lbl
+    ├── c128_state/         C128Emu's booted state per ROM set (tests/c128emu/harness.py)
+    ├── m65_state_capture/  dev/capture_m65_state.py's working files
     ├── dist/               The distribution files, every platform's release
     │                       (cse-<platform>[-exo].prg, .d64 / .d71 / .d81):
     │                       the release bundle (make bundle)

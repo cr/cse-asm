@@ -22,10 +22,10 @@
 | [`tests/emu_base.py`](../tests/emu_base.py) | implementation — `EmuBase`, what C64Emu, M65Emu and C128Emu share: registers, run loops, word access, symbols, screen-code decoding, `run_steps()`, the interrupt scheduler and jiffy tick, `KeyMatrix` and the keyboard calls, `place_prg()` and `load_prg()` (placement with segment relocation), `screen_text()`, `set_cursor()`, `init_cse()`, `insert_text()` (the gap buffer seeded through `gb_insert`), PC traps (`add_trap()`), the virtual drives (`attach_drive()`, `detach_drive()`, `drive()`) |
 | [`tests/asm_dasm_runner.py`](../tests/asm_dasm_runner.py) | implementation — the asm_line / dasm_insn runners on py65, or M65Emu for the m65 set, and the listing oracle the instruction-set sweeps use |
 | [`tests/fixtures/golden/`](../tests/fixtures/golden/) | generated — `m65_cpu.json`, the 45GS02 as xmega65 executes it, by `dev/capture_m65_golden.py`; `m65_mem.json`, the CPU view's translation per banking state, by `dev/capture_m65_mem.py`; `m65_dma.json`, DMA jobs, by `dev/capture_m65_dma.py`; `m65_latches.json`, the VIC and CIA2 interrupt latches, by `dev/capture_m65_latches.py`; `m65_machine.json`, what a break's machine-state round trip reads (the speed bits, the I/O personality's key, the audio DMA's enable), by `dev/capture_m65_machine.py`; `m65_premise.json`, the run premise and the Hypervisor's answers per ROM, by `dev/capture_m65_premise.py`; `m65_editor.json`, the MEGA65 screen editor's API as the terminal and display seams would use it, per ROM, by `dev/capture_m65_editor.py`; `c128_*.json`, the C128 as `x128` runs it (the MMU, the run premise, the interrupt frames, the screen editor, the far calls, the VDC, the KERNAL calls by configuration, the boot), by `dev/capture_c128_*.py` ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)); back-link-exempt (JSON has no comment syntax) |
-| [`tests/integration/test_size_budget.py`](../tests/integration/test_size_budget.py) | test contract — the C64 and m65 release PRG sizes within their budgets in 256-byte blocks ([TODO § M65](TODO.md#m65--open-work-r7), gate 1); each C64 build's runtime start at or above its floor ([§ Size gate](#size-gate)) |
+| [`tests/integration/test_size_budget.py`](../tests/integration/test_size_budget.py) | test contract — the C64 and m65 release PRG sizes within their budgets in 256-byte blocks ([TODO § M65](TODO.md#m65--open-work-r7), gate 1); the C64 build's runtime start at or above its floor ([§ Size gate](#size-gate)) |
 | [`tests/unit/test_build_freshness.py`](../tests/unit/test_build_freshness.py) | test contract — no test runs on a stale binary: the PRG fixtures always run `make`, objects depend on their includes, bundles on `src/*.inc` |
 | [`tests/unit/test_clean_build.py`](../tests/unit/test_clean_build.py) | test contract — no pattern rule's order-only directory ends in `/` (the cause of a second `make` on make 3.81; the fresh-worktree build is a [Release pre-flight](#release-pre-flight) item) |
-| [`tests/integration/test_release_bundle.py`](../tests/integration/test_release_bundle.py) | test contract — the release bundle as `make bundle` builds it: the seven files, each PRG its release build, each disk's name, id and files, `autoboot.c65` first on the D81 ([§ The release bundle](#the-release-bundle)) |
+| [`tests/integration/test_release_bundle.py`](../tests/integration/test_release_bundle.py) | test contract — the release bundle as `make bundle` builds it: the nine files, each PRG its release build, each disk's name, id and files, the boot stub first on the D71 (`autoboot.c128`) and the D81 (`autoboot.c65`) ([§ The release bundle](#the-release-bundle)) |
 | [`tests/integration/test_release_smoke.py`](../tests/integration/test_release_smoke.py) | test contract — the release 6510 PRG boots from `SYS 2061` to the main loop and shows its splash |
 | [`tests/unit/test_makefile_guards.py`](../tests/unit/test_makefile_guards.py) | test contract — `make release` / `debug PLATFORM=m65` build the m65-45gs02 PRG through `src/m65_cse.cfg` in one link, `CPU` ignored, the D81 with the release; `make run TARGET=m65` starts `$(XMEGA65)` with the release PRG and the D81 on unit 8, not VICE; an unknown platform is refused, and the 65C02 as a C64 CPU; each m65 region below what lies above it; the C64 config's KHIGH area (KDATA then KCODE, to the vectors) above the KBSS blocks, which do not overlap, and `REPL_SCREEN` under the I/O; `-DINTROSPECT` only with `INTROSPECT=1` |
 | [`tests/integration/test_m65_roms.py`](../tests/integration/test_m65_roms.py) | test contract — the verified MEGA65 ROMs (§ MEGA65 ROM): with any M65Emu snapshot present, each verified ROM has one, of the current snapshot format |
@@ -37,7 +37,7 @@
 | [`tests/x128.py`](../tests/x128.py) | implementation — the `x128` driver on VICE's binary monitor (start with the four ROMs of `rom/`, memory per bank, registers, checkpoints, reset, the keyboard feed, the display; why Tier X on `x128` cannot run here, `missing()`) for Tier X on `x128` and the C128Emu recordings |
 | [`dev/probe_long_prg_name.py`](../dev/probe_long_prg_name.py) | implementation — M2's probe on `x128`'s true-drive 1571 (run by hand): a 16-character stem's 17-character derived PRG name against the drive's DOS; prints the fact, writes no golden |
 | [`dev/capture_c128_mem.py`](../dev/capture_c128_mem.py), [`_premise`](../dev/capture_c128_premise.py), [`_irq`](../dev/capture_c128_irq.py), [`_editor`](../dev/capture_c128_editor.py), [`_far`](../dev/capture_c128_far.py), [`_vdc`](../dev/capture_c128_vdc.py), [`_kcall`](../dev/capture_c128_kcall.py), [`_boot`](../dev/capture_c128_boot.py), [`_pause`](../dev/capture_c128_pause.py), [`_case`](../dev/capture_c128_case.py) | implementation — record `c128_*.json` in `x128`, refusing a ROM other than `rom/`'s (run by hand); `_pause` prints C8b's fact (a paused fast-serial `CHRIN` transfer goes on) and writes no golden; `_case` records where the KERNAL keeps the font selection (VM1, LOCKS, COLOR after `$0E` `$0B` `$8E` `$0C`, 40 and 80 columns) |
-| [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 75 s budget — 60 s until C8b, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), 80 columns (`test_c128_vdc_display.py`), the transitions (`test_c128_transit.py`), the monitor and the debugger (`test_c128_monitor.py`), the source editor (`test_c128_source_editor.py`), the disk on a virtual 1541 (`test_c128_disk.py`), the D71's boot sector, `autoboot.c128` and the loader's theme handoff (`test_c128_autoboot.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
+| [`tests/c128/`](../tests/c128/) | test contract — the c128 path, run by path (`pytest tests/c128`, its own 75 s budget — 60 s until C8b, in the CI with the tests needing the C128 ROMs skipped): C128Emu held to x128's recordings — the MMU (`test_c128memory.py`), the VDC (`test_c128vdc.py`), the boot and the harness's own guards (`test_c128emu.py`), `ConfigTear` (`test_c128_guard.py`), the run premise, the interrupt frames, the far calls, the KERNAL calls by configuration and the screen editor (`test_c128_premise.py`, `_irq`, `_far`, `_kcall`, `_editor`); the c128 PRG — its loader against `install_prg()` (`test_c128_loader.py`), `KCALL`, the cell routines and the interrupts under `$7E` (`test_c128_kernel.py`), the cold start, the REPL and `Q` (`test_c128_repl.py`), 80 columns (`test_c128_vdc_display.py`), the transitions (`test_c128_transit.py`), the monitor and the debugger (`test_c128_monitor.py`), `M`, the program's MMU state and the raw window (`test_c128_mmu.py`), the paging — the stop, NO SCROLL, LINE FEED (`test_c128_paging.py`), the source editor (`test_c128_source_editor.py`), the disk on a virtual 1541 (`test_c128_disk.py`), the D71's boot sector, `autoboot.c128` and the loader's theme handoff (`test_c128_autoboot.py`), the size gate (`test_c128_size.py`); `conftest.py` replays a recorded probe case and builds the c128 PRGs ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/emulator/test_c128_boot.py`](../tests/emulator/test_c128_boot.py) | test contract (Tier X on x128) — x128 boots `rom/`'s pinned C128 ROMs, and a typed BASIC program leaves the same screen on x128 and on C128Emu; the c128 release PRG, `RUN` on both, shows the same splash and prompt |
 | [`tests/emulator/test_c128_d71.py`](../tests/emulator/test_c128_d71.py) | test contract (Tier X on x128) — the c128 D71 (`make disk PLATFORM=c128`) on a true-drive 1571: the power-on boot (`BOOTING` and the message, `autoboot.c128`) to the prompt in the stub's colours, `$` as `c1541 -list` and the status, a PRG range `s` with its status and `l` back, the source `s` listed and read back by `c1541` after `x128` quits (`X128.quit()`: the true drive's tracks written back) ([disk.md § On c128](modules/disk.md#on-c128)); an `a` there — its names under the I/O with the real MMU and interrupts |
 | [`tests/emulator/test_c128_exo.py`](../tests/emulator/test_c128_exo.py) | test contract (Tier X on x128) — the c128's exomized PRG: the C128 SFX enters the loader with the run premise (`c128_premise.json`, X and P's C/Z excepted); the D64 on a true-drive 1541, `LOAD"CSE",8` and `RUN` to the prompt ([§ The c128 builds](#the-c128-builds)) |
@@ -45,7 +45,7 @@
 | [`tests/unit/test_xmega65.py`](../tests/unit/test_xmega65.py) | test contract — the driver's `run_to`: the registers at the hit |
 | [`dev/capture_m65_golden.py`](../dev/capture_m65_golden.py) | implementation — records `m65_cpu.json` in xmega65 |
 | [`dev/shoot.py`](../dev/shoot.py), [`dev/hello_src.py`](../dev/hello_src.py) | implementation — the README's screenshots (`img/*.png`): `shoot.py <m65\|c64\|c128\|c128-80> <THEME> <view> <out.png>` drives xmega65, VICE's `x64sc` or `x128` (console mode) through the views a picture shows and renders the screen; `hello_src.py` is the README's example as the SEQ file on the driver's disks (run by hand; C7a: the C128's, 40 and 80 columns) |
-| [`dev/capture_m65_state.py`](../dev/capture_m65_state.py) | implementation — records M65Emu's post-boot snapshot for a given ROM and its reference runs from xmega65 into `build/m65_state/<ROM>/`, refusing a booted ROM other than the one given (default `rom/mega65.rom`) (run by hand; holds the ROM, never committed) |
+| [`dev/capture_m65_state.py`](../dev/capture_m65_state.py) | implementation — records M65Emu's post-boot snapshot for a given ROM and its reference runs from xmega65 into `rom/m65_state/<ROM>/`, refusing a booted ROM other than the one given (default `rom/mega65.rom`) (run by hand; holds the ROM, never committed) |
 | [`dev/capture_m65_dma.py`](../dev/capture_m65_dma.py) | implementation — records `m65_dma.json` (DMA jobs as xmega65 runs them) |
 | [`dev/capture_m65_latches.py`](../dev/capture_m65_latches.py) | implementation — records `m65_latches.json` (the `$D019` and `$DD0D` interrupt latches as xmega65 shows them) |
 | [`dev/capture_m65_machine.py`](../dev/capture_m65_machine.py) | implementation — records `m65_machine.json` (M5: `$D031` / `$D054`'s speed bits, `POKE 0,64` / `0,65` invisible in them; `$D02F` reading back the last key byte per personality; `$D711`'s AUDEN reading back; the palette reading back per edit bank, the banks apart; a `$D031` write re-deriving the display with HOTREG on, not with it off, and HOTREG turned on again re-deriving by itself) |
@@ -139,7 +139,7 @@
 
 ## Main build pipeline
 
-The C64 builds (the m65 build links once:
+The C64 build (the c128's links the same way, with its own configs; the m65 build links once:
 [§ The m65 builds](#the-m65-builds)):
 
 ```
@@ -149,7 +149,7 @@ src/*.s ──ca65──► build/src/*.o ──┐
                                   │          compute_layout.py
                                   │                     │
                                   │                     ▼
-                                  ├─ld65 (production)──► cse.prg
+                                  ├─ld65 (production)──► cse-c64.prg
                                   └────────────────────────────
 ```
 
@@ -173,7 +173,7 @@ in both links.
 
 — rounded down to a page boundary, because the editor's and the gap
 buffer's `BUF_END` checks compare the high byte only.  It fills three placeholders of
-`c64_cse.cfg.in` to produce `build/<profile>/<cpu>/c64_cse.cfg`:
+`c64_cse.cfg.in` to produce `build/<profile>/<platform>/c64_cse.cfg`:
 `@@RUNTIME_START@@`, `@@BSS_START@@` (`RUNTIME_START` + BORDER +
 CODE + RODATA, rounded up to an even address: the BSS segment is
 2-aligned, [disk.md § Caveats](modules/disk.md#caveats); `PAD`
@@ -182,7 +182,7 @@ the workspace: `$0800` + one ninth of the workspace, rounded down to a
 page).  It prints the result as a `layout:` line, and stops the
 build when `RUNTIME_START` falls below `$0900`.
 
-Pass 2 (production): `ld65 -C build/<profile>/<cpu>/c64_cse.cfg`
+Pass 2 (production): `ld65 -C build/<profile>/<platform>/c64_cse.cfg`
 links with the correct runtime addresses.  CODE and RODATA use ld65's
 `load`/`run` address split — they are placed in the file directly
 after the loader, but all symbol references resolve to the runtime
@@ -213,7 +213,7 @@ make; macOS's make 3.81 compares whole seconds and never saw it.
 
 **Clean builds.**  On a fresh checkout (no `build/`) a single `make`
 (or `make release debug`) succeeds; no re-run is needed.  The object
-directory `build/<profile>/<cpu>/src` is an order-only prerequisite
+directory `build/<profile>/<platform>/src` is an order-only prerequisite
 named without a trailing slash: with a trailing slash, GNU make 3.81
 (macOS's `/usr/bin/make`) stops matching the pattern rule once the
 first object's recipe has created the directory, and every later
@@ -284,20 +284,21 @@ No C compiler, no `c64.lib` — the entire codebase is hand-written
 to the binary and to the distribution disk via two mechanisms:
 
 1. **Source string** — the Makefile writes
-   `build/<profile>/<cpu>/version.inc` containing
+   `build/<profile>/<platform>/version.inc` containing
    `.define VERSION_STRING "<value>"` whenever the flags stamp
    changes (`VERSION` is part of it).
    `strings.s` does `.include "version.inc"` (via `ca65 -I
    $(BUILD)`) and uses the macro in the `VERSION_STR` byte
    sequence.  Result: the splash line reads `cse v<value> by cr`.
-2. **Disk label** — the `_dist`, `_d81` and `disk` Makefile targets
-   pass `"cse $(VERSION),01"` to `c1541 -format`, so the D64's and the
-   D81's label (visible in `$` listings) carries the version.
+2. **Disk label** — the `_dist`, `_d71` and `_d81` Makefile targets
+   (every release, `make disk` among them) pass `"cse $(VERSION),01"`
+   to `c1541 -format`, so every disk's label (D64, D71, D81; visible
+   in `$` listings) carries the version.
 
-PRG filenames (`cse.prg`, `cse-m65.prg`, `cse-c128.prg` in the build
+PRG filenames (`cse-c64.prg`, `cse-m65.prg`, `cse-c128.prg` in the build
 directories; the bundle's `cse-c64.prg` … of [§ The release
-bundle](#the-release-bundle)) are **not** versioned: the platform and
-CPU parts are architectural, the version lives in the splash and the
+bundle](#the-release-bundle)) are **not** versioned: the platform part
+is architectural, the version lives in the splash and the
 disk label.  Downstream consumers rely on the stable filename layout.
 
 ### Introspection builds (`INTROSPECT=1`)
@@ -341,15 +342,17 @@ The c64 and c128 builds also produce an exomizer SFX-compressed PRG
 (`cse-<platform>-exo.prg`) alongside the uncompressed one.  The SFX is a
 self-extracting binary: on `RUN`, exomizer's decrunch stub
 decompresses the payload in-place, then the BASIC SYS stub and
-loader run normally.  About a third smaller than the raw PRG
-(the `_one` line of `make release` prints both sizes).
+loader run normally.  About a quarter smaller than the raw PRG
+(23–24 % at v1.2; `ls -l build/dist/` shows both sizes).
 
-`make disk` writes the compressed PRG to the D64.
+`make disk` (the release) writes the compressed PRG to the disk
+images: the c64's D64, the c128's D71 and D64.
 `make run` launches the uncompressed PRG (no decrunch delay).
 
-Exomizer serves the C64 builds only, with its default target (`-t
-64`, BASIC stub at `$0801`).  The m65 build ships uncompressed
-([§ The m65 builds](#the-m65-builds)).
+Exomizer serves the c64 build with its default target (`-t 64`, BASIC
+stub at `$0801`) and the c128 build with the C128's decruncher
+(`-t128`, [§ The c128 builds](#the-c128-builds)).  The m65 build ships
+uncompressed ([§ The m65 builds](#the-m65-builds)).
 
 ## Build targets
 
@@ -360,14 +363,13 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Bundle | `make bundle` | `build/dist/` emptied, then the three platforms' releases into it: the release bundle |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
 | Disk | `make disk` | Same as `release`, on every platform |
-| Test | `make test` | The debug and release builds, then every tier of the platforms asked for, each run whatever another did: the main suite (pyproject's testpaths), `tests/c128` (c128), Tier X (`tests/emulator`: c128, m65); `PLATFORM=x` keeps that platform's tiers and, in the main suite and Tier X, its modules and the shared ones (`--platform`, conftest: a module whose path names `m65` or `c128` is that platform's, any other the c64's or shared).  Plain `pytest` stays the quick loop (the main suite) |
+| Test | `make test` | The debug and release builds, the ROMs checked (`check-roms`), then every tier of the platforms asked for, each run whatever another did: the main suite (pyproject's testpaths), `tests/c128` (c128), Tier X (`tests/emulator`: c128, m65); `PLATFORM=x` keeps that platform's tiers and, in the main suite and Tier X, its modules and the shared ones (`--platform`, conftest: a module whose path names `m65` or `c128` is that platform's, any other the c64's or shared).  Plain `pytest` stays the quick loop (the main suite) |
 | Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG injected, a copy of its D71 that does not boot on unit 8; `X128=` names the binary) |
 | Tables | `make tables` | Run the generators, `dev/mnemonic_tables.py`, `dev/dasm_tables.py` and `dev/help_text.py`, when a generator or its input is newer than `build/.tables.stamp` ([§ Table generation](#table-generation)) |
-| Tests | `make test` | Build both debug + release, check the ROMs, then run pytest on its `testpaths` (Tier U and Tier I; Tier X runs by path, [§ Running tests](#running-tests)) |
 | Check ROMs | `make check-roms` | Fail with copy instructions when `rom/kernal_cbm.bin` is missing (a prerequisite of `test`) |
 | MEGA65 ROM | `make m65-rom` | Copy the MEGA65 ROM from xmega65's data directory to `rom/mega65.rom` ([§ MEGA65 ROM](#mega65-rom)) |
-| Size | `make size` | Size breakdown of selected release PRG (`CPU=`): the segments in file order (their sum the PRG's size), the modules, the categories; the memory map on `c64` only |
-| Size trend | `make size-trend` | Every release build (both platforms) against `dev/size_baseline.json`, module by module; exits non-zero on a trigger ([§ Size gate](#size-gate)) |
+| Size | `make size` | Size breakdown of the platform's release PRG: the segments in file order (their sum the PRG's size), the modules, the categories; the memory map on `c64` only |
+| Size trend | `make size-trend` | Every release build (the three platforms) against `dev/size_baseline.json`, module by module; exits non-zero on a trigger ([§ Size gate](#size-gate)) |
 | Size baseline | `make size-baseline` | Records `dev/size_baseline.json` from the release builds (at a CDD Code Review round's close) |
 | Macro cost | `make macro-cost` | Each macro's sites and expanded bytes per release build, thunk candidates marked ([platform_layer.md § Gates](platform_layer.md#gates)) |
 | Clean | `make clean` | Remove `build/` directory |
@@ -375,7 +377,7 @@ Exomizer serves the C64 builds only, with its default target (`-t
 | Themes | `make themes` | List available colour themes |
 | Help | `make help` | List all targets and options |
 
-Every target works with `PLATFORM=m65` ([§ The m65 builds](#the-m65-builds)).
+Every target works with `PLATFORM=m65` ([§ The m65 builds](#the-m65-builds)) and `PLATFORM=c128` ([§ The c128 builds](#the-c128-builds)).
 
 ### Build profiles
 
@@ -384,7 +386,7 @@ Only the output directory and assembler flags differ:
 
 | Profile | Flags | Exomizer | Symbols in `.lbl` |
 |---------|-------|----------|-------------------|
-| `release` | `-t c64` | yes (C64 builds) | exports only |
+| `release` | `-t c64` | yes (c64, c128) | exports only |
 | `debug` | `-g -t c64 -DDEBUG` | no | all labels |
 
 The `-g` flag tells ca65 to embed debug symbols in `.o` files.
@@ -396,7 +398,7 @@ absolute address.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `PLATFORM` | every platform (`run`, `size`: `c64`) | Target platform (`c64` / `m65` / `c128`); unset, `make`, `release`, `debug`, `disk` and `test` take all three (the operator, 2026-12-08).  `c128` builds the C128 PRG ([§ The c128 builds](#the-c128-builds)): `release`, `debug`, `size`.  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
+| `PLATFORM` | every platform (`run`, `size`: `c64`) | Target platform (`c64` / `m65` / `c128`); unset, `make`, `release`, `debug`, `disk` and `test` take all three (the operator, 2026-12-08).  `c128` builds the C128 PRG ([§ The c128 builds](#the-c128-builds)): `release`, `debug`, `disk`, `run`, `size`, `test`.  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
 | `XMEGA65` | `/Applications/xmega65.app/Contents/MacOS/xmega65` | The xmega65 executable: `make run PLATFORM=m65` starts it, and `tests/xmega65.py` reads the same environment variable (Tier X, the M65Emu recordings) |
 | `CPU` | `6510` on `c64`; `45gs02` on `m65` (fixed) | The C64 build's CPU, `6510` only (`6502`, the retired c64-6502 build, and any other are refused) |
 | `THEME` | `CONCRETE` | Named theme or hex code: five digits, the VIC's three and the VDC's two (`make themes` for list); the C64 and m65 builds read the first three and take three, the c128 build needs five |
@@ -409,7 +411,7 @@ absolute address.
 
 `PLATFORM`, `CPU`, `THEME`, `TAB_WIDTH`, `VERSION`, `INTROSPECT` and the profile
 form `BUILD_FLAGS`, which the Makefile records in the flags stamp
-`build/<profile>/<cpu>/.build_flags`; a value that differs from the
+`build/<profile>/<platform>/.build_flags`; a value that differs from the
 recorded one reassembles every object of that build.  `ROMSET` only
 selects the ROMs `run` passes to VICE.
 
@@ -548,11 +550,11 @@ platform bodies are selected is [platform_layer.md](platform_layer.md).
 
 **Defines.**  `PLATFORM_M65` and m65-45gs02's CPU-set defines
 ([§ Builds and CPU sets](#builds-and-cpu-sets)).
-ca65 assembles it with `-t c64`, as the C64 builds: the target
+ca65 assembles it with `-t c64`, as the C64 build: the target
 selects ca65's string translation to PETSCII, which MEGA65 mode
 shares, and cse sets its CPU with `.setcpu` in every module.
 
-**Modules.**  The C64 builds' modules, plus four of its own: `help.s`
+**Modules.**  The C64 build's modules, plus four of its own: `help.s`
 and `help_text.s` (the HELP popup, [help.md](modules/help.md)),
 `hilite.s` (the syntax highlighting, [hilite.md](modules/hilite.md)) and
 `kc_thunks.s` (the KERNAL-call thunks,
@@ -728,8 +730,8 @@ Its link is the C64's two passes: `src/c128_cse.cfg.in` and a trial
 config, and `dev/compute_layout.py` with the C128's bounds as
 parameters — the ceiling `1.C000` and the line `1.8000` where the C64
 has `$D000` and `$0800`.  The areas above `$C000` are fixed:
-`KCODE` and `KDATA` at `1.C000–1.CFFF`, `IOBSS` and `FDATA` under the
-I/O at `1.D000–1.DFFF`, `XCODE` at `1.E000–1.FEFF` (below the
+`KCODE` and `KDATA` at `1.C000–1.CFFF`, `IOBSS` (the name heap, the
+REPL screen save; no `FDATA` on the c128) under the I/O at `1.D000–1.DFFF`, `XCODE` at `1.E000–1.FEFF` (below the
 mirrored interrupt page); the rest — `KBSS` (page-aligned, first:
 `--kbss-first`), `CODE`, `RODATA`, `BSS` — is packed below `1.C000`
 from a floor the pass computes, page-aligned, each area bounded so an
@@ -753,7 +755,7 @@ the bodies of two macros.
 **The disk images** (C5; the operator, 2026-12-02 and 2026-12-06):
 `make disk PLATFORM=c128` builds the release PRG, exomizes it with the
 C128's decruncher (`exomizer sfx sys -t128 -n -q`: `cse-c128-exo.prg`,
-23 683 → 18 175 B), and writes two images with it as `cse`, as the
+about a quarter smaller), and writes two images with it as `cse`, as the
 C64's D64 holds its `-exo.prg`: `build/dist/cse-c128.d71` — a 1571
 image, double-sided — with its boot (the C128 boots the disk at
 power-on, RESET or `BOOT`), and `build/dist/cse-c128.d64` — a 1541's
@@ -923,15 +925,16 @@ piece and is undone before the return; on the c64 PRG it may not,
 unless the callee banks the KERNAL in around its own call, as
 `io_sync` does.
 
-**Packing** (c128; sizes from the 6502 release's map, the c128
-additions in `CODE`):
+**Packing** (the c128 RAM installation, bank 1, as `src/c128_cse.cfg.in`
+places it; which modules' parts sit in each area, and how full it is,
+are the release map's — `make size PLATFORM=c128`):
 
-| Area | Size | Tenants | Fill |
-|---|---|---|---|
-| `$8000–$BFFF` | 16 384 | `CARTHDR`; `CODE`: cse_io, disk, main, screen, mem, repl, debugger, breakpoints, log, the c128 additions; `RODATA` | ~12 K |
-| `$C000–$CFFF` | 4 096 | `KCODE` 2 995 + `KDATA` 400 (681 with the 6510 set) | 3.4–3.7 K |
-| `$D000–$DFFF` | 4 096 | `FDATA`: the help text (2.2 K) | ~2 K |
-| `$E000–$FFF9` | 8 186 | `XCODE`: asm_src, expr, addr_mode, symtab, dasm, asm_line, mn_classify, opcode_lookup, asm_err, editor, gap_buffer | ~7.1 K |
+| Area | Size | Segments |
+|---|---|---|
+| the floor–`$BFFF` (`RUNTIME`) | down to `$8000` | `KBSS` (the floor), `CODE`, `RODATA`, `BSS` |
+| `$C000–$CFFF` (`KHIGH`) | 4 096 | `KDATA`, `KCODE` |
+| `$D000–$DFFF` (`IOHOLE`) | 4 096 | `IOBSS`: the name heap, the REPL screen save |
+| `$E000–$FEFF` (`XHIGH`) | 7 936 | `XCODE` (asm_src's tables, the assembler, the disassembler, the editor and the KERNAL-free parts of other modules) |
 
 ld65 places a segment in one area, so the grain of the flow is the
 segment: when an area overflows, a KERNAL-free module moves between
@@ -1036,59 +1039,18 @@ re-recording holds.
 
 `tests/integration/test_size_budget.py` holds each release PRG
 (unpacked, with its load address; c64-6510 and m65-45gs02)
-to its budget in whole 256-byte blocks, `BUDGET`, and each C64
+to its budget in whole 256-byte blocks, `BUDGET`, and the C64
 build's runtime start to its floor, `RUNTIME_FLOOR`.  The c128-6510
 PRG has the same gate on the c128 path (`tests/c128/test_c128_size.py`,
 ruling 1): its budget in blocks and its floor — the packed area's
-start in bank 1, from its release map — never below `1.8000`; their
-first values were its first link's (C2: 78 blocks, the floor
-`1.8900`); C3a 79 blocks, the floor `1.8800`; C3b 81 blocks, the
-floor `1.8700`; C3c to C6 83 → 85 blocks, the floor `1.8400`; since the
-C7b Code Review 83 blocks, the floor `1.8500` (the C64 builds 78 and
-77, m65 115 at the same close); since Code review 4 (2026-12-03) 81
-blocks, the floor `1.8600` (the C64 builds 77 and 76, m65 113); for
-C8a (2026-12-04: the twenty banks, `M`, the raw access) 85 blocks,
-the floor `1.8300`; since Code review 5 the same day 84 blocks,
-the floor `1.8400`; and for C8b (2026-12-04: `s`, `l` and the
-assembler through the MMU, the two states) 87 blocks, the floor
-`1.8100`; and for C8c (breakpoints and steps outside RAM 0) 88 blocks,
-the floor `1.8000` — at the line, no lower; for M2's A1 (2026-12-04:
-`.inc`, the stream layer, the unit prefix) 90 blocks, the floor still
-`1.8000` (33 B of the packed area left); M2's L1 (`e N`) the same 90,
-29 B left; A7 (`.brk`) the same, 23 B left; for M3's `.out` and `.bin`
-(2026-12-04) 93 blocks, the floor still `1.8000` (41 B of the packed
-area left, asm_src's tables in `XCODE` since; the C64 builds 82 and
-81, m65 119); and since the name heap's move under the I/O the same
-day (`PLATFORM_HEAP_UNDER_IO`: 2 304 B out of `KBSS`) the floor is
-`1.8900`, the ratchet raised with it — nine pages for the features to
-come, each of which lowers it again in its own budget commit; M3's A4
-(2026-12-05: `D`, a file as data rows) 94 blocks, the floor `1.8800`
-(the C64 builds 83 and 82, m65 121); M4's L2 (2026-12-05: paging, NO
-SCROLL) 95 blocks, the floor `1.8700` (the C64 builds 84 and 83, m65
-122; the C64's floor holds); Code review 9 (2026-12-05) 93 blocks, the
-floor still `1.8700` (246 B of the packed area free; the C64 builds 82
-and 81, m65 120); M4's L4 (2026-12-05, after the 40 columns' speed
-fixes, +166 B, and the `;!rom` note, +27) 94 blocks, the floor
-`1.8700`.  The m65's budget went 120 → 121 blocks with M5's machine
-state (2026-12-05: the audio DMA paused, the speed bits, CSE's own
-palette bank — +110 B), and 121 → 123 with `M`'s MAP encoder (+696 B
-against an estimate of 150–250: landed as is by the operator's ruling,
-its compaction filed).  The 6502's went 81 → 82 with the run
-premise's font selection (2026-12-05: the program's `$D018`, VIC bank
-and SHIFT+C= lock across a break, `g` in BASIC's set — +59 B, the
-6502 2 B past its block; the 6510 stays at 82 with 1 B left).  The
-c128's went 94 → 95 with `i`'s bank 0 whole (2026-12-05: twelve rows
-and their strings, +154 B, in XHIGH and KHIGH — the floor kept; a
-review round to follow, the operator's).  Code review 10 took both
-blocks back the same day: the 6502 81 (20 706 B), the c128 94
-(23 927 B, its floor `1.8800`).  Item 1's pre-check of a PRG `l`
-(the start, the directory's block count, CSE's regions and the source
-before the KERNAL's `LOAD`, on every platform; +154 B on each C64
-build) raised the 6510 to 83 and the 6502 to 82.  Code review 11
-(2026-12-06, the whole code base at v1.2, the c64-6502 build retired
-the same day) took the 6510 to 82 (20 785 B), the m65 to 121 (30 894
-B) and the c128 to 93 (23 690 B, its floor still `1.8800`).  The
-same file holds that every `kc_<entry>` thunk and every cell entry
+start in bank 1, from its release map — never below `1.8000`.  Their first values were its
+first link's (C2: 78 blocks, the floor `1.8900`).  Every budget and
+floor since, on each platform, moved in a commit of its own, which the
+change's record holds ([TODO.md](TODO.md)'s records, the
+[CDD Log](cdd_log.md)); the current values are the test files'
+(`BUDGET`, `RUNTIME_FLOOR`, `test_c128_size.py`'s `BUDGET` and
+`FLOOR`), the current sizes `make size`'s.  `test_c128_size.py`
+also holds that every `kc_<entry>` thunk and every cell entry
 `scr_<op>_<ptr>` is called (an unused one is bytes lost).  The gate holds
 while the PRG takes no more blocks than its budget (`size ≤ 256 ×
 budget`); growth inside the current block is free, and a build fails
@@ -1106,23 +1068,17 @@ blocks:
   be spent later; the gate does not demand it per commit.
 - **Runtime floor.**  The PRG size does not see code that moves into
   KCODE (it still loads from the PRG), so the workspace has a gate of
-  its own: `RUNTIME_FLOOR` holds each C64 build's runtime start
+  its own: `RUNTIME_FLOOR` holds the C64 build's runtime start
   (`RUNTIME_START`, the `BORDER` run address in its release map — the runtime's first segment) at or
-  above a floor, `$9600` (since Code review 11, 2026-12-06: −326 B on
-  the 6510 over the whole code base; `$9500` from Code review 9,
-  2026-12-05: ~550 B saved in every module, the disassembler's tables
-  and the assembler's classifiers cold; `$9100` from Code review 8 the
-  same day, the name heap under the I/O, asm_src's pass body cold;
-  `$8B00` from M3's A4 the same day, `$8C00` from M3's `.out` and `.bin`
-  and `$8D00` from M2's A1, both 2026-12-04; `$8F00` from Code review 4,
-  2026-12-03).  It is a ratchet too: a
+  above a floor (`RUNTIME_FLOOR`; its history is the records', as the
+  budgets').  It is a ratchet too: a
   won page raises the floor at the round's close, as *Shrink*;
   lowering it is a decision of its own, in a commit of its own, as a
   budget raise is — and never below `RUNTIME_FLOOR_MIN`, `$8000`: the
   line below which only the source and its structures lie
   ([memory_design.md § Design Principles](memory_design.md#design-principles), 1).
   The pages between the floor and that line are the C64's whole
-  reserve (22, with the floor at `$9600`); a feature that lowers the
+  reserve; a feature that lowers the
   floor says in its commit what it buys with them.
 - **Cost line.**  A growth commit states the feature's estimate from
   its Step 1 cost line beside the measured bytes; a miss beyond 50 %
@@ -1137,7 +1093,7 @@ blocks:
   grown 10 % and 64 B or more (a new module counts from 0), is a
   trigger: a Code Review round of the grown modules joins the next
   milestone gate (CDD Maintenance item 11).
-- **m65 work** may not move any C64 build into a new block
+- **m65 work** may not move the C64 build into a new block
   ([TODO § M65](TODO.md#m65--the-45gs02-assembler-and-disassembler-r7-slice-1),
   acceptance gate 1); a C64 defect it finds is fixed as a C64 change
   under *Growth*, in its own commit.
@@ -1171,15 +1127,16 @@ nine files, which CI uploads.
 | `cse-c128.prg` | `release/c128/cse-c128.prg` |
 | `cse-c128-exo.prg` | `release/c128/cse-c128-exo.prg` (the C128's decruncher: [§ The c128 builds](#the-c128-builds)) |
 | `cse-m65.prg` | `release/m65/cse-m65.prg` (the m65 ships raw: [§ The m65 builds](#the-m65-builds)) |
-| `cse-c64.d64` | `cse` (the C64's exomizer build; the 6502's `cse-6502` until v1.1.1) |
+| `cse-c64.d64` | `cse` (the C64's exomizer build; the 6502's `cse-6502` through v1.1.1, retired 2026-12-06) |
 | `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128's exomizer build) |
 | `cse-c128.d64` | `cse` (the c128's exomizer build) alone, a 1541's |
 | `cse-m65.d81` | `cse` (the m65 PRG), `autoboot.c65` (its boot stub) |
 
 The names on a disk carry no platform part.  The c64's image holds
-its exomizer builds, without `-exo` in the name: the default one as
-`cse`, so `LOAD "CSE",8,1` starts it.  The c128's holds its raw PRG
-as `cse`, so `LOAD "CSE",8` and `RUN` start it.  The m65's holds its raw PRG as
+its exomizer build, without `-exo` in the name, as `cse`, so
+`LOAD "CSE",8,1` starts it.  The c128's two images hold its exomizer
+build as `cse`, so `LOAD "CSE",8` and `RUN` start it (the D71 boots
+it).  The m65's holds its raw PRG as
 `cse` and the boot stub as `autoboot.c65`, so a MEGA65 boots it from
 the mounted image at reset.
 Each disk is named `cse <VERSION>`, id
@@ -1322,8 +1279,8 @@ coverage; the list of bundles and their variants is
 
 ### How it works
 
-1. The PRG fixtures (`cse_prg`, `cse_release_prg`,
-   `cse_prg_per_cpu`; `cse_m65_prg`, `cse_m65_release_prg` with
+1. The PRG fixtures (`cse_prg`, `cse_release_prg`;
+   `cse_m65_prg`, `cse_m65_release_prg` with
    `PLATFORM=m65`; `cse_c128_release_prg` with `PLATFORM=c128`, the
    platform audit's map) run `make debug` (or `make release`) once per
    session, whether or not the PRG exists — make is incremental, so

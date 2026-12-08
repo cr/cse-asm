@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-dev/size_report.py — Exhaustive size breakdown of cse.prg
+dev/size_report.py — Exhaustive size breakdown of a release PRG
 
 Owner: doc/build_system.md
 
 Reads the ld65 map file and debug file to produce:
-  1. C64 memory map (like the `i` command; the C64 builds only)
+  1. C64 memory map (like the `i` command; the C64 build only)
   2. Per-segment sizes
   3. Per-module breakdown within each segment
   4. Functional category breakdown
 
-`--platform m65` reports the m65 build (no C64 map: its regions are
-memory_design.md § Memory Map — m65's, in banks); $BUILD is the build
-directory, $PRG the PRG (default $BUILD/cse.prg).
+`--platform m65` / `c128` reports that build (no C64 map: its regions
+are memory_design.md § Memory Map — m65's / — c128's, in banks); $BUILD
+is the build directory (default build/release/c64), $PRG the PRG (default $BUILD/cse.prg).
 """
 
 import re
