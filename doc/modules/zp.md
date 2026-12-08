@@ -10,8 +10,8 @@
 
 No test file of its own: the layout is checked at link time (the
 `__ZP_LAST__` assert in main.s), by `dev/audit_doc.py`'s
-numerical audit against the map and by `test_platform_audit.py`'s
-base-page guard.
+numerical audit against the map; `test_platform_audit.py`'s
+base-page guard holds the base-page symbols to base-page modes.
 
 ## Interface
 
@@ -31,29 +31,29 @@ every module that `.importzp`s at least one of the block's variables
 
 | Range | Section | Variables | Used by |
 |-------|---------|-----------|---------|
-| $02–$07 | runtime scratch | `rp_ptr` (2), `rp_ptr2` (2), `rp_tmp` (1), `rp_tmp2` (1) | `rp_ptr`: repl, main, debugger, breakpoints, log, help (m65); `rp_ptr2`: repl, debugger, log, asm_src; `rp_tmp`: repl, log, debugger (m65, `peek_far`); `rp_tmp2`: repl |
+| $02–$07 | runtime scratch | `rp_ptr` (2), `rp_ptr2` (2), `rp_tmp` (1), `rp_tmp2` (1) | `rp_ptr`: repl, main, debugger, breakpoints, log, help (m65), cse_io (c128); `rp_ptr2`: repl, debugger, log, asm_src, dasm, disk, editor, cse_io (c128); `rp_tmp`: repl, log, debugger (m65, `peek_far`); `rp_tmp2`: repl |
 | $08 | asm_line error recovery | `_asm_saved_sp` (1) (m65: zp.s's BSS) | written by asm_line (`asm_line` entry), read by asm_err (`asm_error` longjmp) |
-| $09–$20 | assembler I/O | `asm_pc` (2), `asm_out` (2), `asm_cpu` (1), `asm_len` (1), main's `warm_guard` (1, $0F), `asm_prof` (1), `asm_pidx` (1), `asm_base` (1), main's `stop_cooldown` (1, $13), `asm_mode` (1), `asm_tmp` (1), `asm_tmp2` (1), `sym_name` (2), two free bytes ($19–$1A; m65 four: `sym_val`'s until Code review 11 — it is `expr_val`'s alias, `sym_val = expr_val`, still exported: a lookup leaves the value where the evaluator returns it, `.const` defines the value it evaluated; no `expr_val` is live across a `sym_lookup`, `sym_define` or `update_workend`), `sym_wide` (1), `expr_ptr` (2; `asm_ptr` is its alias), `expr_val` (2; m65 4; `asm_opr` and `sym_val` are its aliases), `expr_wide` (1) | asm_line, asm_src, addr_mode, opcode_lookup, expr, symtab, gap_buffer, dasm (`asm_cpu`), debugger (`asm_cpu`), main (`warm_guard`, `stop_cooldown`), repl (also `stop_cooldown`) |
-| $21–$22 | gap_buffer | `clip_base` (2) — the clipboard's start ([gap_buffer.md](gap_buffer.md)), in the hole `_as_ptr` left (`.res` / `.align` count in `asm_tmp` / `asm_tmp2`); m65 gap_buffer.s's BSS | gap_buffer, editor, asm_src, repl |
+| $09–$20 | assembler I/O | `asm_pc` (2), `asm_out` (2), `asm_cpu` (1), `asm_len` (1), main's `warm_guard` (1, $0F), `asm_prof` (1), `asm_pidx` (1), `asm_base` (1), main's `stop_cooldown` (1, $13), `asm_mode` (1), `asm_tmp` (1), `asm_tmp2` (1), `sym_name` (2), two free bytes ($19–$1A; m65 four: `sym_val`'s until Code review 11 — it is `expr_val`'s alias, `sym_val = expr_val`, still exported: a lookup leaves the value where the evaluator returns it, `.const` defines the value it evaluated; no `expr_val` is live across a `sym_lookup`, `sym_define` or `update_workend`), `sym_wide` (1), `expr_ptr` (2; `asm_ptr` is its alias), `expr_val` (2; m65 4; `asm_opr` and `sym_val` are its aliases), `expr_wide` (1) | asm_line, asm_src, addr_mode, opcode_lookup, expr, symtab, gap_buffer, repl (`asm_pc`, `asm_out`, `asm_cpu`, `sym_name`, `sym_val`, `expr_ptr`, `expr_val`, `expr_wide`, `stop_cooldown`), editor (`expr_ptr`, `expr_val`: the go-to), cse_io (c128 `asm_pc`), main (`warm_guard`, `stop_cooldown`) |
+| $21–$22 | gap_buffer | `clip_base` (2) — the clipboard's start ([gap_buffer.md](gap_buffer.md)); m65 gap_buffer.s's BSS | gap_buffer, editor, asm_src, repl |
 | $23 | asm_src | `_as_wsize` (1) | asm_src |
 | $24–$26 | mnemonic classifier inputs | `mn_c1` (1), `mn_c2` (1), `mn_c3` (1) | written by asm_line, read by mn7 / mn6 |
 | $27 | mn7 / mn6 | `mn7_h_tmp` / `mn6_h_tmp` (1, aliased — only one classifier is linked) | mn7 or mn6 |
 | $28–$29 | gap_buffer | `ed_total_lines` (2) — the buffer's line count, in the hole `asm_ptr` left (it is `expr_ptr`'s alias, `asm_ptr = expr_ptr`, still exported: the operand's expressions are read through the argument pointer in place); m65 gap_buffer.s's BSS | gap_buffer, editor, repl |
 | $2A–$2B | free | `asm_opr`'s until Code review 9: it is `expr_val`'s alias (`asm_opr = expr_val`, still exported — the evaluator leaves the operand where asm_line reads it); zp.s keeps the two bytes as a hole so no later cell moves | — |
 | $2C | main | `main_key` (1) — the key `main_loop` dispatches (m65: zp.s's BSS) | main |
-| $2D–$30 | cse_io | `_io_tmp` (2), `_io_scr` (2) | `_io_tmp`: cse_io, disk, repl; `_io_scr`: cse_io, screen, log, disk, main, help and hilite (m65) |
+| $2D–$30 | cse_io | `_io_tmp` (2), `_io_scr` (2) | `_io_tmp`: cse_io, disk, repl, asm_src, log; `_io_scr`: cse_io, screen, log, disk, main, repl, mem (m65), help and hilite (m65) |
 | $31–$32 | free | (c64, c128) — `disk_ptr`'s until M2's A1: the filename is disk.s's `fs_key` ([disk.md § The stream layer](disk.md#the-stream-layer)), and zp.s keeps the two bytes as a hole so no later cell moves; m65: `disk_ptr` (4), the directory walk's pointer | disk (m65) |
 | $33–$35 | expr | `_ex_tmp` (2), `_ex_digits` (1) (m65: expr.s's BSS) | expr |
 | $36 | main | `run_user_pending` (1) — `MODE_*` (`run_state.inc`, [main.md § Owned files](main.md#owned-files); m65: zp.s's BSS) | main, repl |
 | $37–$3E | symtab | `_st_hash` (1), `_st_idx` (1), editor's `cb_s` (2, $39–$3A: where `_st_ptr` was until the c64 table became arrays; m65 `_st_ptr` there, `cb_s` the page's tail), `_st_nptr` (2), `_st_heap` (2) | symtab; `cb_s` editor |
 | $3F–$40 | editor | `cb_line` (2) — the clipboard's `_to_line` target / the line count before a paste (m65: the page's tail) | editor |
-| $41–$48 | dasm | `_dasm_ptr` (2), asm_err's `asm_pass` (1, $43: where `_dasm_opc` was; [asm_err.md § asm_pass](asm_err.md#asm_pass); m65 the page's tail), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1); on c128 and m65 breakpoints' `bp_tmp` (1) after `_dasm_ptr`, on m65 also `_dasm_pfx` (1) | dasm; `_dasm_ptr` also repl and debugger, `_dasm_mode` repl; `asm_pass` addr_mode, asm_src, repl; `bp_tmp` breakpoints; `_dasm_pfx` dasm, debugger |
-| $49–$56 | editor / gap buffer | `gap_lo` (2), `gap_hi` (2), `buf_base` (2), `ed_top_ptr` (2), `read_ptr` (2), `ed_tmp` (2), `ed_scr` (2) | editor, gap_buffer |
+| $41–$48 | dasm | `_dasm_ptr` (2), asm_err's `asm_pass` (1, $43; [asm_err.md § asm_pass](asm_err.md#asm_pass); m65 the page's tail), `_dasm_mne` (2), `_dasm_wptr` (1), `_dasm_midx` (1), `_dasm_mode` (1); on c128 and m65 breakpoints' `bp_tmp` (1) after `_dasm_ptr`, on m65 also `_dasm_pfx` (1) | dasm; `_dasm_ptr` also repl and debugger, `_dasm_mode` repl; `asm_pass` addr_mode, asm_src, repl; `bp_tmp` breakpoints; `_dasm_pfx` dasm, debugger |
+| $49–$56 | editor / gap buffer | `gap_lo` (2), `gap_hi` (2), `buf_base` (2), `ed_top_ptr` (2), `read_ptr` (2), `ed_tmp` (2), `ed_scr` (2) | editor, gap_buffer; cse_io (c128 far routines: `buf_base`, `read_ptr`, `ed_tmp`, `ed_scr`), mem (m65 `ed_scr`'s far routines) |
 | $57 | editor | `ed_cur_col` (1) — the cursor's visual column, read and written on every editor key (26 sites, so ZP on c64); m65 editor.s's BSS | editor |
 | $58–$5D | **cross-module flags** | `state` (1), `warm_cont` (1), `kernal_out` (1), `ed_dirty` (1), `dbg_reason` (1), `cur_device` (1); `in_userland` is BSS on c64 and c128 | see [Cross-module flags](#cross-module-flags) |
-| $5E–$6E | **project name** | `cur_project_name` (17 = `FILENAME_MAX` + NUL) — filename stem | written by repl (`parse_ls_args` and `get_filename`, through `copy_stem_to_project`), cleared by editor (`ed_new`); read by editor (status bar), asm_src (`;asm "NAME"` log line, save suggestion), repl |
-| $6F–$77 | **shared output scratch** | `rp_addr` (2), `rp_cnt` (2), `rp_save` (1), `rp_save2` (1), `rp_next_lo` (2), `_info_mode` (1) | repl (command-handler scratch), log (range-line calling convention), asm_src (`rp_addr`, `rp_cnt`, `rp_save2`) |
-| $78–$79 | screen | `scr_src` (2) — `newline`'s scroll's source row pointer (c64 only: the m65 scroll copies by DMA) | screen |
+| $5E–$6E | **project name** | `cur_project_name` (17 = a 16-character stem + NUL) — filename stem | written by repl (`parse_ls_args` and `get_filename`, through `copy_stem_to_project`), cleared by editor (`ed_new`); read by editor (status bar), asm_src (`;asm "NAME"` log line, save suggestion), repl |
+| $6F–$77 | **shared output scratch** | `rp_addr` (2), `rp_cnt` (2), `rp_save` (1), `rp_save2` (1), `rp_next_lo` (2), `_info_mode` (1) | repl (command-handler scratch), log (range-line calling convention), asm_src (`rp_addr`, `rp_cnt`, `rp_save2`), disk (`rp_addr`, `rp_cnt`: a PRG load's start and end) |
+| $78–$79 | screen | `scr_src` (2) — `newline`'s scroll's source row pointer (c64 and c128: the m65 scroll copies by DMA) | screen |
 | $7A–$7B | editor | `cb_t` (2) — the row line's / mark line's high byte (`cb_t+1`; the low byte unused since Code review 11) ([editor.md § BSS variables](editor.md#bss-variables)), where disk.s's filename pointer was until disk.s read the name through `disk_ptr` (m65: the page's tail) | editor |
 | $7C | editor | `ed_prompt` (1) — the open prompt: 0 none, 1 find, 2 go-to ([editor.md § Find and go-to](editor.md#find-and-go-to)); m65 zp.s's BSS, below | editor, main |
 | $7D | main | `fk_chain` (1) — the F1 / F2 key chain's next key, 0 none ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)); m65 zp.s's BSS | main, log (`log_open` ends it), repl (`query_user` ends it) |
@@ -98,7 +98,7 @@ above keep their order there, and the far pointers among them widen:
   30 bytes more than on c64.  `_dasm_ptr` is a plain CPU address (the
   disassembler reads its bytes at `rp_ptr2`); its two bytes more hold
   `bp_tmp` and `_dasm_pfx` (§ The m65 base page).  `scr_src` is not on the m65 base page:
-  only the c64 `newline` scroll uses it.
+  only the c64 and c128 `newline` scroll uses it.
 - **Their homes** — what each may point at
   ([platform_layer.md § Far memory](../platform_layer.md#far-memory),
   *Homes*; platform.inc's `FAR_HOMES` rows, held to the set sites by
@@ -171,8 +171,8 @@ The KERNAL needs nothing of CSE's base page
 
 The m65 base page is CSE's own (`0.1F00–0.1F9F`, the resident stub
 above it): it is shared with no one, so its layout is not the C64's.
-Beside the C64's cells (but `scr_src` and `kernal_out`, c64 only:
-the m65 scrolls by DMA and has no KERNAL to bank) it holds the 15 far
+Beside the C64's cells (but `scr_src` (c64, c128) and `kernal_out`
+(c64): the m65 scrolls by DMA and has no KERNAL to bank) it holds the 15 far
 pointers of 4 bytes (30 bytes more than on c64), a 4-byte `expr_val` and a 4-byte hole where `sym_val` was (4 more:
 32-bit values, [expr.md § 32-bit values](expr.md#32-bit-values-m65)),
 symtab's `_st_ptr` (2, where the c64 has `cb_s`) and a
@@ -258,7 +258,8 @@ the bound is m65_cse.cfg's).  In order:
   the gap buffer's two).  No byte past them is free: the segment ends
   at the stub, `$A0`, which the linker bounds (`m65_cse.cfg`); main.s asserts
   the page full (`__ZP_LAST__` = `ZP_FILL_END`), so cold init fills
-  nothing, and `test_platform_audit.py` holds it.
+  nothing; `test_platform_audit.py` holds the base-page symbols to
+base-page modes.
 
 The C64 layout (the table above) does not change: the differences
 are under the traits that make them in zp.s — the m65's held-hole
@@ -287,7 +288,7 @@ access runs under ([platform_layer.md § Far memory](../platform_layer.md#far-me
 and `_io_tmp` too: the assembler writes through `asm_cb`, `s` reads
 through `sv_byte`) — and breakpoints' `bp_tmp` after `_dasm_ptr`
 (`$49`, where its far byte was until Code review 9).
-So the cells after them sit up to three higher than the C64's (the
+So the cells after them sit up to seven higher than the C64's (the
 C64's hole cells too: `clip_base` `$27`, `ed_total_lines` `$2E`,
 `cb_s` `$3F`, `cb_line` `$45`, `asm_pass` `$4A`, `cb_t` `$80`) and the
 page runs past `$7F` into BASIC's floating-point area, idle while
@@ -323,7 +324,8 @@ page: as on c64 it is zp.s's BSS, which only CSE's configuration reads
 Seven 1-byte state values live here because they are read across
 module boundaries, typically by a lower layer than the module that
 writes them.  Hosting them in zp.s removes the back-edges that would
-otherwise arise.  Six are zero-page cells on both platforms;
+otherwise arise.  The rest are zero-page cells (`kernal_out` on c64
+only);
 `in_userland` is zp.s's BSS on c64 (`PLATFORM_ZP_SWAP`, exported
 with `.export`, imported by main.s and debugger.s with `.import` and
 read and written absolutely) on c128 too (the resume's `asl` runs in
@@ -339,11 +341,11 @@ read the flag first, while it is ([§ What the handlers read](#what-the-handlers
 |---|---|---|---|
 | `in_userland` (c64, c128: BSS) | the mode: user code, the kernel, a transition ([userland_contract.md § 1](../userland_contract.md#1-mode-model)) | debugger.s `_rtu_body` (`$40` at its entry, before `patch_all` and, c64, the ZP swap; `$80` on entry to user code: c64 `PLAT_TO_USER`'s `asl`, m65 inside `PLAT_TO_USER`); main.s `cse_brk_handler`, `cse_nmi_handler` (`$40`), `handler_finalize` (`0`, at its end: after `unpatch_all` and the hygiene), `end_debug_body` (`0`) | main.s `cse_brk_handler` (`bit`/`bmi`: kernel fault vs user BRK), `cse_nmi_handler` (`bit`: `bmi` userland, `bvs` a transition); m65 mem.s's resident stub (`stub_brk`, `bit`/`bpl`: capture the bank state or not) |
 | `state` | `ST_STOP` 0, `ST_REPL` 1, `ST_EDIT` 2 | main.s `hw_reinit_body`, `refresh_body` (`ST_REPL`); editor.s `enter_editor`, `leave_editor`; repl.s `exec_line` (`Q` → `ST_STOP`) | main.s `main_loop_top`, `main_loop` |
-| `warm_cont` | `1` replay `line_buf`, `0` fresh prompt | repl.s `cmd_jmp` (the end-debug gate of `j`/`g` and `a`, entry `debug_ask`) (`1`); main.s `main_loop_top` (`0`, consumed) | main.s `main_loop_top` |
+| `warm_cont` | `1` replay `line_buf`, `0` fresh prompt | repl.s `cmd_jmp::debug_ask` (the end-debug gate of `g` and `a`) (`1`); main.s `main_loop_top` (`0`, consumed) | main.s `main_loop_top` |
 | `kernal_out` (c64) | `0` none; `1` a batch holds the KERNAL out; `2` `cold_enter`'s | asm_src.s `asm_assemble` (`1` around both passes, `0` after); mem.s `cold_enter` (`2`), `cold_leave` (`0`); main.s `refresh_body` (`0`) | mem.s `kernal_bank_out`, `kernal_bank_in` (no-op while set), `cold_enter`, `cold_leave` ([mem.md § Banking protocol](mem.md#banking-protocol)) |
-| `ed_dirty` | nonzero: buffer modified since load/save | gap_buffer.s `gb_init` (`0`), `gb_insert`, `gb_backspace`, `gb_delete` (`1`); editor.s `ed_clip_key` (`1`), `enter_editor`, `ed_save_source`, `ed_load_source` (`0`), `_ins_capped` (its value back when it takes a refused character out) | editor.s `ed_render_status`, `_ins_capped`; repl.s `warn_if_unsaved`, `cmd_load` |
+| `ed_dirty` | nonzero: buffer modified since load/save | gap_buffer.s `gb_init` (`0`), `gb_insert`, `gb_backspace`, `gb_delete` (`1`); editor.s `ed_clip_key` (`1`), `enter_editor`, `ed_save_source`, `ed_load_source` (`0`) | editor.s `ed_render_status`; repl.s `warn_if_unsaved`, `cmd_load` |
 | `dbg_reason` | enum in `src/dbg_reason.inc` (owner [debugger.md](debugger.md)) | debugger.s `dbg_init`; main.s `cse_brk_handler`, `cse_nmi_handler`, `end_debug_body`; repl.s `cmd_step`, `exec_line` (`a` success → `0`) | main.s `main_loop_top`; repl.s `show_break_result`, `hygiene_after_userland`, `cmd_jmp`, `cmd_step`, `exec_line` (`a` gate, `c`), `post_run_cleanup` |
-| `cur_device` | floppy device number, 4–30 (cold-init 8) | main.s `hw_reinit_body`; repl.s `exec_line` (`$ N`) | disk.s (the device for `SETLFS` and `LISTEN`); repl.s `exec_line` (`$`) |
+| `cur_device` | floppy device number, 4–30 (cold-init 8) | main.s `hw_reinit_body`; repl.s `exec_line` (`$ N`) | disk.s (the device for `SETLFS` and `LISTEN`); repl.s `exec_line` (`$`), `print_op_name` (the unit prefix) |
 
 Rule: a flag lives in zp.s when at least one reader sits in a strictly
 lower layer than the writer.  A flag with readers only in the same or
@@ -387,8 +389,8 @@ base page); the annotations are checked against the linker map.
   callees, or vice versa)
 - `_asm_*`, `_io_*`, `_st_*`, `_ex_*`, `_dasm_*`, `_as_*` — module
   scratch (the underscore prefix signals one owning module)
-- `rp_*` — runtime scratch shared by repl, debugger, breakpoints,
-  log, main, asm_src and help
+- `rp_*` — runtime scratch shared across modules (§ Exported
+  symbols' Used by)
 - `mn_c1`..`mn_c3` — mnemonic classifier inputs
 - `gap_*`, `ed_*`, `buf_base`, `read_ptr` — editor / gap-buffer state
 
@@ -403,7 +405,7 @@ that need ZP addressing (`_src_ptr`, `_buf_ptr` in
 
 - **Link order matters**: zp.s is linked first so it owns the
   ZEROPAGE segment.  The Makefile lists `zp` first in `ASM_SRCS`.
-- **mn6/mn7 alias**: `mn7_h_tmp` and `mn6_h_tmp` share address $27.
+- **mn6/mn7 alias**: `mn7_h_tmp` and `mn6_h_tmp` share one byte (c64 $27).
   Only one classifier is linked per build (selected by `USE_MN6`).
 - **Address annotations**: the `── $XX` comments in zp.s are
   informational, taken from the linker map.  When the layout changes,

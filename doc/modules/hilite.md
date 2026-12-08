@@ -23,8 +23,8 @@ has just written — and writes each cell's colour from the theme's
 highlighting palette ([screen.md § The highlighting palette](screen.md#the-highlighting-palette-m65)).
 Reading the screen rather than the source keeps it free of the gap
 buffer and of tabs (already expanded), and the colours always match
-what is shown.  The c64 build has no highlighting and does not link
-the module.
+what is shown.  The c64 and c128 builds have no highlighting and do
+not link the module.
 
 ## Interface
 

@@ -54,7 +54,8 @@ hl_lim: .res 1                  ; the column the lex stops at
 
 ; ── hl_comment / hl_string — row X's cells from column A to Y-1 the
 ; comment / string colour, no lexing (hilite.md: the monitor's bytes and
-; an `m` row's characters).  Clobbers A, _io_scr, _io_col.  X, Y kept.
+; an `m` row's characters).  Clobbers A, Z, _io_scr, _io_col, hl_beg /
+; hl_end / hl_x.  X, Y kept.
 hl_string:
         sta hl_beg
         lda #CL_STRING

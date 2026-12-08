@@ -24,8 +24,9 @@ arguments, and the expression syntax.  When the text is longer than
 the window, the cursor keys scroll it.  HELP, ESC or RUN/STOP close
 the window and the screen is as it was.
 
-The c64 has no HELP key; this module is not in the c64 builds, whose
-bytes do not change.
+This module is in the m65 build only: the c64 has no HELP key, and
+the c128 build does not link it either (Makefile: `help`, `help_text`
+for `PLATFORM=m65`).
 
 ## Interface
 
@@ -130,7 +131,7 @@ screen and colour RAM pointers), help_text (`help_text`,
 | any other | Ignored |
 
 The window opens at the first line every time.  When the text fits
-the scroll keys only blip; the 72 lines of the current text scroll in
+the scroll keys only blip; the 80 lines (`HELP_LINES`) of the current text scroll in
 every mode (80 × 50 shows 48).
 
 ### Saving the screen
@@ -156,12 +157,12 @@ sections, each under a header that ends in a colon (`repl:`, `keys:`,
 `directives:`, `expressions:` — the colon marks it as a header to the
 eye; its name is in the numbers' amber, § The window) — the REPL commands (every command of
 [repl.md § Commands](repl.md#commands--memory), with its parameters),
-the keys (RUN/STOP, ESC 4 / 5 / 8, SHIFT+CLR, HELP, the editor's
-MEGA keys, F1–F3), the directives (every one of
+the keys (RUN/STOP, ESC 4 / 5 / 8, SHIFT+CLR, HELP, NO SCROLL, the
+editor's MEGA keys, F1–F3), the directives (every one of
 [assembler_syntax.md § Summary](../assembler_syntax.md#summary), with
 its arguments), the expression syntax (number formats, flat
-addresses, operators, `*`, labels), separated by blank lines — 72
-lines.  The commands' and the
+addresses, operators, `*`, labels), separated by blank lines — 80
+lines (`HELP_LINES`).  The commands' and the
 directives' lines start with the command or the directive in an
 18-column command column, the description after it: the description
 begins at the first non-blank at column 18 or later whose left

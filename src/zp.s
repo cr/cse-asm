@@ -4,9 +4,11 @@
 ; Single source of truth for the entire ZP allocation.  Every ZP variable
 ; in the project is defined here and exported.  Modules .importzp what they
 ; need.  The linker places this segment at $02 on c64 (c64_cse.cfg.in,
-; c64_trial.cfg) and at $00 of CSE's base page on m65 (m65_cse.cfg).
+; c64_trial.cfg) and on c128 (c128_cse.cfg.in), and at $00 of CSE's base
+; page on m65 (m65_cse.cfg).
 ;
-; c64 total: 126 bytes ($02–$7F), none free: the C64's old holes hold
+; c64 total: 126 bytes ($02–$7F), none past $7F; three 2-byte holes free
+; ($19, $2A, $31: zp.md), and the C64's other old holes hold
 ; the hot BSS cells of the clipboard, the gap buffer and the assembler
 ; (zp.md § Exported symbols).
 ; Allocation table and user-ZP rules: doc/modules/zp.md.
@@ -100,8 +102,8 @@ esc_armed:      .res 1          ; the REPL's last key was ESC: a 4, 5 or 8
 
 ; ── main.s: runtime scratch ───────────────────────────────────────────── $02
         .exportzp rp_ptr, rp_ptr2, rp_tmp, rp_tmp2
-        FAR_PTR rp_ptr          ; scratch pointer (repl, debugger, breakpoints, log, main; help on m65)
-        FAR_PTR rp_ptr2         ; scratch pointer (repl.s)
+        FAR_PTR rp_ptr          ; scratch pointer (repl, debugger, breakpoints, log, main; help on m65; cse_io on c128)
+        FAR_PTR rp_ptr2         ; scratch pointer (repl, debugger, log, asm_src, dasm, disk, editor; cse_io on c128)
 rp_tmp:         .res 1          ; scratch byte (repl.s, log.s; m65 peek_far)
 rp_tmp2:        .res 1          ; scratch byte (repl.s)
 
@@ -155,7 +157,7 @@ expr_wide:      .res 1          ; 0=ZP-eligible, 1=force ABS
 ; across a sym_lookup, sym_define or update_workend).
 sym_val         = expr_val      ; 16-bit (m65 32-bit) symbol value
 
-; ── gap_buffer.s: the clipboard's start ($21; was _as_ptr's) ────────── $21
+; ── gap_buffer.s: the clipboard's start ($21) ────────────────────────── $21
 ; The held holes' cells (here, $28, $39, $3F, $43, $7A): hot BSS cells of
 ; the clipboard, the gap buffer and the assembler, one byte shorter at
 ; every access (zp.md).  m65: clip_base and ed_total_lines are
@@ -254,7 +256,7 @@ bp_tmp:         .res 1          ; breakpoints.s: slot_offset's slot × 2 (c128 t
 _dasm_pfx:      .res 1          ; dasm.s: the peeled prefixes (dasm.md § Prefix peel)
 .endif
 .ifndef PLATFORM_CELLS_IN_BSS
-asm_pass:       .res 1          ; $43 asm_err.s: 0 = pass 0, 1 = pass 1 (was _dasm_opc's)
+asm_pass:       .res 1          ; $43 asm_err.s: 0 = pass 0, 1 = pass 1
 .endif
 _dasm_mne:      .res 2          ; packed mnemonic (2 bytes)
 _dasm_wptr:     .res 1          ; write index into dasm_buf
@@ -326,7 +328,7 @@ in_userland:    .res 1          ; $80 = user code running (bit 7: bit/bmi), 0 = 
 .endif
 
 ; ── Current project name ─────────────────────────────────────────────── $5E
-; 17-byte filename stem (FILENAME_MAX + NUL).  Written by repl.s
+; 17-byte filename stem (16 characters + NUL).  Written by repl.s
 ; (parse_ls_args, get_filename: copy_stem_to_project), cleared by
 ; editor.s's ed_new; read by editor.s (status bar), asm_src.s (;asm "PROJ"
 ; log line + save-suggestion emitter), and repl.s (logging).  Hosting
@@ -338,11 +340,11 @@ in_userland:    .res 1          ; $80 = user code running (bit 7: bit/bmi), 0 = 
 ; and written bare (no BP_ABS), its far pointers' bank BANK_CSE.
 .ifndef PLATFORM_CELLS_IN_BSS
         .exportzp cur_project_name
-cur_project_name:       .res 17         ; FILENAME_MAX + 1
+cur_project_name:       .res 17         ; 16 characters + NUL
 .else
         .export cur_project_name, _asm_saved_sp, vec_buf
 .segment "BSS"
-cur_project_name:       .res 17         ; FILENAME_MAX + 1
+cur_project_name:       .res 17         ; 16 characters + NUL
 _asm_saved_sp:          .res 1          ; saved SP for asm_error recovery
 ; The KERNAL's vector table as main.s's setup_interrupts reads it through
 ; VECTOR (cold and warm starts, while CSE has the machine): its IIRQ is
@@ -373,7 +375,7 @@ rp_next_lo:     .res 2          ; 16-bit scratch (repl.s: the save/load name ptr
 _info_mode:     .res 1          ; cmd_info / free_line mode flag
 
 ; ── screen ─────────────────────────────────────────────────────────── $78
-; c64: newline's scroll's source-row pointer (its destination pointer reuses
+; c64, c128: newline's scroll's source-row pointer (its destination pointer reuses
 ; cse_io's transient _io_scr).  Here, not at the C64's free $FB–$FE:
 ; CSE never writes the user's ZP $80–$FF (userland_contract.md § 2).
 ; m65: none (newline's scroll copies by DMA).
@@ -449,7 +451,7 @@ cb_t:           .res 2          ; editor.s: _sel_row: the row's line's high
 asm_pass:       .res 1          ; asm_err.s: 0 = pass 0, 1 = pass 1
 .endif
 
-; ── main.s: the ESC mode switch (c128; main.md § Layer 4) ──────────── $88
+; ── main.s: the ESC mode switch (c128; main.md § Layer 4) ──────────── $86
 ; After the C64's cells, so no c128 cell moves for it (C6); the m65's is
 ; its base page's, above.
 .ifdef PLATFORM_ESC_MODES

@@ -59,7 +59,7 @@ help_new:       .res 1          ;   bit 7: the next token begins an entry;
 
 ; ── help_popup — the window until a closing key (help.md § help_popup).
 ; Out: the screen as before; C = 1 when RUN/STOP closed it.
-; Clobbers: A, X, Y, _io_scr, _io_col, rp_ptr, the DMA job, DIR_BUF.
+; Clobbers: A, X, Y, Z, _io_scr, _io_col, rp_ptr, the DMA job, DIR_BUF.
 help_popup:
         jsr screen_stash        ; the screen (and its colour) to DIR_BUF
         jsr col_clear           ; help_col the foreground
