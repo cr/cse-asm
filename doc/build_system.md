@@ -1150,7 +1150,7 @@ every pull request, every `v*` tag and on demand
 
 1. **Toolchain** — cc65 (`ca65`, `ld65`) and VICE (for `c1541` only)
    from apt; exomizer 3.1.2 built from its source archive, checked
-   against its SHA-256 and cached; Python 3.14 and the `Pipfile.lock`
+   against its SHA-256 and cached; Python 3.15 and the `Pipfile.lock`
    packages through pipenv.
 2. **Tests** — `pytest -q -rs` with `CSE_ROMLESS=1`: Tier U and Tier I as
    `testpaths` selects them; then the c128 path, `pytest -q -rs
