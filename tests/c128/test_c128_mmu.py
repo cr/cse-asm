@@ -30,7 +30,7 @@ CSE's letters are typed as ASCII capitals; `M` is SHIFT+M (`$CD`),
 
 from c128emu.memory import ROM_AT
 from c128emu.harness import NDX
-from conftest import idle, screen, type_line
+from conftest import hexrow, idle, mem_row, rows_of as rows, screen, type_line
 
 M, R = "\xcd", "\xd2"
 REST_ROWS = ["; map  bank $00",
@@ -38,23 +38,6 @@ REST_ROWS = ["; map  bank $00",
              "; map  0400-ffff 10.0400",
              "M cr:3f rc:04 d030:fc"]
 REST = (0x3F, 0x04)
-
-
-def rows(emu, line):
-    """The rows `line` prints, the prompt's rows left out."""
-    type_line(emu, "X")
-    type_line(emu, line)
-    return [r for r in screen(emu) if r][1:-1]
-
-
-def mem_row(emu, line, at):
-    type_line(emu, line)
-    got = [r for r in screen(emu) if r.startswith(at + ":m ")]
-    return got[-1].split(":m ", 1)[1].split(";")[0].strip()
-
-
-def hexrow(data):
-    return " ".join(f"{b:02x}" for b in data)
 
 
 def answer_yes(emu, line):

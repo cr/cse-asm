@@ -3,8 +3,8 @@
 
 Owner: doc/build_system.md
 
-Records into tests/fixtures/golden/c128_far.json; tests/c128/
-test_c128_far.py replays each case on the booted C128Emu.
+Records into tests/fixtures/golden/c128_far.json;
+tests/c128/test_c128_replay.py replays each case on the booted C128Emu.
 
 INDFET ($FF74: A = the pointer's zero-page address, X = the bank, Y =
 the index), INDSTA ($FF77: A = the byte, X = the bank, Y = the index,

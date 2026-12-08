@@ -4,8 +4,8 @@ as the port's terminal and display seams will use it.
 
 Owner: doc/build_system.md
 
-Records into tests/fixtures/golden/c128_editor.json; tests/c128/
-test_c128_editor.py replays each case on the booted C128Emu.
+Records into tests/fixtures/golden/c128_editor.json;
+tests/c128/test_c128_replay.py replays each case on the booted C128Emu.
 
 Each case runs with interrupts off in bank 15: the screen cleared and
 three rows printed through BSOUT ("AAAA", "BBBB", "CCCC"), the

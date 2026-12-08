@@ -35,21 +35,10 @@ import re
 
 import pytest
 
-from conftest import idle, screen, type_line
+from conftest import hexrow, idle, mem_row, rows_of, screen, type_line
 
 BANK0 = bytes(range(0x10, 0x20))          # distinct patterns at $2000
 BANK1 = bytes(range(0x40, 0x50))
-
-
-def hexrow(data):
-    return " ".join(f"{b:02x}" for b in data)
-
-
-def mem_row(emu, line, at):
-    """The bytes of the m row at `at` (its printed prefix) the line printed."""
-    type_line(emu, line)
-    rows = [r for r in screen(emu) if r.startswith(at + ":m ")]
-    return rows[-1].split(":m ", 1)[1].split(";")[0].strip()
 
 
 def prompt(emu):
@@ -485,12 +474,6 @@ def test_the_guard_judges_the_ram_a_write_reaches(at_prompt):
 
 
 # ── C8c: breakpoints and steps outside RAM 0 (debugger.md § `b`) ───
-
-def rows_of(emu, line):
-    type_line(emu, "X")
-    type_line(emu, line)
-    return [r for r in screen(emu) if r][1:-1]
-
 
 def test_a_breakpoint_in_ram_1_and_its_hit_test(at_prompt):
     """`b 10.2002` and `b 11.2002`: a program in RAM 1 breaks on RAM 1's

@@ -11,7 +11,9 @@ without the C128 ROMs) and returns what it recorded beside x128's.
 `c128_prg` / `c128_debug_prg` are the c128 PRGs, built once per session
 by tests/conftest.py's `cse_c128_release_prg` / `cse_c128_prg`;
 `at_prompt()` is a copy of the booted C128Emu with the debug one installed (`install_prg()`)
-and run to the REPL's key wait; `idle()` runs a machine there.
+and run to the REPL's key wait; `idle()` runs a machine there, `type_line()`
+types a line; `rows_of()`, `mem_row()`, `hexrow()` read the monitor's rows;
+`quit_to_basic()` quits by `Q`.
 """
 
 import copy
@@ -92,6 +94,34 @@ def type_line(emu, text, max_steps=4_000_000):
 
 def screen(emu):
     return [emu.screen_text(r) for r in range(25)]
+
+
+def rows_of(emu, line):
+    """The rows `line` prints, the prompt's rows left out."""
+    type_line(emu, "X")
+    type_line(emu, line)
+    return [r for r in screen(emu) if r][1:-1]
+
+
+def mem_row(emu, line, at):
+    """The bytes of the m row at `at` (its printed prefix) the line printed."""
+    type_line(emu, line)
+    got = [r for r in screen(emu) if r.startswith(at + ":m ")]
+    return got[-1].split(":m ", 1)[1].split(";")[0].strip()
+
+
+def hexrow(data):
+    return " ".join(f"{b:02x}" for b in data)
+
+
+def quit_to_basic(emu):
+    """`Q`, RETURN, `y`; run until BASIC's `ready.` shows."""
+    emu.inject_keys(bytes([0xD1, 0x0D, 0x59]))             # Q, RETURN, y
+    for _ in range(100):
+        emu.run_steps(20_000)
+        if "ready." in screen(emu):
+            break
+    assert "ready." in screen(emu)
 
 
 _PROMPT = {}

@@ -4,8 +4,8 @@ configuration, in x128.
 
 Owner: doc/build_system.md
 
-Records into tests/fixtures/golden/c128_kcall.json; tests/c128/
-test_c128_kcall.py replays each case on the booted C128Emu.
+Records into tests/fixtures/golden/c128_kcall.json;
+tests/c128/test_c128_replay.py replays each case on the booted C128Emu.
 
 Each KERNAL entry the port will call through KCALL, called with
 $FF00 = $0A (bank 13: KERNAL, I/O, RAM 0 — the planned KCALL
