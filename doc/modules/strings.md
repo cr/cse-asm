@@ -79,7 +79,8 @@ enter into the symbol table.
 #### main group
 
 `VERSION_STR`, `s_manual` — the splash header and the manual
-URL; with `str_stk_0` and `str_map_warn` on m65 (the rows of a break
+URL (`man: github.com/cr/cse-asm`, the repository's name since its
+rename; `str_tag_cse` is its own `"cse"`, no longer a suffix of it); with `str_stk_0` and `str_map_warn` on m65 (the rows of a break
 that ends the session) the strings main.s imports.
 
 `VERSION_STR` is composed at assemble time.  `strings.s`
@@ -137,7 +138,6 @@ or suffix/prefix substrings:
 |-------|-----------|-----------|
 | `str_tag_scr` (c64, c128) | `str_screen` | duplicate `"scr"` |
 | `str_cse_rt` (c64) | `str_tag_cse` | duplicate `"cse"` |
-| `str_tag_cse` | `s_manual + 19` | suffix — `"cse"` within `"man: github.com/cr/cse"` |
 | `str_tag_io` (c64) | `str_io` | duplicate `"io"` |
 | `str_free_suf` | `str_bytes_free` | duplicate `" free"` |
 | `str_cpu_err` | `str_tag_cpu` | duplicate `"cpu"` |
@@ -220,6 +220,6 @@ semantic role.
 - `s_exp_quot` also contains an embedded `$22` (the error shows the
   expected quote character).
 - Suffix and prefix aliases (`str_dots`, `str_full`, `str_tag_src`,
-  `str_tag_cse`, `str_2sp`, `str_colon_sp`, `s_save_default`) depend
+  `str_2sp`, `str_colon_sp`, `s_save_default`) depend
   on the host string's layout —
   changing the host string content will silently break the alias.

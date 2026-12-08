@@ -226,7 +226,6 @@ str_banked:     .byte "banked", 0
 
 ; ── duplicate aliases (resolved here, one copy of data) ─────
 
-str_tag_cse     = s_manual + 19          ; "cse" is suffix of "man: github.com/cr/cse"
 .ifdef PLATFORM_C64
 str_cse_rt      = str_tag_cse           ; both "cse"
 str_tag_scr     = str_screen            ; both "scr"
@@ -237,6 +236,7 @@ str_free_suf    = str_bytes_free        ; " free" suffix for free_line
 s_bad_val       = str_bad_val           ; asm_src.s alias
 s_err_sep       = str_colon_sp          ; asm_src.s alias, both ": "
 
+str_tag_cse:    .byte "cse", 0           ; (the manual's address ends in "cse-asm")
 str_tag_org:    .byte "org", 0
 str_tag_prg:    .byte "prg", 0
         .export str_tag_cse
@@ -261,7 +261,7 @@ s_workend:      .byte "workend", 0
 ; ── main strings ────────────────────────────────────────────
 
 VERSION_STR:    .byte "cse v", VERSION_STRING, " by cr", 0
-s_manual:       .byte "man: github.com/cr/cse", 0
+s_manual:       .byte "man: github.com/cr/cse-asm", 0
 
 ; ── asm_src strings ─────────────────────────────────────────
 ; s_err_sep = str_colon_sp (alias, above)

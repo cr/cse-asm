@@ -20,7 +20,7 @@ sixteen colours — and each uses what its machine adds.
 </tr>
 </table>
 
-This page is the manual.  It is what `man: github.com/cr/cse` on
+This page is the manual.  It is what `man: github.com/cr/cse-asm` on
 CSE's start screen points to.
 
 ## Who it's for

@@ -264,6 +264,13 @@ def test_cold_init(cse_prg):
     assert m[0xDD00] & 0x3F == 0x1B
 
 
+def test_the_splash_names_the_manual(session):
+    """README: the splash's last row is the manual's address, the
+    project's repository (github.com/cr/cse-asm since its rename)."""
+    rows = session.screen().split("\n")
+    assert "; man: github.com/cr/cse-asm" in [r.rstrip() for r in rows]
+
+
 def test_cold_init_terminal_state(session):
     """main.md § Layer 1 steps 8 and 11: `workstart` resolves to $0800
     and `workend` to buf_base-1; the free workspace up to CODE's page

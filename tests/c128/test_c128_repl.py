@@ -153,6 +153,7 @@ def test_the_splash_ends_one_row_above_the_prompt(at_prompt):
     top = next(r for r, t in enumerate(rows) if t.startswith("; cse v"))
     man = next(r for r, t in enumerate(rows) if t.startswith("; man:"))
     assert (top, man) == (13, 22), rows
+    assert rows[man] == "; man: github.com/cr/cse-asm"
     assert rows[23] == ""
     info = [t.split()[1:3] for t in rows[top + 2:man - 1]]
     assert info == [["zp", "0.0002-008f"], ["low", "0.0800-09ff"], ["low", "0.0b00-0fff"],
