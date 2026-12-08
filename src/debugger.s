@@ -133,6 +133,7 @@ STEP_CPU = ASM_CPU_6510         ; the C64's NMOS CPU, illegal opcodes too
 STEP_NONE = 0
 STEP_INTO = 1
 STEP_OVER = 2
+        .assert STEP_INTO = 1 && STEP_OVER = 2, error, "step_next_pc tells them apart by lsr (C = 0: OVER)"
 
 ; ── BSS ────────────────────────────────────────────────────────────────
 .segment "BSS"
@@ -1096,9 +1097,9 @@ brk_stub:
 
 .ifndef MEGA_SUPPORT
 @jsr:
-        lda step_state
-        cmp #STEP_OVER
-        beq @jsr_over
+        lda step_state          ; C = 0: STEP_OVER
+        lsr
+        bcc @jsr_over
         ; INTO: step into only if target is RAM (<$E000).  KERNAL ROM
         ; can't be BRK-patched.
         LDP_AT 2
@@ -1117,9 +1118,9 @@ brk_stub:
 ; else into the target — row Y + 4's, the jump of the same operand.
 @op:    cpy #4
         bcs @go
-        lda step_state
-        cmp #STEP_OVER
-        beq @jsr_over
+        lda step_state          ; C = 0: STEP_OVER
+        lsr
+        bcc @jsr_over
         tya
         ora #4
         tay
@@ -1224,9 +1225,9 @@ brk_stub:
         ; Branch: OVER arms the fall-through; INTO the taken target and
         ; the fall-through in step_next_hi.
 @branch:
-        lda step_state
-        cmp #STEP_OVER
-        beq @branch_over
+        lda step_state          ; C = 0: STEP_OVER
+        lsr
+        bcc @branch_over
         ldx #2
         lda #2
         jsr @add_x              ; step_next_hi = PC + 2
@@ -1254,8 +1255,8 @@ brk_stub:
 .ifdef MEGA_SUPPORT
 @pc3:   lda #3                  ; step_next_lo = PC + 3 (a bit or 16-bit
         jsr @add                ; branch); out: Z=0 for STEP_OVER
-        lda step_state
-        cmp #STEP_INTO
+        lda step_state          ; (1 or 2 here: bit 7, a chain's range
+        lsr                     ;   stop, only after it)
         rts
 
 ; @rel16_x — step_next_lo,X := brk_pc + 2 + the 16-bit offset at +1
