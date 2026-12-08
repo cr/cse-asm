@@ -512,10 +512,15 @@ div:    lda expr_val
         sec
         rts
 :       lda #0
+  .if ::EX_BYTES = 2
+        sta _div_rem            ; (16 bits: two stores; m65 the loop)
+        sta _div_rem+1
+  .else
         ldx #EX_BYTES-1
 :       sta _div_rem,x
         dex
         bpl :-
+  .endif
         ldy #EX_BYTES*8
 @dl:    EX_ASL _ex_tmp          ; the dividend's top bit into the
         EX_ROL _div_rem         ; remainder; bit 0 takes the quotient
@@ -744,14 +749,15 @@ _ex_ovfl:
         beq _ex_expected
         cmp #3
         bcc @narrow
-        ldx #1
 .ifdef PLATFORM_WIDE
-        cmp #5
+        cmp #5                  ; C = 1: 5-8 digits, FAR
+        lda #1
         bcc :+
-        ldx #EXPR_FAR
+        lda #EXPR_FAR
 :
+.else
+        lda #1
 .endif
-        txa
         ora expr_wide
         sta expr_wide
 @narrow:
@@ -857,28 +863,29 @@ _ex_ovfl:
         jmp _ex_arith::sub
 
         ; a label: a letter (a shifted one $C1-$DA folded in place, as
-        ; in the rest of the name; a `.name` local arrives scoped)
+        ; in the rest of the name; a `.name` local arrives scoped).
+        ; is_ident's other characters are no start: a digit went to
+        ; parse_decimal, and '.' is below 'A'.
 @chk_label:
-        jsr fold_char_a
+        jsr is_ident            ; letters (folded), digits, '.': C = 0
+        bcs @err_expected
         cmp #$41
         bcc @err_expected
-        cmp #$5B
-        bcs @err_expected
-        sta (expr_ptr),y        ; Y = 0
 
 ; ── label ─────────────────────────────────────────────
-@label: lda expr_ptr
-        sta sym_name
-        lda expr_ptr+1
-        sta sym_name+1
-@lscan: jsr _ex_adv_ptr
-        PEEK_CHAR
+        ldx expr_ptr            ; (A = the letter)
+        stx sym_name
+        ldx expr_ptr+1
+        stx sym_name+1
+@lscan: sta (expr_ptr),y        ; a shifted letter folded in place
+        iny                     ; (Y = 0 at the first: skip_sp's)
+        lda (expr_ptr),y
         jsr is_ident            ; letters (folded), digits, '.'
-        bcs @lend
-        sta (expr_ptr),y        ; a shifted letter folded in place
-        bcc @lscan              ; always
-@lend:  pha                     ; End of identifier — NUL-terminate,
-        lda #0                  ; lookup, restore
+        bcc @lscan
+        pha                     ; End of identifier — past it,
+        jsr expr_add_y          ;   NUL-terminate, lookup, restore
+        lda #0
+        tay
         sta (expr_ptr),y
         jsr sym_lookup
         pla
