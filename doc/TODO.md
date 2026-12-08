@@ -5985,7 +5985,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
-### Code review 12 — the whole code base: the delta (2026-12-08, awaiting the operator's Go)
+### Code review 12 — the whole code base: the delta (2026-12-08, Go given)
 
 *The operator, 2026-12-08: "Activate the cse code review skill and
 apply it to the entire codebase.  Then apply a CDD Maintenance and
@@ -6147,7 +6147,12 @@ the size baseline, the CDD Log entry.
 (+210 cycles a disassembled line for −13 B); the optional AL5, E5;
 A21 (`io_blip` Z = 1 on m65 only, −1 m65: recommended not taken).
 
-### CDD Maintenance and Quality pass over the doc base: the delta (2026-12-08, awaiting the operator's Go)
+**The operator's answer (2026-12-08): "Go as proposed."**  Items 0
+(option C) and 0b, Rounds A–D with A18, AL2 and D1 as listed, Round T;
+the optional AL5 and E5 not taken; A21 not taken; R1 and Round E not
+proposed.
+
+### CDD Maintenance and Quality pass over the doc base: the delta (2026-12-08, Go given)
 
 *The operator, 2026-12-08: "… Then apply a CDD Maintenance and
 Quality pass to the entire docbase."*  Base: d9016293.  The last pass
@@ -6318,6 +6323,18 @@ update the same module docs.  The CDD Log entry with the review's.
 
 **Asks:** Go for the inline fixes and the filing; the eleven decisions;
 the order.
+
+**The operator's answer (2026-12-08): "Go as proposed."**  The inline
+fixes and the filing; the decisions as recommended — (1) the rename in
+the product string and README; (2) TODO reshaped; (3) clause by clause;
+(4) the tables checked by script, a real-tree layer test; (5) the
+moving byte counts dropped outside the records; (6) CI raised to 3.15;
+(7) the two tests written; (8) the export dropped, the audit taught;
+(9) HELP filed as an idea, `bp_range_check` held by an `.assert`; (10)
+the glossary terms written; (11) the three unrecorded rulings listed as
+open.  The C64's unguarded `m` / `.` filed as a bug with its two
+options, for its own loop.  The order: items 0 and 0b, the doc pass,
+then the review's rounds.
 
 ### Code review 11 — the whole code base at v1.2: the delta (2026-12-06; Go given for A–D with M1, done: the record below)
 
