@@ -648,8 +648,9 @@ mode (e.g. *"fix the docs, file code and tests as TODOs"*).
 
 1. **Correctness** — code ⇔ docs ⇔ tests agree with each other and
    with the oracle: the real KERNAL ROMs under `C64Emu`, VICE and
-   hardware for the C64 builds; xmega65's recordings and the hardware
-   for the m65 build.
+   hardware for the C64 build; the real C128 ROMs under `C128Emu`,
+   x128's recordings and the hardware for the c128 build; xmega65's
+   recordings and the hardware for the m65 build.
 2. **Human and agent readability** — prose and code legible to both
    audiences ([§ Goals](#goals)).
 3. **No duplications** — single source

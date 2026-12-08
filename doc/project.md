@@ -3,10 +3,11 @@
 ## What Is CSE?
 
 CSE (C64 Screen Editor) is an integrated assembler development
-environment for Commodore's 6502 machines: the Commodore 64, and the
-MEGA65 in its own MEGA65 mode (the m65 build).  The C64 build also
-runs on the C128 in C64 mode (the 8502 is an NMOS 6510); a native
-C128 build is next.
+environment for Commodore's 6502 machines, with a build for each of
+three: the Commodore 64, the C128 in its own C128 mode (40 and 80
+columns; the c128 build), and the MEGA65 in its own MEGA65 mode (the
+m65 build).  The C64 build also runs on the C128 in C64 mode (the
+8502 is an NMOS 6510).
 
 CSE serves **two audiences on one surface**.  For the seasoned
 developer it is a sketchpad — write a few lines of code, assemble,
@@ -142,7 +143,7 @@ next address.  `;` marks inline comments.
 | Mode | Mnemonics | Use case |
 |------|-----------|----------|
 | `6502` | 56 legal | Standard NMOS, portable code |
-| `6510` | 56 + illegals | C64-native, undocumented opcodes |
+| `6510` | 56 + illegals | C64- and C128-native, undocumented opcodes |
 | `4510` | 6502 + the 4510's | MEGA65: the Z register, 16-bit branches, the bit instructions |
 | `45gs02` | 4510 + quad (`q`) and 32-bit pointer (`[ ]`) forms | MEGA65, the default |
 
@@ -298,7 +299,7 @@ the Makefile defines its top CPU (`CPU_<top>`, `CPU_CEIL`) and its
 feature defines (`CMOS_SUPPORT`, `MEGA_SUPPORT`).  A build must not
 contain instruction paths, tables or decode logic for a CPU outside
 its set.  This keeps the binary small on constrained targets, and
-keeps the C64 builds untouched by the MEGA65's larger CPU.
+keeps the C64 and C128 builds untouched by the MEGA65's larger CPU.
 
 **Current status:** the generated tables come in one block per CPU set
 (`.ifdef CPU_<top>`); code paths use the feature defines and the
