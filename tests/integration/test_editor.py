@@ -13,15 +13,6 @@ import pytest
 from c64emu import C64Emu
 
 
-def make_emu(cse_prg):
-    """Fresh C64Emu with the 6510 PRG loaded + editor initialized."""
-    prg, map_path = cse_prg
-    emu = C64Emu()
-    emu.load_prg(prg, map_path)
-    emu.init_cse(editor=True)
-    return emu
-
-
 def insert_text(emu, text):
     """Insert a PETSCII string into the editor gap buffer."""
     emu.insert_text(text)
@@ -71,7 +62,7 @@ class TestSmartIndent:
 
     def test_return_eol(self, cse_prg):
         """RETURN at end of instruction line → CR + tab."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, b"LDA #1")
         type_keys(emu, b"\r")
         assert read_back(emu) == b"LDA #1\r\xa0"
@@ -80,7 +71,7 @@ class TestSmartIndent:
 
     def test_return_bol_before_label(self, cse_prg):
         """RETURN at col 0 before label → just CR, label stays put."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         insert_text(emu, b"MAIN:")
         type_keys(emu, [0x13])  # HOME
         type_keys(emu, b"\r")
@@ -88,7 +79,7 @@ class TestSmartIndent:
 
     def test_return_bol_empty(self, cse_prg):
         """RETURN on empty line at col 0 → just CR."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, b"\r")
         assert read_back(emu) == b"\r"
 
@@ -96,7 +87,7 @@ class TestSmartIndent:
 
     def test_split_strips_left_tab(self, cse_prg):
         """Split after gutter: left tab stripped, new line gets tab."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         insert_text(emu, b"\xa0RTS")
         type_keys(emu, [0x13])  # HOME
         type_keys(emu, [0x1D])  # RIGHT over tab
@@ -107,7 +98,7 @@ class TestSmartIndent:
 
     def test_colon_in_comment_no_strip(self, cse_prg):
         """Typing ':' at EOL after ';' does NOT strip gutter."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, [0xA0])
         type_keys(emu, b"; NOTE:")
         # Semicolon in line → colon is in a comment, gutter stays
@@ -115,7 +106,7 @@ class TestSmartIndent:
 
     def test_colon_mid_line_no_strip(self, cse_prg):
         """Typing ':' mid-line does NOT strip gutter."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, [0xA0])       # tab
         type_keys(emu, b"LDA #")
         # Now insert content AFTER cursor position via raw insert
@@ -129,7 +120,7 @@ class TestSmartIndent:
 
     def test_colon_at_return(self, cse_prg):
         """RETURN after colon: label at col 0, new line gets tab."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, [0xA0])  # tab (sets ed_cur_col = TAB_WIDTH)
         type_keys(emu, b"MAIN:")
         type_keys(emu, b"\r")
@@ -152,14 +143,14 @@ def col(emu):
 class TestTwoTabs:
 
     def test_the_key_inserts_itself_to_the_next_stop(self, cse_prg, tab):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, b"X" + bytes([tab]) + b"Y")
         assert read_back(emu) == b"X" + bytes([tab]) + b"Y"
         assert col(emu) == 9
         assert emu.screen_text(0).startswith("x       y")      # the gap to the stop
 
     def test_right_and_del_cross_it_in_one_step(self, cse_prg, tab):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         insert_text(emu, bytes([tab]) + b"A")
         type_keys(emu, [0x13, 0x1D])            # HOME, RIGHT over the tab
         assert col(emu) == 8
@@ -167,12 +158,12 @@ class TestTwoTabs:
         assert read_back(emu) == b"A" and col(emu) == 0
 
     def test_colon_strips_it_as_the_gutter(self, cse_prg, tab):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, bytes([tab]) + b"LOOP:")
         assert read_back(emu) == b"LOOP:"
 
     def test_a_split_strips_it_and_the_new_line_gets_a0(self, cse_prg, tab):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, b"LOOP:" + bytes([tab]) + b"RTS")
         type_keys(emu, [0x13] + [0x1D] * 5)     # HOME, past "LOOP:"
         type_keys(emu, b"\r")
@@ -185,7 +176,7 @@ class TestEdNew:
     """ed_new clears the buffer and resets state."""
 
     def test_new_clears_content_lines_and_dirty(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         insert_text(emu, b"SOME TEXT\rLINE2")
         emu.jsr(emu.sym("ed_new"))
         assert total_lines(emu) == 1
@@ -212,7 +203,7 @@ class TestEnterEditorSeed:
     def test_seed_on_truly_empty_buffer(self, cse_prg):
         """Empty buffer + enter_editor → exactly one $A0 byte
         seeded, ed_cur_col = TAB_WIDTH, ed_dirty stays 0."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         # Buffer is empty after init_cse(editor=True).
         emu.jsr(emu.sym("enter_editor"))
         assert read_back(emu) == b"\xa0"
@@ -223,7 +214,7 @@ class TestEnterEditorSeed:
         """Loaded source + cursor rewound to start → enter_editor
         must NOT insert a tab.  Simulates the post-`l` state where
         gap_lo == buf_base but content lives in [gap_hi, BUF_END)."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         text = b"LOADED\rTEXT"
         insert_text(emu, text)
         for _ in text:                         # rewound, as ed_load_source leaves it
@@ -310,7 +301,7 @@ class TestBufferOverflow:
         """RETURN mid-content with room for the CR but not the gutter
         tab: the CR lands, the indent does not, so the cursor is at
         column 0 of the new line — ed_cur_col matches the buffer."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         floor = TestBufferOverflow.BUF_FLOOR
         for sym, val in (("buf_base", floor), ("clip_base", floor),   # no clipboard
                          ("gap_lo", floor + 2), ("gap_hi", floor + 3)):
@@ -338,7 +329,7 @@ class TestLeaveEditor:
     cursor, and sets state = ST_REPL."""
 
     def test_round_trip_restores_repl_screen_and_cursor(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         for i in range(1000):
             emu.memory[0x0400 + i] = (i * 7) & 0x7F
         repl_screen = [emu.memory[0x0400 + i] for i in range(1000)]
@@ -364,7 +355,7 @@ class TestReplScreenSave:
         return [emu.memory[0x0400 + i] for i in range(1000)]
 
     def test_the_save_lands_under_the_io_not_in_its_registers(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         repl = self._fill(emu)
         save = emu.sym("REPL_SCREEN")                    # IOBSS: the linker's place
         assert 0xD000 <= save and save + 1000 <= 0xE000
@@ -385,7 +376,7 @@ class TestReplScreenSave:
         """Rows 23-24 show REPL rows max(0, cy - 2) and the next, taken
         from the screen; with the cursor on row 24 the copy overlaps
         its source (rows 22-23 to 23-24), on row 1 it starts at row 0."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         for r in range(25):
             for c in range(40):
                 emu.memory[0x0400 + r * 40 + c] = (r * 3 + c) & 0x3F
@@ -396,7 +387,7 @@ class TestReplScreenSave:
 
     def test_rows_below_the_source_are_blank(self, cse_prg):
         """No clear before the render: ed_render pads every row 0-21."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         for i in range(1000):
             emu.memory[0x0400 + i] = 0x01             # 'a' everywhere
         emu.jsr(emu.sym("enter_editor"))
@@ -429,7 +420,7 @@ def _set_name(emu, name=b"SRC"):
 class TestEdDiskErrors:
 
     def test_save_with_no_drive_returns_1_and_keeps_buffer_dirty(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         insert_text(emu, b"\xa0NOP\r")
         emu.memory[emu.sym("ed_dirty")] = 1
         _set_name(emu)
@@ -439,7 +430,7 @@ class TestEdDiskErrors:
         assert read_back(emu) == b"\xa0NOP\r"
 
     def test_load_with_no_drive_returns_1_and_leaves_empty_buffer(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         insert_text(emu, b"\xa0NOP\r")
         _set_name(emu)
         emu.jsr(emu.sym("ed_load_source"))
@@ -455,7 +446,7 @@ class TestEdDiskOnADrive:
     SRC = b"\xa0LDA #1\r\xa0RTS\r; END"
 
     def _emu(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         _set_name(emu)
         return emu, emu.attach_drive(8)
 
@@ -556,7 +547,7 @@ class TestStatusLineNumber:
     @pytest.mark.parametrize("line,text", [(0, "   1,01"), (999, "1000,01"),
                                            (9998, "9999,01"), (20000, "9999,01")])
     def test_line_field(self, cse_prg, line, text):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         emu.write_word(emu.sym("ed_cur_line"), line)
         emu.memory[emu.sym("ed_cur_col")] = 0
         emu.jsr(emu.sym("ed_render_status"))
@@ -591,7 +582,7 @@ class TestLineStartsOverTheGap:
     def test_prev_line_start_from_after_the_gap(self, cse_prg, lefts=4):
         """From line 3's start (after the gap) to line 2's, the gap in
         line 2 (after D)."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         lo, hi = self._setup(emu, lefts)
         cr = hi + (lefts - 3)                  # line 2's CR, after the gap
         self._scr(emu, cr + 1)                 # line 3 "FG"
@@ -600,7 +591,7 @@ class TestLineStartsOverTheGap:
         assert self._scr(emu) == start
 
     def test_find_line_start(self, cse_prg, lefts=4):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         lo, _ = self._setup(emu, lefts)
         emu.jsr(emu.sym("find_line_start"))
         assert self._scr(emu) == lo - (6 - lefts)
@@ -612,7 +603,7 @@ class TestDirtyMarker:
 
     @pytest.mark.parametrize("keys", [b"A", b"AB\x14"], ids=["printable", "delete"])
     def test_first_edit_draws_the_marker(self, cse_prg, keys):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         self._clean(emu)
         type_keys(emu, keys)
         self._assert_marked(emu)
@@ -620,7 +611,7 @@ class TestDirtyMarker:
     def test_return_that_scrolls_draws_the_marker(self, cse_prg):
         """RETURN on the bottom row scrolls instead of re-rendering the
         rows (and with them the status bar)."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         type_keys(emu, b"\r" * 21)
         self._clean(emu)
         type_keys(emu, b"\r")
@@ -656,7 +647,7 @@ class C64Ed(Ed):
     """The c64 editor: C64Emu, keys through ed_handle_key, screen at $0400."""
 
     def __init__(self, cse_prg):
-        self.emu = make_emu(cse_prg)
+        self.emu = C64Emu.prepared(*cse_prg, editor=True)
 
     def load(self, text):
         """As ed_load_source leaves it: the text in, the gap at the start,
@@ -990,7 +981,7 @@ class TestPrintableKeys:
         (1, [0x20, 0x7E, 0xA1, 0xB0, 0xBF, 0xC1, 0xDA]),
     ])
     def test_the_printable_keys(self, cse_prg, quote, typed):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         emu.memory[emu.sym("ed_quote")] = quote
         ignored = [0x1F, 0x7F, 0x80, 0xC0, 0xDB, 0xFF] + ([] if quote else [0xB0])
         type_keys(emu, sorted(typed + ignored))
@@ -1002,7 +993,7 @@ class TestRenderCharacters:
     io_putc (pet_to_scr) — `@ [ £ ] ↑ ←`, the letters, the C= graphics."""
 
     def test_each_byte_shows_as_the_repl_shows_it(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         text = [0x40, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0xB0, 0xA1, 0xBF,
                 0x41, 0x5A, 0xC1, 0xDA, 0x31, 0x2E]
         insert_text(emu, text + [0x0D])
@@ -1015,7 +1006,7 @@ class TestRenderCharacters:
         """editor.md § Status bar: the file name through pet_to_scr too,
         reversed — `[ £ ] ↑ ←`, a shifted letter and a graphic as the
         REPL shows them; a `,s` suffix stripped."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         name = [0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x41, 0xC1, 0xB0, 0x31, 0x2C, 0x53]
         for i, c in enumerate(name + [0]):
             emu.memory[emu.sym("cur_project_name") + i] = c
@@ -1030,7 +1021,7 @@ class TestRenderCharacters:
         (fs_unit's rule: `0:` is the DOS's drive), the empty name too;
         the longest case, a two-digit unit and 15 characters, ends at
         col 18, and the quote-mode `q` stands at col 20."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         emu.memory[emu.sym("ed_quote")] = 1
         for dev, name, want in [(8, b"PROJ", "8:proj"), (8, b"", "8:"),
                                 (9, b"0:FOO", "9:0:foo"), (30, b"A,S", "30:a"),
@@ -1049,7 +1040,7 @@ class TestRenderCharacters:
         whole in cols 1-15 of the name's 16; col 17 stays blank and the
         work field's `w:` stands at cols 22-23, the cells before it
         blank."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         name = b"10:ABCDEFGHIJKL"
         assert len(name) == 15
         for i, c in enumerate(name + b"\0"):
@@ -1064,7 +1055,7 @@ class TestRenderCharacters:
         """editor.md § Screen layout: `w:` the workspace's start, `-`,
         and workend = clip_base - 1 in cols 29-32, four hex digits, the
         letters lowercase (ed_status_free, st_hex4)."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg, editor=True)
         base = emu.sym("clip_base")
         emu.memory[base], emu.memory[base + 1] = clip_base & 0xFF, clip_base >> 8
         emu.jsr(emu.sym("ed_render_status"))

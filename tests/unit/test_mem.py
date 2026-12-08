@@ -230,8 +230,7 @@ class TestHardwareOnlyContract:
         and the next exchange writes it back under DDR=$FF before
         re-applying the user's DDR."""
         from c64emu import C64Emu
-        emu = C64Emu()
-        emu.load_prg(*cse_prg)
+        emu = C64Emu.prepared(*cse_prg, init=False)
         buf = emu.sym("userland_zp_buf")
         emu.memory[buf] = 0x2F                # the kernel's port in the buffer
         emu.memory[buf + 1] = 0x36

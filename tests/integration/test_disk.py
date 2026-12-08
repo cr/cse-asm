@@ -21,10 +21,7 @@ RTS_STUB = 0x2F00     # callback for the SEQ calls (never reached)
 
 @pytest.fixture
 def emu(cse_prg):
-    prg, map_path = cse_prg
-    e = C64Emu()
-    e.load_prg(prg, map_path)
-    e.init_cse()
+    e = C64Emu.prepared(*cse_prg)
     e.memory[e.sym("cur_device")] = 8
     _set_name(e, b"FOO")
     e.memory[RTS_STUB] = 0x60

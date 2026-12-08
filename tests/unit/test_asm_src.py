@@ -588,9 +588,7 @@ def _c64_assemble(cse_prg, source):
     """Insert `source` into a fresh editor buffer and run asm_assemble.
     Returns (emu, error count)."""
     from c64emu import C64Emu
-    emu = C64Emu()
-    emu.load_prg(*cse_prg)
-    emu.init_cse(editor=True)
+    emu = C64Emu.prepared(*cse_prg, editor=True)
     emu.insert_text([0x0D if ch == "\n" else
                      (ord(ch) - 0x20 if "a" <= ch <= "z" else ord(ch))
                      for ch in source])
@@ -613,8 +611,7 @@ def test_org_over_cse_code_is_refused(cse_prg):
     """CSE's code sits above the source text: `.org` at a CSE routine must
     not overwrite it (it used to, silently)."""
     from c64emu import C64Emu
-    probe = C64Emu()
-    probe.load_prg(*cse_prg)
+    probe = C64Emu.prepared(*cse_prg, init=False)
     target = probe.sym("asm_assemble")
     emu, errors = _c64_assemble(cse_prg, f".org ${target:04x}\n nop\n nop\n rts")
     assert errors == 3

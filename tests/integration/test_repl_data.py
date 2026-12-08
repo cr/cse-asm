@@ -27,10 +27,7 @@ TUNE = b"\x00\x10" + DATA      # a PRG: load address $1000
 
 @pytest.fixture
 def emu(cse_prg):
-    prg, map_path = cse_prg
-    e = C64Emu()
-    e.load_prg(prg, map_path)
-    e.init_cse(editor=True)
+    e = C64Emu.prepared(*cse_prg, editor=True)
     e.set_cursor(SCREEN_ROW, 0)
     e.memory[e.sym("cur_device")] = 8
     e.memory[e.sym("asm_cpu")] = 1

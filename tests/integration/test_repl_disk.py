@@ -25,10 +25,7 @@ def emu(cse_prg):
     """CSE-initialised C64Emu with a 1541 as device 8 (cur_device),
     block size $0010, cursor on row 5; the editor's buffer set up, as
     the cold start leaves it (clip_base: `l`'s pre-check reads it)."""
-    prg, map_path = cse_prg
-    e = C64Emu()
-    e.load_prg(prg, map_path)
-    e.init_cse(editor=True)
+    e = C64Emu.prepared(*cse_prg, editor=True)
     e.set_cursor(SCREEN_ROW, 0)
     e.write_word(e.sym("block_size"), 0x0010)
     e.memory[e.sym("cur_device")] = 8

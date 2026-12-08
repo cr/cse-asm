@@ -22,10 +22,7 @@ def _run_step(cse_prg, target_lo, target_hi):
     run_user at top level.  In this test we stop at the exec_line
     rts (no main_loop) and observe step_bp[0] directly.
     """
-    prg, map_path = cse_prg
-    emu = C64Emu()
-    emu.load_prg(prg, map_path)
-    emu.init_cse()
+    emu = C64Emu.prepared(*cse_prg)
 
     sb = emu.sym("step_bp")
     dr = emu.sym("dbg_reason")

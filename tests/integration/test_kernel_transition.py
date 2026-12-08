@@ -31,22 +31,10 @@ IU_TRANSIT = 0x40   # in_userland in a transition (main.md § NMI dispatch)
 
 # ── Fixtures and helpers ─────────────────────────────────────────
 
-_LOADED = {}
-
-
-def _loaded(cse_prg):
-    """The PRG loaded, not started: loaded once per build, copied."""
-    key = tuple(map(str, cse_prg))
-    if key not in _LOADED:
-        e = C64Emu()
-        e.load_prg(*cse_prg)
-        _LOADED[key] = e
-    return copy.deepcopy(_LOADED[key])
-
-
 @pytest.fixture
 def emu(cse_prg):
-    return _loaded(cse_prg)
+    """The PRG loaded, not started."""
+    return C64Emu.prepared(*cse_prg, init=False)
 
 
 def _bp_count(e):

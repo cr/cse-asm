@@ -19,10 +19,7 @@ HEAP = 2304
 
 @pytest.fixture
 def emu(cse_prg):
-    prg, map_path = cse_prg
-    e = C64Emu()
-    e.load_prg(prg, map_path)
-    e.init_cse(editor=True)
+    e = C64Emu.prepared(*cse_prg, editor=True)
     e.set_cursor(2, 0)
     e.memory[e.sym("asm_cpu")] = 1
     e.write_word(e.sym("cur_addr"), 0x3000)

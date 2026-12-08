@@ -18,15 +18,6 @@ from c64emu import C64Emu, SCREEN, COLS, ROWS, COLOR_RAM
 USER_ZP = range(0xFB, 0xFF)      # the C64's free user ZP (userland_contract.md § 2)
 
 
-def make_emu(cse_prg):
-    """Fresh C64Emu with the 6510 PRG loaded + screen initialized."""
-    prg, map_path = cse_prg
-    emu = C64Emu()
-    emu.load_prg(prg, map_path)
-    emu.init_cse()
-    return emu
-
-
 def fill_row(emu, row, sc):
     base = SCREEN + row * COLS
     for c in range(COLS):
@@ -43,7 +34,7 @@ def row_is(emu, row, sc):
 def test_the_default_theme_is_concrete(cse_prg):
     """The default THEME is CONCRETE, cbf: grey, dark grey, light grey
     (screen.md § Theme System)."""
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     assert [emu.memory[emu.sym(n)] for n in ("theme_border", "theme_bg", "theme_fg")] \
         == [0xC, 0xB, 0xF]
 
@@ -51,7 +42,7 @@ def test_the_default_theme_is_concrete(cse_prg):
 def test_restore_colors(cse_prg):
     """Border, background, the KERNAL's character colour and the colour
     RAM from the theme (init_cse runs it)."""
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     fg = emu.memory[emu.sym("theme_fg")]
     assert emu.memory[0xD020] == emu.memory[emu.sym("theme_border")]
     assert emu.memory[0xD021] == emu.memory[emu.sym("theme_bg")]
@@ -62,7 +53,7 @@ def test_restore_colors(cse_prg):
 # ── reset_screen ────────────────────────────────────────────────────────────
 
 def test_reset_screen_clears_and_homes_the_cursor(cse_prg):
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     fill_row(emu, 0, 0x01)
     fill_row(emu, 24, 0x01)
     emu.set_cursor(10, 20)
@@ -92,7 +83,7 @@ class TestKernalScreenReset:
             emu.memory[0xD9 + r] = 0x00 if r & 1 else 0x80
 
     def test_it_resets_the_screen_editor_state(self, cse_prg):
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg)
         self._poison(emu)
         emu.jsr(emu.sym("kernal_screen_reset"))
         assert [emu.memory[a] for a in (0xC6, 0xD4, 0xD5, 0xD8, 0xCE)] == [0, 0, 39, 0, 0]
@@ -102,7 +93,7 @@ class TestKernalScreenReset:
     def test_then_plot_lands_on_the_row(self, cse_prg):
         """The guarantee hygiene_after_userland relies on: after it,
         PLOT(10, 5) lands on row 10's address, col 5."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg)
         self._poison(emu)
         emu.jsr(emu.sym("kernal_screen_reset"))
         emu._cpu.x, emu._cpu.y, emu.carry = 10, 5, False
@@ -113,7 +104,7 @@ class TestKernalScreenReset:
     def test_reset_screen_does_NOT_touch_kernal_zp(self, cse_prg):
         """reset_screen keeps the KERNAL's line-link state: cold init and
         `x` rely on it for the CHROUT that follows."""
-        emu = make_emu(cse_prg)
+        emu = C64Emu.prepared(*cse_prg)
         self._poison(emu)
         emu.jsr(emu.sym("reset_screen"))
         assert [emu.memory[a] for a in (0xC6, 0xD4, 0xD5, 0xD8, 0xCE)] == \
@@ -125,7 +116,7 @@ class TestKernalScreenReset:
 # ── newline, its scroll ──────────────────────────────────────────────────────
 
 def test_newline_advances_a_row(cse_prg):
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     fill_row(emu, 0, 0x02)
     emu.set_cursor(5, 10)
     emu.jsr(emu.sym("newline"))
@@ -135,7 +126,7 @@ def test_newline_advances_a_row(cse_prg):
 
 def test_newline_scrolls_at_the_bottom(cse_prg):
     """The scroll keeps the user's $FB–$FE (userland_contract.md § 2)."""
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     fill_row(emu, 1, 0x01)
     for a in USER_ZP:
         emu.memory[a] = 0x55
@@ -150,7 +141,7 @@ def test_the_scroll_moves_every_row(cse_prg):
     """screen.md § newline: at the last row one row up, the last
     cleared; the user's $FB–$FE untouched.  (scroll_up's test until
     C7b inlined it in newline, its one caller.)"""
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     for r in range(ROWS):
         fill_row(emu, r, r + 1)
     for a in USER_ZP:
@@ -167,7 +158,7 @@ def test_the_scroll_moves_every_row(cse_prg):
 # ── cursor_show / cursor_hide ──────────────────────────────────────────────
 
 def test_cursor_show_inverts_the_cell_and_hide_restores_it(cse_prg):
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     emu.set_cursor(5, 10)
     addr = SCREEN + 5 * COLS + 10
     emu.memory[addr] = 0x04
@@ -185,7 +176,7 @@ def test_vic_reset(cse_prg):
     font), $D015 = 0 (sprites off), $D01A = 0 (VIC IRQs off), $D019 =
     $0F (the latches acked), $DD00 bits 1-0 = %11 (VIC bank 0) with the
     serial and RS-232 lines in bits 2-5 kept."""
-    emu = make_emu(cse_prg)
+    emu = C64Emu.prepared(*cse_prg)
     regs = (0xD011, 0xD016, 0xD018, 0xD015, 0xD01A)
     for r, v in zip(regs, (0x00, 0x00, 0x00, 0xFF, 0xFF)):
         emu.memory[r] = v                                # as user code left them

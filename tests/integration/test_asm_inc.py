@@ -25,10 +25,7 @@ LDTND = 0x98                   # KERNAL: number of open logical files
 def emu(cse_prg):
     """CSE with the editor, a 1541 as device 8 (cur_device), the
     project `proj`, the cursor on row 2."""
-    prg, map_path = cse_prg
-    e = C64Emu()
-    e.load_prg(prg, map_path)
-    e.init_cse(editor=True)
+    e = C64Emu.prepared(*cse_prg, editor=True)
     e.set_cursor(SCREEN_ROW, 0)
     e.memory[e.sym("cur_device")] = 8
     e.memory[e.sym("asm_cpu")] = 1

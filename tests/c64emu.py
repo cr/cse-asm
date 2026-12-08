@@ -416,6 +416,25 @@ class C64Emu(EmuBase):
         # -- stack --
         self._cpu.sp = 0xFF
 
+    _PREPARED = {}
+
+    @classmethod
+    def prepared(cls, prg_path, map_path=None, *, init=True, editor=False):
+        """A copy of one prepared machine per PRG (testing.md § The
+        suite's budget): loaded (load_prg), and with `init` CSE's
+        cold-init routines run (init_cse, with `editor` ed_ensure_init
+        too).  The machine is prepared once per build and mode; each
+        call returns a deep copy (~0.4 ms against ~4 ms fresh)."""
+        prg = pathlib.Path(prg_path)
+        key = (str(prg), str(map_path), prg.stat().st_mtime_ns, init, editor)
+        if key not in cls._PREPARED:
+            e = cls()
+            e.load_prg(prg, map_path)
+            if init:
+                e.init_cse(editor=editor)
+            cls._PREPARED[key] = e
+        return copy.deepcopy(cls._PREPARED[key])
+
 
     def _set_line_ptrs(self, row):
         """Set KERNAL screen/color line pointers for the given row."""
