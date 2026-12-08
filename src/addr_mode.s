@@ -164,34 +164,6 @@ _au_fwd_narrow:
         rts
 .endif
 
-; ─── _au_ind_zp_shape ─────────────────────────────────────────────────────────
-; After an indirect operand's expression: is the shape zero-page-only —
-; `(e),…` (INY, ZPIZ), or on m65 `(e,sp),y`?  C=1 yes.  Y kept.
-_au_ind_zp_shape:
-        tya
-        pha
-        jsr asm_skip_ws
-        cmp #SC_RPAR
-        bne @comma
-        jsr _au_next_ws         ; `)` then `,`: (e),y / (e),z
-        cmp #SC_COMM
-        bne @no
-        beq @yes
-@comma:
-.ifdef MEGA_SUPPORT
-        cmp #SC_COMM            ; `,` then `S`: (e,sp),y
-        bne @no
-        jsr _au_next_ws
-        cmp #SC_S
-        beq @yes
-.endif
-@no:    clc
-        .byte $24               ; BIT zp: skip the sec
-@yes:   sec
-        pla
-        tay
-        rts
-
 ; ─── _au_read_val ────────────────────────────────────────────────────────────
 ; Parse an operand value via expr_eval_nb from asm_ptr + Y.  asm_ptr is
 ; expr_ptr and asm_opr expr_val (zp.s): the evaluator reads and advances
@@ -393,30 +365,51 @@ mode_parse:
         bcc @syn                ;   comment marker); X (the mode) kept
         rts
 .ifdef HAS_ZONE_D                       ; (ZPREL and far end in a branch:
-@syn:   jmp asm_syntax_error            ;   here, in reach of m65's ISPY)
-.endif
+@syn:   jmp asm_syntax_error            ;   here, in reach of the indirect
+.endif                                  ;   family; m65's ISPY via @y_syn)
 
         ; ── Indirect family: '(' ─────────────────────────────────────────────
 @indirect:
         jsr _au_next_ws         ; past '('
         jsr _au_read_val        ; parse expression → asm_opr, A=0(ZP)/1(ABS)
-        beq @ind_1b             ; narrow → 1-byte indirect
-        jsr _au_ind_zp_shape    ; wide: a zero-page-only shape takes a
-        bcc @ind_abs            ;   forward pointer narrow
+        beq @ind_1b             ; narrow → 1-byte indirect (Y = 0)
+        ; Wide: a zero-page-only shape — `(e),…` (INY, ZPIZ), on m65
+        ; also `(e,sp),y` — takes a forward pointer narrow.  The shape is
+        ; peeked from Y = 0; both outcomes go back there.
+        jsr asm_skip_ws
+.ifdef MEGA_SUPPORT
+        cmp #SC_RPAR
+        beq @rpar
+        cmp #SC_COMM            ; `,` then `S`: (e,sp),y
+        bne @wide
+        jsr _au_next_ws
+        cmp #SC_S
+        bne @wide
+        beq @zp_shape           ; (always)
+@rpar:
+.else
+        cmp #SC_RPAR
+        bne @wide
+.endif
+        jsr _au_next_ws         ; `)` then `,`: (e),y / (e),z
+        cmp #SC_COMM
+        bne @wide
+@zp_shape:
 .ifdef HAS_ZONE_D
         jsr _au_fwd_narrow
         beq @ind_1b
 .else
         lda expr_fwd            ; _au_fwd_narrow's rule, inline
-        beq @ind_abs            ; not a forward reference
+        beq @wide               ; not a forward reference
         lda asm_pass
         beq @ind_1b             ; pass 0: narrow
         lda asm_opr+1
         beq @ind_1b             ; pass 1: narrow when it fits a byte
 .endif
 
-@ind_abs:
+@wide:
         ; 2-byte: ($nnnn) or ($nnnn,X)  (asm_opr already set)
+        ldy #0
         jsr asm_skip_ws
         ldx #MODE_IND
         cmp #SC_COMM
@@ -424,8 +417,21 @@ mode_parse:
         ldx #MODE_AIX           ; ($nnnn,X) → AIX
         bne @ixn                ; (always)
 
+@inx:                           ; (here: in reach of @ix)
+.ifdef MEGA_SUPPORT
+        jsr _au_next_ws         ; past ','
+        cmp #SC_S
+        beq @ispy
+        ldx #MODE_INX           ; ($nn,X) → INX
+        bne @ix                 ; (always)
+.else
+        ldx #MODE_INX           ; ($nn,X) → INX
+        bne @ixn                ; (always)
+.endif
+
 @ind_1b:
         ; 1-byte indirect: ZPI / INX / INY  (asm_opr already set by _au_read_val)
+        ldy #0
         jsr asm_skip_ws
         cmp #SC_COMM
         beq @inx                ; ($nn,X) → INX
@@ -450,19 +456,7 @@ mode_parse:
         ldx #MODE_INY           ; ($nn),Y → INY
 @y_end: cmp #SC_Y               ; X = the mode
         beq @iny_check
-        bne @syn
-
-@inx:
-.ifdef MEGA_SUPPORT
-        jsr _au_next_ws         ; past ','
-        cmp #SC_S
-        beq @ispy
-        ldx #MODE_INX           ; ($nn,X) → INX
-        bne @ix                 ; (always)
-.else
-        ldx #MODE_INX           ; ($nn,X) → INX
-        bne @ixn                ; (always)
-.endif
+@y_syn: bne @syn                ; (m65: ISPY's refusals, a hop to @syn)
 
 .ifdef MEGA_SUPPORT
 @ispy:                          ; ($nn,SP),Y or ($nn,S),Y → ISPY
@@ -473,10 +467,10 @@ mode_parse:
         iny                     ; past 'P'
 :       jsr asm_skip_ws
         cmp #SC_RPAR
-        bne @syn
+        bne @y_syn
         jsr _au_next_ws         ; past ')'
         cmp #SC_COMM
-        bne @syn
+        bne @y_syn
         jsr _au_next_ws         ; past ','
         ldx #MODE_ISPY
         bne @y_end              ; (always)
