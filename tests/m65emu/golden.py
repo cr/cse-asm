@@ -6,7 +6,7 @@ Contract source: [doc/testing.md § M65Emu](../../doc/testing.md#m65emu--the-m65
 
 dev/capture_m65_golden.py records, in xmega65, one case per
 instruction sequence into tests/fixtures/golden/m65_cpu.json;
-tests/unit/test_mpu45gs02.py replays each case on MPU45GS02.
+tests/unit/test_m65_mpu45gs02.py replays each case on MPU45GS02.
 
 The file:
     source    the xmega65 version, the date, the instruction fixture

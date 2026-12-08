@@ -1,4 +1,4 @@
-"""test_mpu45gs02.py — MPU45GS02, M65Emu's 45GS02 CPU (layer 1).
+"""test_m65_mpu45gs02.py — MPU45GS02, M65Emu's 45GS02 CPU (layer 1).
 
 Owner: doc/build_system.md
 

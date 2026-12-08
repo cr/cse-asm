@@ -1,4 +1,4 @@
-"""test_m45_ops.py — the raw-byte macros of src/m45_ops.inc.
+"""test_m65_m45_ops.py — the raw-byte macros of src/m45_ops.inc.
 
 Owner: doc/platform_layer.md
 

@@ -5,8 +5,8 @@ Owner: doc/build_system.md
 Contract source: [build_system.md § The release bundle](../../doc/build_system.md#the-release-bundle):
 `make bundle` leaves exactly the nine release files in build/dist/ (each platform's
 release writes its own there; the bundle is the three),
-named `cse-<platform>[-<cpu>[-exo]].prg` (a platform's default CPU
-without its part) and `cse-<platform>.d64` / `.d71` / `.d81`; each PRG
+named `cse-<platform>[-exo].prg` and `cse-<platform>.d64` / `.d71` /
+`.d81`; each PRG
 is its release build byte for byte; the D64 holds the c64's exomizer
 build (6510) as `cse` (the c64-6502 build retired 2026-12-06),
 the D71 the c128's boot stub as `autoboot.c128`, then its exomized

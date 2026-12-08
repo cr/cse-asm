@@ -1,4 +1,4 @@
-"""test_xmega65.py — the xmega65 driver's `run_to` (Tier U).
+"""test_m65_xmega65.py — the xmega65 driver's `run_to` (Tier U).
 
 Owner: doc/build_system.md
 

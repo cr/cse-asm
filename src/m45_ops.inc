@@ -10,7 +10,7 @@
 ; (dev/audit_platform_literals.py) refuses such a byte in any other
 ; file, and M65Emu's clean mode admits, inside CSE's code, only the
 ; 6502's opcodes and these macros' (tests/m65emu/m45_ops.py assembles
-; them; tests/unit/test_m45_ops.py pins each against the compendium).
+; them; tests/unit/test_m65_m45_ops.py pins each against the compendium).
 ; Only the m65 platform bodies use them.
 
 .ifndef M45_OPS_INC

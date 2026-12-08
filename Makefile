@@ -211,6 +211,15 @@ ifeq ($(_STUB_CODE),)
   _STUB_CODE := $(STUB_THEME)
 endif
 
+# Every platform (no PLATFORM) with a three-digit THEME: refused before
+# anything builds — the c128 takes five (run and size are the c64's).
+ifdef _ALL_PLATFORMS
+  ifeq ($(words $(shell printf '%s' "$(_THEME_CODE)" | sed 's/./& /g')),3)
+    ifneq ($(filter all release debug disk test,$(or $(MAKECMDGOALS),all)),)
+      $(error THEME=$(THEME): three digits are the C64's and the m65's, the c128 takes five — name PLATFORM=c64 or PLATFORM=m65, or give five digits)
+    endif
+  endif
+endif
 ifeq ($(PLATFORM),c128)
   ifneq ($(words $(shell printf '%s' "$(_THEME_CODE)" | sed 's/./& /g')),5)
     $(error THEME=$(THEME): the c128 build needs five hex digits (the VIC's border, background, text, then the VDC's background, text))
@@ -280,7 +289,7 @@ release:
 	@$(MAKE) --no-print-directory _d71
 else
 release:
-	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=release _LABEL="6510  cse.prg"
+	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=release _LABEL="c64   cse-c64.prg"
 	@$(MAKE) --no-print-directory _dist
 endif
 
@@ -303,7 +312,7 @@ debug:
 	@$(MAKE) --no-print-directory _one PLATFORM=c128 _PROFILE=debug _LABEL="c128  cse-c128.prg"
 else
 debug:
-	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=debug _LABEL="6510  cse.prg"
+	@$(MAKE) --no-print-directory _one CPU=6510  _PROFILE=debug _LABEL="c64   cse-c64.prg"
 endif
 
 # -----------------------------------------------------------------------
@@ -566,7 +575,8 @@ else
 	  -8 $(C128_RUN_D71)
 endif
 else
-run: release
+run:
+	@$(MAKE) --no-print-directory release PLATFORM=c64
 	$(VICE) -kernal $(KERNAL_IMG) -basic $(BASIC_IMG) -chargen $(CHARGEN_IMG) \
 	  $(VICE_ROMFLAGS) \
 	  -autostart $(DIST)/cse-c64.prg \
@@ -634,8 +644,8 @@ size:
 	@BUILD=$(ROOT)build/release/c128 PRG=$(ROOT)build/release/c128/cse-c128.prg $(PYTHON) $(DEV)/size_report.py --platform c128
 else
 size:
-	@$(MAKE) --no-print-directory _one CPU=$(CPU) _PROFILE=release _LABEL="$(CPU) $(PRG_NAME)"
-	@BUILD=$(ROOT)build/release/$(_$(CPU)_SUBDIR) $(PYTHON) $(DEV)/size_report.py
+	@$(MAKE) --no-print-directory _one CPU=$(CPU) _PROFILE=release _LABEL="c64   $(PRG_NAME)"
+	@BUILD=$(ROOT)build/release/c64 PRG=$(ROOT)build/release/c64/cse-c64.prg $(PYTHON) $(DEV)/size_report.py
 endif
 
 # -----------------------------------------------------------------------

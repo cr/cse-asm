@@ -122,3 +122,20 @@ def test_a_modules_platform_by_its_path():
     assert module_platform(ROOT / "tests/emulator/test_c128_d71.py") == "c128"
     assert module_platform(ROOT / "tests/unit/test_asm_m65.py") == "m65"
     assert module_platform(ROOT / "tests/integration/test_repl.py") is None
+
+
+def test_a_module_of_the_m65s_tools_alone_names_m65():
+    """conftest's --platform keys on the path: a module that imports
+    only the m65's tools (m65emu, xmega65, the 45GS02 CPU) and no other
+    platform's harness must name m65, or `make test PLATFORM=c64` runs
+    it (test_xmega65.py, test_mpu45gs02.py and test_m45_ops.py did,
+    until Code review 12's T5)."""
+    import re
+    from conftest import ROOT, module_platform
+    m65_only = re.compile(r"^\s*(from|import)\s+(m65emu|xmega65|mpu45gs02)\b", re.M)
+    other = re.compile(r"^\s*(from|import)\s+(c64emu|c128emu)\b", re.M)
+    stray = [p.relative_to(ROOT) for d in ("unit", "integration")
+             for p in sorted((ROOT / "tests" / d).glob("test_*.py"))
+             if m65_only.search(t := p.read_text()) and not other.search(t)
+             and module_platform(p) is None]
+    assert stray == []

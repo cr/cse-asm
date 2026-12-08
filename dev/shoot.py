@@ -102,9 +102,9 @@ def c64_build(theme):
     """build/shots/c64/<theme>/cse.prg: the c64 release build with the theme."""
     dst = HERE / "c64" / theme / "cse.prg"
     if not dst.exists():
-        shutil.rmtree(ROOT / "build/release/6510", ignore_errors=True)
-        subprocess.run(["make", "-s", "release", f"THEME={theme}"], cwd=ROOT, check=True,
-                       capture_output=True)
+        # the build's flags stamp (THEME among them) rebuilds a changed theme
+        subprocess.run(["make", "-s", "release", "PLATFORM=c64", f"THEME={theme}"],
+                       cwd=ROOT, check=True, capture_output=True)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / "build/release/c64/cse-c64.prg", dst)
     return dst

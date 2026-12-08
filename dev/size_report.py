@@ -12,7 +12,7 @@ Reads the ld65 map file and debug file to produce:
 
 `--platform m65` / `c128` reports that build (no C64 map: its regions
 are memory_design.md § Memory Map — m65's / — c128's, in banks); $BUILD
-is the build directory (default build/release/c64), $PRG the PRG (default $BUILD/cse.prg).
+is the build directory (default build/release/c64), $PRG the PRG (default $BUILD/cse-<platform>.prg).
 """
 
 import re
@@ -74,11 +74,12 @@ def main():
     BUILD = os.environ.get("BUILD", os.path.join(ROOT, "build", "release", "c64"))
     MAP   = os.path.join(BUILD, "cse.map")
     DBG   = os.path.join(BUILD, "cse.dbg")
-    PRG   = os.environ.get("PRG", os.path.join(BUILD, "cse.prg"))
     PLATFORM = sys.argv[sys.argv.index("--platform") + 1] if "--platform" in sys.argv else "c64"
+    PRG   = os.environ.get("PRG", os.path.join(BUILD, f"cse-{PLATFORM}.prg"))
 
     if not os.path.exists(MAP):
-        print("ERROR: build/cse.map not found. Run: make clean && make", file=sys.stderr)
+        print(f"ERROR: {MAP} not found. Run: make release PLATFORM={PLATFORM}",
+              file=sys.stderr)
         sys.exit(1)
 
     segments = read_segments(DBG)

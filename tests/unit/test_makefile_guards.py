@@ -358,3 +358,59 @@ def test_make_test_runs_every_tier_of_every_platform():
     assert "--platform=m65" in line and "tests/emulator" in line and "tests/c128" not in line
     line = _test_line("PLATFORM=c64")
     assert "--platform=c64" in line and "tests/emulator" not in line and "tests/c128" not in line
+
+
+# ── the size and run tools name the PRGs the release writes (Code review 12, T) ──
+
+import sys                                                      # noqa: E402
+sys.path.insert(0, str(ROOT / "dev"))
+import size_trend                                               # noqa: E402
+
+_TREND_PLATFORM = {"c64-6510": "c64", "m65-45gs02": "m65", "c128-6510": "c128"}
+
+
+@pytest.mark.parametrize("build", list(_TREND_PLATFORM))
+def test_size_trend_reads_the_prg_the_release_links(build):
+    """build_system.md § Size gate, *Size trend*: dev/size_trend.py's
+    BUILDS name the directory and PRG `make release` links (89a63183
+    renamed the C64's and the script failed: Maintenance item 11 could
+    not run)."""
+    d, prg = size_trend.BUILDS[build]
+    r = _make_n("release", f"PLATFORM={_TREND_PLATFORM[build]}")
+    assert r.returncode == 0, r.stderr
+    assert re.search(rf"^ld65 .*-o {re.escape(str(ROOT / d / prg))}( |$)", r.stdout, re.M), (d, prg)
+
+
+@pytest.mark.parametrize("platform", ["c64", "m65", "c128", None])
+def test_size_reports_the_platforms_prg(platform):
+    """build_system.md § Build targets: `make size` reports the
+    platform's release PRG (the c64's without PLATFORM)."""
+    r = _make_n("size", *([f"PLATFORM={platform}"] if platform else []))
+    assert r.returncode == 0, r.stderr
+    p = platform or "c64"
+    line, = [ln for ln in r.stdout.splitlines() if "size_report.py" in ln]
+    assert f"PRG={ROOT}/build/release/{p}/cse-{p}.prg" in line, line
+
+
+def test_run_without_platform_builds_the_c64_only():
+    """build_system.md § Build targets: `run` without PLATFORM is the
+    c64's — one release, not three (a five-digit-only c128 theme then
+    cannot stop a C64 run)."""
+    r = _make_n("run")
+    assert r.returncode == 0, r.stderr
+    prgs = set(re.findall(r"build/release/(\w+)/cse-\w+\.prg", r.stdout))
+    assert prgs == {"c64"}, prgs
+
+
+@pytest.mark.parametrize("goal", ["release", "debug", "disk", "test"])
+def test_a_three_digit_theme_without_platform_is_refused_up_front(goal):
+    """build_system.md § Themes: three digits are the C64's and the
+    m65's, five the c128's; with every platform a three-digit THEME is
+    refused before anything builds — naming PLATFORM — instead of
+    building the C64 and failing at the c128.  `run` and `size` (the
+    c64's) take it."""
+    r = _make_n(goal, "THEME=fc0")
+    assert r.returncode != 0 and "PLATFORM" in r.stderr, r.stderr
+    assert "ca65" not in r.stdout
+    assert _make_n("run", "THEME=fc0").returncode == 0
+    assert _make_n(goal, "THEME=fc0", "PLATFORM=c64").returncode == 0

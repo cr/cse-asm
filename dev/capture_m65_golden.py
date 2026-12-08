@@ -7,7 +7,7 @@ Runs one short instruction sequence per case in xmega65 (headless,
 single-stepped over its uartmon socket) and writes
 tests/fixtures/golden/m65_cpu.json: per case the registers and the
 memory differences before and after the instruction under test.
-tests/unit/test_mpu45gs02.py replays every case on MPU45GS02
+tests/unit/test_m65_mpu45gs02.py replays every case on MPU45GS02
 (tests/m65emu/golden.py has the file's format).
 
 Each case runs in block 0 ($0000-$1FFF), which BASIC 65's post-boot

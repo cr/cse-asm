@@ -74,7 +74,7 @@ are static Tier U tests in `tests/unit/test_platform_audit.py`:
   after `brk` and data after a transfer are not decoded
   ([platform_layer.md § Raw-byte instructions](platform_layer.md#raw-byte-instructions));
   zero, with unit tests on synthetic sources.  The macros themselves
-  are pinned by `tests/unit/test_m45_ops.py`: each assembles to the
+  are pinned by `tests/unit/test_m65_m45_ops.py`: each assembles to the
   compendium's encoding of the instruction it names.
 - *The trait check* — the same tool: no `.else` / `.elseif` in a
   block whose head tests a platform define (`PLATFORM_C64`, `_M65`,
@@ -162,7 +162,10 @@ Tests live in `tests/emulator/`, outside pyproject.toml's
 `testpaths`, so a plain `pytest` never starts xmega65; they run by
 path (`pytest tests/emulator`) and in `make test`, which runs every
 tier — the main suite, `tests/c128`, Tier X — of every platform, or of
-`PLATFORM=x`'s (build_system.md § Build targets), and are skipped, with the reason, when
+`PLATFORM=x`'s (build_system.md § Build targets; conftest's `--platform`
+keeps a module by its path: one that names `m65` or `c128` is that
+platform's, any other the c64's or shared — so a module of the m65's
+tools alone names m65, `test_m65emu_harness.py` checks it), and are skipped, with the reason, when
 `$(XMEGA65)` (the driver reads the `XMEGA65` environment variable) or
 the SD image is absent.  Boot to the prompt takes about 5–8 s, so
 Tier X holds end-to-end runs on the real machine and the recording of
@@ -643,7 +646,7 @@ own reading of the compendium:
   re-recorded when xmega65 is updated or a case is added, and a
   changed `after` in the diff is a behaviour change of the reference,
   which the commit states.
-- `tests/unit/test_mpu45gs02.py` (Tier U) runs the same sequences on
+- `tests/unit/test_m65_mpu45gs02.py` (Tier U) runs the same sequences on
   `MPU45GS02` and compares registers and memory; it needs neither
   xmega65 nor the ROM.  It also pins the 45GS02-specific behaviour by
   name and checks the decoder against the fixture row for row.

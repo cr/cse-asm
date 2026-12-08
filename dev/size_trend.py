@@ -35,7 +35,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "dev" / "size_baseline.json"
 
 BUILDS = {
-    "c64-6510":   ("build/release/6510", "cse.prg"),
+    "c64-6510":   ("build/release/c64",  "cse-c64.prg"),
     "m65-45gs02": ("build/release/m65",  "cse-m65.prg"),
     "c128-6510":  ("build/release/c128", "cse-c128.prg"),
 }
