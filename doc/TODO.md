@@ -2587,6 +2587,46 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   and Tier X, each skipping with a reason where its tools are missing,
   `PLATFORM=` (or a `TESTS=` selector) restricting it; the suites' time
   budgets (main 70 s, c128 75 s, Tier X 60 s) as one total.
+
+  **Delta (2026-12-08, for the operator's Go):**
+  - **`PLATFORM` unset means all three** for `make` / `all`, `release`,
+    `debug`, `disk`, `test`: the Makefile runs the goal once per
+    platform (c64, c128, m65) by recursion; `PLATFORM=c64|c128|m65`
+    restricts it as today.  (`TARGET=` stays its synonym.)  `make` then
+    leaves all nine files in `build/dist/` — `make bundle` becomes the
+    same as `make` with `build/dist/` emptied first.
+  - **`run`, `size`, `size-trend`'s single-build reports keep needing
+    one platform**: unset, `run` and `size` use the c64 as today (one
+    emulator; one size breakdown) — or refuse with a message naming
+    `PLATFORM=`.  *Question 1: c64 default or refuse.*
+  - **`make test`** = the release and debug builds of the platforms
+    asked for, then pytest over **all three tiers**: the main suite
+    (tests/unit, tests/integration), tests/c128 and Tier X
+    (tests/emulator), in one pytest run.  A tier's tests skip with a
+    reason where its tools are missing (the ROMs, xmega65, x128, the
+    snapshots) and the run's end says so (as the snapshot note does).
+    `pytest` alone keeps today's testpaths (the quick loop).
+  - **`make test PLATFORM=x`** restricts by platform: a test module
+    whose path names `m65` is the m65's, `c128` the c128's, every other
+    one the c64's or shared; shared tests (the bundles' unit tests, the
+    Makefile and doc audits) run for every platform.  Implemented as a
+    conftest option (`--platform`) that deselects the others' modules,
+    the Makefile passing it.  *Question 2: by module name as above, or
+    a `TESTS=main|c128|x` selector by tier instead (no platform
+    filter).*
+  - **CI** runs `make test` too (its Linux runner skips what it lacks,
+    as now) and `make` for the bundle.
+  - **Time:** the full run is the three tiers' sum, ~3 min (70 + 75 + 60
+    s budgets); the per-tier budgets stay.
+  - **Tests first:** test_makefile_guards — `make -n` with no PLATFORM
+    builds all three (`release`, `debug`, `disk`), `PLATFORM=c128` one;
+    `make -n test` passes all three tiers' paths, `PLATFORM=m65` the
+    platform option; the conftest option's selection on a few known
+    modules.
+  - **Docs:** build_system.md (§ Build targets, options table, the
+    release bundle), testing.md (how to run), README (§ Building),
+    CI's comment.
+  - **Cost:** 0 B.
 - [ ] **Bug — a coloured prompt colours the rest of its line and the
   next** (the operator: *"After a colored prompt, the rest of the line
   and the next line are filled with the prompt's text color. It's nice
