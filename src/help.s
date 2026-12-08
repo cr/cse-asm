@@ -41,13 +41,14 @@ CL_KEYWORD = 2                  ; hl_pal's classes (screen.md § The highlightin
 CL_NUMBER  = 3
 CL_COMMENT = 5
 CL_SYMBOL  = 6
+DESC       = 18                 ; help_text.py's DESC_COL: the description's column
 
 .segment "BSS"
 help_top:       .res 1          ; the first text line shown
 help_max:       .res 1          ; the last value help_top may take
 help_row:       .res WIDE       ; one window row, built before it is written
 help_col:       .res WIDE       ;   its colours (put_row leaves the foreground)
-help_len:       .res 1          ; help_draw: the line's length (0: a blank row)
+help_len:       .res 1          ; help_draw: the line's last index (0: a blank row)
 help_split:     .res 1          ;   the index its description begins at, 38 none
 help_new:       .res 1          ;   bit 7: the next token begins an entry;
                                 ;   bit 6 with it: a section header's (the
@@ -157,11 +158,32 @@ help_draw:
         bne @mark
         ror help_new            ; (C = 1) $C0: a header
         bmi @st                 ; always
-@mark:  sty help_split
+@mark:  pha                     ; the description: at index max(Y + 1,
+        sty help_split          ;   DESC + 1) — the blanks before it are
+        iny                     ;   not in the text (help.md § The text);
+        cpy #DESC + 1           ;   d, the indices skipped, onto the
+        bcs :+                  ;   line's end and off rp_ptr, so
+        ldy #DESC + 1           ;   (rp_ptr),y reads on
+:       tya
+        clc
+        sbc help_split          ; d - 1 (C = 1: d >= 1)
+        sty help_split
+        pha
+        adc help_len            ; the line's end + d
+        sta help_len
+        pla
+        eor #$FF                ; rp_ptr - d
+        clc
+        adc rp_ptr
+        sta rp_ptr
+        bcs :+
+        dec rp_ptr+1
+:       pla
 @st:    sta help_row + 1,y      ; from column 2
         cpy help_len
         bcc @ch
-@adv:   jsr next_line
+@adv:   tya                     ; the line's last index: rp_ptr past it
+        jsr next_a
 @put:   jsr colour_row          ; its colours (help.md § The window), the row
         inx
         cpx scr_last_row        ; while X < height - 1
@@ -254,11 +276,12 @@ col_clear:
         bpl @c
         rts
 
-; ── next_line — rp_ptr past the line it points at.  Clobbers A, Y.
+; ── next_line — rp_ptr past the line it points at; next_a — past A
+; codes and the length byte.  Clobbers A, Y.
 next_line:
         ldy #0
         FAR_LDA rp_ptr
-        sec                     ; the length byte too
+next_a: sec                     ; the length byte too
         adc rp_ptr
         sta rp_ptr
         bcc :+

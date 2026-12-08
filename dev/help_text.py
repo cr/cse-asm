@@ -8,8 +8,10 @@ one window line per line, at most MAX_COL characters) and writes
 src/help_text.s: HELP_LINES and help_text, each line a length byte and
 its screen codes in the lower/upper character set, bit 7 set on the
 description's first code and on a section header's first — the markers
-help_draw reads for the colours (help.md § The window, § The text).  A line too long, or a character
-the set has no glyph for, stops it (HelpTextError, naming the line).
+help_draw reads for the colours (help.md § The window, § The text) —
+and without the blanks before a description (help_draw puts it at its
+column).  A line too long, or a character the set has no glyph for,
+stops it (HelpTextError, naming the line).
 
     python3 dev/help_text.py [--out DIR]
 """
@@ -69,11 +71,16 @@ def headers(lines):
 def encode_marked(line, header=False):
     """encode(line) with the markers help_draw clears and reads (help.md
     § The window, Colours): bit 7 on the description's first code, and
-    on the first code of a header line."""
+    on the first code of a header line.  The blanks before a description
+    are left out — help_draw puts it at column max(m + 1, DESC_COL), m
+    the codes before it — all of them when it begins at DESC_COL, all
+    but one when the command column pushes it further right."""
     codes = bytearray(encode(line))
     k = description(line)
     if k is not None:
         codes[k] |= 0x80
+        keep = len(line[:k].rstrip()) if k == DESC_COL else k - 1
+        del codes[keep:k]
     if header and codes:
         codes[0] |= 0x80
     return bytes(codes)
@@ -103,7 +110,7 @@ def render(lines):
            "; The help popup's text (doc/modules/help.md § The text): HELP_LINES",
            "; lines, each a length byte and its screen codes (the lower/upper set),",
            "; bit 7 on the description's first code and on a header's first",
-           "; (help_draw's markers).",
+           "; (help_draw's markers), the blanks before a description left out.",
            "",
            "        .export help_text, HELP_LINES",
            "",

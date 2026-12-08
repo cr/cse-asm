@@ -10,7 +10,7 @@
 | [`src/help.txt`](../../src/help.txt) | implementation — the cheat sheet's text, as the user reads it — the one place it is written; back-link-exempt (every line is shown in the window: no comment syntax) |
 | [`src/help_text.s`](../../src/help_text.s) | generated — the text as screen codes (`make tables`, `dev/help_text.py`); back-link-exempt (generated) |
 | [`dev/help_text.py`](../../dev/help_text.py) | implementation — the generator: `src/help.txt` → `src/help_text.s`, refusing a line too long or a character the charset lacks |
-| [`tests/unit/test_help_text.py`](../../tests/unit/test_help_text.py) | test contract — Tier U: the text's lines, its characters, its headers' colons, its coverage of the commands and directives; the encoding and the description markers; the generated file current |
+| [`tests/unit/test_help_text.py`](../../tests/unit/test_help_text.py) | test contract — Tier U: the text's lines, its characters, its headers' colons, its coverage of the commands and directives; the encoding, the description markers and the blanks left out before a description (decoded, the line again); the generated file current |
 | [`tests/integration/test_m65_help.py`](../../tests/integration/test_m65_help.py) | test contract — Tier I on the m65 PRG (`M65Session`): the window's rows in the three modes, every colour cell — the first token, the options, the description, the rest — against the palette, the keys, the screen given back in the REPL and in the editor, RESTORE |
 | [`tests/emulator/test_m65_help.py`](../../tests/emulator/test_m65_help.py) | test contract — Tier X in xmega65, the newest ROM: the window as M65Emu draws it, the screen given back, the border codes' glyphs in the character ROM |
 
@@ -55,8 +55,8 @@ again; the key that closed the window is consumed (an ESC does not arm
 | `help_max` | 1 | no | the largest `help_top`: the lines that do not fit, or 0 (below 128: `help_top` steps down by `bpl`, an `.assert`) |
 | `help_row` | 40 | no | one window row, built and then written to the screen |
 | `help_col` | 40 | no | its colours, written with it; the foreground between rows (`col_clear`) |
-| `help_len` | 1 | no | `help_draw`: the line's length, 0 for a blank row |
-| `help_split` | 1 | no | `help_draw`: the line's index at which its description begins (the marker), 38 none |
+| `help_len` | 1 | no | `help_draw`: the line's last index (its length, plus the blanks before its description that are not in the text), 0 for a blank row |
+| `help_split` | 1 | no | `help_draw`: the line's index at which its description begins (the marker's, moved to its column), 38 none |
 | `help_new` | 1 | no | bit 7 while the next token begins an entry (`$80` at a line's start and after two blanks), bit 6 with it a section header's (`$C0`: the marker on its first code) |
 
 **Depends on:** screen (`screen_stash` / `screen_unstash`: the screen
@@ -179,7 +179,14 @@ description's first code and on a header's first code** — the markers
 `help_draw` reads for the colours (§ The window), cleared before the
 code reaches the screen; the text has no reverse-video glyph of its
 own, so bit 7 is free.  A header is the first line or a line after a
-blank one (`dev/help_text.py`'s `headers`).  A
+blank one (`dev/help_text.py`'s `headers`).  **The blanks before a
+description are not in the text** — all of them when it begins at
+column 18, all but one when the command column pushes it further
+right: `help_draw` puts the marked code at column max(m + 1, 18), m
+the codes before it (the window row is blanks already), and moves the
+line's end up and `rp_ptr` down by the columns it skipped, so the
+rest of the line reads on (`help_len` is then the line's last index,
+the next line one past it: `next_a`).  A
 line over 37 characters, or a character the charset has no glyph for
 (`|`, `\`, `{`, `}`, `~`, `` ` ``, the underscore), is refused: the
 generator stops.  The line at `help_top` is found by walking the
@@ -194,7 +201,9 @@ with its left corner before it.
 reserve `3.C000` — bank 3, but not in the CSE map (`$C000` is the
 interface ROM) — so `help_draw` reads it through `rp_ptr` as a far
 pointer (`FAR_BANK rp_ptr, BANK_CSE`, `FAR_LDA`).  The text takes no
-room in CSE's window; `help.s`'s code (`KCODE`: cold code, in the
+room in CSE's window, but it is in the PRG (`__FDATA_LOAD__`, about
+1 830 bytes: part of the m65's block budget — the reason the blanks
+before the descriptions are left out); `help.s`'s code (`KCODE`: cold code, in the
 open on m65), its labels (`KDATA`) and its BSS are there
 ([build_system.md § The m65 builds](../build_system.md#the-m65-builds)).
 

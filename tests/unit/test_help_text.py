@@ -74,12 +74,27 @@ def test_the_four_sections_in_order():
     assert tuple(sections()) == SECTIONS
 
 
+def decode(marked):
+    """The line's screen codes as help_draw places them (help.md § The
+    text): the description's marked code at index max(m + 1, DESC_COL),
+    m the codes before it, blanks between; the markers cleared."""
+    out = bytearray()
+    for c in marked:
+        if c & 0x80 and out:
+            out += b"\x20" * (max(len(out) + 1, H.DESC_COL) - len(out))
+        out.append(c & 0x7F)
+    return bytes(out)
+
+
 def test_headers_end_in_a_colon_and_descriptions_are_marked():
     """help.md § The text: a header (the first line, or one after a blank
     line) ends in a colon and is marked by bit 7 on its first code; a
     command's or a directive's description begins at the first
     non-blank at column 18 or later after a blank — bit 7 there; and
-    nowhere else.  A line with no such place has no description."""
+    nowhere else.  A line with no such place has no description.  The
+    blanks before a description are not in the text (all of them at
+    column 18, all but one past it): the marker is on the code after
+    the command column's last non-blank (and its one blank)."""
     lines = TEXT.rstrip("\n").split("\n")
     heads = H.headers(lines)
     assert [ln.split()[0] for ln, h in zip(lines, heads) if h] == [s + ":" for s in SECTIONS]
@@ -88,10 +103,12 @@ def test_headers_end_in_a_colon_and_descriptions_are_marked():
             assert line.split()[0].endswith(":"), line
         k = H.description(line)
         marked = H.encode_marked(line, header)
-        want = sorted({0} if header else set()) + ([k] if k is not None else [])
+        m = None if k is None else (len(line[:k].rstrip()) if k == H.DESC_COL else k - 1)
+        want = sorted({0} if header else set()) + ([m] if m is not None else [])
         assert [i for i, c in enumerate(marked) if c & 0x80] == want, line
-        assert bytes(c & 0x7F for c in marked) == H.encode(line)
+        assert decode(marked) == H.encode(line), line
         if k is not None:
+            assert len(marked) == len(line) - (k - m), line
             assert k >= H.DESC_COL and line[k - 1] == " " and line[k] != " ", line
     for name, body in sections().items():
         if name in ("repl", "directives"):
@@ -99,6 +116,9 @@ def test_headers_end_in_a_colon_and_descriptions_are_marked():
     assert H.description("4.2000            flat: bank.addr") == 18
     assert H.description("M [mb:xxxx d030:xx] the map") == 20
     assert H.description("4.2000") is None
+    assert H.encode_marked("ab                desc") == bytes([1, 2, 0x84, 5, 19, 3])
+    assert H.encode_marked("M [mb:xxxx d030:xx] the map")[:20] == (
+        H.encode("M [mb:xxxx d030:xx]") + bytes([0x80 | 0x14]))
 
 
 def test_every_repl_command_has_its_line():
