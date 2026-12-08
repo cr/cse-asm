@@ -2299,14 +2299,16 @@ would cost workspace beyond its estimate comes back for a decision.
 ## v1.2 — roadmap (branch `dev`, 2026-11-29)
 
 The operator's choice of 2026-11-29, after v1.1's tag: v1.2 tightens
-the **edit–assemble–debug loop, the assembler first**.  This is a
-roadmap, not yet a plan: no item here has its Step-1 doc delta or its
-cost line — each gets both when its own CDD cycle opens; the order
+the **edit–assemble–debug loop, the assembler first**.  It began as a
+roadmap, not a plan: no item had its Step-1 doc delta or its cost line
+— each got both when its own CDD cycle opened (M0–M5 are closed, their
+records below); the order
 is [§ Milestones](#milestones-operator-2026-11-30)'.  An item that already has an entry in
 § Planned or § Ideas is pointed at, not copied; it leaves there by
 its cycle as always.
 
-**The constraint is the C64's room.**  At the v1.1 tag the 6510 build
+**The constraint is the C64's room** (as of 2026-11-30; today's state
+is the paragraph after the next).  At the v1.1 tag the 6510 build
 is 20 214 B against the 79-block budget (20 224 B): 10 bytes.  The
 6502 build has the same shape; the m65 has about 4 K free in its
 window (`3.2000–3.9EFF`).  So every C64 item below needs one of three
@@ -2324,9 +2326,16 @@ reach below it, and that reserve is paid from consciously.  The C64 is a
 small machine that gains from a sensibly reduced feature set: **not
 every v1.2 feature lands there**, and each is weighed for the C64 by
 its cost against its use before its cycle opens.  The size round
-below stays the first move — it is discipline, not a gate.  (The RAM
-under the I/O beyond the screen save, `$D3E8–$DFFF`, is the user's by
-the README's promise: no reserve of CSE's.)
+below stays the first move — it is discipline, not a gate.  (As of
+2026-11-30 the RAM under the I/O beyond the screen save, `$D3E8–$DFFF`,
+was the user's by the README's promise; superseded below.)
+
+**Today (2026-12-08).**  The runtime floor is **`$9600`** since Code
+review 11 (2026-12-06; tests/integration/test_size_budget.py), the
+room above it is `make size`'s; the RAM under the I/O is CSE's up to
+`$DCE7` since Code review 8 (the operator's ruling, 2026-12-05): the
+symbol-name heap and the REPL screen save
+([memory_design.md](memory_design.md)), the rest of it the user's.
 
 ### Milestones (operator, 2026-11-30)
 
@@ -2344,7 +2353,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 | **M4** ✓ | The loop — L2 (paging) **done 2026-12-05** ([the record](#m4--l2-paging-no-scroll-line-feed-the-record-2026-12-05)), L3 (`$ "text"`) **done 2026-12-05** ([the record](#m4--l3--text-the-record-2026-12-05)), with the unit in the status bar and in `$`'s text ([the record](#the-unit-in-the-status-bar-and-in-s-text-the-operator-2026-12-05-the-record)), Code review 9 ([the record](#code-review-9-the-record-2026-12-05)), L5 (CLR keeps the row's prompt) **done 2026-12-05** ([the record](#m4--l5-clr-keeps-the-rows-prompt-the-record-2026-12-05)), L4's ROM note **done 2026-12-05** ([the record](#m4--l4-the-rom-note-the-record-2026-12-05)); **closed** — the run time and the fast trace deferred to the next version | ~~A6~~ (deferred), L2, L3, L5, L4 | independent of the file family; small pieces |
 | **M5** ✓ | m65 only — **closed 2026-12-05** ([the record](#m5--the-machine-state-and-ms-encoder-the-record-2026-12-05)); **planned 2026-12-05** ([the plan](#m5--the-mega65s-own-items-the-plan-2026-12-05-ruled)): the machine state and `M`; the F-keys and the undo journal to v1.3 | § m65 only | fits the m65's window without a size round; may run beside M1–M4 |
 | | Stretch | D3, A2(a) | after the file family |
-| | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
+| | *The next major version* | A2(b) — the `.const` file ([the design](#m3--a2b-the-const-file-the-design-2026-12-05-ruled-deferred-to-the-next-major-version)); A6 — conditional assembly | deferred by the operator, 2026-12-05 |
 
 **Follow-ups from C7c's rulings** (2026-12-04, filed at C7d):
 - [ ] **The c128's room: the I/O-block review.**  *(Code review 11's Round E, surveyed and counted — dasm's tables and three debugger routines, packed −551, KHIGH −166, PRG +46 — not taken: the operator's choice against the 512-symbol room.)*  *(2026-12-05: the
@@ -2355,7 +2364,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   (`$FF00` bit 0, `$7E` ↔ `$7F`), raising the floor above the
   `1.8000` line for the file family's KERNAL-calling code; the
   function-ROM fact (`$6A` ↔ `$6B` on bank 9) recorded on `x128`
-  first ([§ C7c](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)).
+  first ([§ C7c](#c7c--the-room-report-2026-12-04-ruled-the-rulings-below)).
 - [ ] **v1.3** (the operator, 2026-12-05: "We will keep the c128 at
   256 symbols and revisit later") **The c128's 512-symbol question**: where a 512-slot table and
   its heap would go on the c128 (RAM 1 past the screen save, the I/O
@@ -2382,7 +2391,10 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   names).  Options: (a) 512 slots, heap as is (−6 pages); (b) 512
   slots and a 4.6 K heap (−15 pages); (c) stay at 256.
 - [ ] **The main suite back toward 60 s** once the v1.2 features
-  stand: what to keep and what to drop (C7c ruling 5's cleanup).
+  stand: what to keep and what to drop (C7c ruling 5's cleanup).  At
+  its 70 s budget since M4's L3 (69 s, 2026-12-05) and Code review 11
+  (70 s, 2026-12-06): the next test needs room first (the suite's
+  budget, testing.md; merged here from L3's follow-up, 2026-12-08).
 
 - [x] **The c64-6502 build retired** (the operator, 2026-12-06:
   *"Retire the 6502 build for the c64. The size gains are too small to
@@ -3226,9 +3238,9 @@ takes the planned mark off the passage it implements.
   ([platform_layer.md § Disk bank](platform_layer.md#disk-bank)).
   *With A1 in M2: `fs_open` / `fs_getc` / `fs_put` / `fs_close`,
   the name in `fs_key` ([disk.md § The stream layer](modules/disk.md#the-stream-layer)).*
-- [ ] **W7 (M4 → the port's C1). `SCR_LDA` / `SCR_STA` at the screen-cell sites.**
+- [x] **W7 (M4 → the port's C1). `SCR_LDA` / `SCR_STA` at the screen-cell sites.**
   *Taken into [§ C128 — the port](#c128--the-port-operator-2026-12-01),
-  milestone C1, 2026-12-01.*
+  milestone C1, 2026-12-01; done there (5796a8c7, C1's record).*
   L2 and L5 open screen.s and the REPL's rows; the macros expand to
   today's bytes ([platform_layer.md § Display](platform_layer.md#display),
   the c128 paragraph).  About fifty sites name a screen pointer; the
@@ -3238,15 +3250,16 @@ takes the planned mark off the passage it implements.
   the machine state across a break" adds three fields on m65; shaped
   as rows a platform adds to, the C128's bank state is five more of
   the same record ([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
-- [ ] **R3's milestone C0** — the C128 facts and harness — is the
+- [x] **R3's milestone C0** — the C128 facts and harness — is the
   first milestone of [§ C128 — the port](#c128--the-port-operator-2026-12-01)
   (the operator's detour, 2026-12-01), no longer a background item.
+  **Closed 2026-12-01** ([§ C0 — the record](#c0--the-record-2026-12-01)).
 
 Not taken now — they need the platform itself: the base page, the
 bank-13 KERNAL call, the bank state, the image's layout, the VDC
 body, the loader.
 
-### M0 — room and shape: the delta (2026-11-30, awaiting the operator's Go)
+### M0 — room and shape: the delta (2026-11-30; ruled, Go given, done: the record below)
 
 The survey of 2026-11-30, read-only, on `dev` at 0f0fb2e.  The size
 trend shows no trigger (+8 / +8 / +12 B since the baseline of
@@ -4009,7 +4022,7 @@ v1.2 feature work again, on `dev`, nothing pushed.
 *Done: Steps 1–3 below (2026-12-04); the operator's Go the same day;
 Steps 4–7 landed ([§ M2 — A1: the record](#m2--a1-the-record-2026-12-04)).*
 
-### M2 — A1: the delta (2026-12-04, awaiting the operator's Go)
+### M2 — A1: the delta (2026-12-04; Go given, done: the record below)
 
 **Step 1 — the docs at the desired state.**
 [assembler_syntax.md § `.inc`](assembler_syntax.md#inc--include-a-source-file)
@@ -4299,7 +4312,7 @@ the row's `N:` rule); the audits clean.
 walk gains `.inc` from the MEGA65's internal drive and a
 C64 / C128 second drive.
 
-### Multi-file assembly — `.out` (A5, with A3 and A2(b)): the design (2026-12-04, for the operator's rulings; v1.2's M3 or v1.3)
+### Multi-file assembly — `.out` (A5, with A3 and A2(b)): the design (2026-12-04; ruled: v1.2's M3, done in M3's `.out` and `.bin`)
 
 Filed from a design discussion with the operator (2026-12-04); not
 scheduled, no Step 1 yet.  The operator's brief: *"a wholistic simple,
@@ -4455,7 +4468,7 @@ the level, the PRG's header `$2000`, the bank the loader's (a
 5. **Errors**: no file written after a pass-1 error — *recommended*.
 6. **Where it lands**: v1.2's M3 as A5 and A3 in this shape, or v1.3.
 
-### M2 — L1, `e N`: the design (2026-12-04, for the operator's rulings)
+### M2 — L1, `e N`: the design (2026-12-04; ruled, Go given, done: the record below)
 
 M2's second item ([§ The loop around it](#the-loop-around-it), L1;
 § Planned › REPL's `e` entry: *"open editor at decimal line number
@@ -4616,7 +4629,7 @@ prompt; bare `e` as RUN/STOP, at the first error, forgotten after an
 entry, a clean `a`, an included file's error at its `.inc`; the error
 rows); test_m65_repl.py and test_c128_disk.py one each; test_help_text.
 
-### M2 — A7, `.brk [n]`: the design (2026-12-04, for the operator's rulings)
+### M2 — A7, `.brk [n]`: the design (2026-12-04; ruled, Go given, done: the record below)
 
 M2's last item ([§ The assembler](#the-assembler-the-focus), A7;
 § Ideas › Features' `.brk` entry: *"emit a 2-byte BRK instruction (BRK
@@ -4748,7 +4761,7 @@ Main suite 1 704 in ~64 s.
 
 **M2 is complete:** A1 (with W6 and D2), L1 and A7 landed.
 
-### Code review 7 — M2's code: the delta (2026-12-04, awaiting the operator's Go)
+### Code review 7 — M2's code: the delta (2026-12-04; Go given, done: the record below)
 
 *The operator: "Activate the cse code review skill for all the files
 touched by the M2 work."  Scope as Code reviews 4–6 read theirs: M2's
@@ -4870,12 +4883,12 @@ moves — no tenant in M2's code; they join the filed ZP compaction with
 the earlier holes, priced there.  `cur_project_name`'s 17th byte (stems
 are 15 since dd4126ac) likewise.
 
-### M3 — files, data: the plan (2026-12-04, for the operator's rulings)
+### M3 — files, data: the plan (2026-12-04; ruled, the delta below)
 
 *The operator (2026-12-04): "Look up the TODO notes from the other
 session regarding multi file assembly — `.out`, `.bin` etc.  That
 overrides the old plan."*  M3 is **[§ Multi-file assembly —
-`.out`](#multi-file-assembly--out-a5-with-a3-and-a2b-the-design-2026-12-04-for-the-operators-rulings-v12s-m3-or-v13)**:
+`.out`](#multi-file-assembly--out-a5-with-a3-and-a2b-the-design-2026-12-04-ruled-v12s-m3-done-in-m3s-out-and-bin)**:
 source streams in (`.inc`), bytes stream out (`.out`), only the symbols
 in memory — A5 in that shape, with A3 (`.incbin`, the discussion's
 `.bin`) in the same cycle; then A4, then A2(b) (the symbol table as
@@ -4985,7 +4998,7 @@ What it costs, to settle at Step 1:
 - **The rows**: `; out  name c000-c3ff 1024b` printed when the file is
   written, after `; ok`; the save line for what stayed in memory.
 
-### M3 — `.out` and `.bin`: the delta (2026-12-04, awaiting the operator's Go)
+### M3 — `.out` and `.bin`: the delta (2026-12-04; Go given, done: the record below)
 
 **The operator's rulings (2026-12-04)**, after the questions above
 (whether RAM staging can crash; what a multi-file job leaves in memory):
@@ -5273,7 +5286,7 @@ the block whole (the screen save elsewhere) or stay at 2 304 B.  The
 "I/O-block review" follow-up (code under the I/O) is answered for the
 block's larger part: data went there, with a two-instruction bracket.
 
-### M3 — A4 (binary to source): the design (2026-12-05, for the operator's rulings)
+### M3 — A4 (binary to source): the design (2026-12-05; ruled, the delta below)
 
 A4 as filed ([below](#the-assembler-the-focus)): a REPL command that
 puts a file's bytes into the source as data rows, for data the user
@@ -5459,7 +5472,7 @@ tests/c128 299 in 65 s, Tier X 55; the debug builds link.
   gate (the 6510's cold room: 14 B; resident 142 B) — the cleanup this
   cycle's page stands on.
 
-### M3 — A2(b) (the `.const` file): the design (2026-12-05, for the operator's rulings)
+### M3 — A2(b) (the `.const` file): the design (2026-12-05; ruled: deferred to the next major version)
 
 **The operator's ruling (2026-12-05): "Defer to next major version."**
 A2(b) leaves v1.2: nothing below is ruled or built.  The design stays
@@ -5901,8 +5914,10 @@ in 72 s (of 75), Tier X 58.
   code's comma (`62, FILE NOT FOUND,00,00`) for every code but 73 and
   74; the model has it for 00 and (since L3) 01 only.  Six assertions
   pin the short form (test_disk.py, test_repl_disk.py).
-- [ ] The main suite runs 69 s of its 70: the next test needs room
-  first (the suite's budget, testing.md).
+- [x] ~~The main suite runs 69 s of its 70: the next test needs room
+  first (the suite's budget, testing.md).~~  Merged 2026-12-08 into
+  *The main suite back toward 60 s* (§ v1.2 — roadmap, under C7c's
+  rulings): one entry.
 - [ ] The hardware walk: `$ "…"` on a real 1541 and an SD2IEC
   (`cd:name`), a format's wait and RUN/STOP+RESTORE out of it.
 
@@ -7215,7 +7230,7 @@ data larger than the gap buffer, split across files, and libraries
 without an object format.
 
 - [x] **A1. `.inc "file"` — include a source file.**  **Done 2026-12-04** ([§ M2 — A1: the record](#m2--a1-the-record-2026-12-04)).  *The operator's
-  decisions, 2026-12-04 ([C7c's rulings](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)):
+  decisions, 2026-12-04 ([C7c's rulings](#c7c--the-room-report-2026-12-04-ruled-the-rulings-below)):
   line numbers are the included file's own, and the assembler logs a
   row at every switch of file focus (no file tag on each row); an
   included file is edited by manual `l` / `s` round trips; a repeated
@@ -7235,11 +7250,11 @@ without an object format.
   one file; an included file is edited by `l` / `s` round trips until
   `e` learns files); `.inc` of the file being edited (refused).
   Needs A8.  *The design ruled and its Steps 1–3 written 2026-12-04:
-  [§ M2 — A1: the delta](#m2--a1-the-delta-2026-12-04-awaiting-the-operators-go).*
+  [§ M2 — A1: the delta](#m2--a1-the-delta-2026-12-04-go-given-done-the-record-below).*
 
 - [ ] **A2. Separate contexts and exports — libraries.**  *(b) deferred
   to the next major version (the operator, 2026-12-05); its design:
-  [§ M3 — A2(b)](#m3--a2b-the-const-file-the-design-2026-12-05-for-the-operators-rulings).*  A1 alone
+  [§ M3 — A2(b)](#m3--a2b-the-const-file-the-design-2026-12-05-ruled-deferred-to-the-next-major-version).*  A1 alone
   pours every label of an included file into the 256 slots and
   clashes on names.  Two shapes, the operator's call:
   (a) *scoped include* — the included file assembles in its own
@@ -7298,7 +7313,7 @@ without an object format.
   already on disk.  *A design for this item, with A3 and A2(b) around
   it — a `.out "name"` directive in place of this spelling — is filed
   for the operator's rulings (2026-12-04):
-  [§ Multi-file assembly](#multi-file-assembly--out-a5-with-a3-and-a2b-the-design-2026-12-04-for-the-operators-rulings-v12s-m3-or-v13).*
+  [§ Multi-file assembly](#multi-file-assembly--out-a5-with-a3-and-a2b-the-design-2026-12-04-ruled-v12s-m3-done-in-m3s-out-and-bin).*
 
 - [ ] **A6. Conditional assembly — `.if expr` / `.else` / `.endif`**
   *(deferred to the next major version, with A2(b): the operator,
@@ -7360,8 +7375,10 @@ without an object format.
 
 ### Files and disks
 
-- [ ] **D1. Directories — are they necessary?**  (The operator's
-  question, 2026-11-29.)  The answer by platform:
+- [x] **D1. Directories — are they necessary?**  (The operator's
+  question, 2026-11-29.)  *Decided by its verdict below: the C64 half
+  is L3 (`$ cd:name`, done 2026-12-05), the m65 mount stays an Idea
+  (§ Ideas › Features).*  The answer by platform:
   *C64* — the 1541 / 1571 / 1581 have none (the 1581's partitions are
   its `/` command); SD2IEC and CMD drives have them as command-channel
   commands, `CD:name`, `CD←` (the parent), `MD:name`, `RD:name`, and
@@ -7390,7 +7407,7 @@ without an object format.
   (`get_filename`, repl.md), ~20–30 B, and the `l` / `s` log line
   showing the unit when given.  This is the directory feature that
   matters, and it is cheap; it lands with A1 — `.inc`, `l` and `s` in
-  M2 ([§ M2 — A1: the delta](#m2--a1-the-delta-2026-12-04-awaiting-the-operators-go)),
+  M2 ([§ M2 — A1: the delta](#m2--a1-the-delta-2026-12-04-go-given-done-the-record-below)),
   the parse disk.s's `fs_name`.
 
 - [ ] **D3. Stretch — a disk editor, and assembling to raw blocks.**
@@ -7533,6 +7550,9 @@ The m65's 4 K take these without a size round.
   2026-11-30): their design stands in the specification documents as
   planned sections ([§ R3](#r3--the-native-c128-build)), and v1.2's
   internal work aligns to it where it touches the same ground.
+  *(2026-12-08: the C128's RAM installation came in v1.2's span after
+  all — the operator's detour of 2026-12-01, closed 2026-12-04 —
+  and ships with v1.2; the cartridges stay out.)*
 
 ## C128 — the port (operator, 2026-12-01)
 
@@ -8063,7 +8083,7 @@ modes on C128Emu, the README's walk in both on `x128`.
 The m65's address model on the c128 (the operator, 2026-12-03): the
 KERNAL's sixteen banks and four raw ones as bank addresses, `M` for
 the program's MMU state, `s`, `l` and the assembler through it
-([§ C8 — the delta](#c8--banks-and-the-mmu-the-delta-2026-12-03-awaiting-the-operators-go)).
+([§ C8 — the delta](#c8--banks-and-the-mmu-the-delta-2026-12-03-go-given-done-c8ac8cs-records-below)).
 C7's room report (C7c) weighs it with the other features.
 
 *Later:* the ROM installation (`CSE_CRT`: the image at the function
@@ -9836,7 +9856,7 @@ Go and record:
   blocks makes it pressing.
 - **C7c — the room report** (item 3): per platform the bytes free in
   every area and each open feature's cost line, for the operator's
-  rulings feature by feature; v1.2 resumes at M2 with them.  *Written 2026-12-04 ([§ C7c — the room report](#c7c--the-room-report-2026-12-04-for-the-operators-rulings)).*
+  rulings feature by feature; v1.2 resumes at M2 with them.  *Written 2026-12-04 ([§ C7c — the room report](#c7c--the-room-report-2026-12-04-ruled-the-rulings-below)).*
 - **C7d — the close** (item 4): the CDD Log's port entry, the size
   baseline with the c128 in it, the hardware walk's C128 list, the
   merge of `c128` into `dev` (the operator's word).
@@ -10747,7 +10767,7 @@ code the loosest again, after C7b had read it once.  Amendment C26.
 conditional wrap sink (a trait); the m65 plain `io_puts` read (a
 contract loosening, B7's report); C7c's room report.
 
-### C8 — banks and the MMU: the delta (2026-12-03, awaiting the operator's Go)
+### C8 — banks and the MMU: the delta (2026-12-03; Go given, done: C8a–C8c's records below)
 
 **Go for C8a: the operator, 2026-12-04 — as analysed**, with the two
 behaviours ruled as proposed: a RESTORE inside a raw access ends the
@@ -10791,7 +10811,7 @@ sixteen banks, `$10`–`$13` RAM 0–3 raw.
    16-bit `s` / `l` *(amended 2026-12-04: `;!mmu` at a program's
    `RTS` only, by its start's rule; `a` sets the rest state and asks
    nothing; the gate of a 16-bit `s` / `l` while the view is not the
-   rest state — [§ C8b — the two states](#c8b--the-two-states-the-amendment-2026-12-04-awaiting-the-operators-go))*.
+   rest state — [§ C8b — the two states](#c8b--the-two-states-the-amendment-2026-12-04-go-given-done-the-record-below))*.
 6. **`M`** lists the state as the m65's lists its map and takes the
    bank numbers the prompt takes, `$0`–`$13`, by the number rule
    (`M 15` is `M $f`); its row holds `cr`, `rc` and `d030`.  The page
@@ -10809,7 +10829,7 @@ sixteen banks, `$10`–`$13` RAM 0–3 raw.
   by the byte a write reaches.
 - **C8b — `s`, `l`, the assembler.**  `s` and `l` in both forms and
   their `y/n` gates; the assembler's output through the MMU's view;
-  `;!mmu` in `a`'s report ([§ C8b — the delta](#c8b--s-l-and-the-assembler-through-the-mmu-the-delta-2026-12-04-awaiting-the-operators-go)).
+  `;!mmu` in `a`'s report ([§ C8b — the delta](#c8b--s-l-and-the-assembler-through-the-mmu-the-delta-2026-12-04-go-given-done-c8bs-record-below)).
   *Done 2026-12-04 with its amendment, the two states and `j` / `g` on
   all three machines ([§ C8b — the record](#c8b--the-record-2026-12-04)).*
 - **C8c — breakpoints and steps outside RAM 0.**  *Done 2026-12-04
@@ -11130,7 +11150,7 @@ RUN/STOP+RESTORE inside the raw window).  No test-only export.
 hardware walk — the raw window on a real MMU, page `$FF`'s swap among
 it.
 
-### Code review 5 — C8a's code: the delta (2026-12-04, awaiting the operator's Go)
+### Code review 5 — C8a's code: the delta (2026-12-04; Go given, done: the record below)
 
 **Go: the operator, 2026-12-04 — the twelve items, and A's fast path
 if the block is won with room.**  B and C stay refused.
@@ -11255,7 +11275,7 @@ have asked: Step 4 wrote each piece to pass its test and never read
 the whole once it stood; a single-module review the same day is that
 reading, and cheap.
 
-### C8b — `s`, `l` and the assembler through the MMU: the delta (2026-12-04, awaiting the operator's Go)
+### C8b — `s`, `l` and the assembler through the MMU: the delta (2026-12-04; Go given, done: C8b's record below)
 
 **Go: the operator, 2026-12-04 — items 1–8, the test time found in
 the transit sweeps first.**
@@ -11402,7 +11422,7 @@ that fails.  Tier X +1 test, ~+5 s.
 **For the operator's Go:** items 1–8, and the test time found in the
 transit sweeps.
 
-### C8b — the two states: the amendment (2026-12-04, awaiting the operator's Go)
+### C8b — the two states: the amendment (2026-12-04; Go given, done: the record below)
 
 *Raised at Step 6's door, C8b's code written and uncommitted: the
 operator asked how the KERNAL's own `LOAD` and `SAVE` address memory,
@@ -11807,7 +11827,7 @@ bank address (C8c); `.org` for another run address (§ The assembler,
 A9); the README's contents (§ Pre-release, Docs).  The size baseline
 is taken at Code review 6's close.
 
-### Code review 6 — C8b's code: the delta (2026-12-04, awaiting the operator's Go)
+### Code review 6 — C8b's code: the delta (2026-12-04; Go given, done: the record below)
 
 *The operator, 2026-12-04: "activate the cse review skill and apply to
 all changed files" — C8b's, b398ce43..53f7d782: repl.s, debugger.s,
@@ -11906,7 +11926,7 @@ build_system.md says.
 
 *Looked at and left* are the delta's.
 
-### C8c — breakpoints and steps outside RAM 0: the delta (2026-12-04, awaiting the operator's Go)
+### C8c — breakpoints and steps outside RAM 0: the delta (2026-12-04; Go given, done: the record below)
 
 *The operator, 2026-12-04: "Start with 8c."  The concept and its four
 rulings, recommended and taken ("OK with the recommendations.
@@ -12112,7 +12132,7 @@ the mask); the rest as estimated.
 
 *Not received, filed:* none.
 
-### C7c — the room report (2026-12-04, for the operator's rulings)
+### C7c — the room report (2026-12-04; ruled: the rulings below)
 
 *C7's item 3, the detour's purpose: per platform the bytes free in
 every area, and against them each open feature's cost line, for the
@@ -12651,9 +12671,12 @@ The queue, in order.
   as this item first asked, or kept as the uniform shape f0c44e1
   chose (the operator's call).
 
-- [ ] **v1.2's M2 — the file family's core** (A1 with W6 and D2, then
-  L1, A7), on `dev`: A1's design ruled 2026-12-04, its Step 1 next —
+- [x] **v1.2's M2 — the file family's core** (A1 with W6 and D2, then
+  L1, A7), on `dev`: A1's design ruled 2026-12-04 —
   [§ M2 › Start here](#m2--a1-inc-with-w6-and-d2-the-design-2026-12-04-ruled).
+  **Done 2026-12-04:** A1, L1 and A7 landed
+  ([§ M2 — A7: the record](#m2--a7-the-record-2026-12-04), "M2 is
+  complete"), then Code review 7 on its code.
 
 ## Pre-release
 
@@ -13824,7 +13847,7 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   operator's call: the doc's (rows keep their highlighting) or the
   code's (one flat repaint).
 
-### Item 4 — the TODO's own state: the delta (2026-12-05, for the operator's Go)
+### Item 4 — the TODO's own state: the delta (2026-12-05; Go given, done: cae2237a, 7b862573, 0d6943e4)
 
 The operator's pick ("Do 1+4+5+6"), item 4: the open entries that are
 done, unconfirmed or test gaps.  Three parts, each its own commits.
@@ -14061,7 +14084,7 @@ delta.
   2026-12-01** (M0's Q4, a84e333: a room check before the CR's insert,
   +27 B of cold code; the test reaches it with a poked undo record).
   The original entry: a refused undo of a last-lines cut drops the
-  clipboard and sets `ed_dirty`** (fidelity prover C, live with a
+  clipboard and sets `ed_dirty` (fidelity prover C, live with a
   poked undo record; a key sequence that reaches it not shown).
   `@u_eof` inserts a CR before `@put`; in a full buffer the insert
   grows into the clipboard and drops it, `@put` is refused, the CR
@@ -14143,8 +14166,6 @@ delta.
   userland_contract.md § 1 instead); `LINE_MAX` 39 / 79 in seven docs
   (settle its owner); `dev/audit_phase_markers.py` misses letter phases
   (`Phase [A-Z]`).
-
-Defined scope, needs work.
 
 ## Bugs
 
@@ -14931,6 +14952,19 @@ shape; *project-specific* items belong to CSE alone.
 
 ### Tier C — project-specific
 
+- [ ] **A fixture that fills memory to a layout bound states the
+  bound** (CDD Log 2026-12-06, *Suggested amendments*): a test fixture
+  that fills memory up to a layout bound states the bound it depends
+  on, or builds its content from the end it tests.  Evidence: the
+  clipboard full-buffer fixture passed on each round alone and failed
+  on the landed sum, at the commit that raised the runtime start a
+  page (Code review 11).
+- [ ] **The integrator runs the main suite after the last landing**
+  (CDD Log 2026-12-06, *Suggested amendments*): after the *last*
+  landing of a parallel round set, before taking budgets — not only
+  each agent in its worktree.  The cdd-code-review skill says it; the
+  agents' brief repeats it.  Evidence: Code review 11's clipboard
+  fixture (above), visible only on the combined layout.
 - [ ] **"Go" for several items is the first loop's** (CDD Log 2026-12-05,
   the operator's correction): the Method's Step 2 says that a Go for a
   list of items authorises the first item's loop; each loop ends with
@@ -15448,13 +15482,14 @@ D64 distribution (~38% smaller).
 
 ### R3 — The native C128 build
 
-A build of its own for the C128 in C128 mode.  Until 2026-12-01 it
-evolved in the background; since the operator's detour of that day it
-is **in the foreground**
-([§ C128 — the port](#c128--the-port-operator-2026-12-01)), between
-v1.2's M1 and M2.  Its design stands, marked planned
-([README.md § Planned sections](README.md#planned-sections)), where
-its contracts will: the memory design in
+A build of its own for the C128 in C128 mode.  **The RAM installation
+is done** (the operator's detour, C0–C8, 2026-12-01..04, between
+v1.2's M1 and M2; closed by C7d, 2026-12-04 — the record is
+[§ C128 — the port](#c128--the-port-operator-2026-12-01)); it ships
+with v1.2 as `cse-c128.prg` and `cse-c128.d71`.  **The ROM
+installation** (the function ROM) stays planned
+([README.md § Planned sections](README.md#planned-sections)).  The
+contracts: the memory design in
 [memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode),
 the seams in [platform_layer.md](platform_layer.md)'s c128 paragraphs,
 the build and the segments in
@@ -15486,8 +15521,9 @@ the cartridge forms in
   with a floating floor, not the image at the ROM's addresses.
 
 **Milestones**: [§ C128 — the port](#c128--the-port-operator-2026-12-01)
-(C0–C7; the operator's detour of 2026-12-01 superseded the table that
-stood here, C0–C5 and S).  Of milestone S, `BORDER`, `FDATA`, `KBSS`
+(C0–C8, all done; the operator's detour of 2026-12-01 superseded the
+table that stood here, C0–C5 and S).  What follows is the entry as it
+stood on 2026-11-30, kept for its reasoning.  Of milestone S, `BORDER`, `FDATA`, `KBSS`
 and `IOBSS` are in place and the KERNAL-free check holds `KCODE`;
 `XCODE` comes with the c128's link (C2).
 
@@ -15524,13 +15560,13 @@ planned passages:
 - The keys through `GETIN`; `PFKEY`; `SWAPPER`'s effect on the
   editor's cells; the blink cell.
 
-### R4 — 80 columns on the C128 (VDC)
+### R4 — 80 columns on the C128 (VDC) (done)
 
 Part of R3 (operator, 2026-11-30): 40 / 80 switching is a release
 feature and integral to the display seam from its first line
 ([platform_layer.md § Display](platform_layer.md#display), the c128
-paragraph); 40 columns is built first (C3), the VDC body is
-milestone C5.
+paragraph); 40 columns was built first (C3), the VDC body is
+milestone C6 (done 2026-12-02: 80 columns, `ESC X` / `4` / `8`).
 
 ### R5 — Cartridge ROM (CRT)
 
@@ -15558,9 +15594,9 @@ All C ported to assembly.  cc65 C compiler eliminated.
 Native MEGA65 platform target, separate from C64-compatible mode.
 The MEGA65 is a much more capable machine (32-bit address space,
 relocated ZP internals in native mode, VIC-IV) requiring bigger
-adaptations than a compatibility shim.  Alongside C128 native
-(R3/R4), this would be a distinct platform target with its own
-screen driver and memory model.  Slice 1 — the CPU layer (assembler
+adaptations than a compatibility shim.  Beside the C128 native build
+(R3 / R4) it is a distinct platform target with its own screen
+driver and memory model.  Slice 1 — the CPU layer (assembler
 and disassembler) — is done, its Phase B as slice 2's
 P4: see [M65](#m65--the-45gs02-assembler-and-disassembler-r7-slice-1).
 Slice 2 — the platform layer: a native MEGA65-mode program living
@@ -15573,8 +15609,8 @@ Slice 3 — banks: flat addresses, the program's map, far starts and
 32-bit values — is done (F0–F5, 2026-11-20; [§ M65 › Slice 3 —
 banks](#slice-3--banks), its report in the CDD Log), followed by the
 pre-release bug round of 2026-11-20/21 (§ Records › Fixed bugs).
-Slice 2 does the c64/m65 leaf-function isolation R3 asks for; R3
-later adds the C128 to it.
+Slice 2 did the c64/m65 leaf-function isolation R3 asked for; R3
+added the C128 to it (the port, 2026-12-01..04).
 
 ## Ideas
 
