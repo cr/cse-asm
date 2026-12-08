@@ -3826,6 +3826,166 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release) *(moved to [§ The v1.2 release](#the-v12-release-open), 2026-12-08)*.
 - The hardware walk: `$ "9:…"` with two real drives *(moved to [§ The hardware walk](#the-hardware-walk), 2026-12-08)*.
 
+### The test suites' cleanup: the delta (2026-12-08, awaiting the operator's Go)
+
+*The operator, 2026-12-08: "Clean up the tests.  Retire overtesting and
+transient dev testing.  Reduce overall testing complexity without
+compromising fixing the contract's guarantees, edge cases, and
+assumptions.  Look for white spots to cover.  Report what changes,
+including runtime improvements per testing area."*  Base: bf9abe5f.
+
+**Why now.**  Measured alone (junit per test): the main suite **82 s**
+of its 70 s budget (1 927 tests), tests/c128 **75 s** of 75 (355),
+Tier X **59 s** of 60 (60).  testing.md § The suite's budget raised the
+main suite to 70 s "for active development, to be revisited".
+
+**Surveyed** read-only by four agents against testing.md § What earns a
+test (K1–K5 / C1–C8), each candidate measured in a scratch worktree:
+S1 the C64 and shared tests, S2 the m65's and Tier X, S3 the c128 path,
+S4 the meta / tooling tests, the harnesses and a white-spot sweep over
+every module doc, README and userland_contract.md (~330 promises).
+Every retirement names the test that keeps its guarantee (file::test),
+read side by side.  The finding: **the time is in the harnesses, not in
+the number of tests.**
+
+**H — harness fixes (no test changes; measured).**
+- H1 `BankedMemory.__deepcopy__` by slices (tests/c64emu.py, ~13 lines):
+  a machine copy 6.1 → 0.43 ms; test_kernel_transition 11.8 → 8.6 s.
+- H2 `EmuBase._load_symbols` caches the parsed `.lbl` per (path, mtime):
+  H1 + H2 take the whole main suite 81.7 → 74.6 s (1 927 green).
+- H3 `C128Memory._rebuild` caches one page table per MMU state (key: `cr`,
+  `rcr`, both page pointers, `bank_mask`; ~11 lines; tests/c128emu):
+  5.6 of a loader run's 7.1 s were the rebuild; tests/c128 75 → ~41 s
+  with no test changed; C128Emu's cold boot 1.2 → 0.77 s (Tier X's c128
+  boots too).  The `rebuilds` counter and its C7 test go.
+- H4 conditions in place of fixed waits: m65 `keys_through` runs until
+  the key queue and `$D0` are empty (one test 2.49 → 0.30 s); c128
+  paging's 3 M-step wait (tap's own 120 k suffice); Tier X's c128 boot
+  `sleep`s → polls (raw banks 9.3 → 3.0 s, 80 columns 8.0 → 5.6 s,
+  x128.py gets xmega65's `type_key` shape).
+- H5 `_make_n` memoised in test_makefile_guards (52 dry runs, 11
+  repeats: 7.1 → 5.2 s); the size, freshness and c128 conftest builds
+  through conftest's memoised `_make`; test_build_freshness on the c64
+  only.
+- H6 one module-scoped loader run for test_c128_loader's four tests
+  (15.9 → 0.7 s); one shared prepared machine per PRG for the C64
+  (`C64Emu.prepared`, ~−2.2 s, five `make_emu` helpers go).
+
+**R — retirements and thinning** (each with its twin; full tables in the
+survey reports, filed with the record).
+- C64 / shared (S1): `kt::test_trailing_garbage_changes_nothing` (→
+  test_repl::test_trailing_garbage_is_an_error_and_changes_nothing),
+  `test_screen::test_newline_scrolls_at_the_bottom` (→
+  test_the_scroll_moves_every_row), `TestBpCount` ×2 (→ TestBpInit,
+  test_set_table_full; `cmd_bp_count` goes), `test_mem::TestExportedConstants`
+  (→ TestZpExchange), one test_asm_src case (→ test_label_after_branch);
+  the NMI-transition sweeps to their boundaries (each instruction's first
+  and last visit, both sides of each `in_userland` change); test_loader's
+  two runs and test_paging's three stop tests merged.
+- m65 (S2): eight test_m65_repl tests with C64 twins (j / c / t / o / g, a
+  `b` hit, `m 2000`, `j nosuch` → TestContinueCommand, TestQueryUserOutcomes,
+  test_repl); the REPL's write-guard matrix 28 → 11 (one case a writer:
+  the regions are pinned row by row by
+  test_m65_debugger::test_far_write_ok_and_far_bp_ok_are_the_table);
+  `far_user` 7 → 2 (test_m65_lens's 26 recorded states are stronger);
+  three test_m65_disk, two clipboard and one tab case, test_m65_d81's
+  `j` at a break.  `DBG_NONE` becomes dead code.
+- c128 (S3): `test_r_fields_take_their_digits_exactly` (→ the m65's, the
+  same `PLATFORM_MAP_CMD` code), `test_dollar_lists_another_unit` (→
+  TestDirDevice), the 40-column `test_key_sequences` (→ test_editor's),
+  `test_set_cursor_is_plot` (C7); the clipboard 7 → 4, `_copy_row`'s
+  interrupt sweep to its edges, `C`'s refusals 5 → 3.  The four no-drive
+  disk cases stay (the c128 reaches the KERNAL's SAVE / LOAD first).
+- meta (S4): `test_c64emu::test_version_str` (→ test_release_smoke, which
+  reads VERSION from the Makefile instead of a literal `v1.2`); the
+  three-digit THEME test to `release` and `test`; test_platform_audit's
+  self-tests ~60 → ~26 rows (one flagged and one clean row a branch),
+  one cached src read for its eight real-tree gates.
+
+**C — complexity.**  `Session` (test_kernel_transition) and `M65Session`
+(test_m65_repl, imported by 12 modules through `sys.path` inserts) move
+to `tests/sessions.py` / `tests/m65emu/session.py`; one py65
+"jsr until RTS" (written ~9 times) and `make_cpu` (4); one PETSCII
+encoder (7, 3 identical); one build-up-to-date helper (four ways
+today) and one VERSION reader (three); the m65's two caches of the
+installed machine → one conftest fixture; test_c128_kcall / _far /
+_editor (one replay test over three goldens) → one module; `mem_row` /
+`hexrow` / `rows` and the Q quit loop (×4) → tests/c128/conftest.py.
+
+**W — white spots** (none has a test; the smallest test each):
+- userland_contract.md, C64 (S1): SID voices `$D404/$D40B/$D412` zeroed
+  after a run (:162; only the m65 has it), `$CC` = 1 again (:151), `$C6`
+  zeroed before a run (:149), sprite registers beside `$D015` kept
+  (:187), `$DD02` as the program set it (:144) — asserts in one existing
+  Tier I break test, ~0 s.
+- S4's ranked top: a break, RESTORE and STOP+RESTORE with the KERNAL
+  banked out (`$01` = `$35` / `$34`; every test runs at `$36`); the
+  user's P restored on `c` (c64, c128); which commands repeat on an
+  empty RETURN (only `m` / `h` pinned; dispatch order); a line past 255
+  columns (the width's saturation); the assembler's error texts `bad
+  insn`, `cpu`, `exp id`, `ovfl`, `too long` (counted, not read); a
+  positive `.align`; `warm_guard`'s double fault (all three); `s $0000
+  $ffff` → `;?range`; `m`'s 8 / 16-byte limit.
+- m65 (S2): `T` with two flat ranges overlapping across a bank edge
+  (repl.md:801); an `l` ending in page `$FF` warns `;!range` and asks
+  (repl.md:1043).
+- c128 (S3): a program's `$0314` handler at a break (undocumented on the
+  c128: userland_contract.md:863 covers c64 and m65); the raw window
+  writes the page-1 pointer and puts it back (:565 says "never writes":
+  wording + a zero-cost check in `test_no_image_writes`); the RTS into
+  RAM 1's page 2; the F-key codes (c128_editor.json answers F1 = `$85`:
+  the TODO open question closes).  Today's c128 bugs (the guard and
+  `FAR_USER` with common RAM, the audit row) get their tests with their
+  fixes, not here.
+- Cost of all W above: ~5 s (main ~3.5, c128 ~1.2, Tier X 0).
+
+**Doc fixes on the way:** debugger.md:766 (the m65 `b` range narrower
+than :752 and the GUARD table), repl.md:516 ("over 16" — the docs and
+the test say over 15), memory_design.md:891 (the REPL never tried every
+writer against every row), testing.md:1324 (seed and steps) and its
+"every instruction" sweep wording, userland_contract.md:565.
+
+**Found on the way, for its own loop (code):** `oplen_tbl` (64 B) is
+linked into every build (Makefile:346) but read only under
+`.ifdef CPU_6502` (debugger.s:1193): −64 B on each of the three builds
+if it links only where a 6502 CPU set reads it.
+
+**Totals (estimates from the surveys' measurements, white spots in):**
+
+| Area | Tests | Seconds (alone) |
+|---|---|---|
+| Main suite — C64 / shared (S1) | 1 151 → ~1 147 | 33.4 → ~26 |
+| Main suite — m65 (S2) | 601 → ~563 | 37.9 → ~33 |
+| Main suite — meta / tooling (S4) | 268 → ~230 | 12.6 → ~9.5 |
+| **Main suite** | **1 927 → ~1 900** | **82 → ~66** |
+| **tests/c128** (S3) | **355 → ~350** | **75 → ~36** |
+| **Tier X** (S2) | **60 → ~56** | **59 → ~44** |
+
+**Asks:**
+1. Go for H, R, C, W and the doc fixes.
+2. Rulings, recommendation first:
+   - (a) test_m65_map_record (records the ROM, 1.4 s): retire;
+     test_m65_step: its one fact (`JMP ($xxFF)` does not wrap on the
+     45GS02) recorded into the CPU golden by an xmega65 run, then retire.
+   - (b) the c128 40-column prompt compare: fold into the raw-banks
+     session (−1.3 s), not retire.
+   - (c) the resume's NMI sweep by each instruction's first execution
+     (112 of 1 148 steps, 3.7 → 0.8 s), testing.md reworded.
+   - (d) test_key_sequences 100 → 60 steps; tab-width cases 5 → 3;
+     test_no_platform_builds_all_three to `release`.
+   - (e) the c128's Q runs one per display; build/c128_state's disk cache
+     dropped (~25 lines, +0.6 s a session once H3 is in).
+   - (f) test_m65_base_page_is_full retired (main.s's link-time
+     `.assert` holds it); one size-budget table for all three platforms.
+   - (g) keep test_check_deps::test_the_real_tables_match_the_code —
+     the suite does not run `dev/audit_doc.py`, and that gap let
+     d9016293's layer violation through.
+   - (h) the budgets after it: main 70 s kept (~66), tests/c128 75 → 50 s,
+     Tier X 60 → 50 s.
+   - (i) not now: merging test_m65_boot into test_m65_d81 (loses the
+     `-prg` start `make run` uses).
+3. The `oplen_tbl` item as its own loop.
+
 ### Code review 12 — the whole code base: the delta (2026-12-08, Go given, done: the record below)
 
 *The operator, 2026-12-08: "Activate the cse code review skill and
