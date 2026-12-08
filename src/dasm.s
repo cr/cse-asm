@@ -19,7 +19,8 @@
 ;       bitmap dasm_view_bm over its map (sets with one only); an opcode
 ;       outside it lists as "..."
 ;   dasm_mode_len / dasm_mode_fmt[mode]  → length and operand format
-;   dasm_mne_str[index]          → 3 chars packed into 2 bytes (5 bits/char)
+;   dasm_mne_str[index]          → 3 chars packed into 2 bytes (5 bits/char,
+;                                  from bit 15 down; hi byte first)
 ;
 ; A bit-digit key (MNE_DIGIT_LO..HI) is listed with the opcode's bits 6:4
 ; as its digit (RMB3).
@@ -247,28 +248,18 @@ SEG_XCODE
         lda dasm_mne_str,x
         sta _dasm_mne
 
-        ; char 1: hi >> 2
-        lsr
-        lsr
-        jsr emit_alpha
-
-        ; char 2: ((hi & 3) << 3) | (lo >> 5) — lo's top three bits
-        ; shifted into hi (dead after char 1), its low five bits
-        lda _dasm_mne+1
-        asl
+        ; The three letters, 5 bits each from bit 15 down: each shifted
+        ; out of the word into A over a sentinel bit, which reaches C
+        ; after the fifth.
+        ldx #3
+@ch:    lda #$08                ; the sentinel: bit 3 + 5 = C
+@bit:   asl _dasm_mne+1
         rol _dasm_mne
-        asl
-        rol _dasm_mne
-        asl
-        rol _dasm_mne
-        lda _dasm_mne
-        and #$1F
-        jsr emit_alpha
-
-        ; char 3: lo & $1F
-        lda _dasm_mne+1
-        and #$1F
-        jsr emit_alpha
+        rol
+        bcc @bit
+        jsr emit_alpha          ; (keeps X)
+        dex
+        bne @ch
 
         ; The fourth column (dasm.md § Design, *The mnemonic column*):
         ; where the CPU set has four-letter names it is always written

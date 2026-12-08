@@ -144,8 +144,9 @@ CPU's view.
 The 45GS02 view is the 4510 map plus the prefix peel.
 
 **Mnemonic strings** (`dasm_mne_str`, KDATA).  3 chars packed into
-2 bytes (5 bits per char, A=1..Z=26, 27=dot); `MNE_UNK` packs as
-27,27,27 → `...`.  Only the names the set's maps use are stored.  The
+2 bytes (5 bits per char, A=1..Z=26, 27=dot), high byte first, from
+bit 15 down (bit 0 unused): `print_mne` shifts each letter out of the
+top of the word by one loop; `MNE_UNK` packs as 27,27,27 → `...`.  Only the names the set's maps use are stored.  The
 generator orders the indices so that every decoration is a range
 compare against a generated constant:
 

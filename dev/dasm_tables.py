@@ -211,10 +211,12 @@ def _checked(model):
 
 
 def pack_name(s):
+    """A name's 3 letters, 5 bits each from bit 15 down (A=1..Z=26, 27 =
+    `.`; bit 0 unused): print_mne shifts them out of the top of the word."""
     def cv(c):
         return 27 if c == '.' else ord(c) - ord('A') + 1
     s = s.upper().ljust(3, '.')[:3]
-    v = (cv(s[0]) << 10) | (cv(s[1]) << 5) | cv(s[2])
+    v = (cv(s[0]) << 11) | (cv(s[1]) << 6) | (cv(s[2]) << 1)
     return v >> 8, v & 0xFF
 
 
