@@ -5985,6 +5985,340 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release).
 - [ ] The hardware walk: `$ "9:…"` with two real drives.
 
+### Code review 12 — the whole code base: the delta (2026-12-08, awaiting the operator's Go)
+
+*The operator, 2026-12-08: "Activate the cse code review skill and
+apply it to the entire codebase.  Then apply a CDD Maintenance and
+Quality pass to the entire docbase."*  Base: d9016293.
+
+**Why now.**  Called by the operator, not by the gate: `make
+size-trend` against Code review 11's baseline (run from a patched
+copy, the script being broken — item T1) shows c64 +7, m65 +18, c128
+−7 B: no trigger.  Room today: C64 89 B resident below `$D000` above
+the floor `$9600`, 49 B cold; m65 64 B below its 121st block; c128 in
+its 93rd, packed 217 B, KHIGH 87, XHIGH 106 (floor `1.8800`).
+
+**Surveyed** read-only by four agents (A repl / strings / help /
+hilite; B editor / gap buffer / screen / cse_io / log; C the assembler
+core and its generators; D main / loader / disk / debugger /
+breakpoints / mem / kc_thunks / zp / the macros / tooling), each item
+applied in a scratch worktree and counted from clean builds of all
+three platforms; each round's combined patch run through the main
+suite (tests/c128 for B and D).  Bytes are 6510 / m65 / c128.
+
+**Item 0 — the layer defect d9016293 brought in (fix first, its own
+commit).**  `dev/check_deps.py` fails: cse_io.s (L1) imports `hl_pal`
+from screen.s (L2) — the colour fix's blank cells read the base colour
+from the palette.  The suite missed it: `tests/unit/test_check_deps.py`
+runs the checker on toy trees only, the real tree's gate is
+`dev/audit_doc.py`'s, which the colour fix's commit did not run.
+Options: **(C, recommended)** `hl_pal`'s 10 B of storage into zp.s's
+BSS beside `io_colour` (zp.s holds BSS blocks already), `theme_apply`
+still its only writer, screen.md still the palette's owner — 0 B, the
+test stubs' `hl_pal` go; (A) a 1-B base cell in cse_io's BSS that
+`theme_apply` writes (+3 m65, a second copy of one value — the thing
+the colour Delta removed); (B) the storage in cse_io.s (0 B; the
+terminal module would hold the highlighter's palette).  Plus: a unit
+test that runs `check_deps.py` on the real tree, so the suite gates it.
+
+**Item 0b — a harness false positive to fix before any landing.**
+`tests/c64emu.py`'s KCODE guard exempts KCODE labels that share a
+KERNAL jump-table address, not the IRQ/BRK entry `$FF48`: when a
+debug-build KCODE label lands on `$FF48` (Round A's combined build
+did), every BRK reads as a call from below `$E000` — 38 spurious
+failures.  Exempt `$FF48` (and the NMI entry `$FE43`) as the jump
+table is.
+
+**Round A — repl, strings, help, help_text, hilite (−63 / −697 / −91
+measured, less A15).**  A18 the help text without the blanks before
+each description: the generator drops them, `help_draw` puts the
+description at max(Y+1, 19), `help_len` / `rp_ptr` follow (0 / **−588**
+/ 0, the m65's FDATA; test_help_text.py's marker test rewritten first);
+A1 `io_putsp` (`lda #$20` falling into `io_putc`) for 8 / 13 / 10
+sites (−12 / −22 / −16); A13 `r`'s fields through `hex_field` on m65 /
+c128 (0 / −32 / −32); A2 `_hex_val_to_char` gone for `io_puthex1` (−8
+/ −15 / −8); A9 `?`'s signed column (−6); A10 `T`'s step into `rp_dec`
+(−6); A8 `too_large` into `;?fail`'s tail (−5); A17 `h` / `f` one
+opening (−5); A5 c64 `bp_range_check` returns the compare's C (−5 / 0
+/ 0); A4 `C`'s digit count (−4 / 0 / −4); A19 two unread expression
+error strings (−4, touches expr.s); A16 m65 `cmd_color` (0 / −5 / 0);
+A11 c64 `dest_ok` (−3 / 0 / 0); A6, A7, A14, A12, A20 (−1 / −2 each
+where they apply).  **Dropped:** A15 (`emit_hex_cols` through
+`io_repc`, −3) — B1 removes `io_repc`.  Dead labels `m_ret`, `mmu_r`,
+`map_kn`; repl.s:6151's `jsr ed_ensure_init` is dead (its callee calls
+it: −3 each, Round B's finding, taken here).
+
+**Round B — editor, gap buffer, screen, cse_io, log (−90 / −126 / −75
+measured, with item 0 as C).**  B1 `io_repc`'s one caller (`?`, X = 2)
+as `puts str_2sp`, `io_repc` and its 3 tests go (−18 each); B2 one
+resident `_cur_prev` for four `ed_cur_line − 1` (keeps C:
+`_to_match`'s `bcs`) (−24 / −24 / −15); B3 `_cur_next` for down, page
+down, the mark (−14 / −14 / −10); B4–B10 (−25 / −28 / −23: `ed_here`
+through `_mark_clear`, `_ins_capped` through `_ed_scr_ghi`, two
+single-use blocks inlined, a shared `@last_end`, `inc
+_load_overflow`, `tay` for `cmp #0`, m65 `_match`'s bank through
+`_ed_scr_src`); G1–G4 (−10 / −22 / −10: `ed_read_rewind` into
+`ed_src_text`, a shared EOF tail, `clip_base`'s low-byte compare gone
+behind `buf_base`'s page alignment — an `.assert`, m65 `SRC_BANKS` a
+6-B routine); S1–S3, L1 m65 only (0 / −21 / 0: the scroll through
+`_sj_swap`, `theme_apply` ending `jmp io_colour_base`, one ESC sender,
+`log_open`'s colour by a 4-B table).  Cycles: nothing on `io_putc`,
+`hl_row` or the render loop; ~+12 a helper call (once a key), S1 ~+45
+a scroll, B10 +12 a search position (m65), B1 ~+60 a `?`.  C64:
+resident −36, cold −54.
+
+**Round C — the assembler core (−79 / −83 / −79 measured; −92 / −86 /
+−92 with AL5 and E5).**  AL2 an empty operand is ACC in `mode_parse`,
+asm_line's IMP→ACC promotion goes (−14 / −8 / −14; no profile past
+zone A takes IMP in any CPU set, checked in mn_modes.s; four
+test_addr_mode.py tests re-pinned first — a **contract change**, the
+assembler's output unchanged); AL1 the key loop counting up from −3
+(−2 / −4 / −2); AL3, AL4 m65 tails (0 / −26 / 0); AM2
+`_au_ind_zp_shape` inlined (−11 / −5 / −11); E1–E4 (−6 / −4 / −6; E4
+~20 cycles faster a name character); S1 the scope byte once (−2 / −1 /
+−2); S2 c64 / c128 the slot in X through the probe (−9 / 0 / −9, ~9
+cycles faster a probe step, `_st_idx`'s zero-page byte free); A1
+`_name_cut` (−15); A2 `emit_bas` (−3); A3 (−1); M1 the generator's
+fingerprint repacked, the same fields (−3; zero false positives
+re-checked by the generator); M2 mn6 (bundle only); D1 the
+disassembler's letters by a loop, the generator with it (−13; **+~210
+cycles a disassembled instruction**).  Optional: AL5 0-based mnemonic
+letters (−3, generator); E5 a 16-bit divide of its own (−10 / 0 / −10,
+~800 cycles faster a divide; splits the operator engine).  The C64's
+cold room 49 → ~72 B: expr / asm_line / addr_mode cold stays deferred
+(needs ≥ 191 B).  Proof: a differential sweep against d9016293
+(tests/asm_dasm_runner.py; every key × the operand shapes × each CPU
+set, the error texts) for AL1–AM2 and M1, and every opcode through
+`dasm_insn` for D1.  **Refused:** one body for the three parse levels
+(−28, but +3 stack bytes a level: the depth tests fail).
+
+**Round D — main, loader, disk, debugger, breakpoints, mem, zp
+(−146 / −71 / −68 measured; −150 / −75 / −72 with D2).**  L1 the C64
+loader as the c128's job table (−75 / 0 / 0, PRG only); L2 the
+workspace fill as the loader's last job (−13 / 0 / 0; C64Emu's
+`_relocate_segments()` does the fill too, first — test_kernel_transition
+`test_cold_init_terminal_state`); Z1 the three zero-page holes zp.s
+keeps hold `block_size`, `step_remaining`, `step_state`, `dir_quiet`
+(−32 / −33 / −32; each cell checked to be touched only while CSE's
+zero page is in — to be re-verified per access in the round); M1
+`handler_finalize`'s layout (−5); B1 one slot search for
+`dbg_bp_find` / `dbg_step_find` (−3 / −13 / −13); D1 one quote scan
+for `list_directory` (−9); D2 `fs_open`'s suffixes by a 5-B table
+(−4); M3 the REPL keys (−3 / −4 / −3); M4 `warm_cont` by `lsr` (−4);
+S1 STEP_OVER by `lsr` (−2 / −3 / −2).  **Room:** the c128's floor
+`1.8800` → `1.8900` (packed 41 B, KHIGH 87, XHIGH 107 after it); the
+C64's resident 89 → 153 B (a page needs 103 more).
+
+**Round T — tooling (0 B; bugs).**  T1 `dev/size_trend.py` names
+`build/release/6510/cse.prg` (since 89a63183 `c64/cse-c64.prg`):
+`make size-trend` fails, Maintenance item 11 cannot run; T2 `make
+size` fails on the default build (no PRG passed; `size_report.py`'s
+error names `build/cse.map` and advises `make clean`); T3 the Makefile's
+labels say "6510 cse.prg", `dev/shoot.py` removes the gone
+`build/release/6510` (C64 shots may take a stale theme); T4 `make run`
+with no PLATFORM builds all three (its `release` prerequisite loops),
+so `make run THEME=fc0` fails on the c128's five digits — `run` takes
+the c64 release only; a three-digit THEME with no PLATFORM is refused
+up front; T5 the `--platform` filter keys on the path, so three
+m65-only test modules without "m65" in their names (test_xmega65.py,
+test_mpu45gs02.py, test_m45_ops.py) run under c64 and c128 — rename
+them.  Tests first: every BUILDS path exists after `make release`;
+`make size` per platform; `make -n run` builds one platform.
+
+**Totals (A–D and T, no optional item, item 0 as C):** about −378 /
+−977 / −313 B → 20 414 / 29 935 / 23 370: budgets 82 → 80, 121 → 117,
+93 → 92 blocks (the overlap of the rounds' edits to be measured at
+landing).
+
+**Not proposed:** D's R1, the c128's `SCR_ROW_STA` as a called routine
+(XHIGH −39 for +12 cycles every rendered editor cell — the trade Code
+review 11's E6 declined); Round E (Code review 11's, the c128's I/O
+block, still the operator's choice against the 512-symbol room).
+
+**How:** the skill's shape — item 0 and 0b first on `dev` (their own
+commits, tests first); then Rounds A–D in parallel worktrees, T in the
+main checkout; each item its own commit with a `sizes:` line and its
+module docs; landing with `land.sh`, `verify.sh` over the range, the
+suites and Tier X; budgets and the floors at the close; the record,
+the size baseline, the CDD Log entry.
+
+**Asks:** Go for 0, 0b, A–D, T; item 0's option (C recommended); A18
+(the help text's format, −588 m65); AL2 (`mode_parse`'s contract); D1
+(+210 cycles a disassembled line for −13 B); the optional AL5, E5;
+A21 (`io_blip` Z = 1 on m65 only, −1 m65: recommended not taken).
+
+### CDD Maintenance and Quality pass over the doc base: the delta (2026-12-08, awaiting the operator's Go)
+
+*The operator, 2026-12-08: "… Then apply a CDD Maintenance and
+Quality pass to the entire docbase."*  Base: d9016293.  The last pass
+was at the v1.1 close (2026-11-29); since then the C128 port (C0–C8),
+v1.2's M0–M5, Code reviews 4–11 and the build changes of 2026-12-06..08
+landed without one.
+
+**Run** read-only, six provers in scratch worktrees, every finding
+with file:line on both sides: Maintenance items 1–11 by the lead
+(`dev/audit_doc.py`, the markers, the test-only surface, the size
+trend); item 3 in two slices (P1 the REPL / editor / screen / terminal
+docs and zp.md; P2 the assembler, system and module docs, the system
+docs); item 8 with README's examples typed live on all three platforms
+(P3); items 5, 6, 9, 10 and TODO hygiene with the status/structure
+lens (P4); two sweep lenses no earlier sweep ran on these parts — a
+*source-first edge probe of the c128* (P5, the port's first sweep) and
+the *contract* lens over everything since v1.1 with the records'
+numbers re-measured (P6).
+
+**The mechanical audits.**  Gate 5 (the layer DAG) fails — Code review
+12's item 0.  Gate 1B lists 19 backticked names that do not exist:
+stale (`ram_at` → `ram_at_view`, `scroll_up`, `_as_ptr`, `_dasm_opc`,
+`FILENAME_MAX`, one `name_ptr`) or real names the audit cannot see
+(`C128_BOOT_MSG`, `VERSION_STRING`, `_THEME_MAP`, `run_until`, the
+`hyppo_*` traps, two test names: exempted).  Ownership, Depends-on,
+the BSS counts and the test-only surface clean.  Item 11 cannot run
+(Code review 12's T1).
+
+**Bugs — behaviour the docs promise and the code breaks** (filed in §
+Bugs, each fixed later by its own CDD loop, tests first):
+- **c128, high — the write guard ignores the program's common RAM.**
+  `M cr:bf rc:0b`, `m $ff17 00 00` (accepted), `M 0`, `h 0.0400 0.cfff
+  12 34 56 78`: the `h` never returns (the PC loops at `$FF17`); `m
+  $fffa`, `f`, `T`, `.` into RAM 0's interrupt page likewise (`b`
+  refuses them).  memory_design.md § the write guard (c128): the guard
+  judges the RAM the write reaches, the program's common RAM
+  (`um_rcr`) included; repl.s's `span_ok` reads `reg_cfg`'s bits 7–6
+  only.  The reverse too (low): under `M cr:7f rc:0b`, `m $c000 01` is
+  refused though `$C000` is RAM 0 there.
+- **c128, high — `c`, `t`, `o` read the stopped program's code through
+  `$FF00` alone.**  platform.inc's c128 `FAR_USER` puts `reg_cfg` in the
+  pointer's bank byte with no common-RAM check (`brk_skip_user`,
+  `step_next_pc`, `peek_user`).  Under `M cr:7f rc:07` with a
+  breakpoint at `$3000` on `lda #$01` in common RAM, `c` skips the `lda`
+  (A = 0); `t` on a `jsr` does nothing; `o` lands mid-instruction.
+  memory_design.md § A step's target, platform_layer.md § FAR_USER.
+- **c128, low — a step's audit row names the wrong space:** after `t`
+  the row reads `10.3002:.` (`rp_brk` leaves `rp_flat`); RETURN on it
+  would write another RAM's bytes back.
+- **C64, decision — `m` and `.` write over CSE.**  README (L1390–1396)
+  says they are refused over the source and CSE; `m $9500 01` and `.`
+  at `$9f00` (CSE's code) are accepted; memory_design.md says the C64
+  does not guard them.  The guardrails ruling (refuse only what breaks
+  CSE) points at the code.  *For the operator:* a C64 write guard
+  (CSE's image and the source), or README says the C64 does not guard.
+- **All, low — `;?fail` with no drive is followed by an empty `;` row**
+  (`$ 12`, `.out "9:…"`).
+- **c128 40 columns, low — `m` with 9 bytes writes 9, the row shows 8**
+  (the C64 refuses the line with `;?syntax`).
+- **m65, check — `u 6510` is accepted silently and changes nothing.**
+
+**Doc defects to fix inline** (bounded, low-judgment; the doc side
+only — the direction rule kept: no promise rewritten to match the
+code):
+- *Module docs* — P1 89 items (repl 22, editor / gap buffer 19,
+  screen / cse_io / log 18, strings / help / hilite / zp 30; about 40
+  are "on m65" / "(m65)" clauses from before the c128 shares them; the
+  `j` gate three docs still describe though `j` asks no more; the c128
+  step gate's old `$FF00` mask table; zp.md's "Used by" columns;
+  cse_io.md's four non-existent exports; counts — 80 help lines, 38
+  gap-buffer tests, screen's RODATA 215 B, …); P2 35 items (asm_line's
+  m65 `.` through `rp_hexbuf` and the guard; asm_err's tail and
+  `asm_pass` sites; debugger's step block and `step_rom`; symtab's heap
+  "under the KERNAL"; breakpoints' `ram_at`; main's c128 `COLD_ZP`;
+  loader and expr Depends-on).
+- *System docs* — build_system.md (`rom/m65_state/`, nine dist files,
+  `build/<profile>/<platform>`, two contradictory `make test` rows,
+  exomizer serves the c128 too (`-t128`) and its disk holds the
+  exomized PRG, "about a third smaller" → 23–24 %, the gone
+  `cse_prg_per_cpu`, the tests/c128 rows); memory_design.md (KDATA 1 201
+  + KCODE 5 234 B, 49 B free; `$E6A6`; the c128 image sizes; the bank-1
+  row's heap; the free zero page; the c128 "planned"; the floor history
+  past Code review 10); platform_layer.md (the c128 "under
+  development"; the 11-B exit stub; `FAR_USER`'s c128 body);
+  architecture.md's dependency table (10 rows, no hilite row);
+  project_layout.md (hilite.s, kc_thunks.s, the c128 cfgs, dev
+  scripts, `rom/m65_state/`, `scs_*`); testing.md (the oplen oracle,
+  a C7 decision's tense); userland_contract.md (`$0290`'s hand-off
+  beside `$0204–$027B`); rom/README.md (`m65_state`); project.md
+  ("a native C128 build is next"); glossary.md (the heap under the
+  I/O, the floor `$9600`, the c128 clauses); "the C64 builds" (~20
+  sites) → the C64 build; "until v1.1.1" (2).
+- *README* (P3) — the start screens' work rows (`0800-95ff 36352b`;
+  the c128 `1.0400-87ff 33792b`); the c128 breakpoint rule (only the
+  zero page, the stack and ROM in view are refused); `1.2000+4` gives
+  `;?syntax`; the c128 bank table's typed forms (`0f.e000`); `;?unmapped`
+  and `;?offset` in the error table; the m65 `M` example's six `.`
+  rows; `;!stk 0` for a low page-1 stack; the `0820:lda #1` row; the
+  `.const` example's undefined `vic`; `m`'s c128 byte limit; the `.bin`
+  example's address (the KERNAL's area on m65, the F-key page on the
+  c128); a failed source `l`; `$`'s device range; the boot message
+  `BOOTING CSE 1.2...`; a warning that `12.` / `13.` reach RAM 0 / 1 on a
+  128 K machine.
+- *Source comments* (0 B, from the code survey) — zp.s's c128
+  `esc_armed` (`$86`), editor.s's REPL_SCREEN (`$D900`), help.s /
+  hilite.s clobber lists (Z), debugger.s's step block (10 B) and its
+  c128 port seed, `STEP_*` defined twice, addr_mode.s's `#` comment
+  rule, asm_err.s's site count, screen.s's misplaced `vic_reset`
+  header and its duplicate end comment, the "foreground" comments
+  since d9016293, the Makefile header and labels, test_loader.py's
+  docstring, test_mnemonic_tables.py.
+- *TODO hygiene* (P4) — done but open: W7, R3's C0, M2 in § Next, D1;
+  5904 duplicates 2384; a stray `**` (13713) and an orphan line
+  (13796); the Status line ("none yet in a cycle"); the v1.2 preamble
+  (`$8E00`; the RAM under the I/O is CSE's up to `$DCE7` since Code
+  review 8); R3 / R4 / R7 for the port; 17 headings "awaiting the
+  operator's Go" over finished work; the 2026-12-06 CDD Log
+  amendments not filed; no v1.2 release entry.  The open list for v1.2,
+  verified: 6 bugs (4 c128, 1 m65, 1 C64) + the three above; the c128
+  `i` / splash rows (Delta pending), the c128 40-column speed's rest,
+  `D`'s arguments, the I/O-block review, the repo rename; tooling (T1–T5),
+  the suites' time, 4 harness and 3 test-gap entries; README's
+  screenshots (img/ predates CONCRETE and the bar's `8:` / `w:`), its
+  gallery and contents; 7 hardware-walk groups; the release.
+- *Records* (P6) — 29 claims re-measured by clean builds of their
+  commits: all sizes, budgets and room figures since 2026-11-29 hold;
+  one wrong (exomizer's "a third"), two stale (the c128 disk's raw PRG;
+  `build/release/6510` "left on disk").
+
+**Decisions for the operator:**
+1. The repo rename in the product: `man: github.com/cr/cse` (strings.s,
+   aliased by `str_tag_cse`) and README's two links → `cr/cse-asm` — a
+   v1.2 item (a string change, ±3 B)?
+2. TODO's shape: § v1.1, § C128 — the port (the hardware walk kept
+   open) and the empty § Bugs' closed entries moved to § Records; the
+   hardware walks gathered in one list; a v1.2 release entry.
+3. The c128 clauses: fixed clause by clause where a doc states
+   platform behaviour (recommended), not one "On c128" paragraph per
+   doc; the "(m65)" headings that cover the c128 retitled.
+4. Drift-prone tables generated or checked by script: architecture.md's
+   dependency table and zp.md's "Used by" from the `.import` lines
+   (`check_deps.py`), a real-tree run of it in the suite (recommended;
+   a tier-C amendment).
+5. Byte counts that move with every change (memory_design.md,
+   build_system.md's history) dropped for `make size` / the map
+   (build_system's own rule), the records keeping theirs.
+6. CI's Python 3.14 against the Pipfile's 3.15: raised before the next
+   push.
+7. Tests for two unpinned claims: `g`'s end-debug gate, `workend` =
+   `clip_base − 1` (or the claims narrowed).
+8. `dec_pow_lo` / `dec_pow_hi` exported, imported by nothing (the
+   test-only audit misses an export nothing names): the export dropped,
+   the audit taught.
+9. The c128's HELP key unbound — by design, or a TODO idea; the c128's
+   empty `bp_range_check` that would fall into `step_targets_check` (no
+   caller): an `.assert`, or left.
+10. About 15 C128 terms the glossary lacks (MMU, configuration, common
+    RAM, raw bank, VDC, …): written.
+11. Rulings P4 found no record of: W8, open C128 ruling 7, item 6 of
+    the "1+4+5+6" pick.
+
+**How:** fix-the-docs mode — the inline fixes in a few commits by doc
+group, each finding re-read against the source before it is applied,
+the audits clean after each; the bugs filed in § Bugs; the decisions
+here.  **Order with Code review 12:** this pass's doc commits first
+(doc-only), then the review's rounds branch from them — the rounds
+update the same module docs.  The CDD Log entry with the review's.
+
+**Asks:** Go for the inline fixes and the filing; the eleven decisions;
+the order.
+
 ### Code review 11 — the whole code base at v1.2: the delta (2026-12-06; Go given for A–D with M1, done: the record below)
 
 *The operator, 2026-12-06: "Activate the cse code review skill and
