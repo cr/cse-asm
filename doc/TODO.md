@@ -4038,7 +4038,11 @@ test_c128_monitor); the retired test goes with its table.
 
 **Asks:** A, B or C.
 
-**The operator's answer (2026-12-08): "A: retire it."**
+**The operator's answer (2026-12-08): "OK, retire"** — option A, after
+the operator's question whether it touches the debugger's 6502 view: it
+does not (`u 6502` is the runtime `asm_cpu`, the assembler's and the
+disassembler's; the step decodes with `STEP_CPU`, the CPU that runs the
+program, whatever `u` lists).
 
 ### The test suites' cleanup: the record (2026-12-08)
 
