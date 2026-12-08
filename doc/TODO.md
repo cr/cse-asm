@@ -3992,7 +3992,7 @@ by its own loop: oplen_tbl.s's body is under `.ifdef CPU_6502` too —
 W and the doc fixes; rulings (a)–(i) as recommended; `oplen_tbl` its
 own loop.
 
-### The plain-6502 debugger path (`oplen_tbl`): the delta (2026-12-08, Go given)
+### The plain-6502 debugger path (`oplen_tbl`): the delta (2026-12-08, Go given, done)
 
 *The operator, 2026-12-08: "Yes, oplen_tbl."*  Base: f39a5e48.
 
@@ -4043,6 +4043,19 @@ the operator's question whether it touches the debugger's 6502 view: it
 does not (`u 6502` is the runtime `asm_cpu`, the assembler's and the
 disassembler's; the step decodes with `STEP_CPU`, the CPU that runs the
 program, whatever `u` lists).
+
+**Done (2026-12-08):** debugger.s's six `.ifdef CPU_6502` blocks gone —
+the step takes the disassembler's length (`STEP_CPU`) on every CPU set,
+the path every build already assembled; src/oplen_tbl.s,
+dev/mnemonic_tables.py's `write_oplen_table` / `oplen_lengths`, the
+Makefile's two entries, the audit's and check_deps' mentions and
+test_mnemonic_tables' table test retired; eleven doc passages follow
+(architecture, build_system, testing, project_layout, README, debugger,
+dasm, opcode_lookup; optimization.md's history kept).  The step's
+every-opcode length on the C64 build stays pinned by
+test_kernel_transition's `TestNmosStep` (the 6510 lengths whatever
+`asm_cpu` holds — the `u 6502` view untouched).  The three release PRGs
+`cmp`-identical; main 1 894 passed, tests/c128 344.
 
 ### The test suites' cleanup: the record (2026-12-08)
 

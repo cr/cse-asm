@@ -53,7 +53,7 @@ The C128's ROM installation and the cartridges are planned
 ├─────────────────────────────────────────────────────────────────────┤
 │ L1  mem, cse_io, mn_classify (mn6 / mn7), kc_thunks (m65, c128)     │  primitive services
 ├─────────────────────────────────────────────────────────────────────┤
-│ L0  zp, strings, *_tables, oplen_tbl, dasm_mne_idx, help_text       │  pure data
+│ L0  zp, strings, *_tables, dasm_mne_idx, help_text                  │  pure data
 └─────────────────────────────────────────────────────────────────────┘
        │
        │  run_user (RTI to synthesized frame; j/g/t/o/c)
@@ -125,7 +125,7 @@ Generated files (do not edit — regenerate with `make tables`):
 |------|-----------|------------|
 | mn7_tables.s, mn6_tables.s | [`dev/mnemonic_tables.py`](../dev/mnemonic_tables.py) | [mn_classify.md](modules/mn_classify.md) |
 | mn_asm_tables.s, mn_modes.s | [`dev/mnemonic_tables.py`](../dev/mnemonic_tables.py) | [opcode_lookup.md](modules/opcode_lookup.md) |
-| oplen_tbl.s, cpu_set.inc | [`dev/mnemonic_tables.py`](../dev/mnemonic_tables.py) | [opcode_lookup.md](modules/opcode_lookup.md) |
+| cpu_set.inc | [`dev/mnemonic_tables.py`](../dev/mnemonic_tables.py) | [opcode_lookup.md](modules/opcode_lookup.md) |
 | dasm_tables.s, dasm_mne_idx.s | [`dev/dasm_tables.py`](../dev/dasm_tables.py) | [dasm.md](modules/dasm.md) |
 | help_text.s (from `src/help.txt`) | [`dev/help_text.py`](../dev/help_text.py) | [help.md](modules/help.md) |
 
@@ -153,7 +153,7 @@ sibling permitted by [rule 2](#dependency-rules).
 | editor | disk, gap_buffer, expr, hilite (m65), screen (m65), mem (c64, m65), cse_io, zp (+ linker symbols) |
 | help (m65) | help_text, screen, cse_io, zp |
 | disk | screen, log, cse_io, strings, zp |
-| debugger | asm_line, breakpoints, oplen_tbl (a `CPU_6502` build: none since 2026-12-06), dasm, mem, cse_io (c128), zp |
+| debugger | asm_line, breakpoints, dasm, mem, cse_io (c128), zp |
 | asm_line | addr_mode, opcode_lookup, expr, mn_classify, mn_asm_tables, mn_modes, asm_err, mem (c64), cse_io, zp |
 | breakpoints | cse_io (c128), zp |
 | gap_buffer | symtab, strings, zp (+ linker symbols) |
@@ -170,7 +170,7 @@ sibling permitted by [rule 2](#dependency-rules).
 | cse_io | zp |
 | mn_classify | mn6 / mn7, mn6_tables / mn7_tables |
 | mn6 / mn7 | mn6_tables / mn7_tables, zp |
-| zp, strings, *_tables, oplen_tbl, dasm_mne_idx, help_text, kc_thunks | (leaves) |
+| zp, strings, *_tables, dasm_mne_idx, help_text, kc_thunks | (leaves) |
 
 No module exports state for a higher layer to reach down into:
 the shared flags, `cur_project_name` and the output-formatter

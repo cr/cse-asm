@@ -15,7 +15,7 @@ Layers are read from doc/architecture.md, never hard-coded:
     `mn7.s / mn6.s` names several modules);
   * the `Generated files` table that follows it — generated sources
     are pure data, so they take layer 0 (the diagram's "L0 ... pure
-    data" row lists `*_tables`, `oplen_tbl`, `dasm_mne_idx`).
+    data" row lists `*_tables`, `dasm_mne_idx`).
 
 Symbols no src file exports (linker-defined `__CODE_RUN__`, `__BORDER_RUN__` and
 friends) are ignored.  A module with imports but no layer is a

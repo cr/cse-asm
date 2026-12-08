@@ -88,10 +88,6 @@
         .importzp in_userland     ; zp.s
 .endif
         .importzp dbg_reason      ; zp.s
-.ifdef CPU_6502
-        .import oplen_tbl       ; the 6510 view's lengths (this build's
-                                ;   views list no illegal opcode)
-.else
         .import dasm_insn, _dasm_in     ; the step CPU's length, the bytes
   .ifdef MEGA_SUPPORT
         .importzp _dasm_pfx             ;   and prefixes
@@ -103,7 +99,6 @@ STEP_CPU = ASM_CPU_45GS02       ; the CPU that runs the program (D-P4-3)
   .else
 STEP_CPU = ASM_CPU_6510         ; the C64's NMOS CPU, illegal opcodes too
   .endif
-.endif
 .ifdef PLATFORM_ZP_SWAP
         .import zp_exchange
 .endif
@@ -942,7 +937,7 @@ brk_stub:
 ; LDP — A := the instruction's byte + Y (step_next_pc's operand reads):
 ; c64 `lda (rp_ptr2),y` (2 bytes), m65 and c128 the disassembler's copy
 ; of them (_dasm_in: no far access).  LDP_AT the byte + off: the copy's
-; byte itself where there is one (all but a CPU_6502 build).
+; byte itself.
 .macro LDP
   .ifdef PLATFORM_FAR
         lda _dasm_in,y
@@ -951,12 +946,7 @@ brk_stub:
   .endif
 .endmacro
 .macro LDP_AT off
-  .ifdef CPU_6502
-        ldy #off
-        LDP
-  .else
         lda _dasm_in + off
-  .endif
 .endmacro
 
 ; ── step_next_pc ────────────────────────────────────────────────────
@@ -965,8 +955,7 @@ brk_stub:
 ; step_next_hi (0 = unused; the two slots are alike).
 ;
 ;   Linear:        step_next_lo = brk_pc + length: the disassembler's 6510
-;                  length (a CPU_6502 build: oplen_tbl, the same lengths); on
-;                  m65 its 45GS02 length, prefixes included
+;                  length; on m65 its 45GS02 length, prefixes included
 ;   Cond branch:   STEP_INTO arms the taken target and the fall-through,
 ;                  STEP_OVER the fall-through; on m65 BBR / BBS and the
 ;                  16-bit branches likewise
@@ -983,8 +972,8 @@ brk_stub:
 ;
 ; In:  brk_pc, step_state; reg_sp (RTS, RTI); m65 reg_x ((abs,X)).
 ; Out: step_next_lo, step_next_hi; step_rom bit 7 set by a `t` over a ROM call.
-; Clobbers: A, X, Y, rp_ptr, rp_ptr2; on every build but the 6502 also
-;      _dasm_ptr and what dasm_insn clobbers (_dasm_in, dasm_buf, the
+; Clobbers: A, X, Y, rp_ptr, rp_ptr2, _dasm_ptr and what dasm_insn
+;      clobbers (_dasm_in, dasm_buf, the
 ;      _dasm_* ZP); m65 also Z, lens_ptr, rp_tmp (peek_user).
 ;
 .proc step_next_pc
@@ -997,20 +986,12 @@ brk_stub:
 
         lda brk_pc
         sta rp_ptr2
-.ifndef CPU_6502
         sta _dasm_ptr           ; (the decoder's PC)
-.endif
         lda brk_pc+1
         sta rp_ptr2+1
-.ifndef CPU_6502
         sta _dasm_ptr+1
-.endif
         FAR_USER rp_ptr2        ; brk_pc is a user address
 
-.ifdef CPU_6502
-        ldy #0
-        LDP                     ; the opcode (Z for BRK)
-.else
         ; The CPU that runs the program steps it, whatever `u` lists
         ; (D-P4-3): its length, prefixes included, and its base opcode
         ; from the disassembler's view of that CPU (dasm.md § Prefix
@@ -1028,7 +1009,6 @@ brk_stub:
   .ifdef MEGA_SUPPORT
 :                               ; (the prefix's branch target: m65 only)
   .endif
-.endif
         bne @dispatch
         rts                     ; BRK $00: both slots 0 (caller stops)
 
@@ -1180,9 +1160,6 @@ brk_stub:
         beq @jmp_ind
         cmp #$20
         beq @jsr
-  .ifdef CPU_6502
-        tax                     ; the opcode, kept to @linear
-  .endif
         ; Conditional branch: (opc & $1F) == $10
         and #$1F
 .endif
@@ -1190,28 +1167,7 @@ brk_stub:
         beq @branch
 
 @linear:
-.ifdef CPU_6502
-        ; Linear insn: next = brk_pc + oplen(opc).
-        ; Packed oplen_tbl: 2 bits/opcode, 4 opcodes/byte.
-        txa
-        and #$03                ; position 0–3
-        tay
-        txa
-        lsr
-        lsr
-        tax
-        lda oplen_tbl,x
-@len_shift:
-        dey
-        bmi @len_done
-        lsr
-        lsr
-        bpl @len_shift          ; (always: N=0 after the lsr)
-@len_done:
-        and #$03
-.else
         txa                     ; next = brk_pc + the step CPU's length
-.endif
 @add:   ldx #0                  ; step_next_lo = brk_pc + A
 ; @add_x — step_next_lo,X := brk_pc + A.  Keeps X and Y.
 @add_x: clc
@@ -1277,16 +1233,8 @@ brk_stub:
 
 ; @word — A / X := the operand word at + 1 (lo / hi).
 @word:
-.ifdef CPU_6502
-        ldy #2
-        LDP
-        tax
-        dey
-        LDP
-.else
         ldx _dasm_in+2
         lda _dasm_in+1
-.endif
         rts
 
 .ifdef MEGA_SUPPORT

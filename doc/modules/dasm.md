@@ -50,7 +50,7 @@ not change.
 `dasm_insn` owns its own KERNAL banking: it banks out at entry,
 calls the inner `dasm_decode` (which reads the generated tables
 under KERNAL), and banks back in at every exit.  Callers —
-`debugger.s::step_next_pc` on every build (a `CPU_6502` one would step by `oplen_tbl`), the REPL's
+`debugger.s::step_next_pc` on every build, the REPL's
 `d` and `.` (`DOT_DASM`) — don't manage banking.
 
 The wrapper structure is the same as `asm_line` in

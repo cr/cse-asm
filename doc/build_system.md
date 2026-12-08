@@ -33,7 +33,7 @@
 | [`tests/integration/test_m65_roms.py`](../tests/integration/test_m65_roms.py) | test contract — the verified MEGA65 ROMs (§ MEGA65 ROM): with any M65Emu snapshot present, each verified ROM has one, of the current snapshot format |
 | [`tests/emulator/test_m65_boot.py`](../tests/emulator/test_m65_boot.py) | test contract (Tier X) — the m65 PRG boots to `_main` in xmega65 on each ROM, the installed machine M65Emu's `install_prg()` makes; `typed_run`, the typed-key loop most typed Tier X tests share |
 | [`tests/unit/test_build_parity.py`](../tests/unit/test_build_parity.py) | test contract — bundle `PROD_DEFS` equal the Makefile's `-D` sets (the CMOS mode and the plain 6502 have no Makefile build) |
-| [`tests/unit/test_mnemonic_tables.py`](../tests/unit/test_mnemonic_tables.py) | test contract — each CPU set's mnemonic keys, the generated `oplen_tbl`, the hash seed's independence (a seeded run writes the committed tables) |
+| [`tests/unit/test_mnemonic_tables.py`](../tests/unit/test_mnemonic_tables.py) | test contract — each CPU set's mnemonic keys, the hash seed's independence (a seeded run writes the committed tables) |
 | [`tests/m65emu/`](../tests/m65emu/) | implementation — M65Emu, the m65 harness: `MPU45GS02` (`mpu45gs02.py`), its decode table from the compendium fixture (`isa.py`), the CPU golden-file format (`golden.py`), `M65Memory` (`memory.py`), the devices — DMA controller, keyboard queue, CIA1 matrix port, VIC interrupt latch, CIA2 interrupt control, the Hypervisor traps (`devices.py`) —, the `M65Emu` harness, its per-ROM snapshot loading, the run premise (`enter_premise`, `run_premise`) and the m65 PRG's installed machine (`install_prg`) (`harness.py`), the raw-byte macros as the CPU decodes them (`m45_ops.py`), the m65 tests' typed session `M65Session` on the installed machine made once per (PRG, snapshot) — conftest's `m65_installed` — and the helpers the m65 test modules and Tier X share (`session.py`) ([testing.md § M65Emu](testing.md#m65emu--the-m65-integration-harness)) |
 | [`tests/c128emu/`](../tests/c128emu/) | implementation — C128Emu, the c128 harness: `C128Memory` with the MMU, common RAM and the page pointers (`memory.py`), the devices — VIC latch, raster and unused bits, CIA1 with the extra key lines and the serial port's flag, CIA2, the VDC (`devices.py`) —, the `C128Emu` harness, its boot of the real ROMs cached per ROM set and source, the `ConfigTear` guard (`harness.py`), the recordings' probe cases — a small assembler and their run on C128Emu (`probe.py`) ([testing.md § C128Emu](testing.md#c128emu--the-c128-harness)) |
 | [`tests/x128.py`](../tests/x128.py) | implementation — the `x128` driver on VICE's binary monitor (start with the four ROMs of `rom/`, memory per bank, registers, checkpoints, reset, the keyboard feed and one key until it is taken, `type_key()`, the display; why Tier X on `x128` cannot run here, `missing()`) for Tier X on `x128` and the C128Emu recordings |
@@ -966,7 +966,7 @@ changes:
 
 | Generator | Input | Output |
 |-----------|-------|--------|
-| `dev/mnemonic_tables.py` | `dev/instruction_set.py`, `dev/hashes.py` | `src/mn7_tables.s`, `src/mn6_tables.s`, `src/mn_asm_tables.s`, `src/mn_modes.s`, `src/oplen_tbl.s`, `src/cpu_set.inc` (the mode and `asm_cpu` constants, the sets' switches) |
+| `dev/mnemonic_tables.py` | `dev/instruction_set.py`, `dev/hashes.py` | `src/mn7_tables.s`, `src/mn6_tables.s`, `src/mn_asm_tables.s`, `src/mn_modes.s`, `src/cpu_set.inc` (the mode and `asm_cpu` constants, the sets' switches) |
 | `dev/dasm_tables.py` | `dev/instruction_set.py`, `dev/mnemonic_tables.py` (the CPU-set registry) | `src/dasm_tables.s`, `src/dasm_mne_idx.s` |
 
 **One source, one format, sized per build.**  Every opcode fact in
@@ -981,12 +981,9 @@ defined in `mnemonic_tables.py`).  The *format* of a table is the same
 in every block; its *content and size* are the CPU set's — a C64 block
 never carries 4510 or 45GS02 entries.  The m65 block adds what only
 its set needs: a third mask plane, the zone bounds, the Q map,
-byte-wide dasm modes, and its tables in KDATA.  The exception is
-`oplen_tbl.s`: one 64-byte table (2 bits per opcode), the 6510's
-lengths, for a `CPU_6502` build only (its views list no illegal opcode;
-no such build since 2026-12-06, the code kept portable);
-none for the 6510 and m65 builds, whose debugger steps by the
-disassembler's 6510 / 45GS02 length.  A set is validated derive-or-die: the tables must reproduce
+byte-wide dasm modes, and its tables in KDATA.  The debugger's step
+takes the disassembler's 6510 / 45GS02 length on every build (the
+plain-6502 debugger path and its `oplen_tbl` retired 2026-12-08).  A set is validated derive-or-die: the tables must reproduce
 every row of every view of the set (on m65 the prefixed rows too) and
 mask out everything else.
 

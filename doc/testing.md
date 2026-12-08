@@ -1834,7 +1834,7 @@ session, copied into each test, not a cold start per test
     is one that declares only symbol exports — layout slots, RODATA
     literals and tables, BSS reservations, numeric constants — and
     contains no CODE segment.  In CSE these are all of L0 (`zp`,
-    `strings`, every `*_tables`, `oplen_tbl`, `dasm_mne_idx`).  An
+    `strings`, every `*_tables`, `dasm_mne_idx`).  An
     axiomatic module has no testable contract beyond "the symbols
     exist and link," which the linker enforces on every build.
 
@@ -1849,10 +1849,9 @@ session, copied into each test, not a cold start per test
 
     **Transitive coverage is the contract.**  Every bundled test
     that links an axiomatic module is a data-integrity test for
-    that module.  A corrupt `oplen_tbl[$A9]` fails the oplen oracle
-    (`test_mnemonic_tables.py`, which reads the generated
-    `src/oplen_tbl.s` — its bytes are `CPU_6502`'s, which no build
-    has, and no bundle links it); a
+    that module.  A wrong length in the disassembler's tables fails
+    the step's every-opcode check (test_kernel_transition.py
+    `TestNmosStep`) and the row sweeps; a
     misaligned ZP slot crashes any bundle that uses it; a wrong
     `mn_modes` bit fails `test_addr_mode`.  Axiomatic-module bugs
     can't hide — they manifest in every bundle that links the
@@ -1860,7 +1859,7 @@ session, copied into each test, not a cold start per test
 
     **Generated-table subtlety.**  Tables produced by
     `dev/mnemonic_tables.py` (`mn_asm_tables`, `mn6/7_tables`,
-    `mn_modes`, `oplen_tbl`) have a second failure mode: a
+    `mn_modes`) have a second failure mode: a
     generator bug that produces *consistently wrong* data could
     hide from a consumer's test if the generator and consumer
     share the wrong assumption.  The guard is the row sweep of
@@ -1871,8 +1870,7 @@ session, copied into each test, not a cold start per test
     not against themselves.  The generator's own model (profile
     placement, row minimality, no foreign entries per CPU set) is
     pinned by the generator's own checks, which raise;
-    `tests/unit/test_mnemonic_tables.py` keeps each set's keys, the
-    generated `oplen_tbl` against `instruction_set.py` and the
+    `tests/unit/test_mnemonic_tables.py` keeps each set's keys and the
     hash seed's independence (a seeded run of both generators writes
     the committed tables byte for byte).
 
@@ -2360,7 +2358,7 @@ No entries are active.
 
 | Module | Layer | Tier | Harness |
 |---|---|---|---|
-| zp, strings, *_tables, oplen_tbl, dasm_mne_idx, help_text | 0 | — | (pure data; the generators check their own models; `tests/unit/test_mnemonic_tables.py`, `test_help_text.py`) |
+| zp, strings, *_tables, dasm_mne_idx, help_text | 0 | — | (pure data; the generators check their own models; `tests/unit/test_mnemonic_tables.py`, `test_help_text.py`) |
 | **cse_io** | 1 | U | leaf bundle in `test_cse_io.py` |
 | **mem** | 1 | U | conftest `mem` bundle (zp + mem) |
 | **mn6 / mn7 / mn_classify** | 1 | U | the `asm_core` bundles |

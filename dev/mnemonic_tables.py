@@ -14,9 +14,6 @@ Generates into src/:
     mn6_tables.s    – mn6 classifier: hash T, fp_c2, fp / base_op / profile
     mn7_tables.s    – mn7 classifier: hash T, fp / base_op / profile (and on
                       m65 the mn7gs keys)
-    oplen_tbl.s     – packed opcode → length (a CPU_6502 build's only — none
-                      since the c64-6502's retirement, the code kept portable;
-                      the 6510 and m65 debuggers step by the disassembler's length)
     cpu_set.inc     – the constants the modules `.include`: the mode index,
                       the asm_cpu values, and per set INSN_MAX, SET_EXT,
                       HAS_ZONE_D
@@ -712,28 +709,6 @@ def write_classifier_tables(cls, models, extra_rodata=()):
     print(f"wrote {path}  ({', '.join(f'{m.cpu_set}: {len(m.key_prof)} keys' for m in models if issubclass(m.classifier, cls))})")
 
 
-def oplen_lengths(rows=None):
-    """Opcode → instruction length (opcode + operand bytes), 256 entries:
-    one content for both C64 sets, the 6510 view's lengths (every 6502 row
-    is a 6510 row; D-P4b-5).  An opcode two rows give different lengths
-    is a ModelError — the table cannot serve both.
-    """
-    rows = I.instructions('6510') if rows is None else rows
-    by_op = {}                                  # opcode → {length: [mnemonics]}
-    for r in rows:
-        by_op.setdefault(r.opcode, {}).setdefault(
-            1 + MODE_OPERAND_BYTES[r.mode], []).append(r.key)
-    lengths, errors = [1] * 256, []
-    for opcode, by_len in sorted(by_op.items()):
-        if len(by_len) > 1:
-            errors.append(f"${opcode:02X}: " + ", ".join(
-                f"{'/'.join(sorted(m))} = {n} B" for n, m in sorted(by_len.items())))
-        lengths[opcode] = max(by_len)
-    if errors:
-        raise ModelError("oplen_tbl: opcode length conflict:\n  " + "\n  ".join(errors))
-    return lengths
-
-
 def write_cpu_set_inc(models):
     """cpu_set.inc — what the assembler, disassembler, REPL and debugger
     know of the CPU sets at assembly time (opcode_lookup.md § Mode
@@ -766,31 +741,6 @@ def write_cpu_set_inc(models):
     print(f'wrote {path}')
 
 
-def write_oplen_table():
-    """oplen_tbl.s — packed opcode → length, 2 bits per opcode, 64 bytes.
-
-    Packing: byte[opc >> 2], bits (opc & 3) * 2; lengths from
-    oplen_lengths(), the 6510 view's.  Only a CPU_6502 debugger's step
-    reads it (no build since 2026-12-06; the code kept portable) (its views list no illegal opcode); the 6510 and m65
-    builds have none (the step takes the disassembler's 6510 / 45GS02
-    length — debugger.md § Next-PC).
-    """
-    def pack(lengths):
-        return [sum((lengths[i + j] & 3) << (j * 2) for j in range(4)) for i in range(0, 256, 4)]
-
-    lines = _header('oplen_tbl.s', [
-        'Packed opcode → instruction length, 64 bytes: 256 opcodes × 2 bits.',
-        'byte = opcode >> 2; position = opcode & 3 (pos 0 = bits 1:0 … pos 3 = bits 7:6).',
-        'The 6510 view\'s lengths, for a CPU_6502 build only (its views list no',
-        'illegal opcode; no build since 2026-12-06, the code kept portable);',
-        'none on the 6510 and m65 builds (the debugger steps by the',
-        'disassembler\'s 6510 / 45GS02 length).'])
-    lines += ['.ifdef CPU_6502', '        .export oplen_tbl', '', '.segment "RODATA"', '']
-    lines += _bytes('oplen_tbl', pack(oplen_lengths())) + ['.endif']
-    path = _write('oplen_tbl.s', lines)
-    print(f'wrote {path}  (64 bytes)')
-
-
 # ============================================================
 # Entry point
 # ============================================================
@@ -817,7 +767,6 @@ def main(argv=None):
     write_asm_tables(models)
     write_classifier_tables(mn6, models, extra_rodata=(('mn6_fp_c2', [(i * 218) & 0xFF for i in range(27)]),))
     write_classifier_tables(mn7, models)
-    write_oplen_table()
     write_cpu_set_inc(models)
 
 

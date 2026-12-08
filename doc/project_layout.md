@@ -55,7 +55,6 @@ cse/
 │   ├── mn7_tables.s        │
 │   ├── mn_modes.s          │ GENERATED — do not edit
 │   ├── mn_asm_tables.s     │ (regenerate: make tables)
-│   ├── oplen_tbl.s         │
 │   ├── cpu_set.inc         │
 │   ├── dasm_tables.s       │
 │   ├── dasm_mne_idx.s      │
@@ -69,7 +68,7 @@ cse/
 ├── dev/                    Development tools (most owned by build_system.md)
 │   ├── instruction_set.py  Authoritative opcode database (shared with bbbc64)
 │   ├── hashes.py           Hash function definitions (shared with bbbc64)
-│   ├── mnemonic_tables.py  Generator → src/mn*_tables.s, mn_modes.s, mn_asm_tables.s, oplen_tbl.s, cpu_set.inc
+│   ├── mnemonic_tables.py  Generator → src/mn*_tables.s, mn_modes.s, mn_asm_tables.s, cpu_set.inc
 │   ├── dasm_tables.py      Generator → src/dasm_tables.s, dasm_mne_idx.s
 │   ├── help_text.py        Generator → src/help_text.s (from src/help.txt)
 │   ├── compute_layout.py   Two-pass link: trial map → production config

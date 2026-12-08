@@ -839,8 +839,8 @@ class TestArmStepBp:
 class TestNmosStep:
     """debugger.md § Next-PC (D-P4b-3): the C64 step is the NMOS one
     whatever asm_cpu holds — here 1, the 65C02 selected.  The opcodes the
-    65C02 gives other meanings step by the 6510 view's lengths
-    (oplen_tbl): $0F (SLO abs) 3, $80 (SKB #) 2, $7C 1; JMP ($xxFF)
+    65C02 gives other meanings step by the disassembler's 6510 view's
+    lengths: $0F (SLO abs) 3, $80 (SKB #) 2, $7C 1; JMP ($xxFF)
     takes its high byte from $xx00."""
 
     def _next(self, e, code, cpu=1, state=1, at=0x1000):
@@ -854,11 +854,9 @@ class TestNmosStep:
         return e.read_word(e.sym("step_next_lo")), e.read_word(e.sym("step_next_hi"))
 
     def test_every_linear_opcode_steps_by_its_6510_length(self, emu):
-        """The C64 build (from the disassembler's 6510 view; a CPU_6502
-        debugger, no build since 2026-12-06, steps from oplen_tbl —
-        test_mnemonic_tables.py holds that table): every linear opcode by
-        the 6510 view's length (dev/instruction_set.py; 1 for an opcode no row
-        names)."""
+        """The C64 build, from the disassembler's 6510 view: every linear
+        opcode by the 6510 view's length (dev/instruction_set.py; 1 for an
+        opcode no row names)."""
         import sys
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "dev"))
         import instruction_set as I
