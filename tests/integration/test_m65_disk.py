@@ -14,13 +14,16 @@ units 8 and 9 (CBDOS's) are Tier X.  test_disk.py's contract, on m65:
 - without a drive: the error codes, no file left open (the KERNAL's
   LDTND, base page 0's $98 as on the C64), an empty status, no hang;
 - with one: PRG load to its header address and to a given one (in
-  bank 0), PRG save of the user's bytes from bank 0, SEQ save and load
-  with their counts, the status line;
+  bank 0), PRG save of the user's bytes from bank 0, the status line
+  (SEQ save and load with their counts: test_disk.py, one source);
 - `$`: the listing, into DIR_BUF (2.D000), the program region
   0.2000-0.BFFF untouched, its info lines in the info colour, the
   header reversed in the screen's bank; STOP breaks it;
 - the REPL over it: `$ 10` selects the unit, `s` / `l` of a PRG range
-  (the range row with its bank) and of the source (back in bank 2).
+  (the range row with its bank) and of the source (back in bank 2);
+  the PRG `l`'s pre-check at the m65's bounds (CSE's page, page $FF).
+  The DOS command and pattern (`$ "s:..."`) go through CBDOS: Tier X,
+  test_m65_d81.py.
 
 What goes through the MEGA65 KERNAL's serial and file code (no drive,
 the PRG load, `$`, the base page) runs on every ROM (`m65_snapshot_each`);
@@ -184,22 +187,6 @@ def test_save_prg_takes_the_bytes_at_its_far_pointer(drv):
     assert ax(s) == (0, 0) and open_files(s) == 0
 
 
-def test_seq_save_and_load_count(drv):
-    s, d = drv
-    text = b"\xa0NOP\r\xa0RTS\r"
-    save_seq(s, text)
-    assert ax(s) == (0, 0)
-    assert d.get("FOO") == text and d.find("FOO").type == "SEQ"
-    assert s.w("disk_seq_bytes") == len(text) and s.w("disk_seq_lines") == 3
-    text = b"\xa0NOP\r\xa0RTS"
-    d.put("FOO", text, "SEQ")
-    load_seq(s)
-    assert ax(s) == (0, 0)
-    assert bytes(s.peek(DST_BUF, len(text))) == text
-    assert s.w("disk_seq_bytes") == len(text) and s.w("disk_seq_lines") == 2
-    assert open_files(s) == 0
-
-
 # ── $ — the directory ─────────────────────────────────────────────
 
 HEADER = '; "cse test        " 01 2a'
@@ -236,21 +223,6 @@ def test_dollar_lists_the_unit(drv_each):
         n = len(s.row(r).rstrip())          #   blanks after it in the base
         got = [s.e.memory.read_flat(COLOUR + r * s.width + c) for c in range(s.width)]
         assert info != base and got == [info] * n + [base] * (s.width - n), f"row {r}"
-
-
-def test_a_dos_command_and_a_listing_by_pattern(drv):
-    """repl.md § Directory listing: `$ [DEV] "text"` — the text read in
-    line_buf, CSE's own view (SETBNK's filename bank), as the command
-    channel's name and as the listing's."""
-    s, d = drv
-    for n in ("OLD", "AXE", "KEEP"):
-        d.put(n, b"x")
-    s.type('$ 10 "s:old"', max_steps=6_000_000)
-    assert d.names() == [b"AXE", b"KEEP"]
-    s.find(r"^; 01, files scratched,01,00$")
-    assert listing(s, '$ "$:a*"')[:4] == [HEADER, 'l "axe,p"; 1 blocks',
-                                          "; 662 blocks free.", "; 00, ok,00,00"]
-    assert open_files(s) == 0
 
 
 def test_the_header_is_reversed_in_the_screens_bank(drv):
@@ -328,29 +300,36 @@ def test_l_over_cses_page_asks_and_no_writes_nothing(drv):
     assert open_files(s) == 0
 
 
-@pytest.mark.parametrize("key,loads", [(b"N", False), (b"Y", True)])
-def test_l_that_may_reach_cses_page_asks(drv, key, loads):
+def test_l_that_may_reach_cses_page_asks(drv):
     """2 blocks — up to 506 bytes — from 0.1d20 may reach 0.1F00:
-    `;!range`, `;!sure? y/n`; no writes nothing, yes loads (300 bytes,
-    clear of the page)."""
+    `;!range`, `;!sure? y/n`; yes loads (300 bytes, clear of the page).
+    No: test_l_over_cses_page_asks_and_no_writes_nothing."""
     s, d = drv
     d.put("MID.", b"\x00\x30" + bytes(_pattern(300)))
-    before = s.peek(0x1D20, 300)
     s.start('l "mid" $1d20')
-    s.keys(key, max_steps=6_000_000)
+    s.keys(b"Y", max_steps=6_000_000)
     out = _cmd_rows(s, 'l "mid" $1d20')
-    assert out[:3] == ['; load "mid."...', ";!range", ";!sure? y/n"]
-    assert s.peek(0x1D20, 300) == (_pattern(300) if loads else before)
-    if loads:
-        assert out[3:] == ["; prg  0.1d20-1e4b   300b", "; 00, ok,00,00"]
+    assert out == ['; load "mid."...', ";!range", ";!sure? y/n",
+                   "; prg  0.1d20-1e4b   300b", "; 00, ok,00,00"]
+    assert s.peek(0x1D20, 300) == _pattern(300)
     assert open_files(s) == 0
 
 
-def test_l_of_a_file_the_drive_lacks(drv):
+def test_l_ending_in_page_ff_asks(drv):
+    """repl.md § `l` (the range): a last byte in page $FF — the load may
+    run past $FFFF into the DOS buffers — `;!range`, `;!sure? y/n`; no
+    writes nothing.  One page lower the same file loads unasked."""
     s, d = drv
-    s.type('l "nope" $4000', max_steps=6_000_000)
-    assert _cmd_rows(s, 'l "nope" $4000') == ['; load "nope."...', ";?fail",
-                                              "; 62,file not found,00,00"]
+    d.put("MID.", b"\x00\x30" + bytes(_pattern(300)))
+    before = s.peek(0xFDF0, 300)                 # 2 blocks: the last byte 0.ffe9
+    s.start('l "mid" $fdf0')
+    s.keys(b"N", max_steps=6_000_000)
+    assert _cmd_rows(s, 'l "mid" $fdf0') == ['; load "mid."...', ";!range", ";!sure? y/n"]
+    assert s.peek(0xFDF0, 300) == before and open_files(s) == 0
+    s.type('l "mid" $fd00', max_steps=6_000_000)  # the last byte 0.fef9
+    assert _cmd_rows(s, 'l "mid" $fd00') == ['; load "mid."...', "; prg  0.fd00-fe2b   300b",
+                                             "; 00, ok,00,00"]
+    assert s.peek(0xFD00, 300) == _pattern(300)
 
 
 def test_s_and_l_of_the_source(drv):

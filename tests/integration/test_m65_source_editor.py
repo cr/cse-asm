@@ -9,8 +9,8 @@ source region, `LINE_MAX`), [doc/modules/asm_src.md § Caveats](../../doc/module
 
 The debug m65 PRG, cold-started and driven through main_loop by
 M65Session (tests/m65emu/session.py); RUN/STOP ($03 in the typing
-queue) enters and leaves the editor.  The editor's logic is one source for both platforms: the
-contract matrices (editor_cap.py, editor_clip.py) and the key sequences
+queue) enters and leaves the editor.  The editor's logic is one source
+for both platforms: the contract matrices (editor_cap.py, editor_clip.py) and the key sequences
 run in full on the c64 (test_editor.py); here run what m65 changes —
 the layout per mode, the source in bank 2, the 79 cap, the 47-row view,
 the colour RAM and the DMA screen save, a mode change between visits —
@@ -170,10 +170,8 @@ def test_the_line_cap(s, case):
 CLIP_CASES = [c for c in editor_clip.CASES if c.name in (
     "the selection runs down to the cursor",         # 80-column row inversion
     "cut a block, then paste it two lines down",
-    "copy, then swap up",                            # the clipboard below the text, bank 2
     "copy the last line adds its CR",                # the CR written below the text
     "undo a block move up brings the mark back",     # the undo record
-    "find wraps to the start",                       # the match before the cursor
     "a find below the view scrolls it")]             # the prompt field, the search in bank 2
 
 
@@ -282,8 +280,10 @@ def test_the_assembler_reads_79_characters(s):
     assert ";!1: truncated" not in rows
 
 
-@pytest.mark.parametrize("tab", [0xA0, 0x09], ids=["a0", "09"])
+@pytest.mark.parametrize("tab", [0x09], ids=["09"])
 def test_warn_long_lines_past_79(s, tab):
+    """$09 counts as a tab (the MEGA65's TAB key); $A0's width:
+    test_repl.py::test_warn_long_lines_counts_every_line."""
     put_source(s, bytes([tab]) + b"E" * 71 + b"\r")    # 79 columns: no warning
     put_source(s, bytes([tab]) + b"F" * 72 + b"\r")    # 80
     s.call("warn_long_lines")

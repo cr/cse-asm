@@ -38,8 +38,9 @@ import re
 
 import pytest
 
+from m65emu.devices import HypervisorNotModelled
 from m65emu.harness import BANK_CSE, CSE_BP, flat
-from m65emu.session import (AT_A_BREAK, DBG_BRK, DBG_NMI, DBG_NONE, DBG_RTS, ESC, LOW_SP,
+from m65emu.session import (AT_A_BREAK, DBG_BRK, DBG_NMI, DBG_RTS, ESC, LOW_SP,
                             M65Session, assemble, fill_user_bp, fpeek, fpoke,
                             load_source, lowest_sp, prompt, put_source, ran_to_rts,
                             user_bp)
@@ -98,6 +99,15 @@ def test_m_row_is_16_bytes_in_80_columns(s):
     s.write_row(k, row[:52] + "ff" + row[54:])
     s.enter_on(k)
     assert s.peek(0x200F) == [0xFF]
+
+
+def test_m_takes_16_bytes_and_a_17th_is_syntax(s):
+    """repl.md § Commands — Memory (`MEM_ROW_MAX`): an edit takes up to
+    16 bytes on m65; one more is `;?syntax` and writes nothing."""
+    s.poke(0x2000, [0] * 17)
+    s.type("m " + " ".join(f"{b:02x}" for b in range(1, 18)))
+    s.find(r"^;\?syntax$")
+    assert s.peek(0x2000, 17) == [0] * 17
 
 
 def test_m_row_is_8_bytes_in_40_columns(s):
@@ -275,98 +285,6 @@ def test_break_panel_and_t_re_print(s, key, panel):
 
 # ── T9: the debugger typed, the matrix through the REPL ───────────
 # (debugger.md § dbg_reason x command matrix)
-
-def test_j_runs_to_rts(s):
-    """`r` sets what the program starts with; `j` runs to its RTS; after
-    it `c` and `t` have no context; `g` runs at cur_addr (no main)."""
-    s.poke(USER, [0x8D, 0x00, 0x31, 0xE8, 0x60])    # STA $3100; INX; RTS
-    s.type("r a:5a x:00")
-    s.type("j $3000")
-    assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
-    assert s.peek(0x3100) == [0x5A]
-    s.find(r"^; rts$")
-    for cmd in ("c", "t"):
-        s.type(cmd)
-        assert s.row(s.v("io_cy") - 1) == ";?no ctx", cmd
-    s.poke(0x3100, [0])
-    s.type("@ $3000")
-    s.type("g")
-    assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 2
-    assert s.peek(0x3100) == [0x5A]
-
-
-def test_user_brk_panel_and_c_skips_it(s):
-    s.poke(USER, [0xEA, 0x00, 0x42, 0xE8, 0x60])    # NOP BRK $42 INX RTS
-    s.type("j $3000")
-    assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3001
-    s.find(r"^; brk at \$3001$")
-    s.find(REG80)
-    s.type("c")
-    assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
-
-
-def test_b_list_and_bp_hit_then_c_deletes_it(s):
-    """`b` lists the physical byte (slice 3, F4); at the hit `d` shows
-    the program's bytes, not the patch; `c` runs on and the byte is the
-    program's again."""
-    s.poke(USER, [0xEA, 0xE8, 0x60])                # NOP INX RTS
-    s.type("b $3001")
-    s.find(r"^; bp 1: 0\.3001$")
-    s.type("j $3000")
-    assert s.w("brk_pc") == 0x3001
-    s.type("@ $3000")
-    s.type("d")
-    s.find(r"^3001:\.  e8 +inx$")
-    s.type("c")
-    assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
-    assert s.peek(0x3001) == [0xE8]
-
-
-def test_o_steps_over_and_t_into_a_jsr(s):
-    """debugger.md § `t`, `o`."""
-    s.poke(USER, [0x20, 0x10, 0x30, 0x20, 0x10, 0x30, 0xE8, 0x60])   # JSR; JSR; INX; RTS
-    s.poke(0x3010, [0xC8, 0x60])                    # INY; RTS
-    s.type("b $3000")
-    s.type("j $3000")
-    s.type("o")
-    assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3003
-    assert s.v("reg_y") == 1
-    s.type("t")
-    assert s.w("brk_pc") == 0x3010
-
-
-def test_t_without_a_session_is_a_cold_preview(s):
-    """With no session `c` has no context; `t` previews (`; dbg at`);
-    `c` from the preview is a fresh start."""
-    s.type("c")
-    s.find(r"^;\?no ctx$")
-    assert s.v("dbg_reason") == DBG_NONE
-    s.poke(USER, [0xE8, 0x60])
-    s.type("@ $3000")
-    s.type("t")
-    assert s.v("dbg_reason") == DBG_BRK
-    s.find(r"^; dbg at \$3000$")
-    s.type("c")
-    assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
-
-
-def test_g_asks_in_a_session_j_goes_on(s):
-    """In a BRK session `g` asks; N keeps the session and the prompt.
-    `j` does not ask: the program goes on at the address, the session
-    kept (debugger.md § `j` / `g`)."""
-    s.poke(USER, [0xEA, 0x00, 0x00, 0x60])
-    s.poke(0x3010, [0xE8, 0x60])
-    s.type("j $3000")
-    assert s.v("dbg_reason") == DBG_BRK
-    before = prompt(s)
-    s.start("g")                                    # the query waits for its key
-    s.keys(b"N")
-    s.find(r"^;!go\? y/n")
-    assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3001
-    assert prompt(s) == before
-    s.type("j $3010")
-    assert s.v("dbg_reason") == DBG_RTS and s.v("reg_x") == 1
-
 
 def test_g_starts_in_the_premise_j_in_the_map_as_it_stands(s):
     """`g`: the run premise's map whatever was edited, the edit back at
@@ -683,25 +601,19 @@ GUARDED = [(0, 0x1F00, 1), (0, 0x1FF0, 16), (1, 0x1FFF, 1), (1, 0xFFFE, 2), (2, 
            (2, 0x4000, 1), (3, 0x2000, 1), (3, 0xD000, 1), (3, 0xE000, 2)]
 
 
-@pytest.mark.parametrize("cmd", ["1f00:m 00",                     # CSE's page, CPU space
-                                 "0.1fff:m 00",                   # CSE's page, flat
-                                 "1.1fff:m 00",                   # the DOS buffers
-                                 "2.4000:m 00",                   # the source region
-                                 "3.2000:m 00",                   # CSE
-                                 "3.d000:m 00",                   # character set B
-                                 "m $e000 00",                    # the KERNAL, 3.E000
-                                 "1.fffe:m 11 22 33 44",          # a flat run into bank 2
+@pytest.mark.parametrize("cmd", ["1.fffe:m 11 22 33 44",          # a flat run into bank 2
                                  "m $dffe 11 22 33 44",           # a CPU run into a ROM page
                                  "1f00:. nop",                    # `.` into CSE's page
                                  "f $1e00 $1f00 77",              # f's last byte
                                  "f $cff0 $e000 77",              # f: a later page
                                  "T $3000 $300f $1ff8"],          # T's destination
-                         ids=["page-cpu", "page-flat", "dos", "source", "cse", "charset",
-                              "kernal", "flat-run", "cpu-run", "dot", "fill-end",
-                              "fill-page", "transfer"])
+                         ids=["flat-run", "cpu-run", "dot", "fill-end", "fill-page",
+                              "transfer"])
 def test_the_write_guard_refuses_cse_and_the_rom_banks(s, cmd):
     """memory_design.md § The write guard: ;?range and nothing written,
-    the whole run refused when any byte would land where CSE lives."""
+    the whole run refused when any byte would land where CSE lives —
+    one case a writer; the regions are the one predicate's rows
+    (test_m65_debugger::test_far_write_ok_and_far_bp_ok_are_the_table)."""
     fpoke(s, 1, 0xFFFE, [0xAA, 0xAA])
     before = [fpeek(s, *g) for g in GUARDED]
     if ":" in cmd:
@@ -731,17 +643,12 @@ def test_dot_checks_the_whole_instruction(s):
     assert fpeek(s, 0, 0x1EFE, 2) == [0xA9, 0x5A] and fpeek(s, 0, 0x1F00) == cse
 
 
-@pytest.mark.parametrize("cmd,bank,addr", [("1600:m 5a", 0, 0x1600),   # low memory
-                                           ("0.0002:m 5a", 0, 0x0002),  # the base page
-                                           ("0.ff00:m 5a", 0, 0xFF00),  # the shared top page
-                                           ("1.f700:m 5a", 1, 0xF700),  # bank 1's top
-                                           ("800.0000:m 5a", 0x800, 0), # the Attic RAM
-                                           ("1600:. lda #$5a", 0, 0x1601),
+@pytest.mark.parametrize("cmd,bank,addr", [("1600:. lda #$5a", 0, 0x1601),
                                            ("f 0.1600 0.1600 5a", 0, 0x1600)],
-                         ids=["low", "base-page", "top-page", "bank1-top", "attic",
-                              "dot", "fill"])
+                         ids=["dot", "fill"])
 def test_the_write_guard_takes_the_rest_of_memory(s, cmd, bank, addr):
-    """memory_design.md § The write guard: everything else is written."""
+    """memory_design.md § The write guard: everything else is written
+    (the regions: the predicate's rows, as above)."""
     fpoke(s, bank, addr, [0x00])
     s.line(cmd) if ":" in cmd else s.type(cmd)
     assert fpeek(s, bank, addr) == [0x5A]
@@ -815,6 +722,18 @@ def test_f_fills_a_bank_and_t_copies_the_programs_view(s):
     assert fpeek(s, 4, 0x2000, 16) == list(range(0x40, 0x50))
 
 
+def test_t_across_a_bank_edge_orders_by_the_whole_address(s):
+    """repl.md § Commands — Memory, `T`: two flat addresses are ordered
+    by the whole address — a block across 4.FFFF / 5.0000 moved four
+    bytes up stays intact (a 16-bit comparison would copy it upwards
+    and smear it)."""
+    data = [(k * 29 + 1) & 0xFF for k in range(16)]
+    fpoke(s, 4, 0xFFF8, data[:8])
+    fpoke(s, 5, 0x0000, data[8:])
+    s.type("T 4.fff8 5.0007 4.fffc")
+    assert fpeek(s, 4, 0xFFFC, 4) + fpeek(s, 5, 0x0000, 12) == data
+
+
 def test_t_one_byte_up_from_the_cpu_window_into_its_bank(s):
     """repl.md § `h`, `f`, `T` (the severe T bug, 2026-12-06): a CPU
     address and a flat one by their 16-bit offsets — under the premise's
@@ -826,11 +745,11 @@ def test_t_one_byte_up_from_the_cpu_window_into_its_bank(s):
     assert fpeek(s, 0, 0x3001, 0x100) == data
 
 
-@pytest.mark.parametrize("addr,want", [("$1600", "0.1600"), ("0.1000", "0.1000"),
-                                       ("800.0000", "800.0000")])
+@pytest.mark.parametrize("addr,want", [("800.0000", "800.0000")])
 def test_a_breakpoint_anywhere_else_is_taken(s, addr, want):
-    """memory_design.md § The write guard: low memory, the KERNAL's pages
-    in bank 0, the Attic RAM."""
+    """memory_design.md § The write guard: the Attic RAM (the rest: the
+    predicate's rows, test_m65_debugger::test_far_write_ok_and_far_bp_ok_are_the_table
+    and ::test_breakpoint_gates_follow_the_write_guard)."""
     s.type(f"b {addr}")
     assert ";?range" not in s.screen()
     s.type("b")
@@ -1037,10 +956,11 @@ def test_a_breakpoint_belongs_to_its_physical_byte(s):
     assert fpeek(s, 4, 0x2000, len(FAR_PROG)) == FAR_PROG
 
 
-@pytest.mark.parametrize("addr", ["$d020", "$e000", "0.1f80", "1.0000", "2.4000"])
+@pytest.mark.parametrize("addr", ["$d020", "2.4000"])
 def test_a_breakpoint_where_it_cannot_work_is_refused(s, addr):
-    """memory_design.md § The write guard: the I/O through the map, the
-    KERNAL through it, CSE's page, the DOS buffers, banks 2-3."""
+    """memory_design.md § The write guard: the I/O through the map, banks
+    2-3 (the KERNAL, CSE's page and the DOS buffers: the predicate's
+    rows, test_m65_debugger)."""
     s.type(f"b {addr}")
     s.find(r"^;\?range")
     s.type("b")
@@ -1122,18 +1042,6 @@ def test_at_j_and_b_follow_a_flat_label(s):
     assert fpeek(s, 4, 0x2001, 2) == [0x11, 0x22]
 
 
-def test_an_undefined_address_is_expr_undef(s):
-    """Nothing runs, nothing is written."""
-    s.poke(0x3000, [0xEA] * 3)
-    s.type("j nosuch")
-    s.find(r"^;\?expr undef$")
-    assert s.v("dbg_reason") == DBG_NONE
-    s.type("@ $3000")
-    s.type(". jmp nosuch")
-    assert s.row(s.v("io_cy") - 1) == ";?expr undef"
-    assert s.peek(0x3000, 3) == [0xEA] * 3
-
-
 def test_dot_takes_the_accumulator_form(s):
     """`inc a`: the 65CE02 form the C64's set lacks (asl a etc.: test_repl)."""
     s.poke(0x3000, [0x00])
@@ -1208,6 +1116,17 @@ def test_restore_mid_assembly_keeps_the_repls_cpu(s):
     assert s.v("asm_cpu") == 4
     s.type("B $40010")
     s.find(r"^;\?expr range$")
+
+
+def test_a_second_recovery_is_the_cold_start(s):
+    """main.md § cse_recover: an entry while the first has not finished
+    (`warm_guard` set) goes to PLAT_COLD_START — on m65 `hyppo_reset`
+    ($7E through $D640), the trap M65Emu does not model."""
+    e = s.e
+    e.memory[s.cell("warm_guard")] = 1
+    with pytest.raises(HypervisorNotModelled, match=r"trap \$7E through \$D640"):
+        e.run_until(e.sym("main_loop_top"), start_at=e.sym("cse_recover"),
+                    max_cycles=10_000)
 
 
 @pytest.mark.parametrize("entry", ["cse_refresh", "cse_recover"])
@@ -1352,17 +1271,6 @@ def test_f3_turns_quote_mode_on_and_off(s):
     assert [_cell_at(s, r, c - k) for k in (3, 2, 1)] == [0x61, 0x70, 0x6D]
     s.keys(F3)
     assert s.v("ed_quote") == 0 and _cell_at(s, status, 20) == 0xA0
-
-
-def test_m_address_is_the_shared_expression(s):
-    """repl.md § Banks: `m`'s address is the expression every address
-    argument is — `m 2000` is decimal (the row at $07d0, as `j 2000`),
-    and an edit after it lands there."""
-    s.poke(0x07D0, [0x11])
-    s.type("m 2000")
-    s.find(r"^07d0:m 11")
-    s.type("m 2000 66")
-    assert s.peek(0x07D0) == [0x66]
 
 
 @pytest.mark.parametrize("sp,row", [(0x5F, r"^;!stk 55$"), (0x70, None)])

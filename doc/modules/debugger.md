@@ -762,11 +762,15 @@ sessions and warmstarts ([breakpoints.md](breakpoints.md)).
 **m65:** `b ADDR` (a CPU address: translated through the program's
 bank state when set) and `b H.AAAA` (a flat literal) set a breakpoint
 on a physical byte; the list shows every slot flat (`; bp 1: 4.2005`,
-`0.2005` in bank 0 too — the slot is physical).  A target must be
+`0.2005` in bank 0 too — the slot is physical).  A target is any byte
+the write guard takes a breakpoint on (`far_bp_ok`,
+[mem.md § far_write_ok / far_bp_ok](mem.md#far_write_ok--far_bp_ok-m65-only)):
+anything but CSE's page `0.1F00–0.1FFF`, the DOS buffers
+`1.0000–1.1FFF`, banks 2–3 and megabyte `$FF` (the I/O and the colour
+RAM, so the I/O page through the map too), which are `;?range` — the
 user memory the contract gives
-([userland_contract.md § 3 On m65](../userland_contract.md#on-m65-memory-regions)):
-`0.2000–0.BFFF`, `1.2000–1.F6FF`, `4.0000–5.FFFF`; anything else,
-banks 2–3 and the I/O page among it, is `;?range`.  A step arms its
+([userland_contract.md § 3 On m65](../userland_contract.md#on-m65-memory-regions))
+lies within it.  A step arms its
 BRKs at the next PCs' flat addresses under the map in force — the same
 rule, `brk_stub` (at the resident stub's end in CSE's page, [mem.md § The resident stub](mem.md#the-resident-stub-m65-only))
 exempt as on c64.  Caveat: a step over an instruction that changes the

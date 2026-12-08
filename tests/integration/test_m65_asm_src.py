@@ -57,8 +57,6 @@ def test_far_and_forward_branches_are_pass_stable(cse_m65_prg, m65_snapshot):
 # ── the assembler's banks (slice 3, F5b: assembler_syntax.md § Directives,
 #    asm_src.md § _emit_byte) ──────────────────────────────────────────
 
-import re                                        # noqa: E402
-
 import pytest                                    # noqa: E402
 
 

@@ -25,7 +25,7 @@ import re
 
 from .harness import M65Emu, flat
 
-DBG_NONE, DBG_RTS, DBG_BRK, DBG_NMI = 0, 1, 2, 3    # src/dbg_reason.inc
+DBG_RTS, DBG_BRK, DBG_NMI = 1, 2, 3                  # src/dbg_reason.inc
 ESC, RETURN, STOP = 0x1B, 0x0D, 0x03
 ST_REPL, ST_EDIT = 1, 2                              # src/run_state.inc
 

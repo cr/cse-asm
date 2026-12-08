@@ -888,9 +888,11 @@ One predicate is the rule's one definition, mem.s's `far_write_ok`
 with its breakpoint entry `far_bp_ok`
 ([mem.md § far_write_ok / far_bp_ok](modules/mem.md#far_write_ok--far_bp_ok-m65-only)):
 the REPL's `cur_write_ok` (`m`, `.`, `f`, `T`) and the assembler's
-`_emit_byte` call the first, `bp_flat_ok` (`b`, the step) the second, and the test contract
-tries every writer against every row (test_m65_repl.py, the refusal
-matrix).  A PRG `l` is the KERNAL's `LOAD` into bank 0, judged before
+`_emit_byte` call the first, `bp_flat_ok` (`b`, the step) the second.  The
+test contract pins the predicate row by row
+(test_m65_debugger.py, the GUARD table) and each writer once against
+it (test_m65_repl.py: `m` runs flat and through the CPU, `.`, `f`, `T`,
+`b`).  A PRG `l` is the KERNAL's `LOAD` into bank 0, judged before
 it on the range the file's blocks may cover
 ([repl.md § The PRG `l`'s pre-check](modules/repl.md#the-prg-ls-pre-check)):
 one that meets CSE's page, or ends in page `$FF` (past `$FFFF` the

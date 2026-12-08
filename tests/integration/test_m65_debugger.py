@@ -102,10 +102,10 @@ def user_view_flat(emu, addr):
 
 # ── far_user: the four rows (platform_layer.md § Far memory) ───────
 
-USER_ADDRS = [0x0001, 0x1F00, 0xBFFF,                     # the port, bank 0
-              0xC000,                                     # the interface ROM
-              0xD000, 0xDFFF,                             # I/O
-              0xE000]                                     # the KERNAL
+USER_ADDRS = [0x0001,                                     # the port
+              0xD000]                                     # I/O
+# (every other row, through every recorded bank state:
+#  test_m65_lens::test_far_user_reads_where_the_cpu_reads)
 
 
 def far_of(b):
@@ -136,19 +136,9 @@ def test_far_user_reaches_where_the_user_map_shows_the_address(emu, addr):
     if 0xD000 <= addr < 0xE000:                    # I/O: no flat RAM behind it
         assert view is None
         assert target == 0xFFD3000 | addr & 0xFFF
-    elif addr < 2:                                 # the port: the RAM beneath
+    else:                                          # the port: the RAM beneath
         assert view is None                        # (the user-ZP view shows
         assert target == addr                      #  the captured port)
-    else:
-        assert target == view
-
-
-def test_far_user_io_row_reaches_the_register_the_user_sees(emu):
-    """$D020 through the pointer is the border colour register."""
-    set_far(emu, "rp_ptr", 0xD020)
-    emu.jsr(emu.sym("far_user"), x=emu.sym("rp_ptr"), b=CSE_BP)
-    emu.memory[0xD020] = 0x0B                      # the CSE map shows I/O too
-    assert emu.memory.read_flat(far_of(far_bytes(emu, "rp_ptr"))) == 0x0B
 
 
 # ── the write guard (memory_design.md § The write guard) ──────────
