@@ -73,7 +73,7 @@ colours with its screen codes ([help.md § The window](help.md#the-window)).
 statement's first word seen), `hl_beg` (a token's first column),
 `hl_end` (a painted run's end), `hl_x` (the row), `hl_lim` (the text's
 end).
-**Depends on:** cse_io (`_io_row_x`), screen (`hl_pal`), zp (`scr_width`),
+**Depends on:** cse_io (`_io_row_x`), zp (`hl_pal`, `scr_width`),
 zp (`_io_scr`, `_io_col`).
 
 ## Test contract

@@ -59,8 +59,8 @@ again; the key that closed the window is consumed (an ESC does not arm
 | `help_new` | 1 | no | bit 7 while the next token begins an entry (`$80` at a line's start and after two blanks), bit 6 with it a section header's (`$C0`: the marker on its first code) |
 
 **Depends on:** screen (`screen_stash` / `screen_unstash`: the screen
-to and from the directory buffer by one DMA copy; `hl_pal`: the
-colours, § The window), cse_io (`io_getc`, `io_blip`, the key poll
+to and from the directory buffer by one DMA copy), zp (`hl_pal`,
+screen.md's palette: the colours, § The window), cse_io (`io_getc`, `io_blip`, the key poll
 through `IO_KBHIT`, the geometry `scr_last_row`, `_io_row_x`: a row's
 screen and colour RAM pointers), help_text (`help_text`,
 `HELP_LINES`), zp (`scr_width`, `_io_scr`, `_io_col`, `rp_ptr`).

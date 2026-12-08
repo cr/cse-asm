@@ -73,7 +73,7 @@
         .import theme_border, theme_bg, theme_fg
 .ifdef PLATFORM_HILITE
         .import hl_row, hl_comment, hl_string   ; hilite.s
-        .import hl_pal                  ; screen.s (§ The highlighting palette)
+        .import hl_pal                  ; zp.s (screen.md § The highlighting palette)
         .import theme_apply             ; screen.s
         .import io_colour_base          ; cse_io.s (cse_io.md § Colour on m65)
 .endif

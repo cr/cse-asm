@@ -19,7 +19,7 @@
         .import help_text                               ; help_text.s
         .importzp HELP_LINES                            ;   (a count: < 256)
         .import screen_stash, screen_unstash            ; screen.s
-        .import hl_pal                                  ;   (the palette)
+        .import hl_pal                                  ; zp.s (screen.md's palette)
         .import _io_row_x, io_getc, io_blip, scr_last_row ; cse_io.s
         .importzp scr_width, _io_scr, _io_col, rp_ptr
 

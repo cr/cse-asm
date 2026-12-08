@@ -502,8 +502,8 @@ Call `io_sync` after changing CUR_ROW to update line pointers.
 **Depends on:** KERNAL (GETIN $FFE4, PLOT $FFF0; on m65 also CHROUT,
 SCRORG, SYSFLAGS), zp (`_io_tmp`, `_io_scr`; on m65 also the cursor
 and geometry cells `io_cx`, `io_cy` (`IO_CX` / `IO_CY`), `scr_width`,
-`scr_last_col`, `io_key`, `_io_col`, `io_colour`); on m65 screen.s's
-`hl_pal` (its first byte, the base colour)
+`scr_last_col`, `io_key`, `_io_col`, `io_colour`, and `hl_pal`, its
+first byte the base colour)
 
 ## Design
 

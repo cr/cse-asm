@@ -317,7 +317,7 @@ set.
 
 ### The highlighting palette (m65)
 
-`hl_pal` (BSS, 10 bytes, exported) holds one colour per highlighting
+`hl_pal` (BSS, 10 bytes; its storage zp.s's, [zp.md](zp.md)) holds one colour per highlighting
 class, recomputed by `theme_apply` (`restore_colors`' first half)
 whenever the theme is applied
 (cold start, `C`, the warm starts, the return from a program), from the
@@ -531,7 +531,7 @@ only) — the c64 `newline` scroll's source row pointer; the destination
 row pointer is cse_io's transient `_io_scr`.  The m65 scroll copies by
 DMA: no `scr_src` there.
 
-**BSS (7 bytes; 47 on m65, 11 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1) and, with NO SCROLL (m65, c128), `pg_off` (1), `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
+**BSS (7 bytes; 37 on m65, 11 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1) and, with NO SCROLL (m65, c128), `pg_off` (1), `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
 `theme_fg` (1), c128 then `theme_vbg` (1), `theme_vfg` (1) — in this
 order (the REPL's `C` indexes them; screen.s and repl.s assert it) —
 runtime color theme, set by `theme_init`, rewritten
@@ -545,8 +545,9 @@ the F018B format and both megabytes, the codes `theme_init`'s —,
 `sj_cmd` 1, `sj_count`
 2, `sj_src` 3, `sj_dst` 3, `sj_sub` 1, `sj_mod` 2; one job at a
 time), `sj_tmp` (1, `vic_reset`'s table offset, the saves' colour-buffer
-page and the palette's background bit) and
-`hl_pal` (10, § The highlighting palette).
+page and the palette's background bit).  `hl_pal` (10, § The
+highlighting palette) is zp.s's BSS: the terminal (cse_io.s, a lower
+layer) reads the base colour from it.
 
 **RODATA (3 bytes; 219 on m65, 31 on c128):** `theme_defaults` (3, the
 build's theme, `theme_init`'s source; c128 5; m65 16, the twelve of § Theme System —

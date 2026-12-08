@@ -363,11 +363,13 @@ and a CSE cell there reads whatever the program left
 any arithmetic.  A cell added to zp.s is CSE's only once the swap has
 run.
 
-**State** — **BSS (1 byte; 82 on m65):** c64 and c128: `in_userland`
+**State** — **BSS (1 byte; 92 on m65):** c64 and c128: `in_userland`
 (§ Cross-module flags).  m65: `cur_project_name` (17), `vec_buf` (56),
-`_asm_saved_sp`, `ed_prompt`, `fk_chain`, `ed_quote`, `ed_undo`,
-`warm_guard`, `stop_cooldown`, `main_key` and `run_user_pending` (1
-each), the cells the m65 layout above keeps out of the base page.
+`hl_pal` (10, screen.md's palette: its storage below the terminal's
+layer, which reads the base colour from it), `_asm_saved_sp`,
+`ed_prompt`, `fk_chain`, `ed_quote`, `ed_undo`, `warm_guard`,
+`stop_cooldown`, `main_key` and `run_user_pending` (1 each), the cells
+the m65 layout above keeps out of the base page.
 **Depends on:** nothing.
 
 ## Design

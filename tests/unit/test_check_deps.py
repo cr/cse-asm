@@ -8,8 +8,8 @@ Contract source: [architecture.md § Dependency Rules](../../doc/architecture.md
 the Modules table) and [README.md § CDD Maintenance](../../doc/README.md)
 (every imported-from module is named in the importer's Depends-on).
 
-Tier U, on small trees in tmp_path; dev/audit_doc.py runs both over the
-real tree (audits 4 and 5).
+Tier U, on small trees in tmp_path, and the layer rule over the real
+tree (dev/audit_doc.py runs both over it too: audits 4 and 5).
 """
 
 import pathlib
@@ -63,6 +63,14 @@ def test_upward_import_is_refused(tmp_path):
         "low": "  .import t1, t2, unknown_linker_sym\n",
     })
     assert run(tmp_path) == ["low.s (L1) imports from top.s (L3): t1, t2"]
+
+
+def test_the_real_tree_keeps_the_layers():
+    """architecture.md § Dependency Rules, rule 1, over src/ itself: the
+    suite gates it, not only dev/audit_doc.py (d9016293's cse_io.s →
+    screen.s import passed the suite)."""
+    root = pathlib.Path(__file__).resolve().parents[2]
+    assert C.check(root / "src", root / "doc" / "architecture.md") == []
 
 
 # ── audit_doc_depends_on (c): import → doc ───────────────────────────

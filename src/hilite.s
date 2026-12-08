@@ -15,7 +15,7 @@
         .export hl_row, hl_comment, hl_string
 
         .import _io_row_x                       ; cse_io.s
-        .import hl_pal                          ; screen.s
+        .import hl_pal                          ; zp.s (screen.md's palette)
         .importzp _io_scr, _io_col, scr_width   ; zp.s
 
 ; the palette's classes (screen.md § The highlighting palette)

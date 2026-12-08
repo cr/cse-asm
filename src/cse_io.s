@@ -49,7 +49,7 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .importzp _io_tmp, _io_scr
 .ifdef PLATFORM_COLOUR_CELLS
         .importzp _io_col, io_colour    ; zp.s (§ Colour on m65)
-        .import hl_pal                  ; screen.s: its first byte, the base colour
+        .import hl_pal                  ; zp.s: its first byte, the base colour
 .endif
 
 ; ── BSS ─────────────────────────────────────────────────────

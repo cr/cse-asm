@@ -67,14 +67,20 @@ scr_last_col:   .res 1          ; width - 1
 
 ; ── the terminal's colour (m65; cse_io.md § Colour on m65) ──
 ; Every glyph the terminal writes gets io_colour, every blank the base
-; colour (hl_pal's first byte, screen.s), through _io_col: the colour
-; RAM byte of _io_scr's row (_io_scr_setup the offset, io_geometry the
-; upper bytes).  A coloured row's colour ends with its text
-; (io_colour_base, cse_io.md § Colour on m65).
+; colour (hl_pal's first byte), through _io_col: the colour RAM byte of
+; _io_scr's row (_io_scr_setup the offset, io_geometry the upper bytes).
+; A coloured row's colour ends with its text (io_colour_base, cse_io.md
+; § Colour on m65).  hl_pal is screen.s's (screen.md § The highlighting
+; palette: theme_apply its one writer); its storage is here, below the
+; terminal's layer, which reads the base from it.
 .ifdef PLATFORM_COLOUR_CELLS
         .exportzp _io_col, io_colour
 _io_col:        .res 4          ; a far pointer (FAR_SIZE) into the colour RAM
 io_colour:      .res 1          ; the colour each written glyph gets
+        .export hl_pal
+.segment "BSS"
+hl_pal:         .res 10         ; a colour per highlighting class; 0 the base
+.segment "ZEROPAGE"
 .endif
 
 ; ── the monitor's CPU lens (m65; mem.md § far_user, repl.md § Banks) ──

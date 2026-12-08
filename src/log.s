@@ -55,7 +55,7 @@
         .importzp fk_chain
 .else
         .import fk_chain                ; zp.s's BSS (zp.md)
-        .import hl_pal                  ; screen.s (§ The highlighting palette)
+        .import hl_pal                  ; zp.s (screen.md § The highlighting palette)
         .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
         .import io_colour_base          ; cse_io.s
 CL_LOG_ERR  = 7                         ; hl_pal's log classes

@@ -38,11 +38,3 @@
         ldx asm_cpu
         jmp dasm_insn
 .endproc
-
-.ifdef PLATFORM_M65
-        ; cse_io.s's blanks take the base colour, screen.s's hl_pal
-        ; (cse_io.md § Colour on m65); this bundle links no screen.s.
-        .export hl_pal
-.segment "BSS"
-hl_pal: .res 10
-.endif

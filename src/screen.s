@@ -38,8 +38,9 @@
 .ifdef PLATFORM_DMA
         .export screen_mode_set, screen_save, screen_restore
         .export screen_stash, screen_unstash
-        .export colour_fill, hl_pal, row_copy, strip_copy, theme_apply
+        .export colour_fill, row_copy, strip_copy, theme_apply
         .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
+        .import hl_pal                  ; zp.s: the palette's storage (§ The highlighting palette)
         .import io_geometry, io_kbd_flush
         .import _bit_tab                ; theme_apply's background bit
         .importzp _io_col
@@ -138,8 +139,6 @@ sj_mod:   .res 2
 sj_tmp:   .res 1                ; vic_reset's table offset, the saves'
                                 ;   colour-buffer page, the palette's
                                 ;   background bit
-hl_pal:   .res 10               ; a colour per highlighting class (§ The
-                                ;   highlighting palette); 0 the default
 
         .segment "KBSS"         ; the data window's top (memory_design.md
         .align 256              ;   § Memory Map — m65): page-aligned, as
