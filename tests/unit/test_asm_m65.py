@@ -105,6 +105,8 @@ def test_gate_matrix(syms, source, want):
     ("STQ $1234", 4, b"\x42\x42\x8d\x34\x12"),
     ("EOM", 4, b"\xea"),
     ("ASLQ", 4, b"\x42\x42\x0a"),           # bare is the accumulator
+    ("LSRQ", 4, b"\x42\x42\x4a"), ("ASR", 4, b"\x43"), ("DEQ", 4, b"\x42\x42\x3a"),
+    ("LDA", 4, ("E", SYNTAX)), ("LDQ", 4, ("E", SYNTAX)), ("BSR", 4, ("E", SYNTAX)),
     ("ADCQX $12", 4, ("E", SYNTAX)),
 ])
 def test_mnemonic_word(syms, source, cpu, want):

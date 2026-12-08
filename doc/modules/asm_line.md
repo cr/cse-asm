@@ -349,7 +349,7 @@ key without `IMM` too (`stx #$1234`, `jsr #$1234`).
 `mode_parse` returns IMM for every `#expr`.  On a profile that accepts
 IMM16 and not IMM (`PHW`), asm_line promotes IMM to IMM16 and emits
 both operand bytes; elsewhere IMM stays IMM and emits the low byte, as
-on the c64 and c128 builds.  Same shape as the IMP → ACC promotion.
+on the c64 and c128 builds.
 
 ### Prefixes (45GS02)
 
@@ -373,11 +373,11 @@ ASR's `{ACC, ZP, ZPX}`, NEG's `{ACC}` alone; the profile's index
 differs per CPU set — the generator numbers them).  Both syntactic
 forms produce the ACC opcode:
 
-- **Bare** (`ASL`) — mode_parse returns MODE_IMP for an empty operand;
-  asm_line's zone G/H path promotes IMP → ACC when
-  `mn_modes_lo[asm_pidx]` has the ACC bit set.  Profiles that don't
-  accept ACC keep MODE_IMP, which `asm_opcode_lookup` then rejects
-  (`;?syntax`).
+- **Bare** (`ASL`) — mode_parse returns MODE_ACC for an empty
+  operand.  No multi-mode profile takes IMP in any CPU set, so a
+  profile without ACC refuses the bare key in `asm_opcode_lookup` as
+  it would refuse IMP (`;?syntax`: `LDA`, `JMP`); zones B, D and E
+  refuse it by their own mode tests.
 - **Explicit** (`ASL A`) — mode_parse returns MODE_ACC directly via
   the SC_A path, gated on `_au_no_acc = 0`.
 
@@ -394,10 +394,9 @@ lets `JMP A`, `LDA A`, `JSR A`, `BNE A`, etc. resolve a defined
 single-letter symbol `A` instead of failing with `;?syntax`.
 
 On m65 a Q form (the `q` suffix or a Q name) sets `_au_no_acc` too —
-after a Q form `a` is a label — and the bare promotion does not read
-it: IMP always becomes ACC in zones G / Q / H, since no multi-mode
-profile takes IMP, so `asm_opcode_lookup` judges (`aslq` is the Q
-accumulator, `aslq a` the label `a`).
+after a Q form `a` is a label; bare is still ACC, which
+`asm_opcode_lookup` judges (`aslq` is the Q accumulator, `aslq a` the
+label `a`).
 
 ### Label-shadow warning
 

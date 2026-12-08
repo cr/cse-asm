@@ -65,7 +65,7 @@
 
         ; opcode tables and helpers (opcode_lookup.s, mn_asm_tables.s)
         .import   asm_opcode_lookup
-        .import   mn_modes_lo           ; ACC-bit test for IMP→ACC promotion
+        .import   mn_modes_lo           ; the profile's ACC bit (_au_no_acc)
         .import   asm_oplen             ; operand bytes per mode (generated)
         .importzp ASM_ZONE_G            ; first multi-mode pidx (generated constant)
 
@@ -556,36 +556,20 @@ _asm_line_core:
 
 ; ── Zone G/H: multi-mode (pidx >= ASM_ZONE_G) ────────────────────────────────
         ; Parse the addressing-mode argument.
+        ; A bare key is the accumulator: mode_parse gives MODE_ACC for an
+        ; empty operand, and a profile without ACC refuses it in the
+        ; lookup, as it would refuse IMP — no multi-mode profile takes IMP
+        ; (asm_line.md § ACC mode handling).
         jsr mode_parse          ; X = the mode
         stx asm_mode
 .ifdef MEGA_SUPPORT
         jsr _asm_m65_mode       ; far, IMM16; A = asm_mode
-.else
-        txa
-.endif
         cmp #MODE_IMM
-        bne :+
-        jsr _asm_imm_chk        ; A = MODE_IMM kept (≠ 0)
-:
-        ; ── IMP → ACC promotion for ACC-accepting profiles ────────────────
-        ; A bare mnemonic on an ACC-accepting profile (ASL, LSR, ROL,
-        ; ROR; CMOS DEC, INC) means accumulator mode.  mode_parse
-        ; returns MODE_IMP for an empty operand; promote to MODE_ACC here
-        ; when the profile accepts ACC.  We reuse `_au_no_acc` (set above
-        ; from the same `mn_modes_lo[asm_pidx] & (1 << MODE_ACC)` test that
-        ; gates the SC_A path in mode_parse) instead of re-reading the
-        ; table — same signal, half the bytes.  Profiles that reject ACC
-        ; keep MODE_IMP and fall to asm_opcode_lookup, which rejects (the
-        ; documented "bare implied is invalid for non-ACC multi-mode"
-        ; path).  See doc/modules/asm_line.md § ACC mode handling.
-        cmp #0                  ; MODE_IMP = 0
+.else
+        cpx #MODE_IMM
+.endif
         bne @lookup
-.ifndef MEGA_SUPPORT
-        lda _au_no_acc
-        bne @lookup             ; nonzero → ACC rejected → keep IMP
-.endif                          ; m65: ACC always — after a Q form `a` is a
-        lda #MODE_ACC           ;   label, but bare is ACC; no multi-mode
-        sta asm_mode            ;   profile takes IMP, so the lookup judges
+        jsr _asm_imm_chk
 @lookup:
         ; Validate the mode against the effective profile and compute the
         ; opcode: base ^ delta[row[pidx] + mode] (opcode_lookup.s).

@@ -17,7 +17,8 @@ NUL-terminated; `expr_ptr`'s alias, so the evaluator reads and
 advances it in place), Y = 0 (offset); `_au_no_acc` (BSS, set by the
 caller); `asm_pass` (zp.s) and `asm_pc` for the forward-reference
 rule; KERNAL banked out (it calls `expr_eval_nb`).
-**Out:** X = mode index (0–15 on the c64 and c128 builds; 0–19 on the m65 build —
+**Out:** X = mode index (1–15 on the c64 and c128 builds; 1–19 on the m65 build —
+never IMP (0): an empty operand is ACC, § Design —
 [opcode_lookup.md § Mode constants](opcode_lookup.md#mode-constants)),
 `asm_opr[0..1]` = operand bytes
 (little-endian; `asm_opr` is `expr_val`'s alias, zp.s — the
@@ -28,8 +29,8 @@ target, both bytes, and `asm_tmp2` the first, the zero-page byte);
 **Partial-result state** (per [testing.md § Principle 13](../testing.md#principles)): the
 combined position `asm_ptr + Y` on return points at the first byte
 beyond the recognised operand and its trailing whitespace — NUL (end
-of input), `;` (a comment), or the post-whitespace NUL for the
-IMP-empty case.  mode_parse itself requires that end (its end check,
+of input), `;` (a comment), or the post-whitespace NUL for an
+empty operand.  mode_parse itself requires that end (its end check,
 else `asm_syntax_error`), so its callers need no
 end-of-operand scan; asm_line does not read Y afterwards.  See
 `tests/unit/test_addr_mode.py::TestModeParseStopContract` for the
@@ -103,7 +104,7 @@ mode syntaxes:
 
 | Syntax | Mode | Index |
 |--------|------|-------|
-| (none) | IMP | 0 |
+| (none) | ACC | 1 |
 | `A` | ACC | 1 |
 | `#expr` | IMM | 2 |
 | `expr` (narrow) | ZP | 3 |
@@ -119,6 +120,10 @@ mode syntaxes:
 | `(expr,X)` (wide) | AIX | 14 |
 | `expr,expr` | ZPREL (the CMOS mode, m65 — `HAS_ZONE_D`; elsewhere `;?syntax`, as no set member has the form) | 15 |
 
+IMP (0) is never returned: an empty operand is ACC, since no
+multi-mode profile takes IMP in any CPU set (only zone A's, whose key
+asm_line never sends here) — a bare `ASL` is the accumulator, a bare
+`LDA` is refused by the lookup as IMP would be.
 REL (12) is never returned: a branch target is returned as ZP (3) or
 ABS (6) and asm_line's zone B computes the offset
 ([asm_line.md § Branches](asm_line.md#branches-zone-b)).
@@ -182,7 +187,7 @@ caller (asm_line) before the call:
 |---|---|---|
 | operand exactly `A` followed by end-of-expr | **MODE_ACC** — `A` shadows any defined symbol of the same name; mode_parse emits `;!a shadow` via `log_warn` (pass 1 only) when `sym_lookup("A")` succeeds | label parse via `_au_read_val` |
 | operand `A` + ident chars (`AB`, `AX`, …) | label parse | label parse |
-| empty / pure whitespace | MODE_IMP (asm_line promotes to MODE_ACC for ACC-accepting profiles — see [asm_line.md](asm_line.md)) | MODE_IMP |
+| empty / pure whitespace | MODE_ACC | MODE_ACC (the lookup refuses it — [asm_line.md § ACC mode handling](asm_line.md#acc-mode-handling)) |
 | anything else (`#`, `(`, digit, `$`, `*`, …) | normal parse | normal parse |
 
 "Exactly `A` followed by end-of-expr" means: optional leading

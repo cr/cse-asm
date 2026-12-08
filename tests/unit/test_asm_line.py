@@ -152,6 +152,14 @@ def test_a_bare_shift_is_the_accumulator(asm_syms):
     assert _assemble(asm_syms, "INC") == (b"\x1a", 0)          # the 65C02's
 
 
+@pytest.mark.parametrize("source", ["LDA", "JMP", "BNE", "RMB0", "BBR0", "LDA ;c"])
+def test_a_bare_key_without_the_accumulator_is_refused(asm_syms, source):
+    """An empty operand is the accumulator (addr_mode.md § Design): a key
+    whose profile takes no ACC refuses it, as no profile past zone A
+    takes IMP."""
+    assert _asm(asm_syms, source, 2) == ("E", SYNTAX)
+
+
 def test_bare_inc_dec_are_refused_on_nmos(asm_syms):
     assert _assemble(asm_syms, "INC", asm_cpu=0)[0] is None
     assert _assemble(asm_syms, "DEC", asm_cpu=0)[0] is None

@@ -4,9 +4,9 @@ Owner: doc/modules/addr_mode.md
 
 Contract source: [doc/modules/addr_mode.md](../../doc/modules/addr_mode.md).
 
-  mode_parse — test_parse_ok: one case per mode it returns (IMP, ACC,
-               IMM, ZP, ZPX, ZPY, ABS, ABX, ABY, IND, INX, INY, ZPI, AIX,
-               ZPREL; a branch target comes back as ZP/ABS, never REL),
+  mode_parse — test_parse_ok: one case per mode it returns (ACC, an
+               empty operand's too; IMM, ZP, ZPX, ZPY, ABS, ABX, ABY,
+               IND, INX, INY, ZPI, AIX, ZPREL; a branch target comes back as ZP/ABS, never REL),
                each operand spelling family once (blanks inside and
                around, `$A0` and `$09` as blanks, the digit width) and
                expression operands — the spellings the instruction-set
@@ -62,8 +62,8 @@ ZPREL = 15
 
 # ── Test vectors: (arg_string, mode, opr0, opr1) ─────────────────────────────
 CASES = [
-    ("",               IMP,   0x00, 0x00),
-    ("; comment",      IMP,   0x00, 0x00),
+    ("",               ACC,   0x00, 0x00),  # an empty operand is ACC
+    ("; comment",      ACC,   0x00, 0x00),
     ("A",              ACC,   0x00, 0x00),
     ("A ; comment",    ACC,   0x00, 0x00),
     (" A",             ACC,   0x00, 0x00),  # relative to the operand start
@@ -184,14 +184,14 @@ class TestModeParseStopContract:
 
     The effective stop position points at the first byte BEYOND the
     recognised operand: NUL (end of input), ';' (comment start), or
-    post-whitespace NUL for the IMP-empty case.  asm_line uses this
+    post-whitespace NUL for the empty (ACC) case.  asm_line uses this
     to recognise end-of-instruction.
     """
 
     # (arg, expected_mode, expected_effective_offset, note)
     STOP_CASES = [
-        ("",               IMP,    0, "empty → stop at NUL"),
-        ("   ",            IMP,    3, "blanks only → past them, at NUL"),
+        ("",               ACC,    0, "empty → stop at NUL"),
+        ("   ",            ACC,    3, "blanks only → past them, at NUL"),
         ("$42 ; comment",  ZP,     4, "ZP + comment → stop at ';'"),
         ("$1234,X",        ABX,    7, "ABX → past ',X' to NUL"),
         ("($42,X)",        INX,    7, "INX → past ')' to NUL"),

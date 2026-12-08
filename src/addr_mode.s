@@ -17,7 +17,8 @@
 ;   Y = 0
 ;
 ; Exit:
-;   X   – mode index (0 = IMP .. 15 = ZPREL, never 12 = REL; on m65 also
+;   X   – mode index (1 = ACC .. 15 = ZPREL, never 0 = IMP nor 12 = REL —
+;          an empty operand is ACC; on m65 also
 ;          18 = ISPY `(e,sp),y`, 19 = ZPIZ `(e),z`; ALL_MODES order in
 ;          dev/instruction_set.py)
 ;   _au_far (m65) – nonzero for `[e]` / `[e],z` (ZPI / ZPIZ, far)
@@ -243,9 +244,10 @@ mode_parse:
         lda #0
         sta _au_far
 .endif
-        ; ── IMP: empty / end-of-expression ───────────────────────────────────
+        ; ── empty / end-of-expression: ACC (a bare key is the accumulator;
+        ; no multi-mode profile takes IMP — addr_mode.md § Design) ────────
         jsr _au_ws_end
-        bcs @ret_imp            ; (_au_is_end keeps A when C=0)
+        bcs @ret_acc            ; (_au_is_end keeps A when C=0)
 
         ; ── ACC: bare 'A' (only if followed by end/whitespace, not ident) ─
         ; Gated on _au_no_acc: when the caller (asm_line) signals that
@@ -310,8 +312,8 @@ mode_parse:
         ldx #MODE_IMM
         bne @check_end          ; (always)
 
-@ret_imp:
-        ldx #MODE_IMP
+@ret_acc:
+        ldx #MODE_ACC
 @rts:   rts
 
 @not_hash:
