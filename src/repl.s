@@ -56,7 +56,7 @@
 
 ; ── Imports: cse_io.s ──────────────────────────────────────
         .import io_putc, io_putsp, io_repc, io_puts, scr_to_pet
-        .import io_puthex4, io_puthex2, io_putdec, io_putdec_pd
+        .import io_puthex4, io_puthex2, io_puthex1, io_putdec, io_putdec_pd
         .import io_clear_eol
         .import io_getc, io_sync
         .import cursor_show, cursor_hide
@@ -78,7 +78,7 @@
         .import io_colour_base          ; cse_io.s (cse_io.md § Colour on m65)
 .endif
 
-; _hex_val, _hex_val_to_char are local (below)
+; _hex_val is local (below)
 
 ; ── Imports: assembler / disassembler ──────────────────────
         .import asm_line, asm_err_code
@@ -952,19 +952,16 @@ lens_at_y:
         and #$0F
         beq @no_mb
         stx rp_tmp
-        jsr _hex_val_to_char
-        jsr io_putc
+        jsr io_puthex1          ; the megabyte, then the bank's two
         ldx rp_tmp
-        lda spc+1,x
-        jsr io_puthex2
-        jmp @dot
+        bpl @two                ; always (X: SPC_RP, SPC_TMP)
 @no_mb: lda spc+1,x
         cmp #$10
         bcc @one
+@two:   lda spc+1,x
         jsr io_puthex2
         jmp @dot
-@one:   jsr _hex_val_to_char
-        jsr io_putc
+@one:   jsr io_puthex1
 @dot:   lda #'.'
         jmp io_putc
 @r:     rts
@@ -2455,18 +2452,6 @@ is_eow_at_ptr1_y:
         jmp io_word_end
 
 ; ───────────────────────────────────────────────────────────
-; _hex_val_to_char — nibble (0-15) in A → PETSCII hex char
-;   Preserves Y.
-; ───────────────────────────────────────────────────────────
-_hex_val_to_char:
-        cmp #10
-        bcs @alpha
-        adc #'0'                ; C=0 from bcs
-        rts
-@alpha: adc #'a'-10-1           ; C=1 from cmp: A + 'a' - 10
-        rts
-
-; ───────────────────────────────────────────────────────────
 ; is_hex4_at_ptr1 — are rp_ptr[0..3] all hex digits?  C=0 yes, C=1
 ; no.  Clobbers A, Y.
 ; ───────────────────────────────────────────────────────────
@@ -3044,8 +3029,7 @@ THEME_N = 3
 @lp:    txa
         pha
         lda theme_border + THEME_N - $100,x
-        jsr _hex_val_to_char
-        jsr io_putc             ; (clobbers X, Y)
+        jsr io_puthex1          ; (clobbers X, Y)
         pla
         tax
         inx
@@ -7483,7 +7467,10 @@ dat_byte:
 @full:  jsr dat_undo
         sec
         rts
-@nib:   jsr _hex_val_to_char    ; a hex digit: $30-$39, a-f $41-$46
+@nib:   cmp #10                 ; a hex digit: $30-$39, a-f $41-$46
+        bcc :+
+        adc #$41 - $30 - 10 - 1 ; (C = 1)
+:       adc #$30                ; (C = 0)
 ; dat_put — A into the source at the cursor (gb_insert), counted in
 ; dat_n.  C = 0: the buffer is full.
 dat_put:

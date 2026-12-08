@@ -35,8 +35,9 @@ that follows a run of user code and the cleanup that runs after it.
 Hex parsing helpers (`_hex_val`, `is_hex_at_ptr1` — C=0 a digit —,
 `hex2_at_ptr1` / `pair_at_ptr1` for a byte pair, `parse_hex2_ptr1` /
 `parse_hex4_ptr1`, `is_hex4_at_ptr1` for the `AAAA:` prefix's shape,
-`hex_val_at_ptr1`, `is_eow_at_ptr1_y`, `_hex_val_to_char`; m65, c128
-`hex_run0` / `hex_run`, a run of hex digits shifted into `hex_acc`) are
+`hex_val_at_ptr1`, `is_eow_at_ptr1_y`; m65, c128
+`hex_run0` / `hex_run`, a run of hex digits shifted into `hex_acc`, and
+`hex_field`, exactly X of them and an end of word — `r`'s and `M`'s fields) are
 local to repl.s.  On m65 and c128 one reader takes the prefix in both
 forms: `parse_flat_ptr1` reads `H.AAAA` by its shape (two runs of hex
 digits through `hex_acc`, the second under the first) and leaves the
@@ -2088,7 +2089,7 @@ keeps data a file: [assembler_syntax.md § `.bin`](../assembler_syntax.md#bin--l
 line's start (`ed_here`, editor.s), then disk.s's `disk_read_prg` with
 the byte routine `dat_byte`: each byte through `dat_put` → `gb_insert`
 — the row's prefix (`dat_pfx`) when the row counter `dat_n` (its
-characters so far) is 0, else a comma; `$` and two hex digits (`_hex_val_to_char`); at 36
+characters so far) is 0, else a comma; `$` and two hex digits (PETSCII, `dat_byte`'s `@nib`); at 36
 characters `dat_eol`: the CR, `dat_n` := 0, `ed_cur_line` + 1 (the
 cursor's line moved down a line).  An insert the buffer refuses:
 `dat_undo` — `dat_n` characters out again (`gb_backspace`), `dat_n` :=
