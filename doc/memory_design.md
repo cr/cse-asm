@@ -10,13 +10,14 @@ allocation by [zp.md](modules/zp.md); how the runtime start is
 computed by [build_system.md](build_system.md#main-build-pipeline).
 
 **Platform scope.**  The sections without a platform in their name
-describe the C64 builds; [§ Memory Map — m65](#memory-map--m65-mega65-mode)
-describes the m65 build, and the platform-neutral sections (the
-calling convention, the stack contract) say where m65 differs.
-[§ Memory Map — c128](#memory-map--c128-c128-mode) and
-[§ Memory Map — Cartridge](#memory-map--cartridge-crt) are planned
+describe the C64 build; [§ Memory Map — m65](#memory-map--m65-mega65-mode)
+describes the m65 build, [§ Memory Map — c128](#memory-map--c128-c128-mode)
+the c128 build (its RAM installation; the ROM installation *(planned)*),
+and the platform-neutral sections (the calling convention, the stack
+contract) say where m65 and the c128 differ.
+[§ Memory Map — Cartridge](#memory-map--cartridge-crt) is planned
 ([README.md § Planned sections](README.md#planned-sections)):
-they state where the native C128 build and the cartridges are heading.
+it states where the cartridges are heading.
 
 ## Design Principles
 
@@ -119,7 +120,7 @@ or ZP variables.
 
 ## Glossary
 
-The segment names — CODE, RODATA, BSS, KDATA, KCODE, KBSS, KHIGH and
+The segment names — CODE, RODATA, BSS, KDATA, KCODE, KBSS, IOBSS, KHIGH and
 BORDER — are defined in
 [glossary.md § Assembler internals](glossary.md#assembler-internals)
 and [§ Hardware](glossary.md#hardware).
@@ -133,9 +134,9 @@ CSE targets:
   later — the m65 build only; verified on 920413 and 920421
   ([build_system.md § MEGA65 ROM](build_system.md#mega65-rom))
   ([§ Memory Map — m65](#memory-map--m65-mega65-mode))
-
-Planned — the c128 build ([§ Memory Map — c128](#memory-map--c128-c128-mode)):
-- Stock C128 KERNAL ROM in C128 mode
+- Stock C128 KERNAL ROM in C128 mode — the c128 build
+  ([§ Memory Map — c128](#memory-map--c128-c128-mode); its ROM
+  installation *(planned)*)
 
 Stretch targets — not supported until their TODO items close
 ([TODO § Stretch goal — CSE on the Open ROMs](TODO.md#stretch-goal--cse-on-the-open-roms)):
@@ -195,7 +196,7 @@ and banking hazards).
 
     $0000-$00FF  Zero page
       $00-$01    CPU I/O port
-      $02-$7F    CSE ZP variables (zp.md; $2A-$2B and $31-$32 free,
+      $02-$7F    CSE ZP variables (zp.md; $19-$1A, $2A-$2B and $31-$32 free,
                  the other old holes hold hot BSS cells)
       $80-$FF    KERNAL work area
     $0100-$01FF  6502 hardware stack (shared CSE + user code)
@@ -229,7 +230,7 @@ $00–$7F is the user's: CSE swaps it out and in at every transition
 
 **Runtime start.**  BORDER, CODE, RODATA and BSS are packed together at the
 top of main RAM below $D000.  The start address is fixed at link
-time by the build ([build_system.md § Main build pipeline
+time by the build ([build_system.md § Main build
 pipeline](build_system.md#main-build-pipeline)), so it moves as the
 code grows or shrinks; the workspace takes everything below it.  It
 never goes below `$8000` ([§ Design Principles](#design-principles), 1).
@@ -266,19 +267,21 @@ The ordering rule for batch callers is in
 
 ### Banked layout ($E000–$FFFF)
 
-    $E000-$E6A5  KBSS   (KHIGH, the one area to $FFF9:) the cold-init ZP snapshot (127 B, $01-$7F),
+    $E000-       KBSS   (KHIGH, the one area to $FFF9:) the cold-init ZP snapshot (127 B, $01-$7F),
                         the symbol table (six arrays of 256 B: 1536 B),
                         the editor's prompt
                         (16 B: its text, length, key, find position)
                         and undo record (4 B: a line and a word), the
                         assembler's open `.out` file key (19 B) — in
                         the linker's order
-    $E6A6-$FFF9  KDATA  lookup tables, then KCODE cold code (5845 B)
+    then-$FFF9   KDATA  lookup tables, then KCODE cold code (where each
+                        starts and the bytes free: the map, `make size`)
     $FFFA-$FFFB  NMI vector shadow → cse_nmi_handler
     $FFFC-$FFFD  RAM under the reset vector → KERNAL_COLD (never fetched)
     $FFFE-$FFFF  IRQ/BRK vector shadow → cse_brk_handler_early
 
-    KBSS 1702 B · KDATA + KCODE 5845 B · vectors 6 B (one run; the 6510 build)
+    KBSS, KDATA and KCODE: their sizes and the room left are `make size`'s
+    · vectors 6 B
 
 The symbol-name heap (2304 B) and the REPL screen save (1000 B) are
 not here but under the I/O, `$D000–$DCE7` (the `IOBSS` segment;
@@ -308,12 +311,13 @@ blocks with `.res`, the linker packs them from `$E000`, and KDATA and
 then KCODE follow them.  So the cold code has whatever room KBSS and
 KDATA leave, and any of the three growing into the vectors fails the
 link (test_makefile_guards.py checks the order and the area's end).
-The 6510's KDATA is 681 B and the 6502's 400 B (`make size` lists
-them, and KBSS), so KCODE has 5 803 / 6 084 B; it holds 5 164 B,
-639 / 920 B free (since Code review 8, 2026-12-05: the name heap out
-of KBSS, and into its room the assembler's pass body — asm_src's
-code but for what banks the KERNAL in or the REPL calls).  Nothing in KBSS has a fixed address: code and
-tests take the addresses from the linker (the map).
+`make size` lists the three segments' sizes and the room left before
+the vectors.  The name heap left KBSS in Code review 8 (2026-12-05),
+and into its room went the assembler's pass body (asm_src's code but
+for what banks the KERNAL in or the REPL calls); the disassembler's
+and the classifiers' tables are KDATA since Code review 9.  Nothing in
+KBSS has a fixed address: code and tests take the addresses from the
+linker (the map).
 
 **Cold code (KCODE).**  Code that runs seldom and calls no KERNAL
 routine — nor anything that does — lives in the RAM under the KERNAL,
@@ -483,7 +487,7 @@ time, the file is a flat image:
     $080D        Loader code (discardable bootstrap)
       ...        BORDER + CODE + RODATA payload
       ...        KDATA payload (copied under the KERNAL, after KBSS:
-                   $EFA6+ today; KBSS is not in the file)
+                   its address is the map's; KBSS is not in the file)
       ...        KCODE payload (copied right after KDATA)
     end of file
 
@@ -1073,38 +1077,22 @@ The RAM installation places them in bank 1:
     1.FF05–1.FFFF  the ROM's page above the MMU, mirrored (the loader): the interrupt
                    page $FF05–$FF44, the jump table, the vectors; 1.FF00–1.FF04 the MMU
     1.E000–1.FEFF  XCODE — the KERNAL-free hot code: assembler, disassembler, expressions,
-                   symbols, editor, gap buffer (7 093 B since C6, to 1.FBB4)
+                   symbols, editor, gap buffer, the KERNAL-free parts of other modules
     1.D000–1.DFFF  under the I/O: IOBSS — the symbol-name heap, 1.D000–1.D8FF
                    (2 304 B), and the REPL screen save, 1.D900–1.DCE7 (C4), in
                    the linker's order; 792 B free above them — and FDATA (the
                    c128 build has none yet)
-    1.C000–1.CFFF  KDATA and KCODE (3 889 B since C3c, to 1.CF30)
+    1.C000–1.CFFF  KDATA and KCODE
     floor–1.BFFF   KBSS, CODE, RODATA, BSS — packed up to $C000 (the layout pass)
 
 The loader copies the whole page above the MMU in one run: CSE runs
 only its interrupt page and vectors from there, the rest of
-`1.FF05–1.FFFF` is unused.  C2's link (the 6510 set): KBSS 3 967 B,
-CODE 7 926, RODATA 1 214, BSS 776 — the floor at **`1.8900`**, above
-the line at `1.8000` (the floor gate's c128 row, `tests/c128/test_c128_size.py`);
-the PRG is 19 919 B.  C3a's bank state and transitions (+202 B) put the
-floor at **`1.8800`**, the PRG at 20 121 B; C3b's far memory and the
-monitor's spaces (+590 B) at **`1.8700`**, 20 711 B; C3c's flat
-addresses (+432 B) at **`1.8600`**, 21 143 B; C4's screen save (+116 B,
-all of it `XCODE`) leaves the floor there, 21 259 B; C5's status probe
-21 263 B; C6's 80 columns (+364 B, and the buffers at 80 columns: BSS
-+88) at **`1.8400`**, 21 627 B; C7b's review (−694 B) at
-**`1.8500`**, 21 051 B; Code review 4 (−627 B) at **`1.8600`**,
-20 481 B; C8a's banks and MMU (+1 098 B) at **`1.8300`**, 21 579 B;
-Code review 5 (−81 B) at **`1.8400`**, 21 498 B; C8b's `s`, `l` and
-the assembler through the MMU and the two states (+711 B) at
-**`1.8100`**, 22 209 B; Code review 6 (−43 B), 22 166 B; C8c's
-breakpoints and steps outside RAM 0 (+245 B) at **`1.8000`**, 22 411
-B — the line, where M2 and M3's `.out` / `.bin` kept it (23 602 B).
-The name heap's move under the I/O (2026-12-04: KBSS 3 983 → 1 679 B
-for 15 B of `XCODE`) puts the floor at **`1.8900`**, 23 617 B; M3's
-`D` (+274 B) at **`1.8800`**, 23 891 B; M4's paging at **`1.8700`**;
-Code review 10's round A (−145 B, 2026-12-05) at **`1.8800`** again,
-23 981 B.
+`1.FF05–1.FFFF` is unused.  The floor stays above the line at
+`1.8000` (the floor gate's c128 row, `tests/c128/test_c128_size.py`,
+holds its value; [build_system.md § Size gate](build_system.md#size-gate)).
+Where the floor and each segment lie in a build is its map's
+(`make size PLATFORM=c128`); how they moved, change by change since
+C2's first link, is the records' (TODO's, the [CDD Log](cdd_log.md)).
 
 No session writes the image — `CODE`, `RODATA`, `KDATA`, `KCODE`,
 `XCODE` (`test_no_image_writes`, tests/c128): the ROM installation's
@@ -1141,8 +1129,9 @@ addresses, bank 9: `$8000–$BFFF` the low half (`CARTHDR`, `CODE`,
     Bank 1, the RAM installation — the user's, the source, then CSE hanging from the top
       1.0400–        the user's (BASIC's variables)
       …–floor        the source text ↓ (grows down from CSE's floor), the clipboard below it
-      floor–1.FFFF   CSE (§ The image): its state, BSS and KBSS (the symbol table 1 536,
-                     the name heap 2 304), the image, the mirrored interrupt page
+      floor–1.FFFF   CSE (§ The image): its state, BSS and KBSS (the symbol table 1 536),
+                     the image, IOBSS under the I/O (the name heap 2 304, the screen
+                     save), the mirrored interrupt page
 
 CSE hangs from the top and grows down; everything below its floor is
 the user's and the source's.  The floor is page-aligned and computed
@@ -1206,7 +1195,11 @@ never refused and a write is refused only where it would stop CSE:
 a configuration with bit 7 set outside common RAM.  On a 128 K
 machine they are RAM 0 and RAM 1 again, and a write there reaches what
 the machine makes it reach, CSE included: CSE does not probe the RAM
-and delivers what the CPU delivers (the operator, 2026-12-03).
+and delivers what the CPU delivers (the operator, 2026-12-03).  A stock
+C128 is such a machine: an `f` over `12.fff8–12.ffff` rewrites RAM 0's
+vectors, and a write into `13.` from the floor up (`@ 13.ffff` · `.`)
+rewrites CSE's own image or mirrored page — either hangs CSE at the
+next interrupt.
 
 The guard judges **the RAM a write reaches**, not the form that names
 it: a raw bank its own (`11.0204` is RAM 1's page 2, free); a CPU

@@ -57,7 +57,7 @@ and a body that is the machine itself by `.ifdef PLATFORM_C64` /
 `.if`-inside-`.proc` caveat).  No parallel modules, no duplicated
 bodies.
 
-**Zero cost on the C64 builds.**  The layer is assembly-time only —
+**Zero cost on the C64 build.**  The layer is assembly-time only —
 constants, macros and `.ifdef` bodies; no jump tables, no vectors, no
 added `jsr` levels.  Each c64 expansion below is the instruction
 sequence the C64 code has at that site, so the seams cost the C64
@@ -77,10 +77,10 @@ proc.
 |---|---|---|---|
 | c64 | `PLATFORM_C64` | C64 (and the C128 in C64 mode), stock KERNAL | shipping |
 | m65 | `PLATFORM_M65` | MEGA65 in MEGA65 mode; **MEGA65 ROM 920413 (release 0.97) or later, Hyppo 1.2 or later** — the ROM floor | shipping; the walk on a real MEGA65 open ([TODO § M65 — open work](TODO.md#m65--open-work-r7)) |
-| c128 | `PLATFORM_C128` | C128 in C128 mode (MMU, VDC), stock KERNAL (`318020-05`, the C0 recordings) | under development ([TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01)): since C2 it boots to the REPL's prompt in 40 columns — the RAM installation, physical page 0, no user programs; each seam below closes with its **c128** paragraph, those C3 and later implement still marked *(planned)* ([README.md § Planned sections](README.md#planned-sections)); the memory design is [memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode) |
+| c128 | `PLATFORM_C128` | C128 in C128 mode (MMU, VDC), stock KERNAL (`318020-05`, the C0 recordings) | shipping on dev (v1.2; the port, [TODO § C128 — the port](TODO.md#c128--the-port-operator-2026-12-01), closed at C7d, 2026-12-04): the RAM installation, physical page 0, 40 and 80 columns, the D71's boot; the ROM installation *(planned)* ([README.md § Planned sections](README.md#planned-sections)); each seam below closes with its **c128** paragraph; the memory design is [memory_design.md § Memory Map — c128](memory_design.md#memory-map--c128-c128-mode) |
 
 The Makefile passes exactly one platform define to every assembly,
-the C64 builds included.  A seam whose body is the same on two
+the C64 build included.  A seam whose body is the same on two
 platforms states so once.  Every seam has its m65 body
 ([§ Pending bodies](#pending-bodies)).  The m65 build is m65-45gs02
 ([build_system.md § Builds and CPU sets](build_system.md#builds-and-cpu-sets)).
@@ -202,7 +202,7 @@ Every other module expands macros and names no platform fact.
 ### Constants
 
 `src/platform.inc`, included by every module that needs one.  A
-constant both platforms share (the jump-table entries both call, the
+constant the platforms share (the jump-table entries they all call, the
 CPU port, `ZP_BASE`, `ZP_SAVE_LO`, `$D015`, `$D020`, `$D021`, the
 SID registers) is defined once, above the platform blocks; every other
 is defined once per platform under `.ifdef`; a constant a platform
@@ -586,7 +586,14 @@ data.  Which pointers are far is [zp.md](modules/zp.md)'s list.
   c64: empty — the kernel's view is the user's (`$01 = $36`, the
   user-ZP view aside).  m65: `ldx #name` · `jsr far_user` (mem.s,
   [mem.md § far_user](modules/mem.md#far_user-far_user_w-m65-only)); **Clobbers:**
-  X, N/Z.
+  X, N/Z.  c128: `lda reg_cfg` · `sta name+2` — the program's `$FF00`
+  as the pointer's configuration (the c128 table below);
+  **Clobbers:** A.  *Known bug* (filed 2026-12-08, TODO § Bugs):
+  the c128 body does not consult the program's common RAM (`um_rcr`),
+  so where the program's common RAM covers the address the pointer
+  reaches the configuration's RAM, not RAM 0 as the program's CPU does
+  — `c`, `t` and `o` then read the stopped program's code from the
+  wrong RAM (`brk_skip_user`, `step_next_pc`, `peek_user`).
 
   At a fresh start (the run premise's user map) the translation is:
 
@@ -703,7 +710,7 @@ natively or through the cells' routines).  The configuration byte:
 
 | Macro | c128 |
 |---|---|
-| `FAR_USER name` | the program's view: `reg_cfg` (its `$FF00`: the rest state's `$3F`, a start's, a break's capture or `M`'s, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does (the breakpoint patch, the step engine's `peek_user`, `s`'s read) |
+| `FAR_USER name` | the program's view: `reg_cfg` (its `$FF00`: the rest state's `$3F`, a start's, a break's capture or `M`'s, [§ User transitions](#user-transitions)) — ROM where it has ROM, I/O where it has I/O, and a write reaches the RAM beneath a ROM, as the program's CPU does (the breakpoint patch, the step engine's `peek_user`, `s`'s read); *known bug:* `reg_cfg` alone, without the program's common RAM (§ User addresses above) |
 | the REPL's accessors, `zp_peek` / `zp_poke` on `rp_ptr2` | the REPL's current space ([repl.md § Banks (c128)](modules/repl.md#banks-c128), `rp_flat` `$80` \| the bank), decided per byte with the effective address they form anyway (`FAR_CUR` has no c128 body): a KERNAL bank `0.`–`f.` its configuration from `cfg_tbl` — the KERNAL's sixteen `$FF00` values, read through `GETCFG` at the cold start into BSS —; a raw bank `10.`–`13.` the raw access below; a CPU address `reg_cfg`, with bits 6–7 clear where the program's common RAM (`um_rcr`) covers the address — RAM 0, as its CPU reads there (the lens) — and, below `$0400` with the program's bottom off, the raw byte of the configuration's bank |
 | `FAR_BANK name, BANK_USER` / `BANK_CSE` | `$3F` (bank 0's RAM) / `$7E` (CSE's own configuration) |
 
@@ -1105,8 +1112,8 @@ is impossible.
 | m65 | `hyppo_reset` | `hyppo_reset` |
 
 **c128.**  The RAM installation starts from the loader's `SYS`
-([§ Loader](#loader)) at `_main`.  `Q` leaves through a 13-byte stub
-in common RAM, `lda #$00` · `sta $FF00` · `lda #<$0A04's byte>` ·
+([§ Loader](#loader)) at `_main`.  `Q` leaves through an 11-byte stub
+in common RAM, `stx $FF00` (X = 0) · `lda #<$0A04's byte>` ·
 `sta $0A04` · `jmp ($0A00)` — bank 15, BASIC's interrupt part as the
 loader found it, BASIC 7's warm start (`test_c128_repl.py`: `READY.`
 on the real ROMs) —, after the KERNAL's vectors (`RESTOR`), the screen
@@ -1526,8 +1533,8 @@ code.
 
 ## Gates
 
-1. **C64 builds change only deliberately.**  A seam or a platform
-   body leaves each C64 build's behaviour as it was, which the suite
+1. **The C64 build changes only deliberately.**  A seam or a platform
+   body leaves the C64 build's behaviour as it was, which the suite
    holds; its size is held by
    ([build_system.md § Size gate](build_system.md#size-gate)).
 2. **The literal audit** ([§ The rule](#the-rule)): zero sites.
@@ -1557,7 +1564,7 @@ code.
 3. **Per-seam tests.**  Each seam's platform body is pinned at the
    tier its host module uses ([testing.md](testing.md)): the m65
    bodies on M65Emu, the c64 bodies by the existing suite.
-4. **Backport round.**  Gate 1 freezes the C64 builds while a port
+4. **Backport round.**  Gate 1 freezes the C64 build while a port
    is under way, so a better shape the new platform's body gets — one
    engine for both widths, a table where the other body has code, a
    shared helper — cannot reach the C64 body then.  The port files a
