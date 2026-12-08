@@ -31,7 +31,15 @@ def _segments(emu):
              s("__KDATA_SIZE__") + s("__KCODE_SIZE__"))]
 
 
+ADRAY = bytes([0x00, 0xAA, 0xB1, 0x91])  # $02-$05 after BASIC's cold start
+
+
 def test_loader_entry_matches_python_relocation(cse_prg):
+    """One loader run: the copies, the BSS, the workspace and RAM from
+    `$0200` up as `_relocate_segments()` makes them; and `$02–$05` at
+    `cold_steps` (its snapshot, what `Q` restores) BASIC's bytes —
+    ADRAY1 at `$03/$04`, ADRAY2's low byte at `$05` —, not the copies'
+    last pointers."""
     prg_path, map_path = cse_prg
 
     ref = C64Emu()
@@ -43,6 +51,7 @@ def test_loader_entry_matches_python_relocation(cse_prg):
     emu._load_symbols(map_path)                      # symbols only, no copy
     bss, bss_size = emu.sym("__BSS_RUN__"), emu.sym("__BSS_SIZE__")
     emu._ram[bss:bss + bss_size] = [0xA5] * bss_size  # stale RAM
+    emu._ram[0x02:0x06] = ADRAY
     emu.run_until(emu.sym("cold_steps"), start_at=emu.sym("loader_entry"),
                   max_cycles=2_000_000)
 
@@ -58,23 +67,6 @@ def test_loader_entry_matches_python_relocation(cse_prg):
     assert diff is None, \
         f"${0x0200 + diff:04X}: loader ${a[diff]:02X}, _relocate_segments() ${b[diff]:02X}"
     assert emu.sp == 0xFF
-
-
-ADRAY = bytes([0x00, 0xAA, 0xB1, 0x91])  # $02-$05 after BASIC's cold start
-
-
-def test_the_loader_leaves_basics_conversion_vectors(cse_prg):
-    """`$02–$05` at `cold_steps` (its snapshot, what `Q` restores) are
-    BASIC's bytes — ADRAY1 at `$03/$04`, ADRAY2's low byte at `$05` —,
-    not the copies' last pointers."""
-    prg_path, map_path = cse_prg
-    emu = C64Emu()
-    load_addr, payload = emu._read_prg(prg_path)
-    emu._ram[load_addr:load_addr + len(payload)] = payload
-    emu._load_symbols(map_path)
-    emu._ram[0x02:0x06] = ADRAY
-    emu.run_until(emu.sym("cold_steps"), start_at=emu.sym("loader_entry"),
-                  max_cycles=2_000_000)
     assert bytes(emu._ram[0x02:0x06]) == ADRAY
 
 

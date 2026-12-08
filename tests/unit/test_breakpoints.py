@@ -124,11 +124,10 @@ def cmd_bp_clear(mpu, syms):
     mpu.memory[CMD] = 0x03
     call(mpu, syms.entry)
 
-def cmd_bp_count(mpu, syms):
-    """The set user slots, counted here: a slot is set when its address
-    is not $0000 (breakpoints.md § Table layout)."""
-    return sum(1 for i in range(BP_SLOTS)
-               if read_bp_slot(mpu, syms, i)[:2] != (0, 0))
+def user_addrs(mpu, syms):
+    """The eight user slots' addresses as (lo, hi); (0, 0) is a free slot
+    (breakpoints.md § Table layout)."""
+    return [read_bp_slot(mpu, syms, i)[:2] for i in range(BP_SLOTS)]
 
 def read_bp_slot(mpu, syms, slot):
     """Read a breakpoint slot: (addr_lo, addr_hi, saved, flags)."""
@@ -216,7 +215,7 @@ class TestBpSetDuplicate:
         cmd_bp_set(mpu, dbg_syms, 0x10, 0x30)
         ok, slot = cmd_bp_set(mpu, dbg_syms, 0x00, 0x30)
         assert ok and slot == 0
-        assert cmd_bp_count(mpu, dbg_syms) == 2
+        assert user_addrs(mpu, dbg_syms) == [(0x00, 0x30), (0x10, 0x30)] + [(0, 0)] * 6
 
 
 class TestBpDel:
@@ -268,20 +267,6 @@ class TestBpClear:
         for i in range(BP_SLOTS):
             lo, hi, saved, flags = read_bp_slot(mpu, dbg_syms, i)
             assert lo == 0 and hi == 0 and saved == 0 and flags == 0
-
-
-class TestBpCount:
-    def test_count_empty(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
-        cmd_init(mpu, dbg_syms)
-        assert cmd_bp_count(mpu, dbg_syms) == 0
-
-    def test_count_full(self, dbg_syms):
-        mpu = make_cpu(dbg_syms)
-        cmd_init(mpu, dbg_syms)
-        for i in range(BP_SLOTS):
-            cmd_bp_set(mpu, dbg_syms, i + 1, 0x10)
-        assert cmd_bp_count(mpu, dbg_syms) == 8
 
 
 # ── patch / unpatch / find helpers ──────────────────────────────────────────
@@ -448,7 +433,7 @@ class TestStepSlots:
     def test_step_slots_not_user_visible(self, dbg_syms):
         mpu = make_cpu(dbg_syms)
         arm_step_slot(mpu, dbg_syms, 0, TARGET1)
-        assert cmd_bp_count(mpu, dbg_syms) == 0
+        assert user_addrs(mpu, dbg_syms) == [(0, 0)] * BP_SLOTS
         found, _ = cmd_bp_find(mpu, dbg_syms, TARGET1 & 0xFF, TARGET1 >> 8)
         assert not found
         cmd_bp_clear(mpu, dbg_syms)

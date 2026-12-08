@@ -72,28 +72,23 @@ def m_rows(e):
 
 class TestTheStop:
 
-    def test_a_screenful_then_the_mark_in_the_corner(self, emu):
+    def test_a_screenful_one_more_row_then_the_next_screenful(self, emu):
+        """A screenful, then the mark in the corner; LINE FEED gives one
+        more row and stops again; a key gives the next screenful and
+        the corner back."""
         start(emu, "m $2000")
         to_stop(emu)
         assert corner(emu) == MARK
         assert m_rows(emu) == [0x2000 + 8 * k for k in range(ROWS - 1)]
-
-    def test_a_key_gives_the_next_screenful_and_the_corner_back(self, emu):
-        start(emu, "m $2000")
+        last = m_rows(emu)[-1]
+        key(emu, LF)
         to_stop(emu)
+        assert m_rows(emu)[-1] == last + 8 and corner(emu) == MARK
         key(emu, 0x20)
         emu.run_steps(400)
         assert corner(emu) == emu.screen_row(ROWS - 2)[COLS - 1] != MARK
         to_end(emu)
         assert m_rows(emu)[-1] == 0x2000 + 8 * 29 and corner(emu) != MARK
-
-    def test_line_feed_gives_one_more_row(self, emu):
-        start(emu, "m $2000")
-        to_stop(emu)
-        last = m_rows(emu)[-1]
-        key(emu, LF)
-        to_stop(emu)
-        assert m_rows(emu)[-1] == last + 8 and corner(emu) == MARK
 
     def test_run_stop_ends_the_command_at_a_prompt(self, cse_prg):
         """From the real cold start (pg_vec is _main's): the rows stay,

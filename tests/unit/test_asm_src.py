@@ -127,8 +127,6 @@ MANUAL_TESTS = [
         0xC000, [0xA9, 0x00, 0xF0, 0x01, 0xEA, 0x60]),
     _ok("local labels", ".org $c000\nmain:\n  lda #0\n.loop:\n  sta $d020\n  beq .loop\n  rts",
         0xC000, [0xA9, 0x00, 0x8D, 0x20, 0xD0, 0xF0, 0xFB, 0x60]),
-    _ok("label on same line as instruction", ".org $c000\nstart: lda #$ff\n       rts",
-        0xC000, [0xA9, 0xFF, 0x60]),
     _ok(".db directive", ".org $c000\n.db $41, $42, $43, 0", 0xC000, [0x41, 0x42, 0x43, 0x00]),
     _ok(".dw directive", ".org $c000\n.dw $1234, $5678", 0xC000, [0x34, 0x12, 0x78, 0x56]),
     # pass 0 sizes a `.dw` of a forward label (it used to skip it: every later

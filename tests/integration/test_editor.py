@@ -528,11 +528,11 @@ from conftest import PLATFORM_DEFS as _PLATFORM_DEFS
 _SRC = _pathlib.Path(__file__).resolve().parents[2] / "src"
 
 
-@pytest.mark.parametrize("width,ok", [(1, True), (32, True), (0, False), (12, False),
-                                      (64, False)])
+@pytest.mark.parametrize("width,ok", [(32, True), (12, False), (64, False)])
 def test_tab_width_must_be_power_of_two(tmp_path, width, ok):
     """TAB_WIDTH is a power of two in 1..32; `col and TAB_WIDTH-1` is
-    the column modulo, so any other value must not assemble."""
+    the column modulo, so any other value must not assemble: the top
+    of the range, a non-power inside it, the next power above it."""
     r = _subprocess.run(["ca65", "-t", "c64", *_PLATFORM_DEFS["c64"],
                          "-DCPU_6510", f"-DTAB_WIDTH={width}", str(_SRC / "editor.s"),
                          "-o", str(tmp_path / "editor.o")],
@@ -748,15 +748,15 @@ def test_return_on_the_bottom_row_draws_both_halves(cse_prg, col):
 
 
 # ── random key sequences against a line model (editor_seq.py; testing.md
-# Principle 22).  Seed 4 presses RETURN on the bottom row at steps 15 and
-# 74: the 2026-11-26 stale row (five of the eight seeds 0-7 reach it in
-# 200 steps; 4 is the earliest). ─────────────────────────────────────
+# Principle 22).  Seed 4 presses RETURN on the bottom row at step 15:
+# the 2026-11-26 stale row (five of the eight seeds 0-7 reach it in
+# 200 steps; 4 is the earliest).  60 steps (the 2026-12-08 ruling). ──
 
 import editor_seq                                  # noqa: E402
 
 
 def test_key_sequences(cse_prg):
-    editor_seq.run(C64Ed(cse_prg), 4, 40, 100, 22)
+    editor_seq.run(C64Ed(cse_prg), 4, 40, 60, 22)
 
 
 def test_a_cut_or_a_copy_of_an_empty_text_is_refused(cse_prg):

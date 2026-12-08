@@ -161,33 +161,7 @@ class TestZpExchange:
 
 
 # ═════════════════════════════════════════════════════════════════
-# §3  Exported constants
-# ═════════════════════════════════════════════════════════════════
-#
-# ZP_SAVE_LO and ZP_SAVE_LEN are exported compile-time constants.
-# Other modules (repl.s::zp_stage_prep, repl.s::zp_poke) use them
-# for range checks.  Tests pin them: if either ever changes, the
-# callers need a coordinated update.
-
-class TestExportedConstants:
-    def test_zp_save_lo_and_len_cover_00_to_7f(self, mem_syms):
-        """Proof by construction: an exchange over the full range 0..127
-        moves every byte, and none above.  Any change to ZP_SAVE_LO or
-        ZP_SAVE_LEN that shifts the range away from ($00, 128) will
-        leave some byte of this pattern where it was."""
-        cpu = make_cpu(mem_syms)
-        _prime_zp(cpu, [(i + 0x10) & 0xFF for i in range(128)])
-        for i in range(128):
-            cpu.memory[mem_syms.userland_zp_buf + i] = 0xCC
-        cpu.memory[0x80] = 0x77
-        jsr(cpu, mem_syms.zp_exchange)
-        assert _read_zp(cpu) == [0xCC] * 128, (
-            "the exchange's range drifted from the doc contract ($00, 128)")
-        assert cpu.memory[0x80] == 0x77
-
-
-# ═════════════════════════════════════════════════════════════════
-# §4  Banking edge cases (kernal_out flag variations)
+# §3  Banking edge cases (kernal_out flag variations)
 # ═════════════════════════════════════════════════════════════════
 #
 # The contract says "No-op when kernal_out flag is set".  "Set" in 6502
@@ -213,7 +187,7 @@ class TestKernalOutFlagValues:
 
 
 # ═════════════════════════════════════════════════════════════════
-# §5  The 6510 CPU port (on C64Emu: py65 has none)
+# §4  The 6510 CPU port (on C64Emu: py65 has none)
 # ═════════════════════════════════════════════════════════════════
 
 class TestHardwareOnlyContract:

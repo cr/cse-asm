@@ -289,7 +289,7 @@ minimal stub (c64), and on m65 with `mem` and no stub.
 ## Test contract
 
 `tests/unit/test_breakpoints.py`.  Tier U via
-`breakpoints + zp + breakpoints_test_stub` bundle.  25 tests covering:
+`breakpoints + zp + breakpoints_test_stub` bundle.  23 tests covering:
 
 - `TestBpInit` — table zeroing + `dbg_bp_hit = $FF` seed.
 - `TestBpSet` / `TestBpDel` / `TestBpClear` / `TestBpFind` — full
@@ -298,8 +298,6 @@ minimal stub (c64), and on m65 with `mem` and no stub.
   returns the existing slot.
 - `TestBpHitInvalidation` — deleting the hit slot, or clearing the
   table, sets `dbg_bp_hit = $FF`.
-- `TestBpCount` — empty and full (the tests count the slots in
-  `bp_table` themselves).
 - `TestBpPatch` / `TestBpUnpatch` / `TestBpPatchedFlag` — round-trip
   invariant (patch → unpatch → original bytes restored), the
   patched bit.

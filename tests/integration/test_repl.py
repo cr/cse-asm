@@ -201,8 +201,9 @@ def test_addr_cmd(rsyms, cmd, expected):
 
 @pytest.mark.parametrize("cmd", [
     "@1x", "?$10 xx", "B1x", "C0x", ". 123", "m 11 22 zz",
-    "b $1000 x", "b -12",
+    "b $1000 x", "b -12", "+ $10 xyz",
     ". a9 42 ea ea",             # a fourth pair: longer than any instruction
+    "m 11 22 33 44 55 66 77 88 99",  # a ninth pair: the C64's `m` takes 8 (README)
 ])
 def test_trailing_garbage_is_an_error_and_changes_nothing(rsyms, cmd):
     """A command takes its arguments and nothing else: trailing content

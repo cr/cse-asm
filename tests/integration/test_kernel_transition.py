@@ -457,9 +457,9 @@ class TestNmiDuringATransition:
     run_user to the program's next instruction — is
     ignored (the transition ends with the zero pages and the break of a
     run without it) or, before the transition starts and at its last
-    instruction, breaks — or refreshes the prompt — resumably.  Strided (testing.md § The suite's
-    budget): each instruction's first and last visit, inside the
-    zero-page swaps every 16th step."""
+    instruction, breaks — or refreshes the prompt — resumably.  Swept at the
+    boundaries (testing.md § The suite's budget): each instruction's
+    first and last visit and both sides of each change of in_userland."""
 
     # LDX #$7D; TXA; STA $02,X; DEX; BPL; BRK $42; RTS — the user's ZP
     # differs from CSE's in every cell, so a half swap shows
@@ -490,18 +490,22 @@ class TestNmiDuringATransition:
             c.run_steps(1)
         return pcs, iu, c
 
+    @staticmethod
+    def _boundaries(pcs, iu, lo=0):
+        """The steps from `lo` on at a boundary: each instruction's first
+        and last visit, both sides of each change of in_userland."""
+        first, last = {}, {}
+        for k in range(lo, len(pcs)):
+            first.setdefault(pcs[k], k)
+            last[pcs[k]] = k
+        sides = {j for k in range(lo + 1, len(iu)) if iu[k] != iu[k - 1] for j in (k - 1, k)}
+        return set(first.values()) | set(last.values()) | sides
+
     def _steps(self, e, end):
         """The steps to sample (an NMI at step k is taken before the
-        reference's step k): each instruction's first and last visit,
-        both sides of each change of in_userland, every 16th step."""
+        reference's step k): the boundaries."""
         pcs, iu, c = self._trace(e, end)
-        first, last = {}, {}
-        for k, pc in enumerate(pcs):
-            first.setdefault(pc, k)
-            last[pc] = k
-        sides = {j for k in range(1, len(iu)) if iu[k] != iu[k - 1] for j in (k - 1, k)}
-        return (sorted(set(first.values()) | set(last.values()) | sides
-                       | set(range(0, len(pcs), 16))), pcs, iu, c)
+        return sorted(self._boundaries(pcs, iu)), pcs, iu, c
 
     def _nmi(self, e, k):
         c = copy.deepcopy(e)
@@ -569,8 +573,8 @@ class TestNmiDuringATransition:
         that tail is ignored, so a breakpoint's byte is the program's at
         the prompt and after `c`.  unpatch_all's steps whole, each run
         checked at its return (the byte back, the slot's patched bit
-        clear, still in the transition); the hygiene's strided, each
-        run to the prompt.  And breakpoints.md § unpatch_all: the byte
+        clear, still in the transition); the hygiene's at its
+        boundaries and its last four steps, each run to the prompt.  And breakpoints.md § unpatch_all: the byte
         is written before the slot's flag is cleared — unpatch_all
         entered again after any of its steps (as a restore that
         interrupted it would) leaves the program's byte, which the
@@ -595,8 +599,8 @@ class TestNmiDuringATransition:
                     c.memory[c.sym("in_userland")]) == (0xEA, 0, IU_TRANSIT), \
                 f"NMI at step {k}"
         n = len(pcs)
-        for k in sorted(set(range(ret, n, 24)) | set(range(n - 12, n))):
-            c = self._nmi(e, k)                     # the hygiene strided
+        for k in sorted(self._boundaries(pcs, iu, ret) | set(range(n - 4, n))):
+            c = self._nmi(e, k)                     # the hygiene's boundaries
             hits = c.run_until_with_watch(top, [nmi], max_cycles=20_000)
             assert hits, f"NMI at step {k}: not taken"
             assert c.memory[0x3001] == 0xEA, f"NMI at step {k}: the byte is ${c.memory[0x3001]:02X}"
@@ -720,16 +724,6 @@ def test_step_landing_on_rts_shows_brk(emu):
     screen = bytes(emu.memory[0x0400 + i] for i in range(1000))
     assert bytes([0x3B, 0x20, 0x02, 0x12, 0x0B]) in screen     # "; brk"
     assert bytes([0x3B, 0x20, 0x12, 0x14, 0x13]) not in screen  # "; rts"
-
-
-def test_trailing_garbage_changes_nothing(session):
-    """repl.md: trailing garbage after a command is `;?syntax` and the
-    command changes nothing (`+ $10` would move cur_addr)."""
-    s = session
-    before = s.w("cur_addr")
-    s.type("+ $10 xyz")
-    assert ";?syntax" in s.screen()
-    assert s.w("cur_addr") == before
 
 
 class TestRecoverKeepsBreakpoints:

@@ -124,19 +124,6 @@ def test_newline_advances_a_row(cse_prg):
     assert row_is(emu, 0, 0x02), "no scroll mid-screen"
 
 
-def test_newline_scrolls_at_the_bottom(cse_prg):
-    """The scroll keeps the user's $FB–$FE (userland_contract.md § 2)."""
-    emu = C64Emu.prepared(*cse_prg)
-    fill_row(emu, 1, 0x01)
-    for a in USER_ZP:
-        emu.memory[a] = 0x55
-    emu.set_cursor(24, 0)
-    emu.jsr(emu.sym("newline"))
-    assert (emu.memory[0xD6], emu.memory[0xD3]) == (24, 0)
-    assert row_is(emu, 0, 0x01)                  # row 1 scrolled to row 0
-    assert [emu.memory[a] for a in USER_ZP] == [0x55] * 4
-
-
 def test_the_scroll_moves_every_row(cse_prg):
     """screen.md § newline: at the last row one row up, the last
     cleared; the user's $FB–$FE untouched.  (scroll_up's test until

@@ -1326,9 +1326,10 @@ cell for cell with the cursor, `$FF00` `$7E` and `$D506` `$04` after;
 an IRQ and an NMI (RESTORE alone) at every instruction of
 `copy_1000`'s bracket and of one pass of its loops come back to the
 copy, the save whole; the line cap's, the clipboard's and the bottom
-row's representatives (the m65's, at 39 columns); the 40 columns' random
-key sequences are test_editor.py's (the same seed and model; the c128
-runs them in 80 columns, below).  `C128Ed` reads CSE's cells physically (page 0 and
+row's representatives (the m65's, at 39 columns); the random key
+sequences against the line model in 80 × 25 (`editor_seq`, seed 4,
+30 steps; the 40 columns' sequence is the C64's, test_editor.py's
+seed 4 in 60 steps, the same model and keys).  `C128Ed` reads CSE's cells physically (page 0 and
 common RAM below `$0400`, bank 1 above) and stops a run only in CSE's
 code under `$7E`: a run stopped after a fixed count of steps can be
 inside a cell routine, whose `$3F` makes the CPU's view of `$BFDB`
