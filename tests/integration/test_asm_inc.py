@@ -258,3 +258,17 @@ def test_restore_inside_an_included_file_closes_it(cse_prg):
     s.type("a", max_steps=20_000_000)
     assert "; ok" in s.screen(), s.screen()
     assert list(e.memory[0x3000:0x3002]) == [0xEA, 0x60]
+
+
+# ── the error rows (asm_src.md § Error and warning lines) ────────────
+
+def test_each_error_row_names_its_error(emu):
+    """asm_src.md § Error and warning lines, asm_err.md § Error
+    categories: each category's row read, not counted — asm_line's
+    syntax error `bad insn`, the CPU gate `cpu`, a lone `:` `exp id`,
+    a `.db` value past a byte `ovfl`, a 24-character label `too long`."""
+    out = assemble(emu, ".org $3000", " foo $12", ".cpu 6502", " lax $12", ": nop",
+                   ".db 300", "abcdefghijklmnopqrstuvwx: nop", " rts")
+    errs = [r for r in out if r.startswith(";?")]
+    assert errs == [";?2: bad insn", ";?4: cpu", ";?5: exp id", ";?6: ovfl",
+                    ";?7: too long"], out

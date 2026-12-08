@@ -178,6 +178,17 @@ def test_brk_in_kernel_routes_to_recover(session):
     assert [pc for pc, _ in hits] == [rec]
 
 
+def test_a_second_fault_inside_recovery_cold_starts(session):
+    """main.md § cse_recover: an entry while warm_guard is set (a fault
+    before the first recovery finished) jumps to PLAT_COLD_START, the
+    KERNAL's cold start $FCE2 on the C64, instead of looping."""
+    e = session.e
+    e.memory[e.sym("warm_guard")] = 1
+    hits = e.run_until_with_watch(0xFCE2, [e.sym("main_loop_top")],
+                                  start_at=e.sym("cse_recover"), max_cycles=1_000)
+    assert hits == [] and e.pc == 0xFCE2
+
+
 def test_user_pushes_survive_a_break_and_a_resume(session):
     """userland_contract.md § Shared stack: the break's frame sits below
     the user's SP, so what the program pushed before it is still there
@@ -205,38 +216,59 @@ def _font_reads(at):
     return out
 
 
+SPRITES = {0xD000: 0x55, 0xD001: 0x66, 0xD017: 0x0F, 0xD01B: 0x0F,
+           0xD01D: 0xF0, 0xD027: 0x07}                  # positions, expansion, priority, colour
+SID_VOICES = (0xD404, 0xD40B, 0xD412)
+
+
 def test_a_programs_font_selection_survives_a_break(session):
     """userland_contract.md § 2, Preserved: the program's character set.
     `g` starts it as BASIC's SYS does — the upper-case/graphics set
     ($D018 $15), VIC bank 0, the SHIFT+C= lock ($0291) off; at the break
     CSE shows its own ($16, bank 0, locked); `c` gives the program its
-    $D018, VIC bank and lock back."""
+    $D018, VIC bank and lock back.  And § 2's other cells around a run:
+    `$C6` zeroed before it (a key queued behind the RETURN is not the
+    program's); at the break the SID's voice controls zeroed, `$CC` 1
+    again, `$DD02` and the sprite registers beside `$D015` as the program
+    set them (§ Untouched), and still so after `c`."""
     s, e = session, session.e
     m = e.memory
-    prog = _font_reads(0x3100)
+    prog = [0xA5, 0xC6, 0x8D, 0x06, 0x31]              # LDA $C6 · STA $3106
+    prog += _font_reads(0x3100)
     prog += [0xA9, 0x1C, 0x8D, 0x18, 0xD0]              # LDA #$1C · STA $D018
     prog += [0xAD, 0x00, 0xDD, 0x29, 0xFC, 0x09, 0x02,  # LDA $DD00 · AND #$FC ·
              0x8D, 0x00, 0xDD]                          #   ORA #2 · STA $DD00 (bank 1)
     prog += [0xA9, 0x80, 0x8D, 0x91, 0x02]              # LDA #$80 · STA $0291
+    for reg, v in [*SPRITES.items(), (0xDD02, 0x3C)] + [(r, 0x41) for r in SID_VOICES]:
+        prog += [0xA9, v, 0x8D, reg & 0xFF, reg >> 8]   # LDA #v · STA reg
+    prog += [0xA9, 0x00, 0x85, 0xCC]                    # LDA #0 · STA $CC (cursor on)
     bp = 0x3000 + len(prog)
     prog += [0xEA]                                      # NOP (the breakpoint)
     prog += _font_reads(0x3103) + [0x60]
     for i, b in enumerate(prog):
         m[0x3000 + i] = b
+    m[0x3106] = 0xFF
     s.type(f"b ${bp:04x}")
     row = 0x0400 + m[0xD6] * 40                         # no `main`: g runs at the
     for i, ch in enumerate("3000:"):                    #   prompt's address
         m[row + i] = scr(ch)
-    s.type("g")
+    s.start("g")
+    e.inject_keys(b"X")                                 # a key behind the RETURN
+    s.idle()
     assert s.v("dbg_reason") == DBG_BRK
+    assert m[0x3106] == 0, "$C6 not zeroed before the run"
     assert (m[0x3100] & 0xFE, m[0x3101] & 3, m[0x3102]) == (0x14, 3, 0), \
         "g's start is not BASIC's character set"
     assert (m[0xD018] & 0xFE, m[0xDD00] & 3, m[0x0291]) == (0x16, 3, 0x80), \
         "CSE's own set not in place at the break"
+    assert [m[r] for r in SID_VOICES] == [0, 0, 0], "a SID voice still gated"
+    assert m[0xCC] == 1, "the KERNAL cursor left on"
+    assert {r: m[r] for r in SPRITES} == SPRITES and m[0xDD02] == 0x3C
     s.type("c")
     assert s.v("dbg_reason") == DBG_RTS
     assert (m[0x3103] & 0xFE, m[0x3104] & 3, m[0x3105]) == (0x1C, 2, 0x80)
     assert (m[0xD018] & 0xFE, m[0xDD00] & 3, m[0x0291]) == (0x16, 3, 0x80)
+    assert {r: m[r] for r in SPRITES} == SPRITES and m[0xDD02] == 0x3C
 
 
 def test_the_users_zero_page_survives_a_break_and_a_resume(session):
@@ -567,6 +599,23 @@ class TestDecimalFlag:
         assert s.v("reg_sp") == 0xFD, f"reg_sp=${s.v('reg_sp'):02X}"
         assert s.v("reg_p") & 0x08
         assert not s.e._cpu.p & 0x08
+
+
+def test_c_gives_the_program_its_flags_back(session):
+    """userland_contract.md § 2, Preserved: P is saved at the break and
+    restored by `c` — N, V, D, Z and C as the program left them
+    (LDA #$CB · PHA · PLP · NOP (the breakpoint) · PHP · PLA · STA $3100 ·
+    CLD · RTS)."""
+    s, e = session, session.e
+    prog = (0xA9, 0xCB, 0x48, 0x28, 0xEA, 0x08, 0x68, 0x8D, 0x00, 0x31, 0xD8, 0x60)
+    for i, b in enumerate(prog):
+        e.memory[0x3000 + i] = b
+    s.type("b $3004")
+    s.type("j $3000")
+    assert s.v("dbg_reason") == DBG_BRK
+    s.type("c")
+    assert s.v("dbg_reason") == DBG_RTS
+    assert e.memory[0x3100] & 0xCF == 0xCB, f"P = ${e.memory[0x3100]:02X}"
 
 
 class TestIrqKeepsBanking:
@@ -1168,6 +1217,65 @@ class TestRestoreInUserlandIrqOff:
         e.release_stop()
         s.idle()
         assert s.v("dbg_reason") == DBG_NMI
+
+
+@pytest.mark.parametrize("port", [0x35, 0x34], ids=["35", "34"])
+class TestKernalBankedOut:
+    """userland_contract.md § 5.3, main.md § cse_nmi_handler and
+    § cse_brk_handler_early: with the KERNAL banked out ($01 = $35, and
+    all RAM, $34) RESTORE alone returns to the program with its $01,
+    RUN/STOP+RESTORE breaks in, and a BRK goes through the early
+    entry's B=1 path; `c` gives the program its $01 back."""
+
+    def _loop(self, s, port):
+        """SEI · LDA #port · STA $01 · loop: INC $3100 · JMP loop."""
+        prog = (0x78, 0xA9, port, 0x85, 0x01, 0xEE, 0x00, 0x31, 0x4C, 0x05, 0x30)
+        for i, b in enumerate(prog):
+            s.e.memory.ram[0x3000 + i] = b
+        s.e.memory.ram[0x3100] = 0
+        s.start("j $3000")
+        s.e.run_steps(20_000)
+        assert s.e.memory.ram[1] == port
+
+    def _runs(self, s, port):
+        ram = s.e.memory.ram
+        count = ram[0x3100]
+        s.e.run_steps(20_000)
+        assert s.v("in_userland") & 0x80 and ram[0x3100] != count, "the program stopped"
+        assert ram[1] == port, f"$01 = ${ram[1]:02X}"
+
+    def test_restore_alone_returns_with_the_port(self, session, port):
+        s, e = session, session.e
+        self._loop(s, port)
+        e.press_restore()
+        self._runs(s, port)
+
+    def test_stop_restore_breaks_in_and_c_gives_the_port_back(self, session, port):
+        s, e = session, session.e
+        self._loop(s, port)
+        e.press_stop()
+        e.press_restore()
+        e.run_steps(200)
+        e.release_stop()
+        s.idle()
+        assert s.v("dbg_reason") == DBG_NMI
+        s.start("c")
+        e.run_steps(20_000)
+        self._runs(s, port)
+
+    def test_a_brk_breaks_in_and_c_gives_the_port_back(self, session, port):
+        """LDA #port · STA $01 · BRK $42 · LDA $01 · STA $3101 · LDA #$36 ·
+        STA $01 · RTS."""
+        s, e = session, session.e
+        prog = (0xA9, port, 0x85, 0x01, 0x00, 0x42, 0xA5, 0x01, 0x8D, 0x01, 0x31,
+                0xA9, 0x36, 0x85, 0x01, 0x60)
+        for i, b in enumerate(prog):
+            e.memory.ram[0x3000 + i] = b
+        s.type("j $3000")
+        assert s.v("dbg_reason") == DBG_BRK and s.w("brk_pc") == 0x3004
+        s.type("c")
+        assert s.v("dbg_reason") == DBG_RTS
+        assert e.memory.ram[0x3101] == port
 
 
 def test_restore_mid_assembly(session):

@@ -513,7 +513,7 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;?no ctx` | `c` without a resumable session; `t`/`o` after the session ended |
 | `;?fail` | disk load / save failed |
 | `;?too big` | SEQ file larger than the source buffer |
-| `;?too long` | an `l` / `s` / `D` name over 16 characters ([§ Project-name and filename semantics](#project-name-and-filename-semantics-l-and-s)) |
+| `;?too long` | an `l` / `s` name over 15 characters, a unit prefix included ([§ Project-name and filename semantics](#project-name-and-filename-semantics-l-and-s)); a `D` name over 16 after its unit prefix (`fs_name`, [§ `D`](#d--a-file-as-data-rows)) |
 | `;?offset`, `;?unmapped` | m65 `M`: a half whose other blocks map elsewhere; a page the program's map leaves unmapped ([§ Banks](#banks-m65)) |
 | `;!range` | a step refused: its BRK would land outside the workspace — by `t`/`o` (`cmd_step`), or a chained step at a break (`post_run_cleanup`); before a PRG `l` whose range may reach CSE, then `;!sure? y/n` (the `query_user` stem `"sure"`, [§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)) |
 | `;!rom` | a `t` stepped over a call into ROM (`post_run_cleanup`, once per command) |

@@ -110,6 +110,12 @@ def cases(cap):
              0, cap, False, 0),
         # a long line cannot grow
         Case("a long line refuses a printable", long, b"", b"X", long, 0, 0, True, 0),
+        # past 255 columns the width saturates at $FF (line_vwidth), it
+        # does not wrap to a narrow line
+        Case("a line past 255 columns refuses a printable", b"Y" * 270, b"", b"X",
+             b"Y" * 270, 0, 0, True, 0),
+        Case("a line of tabs past 255 columns refuses a TAB", t * 34, b"", t,
+             t * 34, 0, 0, True, 0),
         # find and END place the cursor at a byte: the capped column (a
         # match in the hidden part rests on the '>'), and the find goes on
         # from the match, not from the capped cursor (editor.md § Find); the

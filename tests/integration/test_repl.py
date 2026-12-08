@@ -346,6 +346,28 @@ def test_m_then_empty_repeats(rsyms):
     assert get_cur_addr(cpu, rsyms) == 0x3020
 
 
+@pytest.mark.parametrize("cmd", [
+    ".", "d", "m", "t", "o",                          # the repeatable ones
+    "b", "r", "i", "@ $1000", "+ 1", "- 1", "j", "c", "B 16", "C 0 0 0",
+    "u 6510", "? 1", "h $1000 $1001 00", "f $1000 $1001 00",
+    "T $1000 $1001 $2000",
+])
+def test_which_commands_repeat(rsyms, cmd):
+    """repl.md § Repeat: `.`, `d`, `m`, `t` and `o` become last_cmd (what
+    an empty RETURN runs); every other command leaves it as it was;
+    `;` clears it.  (The dispatch table's order decides: the keys
+    before `@cmd_rep`.)"""
+    cpu = rsyms.new_emu()
+    set_cur_addr(cpu, rsyms, 0x3000)
+    for lc in (0, ord("m")):
+        cpu.memory[rsyms.last_cmd] = lc
+        run(cpu, rsyms, cmd)
+        want = ascii_to_petscii(ord(cmd)) if cmd in ".dmto" else lc
+        assert cpu.memory[rsyms.last_cmd] == want, f"{cmd!r} after last_cmd ${lc:02X}"
+    run(cpu, rsyms, ";")
+    assert cpu.memory[rsyms.last_cmd] == 0
+
+
 # ── Stack headroom warning (userland_contract.md § Kernel stack budget) ──
 
 @pytest.mark.parametrize("sp,warns", [(0x3F, True), (0x40, False)])
@@ -484,12 +506,19 @@ class TestRegisterFieldsByLabel:
         run(cpu, rsyms, "r s:e0 a:01")
         assert self._regs(cpu, rsyms) == [0x01, 0x22, 0x33, 0xE0, 0x04]
 
-    @pytest.mark.parametrize("cmd", ["r a:zz", "r a:1", "r x:05 a:zz"])
+    @pytest.mark.parametrize("cmd", ["r a:zz", "r a:1", "r x:05 a:zz", "r a:123", "r a:",
+                                     "r a:5g", "r pc:123", "r pc:12345", "r x:01 pc:12"])
     def test_bad_field_is_syntax_error_and_changes_nothing(self, rsyms, cmd):
+        """Two hex digits a register, four pc, then the field's end
+        (the C64's own digit loop: `reg_fields` without
+        PLATFORM_MAP_CMD); any other count or a non-digit is `;?syntax`
+        and no field is taken."""
         cpu = rsyms.new_emu()
         self._prime(cpu, rsyms)
+        cpu.write_word(rsyms.brk_pc, 0x1234)
         assert "syntax" in run(cpu, rsyms, cmd)
         assert self._regs(cpu, rsyms) == [0x11, 0x22, 0x33, 0xF0, 0x04]
+        assert get_word(cpu, rsyms.brk_pc) == 0x1234
 
 
 @pytest.mark.parametrize("cmd,expected", [("B$100", 0x100), ("B$10+$10", 0x20)])
@@ -583,6 +612,17 @@ def test_digit_word_is_syntax_on_the_6510(rsyms):
     before = list(cpu.memory[0x3000:0x3004])
     _dot(cpu, rsyms, ". rmb3 $12")
     assert ";?syntax" in _screen(cpu)
+    assert list(cpu.memory[0x3000:0x3004]) == before
+
+
+def test_an_instruction_off_the_cpu_is_cpu(rsyms):
+    """asm_err.md § Error categories: the CPU gate's tag in the REPL is
+    `;?cpu` — `lax` after `u 6502` — and nothing is written."""
+    cpu = rsyms.new_emu()
+    run(cpu, rsyms, "u 6502")
+    before = list(cpu.memory[0x3000:0x3004])
+    _dot(cpu, rsyms, ". lax $12")
+    assert [r.rstrip() for r in _errors(cpu)] == [";?cpu"]
     assert list(cpu.memory[0x3000:0x3004]) == before
 
 

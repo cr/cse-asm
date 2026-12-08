@@ -191,6 +191,19 @@ def test_assemble(as_syms, source, org, data):
     assert (errors, got_org, bytes(got[:len(data)]).hex()) == (0, org, bytes(data).hex())
 
 
+@pytest.mark.parametrize("org,boundary,pad", [(0xC001, 4, 3), (0xC004, 4, 0),
+                                              (0xC0F1, 256, 15)])
+def test_align_pads_with_zeros_to_the_next_multiple(as_syms, org, boundary, pad):
+    """assembler_syntax.md § .align: PC to the next multiple of the
+    boundary, the gap $00 (over memory that held $FF); already aligned,
+    nothing."""
+    def before(mem):
+        mem[0xC000:0xC200] = [0xFF] * 0x200
+    _, mem = _assemble(as_syms, f".org ${org:04x}\n.align {boundary}\n rts", before=before)
+    assert _word(mem, as_syms.asm_errors) == 0
+    assert list(mem[org:org + pad + 2]) == [0] * pad + [0x60, 0xFF]
+
+
 ERROR_TESTS = [
     ("undefined symbol", ".org $c000\n  lda nowhere"),
     ("bad directive", ".org $c000\n.bogus"),

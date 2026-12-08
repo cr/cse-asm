@@ -538,7 +538,8 @@ class TestDosCommand:
 class TestBadArguments:
 
     @pytest.mark.parametrize("line,tag", [('s "demo" 1/0', ";?expr div0"),
-                                          ('s "demo" $1000 $1010 junk', ";?syntax")])
+                                          ('s "demo" $1000 $1010 junk', ";?syntax"),
+                                          ('s "demo" $0000 $ffff', ";?range")])  # size 0
     def test_save_writes_nothing(self, emu, line, tag):
         run(emu, line)
         assert any(r.startswith(tag) for r in rows(emu)), rows(emu)
