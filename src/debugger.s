@@ -16,7 +16,7 @@
 ;     handler chain).
 ;   * `dbg_init`: cold-init / warm-recovery entry point.  Zeros the
 ;     step-state block, the reg_* shadows, dbg_reason, and seeds the
-;     CPU-port bytes in the ZP exchange buffer (c64).  Leaves bp_table alone
+;     CPU-port bytes in the ZP exchange buffer (c64, c128).  Leaves bp_table alone
 ;     (main.s's cold init calls bp_init itself).
 ;
 ; Breakpoint-table CRUD + patching lives in breakpoints.s (L3) — a
@@ -138,8 +138,8 @@ STEP_OVER = 2
 .segment "BSS"
 
 ; The step-state block, declared contiguously so dbg_init can zero it in
-; one sweep: brk_pc ... step_next_hi (9 bytes), on m65 also run_bank
-; (10), with the view run_kind.  STEP_STATE_SIZE is taken from the labels.
+; one sweep: brk_pc ... step_next_hi (10 bytes), on m65 also run_bank,
+; on c128 and m65 run_kind.  STEP_STATE_SIZE is taken from the labels.
 brk_pc:        .res 2          ; PC where break occurred / resume address
 
 ; Handler-resident step-chain state.
@@ -224,7 +224,7 @@ um_spd:         .res 2          ; its $D031 and $D054: bit 6 of each, FAST and
 ; ── dbg_init ──────────────────────────────────────────────────────────
 ; Cold-init and warm-recovery entry point (_main, hw_reinit_body).
 ; Zero the step-state block here, zero reg_* shadows + dbg_reason, set
-; reg_sp = STACK_TOP, seed the CPU-port bytes in the ZP exchange buffer (c64).  The
+; reg_sp = STACK_TOP, seed the CPU-port bytes in the ZP exchange buffer (c64, c128).  The
 ; breakpoint table is NOT touched: _main zeroes it once (bp_init) and
 ; it survives cse_recover (memory_design.md § Breakpoint invariant).
 ; Clobbers: A, X (m65: and Y, seed_bank_state's).

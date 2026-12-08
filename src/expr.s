@@ -6,6 +6,7 @@
 ;   add_term = mul_term (('+' | '-') mul_term)*             [parse_add]
 ;   mul_term = factor (('*' | '/' | '<<' | '>>') factor)*   [parse_mul]
 ;   factor = '$' hex | '%' binary | decimal | '*'(PC) | label
+;          | '"' chars '"' (1 or 2 characters; m65 also 4) | (m65) H.AAAA
 ;          | '-' factor | '!' factor | '<' factor | '>' factor
 ;          | '(' expr ')'
 ;
@@ -33,6 +34,7 @@
 ;   - $XX (1-2 hex digits) → narrow
 ;   - $XXX/$XXXX (3-4 hex digits) → wide
 ;   - decimal, binary → width from value (>$FF = wide)
+;   - "c" → narrow, "cc" → wide (m65 "cccc" FAR); H.AAAA (m65) → FAR
 ;   - label → inherits sym_wide from definition
 ;   - * → wide if PC > $FF
 ;   - < and > → always narrow (clear wide)

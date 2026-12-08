@@ -11,10 +11,10 @@ unrelocated PRG in memory, runs the real `loader_entry` up to its
 `jmp cold_steps` (cold init's one-time steps, main.s's part of the
 LOADER segment), and compares every relocated segment with what
 `_relocate_segments()` produces — and checks the BSS is zeroed, and
-that the zero page it borrows (`$02–$05`, BASIC's conversion vectors)
-is back as BASIC left it.  The
-loader and `_relocate_segments()` are the same code for both C64
-builds: the 6510 build stands for both.
+that `$02–$05` (BASIC's conversion vectors, which the copies' pointers
+no longer borrow: they are at `$22–$25`) are as BASIC left them.  One
+C64 build since 2026-12-06; the m65 tests below hold its loader's
+install to `M65Emu.install_prg()`.
 """
 
 from c64emu import C64Emu

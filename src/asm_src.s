@@ -11,8 +11,11 @@
 ;               directive's handler reads its arguments from it
 ;   _as_wsize — word size (1/2/4) for emit_data_bytes; .res/.align's
 ;               fill byte
-;   asm_tmp/asm_tmp2 — .res/.align: the complement of the fill count
-;               (_fill; expr_eval and _emit_byte leave them alone)
+;   asm_tmp/asm_tmp2 — scratch across expr_eval and _emit_byte (both
+;               leave them alone): .res/.align's complement of the fill
+;               count (_fill), .const's name, emit_bas's SYS address,
+;               _gap's end (_out_seg / _out_org); asm_tmp alone
+;               cpu_lookup's
 
         .setcpu         "6502"
         .include "platform.inc"

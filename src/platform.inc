@@ -103,7 +103,7 @@ PLATFORM_NOSCROLL       = 1     ; NO SCROLL: the paging's switch (screen.md § P
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
-; Both platforms
+; Every platform
 ; ═════════════════════════════════════════════════════════════════════
 
 ; ── KERNAL jump-table entries CSE calls (m65: book I-5/6) ─────────────

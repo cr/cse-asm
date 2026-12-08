@@ -210,7 +210,8 @@ _irq_saved_a:      .res 1      ; scratch for cse_brk_handler_early's
                                 ; restored for the FF48-style push.
 .endif
 .ifdef PLATFORM_ZP_SWAP
-.segment "KBSS"                 ; under the KERNAL (memory_design.md § Banked layout)
+.segment "KBSS"                 ; c64: under the KERNAL (memory_design.md § Banked
+                                ;   layout); c128: the packed area's
 COLD_ZP:        .res ZP_SAVE_LEN - 1 ; the cold-init snapshot of $01-$7F (c128 $8F), for
                                 ;   cse_exit_to_basic
 .endif

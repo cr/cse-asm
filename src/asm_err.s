@@ -36,7 +36,7 @@
 ;   asm_err_code  (BSS)  — 0/1/2 per the table above.  Written by
 ;                          every entry point; read by asm_src.s and
 ;                          repl.s for tag dispatch.
-;   asm_pass is zp.s's (the zero page: 18 sites) — 0 = pass 0
+;   asm_pass is zp.s's (the zero page) — 0 = pass 0
 ;   (sizing), 1 = pass 1 (emit); written by asm_src at each pass, read
 ;   by addr_mode (_au_read_val's forward references), asm_src and repl.
 ; ─────────────────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 ; symtab.s — Symbol table: hash table with linear probing + name heap
 ; Owner: doc/modules/symtab.md
 ;
-; c64: six arrays of 256 bytes, slot i the i-th byte of each, read and
+; c64, c128: six arrays of 256 bytes, slot i the i-th byte of each, read and
 ; written abs,x with the slot in X:
 ;   sym_hash   full 8-bit hash (all 256 values valid)
 ;   sym_vlo/hi the 16-bit value
@@ -24,7 +24,7 @@
 ;                     the name was defined before with this sym_stamp (a duplicate)
 ;   sym_lookup:  in: sym_name (ptr)
 ;                out: sym_val (16-bit; m65 32-bit), sym_wide (0/1), sym_fwd, C=1 if not found
-;   Both save $01 on entry and restore it on every exit (nesting guard).
+;   c64: both save $01 on entry and restore it on every exit (nesting guard).
 ;   sym_clear:   (no args) — empties all slots, resets heap
 ;   fold_char_a: A folded (in/out); keeps X, Y — the names' rule, also
 ;                expr.s's and asm_src.s's

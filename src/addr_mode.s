@@ -7,10 +7,10 @@
 ; labels, * (PC), and arithmetic expressions.
 ;
 ; Whitespace (space $20, tab $A0, $09) is tolerated between tokens.
-; End-of-expression: null ($00), LF ($0A), ';'.
-; '#' terminates when it appears after the operand; at the start of the
-; argument it is the IMM prefix ('#$nn', '# 5') – a '#' followed only by
-; whitespace and an end mark is a comment → IMP.
+; End-of-expression: null ($00), LF ($0A), ';' (the only comment marker).
+; '#' is not an end: at the start of the argument it is the IMM prefix
+; ('#$nn', '# 5'); a '#' followed only by whitespace and an end mark is
+; ;?syntax (no value).
 ;
 ; Entry:
 ;   asm_ptr (ZP word)  – pointer to argument string (PETSCII), set by caller

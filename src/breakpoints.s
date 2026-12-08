@@ -456,7 +456,7 @@ bp_to_flat:
 .ifdef PLATFORM_FLAT
 ; ── dbg_step_find — is the CPU address A/X (a break's PC) one of the
 ; step slots' physical bytes?  C=0 yes.  c128: rp_ptr the RAM byte
-; already (main.s ram_at_view).  Clobbers A, X, Y, rp_ptr.
+; already (main.s, through debugger.s's ram_at_view).  Clobbers A, X, Y, rp_ptr.
 dbg_step_find:
   .ifdef PLATFORM_WIDE
         jsr bp_to_flat
