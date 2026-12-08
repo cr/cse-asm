@@ -7,10 +7,10 @@
 ; c64_trial.cfg) and on c128 (c128_cse.cfg.in), and at $00 of CSE's base
 ; page on m65 (m65_cse.cfg).
 ;
-; c64 total: 126 bytes ($02–$7F), none past $7F; three 2-byte holes free
-; ($19, $2A, $31: zp.md), and the C64's other old holes hold
-; the hot BSS cells of the clipboard, the gap buffer and the assembler
-; (zp.md § Exported symbols).
+; c64 total: 126 bytes ($02–$7F), none past $7F; the C64's old holes
+; hold hot BSS cells of the clipboard, the gap buffer, the assembler,
+; the step chain, the block size and the directory walk (zp.md §
+; Exported symbols): each in place, so no other cell moved.
 ; Allocation table and user-ZP rules: doc/modules/zp.md.
 ;
 ; m65: CSE's own base page (0.1F00), shared with no one, so it has no
@@ -137,10 +137,12 @@ asm_mode:       .res 1          ; addressing-mode index (0–15; m65 0–19)
 asm_tmp:        .res 1          ; scratch; in asm_line the digit suffix
 asm_tmp2:       .res 1          ; scratch; mode_parse's ZPREL zero-page byte
 sym_name:       .res 2          ; pointer to NUL-terminated name string
+; sym_val's bytes until it became expr_val's alias, now cells read and
+; written only while CSE's zero page is in (zp.md § Exported symbols)
+        .exportzp block_size, step_remaining, step_state, dir_quiet
+block_size:     .res 2          ; $19 repl.s: the block size for I/O (hw_reinit_body's $10)
 .ifdef PLATFORM_WIDE
-        .res 4                  ; free: sym_val's until it became expr_val's alias
-.else
-        .res 2                  ; free: sym_val's until it became expr_val's alias
+step_remaining: .res 2          ; debugger.s: a step chain's iterations left
 .endif
 sym_wide:       .res 1          ; width flag: 0=ZP, nonzero=ABS
 expr_ptr:       .res 2          ; pointer to PETSCII expression string (in/out)
@@ -191,7 +193,9 @@ asm_ptr         = expr_ptr      ; pointer to argument string
 ed_total_lines: .res 2          ; $28 gap_buffer.s: the buffer's line count (was asm_ptr's)
 .endif
 asm_opr         = expr_val      ; the operand's bytes (lo, hi): the value itself
-        .res 2                  ; free: asm_opr's until it became expr_val's alias
+step_state:     .res 1          ; $2A debugger.s: STEP_NONE / STEP_INTO / STEP_OVER
+dir_quiet:      .res 1          ; $2B disk.s: bit 7 the quiet walk (asm_opr's two
+                                ;   bytes until it became expr_val's alias)
 
 ; ── main.s: the key being dispatched ─────────────────────────────────── $2C
 .ifndef PLATFORM_CELLS_IN_BSS
@@ -204,13 +208,13 @@ main_key:       .res 1          ; main_loop: the key it dispatches
         FAR_PTR _io_scr         ; screen row pointer for io_putc (m65: far, the screen's bank)
 
 ; ── disk.s: the m65's directory walk ──────────────────────────────────── $31
-; c64, c128: free since M2's A1 — the filename is disk.s's fs_key; the
-; two bytes stay a hole so no later cell moves (zp.md).
+; c64, c128: the step chain's count (disk_ptr's bytes until M2's A1 —
+; the filename is disk.s's fs_key; zp.md).
 .ifdef PLATFORM_DIR_BUFFER
         .exportzp disk_ptr
         FAR_PTR disk_ptr        ; m65: list_directory's walk of DIR_BUF
 .else
-        .res 2                  ; free
+step_remaining: .res 2          ; $31 debugger.s: a step chain's iterations left
 .endif
 
 ; ── expr.s: expression parser scratch ─────────────────────────────────── $33

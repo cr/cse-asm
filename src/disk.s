@@ -13,7 +13,8 @@
 
         .export floppy_read_status, floppy_cmd, fl_buf
         .export list_directory, disk_abort
-        .export disk_prg_start, dir_pat, dir_quiet, dir_n
+        .export disk_prg_start, dir_pat, dir_n
+        .importzp dir_quiet             ; zp.s
         .export disk_load_prg, disk_save_prg
         .export disk_read_prg, fs_type  ; repl.s: `D`'s read
 .ifdef PLATFORM_DISK_ACC
@@ -62,7 +63,6 @@ fs_type:         .res 1     ; fs_open: the file's type ('s' / 'p' / 'u': the
                             ;   name's own suffix, else the caller's)
 dir_n:           .res 2     ; list_directory: an entry's blocks (the quiet walk: the
                             ;   first entry's, a PRG load's size)
-dir_quiet:       .res 1     ; bit 7: the quiet walk — no row; cleared: found
 
 ; ═════════════════════════════════════════════════════════
 ; fs_name — the name at rp_ptr2 (NUL-terminated, CSE's view) into

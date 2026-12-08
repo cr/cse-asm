@@ -522,7 +522,7 @@ unit of a name without a prefix).  No
 ZP of its own: the user's free `$FB`–`$FE` stay untouched
 ([userland_contract.md § 3](../userland_contract.md#3-memory-regions)).
 
-**BSS (99 bytes; 101 on m65):**
+**BSS (98 bytes; 100 on m65):**
 
 | Variable | Size | Purpose |
 |----------|------|---------|
@@ -535,7 +535,6 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 | `open_buf` | 28 | The name the KERNAL gets: the open string `fs_open` builds, `dir_pat`'s pattern, the PRG `LOAD`'s name |
 | `fs_type` | 1 | `fs_open`: the file's type (`s` / `p` / `u`; `r` / `w` for a name that ends so) — the name's own suffix, else the caller's; `disk_save_prg` writes the load address for `p` alone |
 | `dir_n` | 2 | `list_directory`: a line's block count — after the quiet walk the file's, a PRG load's size (exported) |
-| `dir_quiet` | 1 | Bit 7: `list_directory`'s quiet walk (`dir_pat` sets it; cleared: the file was listed; exported) |
 | proc-local `@` scratch | 9 (m65 11) | `fs_open` 1 (the mode), `list_directory` 6 (m65 8: the loaded data's end), `disk_save_prg` 2 (the size) — in BSS, so disk.s's CODE stays read-only |
 
 **Depends on:** log (puts_imm, log_open, log_close), screen (newline), cse_io
@@ -543,7 +542,9 @@ ZP of its own: the user's free `$FB`–`$FE` stay untouched
 (str_dir_brk, str_dir_l, str_semi_sp, str_blk_suf,
 str_free_suf),
 zp (disk_ptr (m65), _io_tmp, cur_device, rp_ptr2, rp_addr, rp_cnt,
-rp_flat (c128)),
+rp_flat (c128), dir_quiet — bit 7 `list_directory`'s quiet walk:
+`dir_pat` sets it, cleared when the file was listed; a zero-page cell
+since Code review 12, [zp.md](zp.md)),
 KERNAL (the file I/O calls, § Design).
 
 ## Design

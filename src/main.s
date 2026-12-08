@@ -125,7 +125,7 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import dbg_bp_find
         .import unpatch_all
         .import step_next_pc, arm_step_bp
-        .import step_state, step_remaining
+        .importzp step_state, step_remaining    ; zp.s
         .import step_bp
 .ifdef PLATFORM_BANK_STATE
         .import dbg_step_find           ; breakpoints.s: the step slots' bytes
@@ -150,7 +150,8 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
 .endif
         .import step_targets_check
         .import log_info                      ; log.s
-        .import cur_addr, block_size
+        .import cur_addr
+        .importzp block_size            ; zp.s
 .ifdef PLATFORM_FLAT
         .import cur_flat
 .endif

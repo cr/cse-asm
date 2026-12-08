@@ -16,7 +16,8 @@
 .ifdef PLATFORM_KERNAL_BANKED
         .import cold_enter, cold_leave  ; cmd_info's and h/f/T's (@h_cold) cold bodies (mem.s)
 .endif
-        .export cur_addr, block_size
+        .export cur_addr
+        .importzp block_size            ; zp.s
 .ifdef PLATFORM_FLAT
         .export cur_flat
 .endif
@@ -112,7 +113,8 @@
 .else
         .importzp userland_zp_buf       ; zp.s: the CPU port's image
 .endif
-        .import step_state, step_remaining, step_rom
+        .importzp step_state, step_remaining    ; zp.s
+        .import step_rom
         .import step_next_pc, arm_step_bp
         .import step_next_lo, step_next_hi
 
@@ -153,7 +155,8 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import floppy_cmd, fl_buf
         .import list_directory
         .import disk_load_prg, disk_save_prg
-        .import disk_prg_start, dir_pat, dir_quiet, dir_n ; disk.s: `l`'s pre-check
+        .import disk_prg_start, dir_pat, dir_n ; disk.s: `l`'s pre-check
+        .importzp dir_quiet             ; zp.s: `l`'s pre-check
         .import fs_name, fs_unit, fs_key ; disk.s: the name and its unit
 .ifdef PLATFORM_DISK_ACC
         .import callback                ; disk.s: `s`'s byte routine
@@ -353,7 +356,6 @@ CUR_LEN = 3 + BANK_W            ; cur_addr and its space, in a row
 .else
 CUR_LEN = 2
 .endif
-block_size:     .res 2          ; block size for I/O (init by main.s)
 _verbatim_type:    .res 1          ; 0 / 's' / 'p' from strip_and_classify
 
 line_buf:       .res 2 + SCREEN_WIDTH_MAX

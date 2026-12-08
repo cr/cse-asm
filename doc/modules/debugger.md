@@ -39,8 +39,8 @@ matrix, and the stepping machinery as a whole.
 
 ### dbg_init
 **In:** none
-**Out:** the step-state block (`brk_pc`, `step_state`,
-`step_remaining`, `step_rom`, `step_next_lo`, `step_next_hi`; on m65 also `run_bank`, on c128 and m65 `run_kind`) zeroed;
+**Out:** the step-state block (`brk_pc`, `step_rom`, `step_next_lo`,
+`step_next_hi`; on m65 also `run_bank`, on c128 and m65 `run_kind`) zeroed;
 `reg_a`, `reg_x`, `reg_y` = 0, `reg_p` = 0 (m65 `$20`: `E` set);
 `dbg_reason = DBG_NONE`; `reg_sp = STACK_TOP`; the CPU-port bytes of
 the ZP exchange buffer seeded: `userland_zp_buf` `[$00] = $2F`,
@@ -60,8 +60,12 @@ The seed keeps the first exchange from writing `$00` into the DDR
 ([mem.md § CPU-port aware ZP exchange](mem.md#cpu-port-aware-zp-exchange)).
 
 The block is swept as `STEP_STATE_SIZE` bytes from `brk_pc`, the size
-taken from its labels (`_step_state_end − brk_pc`): 10 on c64, 11 on
-c128 (`run_kind`), 12 on m65 (`run_bank`, `run_kind`).  The register shadows are one block in
+taken from its labels (`_step_state_end − brk_pc`): 7 on c64, 8 on
+c128 (`run_kind`), 9 on m65 (`run_bank`, `run_kind`).  `step_state`
+and `step_remaining` are zero-page cells (zp.s, [zp.md](zp.md) §
+Exported symbols), outside
+the sweep: cold init's zero page starts them at 0, and on
+`cse_recover` `end_debug_body`'s `step_cleanup` zeroes them.  The register shadows are one block in
 asm_line.s's BSS (`reg_a x y sp p`, m65 also `z b`; link-time
 `.assert`s), zeroed in one loop before `reg_sp` and the m65 `reg_p`
 get their seeds.
@@ -415,7 +419,7 @@ program's bank state (`step_bp_arm`), on c128 the RAM byte
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (13 bytes; 60 on m65):** the c64 and the c128 add
+**State** — **BSS (10 bytes; 57 on m65):** the c64 and the c128 add
 `um_font`; the m65 adds `um_kmap`,
 `um_sysflags`, `um_vic`, `um_aud`, `um_spd`, `um_vec`, `run_bank`, and with the c128 the
 view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's
@@ -424,8 +428,6 @@ bank state cells are § dbg_init's).
 | Variable | Size | Exported | Purpose |
 |---|---|---|---|
 | `brk_pc` | 2 | yes (main.s, repl.s) | PC of the last break = resume address (`r pc:`) |
-| `step_state` | 1 | yes (main.s, repl.s) | `STEP_NONE` (0) / `STEP_INTO` (1, `t`) / `STEP_OVER` (2, `o`) |
-| `step_remaining` | 2 | yes (main.s, repl.s) | steps left after the current one (16-bit) |
 | `step_rom` | 1 | yes (repl.s) | bit 7: a `t` stepped over a call into ROM — `step_next_pc` sets it (`ror` of its C = 1), sticky over a chain; `post_run_cleanup` prints `;!rom`, `step_cleanup` clears it (L4) |
 | `step_next_lo` | 2 | yes (repl.s) | `step_next_pc` result, first stop |
 | `step_next_hi` | 2 | yes (repl.s) | `step_next_pc` result, second stop |
@@ -456,7 +458,7 @@ breakpoints (`patch_all`, `step_bp`, `dbg_step_clear`, `dbg_bp_hit`;
 `step_bp_arm` on m65, `bp_slot_put` on c128), cse_io (c128: `raw_page`, `in_common`'s and
 `ram_at_view`'s page), oplen_tbl (a `CPU_6502` build: none since 2026-12-06, the code kept portable) or dasm (the 6510 and m65 builds:
 `dasm_insn`, `_dasm_in`), zp (`rp_ptr`, `rp_ptr2`, `lens_ptr` and `rp_tmp` on m65,
-`in_userland`, `dbg_reason`; `_dasm_ptr` but on a `CPU_6502` build, `_dasm_pfx` on m65; on m65
+`in_userland`, `dbg_reason`, `step_state`, `step_remaining`; `_dasm_ptr` but on a `CPU_6502` build, `_dasm_pfx` on m65; on m65
 `userland_zp_buf`, `um_map`, `um_d030`, `vec_buf`); `.include`s `bp.inc`, and
 `cpu_set.inc` but on a `CPU_6502` build (`ASM_CPU_6510`, `ASM_CPU_45GS02`)
 and `run_state.inc` (`MODE_JUMP`, `MODE_RESUME`)

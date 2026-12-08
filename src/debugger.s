@@ -66,8 +66,8 @@
 .endif
         .export step_next_pc
         .export arm_step_bp
-        .export step_state, step_rom
-        .export step_remaining
+        .export step_rom
+        .importzp step_state, step_remaining    ; zp.s
         .export step_next_lo, step_next_hi
 
         .importzp rp_ptr, rp_ptr2
@@ -138,13 +138,12 @@ STEP_OVER = 2
 .segment "BSS"
 
 ; The step-state block, declared contiguously so dbg_init can zero it in
-; one sweep: brk_pc ... step_next_hi (10 bytes), on m65 also run_bank,
+; one sweep: brk_pc ... step_next_hi (7 bytes), on m65 also run_bank,
 ; on c128 and m65 run_kind.  STEP_STATE_SIZE is taken from the labels.
 brk_pc:        .res 2          ; PC where break occurred / resume address
 
-; Handler-resident step-chain state.
-step_state:    .res 1          ; STEP_NONE / STEP_INTO / STEP_OVER
-step_remaining: .res 2         ; iterations left after current step (16-bit)
+; Handler-resident step-chain state (step_state and step_remaining are
+; zp.s's: cold init's zero page, then step_cleanup, keep them).
 step_rom:      .res 1          ; bit 7: a `t` stepped over a call into ROM
                                ;   (step_next_pc; the `;!rom` note, repl.s)
 

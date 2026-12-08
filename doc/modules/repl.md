@@ -238,8 +238,8 @@ row below that output ([userland_contract.md § 6](../userland_contract.md#6-ker
   (`load_curaddr` copies all of them; `exec_line` clears `rp_flat`
   first, so a command not loaded from the current address works on a
   CPU address).  The c64 has none of these cells.
-- `block_size` (word) — block size for `m`, `d`, `+`, `-` and a bare
-  PRG `s`; default $0010 (`hw_reinit_body`).
+- `block_size` (word, zp.s's zero page) — block size for `m`, `d`,
+  `+`, `-` and a bare PRG `s`; default $0010 (`hw_reinit_body`).
 - `last_cmd` (byte) — the repeatable command RETURN repeats
   ([§ Repeat](#repeat)); cleared by `end_debug_body`.
 - `line_buf` (42 B; m65, c128 82) — the command line.  `cse_end_debug`'s replay
@@ -278,7 +278,6 @@ cse_io.s with it, C8c) and the wider `line_buf`, `zp_stage_buf` and
 | `cur_save` | 2 | `j` / `g`: `cur_addr` before the start, restored on a cancel or refusal (`cur_stash`) |
 | `cur_save_spc` (m65, c128) | 3 (c128 1) | … and its space (`cur_flat`, m65 `cur_bank`) |
 | `c_k` (m65) | 1 | `cmd_color` (§ `C`): the position shown (its pass, 0 check / 1 set, and the byte read are zp.s's `rp_save` and `rp_tmp2`) |
-| `block_size` | 2 | Block size |
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
 | `dat_n` | 1 | `D`: the open row's characters so far (0: a row starts; `DAT_ROW`, 36: its end); `$80`: the buffer was full |
 | `dat_val` | 1 | `D`: the byte `dat_byte` is writing |
@@ -303,7 +302,7 @@ c128 `asm_cb`, `asm_spc`), asm_line (`asm_line`,
 (`sym_lookup`), hilite (m65 `hl_row`, `hl_comment`, `hl_string`), breakpoints (`dbg_bp_set`, `dbg_bp_del`,
 `dbg_bp_clear`, `dbg_step_clear`, `bp_table`, `dbg_bp_hit`; m65
 `dbg_bp_set_flat`; m65 and c128 `slot_offset`), debugger (`brk_pc`, `brk_stub`, `step_next_pc`,
-`arm_step_bp`, `step_state`, `step_remaining`, `step_rom`, `step_next_lo`,
+`arm_step_bp`, `step_rom`, `step_next_lo`,
 `step_next_hi`; m65 `run_bank`, `seed_bank_state`, `swap_image`,
 `peek_far`, `far_map`, `seed_rest`; c64 and c128 `seed_port`; m65 and c128
 `run_kind`, `found_take`, `found_off`, `run_over`, `view_take`,
@@ -313,7 +312,7 @@ c128 `asm_cb`, `asm_spc`), asm_line (`asm_line`,
 `enter_editor`, `ed_new`, `ed_save_lines`, `ed_save_bytes`, `ed_go_line`, `ed_here`, `ed_cur_line` — on the c128 zp's), gap_buffer
 (`ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
 `ed_total_lines`, `clip_base`), disk
-(`list_directory`, `disk_prg_start`, `dir_pat`, `dir_quiet`, `dir_n`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
+(`list_directory`, `disk_prg_start`, `dir_pat`, `dir_n`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
 `floppy_cmd`, `fl_buf`, `fs_name`, `fs_unit`, `fs_key`; c128 `callback`), mem (c64
 and c128 `userland_zp_buf`; c64 `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
@@ -326,6 +325,7 @@ screen (`newline`, `restore_colors`, `reset_screen`, `vic_reset`,
 `kernal_screen_reset`, `pg_rows`, the `theme_*` cells; m65 and c128
 `quote_off`; m65 `theme_apply`), strings,
 zp (`state`, `dbg_reason`, `warm_cont`, `ed_dirty`, `asm_cpu`, `cur_device`,
+`block_size`, `step_state`, `step_remaining`, `dir_quiet`,
 `cur_project_name`, `fk_chain`, `run_user_pending`, `stop_cooldown`, `_info_mode`, `expr_ptr`, `expr_val`,
 `asm_pass`; c64 and c128 `ed_total_lines`, `clip_base`; c128 `rp_opc`, `rp_flat`;
 `sym_name`, `sym_val`, `_dasm_ptr`, `asm_pc`, `asm_out`,
