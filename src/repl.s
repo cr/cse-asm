@@ -4487,6 +4487,10 @@ dest_ok:
 :       rts
 .endif
 
+; hft_open — h's and f's start: the command's row stays, rp_addr := START.
+hft_open:
+        jsr nl_clear
+        ldx #HFT_SRC
 ; rec_ld / rec_st — rp_addr (m65, c128: and its space) from / to the record
 ; at X (HFT_SRC, HFT_DST).  Preserve X, Y.
 rec_ld:
@@ -4533,6 +4537,11 @@ rp_inc:
         RP_CARRY
 .endif
 @r:     rts
+; hft_step — T's step: rp_dec when the copy runs downwards (hft_len
+; bit 7), else rp_inc.
+hft_step:
+        bit hft_len
+        bpl rp_inc
 rp_dec:
         lda rp_addr
         bne @lo
@@ -4561,9 +4570,7 @@ cnt_next:
 
 ; ── h: every start of the pattern, an `m` row ──
 hunt:
-        jsr nl_clear            ; the command's row stays
-        ldx #HFT_SRC
-        jsr rec_ld
+        jsr hft_open
 @lp:    jsr at_rp
 @cmp:   jsr zp_peek             ; keeps Y
         cmp line_buf,y
@@ -4581,9 +4588,7 @@ hunt:
 
 ; ── f: the pattern repeated ──
 fill:
-        jsr nl_clear            ; the command's row stays
-        ldx #HFT_SRC
-        jsr rec_ld
+        jsr hft_open
         ldx #0
 @lp:    stx rp_save             ; the pattern's index
         jsr at_rp               ; (m65, c128: clobbers X)
@@ -4641,7 +4646,7 @@ transfer:
         jsr at_rp
         jsr zp_peek
         pha
-        jsr @step
+        jsr hft_step
         ldx #HFT_SRC
         jsr rec_st
         ldx #HFT_DST
@@ -4649,16 +4654,12 @@ transfer:
         jsr at_rp
         pla
         jsr zp_poke
-        jsr @step
+        jsr hft_step
         ldx #HFT_DST
         jsr rec_st
         jsr cnt_next
         bcc @lp
         rts
-@step:  bit hft_len
-        bmi :+
-        jmp rp_inc
-:       jmp rp_dec
 
 ; rp_add_cnt — rp_addr += rp_cnt (a flat address carries).
 rp_add_cnt:
