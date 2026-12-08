@@ -1357,7 +1357,7 @@ cmd_map_list:                   ; (m_encode's tail)
         dey
         bpl @cmp
         stx map_end             ; continues the run
-        jmp @adv
+        bmi @adv                ; always (N = 1: the bpl not taken)
 @flush: txa
         pha
         jsr map_row
@@ -1491,7 +1491,7 @@ m_encode:
         jsr addr_arg            ; the start, or the flat address to find
         bcs :++
         beq m_syn
-m_ret:  rts                     ; an expression error, printed
+        rts                     ; an expression error, printed
 m_syn:  jmp _syntax_err
 m_range:
         jmp _range_err
@@ -2066,7 +2066,7 @@ map_fn_off:     .byte map_fn_d030 - map_fn, map_fn_rc - map_fn, map_fn_cr - map_
 map_f_cell:     .byte 4, 3, 0           ; um_d030, um_rcr, reg_cfg: the bank state's
                                         ;   block (debugger.s asserts its layout)
 map_s_bank:     .byte "bank $", 0
-map_kn:                                 ; the kinds' names, 1-7
+                                        ; the kinds' names, 1-7
 map_kn_1:       .byte " common", 0
 map_kn_2:       .byte " basic", 0
 map_kn_3:       .byte " kernal", 0
@@ -2310,13 +2310,11 @@ query_user:
 .endif
         pla
         cmp #'y'
-        beq @yes
+        beq @yes                ; (C = 1 from the compare)
         ldx #0                  ; a "no" ends a key chain (main.md § Layer 4)
         stx fk_chain
         clc
-        rts
-@yes:   sec
-        rts
+@yes:   rts
 .ifdef PLATFORM_COLOUR_CELLS
 @cell:  jsr io_putsp            ; a blank in io_colour at the cursor,
         dec IO_CX               ;   the cursor kept
@@ -3111,7 +3109,6 @@ c_val = rp_tmp2                         ;   the byte read
 @line:  stx c_k
         ldy #LOG_INFO
         jsr log_open
-        ldx c_k
         jsr @colour
         jsr io_puthex2
         jsr io_putsp
@@ -3119,12 +3116,10 @@ c_val = rp_tmp2                         ;   the byte read
         lda c_noff,x
         clc
         adc #<c_names
-        pha
-        lda #>c_names
-        adc #0
-        tax
-        pla
-        jsr io_puts
+        ldx #>c_names
+        bcc :+
+        inx
+:       jsr io_puts
         jsr log_close
         ldx c_k
         inx
@@ -3135,7 +3130,6 @@ c_val = rp_tmp2                         ;   the byte read
         ldx #0
 @cmd:   stx c_k
         jsr io_putsp
-        ldx c_k
         jsr @colour
         jsr io_puthex2
         ldx c_k
@@ -3145,9 +3139,10 @@ c_val = rp_tmp2                         ;   the byte read
         jsr io_clear_eol
         jmp newline
 
-; A = the colour in effect at position X: a theme byte, or hl_pal's
-; class X - 2 as a palette index (bold + n is 16 + n)
+; A = the colour in effect at position c_k: a theme byte, or hl_pal's
+; class c_k - 2 as a palette index (bold + n is 16 + n).  X = c_k.
 @colour:
+        ldx c_k
         cpx #3
         bcs :+
         lda theme_border,x
@@ -3978,7 +3973,7 @@ direct:
         sta rp_hexbuf,x
         inc rp_cnt
         jsr skip_sp_ptr1
-        jmp @hex_lp
+        bcs @hex_lp             ; always (skip_sp_ptr1: C = 1)
 @hex_done:
         lda rp_cnt
         beq @try_mne
@@ -4172,7 +4167,7 @@ rp_brk:
         sta zp_stage_buf,x
         inc rp_cnt
         jsr skip_sp_ptr1
-        jmp @ed_lp
+        bcs @ed_lp              ; always (skip_sp_ptr1: C = 1)
 
 @ed_done:
         ; Final-arg garbage check: reject non-EOW after the last HH
@@ -5369,8 +5364,8 @@ set_run_mode:
         cmp #'m'                ; `ml:XXXX` / `mh:XXXX`: the program's MAP
         bne :+
         jsr map_reg_field
-        bcs @err
-        jmp @next
+        bcc @next
+        rts                     ; C=1: malformed
 :
 .endif
         ldx #REG_LABEL_LAST     ; 0-3 = a x y s, 4 = pc; m65 5-6 = z b
@@ -6445,7 +6440,7 @@ mmu_say:
         ldx #>str_mmu_warn
         jsr log_line
         lda #1                  ; Z=0: printed
-mmu_r:  rts
+        rts
 
 ; prog_over — the program is over (its RTS; post_run_cleanup, after the
 ; panel): `;!mmu` when it handed its memory state back changed —
@@ -6554,7 +6549,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; capture carry → _info_mode (zp.s; 0=full, 1=splash),
         ; read by info_rows and log.s's info_line family.
         lda #0
-        adc #0
+        rol                     ; A = C
         sta _info_mode
         ldx #0                          ; the head: c64 cpu-work, m65 banks
         ldy #INFO_HEAD                  ;   0 and 1, c128 bank 0 and bank 1's
