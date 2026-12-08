@@ -3948,7 +3948,9 @@ writer against every row), testing.md:1324 (seed and steps) and its
 **Found on the way, for its own loop (code):** `oplen_tbl` (64 B) is
 linked into every build (Makefile:346) but read only under
 `.ifdef CPU_6502` (debugger.s:1193): −64 B on each of the three builds
-if it links only where a 6502 CPU set reads it.
+if it links only where a 6502 CPU set reads it.  *(Refuted 2026-12-08
+by its own loop: oplen_tbl.s's body is under `.ifdef CPU_6502` too —
+0 B in every build; see § The plain-6502 debugger path.)*
 
 **Totals (estimates from the surveys' measurements, white spots in):**
 
@@ -3989,6 +3991,52 @@ if it links only where a 6502 CPU set reads it.
 **The operator's answer (2026-12-08): "Go as recommended."**  H, R, C,
 W and the doc fixes; rulings (a)–(i) as recommended; `oplen_tbl` its
 own loop.
+
+### The plain-6502 debugger path (`oplen_tbl`): the delta (2026-12-08, awaiting the operator's Go)
+
+*The operator, 2026-12-08: "Yes, oplen_tbl."*  Base: f39a5e48.
+
+**The survey's claim is refuted.**  S1 read Makefile:346's module list
+and took `oplen_tbl` for 64 B in every build.  The release maps show
+`oplen_tbl.o` with no segment on c64, m65 and c128: src/oplen_tbl.s
+puts its export and its bytes under `.ifdef CPU_6502`, as debugger.s
+puts its one reader.  **No byte to win.**
+
+**What the check found instead.**  The plain-6502 debugger path is
+built by nothing: no release build (CPU_6502's build retired
+2026-12-06) and no test bundle (the breakpoints bundle and every other
+bundle that links debugger.s use the 6510 set; the "6502" bundles are
+the assembler's and the disassembler's).  It is six `.ifdef CPU_6502`
+blocks in debugger.s (the step's next PC by `oplen_tbl` where the other
+builds use the disassembler's length; its import), src/oplen_tbl.s (25
+lines, generated), dev/mnemonic_tables.py's `write_oplen_table` and
+`oplen_lengths`, Makefile:346's entry and :524's generated list, and one
+test, test_mnemonic_tables::test_oplen_tbl_matches_instruction_set,
+which checks the table against the instruction set — the table's only
+consumer.  Code that nothing assembles or runs drifts without a signal
+(the operator's ruling of 2026-12-06 keeps the *assembler and the
+disassembler* portable to a plain 6502; the debugger was not named).
+
+**Options:**
+- **(A, recommended) retire the path.**  debugger.s's step uses the
+  disassembler's length on every CPU set (the path the three builds
+  run); src/oplen_tbl.s, the generator's writer and `oplen_lengths`, the
+  Makefile's two entries, the audit's and check_deps' mentions and the
+  test go; build_system.md, debugger.md, memory_design.md and
+  testing.md lose their oplen_tbl clauses.  0 B in every build (the
+  three PRGs byte-identical — checked by `cmp`); the plain-6502
+  assembler and disassembler bundles keep running.
+- **(B) keep it and exercise it**: a "6502" debugger bundle in the suite
+  that steps over a linear instruction of each length (~0.2 s), so the
+  path is built and run.
+- **(C) leave it as it is**: 0 B, the records corrected (done in this
+  delta's commit).
+
+**Tests first (A):** none new — the step's next PC on the three builds
+is pinned already (test_breakpoints, test_kernel_transition's `t` / `o`,
+test_c128_monitor); the retired test goes with its table.
+
+**Asks:** A, B or C.
 
 ### The test suites' cleanup: the record (2026-12-08)
 
@@ -4060,7 +4108,8 @@ testing.md's budgets, main.md's F-key codes (all three: the c128's from
 its KERNAL's tables).
 
 **Open:** the c128 bugs' tests come with their fixes (§ Bugs);
-`oplen_tbl`'s 64 B in every build, its own loop.
+`oplen_tbl`, its own loop (its 64 B refuted: § The plain-6502 debugger
+path).
 
 ### Code review 12 — the whole code base: the delta (2026-12-08, Go given, done: the record below)
 

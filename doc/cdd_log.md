@@ -68,7 +68,8 @@ added, none failing.
 
 Landed f919ed6e..8cca521d (18 commits) and the record; budgets: main
 70 s kept, tests/c128 and Tier X 50 s.  Open: the c128 bugs (tests
-with their fixes), `oplen_tbl` (its own loop).
+with their fixes), `oplen_tbl` (its own loop — its "64 B in every
+build" refuted there: the table's body is under `.ifdef CPU_6502`).
 
 ---
 
