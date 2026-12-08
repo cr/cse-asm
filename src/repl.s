@@ -55,7 +55,7 @@
 .endif
 
 ; ── Imports: cse_io.s ──────────────────────────────────────
-        .import io_putc, io_putsp, io_repc, io_puts, scr_to_pet
+        .import io_putc, io_putsp, io_puts, scr_to_pet
         .import io_puthex4, io_puthex2, io_puthex1, io_putdec, io_putdec_pd
         .import io_clear_eol
         .import io_getc, io_sync
@@ -7154,22 +7154,17 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr put_bin8
 
         ; signed decimal: "  +/-NNN"
-        lda #' '
-        ldx #2
-        jsr io_repc
-        lda expr_val
-        bpl @sign_pos
-        ; negative
-        lda #'-'
-        jsr io_putc
-        lda #0
-        sec
-        sbc expr_val
-        jmp @do_signed
-@sign_pos:
+        puts str_2sp
         lda #'+'
-        jsr io_putc
+        bit expr_val
+        bpl :+
+        lda #'-'
+:       jsr io_putc
         lda expr_val
+        bpl @do_signed
+        eor #$FF                ; negative: its magnitude
+        clc
+        adc #1
 @do_signed:
         ldx #0                  ; hi = 0 (8-bit value)
         jsr io_putdec

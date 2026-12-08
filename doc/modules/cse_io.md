@@ -184,7 +184,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 
 | Name | Size | Purpose |
 |------|------|---------|
-| `_io_tmp` | 2 (m65: 4, far) | Scratch: string pointer (`io_puts`; log.s's `log_open_puts` sets it before `log_open`, which does not touch it), dividend (`io_utoa`), repeat counter (`io_repc`) |
+| `_io_tmp` | 2 (m65: 4, far) | Scratch: string pointer (`io_puts`; log.s's `log_open_puts` sets it before `log_open`, which does not touch it), dividend (`io_utoa`) |
 | `_io_scr` | 2 (m65: 4, far) | Screen row pointer, re-derived by `_io_scr_setup` before every use (screen.s reuses it as `newline`'s scroll's destination pointer); on m65 its bank is the screen's (`FAR_BANK_SCREEN`) |
 | `_io_col` | m65 only: 4, far | The colour RAM byte of `_io_scr`'s row: set by `_io_scr_setup` (the offset) and `io_geometry` (the bank and megabyte) — § Colour on m65 |
 | `io_colour` | m65 only: 1 | The colour the terminal writes with each glyph: the base (`hl_pal`'s first byte; `theme_apply`, `io_colour_base`) or a span's — § Colour on m65 |
@@ -344,15 +344,6 @@ bank's one digit).
 **Behavior:** `io_puthex2(hi)`, then `io_puthex2(lo)`.  Writes 4 hex
 digits, advances CUR_COL by 4 (clamped at 39).
 
-### io_repc
-
-**In:** A = PETSCII character, X = repeat count (0 = no-op)
-**Out:** A unchanged
-**Clobbers:** X, Y, `_io_tmp`, `_io_scr` (m65: also Z, `_io_col`)
-
-**Behavior:** Call `io_putc(A)` X times.  If X=0, returns immediately.
-Its one caller is repl.s (the `calc` output's two-space pad); log.s's tag pad is a loop to column 7.
-
 ### io_utoa
 
 **In:** A = lo byte, X = hi byte.  Carry flag selects mode:
@@ -502,7 +493,7 @@ row) and main.s (`main_loop`'s INS, and `prompt_col`, which DEL and
 HOME use) use it
 instead of duplicating the two-byte load.  In this module `io_putc`,
 `io_puthex2` and `io_clear_eol` call it before every write, so
-`io_puts`, `io_repc`, `io_puthex4`, `io_putdec` and `io_putdec_pd`
+`io_putsp`, `io_puts`, `io_puthex4`, `io_putdec` and `io_putdec_pd`
 through them.
 
 ### Cursor Position
@@ -660,7 +651,7 @@ The KERNAL IRQ at $EA31 with $CC=1 only does:
 It does NOT touch: screen RAM, color RAM, $D1/$D2/$D3/$D6/$F3/$F4.
 
 Therefore:
-- io_putc, io_repc, io_puts, io_puthex2/4, io_putdec, io_clear_eol: **no SEI needed**
+- io_putc, io_putsp, io_puts, io_puthex2/4, io_putdec, io_clear_eol: **no SEI needed**
 - io_sync (KERNAL PLOT): **no SEI needed** (PLOT is reentrant)
 - cursor_show/cursor_hide: **no SEI needed** (IRQ doesn't touch screen RAM)
 - newline's scroll (memmove screen RAM): **SEI optional** — prevents VIC-II from

@@ -15,7 +15,7 @@
 CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .include "platform.inc"
         .export io_init
-        .export io_putc, io_putsp, io_repc, io_puts, io_puts_tmp
+        .export io_putc, io_putsp, io_puts, io_puts_tmp
         .export pet_to_scr, scr_to_pet
         .export io_puthex4, io_puthex2, io_puthex1, io_putdec, io_putdec_pd
         .export io_utoa, dec_buf
@@ -689,20 +689,6 @@ _col_clamp:
         ldy LAST_COL
 :       sty IO_CX
         rts
-
-; ── io_repc — repeat PETSCII char at cursor, advance  ─────────
-; A = PETSCII char, X = number of repetitions
-; clobbers X, Y, _io_tmp
-io_repc:
-        cpx #0
-        beq :+
-        stx _io_tmp
-@lp:    pha
-        jsr io_putc
-        pla
-        dec _io_tmp
-        bne @lp
-:       rts
 
 ; ── io_puts — write NUL-terminated PETSCII string ───────────
 ; A/X = string pointer (A=lo, X=hi); io_puts_tmp: the pointer in

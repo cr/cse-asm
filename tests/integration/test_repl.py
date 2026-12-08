@@ -382,6 +382,17 @@ def test_calc_preserves_prompt_row(rsyms):
     assert cpu.memory[SCREEN + 6 * COLS] == 0x3B
 
 
+@pytest.mark.parametrize("value,signed", [("0", "+0"), ("127", "+127"),
+                                          ("128", "-128"), ("255", "-1")])
+def test_calc_8_bit_signed_column(rsyms, value, signed):
+    """repl.md `?` row: below 256 the byte as a signed decimal after two
+    blanks, its sign always shown."""
+    cpu = make_cpu(rsyms)
+    run(cpu, rsyms, "? " + value)
+    out = next(r for r in _screen(cpu).split("\n") if "%" in r)
+    assert re.search(r"%[01]{8}  " + re.escape(signed) + r"(\s|$)", out), out
+
+
 @pytest.mark.parametrize("cmd,hexform,dec", [
     ("?$42", "$42", "66"),           # below 256: the 8-bit form
     ("?$0100", "$0100", "256"),

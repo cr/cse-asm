@@ -37,7 +37,7 @@ _BUNDLE = Bundle("cse_io_test", _SOURCES, PROD_DEFS["6510"], tag="io",
 
 class IoSymbols:
     _NAMES = ("io_init io_sync io_putc pet_to_scr scr_to_pet io_puts io_puthex4 "
-              "io_puthex2 io_putdec io_putdec_pd io_utoa io_repc io_clear_eol "
+              "io_puthex2 io_putdec io_putdec_pd io_utoa io_clear_eol "
               "io_kbhit io_getc io_is_blank io_is_tab io_word_end io_blip dec_buf scr_lo "
               "scr_hi _io_scr_setup _io_scr").split()
 
@@ -340,32 +340,8 @@ def test_utoa_leaves_dec_buf_5_nul(io):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# io_repc / io_clear_eol
+# io_clear_eol
 # ═══════════════════════════════════════════════════════════════════════════════
-
-def test_repc_zero_count_writes_nothing(io):
-    cpu = make_cpu(io)
-    cpu.memory[0xD3] = 5
-    jsr(cpu, io.io_repc, a=0x41, x=0)
-    assert cpu.memory[0xD3] == 5
-    assert cpu.memory[SCREEN + 5] == 0x20
-
-
-def test_repc_writes_n_times(io):
-    cpu = make_cpu(io)
-    jsr(cpu, io.io_repc, a=0x41, x=3)
-    assert cpu.memory[SCREEN:SCREEN + 4] == b"\x01\x01\x01\x20"
-    assert cpu.memory[0xD3] == 3
-
-
-def test_repc_255_clamps_at_39(io):
-    """X = 255, the maximum, from col 38: cols 38 and 39, cursor at 39."""
-    cpu = make_cpu(io)
-    cpu.memory[0xD3] = 38
-    jsr(cpu, io.io_repc, a=0x42, x=255)
-    assert cpu.memory[SCREEN + 37:SCREEN + 41] == b"\x20\x02\x02\x20"
-    assert cpu.memory[0xD3] == 39
-
 
 @pytest.mark.parametrize("col", [20, 39])
 def test_clear_eol_from_the_cursor(io, col):
