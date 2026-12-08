@@ -552,15 +552,11 @@ _probe_rts:
         ldy #LOG_INFO
         jsr log_open
 
-        ; Scan to first " in fl_buf
-        ldx #0
-@hdr_skip_pre:
-        lda fl_buf,x
-        beq @hdr_done
-        cmp #'"'
-        beq @hdr_inv
-        inx
-        bne @hdr_skip_pre
+        ; Scan to first " in fl_buf (its end: nothing printed)
+        ldy #0
+        jsr @quote
+        tya
+        tax
 
         ; Print from first " to end of text, all inverted
 @hdr_inv:
@@ -586,13 +582,9 @@ _probe_rts:
 @not_header:
         ; Scan for opening quote to distinguish file from "blocks free"
         ldy #0
-@find_q:
-        lda fl_buf,y
-        beq @no_quote
-        cmp #'"'
-        beq @found_q
-        iny
-        bne @find_q
+        jsr @quote
+        tax                     ; Z: no quote (the line's end)
+        bne @found_q
 
 @no_quote:
         bit dir_quiet           ; the quiet walk: no file's line
@@ -614,14 +606,7 @@ _probe_rts:
         ; Y = opening quote position. Find closing quote, trim spaces.
         iny                     ; skip opening quote
         sty @fn_start
-@scan_q:
-        lda fl_buf,y
-        beq @fn_found_end
-        cmp #'"'
-        beq @fn_found_end
-        iny
-        bne @scan_q
-@fn_found_end:
+        jsr @quote
         sty @fn_close
 
         ; Trim trailing spaces from filename
@@ -754,6 +739,16 @@ _probe_rts:
         jsr io_putc
         ldx @fn_tmp
         rts
+
+; Helper: Y := the first '"' in fl_buf from Y, or its NUL; A = that
+; byte ($22 or 0).
+@quote: lda fl_buf,y
+        beq @q_r
+        cmp #$22                ; '"'
+        beq @q_r
+        iny
+        bne @quote
+@q_r:   rts
 
 ; Helper: "; N blocks", N = dir_n.
 @blocks_out:
