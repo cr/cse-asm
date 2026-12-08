@@ -171,6 +171,10 @@ MANUAL_TESTS = [
     _ok(".bas with REM", '.org $0801\n.bas "HI"\n  nop', 0x0801,
         [0x11, 0x08, 0x00, 0x00, 0x9E, 0x20, 0x32, 0x30, 0x36, 0x37, 0x3A, 0x8F, 0x20,
          0x48, 0x49, 0x00, 0x00, 0x00, 0xEA]),
+    # a name's shifted letters fold ($C1-$DA → $41-$5A): label and .const
+    _ok("shifted-letter label and .const", ".const \xcb $12\n.org $c000\n"
+        "\xcc\xd0: lda k\n jmp lp",
+        0xC000, [0xA5, 0x12, 0x4C, 0x00, 0xC0]),
     # inside quotes both blanks are bytes (editor.md § Tab character); .scr as pet_to_scr
     _ok("tabs in a .db string are bytes", '.org $c000\n  .db "\xa0\x09"', 0xC000, [0xA0, 0x09]),
     _ok(".scr converts as pet_to_scr", '.org $c000\n  .scr "\xa0\x09\xe1\xc1@ab"',

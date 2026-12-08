@@ -419,7 +419,8 @@ from where the parser stopped.  Nothing reads the line again after
 after a `.const` name) is not restored.
 
 1. **Label loop.**  A word whose last character is `:` is a label:
-   the name is folded (`fold_block`), NUL-terminated in place,
+   the name is cut out of the line (`_name_cut`: folded and
+   NUL-terminated in place, the line going on past the NUL),
    checked against the label grammar (`_name_ok`: expr's `is_ident`
    for the letters and digits, a `.` only first) and defined
    (`define_label`); then the next word is examined, so several
@@ -747,9 +748,9 @@ convention.  The `;?` / `;!` / `; ` prefixes come from `log_open`
   `_scope_name`.
 - `_insn_buf` is rebuilt as PETSCII each pass.  `asm_line` operates
   on PETSCII directly — no encoding conversion.
-- `fold_block` folds shifted letters ($C1–$DA) in a label or `.const`
-  name to $41–$5A **in the source line buffer**; other bytes are
-  unchanged.
+- `_name_cut` folds shifted letters ($C1–$DA) in a label or `.const`
+  name to $41–$5A **in the source line buffer** and NUL-terminates
+  it there; other bytes are unchanged.
 - The `.const` handler NUL-terminates the name in the line buffer
   (the byte after it is not restored: nothing reads it again),
   then advances `expr_ptr` by name_len+1 to skip past the NUL before

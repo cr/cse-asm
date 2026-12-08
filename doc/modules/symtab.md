@@ -63,7 +63,7 @@ byte unchanged ([§ Case folding](#case-folding)).
 **Clobbers:** flags; keeps X and Y.
 
 The names' rule, exported for the label scanner: expr.s's `is_ident`
-and asm_src.s's `fold_block` fold with it.
+and asm_src.s's `_name_cut` fold with it.
 
 ### sym_stamp, sym_fwd
 Exported BSS bytes.  `sym_stamp` (1) — input of `sym_define` /

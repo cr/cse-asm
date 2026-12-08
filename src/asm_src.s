@@ -13,7 +13,7 @@
 ;               fill byte
 ;   asm_tmp/asm_tmp2 — scratch across expr_eval and _emit_byte (both
 ;               leave them alone): .res/.align's complement of the fill
-;               count (_fill), .const's name, emit_bas's SYS address,
+;               count (_fill), .const's name, emit_bas's link,
 ;               _gap's end (_out_seg / _out_org); asm_tmp alone
 ;               cpu_lookup's
 
@@ -256,21 +256,28 @@ _emit_word:
         jmp _emit_byte          ; emit hi byte
 
 
-; ── fold_block ─────────────────────────────────────────────────────────────
-; Fold shifted letters in (sym_name)[0..Y-1] to $41-$5A in place.
-; Y preserved.  Clobbers A.
-.proc fold_block
-        tya
-        pha                     ; save original Y
-        dey
-@lp:    lda (sym_name),y
+; ── _name_cut ──────────────────────────────────────────────────────────────
+; Cut a name of Y characters at expr_ptr out of the line: sym_name :=
+; expr_ptr, a NUL at the name's end (on the ':' or the blank after it),
+; expr_ptr past that NUL (the line goes on there), and the name's
+; shifted letters folded to $41-$5A in place.  Clobbers A, Y.
+.proc _name_cut
+        lda expr_ptr
+        sta sym_name
+        lda expr_ptr+1
+        sta sym_name+1
+        lda #0
+        sta (expr_ptr),y        ; NUL-terminate
+        iny
+        jsr expr_add_y          ; expr_ptr past the name and its NUL
+        ldy #0
+@lp:    lda (sym_name),y        ; each character up to the NUL, folded
+        beq @rts
         jsr fold_char_a
         sta (sym_name),y
-        dey
-        bpl @lp
-        pla
-        tay                     ; restore Y
-        rts
+        iny
+        bne @lp                 ; (always: a line is short)
+@rts:   rts
 .endproc
 
 ; ── .db / .dw / .dd, emit_data_bytes ───────────────────────────────────────
@@ -712,11 +719,9 @@ _log_rts:
 ; again) and kept in asm_tmp/asm_tmp2 across expr_eval, whose label
 ; lookups repoint sym_name.  Defined on both passes (pass 1 re-stamps).
 .proc d_const
-        lda expr_ptr            ; sym_name = the name
-        sta sym_name
+        lda expr_ptr            ; the name
         sta asm_tmp
         lda expr_ptr+1
-        sta sym_name+1
         sta asm_tmp2
         ldy #0                  ; its length into Y
 @scan:  lda (expr_ptr),y
@@ -730,11 +735,7 @@ _log_rts:
         beq _bad_val_err        ; (and nothing past the NUL to read)
         jsr io_is_blank         ; else white space must part it from the
         bne _bad_val_err        ;   value (`.const k+5` is no `.const k 5`)
-        jsr fold_block          ; fold (sym_name)[0..Y-1]; Y preserved
-        lda #0
-        sta (expr_ptr),y        ; NUL-terminate
-        iny
-        jsr expr_add_y          ; expr_ptr past the name and its NUL
+        jsr _name_cut           ; sym_name; expr_ptr past the name's NUL
         jsr _name_ok            ; global-label grammar (no 5, no a.b)
         bcs @noname
 .ifdef PLATFORM_WIDE
@@ -1486,9 +1487,8 @@ _seg_log_open:
 ; segments (asm_pc == _seg_pc).
 _seg_log_close:
         lda _seg_open
-        bne :+
-        rts                     ; not open
-:       lda asm_pc
+        beq @clear              ; not open (the cell stays 0)
+        lda asm_pc
         cmp _seg_pc
         bne @nonempty
         lda asm_pc+1
@@ -1637,31 +1637,25 @@ BASIC_REM = $8F
         dey
         sty _eb_idx
 @no_str:
-        ; ── SYS address: always 5 digits; 13 bytes on without a string,
-        ; 16 + len with one (13 + ':' + REM_tok + ' ' + len)
+        ; ── the link (the end marker): 11 bytes on without a string,
+        ; 14 + len with one (11 + ':' + REM_tok + ' ' + len); the SYS
+        ; address, always 5 digits, is 2 past it
         lda _eb_idx
         beq @no_rem
         clc
-        adc #16-13
+        adc #14-11
 @no_rem:
         clc
-        adc #13
+        adc #11
         adc asm_pc              ; (C=0: len is short)
-        sta asm_tmp             ; SYS addr lo
+        sta asm_tmp             ; link lo
         lda asm_pc+1
         adc #0
-        sta asm_tmp2            ; SYS addr hi
+        sta asm_tmp2            ; link hi
 
         ; ── Emit single BASIC line ────────────────────────────────────
-        ; Link → end marker = SYS_addr - 2
-        lda asm_tmp
-        sec
-        sbc #2
-        pha
-        lda asm_tmp2
-        sbc #0
         tax
-        pla
+        lda asm_tmp
         jsr _emit_word          ; link pointer
 
         lda #0
@@ -1671,10 +1665,14 @@ BASIC_REM = $8F
         lda #BASIC_SYS
         jsr _emit_byte          ; SYS token
 
-        ; 5-digit decimal SYS address (space-padded)
+        ; 5-digit decimal SYS address (space-padded): the link + 2
         lda asm_tmp
         ldx asm_tmp2
-        sec                     ; padded — leading spaces OK for BASIC
+        clc
+        adc #2
+        bcc :+
+        inx
+:       sec                     ; padded — leading spaces OK for BASIC
         jsr io_utoa
         ldx #0
 @sys:   lda dec_buf,x
@@ -1711,7 +1709,7 @@ BASIC_REM = $8F
 ; ── _name_ok ───────────────────────────────────────────────────────────────
 ; C=0 iff (sym_name) is a valid label: a letter then letters/digits
 ; (global), or '.' then one or more letters/digits (local).  The name is
-; already folded to $41-$5A (fold_block), so is_ident's letters are
+; already folded to $41-$5A (_name_cut), so is_ident's letters are
 ; these; its '.' is refused past the first.  Clobbers A, Y.
 .proc _name_ok
         ldy #0
@@ -1826,15 +1824,7 @@ BASIC_REM = $8F
         tya                     ; Y = name length (index of ':')
         bne :+
         jmp _exp_name_err       ; zero-length (lone ':') → exp id, line done
-:       lda expr_ptr
-        sta sym_name
-        lda expr_ptr+1
-        sta sym_name+1
-        jsr fold_block
-        lda #0
-        sta (expr_ptr),y        ; NUL on the ':'
-        iny
-        jsr expr_add_y          ; the line goes on past the ':'
+:       jsr _name_cut           ; NUL on the ':', the line goes on past it
         jsr define_label
         jmp @lbl
 @rts:   rts

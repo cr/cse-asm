@@ -632,7 +632,7 @@ Code that needs case-insensitive comparison or display folds it:
 
 - `fold_char_a` in `symtab.s` — folds the letters $C1–$DA → $41–$5A,
   for the names; `is_ident` in `expr.s` folds with it, so the label
-  scanner folds $C1–$DA in place; `fold_block` in `asm_src.s` folds
+  scanner folds $C1–$DA in place; `_name_cut` in `asm_src.s` folds
   label and `.const` names with them
 - `_asm_line_core` in `asm_line.s` — folds the mnemonic key with
   `AND #$5F`
