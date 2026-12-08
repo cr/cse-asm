@@ -16,6 +16,7 @@ the bundle themselves are test_release_bundle.py's.)
 only `INTROSPECT=1` passes `-DINTROSPECT`.
 """
 
+import functools
 import os
 import pathlib
 import re
@@ -27,8 +28,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 M65_CFG = ROOT / "src" / "m65_cse.cfg"
 
 
+@functools.lru_cache(maxsize=None)
 def _make_n(*args):
-    """`make -n -B`.  A dry run still rewrites a build's flags stamp
+    """`make -n -B`, once per argument list in a session (a forced dry
+    run's output depends on its arguments only; the result is shared,
+    never changed).  A dry run still rewrites a build's flags stamp
     (a parse-time `$(shell)`), which would make the next real make
     rebuild that build from scratch: the stamps are put back after."""
     stamps = {p: (p.read_bytes(), p.stat().st_mtime_ns)
@@ -183,7 +187,7 @@ def test_m65_config_names_its_segments_by_visibility():
 
 @pytest.mark.parametrize("value, on", [("1", True), ("yes", False)])
 def test_introspect_only_when_1(value, on):
-    r = _make_n("-B", "debug", f"INTROSPECT={value}")
+    r = _make_n("debug", "PLATFORM=c64", f"INTROSPECT={value}")
     assert r.returncode == 0, r.stderr
     assert ("-DINTROSPECT" in r.stdout) == on
 
@@ -275,17 +279,6 @@ def test_c128_run_boot_1_boots_the_run_disk():
     assert "x64sc" not in r.stdout and "build/release/c64/" not in r.stdout
 
 
-def test_c128_release_writes_its_d71():
-    """build_system.md § The c128 builds: `make release PLATFORM=c128`
-    writes the D71 with the release PRG, as the m65's release writes
-    its D81."""
-    r = _make_n("release", "PLATFORM=c128")
-    assert r.returncode == 0, r.stderr
-    assert re.search(r"-format .* d71 \S*build/dist/cse-c128\.d71", r.stdout), r.stdout
-    assert re.search(r"-format .* d64 \S*build/dist/cse-c128\.d64", r.stdout), r.stdout
-    assert re.search(r"-write \S*build/release/c128/cse-c128-exo\.prg cse\b", r.stdout)
-
-
 # ── every platform: one distribution folder, one naming scheme ──────
 # (the operator, 2026-12-06; build_system.md § The release bundle)
 
@@ -307,7 +300,9 @@ def test_each_platform_writes_its_distribution_to_build_dist(platform, goal):
     """`make` / `make release` / `make disk` write the platform's PRGs and
     disk images into build/dist/, named cse-<platform>[-exo].prg and
     cse-<platform>.<d64|d71|d81>; the build directory is
-    build/<profile>/<platform>/ on all three."""
+    build/<profile>/<platform>/ on all three.  The c128's disks hold
+    its exomized PRG as `cse` (build_system.md § The c128 builds), as
+    the m65's release writes its D81."""
     r = _make_n(goal, f"PLATFORM={platform}")
     assert r.returncode == 0, r.stderr
     out = r.stdout.replace("\\\n", " ")
@@ -315,6 +310,8 @@ def test_each_platform_writes_its_distribution_to_build_dist(platform, goal):
         assert f"cp {ROOT / src} {DIST / name}" in out, (name, out)
     for disk in DIST_DISKS[platform]:
         assert re.search(rf"-format .* {disk[-3:]} {re.escape(str(DIST / disk))}", out), (disk, out)
+    if platform == "c128":
+        assert re.search(r"-write \S*build/release/c128/cse-c128-exo\.prg cse\b", out), out
     assert "build/cse-" not in out.replace("build/dist/cse-", "")     # nothing beside dist
 
 
@@ -328,10 +325,12 @@ def test_clean_removes_build_and_nothing_under_rom():
 
 # ── no PLATFORM: every platform (the operator, 2026-12-08) ──────────
 
-@pytest.mark.parametrize("goal", ["release", "debug", "disk"])
-def test_no_platform_builds_all_three(goal):
+def test_no_platform_builds_all_three():
     """build_system.md § Build targets: without PLATFORM (or TARGET) a
-    build goal runs for c64, c128 and m65; with one, for that one."""
+    build goal runs for c64, c128 and m65; with one, for that one.
+    `release` stands for `debug` and `disk`: the three goals' loops
+    are one rule's copies (the operator's ruling (d), 2026-12-08)."""
+    goal = "release"
     r = _make_n(goal)
     assert r.returncode == 0, r.stderr
     prgs = set(re.findall(r"build/(?:release|debug)/(\w+)/cse-\w+\.prg", r.stdout))
@@ -402,7 +401,7 @@ def test_run_without_platform_builds_the_c64_only():
     assert prgs == {"c64"}, prgs
 
 
-@pytest.mark.parametrize("goal", ["release", "debug", "disk", "test"])
+@pytest.mark.parametrize("goal", ["release", "test"])     # one guard; `test` is the odd goal
 def test_a_three_digit_theme_without_platform_is_refused_up_front(goal):
     """build_system.md § Themes: three digits are the C64's and the
     m65's, five the c128's; with every platform a three-digit THEME is
