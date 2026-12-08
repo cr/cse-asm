@@ -1870,8 +1870,9 @@ session, copied into each test, not a cold start per test
     not against themselves.  The generator's own model (profile
     placement, row minimality, no foreign entries per CPU set) is
     pinned by the generator's own checks, which raise;
-    `tests/unit/test_mnemonic_tables.py` keeps each set's keys and the
-    hash seed's independence (a seeded run of both generators writes
+    `tests/unit/test_mnemonic_tables.py` keeps each set's keys, the
+    pure-6502 target's `oplen_tbl` against `instruction_set.py` (no
+    CSE build links it) and the hash seed's independence (a seeded run of both generators writes
     the committed tables byte for byte).
 
     **TDD Maintenance rule.**  Axiomatic modules are not flagged

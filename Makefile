@@ -521,7 +521,7 @@ TABLE_GEN  = $(DEV)/mnemonic_tables.py $(DEV)/dasm_tables.py $(DEV)/help_text.py
 TABLE_DEPS = $(DEV)/instruction_set.py $(DEV)/hashes.py $(SRC)/help.txt
 TABLE_OUTS = $(SRC)/mn_modes.s \
              $(SRC)/mn6_tables.s $(SRC)/mn7_tables.s \
-             $(SRC)/mn_asm_tables.s $(SRC)/cpu_set.inc \
+             $(SRC)/mn_asm_tables.s $(SRC)/oplen_tbl.s $(SRC)/cpu_set.inc \
              $(SRC)/dasm_tables.s $(SRC)/dasm_mne_idx.s $(SRC)/help_text.s
 TABLES_STAMP = $(ROOT)build/.tables.stamp
 

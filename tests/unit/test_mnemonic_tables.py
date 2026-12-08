@@ -6,13 +6,13 @@ Contract source: [doc/build_system.md § Builds and CPU sets](../../doc/build_sy
 [§ Table generation](../../doc/build_system.md#table-generation);
 [doc/modules/mn_classify.md](../../doc/modules/mn_classify.md) (the key counts).
 
-Tier: generator (pure Python).  The
+Tier: generator (pure Python), plus the 6502 PRG's oplen_tbl.  The
 model's placement and merging rules are the generator's own
 derive-or-die (`validate_asm_model`, the 64-pidx and 256-row-byte
 raises); that the emitted bytes reproduce every instruction-set row is
 test_dasm / test_dasm_m65's row sweep and test_opcode_lookup's refusal
-sweep.  Kept here: each set holds exactly its keys, and generation
-independent of the hash seed.
+sweep.  Kept here: each set holds exactly its keys, the 6502 PRG's
+length table, and generation independent of the hash seed.
 """
 
 import pathlib
@@ -39,6 +39,30 @@ def test_each_set_holds_exactly_its_keys(cpu_set, n):
     assert set(cls.build_slot_map().values()) == _set_keys(cpu_set)
     assert set(M.build_asm_model(cpu_set).key_prof) == _set_keys(cpu_set)
     assert len(_set_keys(cpu_set)) == n
+
+
+# ── oplen_tbl: the 6502 set's lengths against instruction_set.py (D-P4b-5) ──
+
+def test_oplen_tbl_matches_instruction_set():
+    """`oplen_tbl`, the pure-6502 target's length table (`CPU_6502`: kept
+    with the portable assembler and disassembler for projects that need
+    one; no CSE build links it).  Read the generated table from src/oplen_tbl.s and hold
+    every opcode to dev/instruction_set.py, the independent source: each
+    row of the 6510 view has length 1 + its mode's operand bytes; an
+    opcode no row names has length 1."""
+    import re
+    text = (ROOT / "src" / "oplen_tbl.s").read_text()
+    tbl = bytes(int(h, 16) for h in re.findall(r"\$([0-9A-F]{2})", text.split("oplen_tbl:")[1]))
+    assert len(tbl) == 64
+    length = [(tbl[op >> 2] >> ((op & 3) * 2)) & 3 for op in range(256)]
+
+    named = set()
+    for r in I.instructions('6510'):
+        named.add(r.opcode)
+        assert length[r.opcode] == 1 + I.MODE_OPERAND_BYTES[r.mode], \
+            f"${r.opcode:02X} {r.key} {r.mode}: oplen {length[r.opcode]}"
+    for op in set(range(256)) - named:
+        assert length[op] == 1, f"${op:02X} (no instruction): oplen {length[op]}"
 
 
 def test_generation_does_not_depend_on_the_hash_seed(tmp_path):

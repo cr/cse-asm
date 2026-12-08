@@ -4057,6 +4057,15 @@ test_kernel_transition's `TestNmosStep` (the 6510 lengths whatever
 `asm_cpu` holds — the `u 6502` view untouched).  The three release PRGs
 `cmp`-identical; main 1 894 passed, tests/c128 344.
 
+**Amended the same day (the operator: *"Don't delete the 6502 generator
+scripts, leave them around as the assembler and disassembler is
+supposed to remain portable and be able to provide a pure 6502 target
+for projects that need it."*):** `write_oplen_table` / `oplen_lengths`,
+the generated src/oplen_tbl.s (in `make tables`' outputs, not linked by
+any CSE build), its test and its doc rows restored; `oplen_tbl` exempt
+in dev/audit_test_only.py with that reason.  The debugger's CPU_6502
+step path stays retired.
+
 ### The test suites' cleanup: the record (2026-12-08)
 
 The operator's Go, rulings (a)–(i) as recommended.  Four area agents
