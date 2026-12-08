@@ -49,8 +49,10 @@ editor renders streams instead (`row_at` / `row_end`, below).
 
 cse_io.s owns the far routines on c128: `far_sta` and `far_lda` in its
 `COMMON` segment (common RAM) — and there `rawc`, the raw window's body
-for RAM 1 and 3 (exported with its patched operands `rawc_v`,
-`rawc_ph`, `rawc_pl` to `raw_acc`) — and, since C8c, the raw window's
+for RAM 1 and 3, whose operands `rawc_v`, `rawc_ph`, `rawc_pl`
+`raw_acc` patches (`rawc_v` exported: a raw store's byte, which repl.s
+and breakpoints.s write; `raw_rts` too, an `rts` whose `bit` sets V
+for a store) — and, since C8c, the raw window's
 entry `raw_acc` and its image body `rawi` in `CODE`, exported to
 repl.s (`acc_space`) and breakpoints.s (the patch, a layer below the
 REPL) —, and in its `CODE` one entry per
@@ -102,7 +104,7 @@ through `BSOUT` — one of the KERNAL editor's ESC functions at its
 cursor (`V` the scroll, `Q` the erase, `O` quote and insert mode off).
 **Clobbers:** A, X, Y.
 
-### io_geometry (m65)
+### io_geometry (m65, c128)
 **In:** none.  **Out:** `HOME HOME` sent (the full screen is the
 editor's window); `scr_width`, `scr_height`, `scr_last_col`,
 `scr_last_row`, `scr_ed_rows` (height − 3), `scr_ed_last`
@@ -122,8 +124,9 @@ constants and the tables are RODATA.
 ### io_home (m65, c128)
 **In:** none.  **Out:** `HOME HOME` sent through `BSOUT`: the KERNAL's
 cursor home, out of a program's window (the second `HOME` ends it).
-**Clobbers:** what `CHROUT` clobbers.  `io_geometry`'s head and screen.s's
-`kernal_screen_reset`'s (`PLATFORM_GEOMETRY`).
+**Clobbers:** what `CHROUT` clobbers.  `io_geometry`'s head, and
+screen.s's `kernal_screen_reset`'s on m65 (the c128's runs
+`io_geometry`).
 
 ### Colour on m65
 
@@ -191,10 +194,10 @@ Allocated in zp.s ([zp.md](zp.md)).
 | Name | Size | Purpose | Consumers |
 |------|------|---------|-----------|
 | `dec_buf` | 6 | `io_utoa` output: 5 PETSCII digits + NUL at [5] | **Exported** — `io_putdec` / `io_putdec_pd` print from it; asm_src.s reads it directly after `io_utoa` (the `.bas` SYS line), editor.s's `ed_status_pos` too (the status bar's `LLLL,CC`). |
-| `scr_height`, `scr_last_row`, `scr_ed_rows`, `scr_ed_last`, `scr_bank` | 1 each | m65, c128: the geometry ([§ io_geometry](#io_geometry-m65)) | **Exported** — screen.s, help.s, main.s and repl.s by name; every module through platform.inc's operand defines (`HEIGHT`, `LAST_ROW`, `ED_ROWS`, `ED_LAST`). |
+| `scr_height`, `scr_last_row`, `scr_ed_rows`, `scr_ed_last`, `scr_bank` | 1 each | m65, c128: the geometry ([§ io_geometry](#io_geometry-m65-c128)) | **Exported** — screen.s, help.s, main.s and repl.s by name; every module through platform.inc's operand defines (`HEIGHT`, `LAST_ROW`, `ED_ROWS`, `ED_LAST`). |
 | `scr_size` | 2 | m65 only (`PLATFORM_DMA`: `rows_from`'s): width × height | **Exported** — as above. |
 | `scr_lo`, `scr_hi` | `SCREEN_HEIGHT_MAX` each: 50 on m65 (80 × 50), 25 on c128 | m65, c128: the row tables, a row each of the tallest mode, filled by `io_geometry` (RODATA on c64, below) | **Exported** — as on c64. |
-| `raw_page`, `raw_idx`, `raw_y` | 3 | c128 (C8c, from repl.s): one byte's access — its page and offset (`acc_space`, the breakpoints' patch), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) | **Exported** — repl.s (`acc_space`), breakpoints.s (the patch) |
+| `raw_page`, `raw_idx`, `raw_y` | 3 | c128 (C8c, from repl.s): one byte's access — its page and offset (`acc_space`, the breakpoints' patch), the caller's Y (a raw access's RAM bank travels in X, a store's byte is `rawc`'s patched operand, load or store the V flag) | **Exported** (`raw_page`, `raw_idx`; `raw_y` is `raw_acc`'s own) — repl.s (`acc_space`), breakpoints.s (the patch) |
 | `raw_p1` | 2 | c128 (C8c, from repl.s): the page-1 pointer around the raw window, its high byte (`$F0` up as the register reads) non-zero while the window is open (exported: main.s's NMI repair; `rawc` takes the pointer patched in) | **Exported** — main.s's NMI repair |
 
 **BSS (6 bytes; 113 on m65; 67 on c128, with the far routines' `f_xs` and, since C8c, the raw window's five cells):** the table above.
@@ -214,7 +217,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 
 | Name | Size | Contents | Consumers |
 |------|------|---------|-----------|
-| `scr_lo[25]` | 25 | c64: low bytes of $0400 + row×40 for rows 0–24 (m65: BSS, above) | **Exported** — imported by screen.s, editor.s, main.s and repl.s. |
+| `scr_lo[25]` | 25 | c64: low bytes of $0400 + row×40 for rows 0–24 (m65: BSS, above) | **Exported** — imported by screen.s, editor.s and main.s. |
 | `scr_hi[25]` | 25 | High bytes of same | **Exported** — same importers as `scr_lo`. |
 | `dec_pow_lo[5]` | 5 | Powers of 10, high to low: <10000, <1000, <100, <10, <1 (the index is `dec_buf`'s digit position) | **Exported**, no importer; only `io_utoa` uses them. |
 | `dec_pow_hi[5]` | 5 | Powers of 10: >10000, >1000, >100, >10, >1 | **Exported** — as `dec_pow_lo`. |
@@ -222,10 +225,10 @@ Allocated in zp.s ([zp.md](zp.md)).
 
 ### io_init
 **In:** none
-**Out:** `$CC` = 1 (KERNAL cursor blink off) — the invariant every
-IRQ-safety claim below rests on.  On m65 the KERNAL keeps its blink
-off for code started by `SYS`; `io_init` falls into `io_geometry`.
-**Clobbers:** A; on m65 what `io_geometry` clobbers (A, X, Y, Z,
+**Out:** c64: `$CC` = 1 (KERNAL cursor blink off) — the invariant every
+IRQ-safety claim below rests on.  m65 and c128: no `$CC` (the m65
+KERNAL keeps its blink off for code started by `SYS`); `io_init` falls into `io_geometry`.
+**Clobbers:** A; on m65 and c128 what `io_geometry` clobbers (A, X, Y, Z,
 `_io_tmp`)
 
 Called by `main.s` cold init and `hw_reinit_body` (`cse_recover`).
@@ -443,7 +446,7 @@ modifying only CUR_COL ($D3).
 **Banking:** on the C64 `io_sync` may be called with the
 KERNAL banked out (from cold code, through `newline`): it saves `$01`,
 sets the KERNAL bit, calls PLOT and restores `$01`, so the caller's
-banking is as it was.  On m65 it tail-calls PLOT (`KJMP`).
+banking is as it was.  On m65 and c128 it tail-calls PLOT (`KJMP`).
 
 **Note:** cse_io's output functions (io_putc, io_puts, io_puthex*,
 io_putdec, io_clear_eol) do NOT use $D1/$D2.  They compute the
@@ -484,8 +487,9 @@ Populates the `_io_scr` ZP pointer with the screen-RAM address of
 the current row.  The leading underscore marks it as a shared
 internal helper rather than a user-facing API entry point — it is
 exported because screen.s (`cursor_show`, which `cursor_hide`
-shares), log.s (`info_line_tail`'s highlight) and main.s
-(`main_loop`'s INS, and `prompt_col`, which DEL and HOME use) use it
+shares), log.s (`info_line_tail`'s highlight), repl.s (`read_line`'s
+row) and main.s (`main_loop`'s INS, and `prompt_col`, which DEL and
+HOME use) use it
 instead of duplicating the two-byte load.  In this module `io_putc`,
 `io_puthex2` and `io_clear_eol` call it before every write, so
 `io_puts`, `io_repc`, `io_puthex4`, `io_putdec` and `io_putdec_pd`
@@ -500,10 +504,12 @@ Cursor position is read/written directly via KERNAL ZP:
 Call `io_sync` after changing CUR_ROW to update line pointers.
 
 **Depends on:** KERNAL (GETIN $FFE4, PLOT $FFF0; on m65 also CHROUT,
-SCRORG, SYSFLAGS), zp (`_io_tmp`, `_io_scr`; on m65 also the cursor
-and geometry cells `io_cx`, `io_cy` (`IO_CX` / `IO_CY`), `scr_width`,
-`scr_last_col`, `io_key`, `_io_col`, `io_colour`, and `hl_pal`, its
-first byte the base colour)
+SCRORG, SYSFLAGS; on c128 also CHROUT), zp (`_io_tmp`, `_io_scr`; on
+m65 and c128 also the cursor and geometry cells `io_cx`, `io_cy`
+(`IO_CX` / `IO_CY`), `scr_width`, `scr_last_col`; on m65 `io_key`,
+`_io_col`, `io_colour`, and `hl_pal`, its first byte the base colour;
+on c128 the far routines' pointers `ed_scr`, `ed_tmp`, `rp_ptr`,
+`rp_ptr2`, `read_ptr`, `asm_pc`, `row_dir`, `buf_base`)
 
 ## Design
 

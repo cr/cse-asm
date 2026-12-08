@@ -5,7 +5,8 @@
 ; Owns the logging primitives used across the corpus:
 ;
 ;   log_open(Y = level)   — emit ";<level>" at cursor
-;   log_close()           — clear rest of line, newline
+;   log_close()           — clear rest of line, newline (m65: the span
+;                           ended first, io_colour_base)
 ;   log_open_puts(Y, A/X) — log_open + io_puts(content): the row stays open
 ;   log_line(Y, A/X)      — log_open_puts + log_close
 ;   log_err / log_warn / log_info   — convenience wrappers
@@ -96,7 +97,7 @@ log_info:
 ; ═══════════════════════════════════════════════════════════
 ; log_line — complete log line
 ;   Y = level char, A/X = content string ptr
-;   Clobbers: A, X, Y
+;   Clobbers: A, X, Y, _io_tmp (log_open_puts)
 ; ═══════════════════════════════════════════════════════════
 .proc log_line
         jsr log_open_puts
@@ -202,7 +203,8 @@ puts_imm:
 ;   seg_line        "; TAG  AAAA-BBBB NNNNNb"       (inclusive end;
 ;                     caller pre-loads rp_ptr2=tag, rp_save2=highlight)
 ;
-; Callers: asm_src.s (seg_line), repl.s (prg_line, free_line, info_line).
+; Callers: asm_src.s (seg_line; out_line: _out_close, _k_orow), repl.s
+; (prg_line, free_line, info_line, info_line_head / info_line_tail).
 ; ═══════════════════════════════════════════════════════════
 
 .segment "KCODE"                ; cold: only repl.s's cold `i` rows call it

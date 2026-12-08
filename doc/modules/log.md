@@ -85,7 +85,7 @@ Called via the `puts str` macro (`src/macros.inc`, owned here) —
 immediately after the `jsr`, advances the stacked return address past
 them, tail-calls `io_puts`.
 
-### seg_line / prg_line / free_line
+### seg_line / prg_line / free_line / out_line
 **In:**  `rp_addr` (start address), `rp_cnt` (end address — see the
 table), and:
 - `seg_line`: `rp_ptr2` = tag string, `rp_save2` = highlight flag
@@ -102,12 +102,12 @@ table), and:
 line at a fresh row, padded with spaces to the width (`WIDTH`), then
 newline.
 `NNNNN` is the inclusive size, right-aligned in five columns; on m65
-a whole bank (`0000`–`FFFF`, a size that wraps 16 bits) is `65536`.
+and c128 a whole bank (`0000`–`FFFF`, a size that wraps 16 bits) is `65536`.
 **Clobbers:** A, X, Y, `_io_tmp`, `_io_scr`, newline's clobbers;
 `prg_line` and `out_line` also `rp_ptr2`,
 `rp_save2` and `rp_cnt` (decremented); `free_line` also `rp_save2`
-and `rp_tmp` (`puts`; on m65 a whole-bank size prints through `puts`
-too, on every entry).  `rp_addr` is not modified.
+and `rp_tmp` (`puts`; on m65 and c128 a whole-bank size prints through
+`puts` too, on every entry).  `rp_addr` is not modified.
 
 | Function | `rp_cnt` meaning | Suffix | Caller |
 |---|---|---|---|
@@ -147,14 +147,16 @@ Used by `cmd_info` for multi-line memory-map displays.
 `0.aaaa-bbbb` — except while the assembler writes a segment row (the
 segment's bank, asm_src.s's `_seg_log_close`,
 [asm_src.md](asm_src.md)) and while `cmd_info` writes its rows; both
-set it back to 0.  **On c128** `info_bank` holds a space, `rp_flat`'s
+set it back to 0.  **On c128** the highlight covers columns 7–17 as
+well (`PLATFORM_BANKS`), and `info_bank` holds a space, `rp_flat`'s
 form (C8b): `$00` a CPU address — no prefix, the form of the assembler's
 rows and of a PRG row at a 16-bit address — and `$80` | the bank a bank
 address, its one or two digits and the dot through `bank_dot` (below):
 `cmd_info`'s rows and a PRG `s` or `l` at a bank address (repl.s's
 `prg_row`), which set it back to `$00`.
 
-**State:** m65 and c128: `info_bank` (BSS, 1 byte, exported).
+**State:** m65 and c128: `info_bank` (BSS, 1 byte, exported); RODATA
+`str_bank_size` (`65536b`, the whole bank's size).
 
 ### bank_dot (c128)
 **In:** A = a bank (`$00`–`$13`).  **Out:** it in hex, one digit
@@ -163,7 +165,7 @@ repl.s's `io_addr`'s (exported; `PLATFORM_FLAT` without
 `PLATFORM_WIDE`: the m65's wider prefix is repl.s's `put_bank`).
 **Clobbers:** A, X, Y.
 
-**Depends on:** cse_io (`io_putc`, `io_puts`, `io_putdec_pd`,
+**Depends on:** cse_io (`io_putc`, `io_puts`, `io_puts_tmp`, `io_putdec_pd`,
 `io_puthex4`, c128 `io_puthex2` / `io_puthex1`, `io_clear_eol`, `_io_scr_setup`, `_io_scr`, m65
 `io_colour_base`), screen (`newline`), zp (`rp_tmp`, m65 `io_colour`, `hl_pal`, `rp_ptr`, `rp_ptr2`, `rp_addr`, `rp_cnt`,
 `rp_save2`, `_info_mode`, `fk_chain`),

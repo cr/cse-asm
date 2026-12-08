@@ -421,7 +421,7 @@ THEME_LEN = * - theme_defaults
         rts
 .else
         jsr theme_apply         ; the theme, then the colour RAM in the
-                                ;   foreground:
+                                ;   base colour (hl_pal's first byte):
 ; colour_fill — the colour RAM's width x height cells from offset 0 (the
 ; modes' colour pointer) = the base colour (hl_pal), one DMA job.
 ; Clobbers A, X, Y, _io_scr, _io_col.
@@ -666,16 +666,6 @@ _col_dst:
         .assert COLOUR_RAM_BANK <> 0, error, "strip_copy: bne after _col_dst"
 .endif
 
-; ═════════════════════════════════════════════════════════
-; vic_reset — force VIC into a known-readable text-mode state.
-; Called on every userland → kernel transition so user code
-; that left VIC in bitmap/multicolor/extended-color mode, with
-; the display blanked, sprites on, the screen pointer moved,
-; or a raster IRQ firing doesn't leave the REPL unreadable.
-; Color RAM and CHROUT colour are (re)applied by restore_colors;
-; this routine only handles the mode registers.
-; Clobbers: A.
-; ═════════════════════════════════════════════════════════
 .ifdef PLATFORM_M65
 ; ═════════════════════════════════════════════════════════
 ; pal_own — CSE's palette bank (M5): the boot colours, bank 3 (which the
@@ -729,6 +719,16 @@ quote_off:
         KCALL CHROUT
   .endif                        ; (on into vic_reset)
 .endif
+; ═════════════════════════════════════════════════════════
+; vic_reset — force VIC into a known-readable text-mode state.
+; Called on every userland → kernel transition so user code
+; that left VIC in bitmap/multicolor/extended-color mode, with
+; the display blanked, sprites on, the screen pointer moved,
+; or a raster IRQ firing doesn't leave the REPL unreadable.
+; Color RAM and CHROUT colour are (re)applied by restore_colors;
+; this routine only handles the mode registers.
+; Clobbers: A (m65, c128: A, X, Y and what CHROUT clobbers).
+; ═════════════════════════════════════════════════════════
 .proc vic_reset
 .ifdef PLATFORM_C64
         lda #$1B
@@ -1174,6 +1174,3 @@ pg_poll:
 
 ; cursor_hide is identical
 cursor_hide = cursor_show
-
-; Color RAM: c64 static (restore_colors fills it, nothing scrolls it);
-; m65 newline's scroll moves it with the rows (c128: the editor's).

@@ -12,7 +12,7 @@
 | [`tests/integration/test_paging.py`](../../tests/integration/test_paging.py) | test contract — the paging on the C64 PRG: the stop after a screenful and its `>`, a key / LINE FEED / RUN/STOP at it, a page from every prompt, a stop in cold rows (the KERNAL out) and inside an included file's read (the input channel) |
 | [`tests/c128/test_c128_paging.py`](../../tests/c128/test_c128_paging.py) | test contract — the paging on the c128: the stop, NO SCROLL as its switch with the KERNAL's own pause locked, at a stop too; LINE FEED at the prompt |
 
-**Test coverage** — also in Tier X ([`tests/emulator/test_m65_break.py`](../../tests/emulator/test_m65_break.py), owned by debugger.md): a program in VIC bank 1 (`$DD00`, which M65Emu does not model) breaks, and CSE's character pointer is its own.
+**Test coverage** — the m65's paging and NO SCROLL: `test_paging_stops_a_screenful_and_no_scroll_switches_it` in [`tests/integration/test_m65_repl.py`](../../tests/integration/test_m65_repl.py) (owned by repl.md).  Also in Tier X ([`tests/emulator/test_m65_break.py`](../../tests/emulator/test_m65_break.py), owned by debugger.md): a program in VIC bank 1 (`$DD00`, which M65Emu does not model) breaks, and CSE's character pointer is its own.
 
 ## Interface
 
@@ -159,7 +159,7 @@ at row 0 col 0, `io_sync` done.
 job, and what `CHROUT` and `PLOT` clobber)
 
 Callers: `main.s` cold init and `refresh_body` (the `cse_refresh`
-warmstart), the REPL's `x` command and `screen_mode_set` (m65).
+warmstart), the REPL's `x` command and `screen_mode_set` (m65, c128).
 
 `reset_screen` does NOT touch KERNAL screen-edit ZP
 (`$C6/$D4/$D5/$D8/$CE/$D9-$F1`).  The line-link table and `$D5`
@@ -302,14 +302,15 @@ Called on every userland → kernel transition (via
 into bitmap/multicolor/extended-color mode, blanked the display,
 moved the screen/charset pointer or the VIC bank, enabled sprites,
 or armed a raster IRQ doesn't leave the REPL unreadable; and by
-`screen_mode_set` (m65).  Colour RAM and
+`screen_mode_set` (m65, c128).  Colour RAM and
 CHROUT colour are (re)applied by `restore_colors`; this routine
 only handles the mode registers.
 
-### set_charset (m65)
+### set_charset (m65, c128)
 **In:** none
-**Out:** `vic_reset`'s tail alone — `$0E` (the lower/upper-case set)
-through `BSOUT`.
+**Out:** `vic_reset`'s tail alone — m65: `$0E` (the lower/upper-case set)
+through `BSOUT`; c128: `$0E` and `$0B` (the C= + SHIFT switch locked)
+through `BSOUT`, then VM1 into `$D018` (common RAM's bottom 4 K in view).
 **Clobbers:** what `CHROUT` clobbers.
 
 Exported for main.s, whose cold init and `hw_reinit_body` select the
@@ -417,7 +418,7 @@ which may not return (RUN/STOP); on the c128 and the m65 the NO SCROLL
 poll before it.  At the last row
 (`LAST_ROW`, c64 24) it scrolls instead and stays on that row: screen
 RAM up one row, the last row cleared with spaces (the scroll inline,
-its one caller since C7b; `scroll_up` before).  m65: one DMA copy of
+its one caller).  m65: one DMA copy of
 the rows and one DMA fill, and the same for the colour RAM (the rows'
 colours move with them, the new row gets the base colour, `hl_pal`).  c128: in 40
 columns the c64's copy inside `copy_1000`'s `$D506` bracket (common
@@ -489,15 +490,19 @@ The tail of `newline` and `reset_screen`, exported for main.s's
 Callers: `main_loop` (around each key read) and the REPL's
 `query_user`.
 
-### screen_mode_set (m65)
-**In:** A = `'4'` (40 × 25), `'5'` (80 × 50) or `'8'` (80 × 25)
-**Out:** `ESC` and A through `BSOUT` (the KERNAL switches the mode),
-then `io_geometry` (the geometry cells and row tables), `vic_reset`,
-and `reset_screen` (the colours, the clear, the cursor home).
+### screen_mode_set (m65, c128)
+**In:** A = `'4'` (40 × 25), `'5'` (80 × 50) or `'8'` (80 × 25); c128:
+A = `'X'` (the other display), `'4'` (the VIC's) or `'8'` (the VDC's)
+**Out:** m65: `ESC` and A through `BSOUT` (the KERNAL switches the mode);
+c128: `SWAPPER` when the display asked for is not the one shown.  Then
+`io_geometry` (the geometry cells and row tables; c128: and `$D030`),
+`vic_reset`, and `reset_screen` (the colours, the clear, the cursor home).
 **Clobbers:** A, X, Y, Z, `_io_tmp`, `_io_scr`, `_io_col`, `sj_tmp`, the
-DMA job, and what `CHROUT` clobbers
+DMA job, and what `CHROUT` clobbers (c128: A, X, Y and what `SWAPPER`,
+`io_geometry` and `CHROUT` clobber)
 
-Its one caller is `main_loop`, on `ESC 4` / `5` / `8`, followed by
+Its one caller is `main_loop`, on `ESC 4` / `5` / `8` (c128 `ESC X` /
+`4` / `8`), followed by
 `cse_refresh`.  `ESC` is armed in the REPL only, so a mode change
 never happens while the editor runs (its saved screen is the mode's).
 
@@ -527,9 +532,9 @@ The help popup's ([help.md § Saving the screen](help.md#saving-the-screen)):
 ### Memory
 
 **ZP (from zp.s, allocation in [zp.md](zp.md)):** `scr_src` (2, c64
-only) — the c64 `newline` scroll's source row pointer; the destination
-row pointer is cse_io's transient `_io_scr`.  The m65 scroll copies by
-DMA: no `scr_src` there.
+and c128) — the `newline` scroll's source row pointer (c128: its 40
+columns' copy); the destination row pointer is cse_io's transient
+`_io_scr`.  The m65 scroll copies by DMA: no `scr_src` there.
 
 **BSS (7 bytes; 37 on m65, 11 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1) and, with NO SCROLL (m65, c128), `pg_off` (1), `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
 `theme_fg` (1), c128 then `theme_vbg` (1), `theme_vfg` (1) — in this
@@ -549,22 +554,24 @@ page and the palette's background bit).  `hl_pal` (10, § The
 highlighting palette) is zp.s's BSS: the terminal (cse_io.s, a lower
 layer) reads the base colour from it.
 
-**RODATA (3 bytes; 219 on m65, 31 on c128):** `theme_defaults` (3, the
+**RODATA** (its size per platform: `make size`, the map): `theme_defaults` (3, the
 build's theme, `theme_init`'s source; c128 5; m65 16, the twelve of § Theme System —
 exported, the loader patches them — and `sj_opt`'s four bytes: the
 three option codes and the source megabyte's slot, which `scr_dma`
 writes every job), and on m65 `hl_colour` (10), `hl_reads` (40:
 four groups of ten), `hl_grp` (4), `hl_greys` (5) and `hl_luma` (32 — § The highlighting palette),
 `pet_colour` (16, a colour index's
-`BSOUT` colour code), `vic_regs` (24) and `vic_sets` (72, three modes
-× 24: `vic_reset`'s recorded register sets, held to
+`BSOUT` colour code), `vic_regs` (23) and `vic_sets` (69, three modes
+× 23: `vic_reset`'s recorded register sets, held to
 `tests/fixtures/golden/m65_editor.json` by `test_m65_display.py`, but
 for the hardware's 80 × 50 `$D05B` = `$00`, § vic_reset).
 
-**Depends on:** cse_io (io_sync, scr_lo, scr_hi, _io_scr_setup; m65
-also io_geometry, io_kbd_flush, `_io_row_x` — the DMA helpers take a
-row's address, bank and colour offset from it — and `_bit_tab`), zp (_io_scr; c64
-scr_src; m65 `_io_col`, `io_colour`, `scr_width`), m65 the geometry in
+**Depends on:** cse_io (io_sync, scr_lo, scr_hi, _io_scr_setup,
+`_io_row_x` — the page stop's corner; on m65 the DMA helpers take a
+row's address, bank and colour offset from it —; m65 also io_geometry,
+io_home, io_kbd_flush and `_bit_tab`; c128 io_geometry, io_home, io_esc,
+vdc_put, vdc_blocks, vdc_fill), zp (_io_scr; c64 and c128
+scr_src; m65 `_io_col`, `io_colour`, `hl_pal`'s storage, `scr_width`), m65 the geometry in
 cse_io's BSS (`scr_height`, `scr_last_row`, `scr_size`, through
 platform.inc's operand defines), KERNAL (m65: `CHROUT` directly).
 
@@ -575,7 +582,8 @@ Three BSS bytes control the color scheme: `theme_border`,
 `theme_vfg`, the VDC's own (*On c128*, below).  Values are C64 color
 indices 0–F (m65: `C`
 takes border and background 0–255, the others 0–31; the palette rule
-is defined for backgrounds 0–15, § Bugs in TODO).
+covers the 32 default colours, and a background above 31 is judged by
+its low five bits, § The highlighting palette).
 
 **Build-time selection:** `make THEME=NAME` or `make THEME=BGFbf`
 (five hex nybbles: the VIC's border, background, foreground, then the
@@ -682,7 +690,7 @@ m65: the KERNAL keeps its blink off for code started by `SYS`).
 
 - c64: requires `$CC` = 1 (KERNAL cursor disabled).  Set by `io_init`
   (cold init, `cse_recover`) and by `hygiene_after_userland`.
-- c64: `newline`'s scroll keeps its row pointers in CSE's own ZP: the source in
+- c64, c128 (40 columns): `newline`'s scroll keeps its row pointers in CSE's own ZP: the source in
   `scr_src` (zp.s), the destination in cse_io's transient `_io_scr`
   (every reader re-derives it via `_io_scr_setup`).  It never writes
   ZP `$80`–`$FF`, so `$FB`–`$FE` survive every REPL scroll
