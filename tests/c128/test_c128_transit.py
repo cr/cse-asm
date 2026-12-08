@@ -11,8 +11,10 @@ the start state, `j`'s at rest the rest state (C8b, debugger.md § `j` /
 `g`: the programs here need the I/O, so they start with `j 0f.2000`,
 in bank 15); a program that changes `$FF00`, the page-0 pointer,
 `$D030` and a function key's length, then BRKs, finds CSE's machine in
-place while CSE runs and is resumed by `c` with exactly its own; its
-top-level `RTS` ends at `brk_stub`; `Q` gives BASIC its machine back,
+place while CSE runs and is resumed by `c` with exactly its own, P
+among them; its top-level `RTS` ends at `brk_stub`, one from RAM 1
+with common RAM's bottom off in RAM 1's page 2; a `$0314` handler it
+installed runs on at the prompt; `Q` gives BASIC its machine back,
 one run per display: `ready.`, `$0A04`, 1 MHz, the font, the keys, in
 80 columns the VDC in BASIC's set.  The
 function keys' lengths in both displays (C7b: since C6 the swap went
@@ -32,7 +34,7 @@ import copy
 
 import pytest
 
-from conftest import idle, quit_to_basic
+from conftest import idle, quit_to_basic, screen, type_line
 
 ORG = 0x2000
 CFG_CSE, RCR_CSE, D030_CSE = 0x7E, 0x04, 0xFC
@@ -143,6 +145,62 @@ def test_the_top_level_rts_ends_at_brk_stub(at_prompt):
     idle(emu)
     assert emu.memory[emu.sym("in_userland")] == 0
     assert machine(emu) == (CFG_CSE, (0, 0), RCR_CSE, D030_CSE, bytes(10))
+
+
+def test_c_resumes_with_the_programs_p(at_prompt):
+    """debugger.md § `c`: the resume installs the program's registers,
+    P among them — here N, D and C set, I clear."""
+    emu = at_prompt
+    prog = asm(0x58, 0xF8, 0x38, lda(0x80), [0x00, 0x00])  # cli sed sec lda #$80; brk
+    after = ORG + len(prog)
+    run(emu, prog + asm(0xEA, [0x4C, after & 0xFF, after >> 8]), BANK15)
+    emu.run_until(after - 2, max_cycles=3_000_000)          # the BRK
+    p = emu.cpu.p
+    assert p & 0xCD == emu.cpu.NEGATIVE | emu.cpu.DECIMAL | emu.cpu.CARRY
+    idle(emu)
+    emu.inject_keys(b"C\r")
+    emu.run_until(after, max_cycles=3_000_000)
+    assert emu.cpu.p & 0xCF == p & 0xCF
+
+
+def test_a_programs_irq_handler_runs_on_at_a_break(at_prompt):
+    """userland_contract.md § 5.2: `$0314` stays the program's at a
+    break — on c128 as on c64 a handler the program installed keeps
+    running while CSE has the machine (the KERNAL's entry switches to
+    `$FF00` = `$00` before it jumps through `$0314`, so the handler runs
+    in RAM 0 whatever CSE's configuration)."""
+    emu = at_prompt
+    kernal = emu.memory.phys[0x0314] | emu.memory.phys[0x0315] << 8
+    handler = ORG + 0x100
+    count = ORG + 0x200
+    prog = asm(0x78, lda(handler & 0xFF), sta(0x0314), lda(handler >> 8), sta(0x0315),
+               0x58, [0x00, 0x00])                      # sei, $0314 -> handler, cli; brk
+    run(emu, prog, BANK15)
+    emu.memory.load(0, handler, asm([0xEE, count & 0xFF, count >> 8],    # inc count
+                                    [0x4C, kernal & 0xFF, kernal >> 8]))  # jmp (the KERNAL's)
+    idle(emu)
+    assert any("brk" in emu.screen_text(r) for r in range(25))
+    n = emu.memory.phys[count]
+    emu.run_steps(3 * emu.JIFFY_INTERVAL)
+    assert emu.memory.phys[count] - n >= 2                  # it ran at the prompt
+    type_line(emu, "? 1+1")                                 # and CSE is alive
+    assert any(r.split()[:3] == [";", "$02", "2"] for r in screen(emu))
+
+
+def test_an_rts_from_ram_1_without_common_ram_returns_into_ram_1(at_prompt):
+    """userland_contract.md § On c128: only a top-level `RTS` lands in
+    common RAM (`brk_stub`), so a program that returns from RAM 1 with
+    common RAM's bottom off returns into RAM 1's page 2 — not CSE's
+    stub."""
+    emu = at_prompt
+    run(emu, RAM1_ENTRY, BANK15)
+    emu.memory.load(1, ORG + len(RAM1_ENTRY), asm(0x60))   # rts, in RAM 1
+    emu.tear_check = False                                 # the program tears itself on purpose
+    stub = emu.sym("brk_stub")
+    emu.run_until(stub, max_cycles=3_000_000)
+    assert stub >> 8 == 0x02
+    assert (emu.memory.cr, emu.memory.rcr) == (0x7F, 0x00)
+    assert emu.memory.phys_of(stub) == ("ram", 1, stub)
 
 
 def at_ram1_break(emu):

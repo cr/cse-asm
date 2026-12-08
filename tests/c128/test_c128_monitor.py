@@ -599,7 +599,10 @@ def test_no_image_writes(at_prompt, c128_debug_prg):
     `m`, `.`, `a` with a bank `.org`, the editor's round trip, `s` and
     `l` to a drive, a breakpoint in RAM 1 hit and continued and `M 15`
     writes no byte of the image's segments (RAM 1, the map's run
-    ranges)."""
+    ranges); and leaves the preconfiguration registers and the page-1
+    pointer as it found them (userland_contract.md § On c128: the raw
+    window, which the RAM-1 breakpoint goes through, moves the pointer
+    for its access and puts it back)."""
     import re
     emu = at_prompt
     phys = emu.memory.phys
@@ -612,7 +615,10 @@ def test_no_image_writes(at_prompt, c128_debug_prg):
     def image():
         return [bytes(phys[a:b]) for _, a, b in spans]
 
-    before = image()
+    def mmu():
+        return [emu.memory.io_read(0x500 + r) for r in (1, 2, 3, 4, 9, 10)]
+
+    before, regs = image(), mmu()
     drive = emu.attach_drive(8)
     type_line(emu, "? ($1234+5)*3")
     type_line(emu, "M $3000")
@@ -641,3 +647,4 @@ def test_no_image_writes(at_prompt, c128_debug_prg):
     for (name, a, b), old, new in zip(spans, before, image()):
         diff = [f"1.{a - 0x10000 + i:04X}" for i in range(b - a) if old[i] != new[i]]
         assert diff == [], f"{name} written at {diff[:8]}"
+    assert mmu() == regs

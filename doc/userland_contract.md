@@ -562,7 +562,8 @@ copies to `$D018`; the SHIFT+C= lock, LOCKS `$F7` bit 7; the
 draws at `0.0400`) — is captured at every break and installed at
 every resume (a `g` start begins in BASIC's upper-case/graphics set,
 the lock off; `j` in what the last run left); the page-1 pointer and the
-preconfiguration registers CSE never writes
+preconfiguration registers CSE never leaves changed (the raw window
+moves the page-1 pointer for its one access and puts it back)
 ([platform_layer.md § User transitions](platform_layer.md#user-transitions)).
 As on the C64 its zero page `$00–$8F` is swapped with CSE's at every
 transition, and `$0314` stays live.
@@ -862,12 +863,16 @@ KERNAL banked out sees IRQs and BRKs alike: it passes BRK frames
 serves IRQ frames (B=0) itself.  Otherwise it accepts the loss of
 debugger support.  The IRQ vector `$0314` is the program's: CSE
 leaves it alone, and the KERNAL's IRQ entry never sends a BRK there.
-It stays the program's at a break: on c64 a handler the program
-installed keeps running while CSE has the machine, on CSE's zero page
-and with CSE's screen — so a handler that is to survive a break (or
-is left behind by a program that ends without restoring `$0314`)
-chains to the KERNAL's handler, uses no cell in `$00–$7F`, and
-touches nothing of the screen (*The compliance principle*, above).
+It stays the program's at a break: on c64 and c128 a handler the
+program installed keeps running while CSE has the machine, on CSE's
+zero page and with CSE's screen (c128: the KERNAL's interrupt entry
+switches to `$FF00` = `$00` before it jumps through `$0314`, so the
+handler runs in bank 15's view, RAM 0 below `$4000`, whatever CSE's
+configuration) — so a handler that is to survive a break (or is left
+behind by a program that ends without restoring `$0314`) chains to
+the KERNAL's handler, uses no cell of the swapped zero page
+(`$00–$7F`; c128 `$00–$8F`), and touches nothing of the screen
+(*The compliance principle*, above).
 On m65 `IIRQ` is swapped with the bank state (§ 5.4) and a program's
 IRQ handler stands still at the prompt.
 

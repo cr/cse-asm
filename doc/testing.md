@@ -1282,9 +1282,11 @@ the start state (`$FF00` = `$00`, the page-0 pointer at physical page 0,
 `$D030` = `$FC`, SP `$F6` with the `brk_stub` sentinel on top); a
 program that changes `$FF00`, the page-0 pointer, `$D030` and a
 function key's length, then BRKs, is resumed by `c` with exactly that
-machine and its registers, while CSE ran with its own (`$7E`, physical
+machine and its registers, P among them, while CSE ran with its own (`$7E`, physical
 page 0, `$04`, `$FC`, the keys' lengths zero); its top-level `RTS`
-ends at `brk_stub`; an NMI at every instruction of the resume (from
+ends at `brk_stub`, an `RTS` from RAM 1 with common RAM's bottom off
+in RAM 1's page 2; a `$0314` handler the program installed runs on at
+the prompt after its break; an NMI at every instruction of the resume (from
 `_rtu_body`'s `sei` to `$FF33`'s `rti`, each at its first execution:
 the loops' later passes repeat one) and at every step of the break's entry
 (the stub to the pointer's switch) is either ignored or a break that
@@ -1314,7 +1316,8 @@ program; a bank address is a literal
 session writes the image (C7d, `test_no_image_writes`: `CODE`,
 `RODATA`, `KDATA`, `KCODE`, `XCODE` unchanged across the monitor, `a`
 with a bank `.org`, the editor, `s` / `l`, a RAM-1 breakpoint and
-`M 15` — the C64's `test_no_self_modifying_code` on the c128).  The
+`M 15`, and the preconfiguration registers and the page-1 pointer
+are as found — the C64's `test_no_self_modifying_code` on the c128).  The
 editor (C4, `test_c128_source_editor.py`, a third `Ed` of the shared
 matrices, `C128Ed`, keys through `main_loop`): the layout — the status
 bar reversed on row 22, the context strip on rows 23–24 the REPL rows
