@@ -6935,6 +6935,108 @@ bugs filed before are in [§ Pre-release](#pre-release)'s Bugs lists
 (2026-11-29 on).  A fixed entry moves to
 [§ Records › Fixed bugs](#fixed-bugs).
 
+- [ ] **c128, high — the write guard ignores the program's common
+  RAM** (the doc pass's P5, 2026-12-08, typed input only, 40 and 80
+  columns).  *Reproduction:* `M cr:bf rc:0b` (RAM 2 everywhere, the
+  top 16 K common), `m $ff17 00 00` — accepted (RAM 0's IRQ entry) —,
+  `M 0`, `h 0.0400 0.cfff 12 34 56 78`: the `h` never returns (the PC
+  loops at `$FF17`).  `m $fffa 00 00`, `m $ff05 ea`, `f $ff10 $ff20
+  ea`, `T $2000 $2001 $fffa` and `.` at `$FF17` are accepted the same
+  way (also under `cr:ff`); `b $ff17` is refused, as it should be
+  (`bp_ok` goes through `ram_cfg`).  The reverse (low): under `M cr:7f
+  rc:0b`, `m $c000 01` is `;?range` though `$C000` is RAM 0 there
+  (RAM 1's `clip_base` row applied).  *Promise:*
+  doc/memory_design.md:1201 (RAM 0's `$FF05–$FF44` / `$FFFA–$FFFF`
+  refused for every write) and :1211–1216 (the guard judges the RAM a
+  write reaches — RAM 0 where common RAM lies, the program's `um_rcr`
+  for a CPU address); doc/modules/repl.md:1846 (`span_ok`: by the RAM
+  the run reaches).  *Code:* src/repl.s:669–704 `span_ok` picks its
+  rows from `reg_cfg`'s bits 7–6 alone and never reads `um_rcr`; the
+  access itself (src/repl.s:609–616, `in_common`) does go through
+  common RAM, so the write lands in RAM 0.
+- [ ] **c128, high — `c`, `t` and `o` read the stopped program's code
+  through `$FF00` alone** (P5).  *Reproduction:* `M cr:7f rc:07` (RAM
+  1, the bottom 16 K common), at `$3000` `. lda #$01` · `. jsr $5000`
+  · `. ldy #$77` · `. brk`, at `$5000` `. ldx #$55` · `. rts`; `b
+  $3000`, `j $3000`, `c`: the panel shows `a:00` — the `lda #$01` was
+  skipped (RAM 1's `$3000` is `$00`, so `c` took the breakpoint for a
+  user BRK).  The same set-up: `t` at the `jsr` does nothing; `o`
+  stops mid-instruction (`; brk 1 at $3002`, `bvc $3004`).  The
+  panel's lookahead is right (it reads through `ram_at_view`).
+  *Promise:* doc/memory_design.md:1242–1244 (a step's target is the
+  RAM the program fetches from: `reg_cfg`, `um_rcr`, common RAM's RAM
+  0); doc/platform_layer.md:581–585 (`FAR_USER`: where the address is
+  for the program's CPU).  *Code:* src/platform.inc:1382–1395, the
+  c128 `FAR_USER` is `lda reg_cfg` · `sta name+2`, no common-RAM
+  check; its users src/repl.s:2951 (`brk_skip_user`, `c` / `o`),
+  src/debugger.s:1008 (`step_next_pc`), src/debugger.s:1360
+  (`peek_user`: operands, the stack for `rts` / `rti`, `jmp (ind)`).
+- [ ] **c128, low — a step's audit row names the wrong space** (P5).
+  *Reproduction:* any `t` with a breakpoint set: the row above the
+  panel reads `10.3002:.  e8  inx` (the raw form) where the panel and
+  the prompt show `3002:`; under the previous bug's set-up it shows
+  another RAM's bytes, and RETURN on the row would write them into that
+  raw bank.  *Promise:* doc/modules/debugger.md:553–563 (the audit row
+  in the CPU form, `1000:.  a2 05`).  *Code:* src/repl.s:4100
+  `rp_brk` sets `rp_addr` from `brk_pc` and leaves `rp_flat` as
+  `bp_ok` / `step_targets_check` set it (the target's raw bank).
+- [ ] **C64, decision — `m` and `.` write over CSE** (P3, typed live).
+  *Reproduction:* `m $9500 01` (the source text) and `. ea` at
+  `$9f00` (CSE's code) are accepted; `f` / `T` there are refused.
+  *Promise:* README.md:1390–1394 (`m`, `.`, `f`, `T` and the
+  assembler refused where they would break CSE — on the C64 the source
+  text and CSE above `workend`).  *Code:* src/repl.s:4204–4210 (`m`'s
+  `run_write_ok` under `.ifdef PLATFORM_FAR` only) and
+  src/repl.s:3908–3909 (`.` on the C64 above the user's zero page
+  writes straight into user memory); doc/memory_design.md:896–897
+  agrees with the code (`m` and `.` are not guarded).  *The operator's
+  choice, its own loop:* a C64 write guard (CSE's image and the
+  source) for `m` and `.`, or README says the C64 does not guard them
+  (the guardrails ruling — refuse only what breaks CSE — points at a
+  guard).
+- [ ] **All, low — `;?fail` with no drive is followed by an empty `;`
+  row** (P3; P5 on the c128).  *Reproduction:* no drive on unit 12:
+  `$ 12` → `;?fail` · `;`; no unit 9: `.out "9:lvl2"` in a source,
+  `a` → `;?6: fail` · `;` (the m65 prints `; 74,drive not ready,40,00`
+  there).  *Promise:* README.md:1517 (`fail`: the drive's status
+  follows).  *Code:* src/repl.s:5787–5806 (`io_err_load` falls into
+  `disk_done`, which prints `fl_buf` even when no status was read) and
+  src/asm_src.s:892 (`_fail_row`, the same `log_info` of `fl_buf`).
+- [ ] **c128 40 columns, low — `m` with 9 bytes writes 9, the row
+  shows 8** (P3).  *Reproduction:* 40 columns, `2019:m 01 02 03 04 05
+  06 07 08 09` → the row is rewritten as `2019:m 01 02 03 04 05 06 07
+  08;........` and the prompt moves to `2022`: nine bytes written, so
+  RETURN on the row would not repeat the write; the C64 answers
+  `;?syntax`.  *Promise:* README.md:504 (`m`: up to 8 on the C64, 16
+  on the MEGA65 — the C128 unstated) and the row's re-execution rule
+  (repl.md § `m`).  *Code:* src/platform.inc:517 (`MEM_ROW_MAX = 16`
+  on the c128, "8 in 40") — src/repl.s:4189–4190 parses up to
+  `MEM_ROW_MAX` whatever the width.  The m65 in 40 × 25 has the same
+  constant (src/platform.inc:400): to check.
+
+### Open questions
+
+Rulings the doc pass (2026-12-08, the operator's answer 11) found no
+record of; each waits for the operator's word.
+
+- [ ] **W8 (M5). The machine-state record as rows** (§ v1.2 — roadmap,
+  *Aligned with the C128 and the cartridges*): M5's record does not
+  mention it — did it ride M5's `um_*` work (then closed with that
+  commit) or is it open?
+- [ ] **The C128 port's open ruling 7 — KERNAL adoption on c64 and
+  m65**, per candidate of C1's report ([§ Open rulings (the
+  operator's)](#open-rulings-the-operators)): no ruling recorded.
+- [ ] **Item 6 of the "Do 1+4+5+6" pick** (2026-12-05): items 1, 4 and
+  5 have records (item 4: [§ Item 4 — the TODO's own
+  state](#item-4--the-todos-own-state-the-delta-2026-12-05-go-given-done-cae2237a-7b862573-0d6943e4));
+  no record was found for item 6.
+- [ ] **m65: `u 6510` is accepted silently** (P3): it prints `; cpu:
+  6502 4510 45gs02*` and changes nothing.  Checked: this is the
+  documented rule — doc/modules/repl.md:2112 (`u` ignores a mode its
+  build does not offer), src/repl.s:7202–7210 (`cpu_names`) — and
+  README.md:918–919 says nothing either way.  Kept, or an answer
+  (`;?cpu`, as the assembler gives for another build's mnemonic)?
+
 ## M65 — open work (R7)
 
 R7's slice 1 (the CPU layer), slice 2 (the platform layer) and slice 3
@@ -8058,6 +8160,11 @@ CSE would be a ready test case.
 
 ### Keyboard & input
 
+- [ ] **The c128's HELP key** (the doc pass, 2026-12-08, the
+  operator's ruling 9): the C128's HELP key is unbound — the help
+  popup is the m65's (help.s; C7c's ruling 3 postponed the c128's
+  until its room is clear).  Bind it when the popup comes, or let it
+  print a one-row hint meanwhile.
 - [ ] KERNAL keyboard CTRL combos: explore what key combinations
   the default KERNAL keyboard I/O delivers.  CTRL+key produces
   PETSCII control codes ($01–$1F) — identify which are usable
