@@ -10,11 +10,13 @@
 
 No test file of its own: the strings are data, checked where they are
 printed — every row a test reads off the screen (repl, log, asm_src
-tests) and `test_help_text.py` for the help text.
+tests).  The help popup's text is not here: it is help.md's
+(`help_text.s`, `test_help_text.py`).
 
 ## Interface
 
-No callable routines.  All exports are RODATA labels — NUL-terminated
+No callable routines.  All exports are RODATA labels (the c128's
+`i`-row strings KDATA, in KHIGH: only CSE's printing reads them) — NUL-terminated
 byte strings an importer prints with `puts <label>` (the macro in
 `macros.inc`, see [log.md](log.md)) or `io_puts`, or reads by direct
 byte-indexing (`str_flag_ch`, `err_str_lo` / `err_str_hi`).
@@ -36,20 +38,24 @@ UI / debugger / assembler chrome strings consumed by repl.s:
 `str_ok`, `str_blk_eq`,
 `str_color`§, `str_cpu`, `str_cpu_err`, `str_stk_warn`,
 `str_asm_ing`, `str_load_pfx`, `str_save_pfx`, `str_dots`,
-`str_errors`, `str_dashes`, `str_colon_sp`, `str_pct`,
-`str_ioport`‡, `str_stack`‡, `str_kernal`‡, `str_screen`‡,
-`str_cse_rt`‡, `str_io`‡, `str_main`,
-`str_tag_cpu`‡, `str_tag_zp`, `str_tag_stk`‡, `str_tag_sys`‡,
-`str_tag_scr`‡, `str_tag_cse`, `str_tag_work`, `str_tag_low`¶,
-`str_tag_src`, `str_tag_io`‡, `str_banked`‡,
-`str_base`†, `str_code`†, `str_data`†, `str_tag_ext`†,
-`s_save_default` (also asm_src).
+`str_errors`, `str_dashes`, `str_colon_sp`, `str_pct`, `str_main`,
+`str_tag_cpu`‡, `str_tag_zp`, `str_tag_cse`, `str_tag_work`,
+`str_tag_low`, `str_tag_src`,
+`s_save_default` (also asm_src); the `i` rows' platform strings:
 
-† m65 only (the m65 `i` rows); ‡ c64 only (the C64 `i` rows; `str_tag_cpu`
-reaches m65 through its alias `str_cpu_err` only); § not on m65
+- c64 and c128 (‡; the c128's in KHIGH): `str_ioport`, `str_stack`,
+  `str_kernal`, `str_screen`, `str_tag_stk`, `str_tag_sys`,
+  `str_tag_scr`;
+- c64 only: `str_cse_rt`, `str_io`, `str_tag_io`, `str_banked`;
+- m65 and c128: `str_code`, `str_tag_ext`;
+- m65 only: `str_base`, `str_data`, `str_names`;
+- c128 only: `str_common`, `str_keys`.
+
+‡ `str_tag_cpu` is an `i` row's tag on c64 and c128; it reaches m65
+through its alias `str_cpu_err` only.  § not on m65
 (`show_theme_colors`, without `PLATFORM_THEMES`: the m65's `C` prints
-its themes); ¶ c64 and m65 (the `i` rows of free RAM below CSE; the
-c128's `i` has none).
+its themes).  Also on m65 and c128 `str_mmu_warn` (`"mmu"`, the
+`;!mmu` warning, `mmu_say`).
 
 ##### Gating strings
 
@@ -60,8 +66,9 @@ Used by repl.s's [warn-and-confirm gates](repl.md#gating-pattern):
 - `str_qynq` — shared `"? y/n"` trailer emitted by `query_user`
   after the action stem
 - `str_del_src`, `str_quit`, `str_load`, `str_init`, `str_asm`,
-  `str_go` (the `j`/`g` end-debug prompt) — action stems matching
-  the commands they gate
+  `str_go` (`g`'s end-debug prompt), `str_sure` (the PRG `l`'s
+  pre-check), c128 `str_save` (a PRG `s` off the rest state,
+  `mmu_gate`) — action stems matching the commands they gate
 
 #### gap_buffer group
 
@@ -84,8 +91,8 @@ are `"cse v" + VERSION_STRING + " by cr"`.  See
 
 #### asm_src group
 
-`s_err_sep`, `s_bad_val`, `s_exp_name`, `s_sym_full`,
-`s_exp_quot`, `s_bad_insn`, `s_fwd_ref`, `s_save_s`,
+`s_err_sep`, `s_bad_val`, `s_exp_name`, `s_sym_full`, `s_dup_sym`
+(`;?dup sym`), `s_exp_quot`, `s_bad_insn`, `s_fwd_ref`, `s_save_s`,
 `s_save_q_sp`, `s_save_default` (`"out"`: also `str_tag_out`, the
 `; out` row's tag, log.s's `out_line`), `s_trunc`, `s_too_long` (also the
 REPL's `;?too long`), `.inc`'s `s_nest` and `s_dup_inc`, `.out`'s
@@ -100,7 +107,8 @@ name at the `; org` row's column), `str_cpu_err`, `str_range`,
 
 #### log group
 
-`str_free_suf` (`" free"`), `str_tag_prg` (`"prg"`).
+`str_free_suf` (`" free"`), `str_tag_prg` (`"prg"`), `str_tag_out`
+(`"out"` = `s_save_default`, `out_line`'s tag).
 
 #### disk group
 
@@ -125,7 +133,7 @@ or suffix/prefix substrings:
 
 | Alias | Points to | Mechanism |
 |-------|-----------|-----------|
-| `str_tag_scr` (c64) | `str_screen` | duplicate `"scr"` |
+| `str_tag_scr` (c64, c128) | `str_screen` | duplicate `"scr"` |
 | `str_cse_rt` (c64) | `str_tag_cse` | duplicate `"cse"` |
 | `str_tag_cse` | `s_manual + 19` | suffix — `"cse"` within `"man: github.com/cr/cse"` |
 | `str_tag_io` (c64) | `str_io` | duplicate `"io"` |
@@ -137,13 +145,14 @@ or suffix/prefix substrings:
 | `str_2sp` | `str_3sp + 1` | suffix — `"  "` within `"   "` |
 | `str_colon_sp` (not m65) | `str_color + 5` | suffix — `": "` within `"color: "` (m65: its own, no `str_color`) |
 | `s_save_default` | `s_dup_out + 4` | suffix — `"out"` within `"dup out"` |
+| `str_tag_out` | `s_save_default` | duplicate `"out"` |
 | `str_dir_l` | `str_lines` | duplicate `"l "` |
 | `str_full` | `s_sym_full + 4` | suffix — `"full"` within `"sym full"` |
 | `str_tag_src` | `str_del_src + 4` | suffix — `"src"` within `"del src"` |
 | `err_none` | `str_tag_file + 5` | suffix — `""`, the NUL ending `"file "` |
 
-**Depends on:** nothing (pure RODATA leaf — no callable routines,
-no ZP, no BSS).  It `.include`s the build's `version.inc`.
+**Depends on:** nothing (a data leaf — RODATA, the c128's `i`-row
+strings KDATA; no callable routines, no ZP, no BSS).  It `.include`s the build's `version.inc`.
 
 ## Design
 
@@ -152,7 +161,8 @@ no ZP, no BSS).  It `.include`s the build's `version.inc`.
 One module holds the user-facing strings, so duplicates are visible
 and the corpus is easy to audit and optimise — but for the strings
 kept beside the cold or KDATA code that alone uses them: the m65 `M` /
-`r` map labels (`str_ml` … `str_k_io`, repl.s's KDATA), `C`'s
+`r` map labels (`str_ml` … `str_k_io`, repl.s's KDATA), the c128 `M`
+names (`map_fn`, `map_kn_*`, repl.s's KDATA), `C`'s
 `c_names` and `r`'s `reg_labels` (repl.s; also `emit_reg`'s field
 labels, `put_reg`), log.s's `str_bank_size`,
 help.s's window labels (screen codes) and loader.s's ROM-version
@@ -195,7 +205,7 @@ semantic role.
 
 ## Caveats
 
-- `str_flag_ch` is `nv-bdizc` on c64 and `nvebdizc` on m65 (bit 5 the
+- `str_flag_ch` is `nv-bdizc` on c64 and c128 and `nvebdizc` on m65 (bit 5 the
   45GS02's `E`, [debugger.md § `r`](debugger.md#r)).
 - m65: `str_map_warn` follows `str_stk_0` (asserted): `take_break`
   names it by its offset from `str_stk_0`, a byte that is never 0, and

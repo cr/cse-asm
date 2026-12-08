@@ -2360,7 +2360,7 @@ warn_if_unsaved:
 
 ; ───────────────────────────────────────────────────────────
 ; warn_if_debug — emit ";!debug" at LOG_WARN.  Its callers (the
-; `j` / `g` / `a` gate, cmd_jmp) run it only when a resumable session
+; `g` / `a` gates, before cmd_jmp::debug_ask) run it only when a resumable session
 ; is active (dbg_reason ≥ DBG_BRK).
 ;   Clobbers A, X, Y.
 ; ───────────────────────────────────────────────────────────
@@ -2371,7 +2371,7 @@ warn_if_debug:
 
 ; ───────────────────────────────────────────────────────────
 ; skip_sp_ptr1 / skip_peek_ptr1 — skip blanks at (rp_ptr), advancing
-; rp_ptr.  Returns: A = the first other byte, Y = 0, Z from A.
+; rp_ptr.  Returns: A = the first other byte, Y = 0, Z from A, C = 1.
 ; ───────────────────────────────────────────────────────────
 skip_sp_ptr1:
 skip_peek_ptr1:
@@ -2576,7 +2576,7 @@ parse_hex2_ptr1:
 ; stack-shape contract on callers — see below.
 ;
 ; Used by commands that take "exactly one argument and nothing else"
-; (? @ B C j t o + - b d m).  See
+; (? @ B C j t o + - b d m e $; m65 and c128 M).  See
 ; doc/modules/repl.md § Single-expression command contract.
 ;
 ; Stack contract: the caller must be exactly one jsr deep from
@@ -2810,7 +2810,7 @@ addr_arg:
 ; ───────────────────────────────────────────────────────────
 ; bp_range_check / bp_range_check_step — address-write gates.
 ;
-; bp_range_check: addr must be in [workstart, workend].
+; bp_range_check: c64: addr must be in [workstart, workend].
 ;   workstart = WORKSTART (fixed); the upper bound is the workspace's
 ;   (platform_layer.md § Constants): c64 clip_base (dynamic, workend =
 ;   clip_base - 1: below the clipboard and the source text).  Equivalently:  WORKSTART <= addr < the bound.
@@ -2836,8 +2836,9 @@ addr_arg:
 ;
 ; bp_range_check_step is laid out IMMEDIATELY before bp_range_check
 ; so its mismatch path falls through (no jmp).  Saves 3 B.  c128: the
-; step's target must also be bank 0's RAM under the program's $FF00
-; (a breakpoint is bank 0's byte, breakpoints.s SLOT_PTR).
+; step's target is bp_view's (the RAM the program's view shows there,
+; then bp_ok: the write guard, not RAM 0's pages 0-1); `b` takes
+; bp_addr, so the c128's bp_range_check body is empty (C8c).
 ;
 ; Without the gate, step BRK arming or user bp creation could
 ; write the patched $00 byte to ROM-shadowed RAM ($A000-$BFFF
@@ -2849,7 +2850,8 @@ addr_arg:
 ;
 ; In:  A = addr lo, X = addr hi.
 ; Out: C=0 in range, C=1 out of range.
-; Clobbers: A (c128 bp_range_check_step: and Y).
+; Clobbers: A (m65 bp_range_check: X, lens_ptr; c128
+; bp_range_check_step: X, Y, rp_ptr, rp_addr, rp_tmp, rp_tmp2, rp_flat).
 ; ───────────────────────────────────────────────────────────
 .proc bp_range_check_step
         cpx #>brk_stub
@@ -2899,7 +2901,8 @@ addr_arg:
 ; bp_range_check_step.  Shared by cmd_step (first step) and
 ; main.s's handler step chain (every further step of t/o N).
 ; Out: C=0 all slots armable, C=1 a slot is out of range.
-; Clobbers: A, X (c128: and Y).
+; Clobbers: A, X (m65: lens_ptr; c128: Y, rp_ptr, rp_addr, rp_tmp,
+; rp_tmp2, rp_flat — bp_view's).
 ; ───────────────────────────────────────────────────────────
 .proc step_targets_check
         lda step_next_lo
@@ -3022,7 +3025,8 @@ addr_arg:
 .endproc
 
 ; ───────────────────────────────────────────────────────────
-; show_theme_colors — emit current border/bg/fg color triplet
+; show_theme_colors — emit the current theme's THEME_N colours (border,
+; background, foreground; c128 also the VDC's two)
 ; ───────────────────────────────────────────────────────────
 .ifndef PLATFORM_THEMES
 ; THEME_N — the theme's digits, `C`'s exact count and the row's: border,
@@ -6931,7 +6935,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; cancels or refuses leaves the current address as it was.
         jsr cur_stash
         jsr try_addr_or_err     ; flat: a far start (m65, repl.md § Far
-        bcc @j_none             ;   starts); c128: refused by cmd_jmp
+        bcc @j_none             ;   starts); c128: a bank address's start
         jsr store_curaddr
 @j_run:
         jmp cmd_jmp
@@ -7029,7 +7033,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr cur_stash           ; cmd_jmp's cancel restores it: no change
         lda #<str_asm
         ldx #>str_asm
-        jmp cmd_jmp::debug_ask  ; `j`'s gate: y ends the session, replays
+        jmp cmd_jmp::debug_ask  ; `g`'s gate: y ends the session, replays
 @a_run:
         lda #<str_asm_ing
         ldx #>str_asm_ing

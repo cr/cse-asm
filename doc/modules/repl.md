@@ -15,6 +15,11 @@
 | [`tests/integration/test_repl_edit.py`](../../tests/integration/test_repl_edit.py) | test contract — `e [LINE]` through `run_line` on C64Emu: the line centred and clamped, bare `e` at a failed assembly's first error and forgotten after an entry, the REPL's row and prompt ([§ `e`](#e--edit-at-line)) |
 | [`tests/integration/test_repl_data.py`](../../tests/integration/test_repl_data.py) | test contract — `D "name"` through `exec_line` on C64Emu with a virtual 1541: the rows of eight, a PRG's load address left out, the name's type, the rows assembled back; before the cursor's line, the cursor's line and the mark; the REPL's rows and refusals; a full buffer's whole rows |
 
+**Test coverage — c128:** § Banks (c128) and § The MMU in `M` in
+[`tests/c128/test_c128_monitor.py`](../../tests/c128/test_c128_monitor.py)
+and [`tests/c128/test_c128_mmu.py`](../../tests/c128/test_c128_mmu.py)
+(owned by build_system.md).
+
 **Test coverage** — also in Tier X ([`tests/emulator/test_m65_d81.py`](../../tests/emulator/test_m65_d81.py), owned by disk.md): the D81 session, each ROM: `j 4.2000` of a program poked into bank 4: the KERNAL's map record holds the far map from the first instruction, a CBDOS call returns into bank 4, `r` shows `ml:e400`.
 Further REPL contracts live with the subsystem they exercise:
 `TestQueryUserOutcomes` in
@@ -60,7 +65,7 @@ the command may have moved `cur_addr`, set `last_cmd`
 ([§ Repeat](#repeat)) or set `run_user_pending` (`j`/`g`/`c`/`t`/`o`;
 the caller clears it before the call and dispatches on it after).
 Most handlers return normally.  Three paths do not: `R` (yes) ends
-in `cse_refresh`, and the end-debug gates of `a` / `j` / `g` (yes)
+in `cse_refresh`, and the end-debug gates of `a` / `g` (yes)
 set `warm_cont` and jump to `cse_end_debug` — warmstarts that
 replay `line_buf` through `exec_line` ([main.md](main.md),
 [memory_design.md § Warmstart entry points](../memory_design.md#warmstart-entry-points)).
@@ -72,9 +77,9 @@ disk, editor state).
 
 ### read_line
 **In:** `IO_CY` = the screen row to read (`CUR_ROW`, $D6, on c64;
-cse_io's `io_cy` on m65).
-**Out:** `line_buf` = the row's `WIDTH` characters (40; on m65 40 or
-80, the screen mode's width), reverse-video bit
+zp.s's `io_cy` on m65 and c128).
+**Out:** `line_buf` = the row's `WIDTH` characters (40; on m65 and
+c128 40 or 80, the screen mode's width), reverse-video bit
 stripped, screen codes converted by `scr_to_pet` (lowercase letters
 → $41–$5A, SHIFTed letters → $C1–$DA, graphics, SHIFT+SPACE
 among them, → $A0–$BF; the REPL's own token skipping,
@@ -87,12 +92,15 @@ NUL-terminated.  The row through `_io_scr` (`_io_scr_setup`, then
 ### show_prompt
 **In:** `cur_addr`.
 **Out:** `AAAA:` written at column 0 of the cursor row (on m65 a
-flat current address as `H.AAAA:`, [§ Banks](#banks-m65)); cursor
+flat current address, on c128 a bank address, as `H.AAAA:`,
+[§ Banks (m65)](#banks-m65), [§ Banks (c128)](#banks-c128)); cursor
 after the colon (column 5 for `AAAA:`).  Nothing else on the row
 changes (clearing the row is the previous handler's job,
 [§ Command handler principles](#command-handler-principles)).
-`rp_addr` (on m65 also `rp_flat` / `rp_bank`) = the current address:
-the row is `io_addr_cmd`'s writer, the command's `AAAA:` prefix.  On
+`rp_addr` (on m65 also `rp_flat` / `rp_bank`, on c128 `rp_flat`) =
+the current address: the row is `io_addr_cmd`'s writer, the command's
+`AAAA:` prefix.  `pg_rows` = `LAST_ROW`: the paging count starts at
+the prompt ([screen.md § Paging](screen.md#paging)).  On
 m65 it writes in `io_colour`, which is the base: every coloured span
 ends with its text ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)).
 **Clobbers:** A, X, Y (and cse_io's screen pointer).
@@ -104,7 +112,7 @@ startup screen).
 `_info_mode` = 0 full / 1 splash.  Splash mode prints only the free
 rows (zp, the two low fragments, work; m65: the bank table's free
 rows — the two `zp` stretches, low, work and the `ext` banks).  On
-m65 `info_bank` is 0 again on return.
+m65 and c128 `info_bank` is 0 again on return.
 **Clobbers:** A, X, Y, `rp_ptr`, `rp_ptr2`, `rp_tmp`, `rp_addr`,
 `rp_cnt`, `rp_save2`, `rp_opc`, `_io_tmp`; with source loaded also
 `ed_save_lines` / `ed_save_bytes` (disk.s's `disk_seq_lines` /
@@ -120,14 +128,14 @@ KERNAL call on the body's path is PLOT, in `io_sync` under the row
 writers' `newline`, and `io_sync` banks the KERNAL in for it itself
 ([cse_io.md § io_sync](cse_io.md#io_sync)); the rest (the log.s row writers,
 `print_seq_stats`, `io_clear_eol`) never
-reach the KERNAL.  On m65 `cmd_info` is the
+reach the KERNAL.  On m65 and c128 `cmd_info` is the
 body itself, in KCODE in CSE's window.
 
 ### step_cleanup
 Ends a step: `step_state` = STEP_NONE, `step_remaining` = 0, the two
 step slots zeroed (`dbg_step_clear`), the breakpoint `cmd_step`
 disabled (`rp_dis_bp` = slot × `SLOT_SIZE`: × 4, on m65 × 6) enabled
-again, `rp_dis_bp` = $FF.
+again, `rp_dis_bp` = $FF, `step_rom` = 0 (the `;!rom` note's bit).
 Called by `post_run_cleanup` (a step landed), `cmd_step` (a step was
 refused) and main.s's `end_debug_body` (the session ended).
 **In:** `rp_dis_bp`.  **Out:** as above.  **Clobbers:** A, X, Y
@@ -138,7 +146,7 @@ Called by `main_loop_top` after user code broke back into the kernel
 (`run_user_pending` non-zero: the pass is a command's return from
 userland, [main.md § main_loop_top](main.md#main_loop_top)).
 **Out:** `;!stk N` (LOG_WARN) when the headroom is below 64 — `reg_sp`
-on c64, on m65 `reg_sp − STACK_FLOOR` (`$28`, the bytes above the
+on c64 and c128, on m65 `reg_sp − STACK_FLOOR` (`$28`, the bytes above the
 KERNAL's page-1 cells; 0 for an SP among them), N that headroom
 (`kernel_stack_budget` — [userland_contract.md § Kernel stack budget](../userland_contract.md#kernel-stack-budget));
 then, if a step was running, `;!range` (LOG_WARN) when the BRK
@@ -164,7 +172,9 @@ whose `r` row shows the state it warns of, then `run_over` (after
 (the workspace gate, or `brk_stub`; [§ Command → userland
 dispatch](#command--userland-dispatch)); C=1 when one does not.
 **Clobbers:** A, X; on m65 also `lens_ptr` (`bp_cpu_ok`); on c128
-also Y (`bp_range_check_step`'s mask index).
+also Y, `rp_ptr`, `rp_addr`, `rp_tmp`, `rp_tmp2`, `rp_flat`
+(`bp_range_check_step` is `bp_view`: the RAM the view shows, then
+`bp_ok`).
 
 The step-arming gate, shared by `cmd_step` (the first step) and
 main.s's handler step chain (every further step of `t N` / `o N`);
@@ -183,7 +193,7 @@ Called by main.s's `handler_finalize` on every return from user code.
 **Out:** `PLAT_HYGIENE` first — on c64 `$CC` = 1 (KERNAL cursor off)
 and `$0291` = $80 (SHIFT+C= charset toggle locked), on m65
 `io_cse_keys` (CSE's SYSFLAGS bits; the program's are in its bank
-state), on both the three SID voice control registers
+state), on all three platforms SID 1's three voice control registers
 ($D404/$D40B/$D412) = 0, on m65 those of SIDs 2–4 as well (`$D420`,
 `$D440`, `$D460` above); on m65 and c128 then `quote_off` — `ESC O`,
 before any control code CSE sends: a program may return in quote
@@ -194,7 +204,7 @@ the colour code would print as glyphs after its `"`
 `theme_apply`, the theme without refilling the colour RAM, so the rows
 on the screen keep their highlighting — screen.md), `stop_cooldown` =
 1 after an NMI break (`dbg_reason` = `DBG_NMI`; on m65 a break that
-ends the session arms it itself, [main.md § cse_brk_handler](main.md#cse_brk_handler)); on m65
+ends the session arms it itself, [main.md § cse_brk_handler](main.md#cse_brk_handler)); on m65 and c128
 the cursor read back from the KERNAL (`PLOT` with C = 1 into `io_cy`
 / `io_cx`: CSE's own cells, which the program's `BSOUT` did not move —
 on c64 they are the KERNAL's, nothing to read), before
@@ -231,7 +241,7 @@ row below that output ([userland_contract.md § 6](../userland_contract.md#6-ker
   PRG `s`; default $0010 (`hw_reinit_body`).
 - `last_cmd` (byte) — the repeatable command RETURN repeats
   ([§ Repeat](#repeat)); cleared by `end_debug_body`.
-- `line_buf` (42 B; m65 82) — the command line.  `cse_end_debug`'s replay
+- `line_buf` (42 B; m65, c128 82) — the command line.  `cse_end_debug`'s replay
   re-runs it.
 - `cold_preview_done` (byte) — set by `t`/`o`'s cold preview,
   consumed by `set_run_mode`, cleared by `end_debug_body`.
@@ -243,10 +253,10 @@ in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 
 ### Memory
 
-**BSS (74 bytes; 147 on c128, 168 on m65):** on c128 the rows marked
+**BSS** (its size per platform: `make size`, the map): on c128 the rows marked
 c128 beside them (C8a and C8b; the raw window's five cells moved to
-cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m65
-(39 bytes) and the wider `line_buf`,
+cse_io.s with it, C8c) and the wider `line_buf`, `zp_stage_buf` and
+`hft_rec`; on m65 the rows below marked m65 and the wider `line_buf`,
 `rp_hexbuf`, `zp_stage_buf` and `hft_rec`.
 
 | Variable | Size | Purpose |
@@ -271,19 +281,20 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 | `_verbatim_type` | 1 | 0 / 's' / 'p' from `strip_and_classify` |
 | `dat_n` | 1 | `D`: the open row's characters so far (0: a row starts; `DAT_ROW`, 36: its end); `$80`: the buffer was full |
 | `dat_val` | 1 | `D`: the byte `dat_byte` is writing |
-| `line_buf` | 42 (m65 82) | Screen line capture buffer: the widest row, its NUL and a spare |
+| `line_buf` | 42 (m65, c128 82) | Screen line capture buffer: the widest row, its NUL and a spare |
 | `rp_opc` | 1 | Command character / scratch (`emit_mem` columns, `info_rows`'s end); c128: zp.s's page-0 cell `$8D` ([zp.md § The c128 page 0](zp.md#the-c128-page-0)) |
 | `rp_dis_bp` | 1 | `cmd_step`: disabled breakpoint slot × `SLOT_SIZE` (4, m65 6; $FF = none) |
 | `rp_hexbuf` | 3 (m65 5; `INSN_MAX`) | `cmd_dot` hex byte parse: up to `INSN_MAX` pairs, the longest instruction.  Its first two bytes are also `rp_next_hi`, `cmd_write`'s PRG size (the high half of the scratch pair whose low half, `rp_next_lo`, is in zp.s): the two are never live at once |
 | `cold_preview_done` | 1 | Cold-preview marker |
 | `hft_rec` | 4 (m65 10, c128 6) | `h` / `f` / `T`: the start and the destination, each an address (m65, c128: and its space); `rec_ld` / `rec_st` copy one to and from `rp_addr` ([§ `h`, `f`, `T`](#h-f-t)) |
 | `hft_len` | 1 | `h` / `f`: the pattern's length; `T`: bit 7, the copy runs downwards |
-| `zp_stage_buf` | 8 (m65 16; `MEM_ROW_MAX`) | User-ZP staging buffer for `m` dump, `m` edit's parsed bytes, `.` disasm, `?`'s character bytes ([§ User-ZP view](#user-zp-view)) |
+| `zp_stage_buf` | 8 (m65, c128 16; `MEM_ROW_MAX`) | User-ZP staging buffer for `m` dump, `m` edit's parsed bytes, `.` disasm, `?`'s character bytes ([§ User-ZP view](#user-zp-view)) |
 | `wl_vcol` | 1 | `warn_long_lines`: visual column of the current line |
 | `wl_line` | 2 | `warn_long_lines`: 1-based line number |
 
 **Depends on:** asm_src (`asm_assemble`, `seg_print_save`,
-`cpu_names`, `cpu_lookup`, `asm_set_cpu`; m65 `asm_def_bank`), asm_line (`asm_line`,
+`cpu_names`, `cpu_lookup`, `asm_set_cpu`, `asm_err_line`; m65 `asm_def_bank`;
+c128 `asm_cb`, `asm_spc`), asm_line (`asm_line`,
 `reg_a`/`reg_sp`/`reg_p`; m65
 `asm_rel16`), asm_err (`asm_err_code`), dasm
 (`dasm_insn`, `dasm_buf`), expr (`expr_eval`,
@@ -291,26 +302,34 @@ cse_io.s with it, C8c) and the wider `line_buf`; on m65 the rows below marked m6
 (`sym_lookup`), hilite (m65 `hl_row`, `hl_comment`, `hl_string`), breakpoints (`dbg_bp_set`, `dbg_bp_del`,
 `dbg_bp_clear`, `dbg_step_clear`, `bp_table`, `dbg_bp_hit`; m65
 `dbg_bp_set_flat`; m65 and c128 `slot_offset`), debugger (`brk_pc`, `brk_stub`, `step_next_pc`,
-`arm_step_bp`, `step_state`, `step_remaining`, `step_next_lo`,
+`arm_step_bp`, `step_state`, `step_remaining`, `step_rom`, `step_next_lo`,
 `step_next_hi`; m65 `run_bank`, `seed_bank_state`, `swap_image`,
-`peek_far`), main
+`peek_far`, `far_map`, `seed_rest`; c64 and c128 `seed_port`; m65 and c128
+`run_kind`, `found_take`, `found_off`, `run_over`, `view_take`,
+`um_found`; c128 `reg_cfg`, `um_rcr`, `seed_c128`, `c128_premise`,
+`in_common`, `ram_at_view`, `ram_cfg`), main
 (`cse_refresh`, `cse_end_debug`, `end_debug_body`), editor (`ed_save_source`, `ed_load_source`,
-`ed_new`, `ed_save_lines`, `ed_save_bytes`, `ed_go_line`, `ed_here`, `ed_cur_line` — on the c128 zp's), gap_buffer
+`enter_editor`, `ed_new`, `ed_save_lines`, `ed_save_bytes`, `ed_go_line`, `ed_here`, `ed_cur_line` — on the c128 zp's), gap_buffer
 (`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
 `ed_total_lines`, `clip_base`), disk
 (`list_directory`, `disk_prg_start`, `dir_pat`, `dir_quiet`, `dir_n`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
-`floppy_cmd`, `fl_buf`, `fs_name`, `fs_unit`, `fs_key`), mem (c64
-`userland_zp_buf`, `cold_enter`, `cold_leave`; m65 `far_user`,
+`floppy_cmd`, `fl_buf`, `fs_name`, `fs_unit`, `fs_key`; c128 `callback`), mem (c64
+and c128 `userland_zp_buf`; c64 `cold_enter`, `cold_leave`; m65 `far_user`,
 `far_user_w`, `far_write_ok`, `far_bp_ok`, `lens_kind`), log (`log_*`, `prg_line`,
-`free_line`, `info_line*`, `puts_imm`; m65 `info_bank`), cse_io
-(`io_is_blank`, `io_is_tab`, `io_word_end`, the output and cursor routines; on m65
-also the SYSFLAGS helper `PLAT_HYGIENE` imports), screen, strings,
+`free_line`, `info_line*`, `puts_imm`; m65 and c128 `info_bank`; c128
+`bank_dot`), cse_io
+(`io_is_blank`, `io_is_tab`, `io_word_end`, `_io_scr_setup`, the output and cursor routines; on m65
+also `io_colour_base` and the SYSFLAGS helper `PLAT_HYGIENE` imports; c128
+the raw window's `rawc_v`, `raw_acc`, `raw_rts`, `raw_page`, `raw_idx`),
+screen (`newline`, `restore_colors`, `reset_screen`, `vic_reset`,
+`kernal_screen_reset`, `pg_rows`, the `theme_*` cells; m65 and c128
+`quote_off`; m65 `theme_apply`), strings,
 zp (`state`, `dbg_reason`, `warm_cont`, `ed_dirty`, `asm_cpu`, `cur_device`,
 `cur_project_name`, `fk_chain`, `run_user_pending`, `stop_cooldown`, `_info_mode`, `expr_ptr`, `expr_val`,
 `asm_pass`; c64 and c128 `ed_total_lines`, `clip_base`; c128 `rp_opc`, `rp_flat`;
 `sym_name`, `sym_val`, `_dasm_ptr`, `asm_pc`, `asm_out`,
 `_io_tmp`, the `rp_*` scratch; m65 `_dasm_mode`, `expr_wide`,
-`lens_ptr`, `um_map`, `um_d030`, `userland_zp_buf`); `.include`s
+`lens_ptr`, `um_map`, `um_d030`, `userland_zp_buf`, `hl_pal`); `.include`s
 `bp.inc`, `cpu_set.inc`, `dbg_reason.inc`, `run_state.inc`, `log.inc`
 and `macros.inc`
 
@@ -328,7 +347,7 @@ waits for the next key.  `exec_line`:
 1. Skips leading spaces.
 2. If the line starts with four hex digits and a `:`, sets
    `cur_addr` to them and skips the prefix and following spaces.  On
-   m65 an `H.AAAA:` prefix sets a flat current address the same way
+   m65 and c128 an `H.AAAA:` prefix sets a flat (c128: bank) current address the same way
    ([§ Banks](#banks-m65)).
 3. Reads the command character.
    - NUL (empty line): if `last_cmd` is set, prints `AAAA:c` (the
@@ -348,11 +367,12 @@ exec_line`:
 - `@cmd_chars` — the command bytes, `0`-terminated.  Lowercase keys
   are the PETSCII bytes `read_line` produces for unshifted letters
   ($41–$5A, written `'a'` in the source); SHIFTed keys are $C1–$DA
-  (`B` = $C2, `C` = $C3, `Q` = $D1, `R` = $D2, `T` = $D4; on m65 and
-  c128 also `M` = $CD).
+  (`B` = $C2, `C` = $C3, `D` = $C4, `Q` = $D1, `R` = $D2, `T` = $D4;
+  on m65 and c128 also `M` = $CD).
 - `@cmd_lo` / `@cmd_hi` — the handler's address − 1: a `cmd_…` proc
   itself (`cmd_dot`, `cmd_disasm`, `cmd_mem`, `cmd_brk`, `cmd_reg`,
-  `cmd_load`, `cmd_write`; m65 and c128 `cmd_map`), an entry that sets its
+  `cmd_load`, `cmd_write`, `cmd_edit`, `cmd_data`; m65 and c128
+  `cmd_map`), an entry that sets its
   argument and falls into one (`cmd_step_into` / `cmd_step_over`
   set `cmd_step`'s A, chained by `.byte $2C`; `cmd_info_full` is a
   `clc` before `cmd_info`), or an `@h_…` body in the same proc
@@ -441,8 +461,8 @@ command character, no arguments.
    the row.  The screen uses the lowercase character set.
 
 2. **Commands are case-sensitive single characters.**  Lowercase
-   keys are the default; SHIFTed keys (`B`, `C`, `Q`, `R`, `T`; on
-   m65 also `M`) are distinct commands — 52 letter slots.
+   keys are the default; SHIFTed keys (`B`, `C`, `D`, `Q`, `R`, `T`;
+   on m65 and c128 also `M`) are distinct commands — 52 letter slots.
 
 3. **Commands own their output lines.**  Every row a handler writes
    is `io_clear_eol`'d — no leftover characters.
@@ -486,13 +506,15 @@ Errors are `;?<tag>` (LOG_ERR), warnings `;!<tag>` (LOG_WARN), info
 | `;?expr <detail>` | expression error (`exp val`, `ovfl`, `exp )`, `undef`, `div0`; on m65 `range` — a value outside what the command takes, [§ Banks](#banks-m65)) |
 | `;?cpu` | `.` mnemonic refused by the CPU mode |
 | `;?cmd` | unknown command key |
-| `;?range` | `b ADDR` outside the workspace (c64) or where the write guard refuses a breakpoint (m65, [§ Banks](#banks-m65)); PRG `s` of size 0; c128: `M N` with `N` above `$13`, a PRG `l` to a target no KERNAL bank expresses ([§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)).  On m65 also: a write by `.` or `m` where the guard refuses it, in either space; a flat start outside the far window for `j`, `g` or a cold `t`/`o` ([§ Far starts](#far-starts)).  `h`/`f`/`T`: END below START (m65: also the flat-length rules); `f`/`T` into CSE's memory (c64 `clip_base`–`$CFFF`, `$E000`–`$FFFF`; m65 the write guard's regions) ([§ `h`, `f`, `T`](#h-f-t)) |
+| `;?range` | `b ADDR` outside the workspace (c64), where the write guard refuses a breakpoint (m65, [§ Banks](#banks-m65)) or not a RAM byte a breakpoint may patch (c128, [debugger.md § `b`](debugger.md#b)); PRG `s` of size 0; a `C` value out of its range; c128: `M N` with `N` above `$13`, a PRG `l` to a target no KERNAL bank expresses ([§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)).  On m65 also: a write by `.` or `m` where the guard refuses it, in either space; a flat start outside the far window for `j`, `g` or a cold `t`/`o` ([§ Far starts](#far-starts)).  `h`/`f`/`T`: END below START (m65: also the flat-length rules); `f`/`T` into CSE's memory (c64 `clip_base`–`$CFFF`, `$E000`–`$FFFF`; m65 the write guard's regions) ([§ `h`, `f`, `T`](#h-f-t)) |
 | `;?full` | `b ADDR` with all 8 breakpoint slots in use |
 | `;?bad val` | `b -N` with N not 1–8 |
 | `;?no ctx` | `c` without a resumable session; `t`/`o` after the session ended |
 | `;?fail` | disk load / save failed |
 | `;?too big` | SEQ file larger than the source buffer |
-| `;!range` | a step refused: its BRK would land outside the workspace — by `t`/`o` (`cmd_step`), or a chained step at a break (`post_run_cleanup`); before a PRG `l` whose range may reach CSE, then `;!sure? y/n` ([§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)) |
+| `;?too long` | an `l` / `s` / `D` name over 16 characters ([§ Project-name and filename semantics](#project-name-and-filename-semantics-l-and-s)) |
+| `;?offset`, `;?unmapped` | m65 `M`: a half whose other blocks map elsewhere; a page the program's map leaves unmapped ([§ Banks](#banks-m65)) |
+| `;!range` | a step refused: its BRK would land outside the workspace — by `t`/`o` (`cmd_step`), or a chained step at a break (`post_run_cleanup`); before a PRG `l` whose range may reach CSE, then `;!sure? y/n` (the `query_user` stem `"sure"`, [§ The PRG `l`'s pre-check](#the-prg-ls-pre-check)) |
 | `;!rom` | a `t` stepped over a call into ROM (`post_run_cleanup`, once per command) |
 | `;!a shadow` | `.` with an explicit accumulator operand (`. asl a`) while a label `a` exists — `mode_parse`'s warning ([asm_line.md § Label-shadow warning](asm_line.md#label-shadow-warning)) |
 | `;!unsaved`, `;!debug` | gate warnings ([§ Gating pattern](#gating-pattern)) |
@@ -530,10 +552,11 @@ data in bulk.  It has two phases: **dump** and **edit**.
 
 **By width**: an `m` row holds 8 bytes in 40
 columns and **16 bytes in 80 columns** — `AAAA:m` + 16 × ` HH` + ` ;` +
-16 characters, 72 columns; on m65 the width decides at each row, on
-c64 it is always 8.  An edit accepts up to 16 bytes on m65 (8 on c64),
-whatever the width, so a 16-byte row typed in 80 columns and recalled
-in 40 still executes.  `zp_stage_buf` holds 16 bytes on m65.  The
+16 characters, 72 columns; on m65 and c128 the width decides at each
+row, on c64 it is always 8.  An edit accepts up to 16 bytes on m65 and
+c128 (8 on c64), whatever the width, so a 16-byte row typed in 80
+columns and recalled in 40 still executes.  `zp_stage_buf` holds 16
+bytes on m65 and c128.  The
 other emitters do not change with the width.
 
 The block command clears the final prompt row and stops.  The screen
@@ -691,7 +714,7 @@ to or accepted from the REPL user:
 
 | Command | Path | Redirect |
 |---------|------|----------|
-| `m` dump | read a row (`MEM_ROW_MAX`: 8, m65 16) for display | yes — staged from `userland_zp_buf` into `zp_stage_buf` |
+| `m` dump | read a row (`MEM_ROW_MAX`: 8, m65 and c128 16) for display | yes — staged from `userland_zp_buf` into `zp_stage_buf` |
 | `m` edit | parse every byte, then write each | yes — lands in `userland_zp_buf` |
 | `.` disasm | read `INSN_MAX` bytes (3, m65 5) for the disassembler | yes — staged into `zp_stage_buf` |
 | `.` hex poke | write each parsed byte | yes — lands in `userland_zp_buf` |
@@ -775,7 +798,7 @@ SHIFT+CLR/HOME) are main.s's: [main.md § Keyboard](main.md#keyboard).
 | `h` | hunt     | —         | `h $0800 $7fff a9 "hi" 00` | `h START END PATTERN`: an `m` row at every address of START–END where the pattern begins (its tail may run past END), below the command's row.  The pattern: two-digit hex bytes and `"text"` (PETSCII, as `.str`), mixed, as many as the row holds.  See [§ `h`, `f`, `T`](#h-f-t). |
 | `f` | fill     | —         | `f $2000 $2fff 00`          | `f START END PATTERN`: the pattern repeated over START–END, the last copy cut at END. |
 | `T` | transfer | —         | `T $2000 $2fff $3000`        | `T START END DEST` (SHIFT+T): copy START–END to DEST, downwards when DEST is above START, so an overlap is safe.  Above by the 16-bit offsets — right where two names reach one RAM (a CPU address in the identity window and `0.xxxx`; the c128's KERNAL banks `0.` and `f.` below `$4000`), harmless where the RAMs differ; on m65 two flat addresses by the whole address (a run across a bank edge).  m65 limit: a CPU address under a far map that shows the same RAM as a flat address at another offset can take the wrong direction when the two overlap. |
-| `m` | memory   | yes       | `1000:m` dump, `1000:m a9 00 …` edit, `m $2000` dump at $2000, `m main a9 00` edit at main | An optional address after `m` overrides `cur_addr`: the expression every address argument is (`addr_arg`, as `j`'s and `d`'s — `m 2000` is decimal; on m65 flat when it is, `m 4.2000`, [§ Banks](#banks-m65)); a first word of two hex digits begins the edit bytes instead.  Bare = dump `block_size` bytes; with hex pairs = edit up to 8 bytes (16 on m65, `MEM_ROW_MAX`, in either width).  Rejects trailing garbage (§ Single-expression command contract). |
+| `m` | memory   | yes       | `1000:m` dump, `1000:m a9 00 …` edit, `m $2000` dump at $2000, `m main a9 00` edit at main | An optional address after `m` overrides `cur_addr`: the expression every address argument is (`addr_arg`, as `j`'s and `d`'s — `m 2000` is decimal; on m65 flat when it is, `m 4.2000`, [§ Banks](#banks-m65)); a first word of two hex digits begins the edit bytes instead.  Bare = dump `block_size` bytes; with hex pairs = edit up to 8 bytes (16 on m65 and c128, `MEM_ROW_MAX`, in either width).  Rejects trailing garbage (§ Single-expression command contract). |
 
 #### `h`, `f`, `T`
 
@@ -1164,9 +1187,10 @@ The debug-session part of this matrix is
 `c`, `t`, `o` are not gated; they refuse with `;?no ctx` where the
 session does not allow them.
 
-Every gate's yes and no outcome (`k`, `Q`, `R`, the `j` and `a`
-end-debug gates, the `l` dirty-source gate) is pinned by
-`TestQueryUserOutcomes` in `tests/integration/test_kernel_transition.py`.
+`TestQueryUserOutcomes` in `tests/integration/test_kernel_transition.py`
+pins `k`'s yes and no, the `a` end-debug gate's yes and no, the
+cancels of `Q`, `R` and the `l` dirty-source gate, and `j` at a break
+(no question).
 
 ### Internal helpers
 
@@ -1179,18 +1203,18 @@ blank in the base colour ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65))
 returns A = the key, C=1 on yes (`y`), C=0 on cancel
 (`fk_chain` = 0).  Each action
 string is just the verb stem (`"del src"`, `"quit"`, `"init"`,
-`"asm"`, `"go"`, `"load"`).
+`"asm"`, `"go"`, `"load"`, `"sure"`; c128 `"save"`).
 
 **`warn_if_unsaved`** / **`warn_if_debug`** — see above; tail-call
 `log_warn`.
 
-**The end-debug gate** — one copy, in `cmd_jmp`: the session check
-(`dbg_reason` ≥ `DBG_BRK`), `warn_if_debug`, then at its entry
-`debug_ask` the `query_user` (A/X = the stem), `warm_cont` := 1 and
-`cse_end_debug` on yes, `cur_unstash` + `nl_clear` on no.  `a` makes
-its own session check and `warn_if_debug`, stashes the current
-address (`cur_stash`: the cancel's `cur_unstash` then changes
-nothing) and enters `debug_ask` with `"asm"`.
+**The end-debug gate** — one copy, `cmd_jmp::debug_ask`: the
+`query_user` (A/X = the stem), `warm_cont` := 1 and `cse_end_debug`
+on yes, `cur_unstash` + `nl_clear` on no.  `g` and `a` each make the
+session check (`dbg_reason` ≥ `DBG_BRK`) and `warn_if_debug` and
+enter it, `g` with `"go"`, `a` with `"asm"`; both stash the current
+address first (`cur_stash`: the cancel's `cur_unstash` then changes
+nothing).  `j` asks nothing ([§ Commands — Execution](#commands--execution)).
 
 **The current address after a command** — `store_curaddr`:
 `cur_addr` := `rp_addr` and, on m65 and c128, its space (`d` and `m`
@@ -1250,13 +1274,12 @@ the same for `t 100` as for `t 1`.
 
 `bp_range_check` (the `b` gate) is the strict form.  On c64
 `WORKSTART` ≤ addr < `clip_base`, the workspace
-([platform_layer.md § Constants](../platform_layer.md#constants)).  On c128 `WORKSTART` ≤ addr ≤
-`$BFFF`, a CPU address ([memory_design.md § The write guard
-(c128)](../memory_design.md#the-write-guard-c128)); a step's target
-(`bp_range_check_step`) must also be bank 0's RAM under the program's
-`$FF00` (`reg_cfg`: bit 6 clear, bit 1 set for `$4000–$7FFF`, bits
-2–3 set for `$8000–$BFFF`; one mask a 16 K quarter of the address, from a
-four-byte table), where its BRK fires.
+([platform_layer.md § Constants](../platform_layer.md#constants)).  On c128 a breakpoint is
+a RAM byte (`b` takes `bp_addr`, C8c, [debugger.md § `b`](debugger.md#b));
+a step's target (`bp_range_check_step` → `bp_view`) must be RAM in the
+program's view (`ram_at_view`), not RAM 0's pages 0–1, and a byte the
+write guard takes (`span_ok`, [memory_design.md § The write guard
+(c128)](../memory_design.md#the-write-guard-c128)), where its BRK fires.
 On m65 `bp_cpu_ok` takes the address through the program's bank state
 to its physical byte, and `bp_flat_ok` asks `far_bp_ok` (the write
 guard's breakpoint entry): refused in CSE's page, the DOS buffers, banks
@@ -2125,7 +2148,7 @@ debugger's step follows the real CPU ([debugger.md § Next-PC](debugger.md#next-
     p   reserved — print / evaluate
     v   reserved — visual mode
     n q w y z    free
-    all SHIFTed letters except B C Q R T (and M on m65)    free
+    all SHIFTed letters except B C D Q R T (and M on m65 and c128)    free
 
 ### Emitters
 
@@ -2143,8 +2166,8 @@ paths; each starts at column 0 and ends with `io_clear_eol`.
   echo, the break and step panels.
 - `emit_mem(rp_addr, A = columns)` — `AAAA:m HH … HH;cccccccc`
   (characters $20–$7E as themselves, others `.`).  A = 0 is a full
-  row; A is capped at the row: 8 on c64, on m65 the width's 8 or 16
-  (`mem_row`).  On m65 a flat row in 40 columns has no character
+  row; A is capped at the row: 8 on c64, on m65 and c128 the width's
+  8 or 16 (`mem_row`).  On m65 a flat row in 40 columns has no character
   column ([§ Banks](#banks-m65)); the bytes and the `;` take the
   comment colour (`hl_comment`), the characters the string colour
   (`hl_string`).

@@ -165,7 +165,7 @@ str_load:       .byte "load", 0
 str_sure:       .byte "sure", 0        ; `l`: CSE in reach (repl.md § The PRG `l`'s pre-check)
 str_init:       .byte "init", 0
 str_asm:        .byte "asm", 0
-str_go:         .byte "go", 0          ; j/g end-debug prompt
+str_go:         .byte "go", 0          ; g's end-debug prompt
 ; Shared trailer printed by query_user after the action stem.
 str_qynq:       .byte "? y/n", 0
 str_ok:         .byte "ok", 0
