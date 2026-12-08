@@ -75,7 +75,7 @@ mn6_tables (GENERATED — `mn7_hash_t`, `mn7_fp`, `mn7_base_op`,
 
 |  | mn6 | mn7 (6510) | mn7 (the CMOS mode) | mn7 (m65) |
 |--|-----|-----|-----|-----|
-| Builds | its bundles (c64-6502 until v1.1.1) | c64-6510, c128-6510 | its bundles | m65-45gs02 |
+| Builds | its bundles (c64-6502 through v1.1.1, retired 2026-12-06) | c64-6510, c128-6510 | its bundles | m65-45gs02 |
 | File | mn6.s + mn6_tables.s | mn7.s + mn7_tables.s | mn7.s + mn7_tables.s | mn7.s + mn7_tables.s |
 | Keys | 56 (legal NMOS only) | 102 (legal + illegal) | 68 (legal + CMOS) | 98 (legal + 4510 + the five Q names) |
 | Hash bits | 6 | 7 | 7 | 7 |

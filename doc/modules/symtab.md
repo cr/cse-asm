@@ -50,7 +50,7 @@ return.
 ### sym_clear
 **In:** none
 **Out:** every slot empty, `_st_heap` = the heap's first byte
-(`sym_heap`).  c64: the 256 name-pointer high bytes zeroed (the
+(`sym_heap`).  c64 and c128: the 256 name-pointer high bytes zeroed (the
 other fields of an empty slot are never read); m65: the whole table,
 4096 bytes, zeroed.
 **Clobbers:** A, X; m65 also Y and `_st_ptr`.  Does not bank (pure
@@ -74,7 +74,7 @@ by asm_src (`asm_assemble`).  `sym_fwd` (1) — output of `sym_lookup`
 
 ### Memory
 
-**ZP:** c64 6 bytes — `_st_hash` (1), `_st_idx` (1), `_st_nptr` (2),
+**ZP:** c64 and c128 6 bytes — `_st_hash` (1), `_st_idx` (1), `_st_nptr` (2),
 `_st_heap` (2), and 2 held where `_st_ptr` was; m65 11 bytes —
 `_st_hash` (1), `_st_idx` (2), `_st_ptr` (2), `_st_nptr` (4, a far
 pointer), `_st_heap` (2).
@@ -116,7 +116,11 @@ table's shape and size and in where the names are.
 | name heap | 2304 B, under the I/O (in view with the KERNAL out) | 7936 B, under the monitor ROM, through a far pointer |
 | table place | KBSS, the RAM under the KERNAL | KBSS, the data window (`3.9F00` up) |
 
-### The table (c64): six arrays
+The c128 has the c64 column's shape and sizes; its table is in the
+packed area's KBSS and its heap under bank 1's I/O
+([§ Name heap](#name-heap)).
+
+### The table (c64, c128): six arrays
 
 ```
 Array       Field
@@ -134,7 +138,7 @@ Slot *i* is byte *i* of each array, read and written `abs,x` with the
 slot in X: no slot address is computed.  The arrays need no alignment
 (a read across a page costs a cycle, nothing else).  The empty marker
 is the name pointer's **high byte** = 0: the heap lies under the
-KERNAL (KBSS's area starts at `$E000`), so a stored name's page is
+I/O (IOBSS from `$D000`; c128 `1.D000`), so a stored name's page is
 never 0.  `sym_clear` therefore zeroes `sym_nhi` alone.
 
 ### The table (m65): 8-byte entries
@@ -186,7 +190,7 @@ symbol is simply not found.  Outside an assembly every entry carries
 0, so no read is forward.
 
 A new name's `sym_fwd` is the high byte of its heap address — nonzero
-on both platforms ([§ The table](#the-table-c64-six-arrays): the
+on every platform ([§ The table](#the-table-c64-c128-six-arrays): the
 heap's page is never 0).  The assert stating it holds wherever the
 linker puts the heap in its area.
 
@@ -299,8 +303,9 @@ This means `screen` typed with SHIFT ($D3 $C3 …) and without
 ### Name heap
 
 `sym_define` copies a name to the heap when it creates a new entry;
-an update of an existing name copies nothing.  `name_ptr` always
-points into the heap, never into source buffers.
+an update of an existing name copies nothing.  A slot's name pointer
+(`sym_nlo` / `sym_nhi`; on m65 the entry's field) always points into
+the heap, never into source buffers.
 
 The heap is an IOBSS reservation everywhere.  On the c64 (2304 B) it
 lies in the RAM under the I/O, beside the REPL screen save — out of

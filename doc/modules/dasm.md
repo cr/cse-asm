@@ -24,7 +24,7 @@ address (2 bytes, a CPU address: used for branch targets only); X =
 the CPU view, an `asm_cpu` value — one member of the build's CPU set
 ([build_system.md § Builds and CPU sets](../build_system.md#builds-and-cpu-sets)):
 the REPL passes `asm_cpu`, the step its own CPU.
-**Out:** A = instruction length (1–3 on C64 builds; 1–5 on the m65
+**Out:** A = instruction length (1–3 on the c64 and c128 builds; 1–5 on the m65
 build, prefixes included).  `dasm_buf` filled with
 NUL-terminated PETSCII string.  `_dasm_in` = the `INSN_MAX` bytes
 read at `rp_ptr2` (on `MEGA_SUPPORT` shifted past the prefixes peeled:
@@ -38,7 +38,7 @@ On c64 the KERNAL banked in (`kernal_bank_in`; unchanged inside a
 (`FAR_LDA`).
 
 ### dasm_buf
-Exported BSS (`DASM_BUF_LEN` B: 12 on the C64 builds and c128, 16 on
+Exported BSS (`DASM_BUF_LEN` B: 12 on c64 and c128, 16 on
 m65; 15 in the CMOS mode): the output text of the last `dasm_insn`
 (§ Caveats).
 
@@ -77,7 +77,7 @@ opcode within its `dasm_view_bm` byte is cse_io's `_bit_tab`.
 
 **BSS:** `dasm_buf` (`DASM_BUF_LEN`: 12; 16 on m65) — output buffer for the disassembled
 instruction text (PETSCII + NUL); `_dasm_in` (exported, `INSN_MAX`: 3 on
-C64 builds, 5 on the m65 build) — input snapshot of the maximum-length
+the c64 and c128 builds, 5 on the m65 build) — input snapshot of the maximum-length
 instruction read at `rp_ptr2` before banking out (see Caveats); after
 the peel `_dasm_in[0]` is the base opcode.
 
@@ -239,7 +239,7 @@ modes by `DASM_BYTE_MODES`, the mode numbers and `INSN_MAX` by
   the set's longest listing and its NUL, from the format table): the
   mnemonic column (3; 4 where the set has the bit-digit keys) + 1
   (space) + the longest operand of the set's modes + NUL — 3 + 1 + 7 +
-  1 = 12 on the C64 builds and c128 (`($XX),y`, `($XXXX)`, `$XXXX,x`),
+  1 = 12 on c64 and c128 (`($XX),y`, `($XXXX)`, `$XXXX,x`),
   4 + 1 + 10 + 1 = 16 on m65 (`($XX,sp),y`), 4 + 1 + 9 + 1 = 15 in the
   CMOS mode (ZPREL `$XX,$XXXX`, `($XXXX,x)`).  `test_dasm.py` holds it
   to the oracle's longest listing.

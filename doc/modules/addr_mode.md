@@ -17,7 +17,7 @@ NUL-terminated; `expr_ptr`'s alias, so the evaluator reads and
 advances it in place), Y = 0 (offset); `_au_no_acc` (BSS, set by the
 caller); `asm_pass` (zp.s) and `asm_pc` for the forward-reference
 rule; KERNAL banked out (it calls `expr_eval_nb`).
-**Out:** X = mode index (0–15 on C64 builds; 0–19 on the m65 build —
+**Out:** X = mode index (0–15 on the c64 and c128 builds; 0–19 on the m65 build —
 [opcode_lookup.md § Mode constants](opcode_lookup.md#mode-constants)),
 `asm_opr[0..1]` = operand bytes
 (little-endian; `asm_opr` is `expr_val`'s alias, zp.s — the

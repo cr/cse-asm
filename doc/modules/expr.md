@@ -137,7 +137,7 @@ stack `_ex_stk` (198,
 `parse_mul`'s operator characters.
 
 **Depends on:** cse_io (`io_is_blank`), symtab (`sym_lookup`,
-`sym_fwd`), mem (c64: `kernal_bank_out` / `kernal_bank_in` for the
+`sym_fwd`, `fold_char_a`), mem (c64: `kernal_bank_out` / `kernal_bank_in` for the
 wrapper), strings
 (`err_str_lo` / `err_str_hi`), zp (`expr_ptr`,
 `expr_val`, `expr_wide`, `asm_pc`, `sym_name`, `sym_wide`,
@@ -160,8 +160,8 @@ factor     = '$'hex | '%'bin | decimal | '*' | label        [parse_factor]
 
 ### The operator engine
 
-One engine serves both platforms: a value is `EX_BYTES` wide (2 on the
-c64, 4 on m65) and every operator loops over its bytes.
+One engine serves every platform: a value is `EX_BYTES` wide (2 on the
+c64 and c128, 4 on m65) and every operator loops over its bytes.
 `parse_expr`, `parse_add` and `parse_mul` only recognise their
 operators (`parse_mul` by a scan of `_ex_mul_ch`, `<<` and `>>` the
 doubled character); each hands the operator's index (in Y) to `_ex_binop`, which

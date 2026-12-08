@@ -82,8 +82,9 @@ The actual emitted strings live in [`strings.s`](../../src/strings.s):
 The source assembler's line format is owned by
 [asm_src.md § Error and warning lines](asm_src.md#error-and-warning-lines).
 
-The four entry points share a single 13-byte tail (`sta asm_err_code`
-through `rts`; 14 on m65, where `ldx _asm_saved_sp` is absolute); the
+The four entry points share a single tail (`sta asm_err_code`
+through `rts`: 12 bytes on c64; 10 on m65, where `ldx _asm_saved_sp`
+is absolute and `KERNAL_BANK` empty; 9 on c128); the
 distinguishing `lda #N` is a BIT-abs skip cascade, so the three
 loaders chain into the shared store + unwind tail
 ([§ Longjmp-style unwind](#longjmp-style-unwind)).
@@ -150,7 +151,7 @@ asm_syntax_error:
 substitutes `asm_pc+2` for undefined symbols during pass 0 to allow
 forward references without a hard error), so it lives below addr_mode
 rather than in asm_src (its caller's caller): in zp.s, the zero page
-(18 access sites; the C64's held hole `$43`, the m65's base page —
+(the C64's held hole `$43`, `$4A` on c128, the m65's base page —
 [zp.md § Interface](zp.md#interface)).
 Written by `asm_src.s` at the start of each pass (and forced to 1 by
 `_vocal_fwd_err` around its `emit_error`) and set to 1 by `repl.s`'s

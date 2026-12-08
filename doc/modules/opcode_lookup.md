@@ -17,7 +17,7 @@
 
 ### asm_opcode_lookup
 **In:** `asm_pidx`, `asm_base`, `asm_mode` (all ZP; `asm_mode` 0–15
-on the C64 builds, 0–19 on m65); KERNAL banked out (the tables are
+on the c64 and c128 builds, 0–19 on m65); KERNAL banked out (the tables are
 KDATA).
 **Out:** C=0 and A = opcode byte
 (`asm_base ^ asm_delta[asm_row[asm_pidx] + asm_mode]`) if the profile
@@ -37,7 +37,7 @@ KERNAL out (Code review 9).
 
 **KDATA (generated, per CPU set):** `mn_modes_lo`, `mn_modes_hi`
 (and `mn_modes_x` on `MEGA_SUPPORT`), `asm_row`, `asm_delta`,
-`asm_oplen` — in RAM under the KERNAL on the C64 builds, so
+`asm_oplen` — in RAM under the KERNAL on the C64 build, so
 `asm_line`'s bank-out covers the lookup.
 
 **Depends on:** mn_modes (`mn_modes_lo`, `mn_modes_hi`; `mn_modes_x` on

@@ -23,7 +23,7 @@ Statements marked `MEGA_SUPPORT` describe the m65-45gs02 build.
 offsets), `asm_out` (ZP, where the bytes go), `asm_cpu` (ZP, CPU
 mode — the global enumeration of
 [build_system.md § Builds and CPU sets](../build_system.md#builds-and-cpu-sets)).
-**Out (success):** A = byte count (1–3 on the C64 builds; 1–5 on the
+**Out (success):** A = byte count (1–3 on the c64 and c128 builds; 1–5 on the
 m65 build, prefixes included), Z from it; the bytes at `[asm_out]`;
 `asm_out` advanced past them; `asm_len` = byte count.
 **Out (error):** A = 0 (Z = 1), `asm_err_code` = the category
@@ -35,16 +35,15 @@ an expression error `last_err` (expr.s) holds the detail code.
 `mode_parse` and `expr_eval_nb` clobber
 ([addr_mode.md](addr_mode.md), [expr.md](expr.md)).
 
-**m65:** `asm_out` is a far pointer and may hold
-a flat address in any bank; `asm_pc` stays the 16-bit address the
-code will run at.  At a flat REPL address `.` sets `asm_out` to the
-flat address and `asm_pc` to its low word, so a branch's offset is
-computed for the code where a far start runs it
-([repl.md § Banks](repl.md#banks-m65)).  asm_line itself does not
-change.  **c128:** `asm_out` points only at CSE's buffers — `.`
-assembles into `rp_hexbuf` and writes the bytes itself — so it is a
-plain pointer and `_asm_emit`'s store a plain `sta (asm_out),y`
-(no configuration byte, no common-RAM entry).
+**m65 and c128:** `.` assembles into `rp_hexbuf` and writes the
+bytes itself through the monitor's accessors, after the write guard
+took the instruction's every byte (`run_n_ok`); `asm_pc` is the
+16-bit address the code will run at (at a flat REPL address its low
+word, so a branch's offset is computed for the code where a far
+start runs it — [repl.md § Banks](repl.md#banks-m65)).  On m65
+`asm_out` is a far pointer, set to `rp_hexbuf` in CSE's bank; on
+c128 it is a plain pointer and `_asm_emit`'s store a plain
+`sta (asm_out),y` (no configuration byte, no common-RAM entry).
 
 `asm_line` saves the 6502 SP in `_asm_saved_sp` (the unwind point of
 [asm_err.md](asm_err.md)), banks the KERNAL out, calls
@@ -57,9 +56,9 @@ shows `;?expr ovfl`), and nothing is written at `$0000`/`$0001` (the
 CPU port).  `_asm_emit` sets `_asm_wrap` when `asm_out` wraps from
 `$FFFF` to `$0000` and refuses the next byte before it is written
 (`_asm_line_core` clears the flag first thing).  An instruction whose
-last byte is at `$FFFF` is accepted.  On c128 no
-caller reaches it: its `.` assembles into `rp_hexbuf` (and a run past
-`$FFFF` meets the write guard's vectors row).  The source
+last byte is at `$FFFF` is accepted.  On m65 and c128 no
+caller reaches it: their `.` assembles into `rp_hexbuf` (and a run past
+`$FFFF` meets the write guard).  The source
 assembler never reaches this check — it assembles into a scratch
 buffer and places the bytes itself
 ([asm_src.md § `_emit_byte`](asm_src.md#_emit_byte)).
@@ -70,7 +69,7 @@ source pass and the line-asm REPL command:
 | Caller | Path |
 |--------|------|
 | `asm_src.s::process_line` | inside `asm_assemble`'s batched bank-out (`kernal_out=1`) — `asm_line`'s bank helpers are no-ops; `asm_out` points at the scratch `_insn_out` |
-| `repl.s::dot_assemble` | single-line REPL `.` command — `asm_line`'s bank helpers do the actual KERNAL bank-out for the KDATA-table reads; `asm_out` is the target address (c64 at `$00–$7F` and c128: `rp_hexbuf`) |
+| `repl.s::dot_assemble` | single-line REPL `.` command — `asm_line`'s bank helpers do the actual KERNAL bank-out for the KDATA-table reads; `asm_out` is the target address (c64 at `$00–$7F`, m65 and c128: `rp_hexbuf`) |
 
 `asm_line` owns its KERNAL banking (a `kernal_bank_out` /
 `kernal_bank_in` bracket around the `_asm_line_core` call, through
@@ -154,7 +153,7 @@ error-category byte `asm_err_code` is BSS of asm_err.s.  `asm_tmp`
 holds the digit suffix from the word scan to zone D / E (`bit << 4 |
 1`, 0 for none — bit 0 is set in every digit-zone opcode, so the
 `ora` keeps it); zone E saves the opcode before the branch-offset
-helper (`_asm_rel8` on the C64 builds, `_asm_reld` on m65; zones B
+helper (`_asm_rel8` on the c64 and c128 builds, `_asm_reld` on m65; zones B
 and E) reuses `asm_tmp` as scratch.  The key loop writes `mn_c1`–`mn_c3`
 indexed (`mn_c1,x`): a link-time `.assert` holds them contiguous.  ZPREL's zero-page byte comes in
 `asm_tmp2` ([addr_mode.md](addr_mode.md)).
@@ -342,7 +341,7 @@ literal that fits (`#$0012`) is fine.  Not checked for an operand that
 read an undefined symbol (`expr_fwd` bit 7 — pass 0 only sizes it); on
 an IMM16 profile (`MEGA_SUPPORT`) the full word is emitted instead.
 `_asm_imm_chk` runs in the multi-mode zones (G, Q, H), before the
-mode check: on the C64 builds a wide `#` operand is `;?expr ovfl` on a
+mode check: on the c64 and c128 builds a wide `#` operand is `;?expr ovfl` on a
 key without `IMM` too (`stx #$1234`, `jsr #$1234`).
 
 ### IMM16 promotion (`MEGA_SUPPORT`)
@@ -350,7 +349,7 @@ key without `IMM` too (`stx #$1234`, `jsr #$1234`).
 `mode_parse` returns IMM for every `#expr`.  On a profile that accepts
 IMM16 and not IMM (`PHW`), asm_line promotes IMM to IMM16 and emits
 both operand bytes; elsewhere IMM stays IMM and emits the low byte, as
-on the C64 builds.  Same shape as the IMP → ACC promotion.
+on the c64 and c128 builds.  Same shape as the IMP → ACC promotion.
 
 ### Prefixes (45GS02)
 
@@ -446,7 +445,7 @@ an immediate out of range and an output wrap past `$FFFF`;
   refuses anything else.
 - `asm_cpu` values: 0=6502, 1=6510, 2=65C02, 3=4510, 4=45GS02 (one
   global enumeration).  The C64 / CMOS gate's compares are compiled
-  only into the C64 builds and the CMOS mode, the m65 gate's (4510,
+  only into the c64 and c128 builds and the CMOS mode, the m65 gate's (4510,
   45GS02) only into the m65 build, so each build compares within its
   own CPU set.
 - The classifier (mn7 and mn6) clobbers Y (Y = `mn_c2`).  `ldy #0`
