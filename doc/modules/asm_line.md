@@ -349,7 +349,9 @@ key without `IMM` too (`stx #$1234`, `jsr #$1234`).
 `mode_parse` returns IMM for every `#expr`.  On a profile that accepts
 IMM16 and not IMM (`PHW`), asm_line promotes IMM to IMM16 and emits
 both operand bytes; elsewhere IMM stays IMM and emits the low byte, as
-on the c64 and c128 builds.
+on the c64 and c128 builds.  `_asm_m65_mode` judges it, and an IMM
+that stays IMM ends there in the range check (a tail call into
+`_asm_imm_chk`).
 
 ### Prefixes (45GS02)
 

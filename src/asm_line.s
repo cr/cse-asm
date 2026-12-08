@@ -261,9 +261,10 @@ _asm_fits8:
         rts
 
 ; ── _asm_m65_mode — the m65 rules on a parsed mode ────────────────────────────
-; In: asm_mode.  Out: asm_mode, A = it; asm_pfx gains PFX_FAR.
+; In: asm_mode.  Out: asm_mode; asm_pfx gains PFX_FAR.  Clobbers A, X.
 ; Far ([e], [e],z) on the 45GS02 only (;?cpu); `#e` on a profile without
-; IMM but with IMM16 is IMM16 (asm_line.md § Prefixes, § IMM16 promotion).
+; IMM but with IMM16 is IMM16 (asm_line.md § Prefixes, § IMM16 promotion);
+; an IMM that stays IMM ends in its range check (_asm_imm_chk, a tail).
 _asm_m65_mode:
         lda _au_far
         beq @not_far
@@ -278,11 +279,10 @@ _asm_m65_mode:
         cmp #MODE_IMM
         bne @done
         jsr asm_opcode_lookup   ; C = 0: IMM
-        bcc @done
+        bcc _asm_imm_chk        ;   in range? (tail call)
         lda #MODE_IMM16
         sta asm_mode
-@done:  lda asm_mode
-        rts
+@done:  rts
 @cpu:   jmp asm_cpu_error
 
 ; ── _asm_prefixes — emit the instruction's prefixes; A kept ──────────────────
@@ -330,7 +330,8 @@ _asm_line_core:
         ; $C1–$DA (and $E1–$FA) onto $41–$5A; anything else — digit,
         ; punctuation, NUL, screen code — is `;?syntax` here, so
         ; mn_classify only ever sees 1–26 (asm_line.md § asm_line).
-        ldx #0
+        ; X counts −3..−1 (`mn_c1+3,x` wraps within the zero page); 0 after.
+        ldx #<-3
 @key:   lda (asm_ptr),y
         iny
         and #$5F
@@ -339,16 +340,15 @@ _asm_line_core:
         cmp #26
         bcs _asm_err            ; not a letter
         adc #1                  ; C=0: A = 1..26
-        sta mn_c1,x
+        sta mn_c1+3,x
         inx
-        cpx #3
         bne @key
         .assert mn_c2 = mn_c1 + 1 && mn_c3 = mn_c1 + 2, error, "mn_c1..mn_c3 not contiguous"
 
 .ifdef HAS_ZONE_D
         ; An optional digit suffix 0-7: asm_tmp = bit << 4 | 1, else 0
-        ; (bit 0 is set in every digit-zone opcode, so `ora` keeps it).
-        ldx #0
+        ; (X = 0 from the key loop; bit 0 is set in every digit-zone
+        ; opcode, so `ora` keeps it).
         lda (asm_ptr),y
         sec
         sbc #$30                ; '0'
@@ -563,14 +563,13 @@ _asm_line_core:
         jsr mode_parse          ; X = the mode
         stx asm_mode
 .ifdef MEGA_SUPPORT
-        jsr _asm_m65_mode       ; far, IMM16; A = asm_mode
-        cmp #MODE_IMM
+        jsr _asm_m65_mode       ; far, IMM16, an IMM's range
 .else
         cpx #MODE_IMM
-.endif
         bne @lookup
         jsr _asm_imm_chk
 @lookup:
+.endif
         ; Validate the mode against the effective profile and compute the
         ; opcode: base ^ delta[row[pidx] + mode] (opcode_lookup.s).
         jsr asm_opcode_lookup   ; C=0: A = opcode; C=1: mode not accepted
