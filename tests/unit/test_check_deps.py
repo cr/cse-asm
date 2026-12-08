@@ -73,6 +73,59 @@ def test_the_real_tree_keeps_the_layers():
     assert C.check(root / "src", root / "doc" / "architecture.md") == []
 
 
+GRAPH = """
+| Module | → depends on |
+|---|---|
+| top (m65) | mid (c64: `t1`), low |
+| mid / alt | (leaves) |
+"""
+
+
+def test_the_dependency_table_lists_the_imports_and_no_more(tmp_path):
+    """architecture.md § Dependency Graph against the imports (the
+    operator's ruling 4, 2026-12-08): a module the code imports from and
+    the row lacks, a module the row lists and the code does not import
+    from, a module with imports and no row — each a finding;
+    parentheses (platforms, notes) are prose."""
+    tree(tmp_path, {"top": "  .import m1, l1\n", "mid": "  .export m1\n  .import x\n",
+                    "low": "  .export l1, x\n"})
+    arch = tmp_path / "doc" / "architecture.md"
+    arch.write_text(ARCH + GRAPH)
+    assert C.table_findings(tmp_path / "src", arch) == [
+        "architecture.md § Dependency Graph: mid / alt imports from low, not listed"]
+    arch.write_text(ARCH + GRAPH.replace("| mid / alt | (leaves) |\n", ""))
+    assert C.table_findings(tmp_path / "src", arch) == [
+        "architecture.md § Dependency Graph: no row for mid (it imports from low)"]
+
+
+ZP_MD = """
+| Range | Section | Variables | Used by |
+|-------|---------|-----------|---------|
+| $02–$03 | a | `aa` (1), `bb` (1) — `cc` is prose | top, mid (m65) |
+| $04 | b | `dd` (1) | see [Flags](#flags) |
+"""
+
+
+def test_zp_used_by_names_every_importer(tmp_path):
+    """zp.md's "Used by": every module that imports one of a row's cells
+    — a cell is a backticked name with its size, `aa` (1); other
+    backticked names are prose; a row that says "see" delegates."""
+    tree(tmp_path, {"top": "  .importzp aa, cc, dd\n", "mid": "  .importzp bb\n",
+                    "low": "  .importzp aa\n"})
+    zp = tmp_path / "doc" / "modules" / "zp.md"
+    zp.write_text(ZP_MD)
+    assert C.used_by_findings(tmp_path / "src", zp) == [
+        "zp.md $02–$03: Used by lacks low"]
+
+
+def test_the_real_tables_match_the_code():
+    """The two tables over src/ itself (dev/audit_doc.py's gate 5 runs
+    them too)."""
+    root = pathlib.Path(__file__).resolve().parents[2]
+    assert C.table_findings(root / "src", root / "doc" / "architecture.md") == []
+    assert C.used_by_findings(root / "src", root / "doc" / "modules" / "zp.md") == []
+
+
 # ── audit_doc_depends_on (c): import → doc ───────────────────────────
 
 def test_unlisted_import_module_is_reported(tmp_path):

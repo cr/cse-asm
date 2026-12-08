@@ -27,7 +27,8 @@ table below; other documents point here instead of restating them.
 
 "Section" is the zp.s block the bytes are listed under; "Used by" is
 every module that `.importzp`s at least one of the block's variables
-(from the code).
+(from the code; `dev/check_deps.py` checks it — a variable is a
+backticked name with its size, `rp_ptr` (2)).
 
 | Range | Section | Variables | Used by |
 |-------|---------|-----------|---------|

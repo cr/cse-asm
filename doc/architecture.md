@@ -133,7 +133,8 @@ Generated files (do not edit — regenerate with `make tables`):
 
 Per-module dependencies, as the `.import`/`.importzp` statements of
 `src/*.s` resolve them (the module that exports each symbol: the
-edges `dev/check_deps.py`'s `scan` / `module_edges` give).  A
+edges `dev/check_deps.py`'s `scan` / `module_edges` give, and which it
+checks the table against: each row exactly its module's imports).  A
 platform in parentheses marks an edge only that platform's build
 assembles (the release objects' imports); the edges a `platform.inc`
 macro adds where it expands are not listed — `KCALL`'s `kc_<entry>`

@@ -21,6 +21,11 @@ Symbols no src file exports (linker-defined `__CODE_RUN__`, `__BORDER_RUN__` and
 friends) are ignored.  A module with imports but no layer is a
 finding too (the table must cover every module).
 
+It also checks the two tables that restate the imports (the operator's
+ruling 4, 2026-12-08): architecture.md § Dependency Graph (each row
+exactly the modules its module imports from) and zp.md's "Used by"
+(every module that imports one of the row's cells).
+
 Run:
 
     python3 dev/check_deps.py          # exit 1 on any finding
@@ -134,13 +139,74 @@ def check(src_dir, arch_path):
     return findings
 
 
+def _names(text):
+    """The module names of a table cell: parentheses (platforms, notes)
+    and backticks are prose; `mn6 / mn7` names two."""
+    return set(re.findall(r"[A-Za-z_]\w*", re.sub(r"\([^)]*\)", "", text).replace("`", "")))
+
+
+def table_findings(src_dir, arch_path):
+    """architecture.md § Dependency Graph against the imports: each
+    row's list is exactly the modules its module(s) import from, and
+    every module with imports has a row (the operator's ruling 4,
+    2026-12-08)."""
+    mods = scan(src_dir)
+    edges = module_edges(mods)
+    sec = _section(pathlib.Path(arch_path).read_text(), "Dependency Graph")
+    findings, covered = [], set()
+    for line in sec.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 2 or cells[0] in ("Module", "---") or set(cells[0]) <= set("-"):
+            continue
+        row = _names(cells[0]) & set(mods)
+        if not row:
+            continue
+        covered |= row
+        listed = (_names(cells[1]) - {"leaves", "linker", "symbols"}) & set(mods)
+        got = set().union(*(set(edges.get(m, {})) for m in row)) - row
+        where = f"architecture.md § Dependency Graph: {cells[0]}"
+        for d in sorted(got - listed):
+            findings.append(f"{where} imports from {d}, not listed")
+        for d in sorted(listed - got):
+            findings.append(f"{where} lists {d}, the code does not import from it")
+    for m in sorted(set(edges) - covered):
+        findings.append(f"architecture.md § Dependency Graph: no row for {m} "
+                        f"(it imports from {', '.join(sorted(edges[m]))})")
+    return findings
+
+
+def used_by_findings(src_dir, zp_md_path):
+    """zp.md's "Used by" names every module that imports one of the
+    row's cells — a cell is a backticked name followed by its size,
+    `name` (2); a row whose Used by says "see …" delegates."""
+    mods = scan(src_dir)
+    importers = {}
+    for m, (imps, _) in mods.items():
+        for sym in imps:
+            importers.setdefault(sym, set()).add(m)
+    findings = []
+    for line in pathlib.Path(zp_md_path).read_text().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 4 or not cells[0].startswith("$") or cells[3].startswith("see "):
+            continue
+        cellnames = set(re.findall(r"`([A-Za-z_]\w*)` \(\d", cells[2]))
+        need = set().union(*(importers.get(v, set()) for v in cellnames))
+        have = set(re.findall(r"[A-Za-z_]\w*", cells[3])) & set(mods)
+        for m in sorted(need - have):
+            findings.append(f"zp.md {cells[0]}: Used by lacks {m}")
+    return findings
+
+
 def main():
     findings = check(ROOT / "src", ROOT / "doc" / "architecture.md")
-    if not findings:
-        print("✓ Every import resolves to the same or a lower layer.")
+    tables = (table_findings(ROOT / "src", ROOT / "doc" / "architecture.md")
+              + used_by_findings(ROOT / "src", ROOT / "doc" / "modules" / "zp.md"))
+    if not findings and not tables:
+        print("✓ Every import resolves to the same or a lower layer; the "
+              "dependency table and zp.md's Used by match the imports.")
         return 0
-    print(f"✗ {len(findings)} layer findings:")
-    for f in findings:
+    print(f"✗ {len(findings)} layer findings, {len(tables)} table findings:")
+    for f in findings + tables:
         print("   " + f)
     return 1
 
