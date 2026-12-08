@@ -2820,7 +2820,8 @@ addr_arg:
 ; so its mismatch path falls through (no jmp).  Saves 3 B.  c128: the
 ; step's target is bp_view's (the RAM the program's view shows there,
 ; then bp_ok: the write guard, not RAM 0's pages 0-1); `b` takes
-; bp_addr, so the c128's bp_range_check body is empty (C8c).
+; bp_addr, so the c128 has no bp_range_check (C8c): its
+; bp_range_check_step ends on bp_view's jmp.
 ;
 ; Without the gate, step BRK arming or user bp creation could
 ; write the patched $00 byte to ROM-shadowed RAM ($A000-$BFFF
@@ -2851,8 +2852,9 @@ addr_arg:
 .endif
 .endproc
 
-.proc bp_range_check
-.ifdef PLATFORM_BANK_STATE
+.ifndef PLATFORM_BP_RAW                 ; (the c128's `b` takes bp_addr: no
+.proc bp_range_check                    ;   bp_range_check, so nothing falls
+.ifdef PLATFORM_BANK_STATE              ;   from bp_view's jmp into the next)
         ; m65: the byte the address reaches through the program's bank
         ; state, by the write guard (debugger.md § b).
         jmp bp_cpu_ok
@@ -2864,16 +2866,14 @@ addr_arg:
         ; Upper bound: addr < clip_base (workend + 1: below the clipboard
         ; and the source text).
         cpx clip_base+1
-        bcc @ok                 ; hi < clip_base.hi → in range
-        bne @oor                ; hi > clip_base.hi → out
-        cmp clip_base           ; hi == clip_base.hi → check lo
-        bcc @ok
+        bne @r                  ; hi < clip_base.hi: C=0 in; > : C=1 out
+        cmp clip_base           ; hi == clip_base.hi: C=1 at or above
+@r:     rts
 @oor:   sec
-        rts
-@ok:    clc
         rts
 .endif
 .endproc
+.endif
         .assert <WORKSTART = 0 && <HIMEM = 0, error, "the workspace gates compare high bytes"
 
 
@@ -4426,12 +4426,10 @@ dest_ok:
         lda rp_tmp
         cmp clip_base
         tya
-        sbc clip_base+1
-        bcs @no                 ; the last byte at or above clip_base
+        sbc clip_base+1         ; C=1: the last byte at or above clip_base
+        rts
 @ok:    clc
-        rts
-@no:    sec
-        rts
+@no:    rts                     ; (C=1 at each branch here)
 .endif
 .ifdef PLATFORM_M65
         jsr rec_ld
