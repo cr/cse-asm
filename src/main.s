@@ -622,10 +622,8 @@ main_loop_top:
         ; @check_post_run would take it for "just returned from
         ; userland" and report a break at the program's start.  See
         ; doc/modules/main.md § Layer 4.
-        lda warm_cont
-        beq @check_post_run
-        lda #0
-        sta warm_cont           ; consume
+        lsr warm_cont           ; consume (1 -> 0; C: it was set)
+        bcc @check_post_run
         jsr run_line            ; replay the gated command
         jmp @loop
 
@@ -868,7 +866,7 @@ main_loop:
         lda IO_CY
         beq @reject
         dec IO_CY
-        jmp io_sync
+@sync:  jmp io_sync
 @not_up:
 
         cmp #CH_CURS_DOWN
@@ -877,7 +875,7 @@ main_loop:
         cmp LAST_ROW
         bcs @reject
         inc IO_CY
-        jmp io_sync
+        bne @sync               ; (always: below the last row)
 @not_down:
 
         cmp #CH_CURS_LEFT
@@ -920,11 +918,10 @@ main_loop:
         bne @eol
 @fresh: jsr show_prompt         ; (F1 / F2: always the current address's)
 @eol:   jmp io_clear_eol
-@default:
-        lda IO_CX
-        cmp LAST_COL
+@default:                       ; A = main_key
+        ldx IO_CX
+        cpx LAST_COL
         bcs @reject
-        lda main_key
         jmp io_putc
 
 ; ── prompt_col — the cursor row's address prompt: X = the column after

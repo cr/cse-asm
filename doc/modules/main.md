@@ -695,7 +695,8 @@ handlers.
 
 **Continuation flag (`warm_cont`).**  Set by a gate
 ([repl.md § Gating pattern](repl.md#gating-pattern)) before it jumps
-to `cse_end_debug`; consumed at the next `main_loop_top` pass, which
+to `cse_end_debug` (`1`, its only value but 0); consumed at the next
+`main_loop_top` pass (`lsr`: C the flag, the cell 0), which
 replays `line_buf` through `run_line`, as RETURN does (`line_buf`
 survives every warmstart body, so the replayed command has the
 arguments the user typed); `run_line` dispatches the replayed
