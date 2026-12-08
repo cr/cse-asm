@@ -23,7 +23,7 @@ a duplicate, which asm_src reports — nonzero for a new name or an
 entry of an earlier pass; C=1 table full (probe wrapped) or name heap
 full (nothing written, `sym_fwd` undefined).  `$01` is the caller's on
 return.
-**Clobbers:** A, X, Y, `_st_hash`, `_st_idx`, `_st_nptr`; m65 also
+**Clobbers:** A, X, Y, `_st_hash`, `_st_nptr`; m65 also `_st_idx`,
 `_st_ptr`.  `_st_heap` advances when a new name is stored.
 
 If the name already exists, updates the value, width and stamp (a
@@ -44,7 +44,7 @@ was defined in an earlier pass only, so this read is a forward
 reference in the current pass.  When not found, `sym_val`,
 `sym_wide` and `sym_fwd` are unchanged.  `$01` is the caller's on
 return.
-**Clobbers:** A, X, Y, `_st_hash`, `_st_idx`, `_st_nptr`; m65 also
+**Clobbers:** A, X, Y, `_st_hash`, `_st_nptr`; m65 also `_st_idx`,
 `_st_ptr`.
 
 ### sym_clear
@@ -74,12 +74,13 @@ by asm_src (`asm_assemble`).  `sym_fwd` (1) — output of `sym_lookup`
 
 ### Memory
 
-**ZP:** c64 and c128 6 bytes — `_st_hash` (1), `_st_idx` (1), `_st_nptr` (2),
-`_st_heap` (2), and 2 held where `_st_ptr` was; m65 11 bytes —
+**ZP:** c64 and c128 5 bytes — `_st_hash` (1), `_st_nptr` (2),
+`_st_heap` (2), with a free byte where `_st_idx` was (the probe holds
+the slot in X) and 2 held where `_st_ptr` was; m65 11 bytes —
 `_st_hash` (1), `_st_idx` (2), `_st_ptr` (2), `_st_nptr` (4, a far
 pointer), `_st_heap` (2).
 
-`_st_hash` and `_st_idx` are the probe state; `_st_ptr` (m65) the
+`_st_hash` (and on m65 `_st_idx`) are the probe state; `_st_ptr` (m65) the
 slot's entry; `_st_nptr` the name pointer of the compare and the heap
 copy; `_st_heap` the name heap's write pointer.
 
@@ -388,12 +389,13 @@ The scope byte's bits 5-0 are reserved but unused.
 One probe, `sym_probe`, serves both entries: compute the hash, bank
 out, probe from the starting slot ([§ Hash function](#hash-function)).
 For each slot: empty → stop, C=1 Z=1; hash and name match
-(case-insensitive) → stop, C=0 with the slot in `_st_idx` (c64: and in
-X; m65: its entry in `_st_ptr`); otherwise the next slot, the index
-wrapping at the table's size.  Back at the starting slot → C=1 Z=0
+(case-insensitive) → stop, C=0 with the slot in X (c64, c128: held
+there through the whole probe — the KERNAL bank-out and the c128's
+heap window keep it; m65: in `_st_idx`, its entry in `_st_ptr`);
+otherwise the next slot, the index wrapping at the table's size.  Back at the starting slot → C=1 Z=0
 (the table is full).
 
-A probe step over an occupied slot of another hash is about 36 cycles
+A probe step over an occupied slot of another hash is about 27 cycles
 on the c64 (the arrays by `abs,x`) and about 70 on the m65 (the entry
 address computed from nine bits, at 40 MHz).
 

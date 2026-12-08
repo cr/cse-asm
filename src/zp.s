@@ -228,13 +228,14 @@ run_user_pending: .res 1        ; $36 main.s: MODE_* (run_state.inc), set by a
 .endif
 
 ; ── symtab.s: hash table state ────────────────────────────────────────── $37
-        .exportzp _st_hash, _st_idx, _st_nptr, _st_heap
+        .exportzp _st_hash, _st_nptr, _st_heap
 _st_hash:       .res 1          ; computed hash
 .ifdef PLATFORM_SYM_512
+        .exportzp _st_idx
 _st_idx:        .res 2          ; current probe index (nine bits: 512 slots)
 .else
-_st_idx:        .res 1          ; current probe index
-.endif
+        .res 1                  ; free: _st_idx's until the probe held the
+.endif                          ;   slot in X (a hole: no later cell moves)
 .ifdef PLATFORM_SYM_512
         .exportzp _st_ptr
 _st_ptr:        .res 2          ; the slot's entry (c64: the arrays by X)

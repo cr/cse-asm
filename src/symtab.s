@@ -53,9 +53,9 @@ SYM_SLOTS  = 256
 ; Probe-wrap detection in sym_probe catches a full table.
 
 ; ── ZP scratch ───────────────────────────────────────────
-.importzp _st_hash, _st_idx, _st_nptr, _st_heap
+.importzp _st_hash, _st_nptr, _st_heap
 .ifdef PLATFORM_SYM_512
-.importzp _st_ptr
+.importzp _st_idx, _st_ptr
 .endif
 
 SYM_P0       = $40              ; pass-0 stamp (scope bit 6)
@@ -177,10 +177,11 @@ fold_char_a:
 ; ═════════════════════════════════════════════════════════
 ; sym_probe — hash (sym_name), bank the KERNAL out, probe linearly from
 ;   the hash's slot to the name's entry or an empty slot.
-;   Out: _st_idx = the slot (c64: and X; m65: its entry in _st_ptr);
-;        C=0 found (the name's entry); C=1 Z=1 an empty slot (not
-;        found); C=1 Z=0 the table is full (the probe wrapped).
-;        Clobbers A, X, Y, _st_nptr.
+;   Out: the slot — c64, c128: X (held there through the probe; the
+;        KERNAL bank-out and HEAP_IN / HEAP_OUT keep it); m65: _st_idx,
+;        its entry in _st_ptr; C=0 found (the name's entry); C=1 Z=1 an
+;        empty slot (not found); C=1 Z=0 the table is full (the probe
+;        wrapped).  Clobbers A, X, Y, _st_nptr.
 ;   The caller has pushed its banking (BANK_PUSH) and pops it on exit.
 ; ═════════════════════════════════════════════════════════
 .proc sym_probe
@@ -202,15 +203,17 @@ fold_char_a:
         iny
         bne @hash
 @hashed:
+.ifdef PLATFORM_SYM_512
         lda _st_hash
         sta _st_idx             ; the starting slot
-.ifdef PLATFORM_SYM_512
         tya                     ; the name's length: its lowest bit is
         and #1                  ;   the slot's ninth
         sta _st_idx+1
         sta st_start_hi
+.else
+        ldx _st_hash            ; X = the starting slot
 .endif
-        KERNAL_BANK out
+        KERNAL_BANK out         ; (X kept)
 @probe:
 .ifdef PLATFORM_SYM_512
         lda _st_idx+1           ; _st_ptr = sym_table + slot x 8
@@ -231,7 +234,6 @@ fold_char_a:
         iny
         ora (_st_ptr),y         ; name_ptr = 0: an empty slot
 .else
-        ldx _st_idx
         lda sym_nhi,x           ; the name's page = 0: an empty slot
 .endif
         beq @empty
@@ -249,33 +251,35 @@ fold_char_a:
         jsr fold_char_a
         FAR_CMP _st_nptr
         bne @differ             ; they differ
+.ifdef PLATFORM_SYM_512
         tax
+.else
+        cmp #0                  ; (X is the slot)
+.endif
         beq @found              ; both ended
         iny
         bne @cmp                ; (256 equal bytes: equal)
 @found: HEAP_OUT
-.ifndef PLATFORM_SYM_512
-        ldx _st_idx             ; X = the slot again
-.endif
         clc
         rts
 @differ:
         HEAP_OUT
-@next:  inc _st_idx             ; the next slot, wrapping at the table's end
 .ifdef PLATFORM_SYM_512
+@next:  inc _st_idx             ; the next slot, wrapping at the table's end
         bne :+
         lda _st_idx+1
         eor #1                  ; the ninth bit: 511 -> 0
         sta _st_idx+1
-:
-.endif
-        lda _st_idx
+:       lda _st_idx
         cmp _st_hash
         bne @probe              ; not back at the start: keep probing
-.ifdef PLATFORM_SYM_512
         lda _st_idx+1
         cmp st_start_hi
         bne @probe
+.else
+@next:  inx                     ; the next slot, wrapping at 256
+        cpx _st_hash
+        bne @probe              ; not back at the start: keep probing
 .endif
         lda #1                  ; full: C=1 (equal), Z=0
         rts
@@ -314,18 +318,18 @@ fold_char_a:
 @fit:   tya                     ; new end = _st_heap + Y + 1 (exclusive)
         sec                     ; +1 for the NUL byte
         adc _st_heap
-        tax                     ; X = new end lo
+        tay                     ; Y = new end lo (c64, c128: X is the slot)
         lda _st_heap+1
         adc #0                  ; A = new end hi
         pha
-        cpx #<(sym_heap_end + 1)
+        cpy #<(sym_heap_end + 1)
         sbc #>(sym_heap_end + 1) ; new end - (end + 1): C=0 iff it fits
         bcs @refuse
         lda _st_heap
         sta _st_nptr            ; name address = old heap top
         lda _st_heap+1
         sta _st_nptr+1
-        stx _st_heap
+        sty _st_heap
         pla
         sta _st_heap+1
         HEAP_IN                 ; (c128: the heap in view)
@@ -333,15 +337,16 @@ fold_char_a:
 @copy:  lda (sym_name),y
         jsr fold_char_a
         FAR_STA _st_nptr
+.ifdef PLATFORM_SYM_512
         tax
+.else
+        cmp #0                  ; (X is the slot)
+.endif
         beq @copied             ; copied the NUL
         iny
         bne @copy
 @copied:
         HEAP_OUT
-.ifndef PLATFORM_SYM_512
-        ldx _st_idx             ; X = the slot again
-.endif
         lda _st_hash
         ST_STA 0, sym_hash
         lda _st_nptr
