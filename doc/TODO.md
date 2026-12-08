@@ -3992,7 +3992,7 @@ by its own loop: oplen_tbl.s's body is under `.ifdef CPU_6502` too —
 W and the doc fixes; rulings (a)–(i) as recommended; `oplen_tbl` its
 own loop.
 
-### The plain-6502 debugger path (`oplen_tbl`): the delta (2026-12-08, awaiting the operator's Go)
+### The plain-6502 debugger path (`oplen_tbl`): the delta (2026-12-08, Go given)
 
 *The operator, 2026-12-08: "Yes, oplen_tbl."*  Base: f39a5e48.
 
@@ -4037,6 +4037,8 @@ is pinned already (test_breakpoints, test_kernel_transition's `t` / `o`,
 test_c128_monitor); the retired test goes with its table.
 
 **Asks:** A, B or C.
+
+**The operator's answer (2026-12-08): "A: retire it."**
 
 ### The test suites' cleanup: the record (2026-12-08)
 
