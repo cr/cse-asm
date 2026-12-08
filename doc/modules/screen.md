@@ -102,7 +102,8 @@ theme colour instead of whatever colour BASIC left behind.
 ### theme_apply (m65)
 **In:** none (reads `theme_border`, `theme_bg`, `theme_fg`, `hl_user`)
 **Out:** `restore_colors` without the colour RAM's fill — border,
-background, the KERNAL's text colour, `hl_pal`, `io_colour`.
+background, the KERNAL's text colour, `hl_pal`, `io_colour` (its
+tail is cse_io's `io_colour_base`).
 **Clobbers:** A, X, Y, `sj_tmp`, and what `CHROUT` clobbers.
 
 `restore_colors` is `theme_apply`, then `colour_fill`.  The return
@@ -569,9 +570,9 @@ for the hardware's 80 × 50 `$D05B` = `$00`, § vic_reset).
 **Depends on:** cse_io (io_sync, scr_lo, scr_hi, _io_scr_setup,
 `_io_row_x` — the page stop's corner; on m65 the DMA helpers take a
 row's address, bank and colour offset from it —; m65 also io_geometry,
-io_home, io_kbd_flush and `_bit_tab`; c128 io_geometry, io_home, io_esc,
+io_home, io_kbd_flush, `_bit_tab` and `io_colour_base`; c128 io_geometry, io_home, io_esc,
 vdc_put, vdc_blocks, vdc_fill), zp (_io_scr; c64 and c128
-scr_src; m65 `_io_col`, `io_colour`, `hl_pal`'s storage, `scr_width`), m65 the geometry in
+scr_src; m65 `_io_col`, `hl_pal`'s storage, `scr_width`), m65 the geometry in
 cse_io's BSS (`scr_height`, `scr_last_row`, `scr_size`, through
 platform.inc's operand defines), KERNAL (m65: `CHROUT` directly).
 

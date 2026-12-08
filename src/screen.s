@@ -39,7 +39,7 @@
         .export screen_mode_set, screen_save, screen_restore
         .export screen_stash, screen_unstash
         .export colour_fill, row_copy, strip_copy, theme_apply
-        .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
+        .import io_colour_base          ; cse_io.s (cse_io.md § Colour on m65)
         .import hl_pal                  ; zp.s: the palette's storage (§ The highlighting palette)
         .import io_geometry, io_kbd_flush
         .import _bit_tab                ; theme_apply's background bit
@@ -340,10 +340,9 @@ THEME_LEN = * - theme_defaults
 :       sta hl_pal+1,x
 @unset: dex
         bpl @usr
-        lda hl_pal              ; the terminal's base colour (cse_io.md):
-        sta io_colour           ;   the foreground, 16-31 as bold — every
+        jmp io_colour_base      ; the terminal's base colour (cse_io.md):
+                                ;   the foreground, 16-31 as bold — every
                                 ;   blank's, and the glyphs' outside a span
-        rts
         .assert HL_BOLD = $40, error, "@usr: eor #$50 = and #$0F | HL_BOLD on 16-31"
 .endproc
 .endif
@@ -395,10 +394,8 @@ THEME_LEN = * - theme_defaults
         jsr vdc_blocks
 @vic:
 .endif
-.ifdef PLATFORM_KERNAL_TEXT
         lda theme_fg
-.else
-        lda theme_fg
+.ifndef PLATFORM_KERNAL_TEXT
         ; Also update the KERNAL's text-colour variable at
         ; $0286 (CHRCOLOR — page-2 RAM, part of the KERNAL
         ; work area, NOT zero page).  KERNAL CHROUT ($FFD2)
@@ -580,15 +577,12 @@ strip_copy:
 ; editor's row scrolls, hilite.md).  Clobbers A, X, Y, _io_scr,
 ; _io_col.
 row_copy:
-        sta sj_dst
-        sty sj_dst+1
+        sta sj_src              ; (the destination, swapped in below)
+        sty sj_src+1
         jsr _io_row_x           ; _io_scr = row X, its bank
-        ldx #2
-@s:     lda _io_scr,x
-        sta sj_src,x
-        dex
-        bpl @s
-        lda _io_scr+2
+        jsr _scr_dst
+        jsr _sj_swap            ; row X the source
+        lda _io_scr+2           ; the destination's bank: the screen's
         sta sj_dst+2
         lda scr_width
         sta sj_count
@@ -713,10 +707,8 @@ quote_off:
         lda #$4F                ; ESC O
         jsr io_esc
   .else
-        lda #$1B                ; ESC
-        KCALL CHROUT
         lda #$4F                ; O (numeric: 'O' under -t c64 is $CF)
-        KCALL CHROUT
+        jsr _esc
   .endif                        ; (on into vic_reset)
 .endif
 ; ═════════════════════════════════════════════════════════
@@ -848,11 +840,7 @@ set_charset = vic_reset::charset        ; $0E through BSOUT (exported: main.s)
 ; ═════════════════════════════════════════════════════════
 screen_mode_set:
   .ifdef PLATFORM_M65
-        pha
-        lda #$1B                ; ESC
-        KCALL CHROUT
-        pla
-        KCALL CHROUT
+        jsr _esc
   .endif
   .ifdef PLATFORM_C128
         ; c128: A = 'X' the other display, '4' the VIC's, '8' the VDC's
@@ -868,6 +856,15 @@ screen_mode_set:
         jsr io_geometry         ; (c128: then $D030, its tail)
         jsr vic_reset
         jmp reset_screen
+  .ifdef PLATFORM_M65
+; _esc — ESC, then A, through BSOUT (m65: quote_off's and
+; screen_mode_set's; the c128's is cse_io.s's io_esc).  Clobbers A, X, Y.
+_esc:   pha
+        lda #$1B                ; ESC
+        KCALL CHROUT
+        pla
+        KJMP CHROUT
+  .endif
 .endif
 
 ; ═════════════════════════════════════════════════════════
@@ -994,15 +991,10 @@ NL_H      = SCR_H
         ; one DMA copy of rows 1.. to row 0, one fill of the last row
         ldx #1
         jsr rows_from           ; sj_dst = row 1, sj_count = the bytes from it
-        ldx #2
-@src:   lda sj_dst,x
-        sta sj_src,x
-        dex
-        bpl @src
-        lda scr_lo
-        sta sj_dst
-        lda scr_hi
-        sta sj_dst+1
+        jsr _sj_swap            ; row 1 the source
+        ldx #0
+        jsr _io_row_x           ; row 0 the destination (its address and
+        jsr _scr_dst            ;   bank)
         jsr _scr_copy           ; ascending: the overlap is safe
         jsr _col_copy           ; the colour rows the same way
         ldx LAST_ROW
