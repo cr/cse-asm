@@ -45,7 +45,7 @@
         .import io_puthex2, io_puthex1  ; bank_dot's digits
 .endif
 
-        .import io_putc, io_puts, io_puts_tmp, io_puthex4, io_putdec_pd
+        .import io_putc, io_putsp, io_puts, io_puts_tmp, io_puthex4, io_putdec_pd
         .import io_clear_eol, newline
         .import _io_scr_setup
         .importzp _io_scr, _io_tmp
@@ -229,8 +229,7 @@ info_line_head:
         jsr io_puts
 
         ; pad the tag to column 7: at least one space
-@tpad:  lda #' '
-        jsr io_putc
+@tpad:  jsr io_putsp
         lda IO_CX
         cmp #7
         bcc @tpad
@@ -258,8 +257,7 @@ info_line_head:
         lda rp_cnt
         ldx rp_cnt+1
         jsr io_puthex4
-        lda #' '
-        jmp io_putc
+        jmp io_putsp
 
 .if .defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE))
 ; bank_dot — the bank (A: $00-$13) in hex, the fewest digits, and '.':
@@ -298,8 +296,7 @@ out_line:
         ldx #>str_tag_out
         jsr _tag_excl
         jsr _range_core         ; head + "NNNNNb"
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         pla
         tax
         pla

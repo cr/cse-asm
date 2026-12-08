@@ -15,7 +15,7 @@
 CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .include "platform.inc"
         .export io_init
-        .export io_putc, io_repc, io_puts, io_puts_tmp
+        .export io_putc, io_putsp, io_repc, io_puts, io_puts_tmp
         .export pet_to_scr, scr_to_pet
         .export io_puthex4, io_puthex2, io_puthex1, io_putdec, io_putdec_pd
         .export io_utoa, dec_buf
@@ -662,8 +662,11 @@ io_is_tab:
         cmp #$09
 :       rts
 
+; ── io_putsp — a blank at the cursor (io_putc's, A = $20) ───
 ; ── io_putc — write PETSCII char at cursor, advance ─────────
 ; A = PETSCII char
+io_putsp:
+        lda #$20
 io_putc:
         jsr pet_to_scr         ; A = screen code
 io_putsc:                       ; A = a screen code (io_puthex1's)

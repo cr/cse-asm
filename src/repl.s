@@ -55,7 +55,7 @@
 .endif
 
 ; ── Imports: cse_io.s ──────────────────────────────────────
-        .import io_putc, io_repc, io_puts, scr_to_pet
+        .import io_putc, io_putsp, io_repc, io_puts, scr_to_pet
         .import io_puthex4, io_puthex2, io_putdec, io_putdec_pd
         .import io_clear_eol
         .import io_getc, io_sync
@@ -1713,8 +1713,7 @@ map_row:
         tax
         lda #$FF
         jsr io_puthex4
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         lda #SPC_FLAT
         sta tmp_flat
         lda map_flat+1
@@ -2023,8 +2022,7 @@ map_row:
         dex
         lda #$FF
         jsr io_puthex4
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         lda map_run             ; the RAM there, as a raw bank address
         lsr
         lsr
@@ -2323,9 +2321,8 @@ query_user:
 @yes:   sec
         rts
 .ifdef PLATFORM_COLOUR_CELLS
-@cell:  lda #$20                ; a blank in io_colour at the cursor,
-        jsr io_putc             ;   the cursor kept
-        dec IO_CX
+@cell:  jsr io_putsp            ; a blank in io_colour at the cursor,
+        dec IO_CX               ;   the cursor kept
         rts
 .endif
 
@@ -3133,8 +3130,7 @@ c_val = rp_tmp2                         ;   the byte read
         ldx c_k
         jsr @colour
         jsr io_puthex2
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         ldx c_k
         lda c_noff,x
         clc
@@ -3154,8 +3150,7 @@ c_val = rp_tmp2                         ;   the byte read
         jsr io_putc
         ldx #0
 @cmd:   stx c_k
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         ldx c_k
         jsr @colour
         jsr io_puthex2
@@ -3487,8 +3482,7 @@ zp_ea:
         sty rp_tmp              ; Y across the printers
         cpy rp_save
         bcs @pad
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         ldy rp_tmp
         FAR_LDA rp_ptr2
         jsr io_puthex2
@@ -3542,8 +3536,7 @@ zp_ea:
 
         lda #'.'
         jsr io_addr_cmd
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
 
         ; emit_hex_cols(rp_ptr2 already set, olen, INSN_MAX)
         pla                     ; olen
@@ -3644,8 +3637,7 @@ zp_ea:
   .else
         bcc @semi
   .endif
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
 @semi:
 .endif
 .ifdef PLATFORM_FLAT
@@ -3715,8 +3707,7 @@ mem_row:
         ldx #3
 :       jsr put_reg             ; " s:xx"
 .endif
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
 
         lda reg_p
         sta rp_tmp2
@@ -3758,8 +3749,7 @@ mem_row:
 ; (reg_a + X, asm_line.s's order); returns X + 1.  Clobbers A, Y, rp_tmp.
 put_reg:
         stx rp_tmp
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         ldx rp_tmp
         lda reg_labels,x
         jsr io_putc
@@ -3831,8 +3821,7 @@ show_break_result:
         bne @no_slot
         lda dbg_bp_hit
         bmi @no_slot
-        lda #' '
-        jsr io_putc
+        jsr io_putsp
         lda dbg_bp_hit
         clc
         adc #'1'

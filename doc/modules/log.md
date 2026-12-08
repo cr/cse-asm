@@ -168,7 +168,7 @@ repl.s's `io_addr`'s (exported; `PLATFORM_FLAT` without
 `PLATFORM_WIDE`: the m65's wider prefix is repl.s's `put_bank`).
 **Clobbers:** A, X, Y.
 
-**Depends on:** cse_io (`io_putc`, `io_puts`, `io_puts_tmp`, `io_putdec_pd`,
+**Depends on:** cse_io (`io_putc`, `io_putsp`, `io_puts`, `io_puts_tmp`, `io_putdec_pd`,
 `io_puthex4`, c128 `io_puthex2` / `io_puthex1`, `io_clear_eol`, `_io_scr_setup`, `_io_scr`, m65
 `io_colour_base`), screen (`newline`), zp (`rp_tmp`, m65 `io_colour`, `hl_pal`, `rp_ptr`, `rp_ptr2`, `rp_addr`, `rp_cnt`,
 `rp_save2`, `_info_mode`, `fk_chain`),

@@ -286,6 +286,16 @@ SHIFT+SPACE as `$A0`.
 - Modify CUR_ROW
 - Scroll the screen
 
+### io_putsp
+
+**In:** none
+**Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
+
+**Behavior:** `io_putc` of a blank: `lda #$20` falling into it — the
+same cell, postconditions and `Does NOT` as `io_putc`.  For the
+REPL's and log.s's column blanks (the `m` / `.` / `r` rows, the map
+rows, `C`, a tag's pad).
+
 ### io_puts
 
 **In:** A/X = pointer to NUL-terminated PETSCII string
