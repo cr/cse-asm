@@ -6981,20 +6981,20 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ldy #0
 @C_count:                       ; Y = the hex digits, at most THEME_N
         jsr is_hex_at_ptr1
-        bcs @C_eoi
+        bcs @C_short
         iny
         cpy #THEME_N
         bcc @C_count
-@C_eoi:
+        .byte $2C               ; THEME_N digits: (bit $00A0) over the ldy
+@C_short:
+        ldy #0                  ; fewer: from the first digit, `;?syntax`
         ; Reject trailing garbage BEFORE any color is applied: from
         ; rp_ptr+Y only white space, then NUL or ';' (pop-trick) — a
         ; syntax error discards the command without touching the theme.
         sty rp_save
         jsr _require_eoi_or_err
-        ldy rp_save             ; none: show; exactly THEME_N: the theme;
-        beq @C_show             ;   any other count: `;?syntax`
-        cpy #THEME_N
-        bne @C_syn
+        ldy rp_save             ; none: show; THEME_N: the theme
+        beq @C_show
         ldx #THEME_N - 1
 @C_lp:  dey
         jsr hex_val_at_ptr1     ; (keeps X, Y)
@@ -7006,7 +7006,6 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @C_show:
         jsr show_theme_colors
         jmp io_clear_eol
-@C_syn: jmp _syntax_err
 .endif
 
 @h_a:   ; a — assemble source.  Per debugger.md § dbg_reason ×

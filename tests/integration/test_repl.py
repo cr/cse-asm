@@ -765,7 +765,7 @@ class TestColorApply:
         assert cpu.memory[0xD021] & 0x0F == want[1]
         assert cpu.memory[0xD800] & 0x0F == want[2]
 
-    @pytest.mark.parametrize("cmd", ["C 6", "C 06", "C 0e6f"])
+    @pytest.mark.parametrize("cmd", ["C 6", "C 06", "C 0e6f", "C 0x", "C 0e6x", "C 0e6 1"])
     def test_another_count_is_refused(self, rsyms, cmd):
         cpu = make_cpu(rsyms)
         self._set(cpu, 1, 2, 3)
