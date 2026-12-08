@@ -116,19 +116,16 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import run_over                ; debugger.s: end_debug_body's
 .endif
 .ifdef PLATFORM_BP_RAW
-        .import dbg_step_find           ; breakpoints.s: the step slots' bytes
         .import ram_at_view             ; debugger.s: the RAM a PC is fetched from
 .endif
         .import save_userland_state, restore_userland_state
         .import run_user
         .import brk_stub
-        .import dbg_bp_find
+        .import dbg_bp_find, dbg_step_find
         .import unpatch_all
         .import step_next_pc, arm_step_bp
         .importzp step_state, step_remaining    ; zp.s
-        .import step_bp
 .ifdef PLATFORM_BANK_STATE
-        .import dbg_step_find           ; breakpoints.s: the step slots' bytes
         .import seed_bank_state         ; debugger.s: take_break's session end
         .import log_warn, str_stk_0, str_map_warn ; take_break's rows
         .importzp um_map                ; zp.s: the stub's miss marker
@@ -1269,39 +1266,22 @@ cse_brk_handler:
         bcc handler_finalize
 
 @not_bp:
-        ; Step BRK match?  (c64: step_bp = bp_table + 32; last 2 slots.)
+        ; Step BRK match?  (the step slots: bp_table's last two)
         lda step_state
         beq handler_finalize    ; not stepping — unplanned user BRK
         lda step_remaining
         ora step_remaining+1
         beq handler_finalize    ; stepping done, finalise
 
-.ifdef PLATFORM_FLAT
-        lda brk_pc              ; the break's physical byte against the
-        ldx brk_pc+1            ;   step slots' (breakpoints.md)
-  .ifdef PLATFORM_BP_RAW
+        lda brk_pc              ; the break's byte (m65, c128: physical)
+        ldx brk_pc+1            ;   against the step slots' (breakpoints.md)
+.ifdef PLATFORM_BP_RAW
         jsr ram_at_view         ; c128: its RAM first (rp_ptr)
         bcs handler_finalize
-  .endif
+.endif
         jsr dbg_step_find
         bcs handler_finalize    ; not a step slot's
-.else
-        ldx #4                  ; the two step slots, 4 bytes apart
-@slot:  lda step_bp,x
-        cmp brk_pc
-        bne @next
-        lda step_bp+1,x
-        cmp brk_pc+1
-        beq @chain
-@next:  dex
-        dex
-        dex
-        dex
-        bpl @slot
-        bmi handler_finalize    ; (always)
-.endif
 
-@chain:
         ; Step chain iteration.  Sequence:
         ;   1. Unpatch current step_bp so step_next_pc sees the
         ;      original opcode at brk_pc.

@@ -46,14 +46,14 @@
         .export bp_table, step_bp
         .export dbg_bp_hit
         .export dbg_bp_set, dbg_bp_del, dbg_bp_clear
-        .export dbg_bp_find
+        .export dbg_bp_find, dbg_step_find
         .export patch_all, unpatch_all
         .export dbg_step_clear
 .ifdef PLATFORM_WIDE
         .export dbg_bp_set_flat, step_bp_arm
 .endif
 .ifdef PLATFORM_FLAT
-        .export dbg_step_find, bp_slot_put, slot_offset
+        .export bp_slot_put, slot_offset
 .endif
 .ifdef PLATFORM_BP_RAW
         .import raw_acc, raw_rts, rawc_v, raw_page, raw_idx     ; cse_io.s: the raw window
@@ -321,16 +321,16 @@ dbg_bp_find_flat:
         sta rp_ptr
         stx rp_ptr+1
 .endif
-        ldy #0
         ldx #0
+        ldy #BP_SLOTS
+; bp_search — Y slots from slot X up for rp_ptr's address: C=0 the first
+; match (A = BP_SLOTS - Y at it: dbg_bp_find's slot number), else
+; bp_none's.  Clobbers A, X, Y.
+bp_search:
 @loop:  SLOT_EQ_X
-        bne @next
-        tya
-        clc
-        rts
-@next:  NEXT_SLOT_X
-        iny
-        cpy #BP_SLOTS
+        beq bp_found
+        NEXT_SLOT_X
+        dey
         bne @loop
 ; bp_none — A = $FF, C = 1: dbg_bp_find's miss, dbg_bp_set's full table,
 ; dbg_bp_del's bad slot.
@@ -338,6 +338,27 @@ bp_none:
         lda #$FF
         sec
         rts
+bp_found: tya                    ; C = 1 (the equal compare): A := BP_SLOTS - Y
+        eor #$FF
+        adc #BP_SLOTS
+        clc
+        rts
+
+; ── dbg_step_find — is the CPU address A/X (a break's PC) one of the
+; step slots' (m65, c128: their physical bytes)?  C=0 yes (A not
+; meaningful).  c128: rp_ptr the RAM byte already (main.s, through
+; debugger.s's ram_at_view).  Clobbers A, X, Y, rp_ptr.
+dbg_step_find:
+.ifdef PLATFORM_WIDE
+        jsr bp_to_flat
+.endif
+.ifndef PLATFORM_FLAT
+        sta rp_ptr
+        stx rp_ptr+1
+.endif
+        ldx #BP_SLOTS * SLOT_SIZE
+        ldy #STEP_SLOTS
+        bne bp_search           ; (always)
 
 ; ── patch_all ──────────────────────────────────────────────────────────
 ; Patch every enabled, not-yet-patched slot (bp + step): save original
@@ -454,25 +475,6 @@ bp_to_flat:
 .endif
 
 .ifdef PLATFORM_FLAT
-; ── dbg_step_find — is the CPU address A/X (a break's PC) one of the
-; step slots' physical bytes?  C=0 yes.  c128: rp_ptr the RAM byte
-; already (main.s, through debugger.s's ram_at_view).  Clobbers A, X, Y, rp_ptr.
-dbg_step_find:
-  .ifdef PLATFORM_WIDE
-        jsr bp_to_flat
-  .endif
-        ldx #BP_SLOTS * SLOT_SIZE
-        ldy #STEP_SLOTS
-@lp:    SLOT_EQ_X
-        bne @no
-        clc
-        rts
-@no:    NEXT_SLOT_X
-        dey
-        bne @lp
-        sec
-        rts
-
 ; ── slot_eq — Z = 1 when slot X's flat address (m65 4 bytes, c128 3)
 ; is rp_ptr's.  Clobbers A.
 slot_eq:

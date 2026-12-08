@@ -749,7 +749,7 @@ Then:
 4. `dbg_bp_hit := dbg_bp_find(brk_pc)` (the slot, `$FF` on a miss);
    a hit → `handler_finalize`.
 5. Stepping (`step_state ≠ 0`), `step_remaining ≠ 0` and `brk_pc`
-   equals step slot 8 or 9 (m65: `dbg_step_find`, the break's
+   equals step slot 8 or 9 (`dbg_step_find`; m65, c128: the break's
    physical byte against the step slots') → chain: `unpatch_all`,
    `step_next_pc`, `step_targets_check` (a target out of range ends
    the chain: `step_state` bit 7 set for the panel's `;!range`,

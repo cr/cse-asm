@@ -151,7 +151,9 @@ untouched.
 **Clobbers:** A, X, Y, `rp_ptr`.
 
 Linear scan over slots 0–7.  The first exact address match wins
-(`$0000` matches the first empty slot).
+(`$0000` matches the first empty slot).  The scan is `bp_search` (Y
+slots from slot X up, Y counting down; at a match `A = BP_SLOTS − Y`,
+the slot), which `dbg_step_find` shares.
 
 ### patch_all
 **In:** none
@@ -232,11 +234,15 @@ layer above) and call these.  Caller: `repl.s::cmd_brk` calls
 `dbg_bp_set_flat` for a flat literal (`b H.AAAA`).  `dbg_bp_find_flat`
 is internal (not exported): `dbg_bp_set_flat` runs it first.
 
-### dbg_step_find (m65, c128)
-**In:** A = addr lo, X = addr hi (a break's PC)
-**Out:** C=0 when the address, translated through the program's bank
-state, is one of the step slots' flat addresses; C=1 not.
+### dbg_step_find
+**In:** A = addr lo, X = addr hi (a break's PC); c128: `rp_ptr` the
+RAM byte already (`ram_at_view`)
+**Out:** C=0 when the address (m65: translated through the program's
+bank state; m65, c128: the flat address) is one of the step slots'
+(8, 9); C=1 not.  A is not meaningful on a match.
 **Clobbers:** A, X, Y, `rp_ptr`.
+
+`bp_search` over the two step slots, as `dbg_bp_find` over slots 0–7.
 
 Caller: `main.s::cse_brk_handler`, to tell a step BRK from any other.
 
@@ -265,8 +271,8 @@ Caller: `debugger.s::arm_step_bp`.
 **BSS (41 bytes; 51 on c128, 61 on m65):** `bp_table` (40), `dbg_bp_hit` (1) on
 c64; on c128 `bp_table` (50), `dbg_bp_hit` (1); on m65 `bp_table` (60),
 `dbg_bp_hit` (1).  Exported: `bp_table` (read by `repl.s`'s `b` listing),
-`step_bp` (the alias; written by `debugger.s::arm_step_bp`, compared
-by the c64 BRK handler in `main.s`) and `dbg_bp_hit`.
+`step_bp` (the alias; written by `debugger.s::arm_step_bp`) and
+`dbg_bp_hit`.
 
 **ZP:** none owned; `rp_ptr` is the scratch for the address-indirect
 reads and writes; on c128 and m65 zp.s's `bp_tmp` (1: `slot_offset`'s
