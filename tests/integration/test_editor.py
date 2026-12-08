@@ -736,7 +736,7 @@ def test_end_on_a_long_last_line_leaves_the_users_memory_alone(session):
 
 
 # ── The clipboard and the line moves: editor.md § Clipboard and line
-# moves, its contract matrix (editor_clip.py; m65 runs five of its cases) ─
+# moves, its contract matrix (editor_clip.py; m65 runs seven of its cases) ─
 
 import editor_clip                                 # noqa: E402
 from test_kernel_transition import session        # noqa: E402,F401  (the REPL check)

@@ -38,8 +38,8 @@ and symtab ZP (via `update_workend` → `sym_define`, see
 **Out:** REPL screen and cursor saved, editor drawn, `state = ST_EDIT`.
 Editor cursor and scroll position are the ones left at the last
 `leave_editor` (BSS, not reset).  Steps in § Mode switching.
-**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `read_ptr` (= save_ptr);
-growth on the empty-buffer seed.
+**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `read_ptr` (= save_ptr),
+`rp_ptr2` (`ed_render_status`'s); growth on the empty-buffer seed.
 
 ### ed_here
 **In:** — (`ed_cur_line` true).  **Out:** the cursor at col 0 of its
@@ -83,7 +83,9 @@ every key, RUN/STOP and F1–F3 included, but HELP
 **Out:** the key's edit or move applied (§ Keystroke dispatch), the
 affected rows and status bar redrawn, KERNAL cursor synced to the
 editor cursor.  A refused key blips (`io_blip`) and changes nothing.
-**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `read_ptr`; growth.
+**Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `read_ptr`, `rp_ptr2`
+(`ed_render_status`'s), `cb_line` / `cb_s` / `cb_t` (the C= keys),
+`expr_ptr` / `expr_val` (the go-to); growth.
 
 ### ed_render_status
 **In:** none
@@ -164,17 +166,17 @@ layout](gap_buffer.md#buffer-layout)).
 | `ed_dirty` | 1 | buffer modified (cross-module flag: written by gap_buffer.s on every edit and by editor.s; read by repl.s's unsaved-changes gates) |
 | `state` | 1 | `ST_EDIT` / `ST_REPL`, set by `enter_editor` / `leave_editor` |
 | `cur_project_name` | 17 | shown in the status bar; cleared by `ed_new`; on m65 zp.s's BSS, not the base page |
-| `ed_cur_col` | 1 | cursor visual column (0-based, ≤ `LAST_COL`); c64 ZP `$57` (zp.s: 26 access sites), m65 editor.s's BSS, in `ed_init`'s run |
-| `ed_prompt` | 1 | the open prompt: 0 none, 1 find, 2 go-to (§ Find and go-to); read by `ed_handle_key` and main.s (RUN/STOP, F1–F3), cleared by `refresh_body` (main.md).  c64 ZP `$7C`, m65 zp.s's BSS |
-| `ed_quote` | 1 | F3's quote mode: 0 off (the default, the C= letters are commands), nonzero on — the C= letters type their graphics (§ Keystroke dispatch).  Toggled by main.s (F3); read by `ed_handle_key` and `ed_render_status` (the marker).  c64 ZP `$7E`, m65 zp.s's BSS |
-| `ed_undo` | 1 | what C=+Z can undo: 0 / 1 nothing, 2 a cut, 3 a cut of the last lines, 4 a paste, 5 a move up, 6 a move down (§ Clipboard and line moves, Undo).  Written by `ed_clip_key` and by gap_buffer.s's `gb_insert` / `gb_backspace` (1) and `gb_init` (0).  c64 ZP `$7F`, m65 zp.s's BSS |
+| `ed_cur_col` | 1 | cursor visual column (0-based, ≤ `LAST_COL`); c64 ZP `$57`, c128 ZP `$5E` (zp.s), m65 editor.s's BSS, in `ed_init`'s run |
+| `ed_prompt` | 1 | the open prompt: 0 none, 1 find, 2 go-to (§ Find and go-to); read by `ed_handle_key` and main.s (RUN/STOP, F1–F3), cleared by `refresh_body` (main.md).  c64 ZP `$7C`, c128 `$82`, m65 zp.s's BSS |
+| `ed_quote` | 1 | F3's quote mode: 0 off (the default, the C= letters are commands), nonzero on — the C= letters type their graphics (§ Keystroke dispatch).  Toggled by main.s (F3); read by `ed_handle_key` and `ed_render_status` (the marker).  c64 ZP `$7E`, c128 `$84`, m65 zp.s's BSS |
+| `ed_undo` | 1 | what C=+Z can undo: 0 / 1 nothing, 2 a cut, 3 a cut of the last lines, 4 a paste, 5 a move up, 6 a move down (§ Clipboard and line moves, Undo).  Written by `ed_clip_key` and by gap_buffer.s's `gb_insert` / `gb_backspace` (1) and `gb_init` (0).  c64 ZP `$7F`, c128 `$85`, m65 zp.s's BSS |
 
 ### BSS variables
 
 | Name | Size | Role |
 |------|------|------|
 | `ed_cur_line` | 2 | cursor line (0-based) |
-| `ed_top_line` | 2 | line number at screen row 0 (`ed_cur_line`, `ed_mark1`, `ed_top_line` — on m65 with `ed_cur_col` between: one run, `ed_init`'s loop zeroes it; on c64 `ed_init` zeroes the ZP `ed_cur_col` beside the loop; on c128 the run is zp.s's page tail, `$89–$8E`, in the same order: `ed_init`'s loop and the `,x` reads of `ed_cur_line` / `ed_mark1` keep their offsets) |
+| `ed_top_line` | 2 | line number at screen row 0 (`ed_cur_line`, `ed_mark1`, `ed_top_line` — on m65 with `ed_cur_col` between: one run, `ed_init`'s loop zeroes it; on c64 `ed_init` zeroes the ZP `ed_cur_col` beside the loop; on c128 the run is zp.s's page tail, `$87–$8C`, in the same order: `ed_init`'s loop and the `,x` reads of `ed_cur_line` / `ed_mark1` keep their offsets) |
 | `_load_overflow` | 1 | sticky flag: set if `gb_insert` failed during `ed_load_source` |
 | `repl_cur_x` | 1 | saved REPL cursor column |
 | `repl_cur_y` | 1 | saved REPL cursor row |
@@ -186,7 +188,7 @@ layout](gap_buffer.md#buffer-layout)).
 | `cb_eof` | 1 | the selection ends the text (no CR after it) |
 
 The clipboard's three hot cells are zp.s's (the C64's held holes
-`$3F`, `$39`, `$7A`; the m65's base page; [zp.md](zp.md)), one byte
+`$3F`, `$39`, `$7A`; the c128's `$45`, `$3F`, `$80`; the m65's base page; [zp.md](zp.md)), one byte
 shorter at each of their ~100 access sites:
 
 | Name | Size | Role |
@@ -238,15 +240,15 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `_at_gap` | `ed_scr` | Z=1 when `ed_scr` = `gap_lo` | the forward walks' end at the cursor (`visual_col`, the tab strips; not `skip_gap_scr`, the render loop's: its cycles); clobbers A |
 | `line_vwidth` | `ed_scr` = line start | A = width | visual width up to CR/EOF; `$FF` on 8-bit overflow |
 | `line_vwidth_from` | `ed_scr`, X = a column | A = width | `line_vwidth` from column X (`_ins_capped`: the rest of a line after a byte's column) |
-| `_cap_col` | — | `ed_cur_col` | the cursor's column, at most `LAST_COL` (§ Long lines, *The capped column*); clobbers A, X, Y |
-| `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65: from the right edge, `_ed_status_right`): two `io_utoa` conversions, each cell written once from `dec_buf` (the column + 100, so its tens digit keeps a leading zero); clobbers A, X, Y |
+| `_cap_col` | — | `ed_cur_col` | the cursor's column, at most `LAST_COL` (§ Long lines, *The capped column*); clobbers A, X, Y, `ed_scr` |
+| `ed_status_pos` | — | — | the cursor's position in the status bar, cols 33–39 (m65, c128: from the right edge, `_ed_status_right`): two `io_utoa` conversions, each cell written once from `dec_buf` (the column + 100, so its tens digit keeps a leading zero); clobbers A, X, Y, `ed_scr`, `io_utoa`'s `_io_tmp` |
 | `_ed_status_right` (m65, c128) | — | `ed_scr` = the status row + (width − 40): the next row's start − 40 | the c64 bar's cols 19–39 anchored to the right edge; clobbers A, X |
 | `ed_status_free` (c64) | `ed_scr` = the status row | — | `workend` = `clip_base − 1` in cols 29–32, through `st_hex4`; cold code (KCODE, with `st_hex4`): `ed_render_status` brackets the call with `KERNAL_BANK out` / `in` — cold code calls `ed_render_status` too, and inside its `CCALL` the bank helpers are no-ops, where a nested `CCALL` would bank the KERNAL in under it (mem.md § Caveats); clobbers A, X, Y, `ed_tmp` |
 | `st_hex4` (c64) | `ed_tmp`, `ed_scr`, Y = a column | Y + 4 | `ed_tmp` as four reversed hex digits at (`ed_scr`),Y; clobbers A, X |
 | `ed_clip_key` | X = the key's index in `clip_keys` | C=1 done, C=0 refused | the thirteen C= keys (`clip_keys`: B X C K J V F G U D T E Z) through a jump table (§ Clipboard and line moves, § Find and go-to, § Page, top and end) |
 | `ed_prompt_key` | A = the key | — | the open prompt's key (§ Find and go-to); it blips a refusal itself.  The keys that end it are `pr_ends`' seven: RUN/STOP and ESC, then the five of `ed_keys` (the cursor keys, HOME) |
 | `_printable` | A = a key | C=1 for `$20`–`$7E` and `$C1`–`$DA` | the printable keys: `ed_handle_key`'s (before its quote-mode `$A1`–`$BF`) and the find prompt's; A, X, Y kept |
-| `_pr_draw` | — | — | the prompt field: the keyword and the text typed, status cols 1–17 |
+| `_pr_draw` | — | — | the prompt field: the keyword and the text typed, status cols 1–19 (the keyword 1–5, the text from 6, reversed blanks to 19) |
 | `_search` | A = 0 from the find position (`PR_POS`), 1 after it | C=1 found, `cb_s` = the match | the find's text, wrapping, the gap stepped over (`_next`, `_match`) |
 | `_next` | `cb_s` | `cb_s` = the next position | the text's end, then its start; the gap stepped over; clobbers A |
 | `_match` | `cb_s` | C=1 when the find's text (`PR_TEXT`) is the text at `cb_s` | walks `ed_scr` through `skip_gap_scr`: over the gap, not past the text's end; clobbers A, X, Y, `ed_scr` |
@@ -270,7 +272,8 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `copy_1000` (c64, c128) | `save_ptr`, `ed_scr` | — | 1000 bytes from (`save_ptr`) to (`ed_scr`), ascending, with the I/O switched out (the REPL screen save is the RAM under the I/O): c64 `$01` = `$34`, the caller's `$01` put back; c128 common RAM's bottom widened to 4 K and `$FF00` = `$7F` (`inc $D506`, `inc $FF00`), so bank 0's screen and bank 1's RAM under the I/O are both in view, then `$7E` and `$04` back; c128 in 80 columns the VDC's block copy instead (its screen page to `$1000` when `save_ptr` is at the screen, else back — told by bit 4 of `save_ptr`'s page: clear in the screen's `$04`, set in `REPL_SCREEN`'s `$D0–$DF`), the pointers rewritten |
 
 `BUF_END` / `BUF_FLOOR` from platform.inc: the linker's
-`__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65; both
+`__BORDER_RUN__` / `__BUF_FLOOR__` on c64, constants on m65, the
+linker's `__KBSS_RUN__` (bank 1) and `$0400` on c128; both
 page-aligned, so the `BUF_END` compares read the high byte only
 ([gap_buffer.md § Buffer layout](gap_buffer.md#buffer-layout)).
 
@@ -279,7 +282,8 @@ ed_read_byte, gb_insert,
 gb_backspace, gb_cursor_left, gb_cursor_right, gb_home, gb_at_base,
 gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len,
 update_workend; m65 clip_base, ed_total_lines), cse_io (io_sync,
-io_blip, io_is_tab, pet_to_scr, io_utoa, dec_buf, scr_lo, scr_hi), mem (c64:
+io_blip, io_is_tab, pet_to_scr, io_utoa, dec_buf, scr_lo, scr_hi; c128
+vdc_move), mem (c64:
 cold_enter, cold_leave, kernal_bank_out, kernal_bank_in), expr (parse_decimal: the go-to's number),
 disk (disk_save_seq, disk_load_seq,
 disk_seq_bytes, disk_seq_lines, fs_unit: the status bar's unit), screen (m65: screen_save,
@@ -532,7 +536,7 @@ means: `io_blip`, nothing changes.
 `ed_quote`.  While it is set the thirteen C= / MEGA keys above are no
 commands: they and every other C= letter ($A1–$BF) are printables,
 inserted as their PETSCII graphic.  The status bar shows an inverted
-`q` in col 18 (§ Screen layout).  F1 and F2 leave the editor
+`q` in col 20 (§ Screen layout).  F1 and F2 leave the editor
 ([main.md § Layer 4](main.md#layer-4-main_loop-event-loop)); F1–F3
 inside a prompt are refused by it.
 
@@ -648,8 +652,8 @@ width changes: `st_free` holds `work:`, and 40 columns draw its `w`
 alone, beside the colon), `LLLL,CC` at W − 7 … W − 1 —
 so in 40 columns the bar is the c64 bar and in 80 columns the gap
 between is blank.  The work field shows the program region,
-`workstart`–`workend` (`2000`–`BFFF`): fixed on m65, because the source
-text is not in bank 0.  The screen save around the editor is the
+`workstart`–`workend` (`2000`–`BFFF`; c128 `1C00`–`FEFF`): fixed on m65
+and c128, because the source text is not in bank 0.  The screen save around the editor is the
 mode's width × height
 ([platform_layer.md § Screen save](../platform_layer.md#screen-save)).
 `ESC 4` / `5` / `8` do not switch the mode while the editor runs:
@@ -671,7 +675,8 @@ outlive the editor between visits, the mode may not: on entry a
 column past the last column puts the cursor at its line's start
 (`gb_home`), and a cursor row at or below `ED_ROWS` makes the
 cursor's line the top of the view (as the DEL join's top adjustment).
-The source is not changed.
+The source is not changed.  The c128 runs the same code
+(`PLATFORM_GEOMETRY`) across its 40 / 80 switch (`ESC X`).
 
 **The m65 bodies.**  The screen save is screen.s's `screen_save` /
 `screen_restore` (one DMA copy of the mode's width × height, and one of
@@ -743,6 +748,7 @@ invariant — so no other code needs to check it:
 | RIGHT | Refused when the step would end past col 39: the column after it is `ed_cur_col` + the width of the byte it crosses (a tab crosses up to `TAB_WIDTH` columns at once — from col 32 a tab would land on col 40, the next screen row). |
 | LEFT, HOME | Toward col 0 only. |
 | UP, DOWN | `advance_to_vcol(ed_cur_col)`: stops at the line's end or before a byte that would overshoot, so never past the column it left. |
+| Entering after a mode change | A column past the last one puts the cursor at its line's start (§ On m65). |
 
 **The capped column.**  Find, END and the DEL join place the cursor
 at a byte of the text, not by a column; the column that byte has may
@@ -750,10 +756,8 @@ be past 39 on a long line.  One rule places all three: when it is,
 the cursor goes to the line's start and then right to col 39
 (`advance_to_vcol(LAST_COL)`), so the gap and `ed_cur_col` stay in
 step and the cursor is on the `>`.  `_cap_col` is the rule's one body;
-LEFT, RIGHT and DEL inside a line store their column through it too —
+LEFT and DEL inside a line store their column through it too —
 never past 39 there, so only its first half runs.
-
-| Entering after a mode change | A column past the last one puts the cursor at its line's start (§ On m65). |
 
 **Long lines.**  A line wider than 39 columns is rendered clipped: a
 normal-video `>` ($3E) in col 39 instead of its 40th column, the rest
@@ -820,8 +824,8 @@ below the text, at the bottom of the gap buffer's region
 ([gap_buffer.md § The clipboard below the
 text](gap_buffer.md#the-clipboard-below-the-text)): the buffer's
 growth carries it, and it costs its length there — on the c64 the
-top of the workspace (`workend` moves down), on m65 source-region
-bytes — and no other memory.  It survives cursor moves,
+top of the workspace (`workend` moves down), on m65 and c128
+source-region bytes — and no other memory.  It survives cursor moves,
 edits, leaving and entering the editor, `a`, `s` and RUN/STOP+RESTORE;
 `k`, `l` (a SEQ load) and `ed_new` empty it.
 
@@ -871,7 +875,7 @@ graphic as the other C= letters do.  `ed_undo` (zp.md; c64 `$7F`) is
 0 or 1 for nothing, 2 a cut, 3 a cut of the last lines, 4 a paste, 5
 a move up, 6 a move down; the operations record themselves at their
 end in `UNDO_REC` (4 B: c64 under the KERNAL after the prompt, cold
-code alone reads it; m65 BSS) — a cut its first line, a paste the
+code alone reads it; m65 and c128 BSS) — a cut its first line, a paste the
 line below the pasted lines and their byte count, a move the cursor's
 line and the mark after it.  The undo is `ed_clip_key`'s 13th key and
 reuses the operations' code: a cut's undo is a paste at its line, a
@@ -938,10 +942,10 @@ redraw.  The typed text, its length and the key being handled are
 find position),
 which the cold code alone reads: on the C64 under the KERNAL
 ([memory_design.md § Banked layout](../memory_design.md#banked-layout-e000ffff));
-on m65 BSS.  RETURN parses the
+on m65 and c128 BSS.  RETURN parses the
 go-to number into `cb_line` (zp.s) through expr's `parse_decimal` — the
 digits ended by a NUL in `PR_TEXT`, a number past `$FFFF` saturating
-there (the C64's overflow; m65 a third byte).
+there (c64 and c128: the carry; m65 a third byte).
 
 ### Page, top and end
 
@@ -998,10 +1002,12 @@ REPL's business (`l` / `s`), not the editor's.
   ([memory_design.md § Source Code Storage](../memory_design.md#source-code-storage));
   the status bar's work field (`w:`) and the REPL's `i` command show
   what is left.
-- Screen save/restore copies screen RAM (c64 1000 B; m65 the mode's
+- Screen save/restore copies screen RAM (c64 1000 B; c128 1000 B in
+  40 columns, the VDC's 2 K block copy in 80; m65 the mode's
   width × height); on m65 the colour RAM too, and the editor's screen
-  starts in the foreground colour (`colour_fill`), but for the context
+  starts in the base colour (`colour_fill`: `hl_pal`'s first byte), but for the context
   strip's two rows, the REPL's colours — on c64 the colour
   RAM is never touched by the editor.
 - `BUF_END` is a constant, not a variable: the link-time
-  `__BORDER_RUN__` on c64, `$C000` in the source bank on m65.
+  `__BORDER_RUN__` on c64, `$C000` in the source bank on m65, the
+  linker's `__KBSS_RUN__` (bank 1) on c128.

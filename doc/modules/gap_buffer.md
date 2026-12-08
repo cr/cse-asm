@@ -7,7 +7,7 @@
 | File | Role |
 |------|------|
 | [`src/gap_buffer.s`](../../src/gap_buffer.s) | implementation |
-| [`tests/unit/test_gap_buffer.py`](../../tests/unit/test_gap_buffer.py) | test contract — Tier-U bundled coverage (37 tests) |
+| [`tests/unit/test_gap_buffer.py`](../../tests/unit/test_gap_buffer.py) | test contract — Tier-U bundled coverage (38 tests) |
 
 The editor's Tier I tests, [`tests/integration/test_editor.py`](../../tests/integration/test_editor.py)
 (owned by [editor.md](editor.md)), exercise this module transitively.
@@ -48,17 +48,17 @@ KERNAL machinery because that lives at L4.
   [§ The clipboard below the text](#the-clipboard-below-the-text)).
 - **`gap_hi`** — first byte after the gap.  Bytes `[gap_hi, BUF_END)`
   are post-cursor content.
-- **`BUF_END`** (c64: `__BORDER_RUN__`) — ceiling, exclusive.  Fixed at
+- **`BUF_END`** (c64: `__BORDER_RUN__`; c128: `__KBSS_RUN__`, bank 1) — ceiling, exclusive.  Fixed at
   link time as the start of runtime code (the `BORDER` segment, which
   leads it), page-aligned by
   `dev/compute_layout.py`.  Defined once, in
   platform.inc, with `BUF_FLOOR`; editor.s and gap_buffer.s both use
   it ([platform_layer.md § Constants](../platform_layer.md#constants)).
-- **`BUF_FLOOR`** (c64: `__BUF_FLOOR__`) — the lowest address the
-  buffer may grow to, computed per build by `dev/compute_layout.py`
-  (`$0800` + one ninth of the workspace, page-aligned down), so the
-  source text and the assembled output growing up from `$0800` meet
-  at about the same time.
+- **`BUF_FLOOR`** (c64: `__BUF_FLOOR__`; c128: `$0400`, bank 1) — the
+  lowest address the buffer may grow to.  On the c64 computed per build
+  by `dev/compute_layout.py` (`$0800` + one ninth of the workspace,
+  page-aligned down), so the source text and the assembled output
+  growing up from `$0800` meet at about the same time.
 - **Both bounds are page-aligned**, pinned by an `.assert` in
   gap_buffer.s (on c64 checked at link time; the trial link's `CODE`
   is page-aligned as the final one): a buffer pointer, never past
@@ -93,9 +93,14 @@ destination is in CSE's view (`BANK_CSE`).  editor.s points `ed_scr`, `ed_tmp` a
 through `FAR_LDA` / `FAR_STA`
 ([platform_layer.md § Far memory](../platform_layer.md#far-memory)),
 whose m65 clobbers (the `Z` register; N/Z on a store) no caller here
-relies on, so no clobber list below changes.  On m65 the source text
+relies on, so no clobber list below changes.  On m65 and c128 the source text
 and the user's output are in different regions and do not compete for
 space.
+
+**On c128** the layout is the same, in bank 1, where CSE itself runs:
+`BUF_END` is the start of KBSS (the linker's `__KBSS_RUN__`, which
+leads the packed area) and `BUF_FLOOR` is `$0400`.  The pointers are
+plain 16-bit pointers in CSE's view (no far pointers).
 
 ### The clipboard below the text
 
@@ -131,7 +136,8 @@ is the bottom of the buffer's region, **below the text**:
   of the user's workspace, so the workspace's upper bound is
   `clip_base` (`workend = clip_base − 1`, the emit gate, `b`, the
   status bar's `w:`), as the buffer's growth already takes it; on
-  m65 bytes of the source region.  The REPL's `i` shows the region
+  m65 bytes of the source region, on c128 bytes of bank 1's source
+  region.  The REPL's `i` shows the region
   from `clip_base` to `BUF_END − 1` as its `src` row.
 
 Lines are separated by `$0D` (CR); there is no terminator after the
@@ -177,7 +183,7 @@ runs `gb_init` (falls into it); otherwise no-op.
 
 Lazy init guard.  Called by `ed_read_rewind` (with it editor.s's
 `ed_save_source`), editor.s's `enter_editor`,
-`main.s` cold init
+`main.s` cold init, editor.s's `ed_go_line` (`e N` before any visit)
 and `repl.s` (`s` of a SEQ file), so first use does a full init and
 later use is a cheap check.
 
@@ -201,7 +207,8 @@ Decrements `ed_total_lines` if the deleted byte was CR.  Sets
 (so C = 1, which no caller reads).  No-op (and both untouched) if the
 cursor is at `buf_base`.  Callers: editor.s's DEL, the cut's and the
 undo's CR, and smart indent's two tab strips (RETURN's tabs left of
-the cursor; the smart colon's gap one byte back before its shift).
+the cursor; the smart colon's gap one byte back before its shift);
+and repl.s's `D` (`dat_undo`: a refused row's characters out again).
 **Clobbers:** A, Y.
 
 ### gb_cursor_left / gb_cursor_right
@@ -223,7 +230,8 @@ and the high byte equal.  The test of `gb_backspace`,
 ### gb_clip_copy / gb_delete / gb_clip_put / gb_clip_drop / gb_rev
 
 `gb_clip_copy`, `gb_delete`, `gb_clip_put` and `gb_rev` are cold
-code (`KCODE`; on the c64 under the KERNAL, on m65 in CSE's window):
+code (`KCODE`; on the c64 under the KERNAL, on m65 in CSE's window,
+on c128 in bank 1's `$C000` block):
 editor.s's `ed_clip_key`, itself cold, reached through `CCALL`, is
 their only caller.  `gb_clip_drop` stays resident: `gb_ensure_room`
 calls it.
@@ -251,8 +259,9 @@ calls it.
   lower part, then both with the CR between them, reversed — the
   parts exchanged).
 
-**Clobbers** (copy, delete, put, drop): A, X, Y, `ed_tmp`, `ed_scr`,
-`read_ptr` (= save_ptr), the BSS counters `cb_*`, symtab ZP.
+**Clobbers** (copy, delete, put, drop): A, X, Y, `ed_scr`,
+`read_ptr` (= save_ptr), the BSS counters `cb_*`, symtab ZP — `ed_tmp`
+kept (the cut hands it from `gb_clip_copy` to `gb_delete`).
 `gb_rev`: A, Y, `ed_scr`, `read_ptr` (= save_ptr).
 
 ### gb_home
@@ -295,7 +304,7 @@ lands inside the gap).
 
 ### ed_read_line
 **In:** A/X = destination buffer pointer (`LINE_MAX` + 1 bytes: at
-most `LINE_MAX` characters and the NUL — 40 on c64, 80 on m65; every 39
+most `LINE_MAX` characters and the NUL — 40 on c64, 80 on m65 and c128; every 39
 below is [`LINE_MAX`](../platform_layer.md#display), the c64's);
 `ed_src` = the byte source.
 **Out:** A = length copied (0–39), buffer NUL-terminated; X = 0 when
@@ -385,7 +394,7 @@ the `i` command's `src` row), `cb_len` (editor.s, exported).
 
 **ZP (from zp.s, allocation in [zp.md](zp.md)):** `gap_lo`, `gap_hi`,
 `buf_base`, `ed_top_ptr`, `read_ptr` (= save_ptr), `ed_tmp`, `ed_scr`,
-`ed_dirty`, `ed_undo` (c64 `$7F`; m65 zp.s's BSS); `ed_total_lines`
+`ed_dirty`, `ed_undo` (c64 `$7F`, c128 `$85`; m65 zp.s's BSS); `ed_total_lines`
 and `clip_base` (c64, c128; m65 the BSS above).
 
 **Depends on:** `zp` (ZP vars), `strings` (`s_workstart`,
@@ -393,18 +402,18 @@ and `clip_base` (c64, c128; m65 the BSS above).
 `platform.inc` (`FAR_BANK`, `FAR_LDA`, `FAR_STA`, `BUF_END`,
 `BUF_FLOOR`, `WORKSTART`; m65, c128 `PROG_HI`): linker-provided
 `__BORDER_RUN__` (= BUF_END) and `__BUF_FLOOR__` on c64, platform
-constants on m65.
+constants on m65, `__KBSS_RUN__` (linker) and `$0400` on c128.
 
 ## Test contract
 
-Full Tier U coverage via `tests/unit/test_gap_buffer.py` (37 tests).
+Full Tier U coverage via `tests/unit/test_gap_buffer.py` (38 tests).
 The tests check the interface — the text read back, the line count,
 the dirty flag, the refusals, the clipboard — not the gap's pointers:
 
 | Test class | Coverage |
 |---|---|
 | `TestGapBufferInsert` (2) | `gb_insert` (the tests seed the buffer through it, byte by byte, as typed keys do): the text read back, CR raw, `ed_total_lines` (1 for the empty buffer, +1 a CR), `ed_dirty`. |
-| `TestEdReadLine` (6) | `ed_read_rewind`, `ed_read_line`: lines, an empty one, EOF; the dropped-characters flag at 39 and 40 characters, CR- and EOF-ended (4); repeated EOF calls idempotent, `read_ptr` stable (§ Partial-result contract).  The byte source through `ed_src`: a test routine as the source, and the rewind setting it back (TODO § M2, Step 3). |
+| `TestEdReadLine` (7) | `ed_read_rewind`, `ed_read_line`: lines, an empty one, EOF; the dropped-characters flag at 39 and 40 characters, CR- and EOF-ended (4); repeated EOF calls idempotent, `read_ptr` stable (§ Partial-result contract).  The byte source through `ed_src`: a test routine as the source, and the rewind setting it back (TODO § M2, Step 3). |
 | `TestGbBackspace` (3) | `gb_backspace` deletes the byte before the cursor, a CR's deletion decrements `ed_total_lines`, a no-op at the start. |
 | `TestGbCursorMove` (2) | `gb_cursor_left` / `gb_cursor_right` keep the text, past either end too. |
 | `TestGbHome` (3) | `gb_home` single-line → buf_base (and stays), multi-line → just past the CR, `ed_tmp` kept. |

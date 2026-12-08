@@ -9,9 +9,10 @@
 ; (read_ptr) indexing.
 ;
 ; Owns:
-;   * BSS gap-buffer state: ed_total_lines (line counter, bumped on
+;   * gap-buffer state: ed_total_lines (line counter, bumped on
 ;     CR insert/delete), clip_base (the clipboard's start, the `i`
-;     command's lower bound; BUF_END the upper).
+;     command's lower bound; BUF_END the upper) — m65 BSS; c64, c128
+;     zp.s's cells.
 ;   * gb_init / ed_ensure_init: cold-init + lazy-init entry points.
 ;   * gb_insert / gb_backspace / gb_cursor_right / gb_cursor_left /
 ;     gb_home / gb_ensure_room: the six primitives that manipulate
@@ -110,8 +111,9 @@ cb_len:         .res 2          ; gb_clip_put: the clipboard's length
 SEG_XCODE
 
 ; ── ed_ensure_init — lazy init guard ─────────────────────────
-; Called by the sequential reader and editor.s's
-; enter_editor to ensure the buffer is initialised on first use.
+; Called by the sequential reader, editor.s's enter_editor and
+; ed_go_line, main.s's cold init and repl.s's `s` to ensure the
+; buffer is initialised on first use.
 ; Gap-state only (falls into gb_init) — the L4 rendering state is
 ; BSS-zero at cold boot and doesn't need touching on lazy init.
 ed_ensure_init:

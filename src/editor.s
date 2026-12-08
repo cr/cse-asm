@@ -1138,8 +1138,8 @@ line_vwidth:
 ; line's hidden part — the line's start, then right to LAST_COL, so the
 ; gap and the column stay in step and the cursor rests on the '>'.
 ; Find, END and the DEL join place the cursor by a byte, not a column;
-; LEFT, RIGHT and DEL inside a line take its first half (their column
-; is never past LAST_COL).  Clobbers A, X, Y.
+; LEFT and DEL inside a line take its first half (their column is
+; never past LAST_COL).  Clobbers A, X, Y, ed_scr.
 .proc _cap_col
         jsr visual_col
         cmp WIDTH
@@ -1238,7 +1238,7 @@ cb_eof:    .res 1               ; the selection ends the text (no CR after it)
 ED_PROMPT: .res 16              ; the prompt
 UNDO_REC:  .res 4               ; the undo's record
 .ifdef PLATFORM_SAVE_UNDER_IO
-.segment "IOBSS"                ; under the I/O, $D000-$D3E7 (c128: 1.D000; copy_1000)
+.segment "IOBSS"                ; under the I/O after the name heap, $D900-$DCE7 (c128: 1.D900; copy_1000)
 REPL_SCREEN: .res 1000          ; the REPL screen save (m65: screen.s's KBSS)
 .endif
 SEG_XCODE
@@ -2216,7 +2216,7 @@ _view_mid:
 ; now at gap_hi, is the find position; then the column, capped (a
 ; hidden match: the cursor on the '>', left of it — the bytes after the
 ; gap keep their addresses, so PR_POS stays the match).  Clobbers A, X,
-; Y.
+; Y, ed_scr.
 .proc _to_match
         lda cb_s                ; after the gap, or before it?
         cmp gap_hi
@@ -2259,7 +2259,7 @@ _view_mid:
 .endproc
 ; _find_here — the find position := the cursor's byte (gap_hi): the
 ; match after _to_match's walk, the cursor's byte at the prompt's open;
-; then the capped column.  Clobbers A, X, Y.
+; then the capped column.  Clobbers A, X, Y, ed_scr.
 _find_here:
         lda gap_hi
         sta PR_POS
@@ -2710,7 +2710,7 @@ SEG_XCODE
 .ifdef PLATFORM_DMA
         jsr screen_save         ; the mode's width x height to REPL_SCREEN
         jsr colour_fill         ;   (and its colour); the editor's screen
-                                ;   starts in the foreground colour
+                                ;   starts in the base colour (hl_pal)
 .endif
 
         ; Init gap buffer if needed
