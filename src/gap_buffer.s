@@ -83,8 +83,9 @@
 save_ptr = read_ptr
 
 .macro SRC_BANKS                ; save_ptr and ed_scr into the source bank
-        FAR_BANK save_ptr, BANK_SRC
-        FAR_BANK ed_scr, BANK_SRC
+.ifdef PLATFORM_SRC_FAR
+        jsr _src_banks          ; (m65: _back_n's tail)
+.endif
 .endmacro
 
 ; ── BSS ──────────────────────────────────────────────────────────────
@@ -286,9 +287,10 @@ gb_done:
         sec                     ; success
         rts
 @no_room:                       ; the document wins: a clipboard dropped,
-        lda clip_base           ;   then grow again
-        cmp buf_base
-        bne @drop
+        lda clip_base           ;   then grow again.  buf_base's low byte
+        bne @drop               ;   is 0 (gb_init's <BUF_END, asserted
+                                ;   above; it moves by pages): a clip_base
+                                ;   off a page start is below it
         lda clip_base+1
         cmp buf_base+1
         beq @full
@@ -330,7 +332,16 @@ _back_n:
         lda gap_lo+1
         sbc ed_tmp+1
         sta save_ptr+1
-        SRC_BANKS
+.ifdef PLATFORM_SRC_FAR
+; ── _src_banks — save_ptr's and ed_scr's banks the source bank (m65:
+; SRC_BANKS).  Clobbers A.
+_src_banks:
+        FAR_BANK save_ptr, BANK_SRC
+        sta ed_scr+2            ; (A: FAR_BANK's BANK_SRC; ed_scr has no
+  .ifdef FARU_ed_scr            ;   megabyte byte to write — not a USER one)
+        .error "_src_banks: ed_scr is a USER pointer, FAR_BANK it"
+  .endif
+.endif
         rts
 
 ; ── _xfer — ed_tmp bytes from (save_ptr) to (ed_scr), ascending;
@@ -634,14 +645,12 @@ done:   rts
 ; ── ed_read_rewind — reset read pointer to start ──────────────
 .proc ed_read_rewind
         jsr ed_ensure_init
-        jsr ed_src_text         ; the line loop reads the text
         lda buf_base
         sta read_ptr
         lda buf_base+1
         sta read_ptr+1
         FAR_BANK read_ptr, BANK_SRC
-        rts
-.endproc
+.endproc                        ; (falls into ed_src_text: the line loop reads the text)
 
 ; ── ed_src_text — ed_src := ed_read_byte: the line loop reads the text
 ; (the rewind's; asm_src's at an included file's end).  Clobbers A.
@@ -671,7 +680,7 @@ ed_src_text:
 @no_gap:
         lda read_ptr+1          ; EOF: read_ptr at BUF_END
         cmp #>BUF_END
-        bcs @eof
+        bcs eof
         ldy #0
         FAR_LDA read_ptr        ; byte in A; survives the inc-pair below (no A-touch)
         inc read_ptr
@@ -679,7 +688,7 @@ ed_src_text:
         inc read_ptr+1
 :       ldx #0
         rts
-@eof:
+eof:                            ; (ed_read_line's empty EOF too)
         lda #$FF
         tax                     ; A=$FF, X=$FF → -1
         rts
@@ -719,7 +728,7 @@ ed_src_text:
 @eof_check:
         ; EOF — return what we have, or -1 if nothing
         lda ed_tmp
-        beq @eof_empty
+        beq ed_read_byte::eof   ; nothing: -1
 @eol:
         ; NUL-terminate, return len and the dropped flag
         ldy ed_tmp
@@ -727,10 +736,6 @@ ed_src_text:
         FAR_STA ed_scr
         lda ed_tmp
         ldx ed_tmp+1
-        rts
-@eof_empty:
-        lda #$FF
-        tax                     ; -1
         rts
 @src:   jmp (ed_src)
 .endproc

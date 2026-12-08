@@ -86,7 +86,8 @@ banks once and every other site rewrites their offsets only; the
 shared scratch pointers get theirs in the routine that points them —
 `ed_tmp` in editor.s's find (`_match`), `ed_scr` / `save_ptr` in
 `gb_ensure_room`'s copy
-and the clipboard routines, and `read_ptr` in `ed_read_rewind`
+and the clipboard routines (one routine, `_src_banks`, `_back_n`'s
+tail), and `read_ptr` in `ed_read_rewind`
 (`BANK_SRC`); `ed_read_line`'s
 destination is in CSE's view (`BANK_CSE`).  editor.s points `ed_scr`, `ed_tmp` and
 `save_ptr` at the screen with `FAR_BANK_SCREEN`.  The byte accesses go
