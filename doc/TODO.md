@@ -2573,6 +2573,80 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   five digits with C128 the stock colours, the Makefile's refusal, the
   80-column start).
 
+**From the operator's testing (2026-12-08):**
+- [ ] **`make` and `make test` cover every platform unless one is
+  named** (the operator: *"a make all should build all platforms when
+  no specific platform is given. Make test should behave the same and
+  run all the tests for all the platforms unless explicitly
+  restricted."*)  Today `make` / `make release` build the C64 alone
+  (PLATFORM defaults to c64) and `make test` runs pytest's testpaths
+  (tests/unit, tests/integration: ~1 860 tests) — not tests/c128 (~350)
+  nor Tier X (60, xmega65 and x128).  To design at its Delta: PLATFORM
+  unset = all three for `all`, `release`, `debug`, `disk` (`run` and
+  `size` keep needing one); `make test` = the main suite, tests/c128
+  and Tier X, each skipping with a reason where its tools are missing,
+  `PLATFORM=` (or a `TESTS=` selector) restricting it; the suites' time
+  budgets (main 70 s, c128 75 s, Tier X 60 s) as one total.
+- [ ] **Bug — a coloured prompt colours the rest of its line and the
+  next** (the operator: *"After a colored prompt, the rest of the line
+  and the next line are filled with the prompt's text color. It's nice
+  to see the cursor colored by this, but having all the spaces carry
+  invisible color is disruptive and kinda broken."*)  The blank cells
+  after the prompt and on the following row take the prompt's colour
+  (on the colour-cell platforms: repl.s's `io_addr` sets `io_colour`
+  for the prompt; the clear-to-end-of-line and the next row's clear
+  write it into every cell).  Wanted: only the cells written carry the
+  colour; the cursor may show it.  Repro on each platform first.
+- [x] **c128 zero page `$D0–$FE` — measured 2026-12-08:** C128Emu on
+  the real ROMs, every access counted: a BASIC session in both displays
+  (typing, LIST, scrolling, cursor keys, quote mode, CLR) writes every
+  cell `$D0–$FA` (`$D1`, `$D9` read; `$D2` the F-key expansion's index,
+  not exercised); CSE's session (`i`, `m`, `d`, `?`, `b`, `r`, `$`, `s`,
+  `l`, a DOS command, `x`, `C`, ESC X) the same less `$DC`–`$DD`.
+  **`$FB–$FE` are never touched** — the C64's four, free on the C128
+  too (CSE's zero-page swap is `$02–$8F`; it never writes them).  The
+  rest is the screen editor's and the keyboard scan's, which run on the
+  KERNAL's interrupt whether a program uses the editor or not.  (The
+  drive was C128Emu's trap: the KERNAL's own serial code did not run.)
+  → the `i` row below.
+- [x] **c128 `$1000–$12FF` — read 2026-12-08:** `$1100–$1BFF` is in `i`
+  already (BASIC's pages, free while CSE or a program has the machine);
+  `$1000–$10FF` is the KERNAL's function keys — the ten lengths
+  `$1000–$1009`, which CSE swaps at every transition (`fkey_swap`: the
+  program's kept, CSE's zeros while it runs), and the strings
+  `$100A–$10FF`, which only the editor's key expansion reads.  A
+  program that does not use the KERNAL's function keys may use all of
+  it; CSE never reads the strings and gives the lengths back.
+  → the `i` row below.
+- [ ] **`i` and the splash: the c128's `zp 0.00fb-00fe` and
+  `0.1000–0.10ff`** (the operator: "Then we should add it to i and the
+  splash").  A zero-page free row `zp 0.00fb-00fe 4b` (as the m65's
+  `zp 0.00fb-00ff`), the `sys 0.0090-00ff` row split around it; the
+  function keys' page folded into the low row (`low 0.1000-1bff`) or a
+  row of its own noting the F-keys.  Tests first (`i`'s map, the
+  splash's rows); the splash a row taller for the zero page.  For its
+  Delta.
+- [x] **c128 top page — corrected 2026-12-08** (the operator: "ff45..fff4
+  isn't unused at all! It's the kernal jump table"): `$FF47–$FFF5` the
+  jump table, `$FFF8` the SYSTEM vector; only `$FF45–$FF46` and
+  `$FFF6–$FFF7` (2 B each) unused — nothing for a trampoline; the free
+  `top` row taken back (2192f4e1); hooks go through `$0314`.
+- [ ] **v1.3 or later — REU support** (the operator: *"REU support is far
+  future (make TODO), but check that we are not breaking things by
+  triggering armed DMA transfers when writing to FF00."*)  Checked
+  2026-12-08: the C64 and m65 builds never write `$FF00` at run time
+  (the C64's loader copies KCODE over `$EB57–$FFF1` once, at load, before
+  any program); on the C128 `$FF00` is the MMU and the KERNAL's own
+  interrupt and BRK entries write it (`$FF05`, `$FF17`: `sta $ff00`), so
+  a transfer armed with the `$FF00` trigger fires at the next interrupt
+  or break whether CSE is there or not — CSE adds no case.  Later: `m`
+  / `l` / `s` over REU memory as a space, a break that preserves the
+  REU's registers, the `$DF00` page in `i`.
+- [ ] **v1.3 — HyperRAM on the MEGA65, an exploration** (the operator):
+  the 8 MB at `$8000000` (where present) as a space for `m`, `l`, `s`,
+  `.bin` and the assembler's output; its speed through DMA; what
+  xmega65 and M65Emu model; the source or symbols there.
+
 - [x] **`make clean` must not cost the tests their M65Emu snapshots**
   (the operator, 2026-12-06: *"A make clean breaks make tests? That's not
   really acceptable."*)  `make clean` is `rm -rf build`, and
