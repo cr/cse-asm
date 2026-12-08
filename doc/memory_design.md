@@ -1274,9 +1274,10 @@ on the port turns the shipping build into the end state.
 ## Loader Module (loader.s)
 
 The loader is a **discardable bootstrap** linked into the PRG build
-only: it runs once at startup, moves BORDER + CODE + RODATA to the runtime
-start, zeroes BSS, copies KDATA and KCODE under the KERNAL and jumps to
-`_main`.  After that nothing references it — its bytes are part of
+only: it runs once at startup, copies KDATA and KCODE under the KERNAL,
+moves BORDER + CODE + RODATA to the runtime start, fills the workspace
+with `$00` (over the load image) and zeroes BSS, all by one job table,
+and jumps to `cold_steps` (c64), which ends in `_main`.  After that nothing references it — its bytes are part of
 the workspace.  It does not bank and does not touch KBSS or the
 vectors (`setup_interrupts` installs those at cold init).  Steps and
 copy direction: [loader.md](modules/loader.md).  On m65 the loader

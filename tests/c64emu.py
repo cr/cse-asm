@@ -242,6 +242,21 @@ class C64Emu(EmuBase):
     # entry $FE43.  A KCODE label sharing one cannot be told from it.
     ROM_ENTRIES = frozenset(range(0xFF81, 0xFFF6, 3)) | {0xFF48, 0xFE43}
 
+    def _relocate_segments(self):
+        """EmuBase's copies, then the rest of the C64 loader's jobs
+        (loader.md § Design): the workspace from `$08FF` up to the
+        runtime's page `$00` and the BSS zeroed — a session enters at
+        `cold_steps`, on the machine the loader leaves.  A PRG without
+        `cold_steps` (a test bundle) has no loader: copies only."""
+        super()._relocate_segments()
+        s, ram = self._syms, self._ram
+        if "cold_steps" not in s:
+            return
+        ws, end = 0x08FF, s["__BORDER_RUN__"]
+        ram[ws:end] = bytes(end - ws)
+        bss, n = s["__BSS_RUN__"], s["__BSS_SIZE__"]
+        ram[bss:bss + n] = bytes(n)
+
     @classmethod
     def kcode_labels(cls, syms, run, size):
         """The KCODE labels the guard watches: those in KCODE's range

@@ -70,12 +70,12 @@ cold-init sequence (§ Layer 1, steps 12–14) and `jmp main_loop_top`.
 **Clobbers:** everything.
 
 ### cold_steps
-**In:** jumped to by `loader.s` after relocation (BSS zero, KDATA and
-KCODE in place); SP = `STACK_TOP`.
-**Out:** does not return — runs § Layer 1's steps 1–10 and step 11's
-fill from `$0900`, then `jmp _main`.  c64 only: it lies in the
+**In:** jumped to by `loader.s` after relocation (KDATA and KCODE in
+place, the workspace from `$08FF` and BSS zero); SP = `STACK_TOP`.
+**Out:** does not return — runs § Layer 1's steps 1–10, then `lda #0`
+· `tay` · `jmp _main`.  c64 only: it lies in the
 `LOADER` segment, after the loader's own code (`$080D–$08xx`, link
-order: loader.o before main.o; asserted to end below `$0900`), so it
+order: loader.o before main.o; asserted to end below `$08FF`), so it
 runs once and the page it lies in is `_main`'s to clear — no resident
 byte for the one-time steps.
 **Clobbers:** everything.
@@ -510,10 +510,10 @@ disk (`disk_abort`), strings, zp; on m65 expr (`expr_reset`) and help (`help_pop
 Runs once after `loader.s`'s jump.  Sequence is
 ordered by dependency: each step's prerequisites are satisfied
 by earlier steps, with no hidden cross-subsystem reach-ins.  On the
-c64 (`PLATFORM_LOADER_STEPS`) steps 1–10 and step 11's fill from
-`$0900` are `cold_steps`, in the `LOADER` segment: they run once from
-the loader's memory, which step 11 then clears, and `_main` is the
-resident rest — page `$08` and steps 12–14.
+c64 (`PLATFORM_LOADER_STEPS`) steps 1–10 are `cold_steps`, in the
+`LOADER` segment: they run once from the loader's memory, which step
+11 then clears, and `_main` is the resident rest — page `$08` and
+steps 12–14.
 
 1. **Keyboard / charset-switch setup.**  `KEY_REPEAT` = $80 (every
    key repeats; with bit 7 set the KERNAL ignores bit 6); `$0291` =
@@ -545,10 +545,11 @@ resident rest — page `$08` and steps 12–14.
     (`__ZP_LAST__` = `ZP_FILL_END` = `$80`, asserted at link time), so
     there is nothing to fill and the user's `$80` is never written.
 11. **Workspace fill** — `$00` from `$0800` up to the page of
-    `__BORDER_RUN__` (the runtime start), by pages: `cold_steps` from
-    `$0900` up (through `rp_ptr`, which ends at the runtime's page),
-    then `_main` page `$08` — the BASIC stub, the loader and
-    `cold_steps` themselves.
+    `__BORDER_RUN__` (the runtime start): the loader's last jobs did
+    `$08FF` up before step 1 ([loader.md § Design](loader.md#design));
+    steps 1–10 write nothing there (step 7 sets the gap buffer's
+    pointers only); `_main` clears page `$08` — the BASIC stub, the
+    loader and `cold_steps` themselves.
 12. **Global state, I/O, screen** — on m65 first `pal_own` (CSE's
     palette bank 2, the boot colours' copy: screen.md § pal_own); then `hw_reinit_body`, the recover
     path's body (idempotent: it runs steps 4 and `dbg_init` again,

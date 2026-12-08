@@ -7,7 +7,7 @@
 | File | Role |
 |------|------|
 | [`src/loader.s`](../../src/loader.s) | implementation |
-| [`tests/integration/test_loader.py`](../../tests/integration/test_loader.py) | test contract — c64 (the 6510 build): `loader_entry` on the unrelocated PRG equals `EmuBase._relocate_segments()`, BSS zeroed, `$02–$05` as BASIC left them; m65 (the newest ROM): the install equal to `M65Emu.install_prg()`, BSS cleared, banks 2-3 writable, the gate's refusals |
+| [`tests/integration/test_loader.py`](../../tests/integration/test_loader.py) | test contract — c64 (the 6510 build): `loader_entry` on the unrelocated PRG equals `C64Emu._relocate_segments()` (all RAM from `$0200`), BSS zeroed, the workspace `$00`, `$02–$05` as BASIC left them; m65 (the newest ROM): the install equal to `M65Emu.install_prg()`, BSS cleared, banks 2-3 writable, the gate's refusals |
 
 ## Interface
 
@@ -19,11 +19,13 @@ left.
 **Out:** does not return.  Tail-jumps to main.s's `cold_steps` (cold
 init's one-time steps, the rest of the LOADER segment,
 [main.md § cold_steps](main.md#cold_steps)) after relocation:
-BORDER + CODE + RODATA at their runtime addresses, BSS zeroed, KDATA and
-KCODE at their runtime addresses under the KERNAL.  `$01` is unchanged.
-**Clobbers:** A, X, Y; SP (reset to `STACK_TOP`); ZP `$22–$25` (`ptr1`,
-`ptr2`: BASIC's INDEX temporaries); the LOADER segment's own memory
-once `_main` reclaims it as workspace.
+KDATA and KCODE at their runtime addresses under the KERNAL, BORDER +
+CODE + RODATA at theirs, the workspace from `$08FF` up to the
+runtime's page `$00`, BSS zeroed.  `$01` is unchanged.
+**Clobbers:** A, X, Y; SP (reset to `STACK_TOP`); ZP `$22–$27` (the
+job: `cp_y`, `ptr1`, `ptr2`, `cp_n` — BASIC's INDEX / RESHO
+temporaries); the load image (the workspace fill overwrites it); the
+LOADER segment's own memory once `_main` reclaims it as workspace.
 
 `loader_entry` is not exported: it is reached by its fixed address,
 not by name.
@@ -116,7 +118,8 @@ zp (`stub_cold_target`, the cold target's cell), the KERNAL's
 linker-supplied symbols — c64: `__BORDER_LOAD__`, `__BORDER_RUN__`,
 `__BORDER_SIZE__`, `__CODE_SIZE__`, `__RODATA_SIZE__`, `__BSS_RUN__`, `__BSS_SIZE__`,
 `__KDATA_LOAD__`, `__KDATA_RUN__`, `__KDATA_SIZE__`,
-`__KCODE_LOAD__`, `__KCODE_RUN__`, `__KCODE_SIZE__`; m65:
+`__KCODE_LOAD__`, `__KCODE_RUN__`, `__KCODE_SIZE__`, `__HEADER_LAST__` (the
+seed's address), `__LOADER_RUN__`, `__LOADER_SIZE__`; m65:
 `__CODE_LOAD__`, `__CODE_RUN__`, `__CODE_SIZE__`, `__RODATA_SIZE__`,
 `__KDATA_SIZE__` and `__KCODE_SIZE__` (KDATA and KCODE ride in the
 install's one block), `__BSS_RUN__`, `__BSS_SIZE__`, for the stub
@@ -134,11 +137,14 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
 - **c64.**  Tier I, `test_loader.py`: the unrelocated PRG of the 6510
   build (the loader and the Python relocation are the same code for
   both builds) is put in memory and the real `loader_entry` runs up to its
-  `jmp cold_steps`; every relocated segment must equal what
-  `EmuBase._relocate_segments()` (the Python relocation every other
-  Tier I test loads through) produces, and the BSS must be zeroed;
-  `$02–$05`, seeded with BASIC's bytes, are the same at `cold_steps`
-  (the loader's pointers live in `$22–$25`).
+  `jmp cold_steps`; every relocated segment (BORDER + CODE + RODATA,
+  KDATA + KCODE), and all RAM from `$0200` up, must equal what
+  `C64Emu._relocate_segments()` (the Python install every other Tier
+  I test loads through: `EmuBase`'s copies, then the workspace fill
+  and the BSS) produces, the BSS must be zeroed and the workspace from
+  `$08FF` to the runtime's page `$00`; `$02–$05`, seeded with BASIC's
+  bytes, are the same at `cold_steps` (the loader's job lives in
+  `$22–$27`).
   Unit-tier isolation would need synthesised linker symbols and is
   not productive ([testing.md § Principle 9](../testing.md), Pattern A).
 - **c128.**  `tests/c128/test_c128_autoboot.py`: the marker and five
@@ -170,52 +176,64 @@ help text's copy to the reserve `__FDATA_LOAD__`, `__FDATA_RUN__`,
 
 The loader is a discardable bootstrap stage that runs once at PRG
 startup and is never re-entered.  Its memory is reclaimed as user
-workspace after `_main` takes over (cold init fills the workspace
-from `$0800` with `$00`).  On the c64 the LOADER segment carries
-cold init's one-time steps too (main.s's `cold_steps`, linked after
-loader.o's part): they run once, from memory the fill clears, and
-cost no resident byte.
+workspace after `_main` takes over (the loader's last jobs fill the
+workspace from `$08FF` with `$00`, `_main` clears page `$08`).  On the
+c64 the LOADER segment carries cold init's one-time steps too
+(main.s's `cold_steps`, linked after loader.o's part): they run once,
+from memory `_main` clears, and cost no resident byte.
 
-Sequence (LOADER segment, load = run = $080D):
+The c64 sequence (LOADER segment, load = run = $080D) is the c128's
+shape (below): one job table, six bytes a job — Y's start, the source,
+the destination and the page count, loaded to `$22–$27` — run from the
+table's end by one loop, which falls into one forward copier (`lda
+(ptr1),y` · `sta (ptr2),y`, Y up, the pointers biased down so whole
+turns of Y end on the last byte) and the copier back into it.  Every
+job is a copy (no fill read as the c128's):
 
 1. Reset the 6502 stack pointer to `STACK_TOP`.
-2. Copy BORDER + CODE + RODATA, one block, from their load position
-   (low memory) to their runtime position (high memory; BORDER first,
-   at `__BORDER_RUN__`) — backward memcpy, top-down.
-3. Zero the BSS region.
-4. Copy KDATA and KCODE, the cold code, as one block from their load
-   position to their runtime position (`__KDATA_RUN__`, after KBSS under
-   the KERNAL bank;
-   [memory_design.md § Banked
-   layout](../memory_design.md#banked-layout-e000ffff)) — backward
-   memcpy, top-down.  KCODE follows KDATA both in the image and under
-   the KERNAL (two link-time asserts pin it).  Pure stores under the
-   KERNAL reach the RAM beneath it whatever `$01` says, so the copy
-   needs no banking.
-5. `jmp cold_steps` — cold init's steps 1–10 and the workspace fill
-   from `$0900` ([main.md § Layer 1](main.md#layer-1-_main-cold-init-one-time-setup)),
+2. KDATA and KCODE, the cold code, as one block from their load
+   position to their runtime position (`__KDATA_RUN__`, after KBSS
+   under the KERNAL bank; [memory_design.md § Banked
+   layout](../memory_design.md#banked-layout-e000ffff)).  KCODE follows
+   KDATA both in the image and under the KERNAL (two link-time asserts
+   pin it).  Pure stores under the KERNAL reach the RAM beneath it
+   whatever `$01` says, so the copy needs no banking.
+3. BORDER + CODE + RODATA, one block, from their load position (low
+   memory) to their runtime position (high memory; BORDER first, at
+   `__BORDER_RUN__`).
+4. One byte, the BASIC stub's last (`$080C`, its end link's high
+   byte, `$00`) to `$08FF`, the seed.
+5. The workspace: `$08FF` copied forward over itself to `$0900` up to
+   the runtime's page (`__BORDER_RUN__`), so every byte takes the one
+   before it — `$00`.  The load image is gone after it.
+6. The BSS: copied from the zeroed workspace (link-time asserted not
+   larger).
+7. `jmp cold_steps` — cold init's steps 1–10
+   ([main.md § Layer 1](main.md#layer-1-_main-cold-init-one-time-setup)),
    which call the runtime image and end in `jmp _main`.  The segment
-   ends below `$0900` (asserted at link time in main.s): `_main`
+   ends below the seed at `$08FF` (asserted at link time): `_main`
    clears page `$08` last.
 
-Only BSS is zeroed.  The rest of the banked RAM under the KERNAL
-(KBSS: the symbol table and name heap, `main.s`'s `COLD_ZP` snapshot,
-the editor's prompt and undo record) is not touched by the loader; see
-[memory_design.md § Banked layout](../memory_design.md#banked-layout-e000ffff).
+Only BSS and the workspace are zeroed.  The rest of the banked RAM
+under the KERNAL (KBSS: the symbol table and name heap, `main.s`'s
+`COLD_ZP` snapshot, the editor's prompt and undo record) is not
+touched by the loader; see [memory_design.md § Banked
+layout](../memory_design.md#banked-layout-e000ffff).
 
-**Copy direction.**  The two copies (BORDER + CODE + RODATA, KDATA + KCODE)
-are both top-down (highest byte first) because CSE always has
-`dst > src` for each (payload lives low, runtime lives high; KDATA
-and KCODE load below their run, under the KERNAL).  Backward
-copy is always safe under this layout.  See
-[build_system.md § The ld65 load/run split](../build_system.md#the-ld65-loadrun-split).
+**Copy direction.**  The copies go forward (lowest byte first): the
+load image ends below the runtime (`__KCODE_LOAD__ + __KCODE_SIZE__ ≤
+__BORDER_RUN__`, asserted at link time; the trial link, never run,
+excepted), so no copy's source and destination overlap, and the
+workspace fill's overlap is the point.  See [build_system.md § The ld65
+load/run split](../build_system.md#the-ld65-loadrun-split).
 
-**ZP usage.**  The loader borrows `$22–$25` as two 16-bit pointers
-(`ptr1` = source, `ptr2` = destination): BASIC's INDEX temporaries,
-which BASIC sets before every use, so the copies' last pointers in
-`cold_steps`' snapshot (what `Q` restores) are harmless there.  Not
-`$02–$05`: `$03/$04` is ADRAY1 and `$05` ADRAY2's low byte, BASIC's
-conversion vectors, which its warm start after `Q` does not set again.
+**ZP usage.**  The loader borrows `$22–$27` for the job (`cp_y`,
+`ptr1` = source, `ptr2` = destination, `cp_n`): BASIC's INDEX / RESHO
+temporaries, which BASIC sets before every use, so the job's last
+bytes in `cold_steps`' snapshot (what `Q` restores) are harmless
+there.  Not `$02–$05`: `$03/$04` is ADRAY1 and `$05` ADRAY2's low
+byte, BASIC's conversion vectors, which its warm start after `Q` does
+not set again.
 
 **The m65 sequence** (LOADER at `$200D`, load = run, inside the PRG
 image in bank 0):
@@ -275,12 +293,12 @@ this document.
 - The loader runs in its own address space ($080D–$08xx; `$200D`+ on
   m65) and **must not call any code outside the LOADER segment** —
   the KERNAL's jump table excepted — until the relocation is
-  complete (c64: `cold_steps`, after step 4, calls the runtime image).
+  complete (c64: `cold_steps`, after step 6, calls the runtime image).
   After `jmp _main`, the LOADER memory becomes user workspace.
 - Cold init (c64: `cold_steps`) snapshots `$01–$7F` (c128 `$01–$8F`) for the exit to BASIC
   after the loader ran, so what the loader leaves in zero page must
-  be harmless to BASIC: on the C64 its pointers live in BASIC's
-  scratch `$22–$25` (not `$02–$05`, BASIC's ADRAY vectors at
+  be harmless to BASIC: on the C64 its job lives in BASIC's
+  scratch `$22–$27` (not `$02–$05`, BASIC's ADRAY vectors at
   `$03–$05`); on c128 it puts `$02–$07` back before `_main` (BASIC 7's
   `SYS` cells: a `$05` left by the copier gave the next `SYS` after
   `Q` a status register with D and I set).

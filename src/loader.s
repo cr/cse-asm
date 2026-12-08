@@ -6,15 +6,16 @@
 ; enters cold init.  One entry, loader_entry, a body per platform
 ; (doc/modules/loader.md § Design):
 ;
-; c64 ($080D) — copies BORDER + CODE + RODATA from their load position
-;   to the runtime position in high memory, zeros BSS, copies KDATA +
-;   KCODE (the cold code) as one block under the KERNAL, then jumps to
-;   main.s's cold_steps (cold init's one-time steps, in this segment
-;   too), which end in _main (now at its runtime address); _main
-;   reclaims the loader's memory as workspace.  Copy direction:
-;   top-down (highest byte first) — dst > src for both copies (the
-;   payload lives low, the runtime high), so a backward copy is safe
-;   (doc/build_system.md § The ld65 load/run split).
+; c64 ($080D) — one job table, run by one forward copier: KDATA +
+;   KCODE (the cold code) as one block under the KERNAL, BORDER + CODE
+;   + RODATA to the runtime position in high memory, then the zeros —
+;   the workspace from $08FF up to the runtime's page (a $00 seeded
+;   below it, then copied forward over itself) and the BSS (copied from
+;   the zeroed workspace) — then main.s's cold_steps (cold init's
+;   one-time steps, in this segment too), which end in _main; _main
+;   clears the loader's page.  Forward copies are safe: the load image
+;   ends below the runtime (doc/build_system.md § The ld65 load/run
+;   split).
 ; m65 ($200D, `10 SYS 8205`) — the gate (Hyppo 1.2+, the jump-table
 ;   entries CSE calls), then the install: the boot stub's theme, the
 ;   resident stub to STUB_BASE and CSE's base page cleared, banks 2-3
@@ -41,126 +42,75 @@
         .import __KDATA_LOAD__, __KDATA_RUN__, __KDATA_SIZE__
         .import __KCODE_LOAD__, __KCODE_RUN__, __KCODE_SIZE__
 
-; ── ZP (borrowed — only used during loader, before _main) ────
-; BASIC's INDEX temporaries, which BASIC sets before every use:
-; cold_steps' snapshot (what Q restores) takes the loader's last
-; pointers there harmlessly.  Not $02-$05: $03-$05 are BASIC's
-; conversion vectors (ADRAY1, ADRAY2's low byte), which the warm start
-; after Q does not set again.
-ptr1     = $22                  ; 2 bytes — source pointer
-ptr2     = $24                  ; 2 bytes — destination pointer
+        .import __HEADER_LAST__         ; the BASIC stub's end, $080D
+        .import __LOADER_RUN__, __LOADER_SIZE__
+
+; The job: six bytes, the copier's state, in BASIC's INDEX / RESHO
+; temporaries, which BASIC sets before every use (cold_steps'
+; snapshot, what Q restores, takes them harmlessly).  Not $02-$05:
+; $03-$05 are BASIC's conversion vectors, which the warm start after Q
+; does not set again.  As the c128's loader (below), without its fills'
+; read: every job is a copy.
+cp_y    = $22                   ; Y's start
+ptr1    = $23                   ; the source
+ptr2    = $25                   ; the destination
+cp_n    = $27                   ; the pages
+
+; JOB src, dst, n: n bytes, the pointers biased down by b = -n & $FF
+; and Y started at b, so whole turns of Y end on the last byte.  n is
+; 0 in the trial link only (the workspace's: BORDER at $0900 there,
+; its run address its load address), which is never run.
+TRIAL   = __BORDER_RUN__ = __BORDER_LOAD__
+.macro JOB src, dst, n
+        .assert (n) > 0 || TRIAL, error, "the copier takes 1 byte or more"
+        .byte <(-(n))
+        .word src - ((-(n)) & $FF), dst - ((-(n)) & $FF)
+        .byte >((n) + $FF)
+.endmacro
 
 ; ── LOADER segment (discardable, load = run = $080D) ─────────
 .segment "LOADER"
 
 loader_entry:
-        ; ── 1. Reset the 6502 hardware stack ─────────────────
         ldx #STACK_TOP
         txs
+        ldx #JOBS_LEN - 1       ; the jobs, from the table's end
+job:    ldy #5                  ; the next job (X its last byte) into
+@b:     lda jobs,x              ;   cp_y..cp_n
+        sta a:cp_y,y
+        dex
+        dey
+        bpl @b
+        tay                     ; A = cp_y, the last loaded
+cp:     lda (ptr1),y            ; cp_n pages, Y from cp_y; X kept
+        sta (ptr2),y
+        iny
+        bne cp
+        inc ptr1+1
+        inc ptr2+1
+        dec cp_n
+        bne cp
+        txa
+        bpl job
+        jmp cold_steps          ; cold init's one-time steps (main.s)
 
-        ; ── 2. Copy BORDER+CODE+RODATA to runtime address ───
-        lda #<__BORDER_LOAD__
-        sta ptr1
-        lda #>__BORDER_LOAD__
-        sta ptr1+1
-        lda #<__BORDER_RUN__
-        sta ptr2
-        lda #>__BORDER_RUN__
-        sta ptr2+1
-        ldx #>(__BORDER_SIZE__ + __CODE_SIZE__ + __RODATA_SIZE__)
-        lda #<(__BORDER_SIZE__ + __CODE_SIZE__ + __RODATA_SIZE__)
-        jsr copy_pages_back
-
-        ; ── 3. Zero BSS ─────────────────────────────────────
-        lda #<__BSS_RUN__
-        sta ptr1
-        lda #>__BSS_RUN__
-        sta ptr1+1
-        ldx #>__BSS_SIZE__
-        lda #<__BSS_SIZE__
-        jsr zero_pages
-
-        ; ── 4. Copy KDATA + KCODE under the KERNAL, one block ─
-        ; Pure writer: stores under KERNAL pass through to RAM
-        ; regardless of $01 bit 1, so no banking is needed.
+; The jobs, run bottom to top: the two copies (pure writes under the
+; KERNAL pass through to RAM whatever $01 holds), then the zeros.
+WS      = WORKSTART + $100      ; the workspace's fill, from the page
+WS_N    = __BORDER_RUN__ - WS   ;   above the loader's to the runtime's
         .assert __KDATA_LOAD__ + __KDATA_SIZE__ = __KCODE_LOAD__, error, "KCODE loads right after KDATA"
         .assert __KDATA_RUN__ + __KDATA_SIZE__ = __KCODE_RUN__, error, "KCODE runs right after KDATA"
-        lda #<__KDATA_LOAD__
-        sta ptr1
-        lda #>__KDATA_LOAD__
-        sta ptr1+1
-        lda #<__KDATA_RUN__
-        sta ptr2
-        lda #>__KDATA_RUN__
-        sta ptr2+1
-        ldx #>(__KDATA_SIZE__ + __KCODE_SIZE__)
-        lda #<(__KDATA_SIZE__ + __KCODE_SIZE__)
-        jsr copy_pages_back
-
-        ; ── 5. Cold init's one-time steps (main.s), then _main ──
-        jmp cold_steps
-
-; ── copy_pages_back — backward copy A + X*256 bytes ──────────
-; Copies from (ptr1 .. ptr1+size-1) to (ptr2 .. ptr2+size-1)
-; in reverse — highest byte first.  Safe whenever dst >= src,
-; which is always true for CSE's two copies (CODE+RODATA,
-; KDATA+KCODE).
-; In:  ptr1 = src base, ptr2 = dst base,
-;      X = page count (hi), A = remainder (lo).
-; Handles size = 0 (A=0 and X=0) as a no-op.
-copy_pages_back:
-        tay                     ; Y = remainder (A preserved in Y)
-        txa                     ; advance ptr1/ptr2 hi by X pages
-        clc
-        adc ptr1+1
-        sta ptr1+1
-        txa                     ; (C = 0: no copy wraps past $FFFF)
-        adc ptr2+1
-        sta ptr2+1
-        tya                     ; remainder == 0?
-        beq @pages
-@rlp:   dey
-        lda (ptr1),y
-        sta (ptr2),y
-        tya
-        bne @rlp                ; falls through with Y=0
-@pages: txa
-        beq @done
-@p:     dec ptr1+1              ; step back to the next page below
-        dec ptr2+1
-@pl:    dey                     ; Y=0 → $FF (top of page)
-        lda (ptr1),y
-        sta (ptr2),y
-        tya
-        bne @pl                 ; exits with Y=0, ready for next page
-        dex
-        bne @p
-@done:  rts
-
-; ── zero_pages — fill A + X*256 bytes at ptr1 with $00 ───────
-; In:  ptr1 = dst, X = page count (hi), A = remainder (lo).
-; Out: ptr1 advanced past the filled region, Y = 0, A = 0.
-zero_pages:
-        pha                     ; save remainder
-        ldy #0
-        txa
-        beq @rem                ; no whole page
-        tya                     ; A = 0 — the fill value
-@page:  sta (ptr1),y
-        iny
-        bne @page
-        inc ptr1+1
-        dex
-        bne @page
-@rem:   pla
-        beq @done
-        tax
-        tya                     ; A = 0 (Y = 0)
-@rlp:   sta (ptr1),y
-        iny
-        dex
-        bne @rlp
-@done:  rts
+        .assert __KCODE_LOAD__ + __KCODE_SIZE__ <= __BORDER_RUN__ || TRIAL, error, "c64: the load image reaches the runtime (the copies go forward)"
+        .assert __BSS_SIZE__ <= WS_N || TRIAL, error, "c64: the BSS outgrows the workspace it is copied from"
+        .assert __LOADER_RUN__ + __LOADER_SIZE__ <= WS - 1, error, "c64: the loader reaches the fill's seed byte"
+        .assert __HEADER_LAST__ = loader_entry, error, "c64: the seed is the BASIC stub's last byte"
+jobs:   JOB WS,                 __BSS_RUN__,    __BSS_SIZE__    ; from the zeros
+        JOB WS - 1,             WS,             WS_N            ; over itself
+        JOB __HEADER_LAST__ - 1, WS - 1,        1               ; the stub's end link's $00
+        JOB __BORDER_LOAD__,    __BORDER_RUN__, __BORDER_SIZE__ + __CODE_SIZE__ + __RODATA_SIZE__
+        JOB __KDATA_LOAD__,     __KDATA_RUN__,  __KDATA_SIZE__ + __KCODE_SIZE__
+JOBS_LEN = * - jobs
+        .assert JOBS_LEN <= $80, error, "the job loop counts X down with bpl"
 
 .endif ; PLATFORM_C64
 

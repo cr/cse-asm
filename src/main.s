@@ -407,24 +407,12 @@ _main:
         sta DMA_START_ENH
 .endif
 .ifdef PLATFORM_LOADER_STEPS
-        ; by pages from the one above this code's, up to the runtime's
-        ; (the border's code first); _main then clears this page
-        ldx #>__BORDER_RUN__    ; X = its page
-        ldy #<WORKSTART         ; (0: page-aligned)
-        sty rp_ptr
-        lda #(>WORKSTART) + 1
-        sta rp_ptr+1
-        tya
-@work:  sta (rp_ptr),y
-        iny
-        bne @work
-        inc rp_ptr+1
-        cpx rp_ptr+1
-        bne @work
+        ; the loader's last jobs filled the rest, from $08FF up to the
+        ; runtime's page (loader.md § Design); _main clears this page
+        lda #0
+        tay
         jmp _main               ; A = Y = 0
-        .assert <WORKSTART = 0, error, "the workspace fill goes by pages"
-        .import __LOADER_RUN__, __LOADER_SIZE__
-        .assert __LOADER_RUN__ + __LOADER_SIZE__ <= WORKSTART + $100, error, "c64: the loader outgrows the page _main clears"
+        .assert <WORKSTART = 0, error, "c64: _main clears the loader's page whole"
 
         .segment "CODE"
 _main:                          ; In: A = Y = 0

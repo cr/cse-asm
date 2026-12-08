@@ -1,18 +1,20 @@
-"""test_loader.py — loader.s relocates the PRG as the harness assumes.
+"""test_loader.py — loader.s installs the PRG as the harness assumes.
 
 Owner: doc/modules/loader.md
 
 Contract source: [loader.md § Design](../../doc/modules/loader.md#design).
 
 Every other Tier I test loads the PRG through `EmuBase.load_prg()`,
-whose `_relocate_segments()` copies each segment in Python, "as the
-loader does".  This test holds the two to each other: it puts the
-unrelocated PRG in memory, runs the real `loader_entry` up to its
-`jmp cold_steps` (cold init's one-time steps, main.s's part of the
-LOADER segment), and compares every relocated segment with what
-`_relocate_segments()` produces — and checks the BSS is zeroed, and
-that `$02–$05` (BASIC's conversion vectors, which the copies' pointers
-no longer borrow: they are at `$22–$25`) are as BASIC left them.  One
+whose `_relocate_segments()` (C64Emu's: the copies, then the workspace
+fill and the BSS) installs it in Python, "as the loader does".  This
+test holds the two to each other: it puts the unrelocated PRG in
+memory, runs the real `loader_entry` up to its `jmp cold_steps` (cold
+init's one-time steps, main.s's part of the LOADER segment), and
+compares every relocated segment, and all RAM from `$0200` up, with
+what `_relocate_segments()` produces — and checks the BSS is zeroed,
+the workspace from `$08FF` up to the runtime's page is `$00`, and that
+`$02–$05` (BASIC's conversion vectors, which the copier's job cells
+do not borrow: they are at `$22–$27`) are as BASIC left them.  One
 C64 build since 2026-12-06; the m65 tests below hold its loader's
 install to `M65Emu.install_prg()`.
 """
@@ -25,7 +27,8 @@ def _segments(emu):
     s = emu.sym
     return [("BORDER+CODE+RODATA", s("__BORDER_RUN__"),
              s("__BORDER_SIZE__") + s("__CODE_SIZE__") + s("__RODATA_SIZE__")),
-            ("KDATA", s("__KDATA_RUN__"), s("__KDATA_SIZE__"))]
+            ("KDATA+KCODE", s("__KDATA_RUN__"),
+             s("__KDATA_SIZE__") + s("__KCODE_SIZE__"))]
 
 
 def test_loader_entry_matches_python_relocation(cse_prg):
@@ -48,6 +51,12 @@ def test_loader_entry_matches_python_relocation(cse_prg):
         assert bytes(emu._ram[run:run + size]) == bytes(ref._ram[run:run + size]), \
             f"{name} at ${run:04X} differs from _relocate_segments()"
     assert not any(emu._ram[bss:bss + bss_size]), "BSS not zeroed"
+    runtime = emu.sym("__BORDER_RUN__")
+    assert not any(emu._ram[0x08FF:runtime]), "workspace not filled"
+    a, b = bytes(emu._ram[0x0200:]), bytes(ref._ram[0x0200:])
+    diff = next((k for k in range(len(a)) if a[k] != b[k]), None)
+    assert diff is None, \
+        f"${0x0200 + diff:04X}: loader ${a[diff]:02X}, _relocate_segments() ${b[diff]:02X}"
     assert emu.sp == 0xFF
 
 

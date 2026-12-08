@@ -252,27 +252,30 @@ It is listed before `CODE` so it lands at `RUNTIME`'s start, below
 `$A000`, where BASIC ROM cannot hide it from a program that banks
 BASIC in; main.s asserts `__BORDER_RUN__ + __BORDER_SIZE__ <= $A000`
 at link time.  `__BORDER_RUN__` is the runtime start: `BUF_END`
-(platform.inc) gives it, and main.s's workspace fill and repl.s's `i`
+(platform.inc) gives it, and the loader's workspace fill and repl.s's `i`
 row read it.
 
 The loader (`loader.s`, in the LOADER segment) runs at its load
-address ($080D).  It copies BORDER+CODE+RODATA from their LOADIMG
-position to their RUNTIME position, zeros BSS, copies KDATA and
+address ($080D).  One job table drives one forward copier
+([loader.md § Design](modules/loader.md#design)): it copies KDATA and
 KCODE (the cold code) under the KERNAL as one block (KCODE follows
-KDATA in LOADIMG and in KHIGH, asserted at link time), then `jmp
-cold_steps`: cold init's one-time steps, main.s's part of the LOADER
-segment ([main.md § Layer 1](modules/main.md#layer-1-_main-cold-init-one-time-setup)),
-which end in `jmp _main`.  `_main` clears the loader's memory
-($0800–LOADER_END, below `$0900` by a link-time assert) as part of
+KDATA in LOADIMG and in KHIGH, asserted at link time), BORDER+CODE+RODATA
+from their LOADIMG position to their RUNTIME position, fills the
+workspace from `$08FF` up to `__BORDER_RUN__` with `$00` (over the
+load image) and zeros BSS, then `jmp cold_steps`: cold init's
+one-time steps, main.s's part of the LOADER segment ([main.md § Layer
+1](modules/main.md#layer-1-_main-cold-init-one-time-setup)), which
+end in `jmp _main`.  `_main` clears the loader's memory
+($0800–LOADER_END, below `$08FF` by a link-time assert) as part of
 the workspace.
 
-**Copy direction: top-down.**  The loader uses a reverse-direction
-memcpy (highest byte first) for the CODE+RODATA and KDATA+KCODE
-copies.  Backward copy is safe whenever `dst >= src`, which is exactly
-the direction CSE uses — payload at low addresses, runtime at high.
-This means the build has no payload/runtime overlap ceiling: CODE +
-RODATA may grow all the way up to `RUNTIME_START` without tripping
-any sanity check in `compute_layout.py`.  Its only layout
+**Copy direction: forward.**  The copies go lowest byte first, so the
+load image must end below the runtime: `__KCODE_LOAD__ +
+__KCODE_SIZE__ <= __BORDER_RUN__`, a link-time assert in loader.s
+(the trial link, whose BORDER runs where it loads and is never run,
+excepted).  Far from binding: the image and the runtime both hold
+CODE + RODATA, so they meet only when twice the runtime plus the cold
+code and the BSS pass ~51 KB.  `compute_layout.py`'s only layout
 gate is the workspace-overlap check (`RUNTIME_START < $0900`); the
 runtime floor of [§ Size gate](#size-gate) is a test's.
 
