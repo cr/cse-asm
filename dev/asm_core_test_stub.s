@@ -12,6 +12,7 @@
 ;
 ; This stub provides only:
 ;   - __BORDER_RUN__ linker symbol for mem.s
+;   - m65: hl_pal (cse_io.s reads its base colour)
 ;
 ; Symbol resolution uses .lbl files (debug build with -g), so no
 ; .addr forcing is needed to make symbols visible.
@@ -39,3 +40,11 @@ _warn_witness:  .res 1          ; incremented on each log_warn call
 log_warn:
         inc _warn_witness
         rts
+
+.ifdef PLATFORM_M65
+        ; cse_io.s's blanks take the base colour, screen.s's hl_pal
+        ; (cse_io.md § Colour on m65); this bundle links no screen.s.
+        .export hl_pal
+.segment "BSS"
+hl_pal: .res 10
+.endif

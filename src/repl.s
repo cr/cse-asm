@@ -75,7 +75,7 @@
         .import hl_row, hl_comment, hl_string   ; hilite.s
         .import hl_pal                  ; screen.s (§ The highlighting palette)
         .import theme_apply             ; screen.s
-        .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
+        .import io_colour_base          ; cse_io.s (cse_io.md § Colour on m65)
 .endif
 
 ; _hex_val, _hex_val_to_char are local (below)
@@ -2302,10 +2302,17 @@ query_user:
         jsr log_open_puts       ; ";!<stem>"
         puts str_qynq           ; shared "? y/n " trailer
         jsr io_clear_eol        ; the row may hold an older line (a recall)
+.ifdef PLATFORM_COLOUR_CELLS
+        jsr @cell               ; the cursor's cell in the question's colour
+.endif
         jsr cursor_show         ; the key, with the cursor shown
         jsr io_getc
         pha
         jsr cursor_hide
+.ifdef PLATFORM_COLOUR_CELLS
+        jsr io_colour_base      ; the question's colour ends: its cursor's
+        jsr @cell               ;   cell the base again
+.endif
         pla
         cmp #'y'
         beq @yes
@@ -2315,6 +2322,12 @@ query_user:
         rts
 @yes:   sec
         rts
+.ifdef PLATFORM_COLOUR_CELLS
+@cell:  lda #$20                ; a blank in io_colour at the cursor,
+        jsr io_putc             ;   the cursor kept
+        dec IO_CX
+        rts
+.endif
 
 ; ───────────────────────────────────────────────────────────
 ; del_src_q — `k`'s question: `;!unsaved` when the source is dirty,
@@ -3228,10 +3241,6 @@ show_prompt:
 io_addr:
         lda #0
         sta IO_CX
-.ifdef PLATFORM_COLOUR_CELLS
-        lda theme_fg            ; the prompt in the foreground (an open
-        sta io_colour           ;   log line's colour ends here)
-.endif
 .ifdef PLATFORM_WIDE
         ldx #SPC_RP
         jsr put_bank

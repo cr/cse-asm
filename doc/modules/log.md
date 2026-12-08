@@ -34,12 +34,14 @@ row is coloured by its level ([screen.md § The highlighting
 palette](screen.md#the-highlighting-palette-m65), which owns the
 colours): `io_colour` := `hl_pal`'s class 7 (an error, `;?`), 8 (a
 warning, `;!`) or 9 (any other level, `;`), after the auto-advance (so a scroll's new
-row is not); `log_close` puts the foreground back.
+row is not); the colour ends with the text: `log_close` ends the span
+before its clear ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)).
 
 ### log_close
 **In:**  none
 **Out:** clears to end of line, then advances to the next row; on
-m65 `io_colour` = `theme_fg` again (before the advance)
+m65 `io_colour` = the base again (`io_colour_base`, before the clear:
+the row's blanks are the base colour)
 **Clobbers:** A, X, Y, `_io_scr` (m65: also `_io_col`), newline's clobbers
 
 ### log_open_puts
@@ -163,7 +165,7 @@ repl.s's `io_addr`'s (exported; `PLATFORM_FLAT` without
 
 **Depends on:** cse_io (`io_putc`, `io_puts`, `io_putdec_pd`,
 `io_puthex4`, c128 `io_puthex2` / `io_puthex1`, `io_clear_eol`, `_io_scr_setup`, `_io_scr`), screen
-(`newline`; m65 `hl_pal`, `theme_fg`), zp (`rp_tmp`, m65 `io_colour`, `rp_ptr`, `rp_ptr2`, `rp_addr`, `rp_cnt`,
+(`newline`; m65 `hl_pal`, `io_colour_base`), zp (`rp_tmp`, m65 `io_colour`, `rp_ptr`, `rp_ptr2`, `rp_addr`, `rp_cnt`,
 `rp_save2`, `_info_mode`, `fk_chain`),
 strings (`str_free_suf`, `str_tag_prg`, `str_tag_out`)
 

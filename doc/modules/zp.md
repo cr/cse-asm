@@ -201,7 +201,8 @@ the bound is m65_cse.cfg's).  In order:
   hot cells `scr_width` and `scr_last_col` — the rest of the geometry
   is cse_io's BSS ([platform_layer.md § Display](../platform_layer.md#display)).
 - **The terminal's colour:** `_io_col` (4 bytes, a far pointer into
-  the colour RAM) and `io_colour` (the colour each cell gets) —
+  the colour RAM) and `io_colour` (the colour each glyph gets; the
+  blanks get the base, `hl_pal`'s first byte, BSS) —
   [cse_io.md § Colour on m65](cse_io.md#colour-on-m65).
 - **The monitor's CPU lens**, `lens_ptr` (4 bytes, a far pointer):
   one CPU address at a time through the program's bank state

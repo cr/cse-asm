@@ -93,8 +93,8 @@ changes (clearing the row is the previous handler's job,
 [§ Command handler principles](#command-handler-principles)).
 `rp_addr` (on m65 also `rp_flat` / `rp_bank`) = the current address:
 the row is `io_addr_cmd`'s writer, the command's `AAAA:` prefix.  On
-m65 `io_colour` = `theme_fg` first: a log line left open (`query_user`'s
-`;!…? y/n`) does not colour the prompt.
+m65 it writes in `io_colour`, which is the base: every coloured span
+ends with its text ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)).
 **Clobbers:** A, X, Y (and cse_io's screen pointer).
 
 ### cmd_info
@@ -1172,7 +1172,10 @@ end-debug gates, the `l` dirty-source gate) is pinned by
 
 **`query_user(A/X = action stem)`** — prints `;!` + stem + `? y/n`
 (`str_qynq`) at LOG_WARN, clears the rest of the row, reads a key
-with the cursor shown (`cursor_show`, `io_getc`, `cursor_hide`);
+with the cursor shown (`cursor_show`, `io_getc`, `cursor_hide`); m65:
+the question's cursor cell is a blank in the warning colour while the
+key is read, then the span ends (`io_colour_base`) and the cell is a
+blank in the base colour ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65));
 returns A = the key, C=1 on yes (`y`), C=0 on cancel
 (`fk_chain` = 0).  Each action
 string is just the verb stem (`"del src"`, `"quit"`, `"init"`,

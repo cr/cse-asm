@@ -128,17 +128,24 @@ cursor home, out of a program's window (the second `HOME` ends it).
 ### Colour on m65
 
 Every cell CSE's terminal writes gets a colour too, so text never shows
-a colour a cell held before.  `io_putc`, `io_puthex2`'s two digits and
-`io_clear_eol`'s spaces store `io_colour` (a base-page cell, zp.s) into
-the cell's colour RAM byte, through `_io_col`: a far pointer to
+a colour a cell held before.  `io_putc` and `io_puthex2`'s two digits
+store `io_colour` (a base-page cell, zp.s) into the cell's colour RAM
+byte, `io_clear_eol`'s spaces the base colour (`hl_pal`'s first byte:
+the theme's foreground, 16–31 as bold), through `_io_col`: a far pointer to
 `$FF80000` + the row's offset from the screen's start (the colour RAM
 of every mode starts at offset 0, as `restore_colors` fills it).
 `_io_scr_setup` sets `_io_col`'s offset with `_io_scr` (the cursor's
 row; its second entry `_io_row_x`, exported on every platform, takes the row in X —
-hilite.s's, help.s's and screen.s's DMA helpers', and the page stop's corner cell); `io_geometry` its upper bytes.  `io_colour` is the theme's
-foreground (`restore_colors` sets it); a caller may set another for a
-field and put it back: the log lines, by level ([log.md § log_open](log.md#log_open);
-`log_close` and the prompt writer `io_addr` put the foreground back).
+hilite.s's, help.s's and screen.s's DMA helpers', and the page stop's corner cell); `io_geometry` its upper bytes.  `io_colour` is the base
+colour (`theme_apply` sets it) except inside a coloured span: a span
+colours its text and ends where its text ends — the log lines, by level
+([log.md § log_open](log.md#log_open)), end at `log_close`, `query_user`'s
+question after its text.  One routine ends a span, `io_colour_base`
+(`io_colour` := the base; clobbers A).  A blank never carries a span's
+colour: `io_clear_eol`, the scroll's new row and the screen clear
+(`colour_fill`) all write the base.  The one exception is the question's
+cursor cell: `query_user` writes a blank there in the warning colour
+before the key wait (the cursor shows it) and the base after.
 The highlighting recolours a row after it is written (hilite.md).  The
 cursor and the range inversions flip bit 7 of the screen code and leave
 the colour; DEL and INS shift the screen codes of the REPL row and not
@@ -177,7 +184,7 @@ Allocated in zp.s ([zp.md](zp.md)).
 | `_io_tmp` | 2 (m65: 4, far) | Scratch: string pointer (`io_puts`; log.s's `log_open_puts` sets it before `log_open`, which does not touch it), dividend (`io_utoa`), repeat counter (`io_repc`) |
 | `_io_scr` | 2 (m65: 4, far) | Screen row pointer, re-derived by `_io_scr_setup` before every use (screen.s reuses it as `newline`'s scroll's destination pointer); on m65 its bank is the screen's (`FAR_BANK_SCREEN`) |
 | `_io_col` | m65 only: 4, far | The colour RAM byte of `_io_scr`'s row: set by `_io_scr_setup` (the offset) and `io_geometry` (the bank and megabyte) — § Colour on m65 |
-| `io_colour` | m65 only: 1 | The colour the terminal writes with each cell; `restore_colors` sets it to `theme_fg` |
+| `io_colour` | m65 only: 1 | The colour the terminal writes with each glyph: the base (`hl_pal`'s first byte; `theme_apply`, `io_colour_base`) or a span's — § Colour on m65 |
 
 ### BSS Variables
 
@@ -374,6 +381,9 @@ jsr io_utoa in io_putdec — caller's carry passes through.
 **Precondition:** CUR_ROW and CUR_COL are valid
 **Clobbers:** A, X, Y, `_io_scr` (m65: also Z, `_io_col`)
 
+On m65 each blank's colour is the base (`hl_pal`), never `io_colour`
+(§ Colour on m65).
+
 On c128 the KERNAL editor erases: `io_sync` puts its cursor at
 CSE's, then `ESC Q` (`io_esc`); the postconditions hold for the
 row's columns up to the last (`LAST_COL`).
@@ -492,7 +502,8 @@ Call `io_sync` after changing CUR_ROW to update line pointers.
 **Depends on:** KERNAL (GETIN $FFE4, PLOT $FFF0; on m65 also CHROUT,
 SCRORG, SYSFLAGS), zp (`_io_tmp`, `_io_scr`; on m65 also the cursor
 and geometry cells `io_cx`, `io_cy` (`IO_CX` / `IO_CY`), `scr_width`,
-`scr_last_col`, `io_key`, `_io_col`, `io_colour`)
+`scr_last_col`, `io_key`, `_io_col`, `io_colour`); on m65 screen.s's
+`hl_pal` (its first byte, the base colour)
 
 ## Design
 

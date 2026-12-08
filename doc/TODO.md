@@ -2640,7 +2640,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   module, so `--platform=m65` keeps all of it; c64 and c128 drop its 574
   m65 tests).  CI keeps its own steps (a romless runner fails
   `check-roms`, which `make test` needs).  `make help` and the docs.
-- [ ] **Bug — a coloured prompt colours the rest of its line and the
+- [x] **Bug — a coloured prompt colours the rest of its line and the
   next** (the operator: *"After a colored prompt, the rest of the line
   and the next line are filled with the prompt's text color. It's nice
   to see the cursor colored by this, but having all the spaces carry
@@ -2695,6 +2695,27 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     scroll, colour_fill).
   - **Cost:** m65 only, about ±10 B (one helper, three call sites, the
     `io_addr` store gone).
+
+  **Landed 2026-12-08** (the operator: *"Go, keep cursor colour"* — (b)):
+  the base colour is `hl_pal`'s first byte itself, read where a blank is
+  written (`io_clear_eol`, the scroll's new row, `colour_fill`) — no
+  copy: the m65 base page had no byte left for one (`main.s`'s full-ZP
+  assert caught it), and one source is the Delta's point anyway.
+  `io_colour_base` (cse_io.s) ends a span, called by `log_close` before
+  its clear and by `query_user` after the key; `io_addr`'s set is gone.
+  `query_user` writes a blank in the warning colour at the cursor before
+  the key wait and one in the base after (`@cell`).  Tests:
+  test_m65_theme.py's question row (glyphs and cursor cell in the warning
+  colour, other blanks and the next prompt row the base) and error row
+  (trailing blanks and the next row the base).  Four older tests pinned
+  the bug (a whole row in its span's colour, `io_clear_eol` in
+  `io_colour`, `colour_fill` from `theme_fg`) and now pin the contract:
+  test_m65_display.py (`colour_fill`, the terminal's cells),
+  test_m65_hilite.py (the log levels; `fg()` is the base, `spread()`
+  keeps `io_colour` on class 0 as `theme_apply` does), test_m65_disk.py
+  (`$`'s info rows).  The m65 asm_core and dasm test stubs export a
+  `hl_pal` (those bundles link cse_io.s without screen.s).  m65 +18 B
+  (30 894 → 30 912, budget 121 kept); the C64 and c128 unchanged.
 - [x] **c128 zero page `$D0–$FE` — measured 2026-12-08:** C128Emu on
   the real ROMs, every access counted: a BASIC session in both displays
   (typing, LIST, scrolling, cursor keys, quote mode, CLR) writes every

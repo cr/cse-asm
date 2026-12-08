@@ -87,12 +87,11 @@ text colour `$0286` (the colour CHROUT writes) = `theme_fg`; all 1024
 bytes of colour RAM from $D800 filled with `theme_fg`; X = 0 (the
 fill's end: `reset_screen` starts its clear there).  m65: border
 and background the same; the text colour as the colour code for
-`theme_fg` through `BSOUT`; `io_colour` = `theme_fg`
-([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)); the
-highlighting palette `hl_pal` from the theme (§ The highlighting
-palette); the mode's
-`scr_size` bytes of colour RAM filled with `theme_fg` by one DMA job
-(`colour_fill`, below).
+`theme_fg` through `BSOUT`; the highlighting palette `hl_pal` from the
+theme (§ The highlighting palette); `io_colour` = the base colour,
+`hl_pal`'s first byte ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65));
+the mode's `scr_size` bytes of colour RAM filled with the base by one
+DMA job (`colour_fill`, below).
 **Clobbers:** A, X (c128: A, X, Y, and what `CHROUT` clobbers; m65:
 A, X, Y, `sj_tmp`, `_io_scr`, `_io_col`, the DMA job, and what `CHROUT`
 clobbers)
@@ -143,9 +142,9 @@ The editor's context strip ([editor.md § Screen layout](editor.md#screen-layout
 the REPL rows keep their colours, `d`'s highlighting included.
 
 ### colour_fill (m65)
-**In:** none (reads `theme_fg`).
-**Out:** the mode's `scr_size` bytes of colour RAM = `theme_fg`, one
-DMA job.
+**In:** none (reads `hl_pal`'s first byte, the base colour).
+**Out:** the mode's `scr_size` bytes of colour RAM = the base colour,
+one DMA job.
 **Clobbers:** A, X, Y, `_io_scr`, `_io_col`, the DMA job.
 
 `restore_colors`' tail; entering the editor calls it too (its screen
@@ -420,7 +419,7 @@ poll before it.  At the last row
 RAM up one row, the last row cleared with spaces (the scroll inline,
 its one caller since C7b; `scroll_up` before).  m65: one DMA copy of
 the rows and one DMA fill, and the same for the colour RAM (the rows'
-colours move with them, the new row gets `io_colour`).  c128: in 40
+colours move with them, the new row gets the base colour, `hl_pal`).  c128: in 40
 columns the c64's copy inside `copy_1000`'s `$D506` bracket (common
 RAM's bottom 4 K: RAM 0's screen in view from RAM 1; interrupt-safe as
 that bracket), the colour RAM untouched (one colour), the KERNAL

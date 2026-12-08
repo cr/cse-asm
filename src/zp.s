@@ -66,13 +66,15 @@ scr_last_col:   .res 1          ; width - 1
 .endif
 
 ; ── the terminal's colour (m65; cse_io.md § Colour on m65) ──
-; Every cell the terminal writes gets io_colour, through _io_col: the
-; colour RAM byte of _io_scr's row (_io_scr_setup the offset, io_geometry
-; the upper bytes).
+; Every glyph the terminal writes gets io_colour, every blank the base
+; colour (hl_pal's first byte, screen.s), through _io_col: the colour
+; RAM byte of _io_scr's row (_io_scr_setup the offset, io_geometry the
+; upper bytes).  A coloured row's colour ends with its text
+; (io_colour_base, cse_io.md § Colour on m65).
 .ifdef PLATFORM_COLOUR_CELLS
         .exportzp _io_col, io_colour
 _io_col:        .res 4          ; a far pointer (FAR_SIZE) into the colour RAM
-io_colour:      .res 1          ; the colour each written cell gets
+io_colour:      .res 1          ; the colour each written glyph gets
 .endif
 
 ; ── the monitor's CPU lens (m65; mem.md § far_user, repl.md § Banks) ──

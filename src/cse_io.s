@@ -20,6 +20,9 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export io_puthex4, io_puthex2, io_puthex1, io_putdec, io_putdec_pd
         .export io_utoa, dec_buf
         .export io_clear_eol
+.ifdef PLATFORM_COLOUR_CELLS
+        .export io_colour_base
+.endif
         .export io_getc, io_kbhit
         .export io_is_blank, io_is_tab, io_word_end
         .export io_sync
@@ -46,6 +49,7 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .importzp _io_tmp, _io_scr
 .ifdef PLATFORM_COLOUR_CELLS
         .importzp _io_col, io_colour    ; zp.s (§ Colour on m65)
+        .import hl_pal                  ; screen.s: its first byte, the base colour
 .endif
 
 ; ── BSS ─────────────────────────────────────────────────────
@@ -856,12 +860,21 @@ io_esc: pha
 .endif
         SCR_STA _io_scr
 .ifdef PLATFORM_COLOUR_CELLS
-        lda io_colour           ; and its colour (Z = Y still)
-        SCR_COL_NEXT _io_col
+        lda hl_pal              ; and the base colour (Z = Y still): a
+        SCR_COL_NEXT _io_col    ;   blank carries no row's colour
 .endif
         iny
         bne @loop               ; always (Y < 256)
 @done:  rts
+.endif
+
+.ifdef PLATFORM_COLOUR_CELLS
+; ── io_colour_base — a coloured row's colour ends: the glyphs after it
+; are the base colour again (cse_io.md § Colour on m65).  Clobbers A.
+io_colour_base:
+        lda hl_pal
+        sta io_colour
+        rts
 .endif
 
 ; ── io_getc — blocking keyboard read ────────────────────────

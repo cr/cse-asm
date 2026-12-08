@@ -86,9 +86,11 @@ def classes(row, start=0):
 def spread(s):
     """Nine distinct colours in hl_pal, so a wrong class shows as a wrong
     colour (the real palette has six classes in the foreground).  Every
-    restore_colors (a mode switch) recomputes it: spread again after."""
+    restore_colors (a mode switch) recomputes it: spread again after.
+    io_colour follows class 0, the base, as theme_apply sets it."""
     for k in range(CLASSES):
         s.e.memory[s.cell("hl_pal") + k] = 2 + k
+    s.e.memory[s.cell("io_colour")] = 2
 
 
 @pytest.fixture
@@ -187,7 +189,9 @@ MNEMONIC_COL = 24                              # repl.md § emit_dot (m65)
 
 
 def fg(s):
-    return s.v("theme_fg")
+    """The base colour: the theme's foreground as hl_pal's class 0 has
+    it (cse_io.md § Colour on m65)."""
+    return s.e.memory[s.cell("hl_pal")]
 
 
 BYTE_COLS = 3 * 5 + 1                          # INSN_MAX columns and their blanks
@@ -291,7 +295,8 @@ def log_rows(s, head):
 
 def test_the_log_lines_take_their_levels_colour(s):
     """log.md § log_open: a `;?` row in the error class, `;!` in the
-    warning class, `;` in the info class, the whole row; the prompt
+    warning class, `;` in the info class, up to its text's end, the
+    blanks after it in the base (cse_io.md § Colour on m65); the prompt
     after each in the foreground (repl.md § show_prompt)."""
     s.type("x")                                    # a clear screen (the splash's
     spread(s)                                      #   rows were in the real palette)
@@ -305,7 +310,8 @@ def test_the_log_lines_take_their_levels_colour(s):
         rows = log_rows(s, head)
         assert rows, head
         for r in rows:
-            assert colours(s, r) == [pal[cls]] * s.width, f"row {r}"
+            n = len(bytes(c & 0x7F for c in row(s, r)).rstrip(b"\x20"))
+            assert colours(s, r) == [pal[cls]] * n + [pal[0]] * (s.width - n), f"row {r}"
     r = s.v("io_cy")
     assert colours(s, r)[:5] == [fg(s)] * 5, "the prompt"
 

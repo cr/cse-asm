@@ -241,3 +241,50 @@ def test_the_stub_gosubs_the_default_and_has_a_short_subroutine_a_theme():
         border, bg, fg = (int(c, 16) for c in code)
         assert got == list(enumerate(m65_autoboot.colours(border, bg, fg), 1)), name
     assert "palette color" not in "\n".join(ln for ln in lines if " rem " not in ln)
+
+
+# ── where a colour belongs (the operator, 2026-12-08) ─────────────────
+# cse_io.md § Colour on m65: a blank cell is the base colour (hl_pal's,
+# the theme's foreground); a coloured row's colour ends with its text.
+
+def row_colours(s, r):
+    return [s.e.memory.read_flat(COLOUR + r * s.width + x) for x in range(s.width)]
+
+
+def keys_through(s, data, steps=40):
+    s.e.inject_keys(data)
+    for _ in range(steps):
+        s.e.run_steps(20_000)
+
+
+def test_a_question_colours_its_text_and_its_cursor_only(s):
+    base = s.v("hl_pal")
+    keys_through(s, bytes([0xD1, 0x0D]))                   # Q: `;!quit? y/n`
+    r = s.v("io_cy")
+    text = s.rows()[r].rstrip()
+    assert text.startswith(";!quit? y/n"), s.rows()
+    cells = row_colours(s, r)
+    warn = cells[0]
+    assert warn != base
+    n, cx = len(text), s.v("io_cx")
+    assert cells[:n] == [warn] * n                        # the question's glyphs
+    assert cells[cx] == warn                              # the cursor's cell
+    assert all(c == base for x, c in enumerate(cells) if x >= n and x != cx)
+    keys_through(s, b"N")
+    cells = row_colours(s, r - 1 if s.v("io_cy") == r else r)   # (the row may scroll up)
+    q = [k for k, t in enumerate(s.rows()) if t.startswith(";!quit? y/n")][-1]
+    cells = row_colours(s, q)
+    assert cells[:n] == [warn] * n and cells[n:] == [base] * (s.width - n)
+    p = s.v("io_cy")                                      # the prompt after it
+    assert row_colours(s, p) == [base] * s.width
+
+
+def test_an_error_rows_blanks_and_the_next_row_take_the_base(s):
+    base = s.v("hl_pal")
+    s.type("zz")
+    rows = s.rows()
+    e = [k for k, t in enumerate(rows) if t.startswith(";?cmd")][-1]
+    cells = row_colours(s, e)
+    n = len(rows[e].rstrip())
+    assert cells[0] != base and cells[n:] == [base] * (s.width - n)
+    assert row_colours(s, s.v("io_cy")) == [base] * s.width

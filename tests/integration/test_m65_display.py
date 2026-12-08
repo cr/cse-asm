@@ -195,11 +195,11 @@ def test_vic_reset_turns_hotreg_on_before_the_hot_registers(emu):
 def test_restore_colors_fills_the_modes_colour_ram(emu, name):
     """restore_colors: border, background, the mode's colour RAM and
     nothing past it, the KERNAL's colour, io_colour; colour_fill fills
-    the mode in the foreground."""
+    the mode in the base colour (hl_pal's first byte)."""
     set_mode(emu, name)
     _, width, height, _ = MODES[name]
     m = emu.memory
-    m[emu.cell("theme_fg")] = 0x03
+    m[emu.cell("hl_pal")] = 0x03
     call(emu, "colour_fill")
     assert set(colours(emu, name)) == {0x03}
     for k in range(width * height + 8):
@@ -314,14 +314,16 @@ def at(emu, name, row, col):
 
 
 def test_the_terminal_writes_io_colour_with_each_cell(emu):
-    """io_putc, io_puthex2's digits and io_clear_eol's spaces store
-    io_colour into the cell's colour RAM byte; nothing else changes."""
+    """io_putc and io_puthex2's digits store io_colour into the cell's
+    colour RAM byte, io_clear_eol's spaces the base colour (hl_pal's
+    first byte), never io_colour; nothing else changes."""
     name = "80x25"
     set_mode(emu, name)
     width = MODES[name][1]
     m = emu.memory
     fill_colours(emu, name, lambda k: 0x0E)
     m[emu.cell("io_colour")] = 0x05
+    m[emu.cell("hl_pal")] = 0x09
     k = at(emu, name, 3, 5)
     call(emu, "io_putc", a=0x41)
     call(emu, "io_puthex2", a=0x3C)
@@ -331,7 +333,7 @@ def test_the_terminal_writes_io_colour_with_each_cell(emu):
     k = at(emu, name, 7, width - 4)
     call(emu, "io_clear_eol")
     got = colours(emu, name)
-    assert got[k:k + 4] == bytes([5] * 4) and got[k - 1] == 0x0E
+    assert got[k:k + 4] == bytes([9] * 4) and got[k - 1] == 0x0E
 
 
 @pytest.mark.parametrize("save,restore", [("screen_save", "screen_restore"),

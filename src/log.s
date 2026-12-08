@@ -55,8 +55,9 @@
         .importzp fk_chain
 .else
         .import fk_chain                ; zp.s's BSS (zp.md)
-        .import hl_pal, theme_fg        ; screen.s (§ The highlighting palette)
+        .import hl_pal                  ; screen.s (§ The highlighting palette)
         .importzp io_colour             ; zp.s (cse_io.md § Colour on m65)
+        .import io_colour_base          ; cse_io.s
 CL_LOG_ERR  = 7                         ; hl_pal's log classes
 CL_LOG_WARN = 8
 CL_LOG_INFO = 9
@@ -343,11 +344,10 @@ info_line_tail:
 ; ── log_close — close an open log line ───────────────────
 ; Clears to end of line, then advances to next row.
 log_close:
-        jsr io_clear_eol
 .ifdef PLATFORM_COLOUR_CELLS
-        lda theme_fg            ; the foreground again, before the advance
-        sta io_colour
+        jsr io_colour_base      ; the row's colour ends with its text
 .endif
+        jsr io_clear_eol
         jmp newline
 
 ; ── _range_core — info_line_head + right-aligned size + 'b' ──

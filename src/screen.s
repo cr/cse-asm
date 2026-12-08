@@ -341,8 +341,9 @@ THEME_LEN = * - theme_defaults
 :       sta hl_pal+1,x
 @unset: dex
         bpl @usr
-        lda hl_pal              ; the terminal's colour (cse_io.md): the
-        sta io_colour           ;   foreground, 16-31 as bold
+        lda hl_pal              ; the terminal's base colour (cse_io.md):
+        sta io_colour           ;   the foreground, 16-31 as bold — every
+                                ;   blank's, and the glyphs' outside a span
         rts
         .assert HL_BOLD = $40, error, "@usr: eor #$50 = and #$0F | HL_BOLD on 16-31"
 .endproc
@@ -423,9 +424,9 @@ THEME_LEN = * - theme_defaults
         jsr theme_apply         ; the theme, then the colour RAM in the
                                 ;   foreground:
 ; colour_fill — the colour RAM's width x height cells from offset 0 (the
-; modes' colour pointer) = theme_fg, one DMA job.  Clobbers A, X, Y,
-; _io_scr, _io_col.
-fill:   lda theme_fg
+; modes' colour pointer) = the base colour (hl_pal), one DMA job.
+; Clobbers A, X, Y, _io_scr, _io_col.
+fill:   lda hl_pal
         ldx #0                  ; (falls into fill_col_from: row 0 on)
 .endif
 .endproc
@@ -1006,8 +1007,8 @@ NL_H      = SCR_H
         jsr _scr_copy           ; ascending: the overlap is safe
         jsr _col_copy           ; the colour rows the same way
         ldx LAST_ROW
-        lda io_colour
-        jsr fill_col_from       ; the new row's colour cells: io_colour,
+        lda hl_pal
+        jsr fill_col_from       ; the new row's colour cells: the base,
         jsr _scr_dst            ;   then its screen cells (sj_count kept:
         lda #$20                ;   the width; _io_scr still the row's)
         ldy #0

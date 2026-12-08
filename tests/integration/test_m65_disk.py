@@ -214,7 +214,8 @@ def listing(s, cmd="$ 10"):
 def test_dollar_lists_the_unit(drv_each):
     """Into DIR_BUF (2.D000), not BASIC_START: the program region keeps
     its bytes.  The header and the blocks-free line are log info lines,
-    in the info class's colour (disk.md § list_directory, log.md)."""
+    their text in the info class's colour, their blanks in the base
+    (disk.md § list_directory, log.md, cse_io.md § Colour on m65)."""
     s, d = drv_each
     d.put("FOO", bytes(254 * 12))
     d.put("SRC", b"x", "SEQ")
@@ -230,9 +231,11 @@ def test_dollar_lists_the_unit(drv_each):
     assert s.e.memory.read_flat(DIR_BUF + 4) != 0      # the header line's text is there
     k, _ = s.find(r'^; "cse test')
     info = s.e.memory[s.cell("hl_pal") + LOG_INFO]
-    colours = [[s.e.memory.read_flat(COLOUR + r * s.width + c) for c in range(s.width)]
-               for r in (k, k + 6)]
-    assert info != s.v("theme_fg") and colours == [[info] * s.width] * 2
+    base = s.e.memory[s.cell("hl_pal")]
+    for r in (k, k + 6):                    # the text in the info colour, the
+        n = len(s.row(r).rstrip())          #   blanks after it in the base
+        got = [s.e.memory.read_flat(COLOUR + r * s.width + c) for c in range(s.width)]
+        assert info != base and got == [info] * n + [base] * (s.width - n), f"row {r}"
 
 
 def test_a_dos_command_and_a_listing_by_pattern(drv):
