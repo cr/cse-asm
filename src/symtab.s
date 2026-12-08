@@ -398,15 +398,10 @@ fold_char_a:
 .endif
         ; the scope -> sym_fwd (stamp differs), sym_wide (bit 7 -> 0 or 1)
         ST_LDA 5, sym_scope
+        cmp #$80                ; C = bit 7: ABS
         and #SYM_P0
         eor sym_stamp
         sta sym_fwd
-.ifdef PLATFORM_SYM_512
-        lda (_st_ptr),y         ; (Y = 5 still)
-.else
-        lda sym_scope,x
-.endif
-        asl
         lda #0
         rol
         sta sym_wide
