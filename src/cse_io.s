@@ -43,7 +43,6 @@ CSE_IO_S = 1                    ; platform.inc: the BSS geometry is defined here
         .export io_esc
 .endif
 
-        .export dec_pow_lo, dec_pow_hi
         .export _bit_tab        ; 1 << n (dasm, opcode_lookup; screen on m65)
 
         .importzp _io_tmp, _io_scr
@@ -114,7 +113,7 @@ _bit_tab:       .byte $01, $02, $04, $08, $10, $20, $40, $80
         .export scr_lda__io_scr, scr_lda_ed_tmp
         .export far_sta_rp_ptr, far_sta_rp_ptr2
         .export far_lda_rp_ptr, far_lda_rp_ptr2
-        .export vdc_put, vdc_get, vdc_move, vdc_blocks, vdc_fill
+        .export vdc_put, vdc_move, vdc_blocks, vdc_fill
         .export row_at, row_end ; SCR_ROW_AT / SCR_ROW_END
         .export rawc_v                  ; repl.s zp_poke: a raw store's byte
         .export raw_acc, raw_rts, raw_page, raw_idx     ; the raw window: repl.s,
