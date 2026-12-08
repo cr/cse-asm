@@ -2650,6 +2650,51 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   for the prompt; the clear-to-end-of-line and the next row's clear
   write it into every cell).  Wanted: only the cells written carry the
   colour; the cursor may show it.  Repro on each platform first.
+
+  **Reproduced 2026-12-08 (M65Emu; m65 only — the C64's colour RAM and
+  the c128's attributes are filled with one colour wholesale):** `Q`'s
+  `;!quit? y/n` row is colour 2 (the warning's) across all 80 cells;
+  after `N` the next row's prompt `2000:` is colour 15 and cells 5–79
+  colour 2; an `;?cmd` row is colour 10 across all 80 cells.  The
+  operator (2026-12-08): *"The prompt color bug points towards that the
+  color is set and reset in weird places. Put it where it belongs!"*
+  Where it is today: `io_colour` is written by `log_open` (the row's
+  class colour), by `log_close` after its clear-to-end (`theme_fg`), by
+  repl.s's `io_addr` before the prompt (`theme_fg`), by `theme_apply`
+  (`hl_pal`, the foreground with 16–31 as bold); read by `io_putc`
+  (each glyph), by `io_clear_eol` (each blank) and by screen.s's scroll
+  (the new bottom row's colour cells); `query_user` opens a warning row
+  and never closes it, so its colour reaches the scroll's fill and the
+  next prompt's blanks.  The base colour itself is two values: `hl_pal`
+  in `theme_apply`, raw `theme_fg` in `log_close`, `io_addr` and the
+  screen clear (`colour_fill`).
+
+  **Delta (for the operator's Go):**
+  - **One base colour**, `hl_pal` (the theme's foreground, 16–31 as
+    bold), for every blank cell: `io_clear_eol`, the scroll's new row,
+    the screen clear (`colour_fill`) — never `io_colour`.
+  - **`io_colour` is only the colour of the glyphs being written**, and
+    a coloured span ends where its text ends: `log_open` sets the row's
+    class colour, one routine (`io_colour_base`: `io_colour` := base)
+    ends it — called by `log_close` before its clear and by
+    `query_user` after its question's text.  Outside a span `io_colour`
+    is the base by construction, so `io_addr`'s set goes.
+  - **The question's cursor** (the operator: "nice to see the cursor
+    colored"): `cursor_show` inverts the cell under the cursor, so it
+    shows that cell's colour.  *Question:* (a) the cursor in the base
+    colour like every blank, or (b) the question's cursor cell keeps the
+    question's colour (its one colour cell written before the key wait,
+    put back to the base after: a few bytes).
+  - **Tests first** (M65Emu): a question's blanks and the next row's
+    cells after the prompt in the base colour; an error row's trailing
+    blanks in the base colour; a scroll after a coloured row fills the
+    new row with the base; the glyphs keep their class colours; (b): the
+    cursor cell at the question in the warning colour, the base after.
+  - **Docs:** cse_io.md § Colour on m65 (one base, spans), log.md
+    (log_open / log_close), zp.md's `io_colour` row, screen.md (the
+    scroll, colour_fill).
+  - **Cost:** m65 only, about ±10 B (one helper, three call sites, the
+    `io_addr` store gone).
 - [x] **c128 zero page `$D0–$FE` — measured 2026-12-08:** C128Emu on
   the real ROMs, every access counted: a BASIC session in both displays
   (typing, LIST, scrolling, cursor keys, quote mode, CLR) writes every
