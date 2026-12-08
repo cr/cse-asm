@@ -60,8 +60,8 @@ where the builds differ:
 | Runs | on a C64 or in VICE | in C128 mode, on a C128 or in VICE's x128 | in MEGA65 mode (not GO64), on a MEGA65 or in xemu |
 | Screen | 40 × 25 | 40 × 25 (VIC-II) or 80 × 25 (VDC) | 80 × 25, 40 × 25 or 80 × 50 |
 | CPU modes | 6502, and 6510 with the illegal opcodes | 6502, and 6510 with the illegal opcodes (the 8502 is a 6510) | 6502, 4510, 45GS02 |
-| Addresses | 16-bit | 16-bit, and bank addresses (`f.e000`, `11.0200`) for the KERNAL's sixteen banks and the RAM banks raw | 16-bit, and flat 28-bit ones (`4.2000`) for every bank |
-| Workspace | `$0800` up to your source text: 35 K, shared with the source | `$1c00`–`$feff` of bank 0: 57 K, plus bank 1 below the source text | `$2000`–`$bfff`: 40 K, plus banks 1, 4 and 5 |
+| Addresses | 16-bit | 16-bit, and bank addresses (`0f.e000`, `11.0200`) for the KERNAL's sixteen banks and the RAM banks raw | 16-bit, and flat 28-bit ones (`4.2000`) for every bank |
+| Workspace | `$0800` up to your source text: over 35 K, shared with the source | `$1c00`–`$feff` of bank 0: 57 K, plus bank 1 below the source text | `$2000`–`$bfff`: 40 K, plus banks 1, 4 and 5 |
 | Source text | in the same 64 K, below CSE | in bank 1, below CSE | 32 K in a bank of its own |
 | Source line | 39 columns | 79 columns | 79 columns |
 | On-screen help | — | — | the HELP key |
@@ -100,7 +100,7 @@ The manual:
 ### Get it
 
 Grab the latest release from
-[github.com/cr/cse/releases/latest](https://github.com/cr/cse/releases/latest).
+[github.com/cr/cse-asm/releases/latest](https://github.com/cr/cse-asm/releases/latest).
 Each release attaches a disk image and the bare programs for every
 platform:
 
@@ -497,11 +497,11 @@ hex digits.
 | Command | Syntax | Description |
 |---------|--------|-------------|
 | `.` | `.` | Disassemble one instruction at current address |
-| `.` | `. HH [HH] ...` | Poke hex bytes at current address: up to 3 on the C64, 5 on the MEGA65 |
+| `.` | `. HH [HH] ...` | Poke hex bytes at current address: up to 3 on the C64 and the C128, 5 on the MEGA65 |
 | `.` | `. MNEM [OPERAND]` | Assemble one instruction at current address |
 | `d` | `d [ADDR]` | Disassemble block-size bytes at ADDR (an expression, as `j`'s: `d main`, `d $2000`; on the MEGA65 `d 4.2000`), default: current address |
 | `m` | `m [ADDR]` | Hex+character dump of block-size bytes at ADDR (an expression, as `j`'s and `d`'s: `m $2000`, `m main`, `m 2000` is decimal; on the MEGA65 `m 4.2000`), default: current address |
-| `m` | `m HH [HH] ...` | Write bytes at current address: up to 8 on the C64, 16 on the MEGA65 |
+| `m` | `m HH [HH] ...` | Write bytes at current address: up to 8 on the C64, 16 on the C128 and the MEGA65 |
 | `h` | `h START END PATTERN` | Hunt: an `m` row at every address from START to END where the pattern begins, ready to edit.  The pattern is hex bytes and `"text"`, mixed: `h $0800 $7fff a9 "hi" 00` |
 | `f` | `f START END PATTERN` | Fill START to END with the pattern, repeated: `f $2000 $2fff 00` |
 | `T` | `T START END DEST` | Copy START to END to DEST (SHIFT+T); overlapping ranges are safe.  On the MEGA65 a flat START with a 16-bit END takes END as a length: `T 4.2000 $100 5.2000` |
@@ -564,7 +564,7 @@ How a run, a break and a step behave: [Debugging](#debugging).
 | `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9.  A binary that might land on CSE asks `;!sure? y/n` first, one that might land on your source `;!del src? y/n` |
 | `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
 | `D` | `D "sprites"` / `D "table,s"` / `D "9:sprites"` | A file's bytes into the source as `.db` rows, eight a row, before the cursor's line; a PRG's load address is left out |
-| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when the drive answers `00, ok`.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
+| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30; another number lists the current drive), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when the drive answers `00, ok`.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
 
 The names and the address arguments: [Files and disks](#files-and-disks).
 
@@ -612,7 +612,7 @@ stopped.
 | DEL | Delete left; never deletes into an `AAAA:` prompt (on the C128 and the MEGA65 a `1.2000:` one too) |
 | INS | Open a space at the cursor |
 | HOME | Cursor to the start of the row, after its `AAAA:` prompt |
-| SHIFT+CLR/HOME | Clear the row after its prompt, which stays (cursor up to an old `0820:lda #1`, CLR, retype); on a row without one, an empty prompt of the current address |
+| SHIFT+CLR/HOME | Clear the row after its prompt, which stays (cursor up to an old `0820:.  a9 01     lda #$01`, CLR, retype); on a row without one, an empty prompt of the current address |
 | RUN/STOP | Switch to the editor |
 | Any key at a `>` | A command's rows stop after a screenful, with `>` in the bottom right corner: any key shows the next screenful, LINE FEED (C128; CTRL+J elsewhere) one more row, RUN/STOP ends the command |
 | NO SCROLL (C128, MEGA65) | Paging off and on — off, the rows run through; switched on while they run, they stop at once |
@@ -664,9 +664,10 @@ in 40.  A bad field is `;?syntax` and changes nothing.  Edit a shown
 `r` row on screen and press RETURN to set it.
 
 **Breakpoints.**  Eight slots.  `b ADDR` must name an instruction in
-your memory — on the C64 the workspace; on the C128 `$1c00`–`$bfff`,
-the RAM bank 0 shows when your program starts; on the MEGA65 any RAM
-CSE writes (`b 4.2005`, `b $1600`), but not the I/O.  Anything else is
+your memory — on the C64 the workspace; on the C128 any RAM byte CSE
+writes, but for RAM 0's zero page and stack, and not where the view
+shows a ROM or the I/O ([The C128's banks](#the-c128s-banks)); on the
+MEGA65 any RAM CSE writes (`b 4.2005`, `b $1600`), but not the I/O.  Anything else is
 `;?range`.
 
 **RUN/STOP+RESTORE** breaks into the debugger while your code is
@@ -734,7 +735,8 @@ treated as a length.  End = 0 saves one block size.
 After a source load or save CSE prints `; Nl Mb` (lines, bytes) and
 warns `;!long LNN` for each line wider than a source line may be (39
 columns on the C64, 79 on the C128 and the MEGA65).  Loading source over unsaved
-edits asks `;!load? y/n` first.
+edits asks `;!load? y/n` first.  A source load that fails (no such
+file, a disk error, a file too big) leaves the editor empty.
 
 **Drives.**  `$` lists the current drive and shows its status; `$ 9`
 (or `$ "9:$"`) lists device 9 and makes it the current drive — when
@@ -865,6 +867,7 @@ bytes of names.
 
     .const screen $0400
     .const cols   40
+    .const vic    $d000
     .const border vic + $20
 
 `.const name expr` defines a constant.  The name follows the
@@ -997,7 +1000,7 @@ A directive's arguments end its line; only a comment may follow.
 - **`.bin "name"`** loads a binary file into the program.  A PRG
   (`"name"`, `"name,p"`) goes to its own load address, a file without
   one (`,s`, `,u`, `,r`) to where the line stands; a second argument
-  puts it elsewhere (`.bin "tune,p", $1000`), `*` at the program
+  puts it elsewhere (`.bin "tune,p", $3000`), `*` at the program
   counter.  Bytes at the program counter lie in line with your code;
   bytes placed elsewhere leave the program counter where it was.
 - **`.brk`** writes `brk` and a signature byte — `$00` or the value
@@ -1141,6 +1144,12 @@ program started with `j 4.2000`:
     ; map  d000-dfff ffd.3000 io
     ; map  e000-ffff 3.e000 mapped
     M mb:0000 d030:64
+    . lda #$00
+    . ldx #$e4
+    . ldy #$00
+    . ldz #$83
+    . map
+    . eom
 
 A break keeps your program's map, CPU port and `$d030`, and a resume
 puts them back, so you can debug code that maps memory itself.
@@ -1167,7 +1176,7 @@ are the KERNAL's own, with four more:
 | Typed | Reaches |
 |---|---|
 | `2000` | the view: bank 0 while nothing is stopped, your program's `$ff00` and common RAM at a break |
-| `0.2000` … `f.2000` | the KERNAL's bank 0–15, as BASIC's `BANK` and the built-in monitor count them: `0.`–`3.` are RAM 0–3 with no ROM and no I/O, `f.e000` is the KERNAL ROM, `e.d000` the character ROM |
+| `0.2000` … `0f.2000` | the KERNAL's bank 0–15, as BASIC's `BANK` and the built-in monitor count them: `0.`–`3.` are RAM 0–3 with no ROM and no I/O, `0f.e000` is the KERNAL ROM, `0e.d000` the character ROM |
 | `10.2000` … `13.2000` | RAM 0–3 raw: each bank's own bytes, with nothing in the way — `11.0200` is RAM 1's own page 2, which no KERNAL bank shows |
 
 - Bank numbers are hex.  A row's prefix is as CSE prints it
@@ -1177,7 +1186,7 @@ are the KERNAL's own, with four more:
   every row show the kind (`1.2000:`), and `+` / `-` run on into the
   next bank.
 - A bank address is a literal: `1.2000` as typed, never part of an
-  expression (`1.2000+4` is `;?expr`).  Values are 16 bits.
+  expression (`1.2000+4` is `;?syntax`).  Values are 16 bits.
 - `g` runs your program as `SYS` would: in bank 15, with BASIC, the
   KERNAL and the I/O switched in.  A program that runs under `g` runs
   when you load it from disk — and code from `$4000` up lies under
@@ -1219,7 +1228,10 @@ are the KERNAL's own, with four more:
   land where CSE refuses to write asks `;!sure? y/n`, one that might
   land in your source text or the clipboard `;!del src? y/n` first.
 - A C128 with 128 K has RAM 0 and RAM 1; there RAM 2 and 3 are RAM 0
-  and 1 again, and CSE shows and writes what the machine does.
+  and 1 again, and CSE shows and writes what the machine does.  CSE
+  refuses no write to `12.` or `13.`, so on such a machine one reaches
+  RAM 0 or RAM 1 itself, CSE included: a `.` or an `f` high in `13.`
+  overwrites CSE and stops it.
 - Everything is readable; CSE refuses to write only where a write
   would stop it — its routines at `$0204`–`$027B`, RAM 1 from your
   source text up, the KERNAL's interrupt page and vectors in RAM 0 and
@@ -1285,7 +1297,7 @@ whole map, your source text and CSE included.
     ; zp   0002-007f   126b free
     ; low  02a7-02ff    89b free
     ; low  0334-03ff   204b free
-    ; work 0800-90ff 35072b free
+    ; work 0800-95ff 36352b free
 
 | Region | Address | Use |
 |--------|---------|-----|
@@ -1311,7 +1323,7 @@ CSE banks the BASIC ROM out, so the workspace runs unbroken from
     ; low  0.0b00-0fff  1280b free
     ; low  0.1100-1bff  2816b free
     ; work 0.1c00-feff 58112b free
-    ; ext  1.0400-86ff 33536b free
+    ; ext  1.0400-87ff 33792b free
 
 | Region | Address | Use |
 |--------|---------|-----|
@@ -1396,9 +1408,9 @@ under the KERNAL; on the C128 common RAM's routines `$0204`–`$027B`,
 RAM 1 from the source text up, the KERNAL's interrupt page and
 vectors in RAM 0 (`$ff05`–`$ff44`, `$fffa`–`$ffff`) and the
 MMU's `$d505`–`$d50a` — by the RAM a write reaches, whichever address
-form names it, and never in RAM 2 and 3 —, and for a breakpoint anything outside
-`$1c00`–`$bfff` in bank 0 (and a step where your program's `$ff00`
-doesn't show that RAM); on the MEGA65 CSE's page `$1f00`–`$1fff`, the DOS
+form names it, and never in RAM 2 and 3 —, and for a breakpoint also RAM 0's zero page
+and stack and an address where the view shows a ROM or the I/O (and
+a step where your program's `$ff00` shows one there); on the MEGA65 CSE's page `$1f00`–`$1fff`, the DOS
 buffers `1.0000`–`1.1fff` and banks 2 and 3, and for a breakpoint
 the I/O, where a `brk` byte never reads back.  Everything else, the
 KERNAL's own cells included, is yours to write when you know what you
@@ -1464,6 +1476,8 @@ leading `;` makes the row a comment, so RETURN on it does nothing.
 | `;?expr <detail>` | Expression error.  `<detail>` is one of: `exp val` (expected a value), `ovfl` (overflow), `exp )` (missing parenthesis), `undef` (undefined symbol), `div0` (divide by zero); on the MEGA65 also `range` (a value too wide for the argument) |
 | `;?bad val` | `b -N` with N not 1–8 |
 | `;?range` | An address outside your memory (`b`); on the MEGA65 a `C` colour out of its range; a save of 0 bytes; on the C128 an `l` to a place no KERNAL bank reaches; `h` / `f` / `T` with an END below START or a range over 64 K; `f` / `T` writing into CSE's memory (C64: the source text, CSE, `$e000`–`$ffff`; MEGA65: CSE's page, the DOS buffers, banks 2–3).  On the MEGA65 also a write by `m` or `.` into those, a breakpoint there or in the I/O, a start in a bank outside `$2000`–`$7fff` of banks 1, 4 and 5, and `h` / `f` / `T` with a CPU START and a flat END |
+| `;?unmapped` | MEGA65: `M FLAT` with a flat address no CPU address shows |
+| `;?offset` | MEGA65: `M START END FLAT` mapping blocks of a half whose other blocks map elsewhere (a half has one offset) |
 | `;?full` | All 8 breakpoints are in use |
 | `;?cmd` | Unknown REPL command |
 | `;?no ctx` | `c` with no program stopped at a break; `t` / `o` after the program has ended |
@@ -1483,7 +1497,7 @@ runs nothing, `+ nosuch` moves nowhere.
 | `;!<action>? y/n` | Confirm `del src` (`k`; on the C64 and the C128 also a binary `l` that might land on your source text), `sure` (a binary `l` that might land on CSE), `quit` (`Q`), `init` (`R`), `load`, `save` (C128), `asm`, `go` (`g`); `y` proceeds, any other key cancels |
 | `;!range` | A step was refused: its next instruction is outside your memory.  Before a binary `l` that might land on CSE (then `;!sure? y/n`) |
 | `;!rom` | `t` stepped over a call into the ROM instead of into it (a ROM routine cannot take a step's breakpoint); once per `t`, also for `t N` |
-| `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1, and the session ends |
+| `;!stk N` | Your program's stack pointer was below `$40` at the break (`N` is its value, decimal): CSE needs 64 bytes of stack below it.  On the MEGA65 `;!stk 0`: the stack was outside page 1 or too low to keep (the stack pointer at `$28` or below), and the session ends |
 | `;!mmu` | C128, MEGA65: your program returned and handed its memory state back changed — after `j` anything of it, after `g` on the C128 the RAM configuration (`$d506`) or the zero-page pointer (`SYS` puts `$ff00` right by itself).  C128 also: before `s` or `l` at a 16-bit address while the view is not bank 0, which then ask ([The C128's banks](#the-c128s-banks)).  A warning |
 | `;!map` | MEGA65: your program's `MAP` hid the I/O at the break (`$C000–$DFFF` mapped), so CSE could not read its banking; the session ends |
 | `;!long LNN` | Source line `NN` is wider than a source line may be: 39 columns on the C64, 79 on the C128 and the MEGA65 (after a load or save) |
@@ -1541,7 +1555,7 @@ disk is a D71, the 1571's, and holds the release's PRG, compressed, as
 `cse`, and a boot stub, `autoboot.c128` (with a 1541, take
 `cse-c128.d64`: `cse` alone, `LOAD "CSE",8` and `RUN`): switch the C128 on (or
 press RESET, or type `BOOT`) with the disk in the drive and it prints
-`BOOTING CSE ...` and starts CSE; `LOAD "CSE",8` and `RUN` work too.
+`BOOTING CSE` and its version (`BOOTING CSE 1.2...`) and starts CSE; `LOAD "CSE",8` and `RUN` work too.
 
 - **Your own default colours.**  `autoboot.c128` is a short BASIC 7
   program: line 20 POKEs a marker, lines 30–70 the five colours with a
