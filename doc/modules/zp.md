@@ -61,8 +61,10 @@ backticked name with its size, `rp_ptr` (2)).
 | $7E | editor | `ed_quote` (1) — F3: quote mode on ([editor.md § Keystroke dispatch](editor.md#keystroke-dispatch)); m65 zp.s's BSS | editor, main |
 | $7F | editor | `ed_undo` (1) — the last block operation C=+Z can undo, 0 / 1 none ([editor.md § Clipboard and line moves](editor.md#clipboard-and-line-moves), Undo); m65 zp.s's BSS | editor, gap_buffer (`gb_insert`, `gb_backspace`, `gb_init` end it) |
 
-No hole is left.  The bytes the C64 held unallocated, so that every
-later address stays put, are taken by cells: main.s's four 1-byte
+One hole is left, `$38` (c64, c128): `_st_idx`'s second byte's place
+until symtab's probe held its slot in X (Code review 12), kept so no
+later cell moves.  The other bytes the C64 held unallocated, so that
+every later address stays put, are taken by cells: main.s's four 1-byte
 cells at $0F, $13, $2C and $36, the hot BSS cells of the gap
 buffer, the clipboard and the assembler at $21–$22 (`clip_base`),
 $28–$29 (`ed_total_lines`), $39–$3A (`cb_s`), $3F–$40 (`cb_line`),

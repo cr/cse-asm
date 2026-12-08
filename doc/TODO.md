@@ -3826,7 +3826,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   `shoot.py` at the release) *(moved to [§ The v1.2 release](#the-v12-release-open), 2026-12-08)*.
 - The hardware walk: `$ "9:…"` with two real drives *(moved to [§ The hardware walk](#the-hardware-walk), 2026-12-08)*.
 
-### Code review 12 — the whole code base: the delta (2026-12-08, Go given)
+### Code review 12 — the whole code base: the delta (2026-12-08, Go given, done: the record below)
 
 *The operator, 2026-12-08: "Activate the cse code review skill and
 apply it to the entire codebase.  Then apply a CDD Maintenance and
@@ -3993,7 +3993,102 @@ A21 (`io_blip` Z = 1 on m65 only, −1 m65: recommended not taken).
 the optional AL5 and E5 not taken; A21 not taken; R1 and Round E not
 proposed.
 
-### CDD Maintenance and Quality pass over the doc base: the delta (2026-12-08, Go given)
+### Code review 12: the record (2026-12-08)
+
+The operator's Go for items 0 (option C) and 0b, Rounds A–D with A18,
+AL2 and D1, Round T; AL5, E5 and A21 not taken.  Four read-only survey
+agents, then one worktree agent per round, all four in parallel from
+a0edeab3 (after items 0 / 0b and the doc pass had landed); each round
+landed by `land.sh` (the three builds after every cherry-pick, no
+conflict), every landed commit clean-built in a scratch worktree by
+`verify.sh` (61 commits, every c64 / m65 PRG within its commit's
+budget), the suites and Tier X on the result.
+
+| Round | Commits | 6510 | m65 | c128 |
+|---|---|---|---|---|
+| 0 — hl_pal below the terminal's layer | ed12e33a | ±0 | ±0 | ±0 |
+| 0b — C64Emu's KCODE guard and the ROM's entries | 3ca23b4a | (tests) | | |
+| T — tooling | 37d4b1ba, db971786, 7dc2ea0c | ±0 | ±0 | ±0 |
+| B — editor, gap buffer, screen, cse_io, log | 2ea9ca0b..870b8093 (5) | −72 | −112 | −57 |
+| A — repl, strings, help, hilite | c5ca3f65..fd500026 (13) | −76 | −709 | −104 |
+| D — main, loader, disk, debugger, breakpoints, zp | 5d8e385c..bae58f80 (8) | −150 | −75 | −72 |
+| C — the assembler core | 622c3027..654c0ae0 (9) | −77 | −88 | −77 |
+| **Total** | | **−375** | **−984** | **−310** |
+
+Sizes a0edeab3 → b71fa057 (clean builds): 6510 20 792 → 20 417 (budget
+82 → 80), m65 30 912 → 29 928 (121 → 117), c128 23 683 → 23 373 (93 →
+92).  The estimate was −378 / −977 / −313.  A's +8 for the manual's new
+address (`man: github.com/cr/cse-asm`; `str_tag_cse` its own copy now)
+is in A's line.  **Room:** the C64's runtime floor `$9600` → `$9700`
+(the workspace `0800-96ff`, 36 608 B), 39 B resident below `$D000`
+above it (a page won), 136 B cold under the KERNAL (49 before); the
+c128's floor `1.8800` → `1.8900` (`ext 1.0400-88ff`, 34 048 B), packed
+137 B, KHIGH 141 B, XHIGH 199 B; the m65 24 B below its 117th block.
+
+**Cycles bought with bytes** (each in the delta or its commit): D1, the
+disassembler's letters by a loop (~+210 cycles a disassembled
+instruction); B's helpers (~+12 a call, once a key), the m65 scroll and
+`row_copy` through `_sj_swap` (~+45 / +70 beside two DMA jobs), `_match`'s
+bank (+12 a search position, m65); the C64 loader's fill (~+0.13 s at
+boot).  Given back: E4 (~20 cycles a name character), S2 (~9 a probe
+step), M1's hash in A (−4 a line, not landed, below).
+
+**Proof beyond the suites:** Round C's differential sweep — 269 289
+cases (every key and 19 malformed × 65 operand shapes, 56 expressions in
+three positions, every `asm_cpu` of the four sets, pass 0 and 1, the
+m65's REL16 request; every opcode through `dasm_insn`) and 75 sources
+through `asm_src` against a0edeab3: no difference; the stack depths
+unchanged (deepest line 202 < 208, 40 nested `(` at SP `$85`).  Round
+D's loader: test_loader compares KDATA + KCODE and all RAM from `$0200`
+with the harness's model, the workspace fill checked.
+
+**Found on the way:** the survey's loader patch would have filled the
+workspace from zero page (a self-modified read left pointing at
+`$0000`); D rebuilt it as plain forward copies (the image must end below
+the runtime: asserted).  The project memory's fingerprint note is the
+pre-M1 formula — kept, as M1 did not land.
+
+**Contract changes** (each checked against every caller; tests first):
+`mode_parse` never returns IMP (an empty operand is ACC; four
+test_addr_mode tests re-pinned, the assembler's output unchanged); the
+help text's format (no blanks before a description; `help_len` the
+line's last index); `io_putsp` new, `io_repc` and its three tests gone;
+`_hex_val_to_char` gone; the expression-error table from rc 2;
+`bp_range_check` not assembled on the c128; `dbg_step_find` on every
+platform; `block_size`, `step_state`, `step_remaining`, `dir_quiet` in
+zero page (c64, c128; touched only while CSE's zero page is in); the
+C64 loader's job table (forward copies); `dec_pow_lo` / `dec_pow_hi`
+and the c128's `vdc_get` no longer exported; zero page `$38` a hole on
+c64 / c128 (S2).  New tests: `?`'s signed column, `r`'s field shapes,
+`b`'s workspace edges, `g`'s end-debug gate, `workend` = `clip_base −
+1` (both held: no bug), the open string per suffix, bare keys per CPU
+set, the shifted-letter label.
+
+**Not taken, as ruled:** AL5 (−3), E5 (−10 / 0 / −10), A21 (−1 m65), A15
+(−3; `io_repc` went); R1 and Round E not proposed.  **Not landed —
+the lead's call:** M1 + M2 (−3 each, commit 325a3f84 on `cr12-c`): M1
+rewrote dev/hashes.py's fingerprint, and that file is shared unchanged
+with bbbc64.  Verified the way back: the new fingerprint is the old
+one's 8-bit rotation (`((fp & 7) << 5) | (fp >> 3)`), so
+dev/mnemonic_tables.py can derive it with hashes.py untouched —
+filed below.
+
+- [ ] **M1 without touching hashes.py** (Code review 12, deferred):
+  mn7's fingerprint in A as `((c3 & $1C) << 3) | c2`, the generator
+  deriving it from hashes.py's `(c2 << 3) | (c3 >> 2)` by the rotation
+  above; mn6's hash as `8*(c1 + 2*c3) − c3` (M2, the 6502 bundle);
+  −3 B each build, zero page `$27` freed.  Sketch: commit 325a3f84.
+- [ ] **The 24 exports no other source names** (`dev/audit_test_only.py`'s
+  report, ruling 8): handler entries, names a test reads from a release
+  `.lbl`, unread exports — each kept with a reason in EXEMPT or
+  dropped.
+
+**Open:** the suites ran 84 s (main, budget 70), 77 s (tests/c128, 75)
+and 59 s (Tier X, 60) beside the verification's builds — a loaded
+reading; the test cleanup the operator asked for on 2026-12-08 is next.
+Size baseline reset at b71fa057 (`make size-baseline`).
+
+### CDD Maintenance and Quality pass over the doc base: the delta (2026-12-08, Go given, done: the record below)
 
 *The operator, 2026-12-08: "… Then apply a CDD Maintenance and
 Quality pass to the entire docbase."*  Base: d9016293.  The last pass
@@ -4176,6 +4271,41 @@ the glossary terms written; (11) the three unrecorded rulings listed as
 open.  The C64's unguarded `m` / `.` filed as a bug with its two
 options, for its own loop.  The order: items 0 and 0b, the doc pass,
 then the review's rounds.
+
+### The doc pass: the record (2026-12-08)
+
+The operator's Go and the eleven decisions as recommended.  Five
+worktree agents on disjoint doc groups (G1 the REPL / editor / screen
+/ terminal module docs, G2a the assembler and system module docs, G2b
+the system docs, G3 README, G4 TODO / glossary / project), every
+finding re-read against the source before it was applied, the release
+PRGs `cmp`-identical after every group (comments changed in 30 source
+files), the gating audits clean after each landing.
+
+| Group | Commits | Applied | Refuted |
+|---|---|---|---|
+| G3 README | c8fbb308 | 21 | 0 |
+| G2a assembler / system module docs | 0c9d4cf5..e6fbe87e (3) | ~30 | 0 |
+| G2b system docs | 16f50647..714d34fb (4) | ~60 | 1 |
+| G1 REPL / editor / screen / terminal docs | bdcc8b8a..9aa09fa3 (4) | 88 | 2 (partly) |
+| G4 TODO / glossary / project | fc4af594..29d1f9a1 (5) | ~75 | 2 |
+| The lead | 53d1ad09 (CI 3.15), 035cecdd, a0edeab3 | — | — |
+
+About 275 fixes: the c128 clauses clause by clause, the counts and
+paths since the dist and the c64-6502's retirement, the module docs'
+In / Out / Clobbers, cells and Depends-on, README's examples typed live,
+the dependency table rebuilt from the imports (and checked by script
+since db971786, with zp.md's Used by), the moving byte counts pointed
+at `make size` and the map (ruling 5), TODO reshaped (§ v1.1, § C128 —
+the port and the fixed bugs in § Records; one hardware walk; the v1.2
+release entry), the glossary's 24 C128 terms, two headings retitled
+with their links.  **Filed in § Bugs:** the c128's write guard and
+`FAR_USER` with common RAM (high, both), the c128 audit row's space,
+the C64's unguarded `m` / `.` and the c128 assembler's range (two
+decisions), `;?fail`'s empty row, the 40-column `m` row; § Open
+questions: W8, C128 ruling 7, the pick's item 6, `u 6510`, the c128's
+F-key codes.  Refuted: `u 6510` is the documented rule (repl.md), the
+cse_io → screen edge after item 0, `seed_port` is c64 and c128.
 
 ### Code review 11 — the whole code base at v1.2: the delta (2026-12-06; Go given for A–D with M1, done: the record below)
 

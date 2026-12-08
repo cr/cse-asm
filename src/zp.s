@@ -10,7 +10,9 @@
 ; c64 total: 126 bytes ($02–$7F), none past $7F; the C64's old holes
 ; hold hot BSS cells of the clipboard, the gap buffer, the assembler,
 ; the step chain, the block size and the directory walk (zp.md §
-; Exported symbols): each in place, so no other cell moved.
+; Exported symbols): each in place, so no other cell moved.  One
+; hole: $38 (c64, c128), symtab's, free since the probe holds its slot
+; in X.
 ; Allocation table and user-ZP rules: doc/modules/zp.md.
 ;
 ; m65: CSE's own base page (0.1F00), shared with no one, so it has no

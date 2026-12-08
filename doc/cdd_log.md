@@ -34,6 +34,74 @@ is per-session, the project's working state recap.
 
 ---
 
+## Code review 12 and the doc base's Maintenance and Quality pass (2026-12-08)
+
+Operator-invoked, no size trigger (c64 +7, m65 +18, c128 −7 B since
+Code review 11): the whole code base, then the doc base, which had had
+no Maintenance pass since the v1.1 close.  Ten read-only survey agents
+(four on the code by module group, six on the docs: two fidelity
+slices, README typed live on three platforms, status / structure, a
+c128 edge probe — the port's first sweep — and the contract lens with
+29 record claims re-measured), two deltas, the operator's Go; then
+items 0 / 0b, five doc-group agents, Round T in the main checkout and
+four round agents, landed one commit at a time.  −375 / −984 / −310 B
+(budgets 82 / 121 / 93 → 80 / 117 / 92 blocks, floors `$9700` and
+`1.8900`); ~275 doc fixes; seven bugs filed, two of them high.
+
+### What worked
+
+- **The survey applied its own items.**  Each code item was applied and
+  counted in a scratch tree, each round's combined patch run through
+  the suites: the delta's totals came within a few bytes of the
+  landing (−378 / −977 / −313 estimated), unlike Code review 2's.
+- **The edge probe on a never-swept platform paid at once.**  Two high
+  c128 bugs (the write guard and `FAR_USER` ignore the program's common
+  RAM; one hangs CSE), reproduced twice each by typed input.
+- **Re-deriving beat replaying.**  Round D found the survey's loader
+  patch would have filled the workspace from zero page and rebuilt it
+  as plain copies; Round C's sweep (269 289 cases) proved the parser
+  items, as Code review 11's had.
+- **Doc groups by file, landed in order, never conflicted**; the
+  PRGs `cmp`-identical after each.
+
+### What didn't work
+
+- **A green suite let a layer violation through.**  The m65 colour fix
+  (d9016293) made cse_io (L1) import from screen (L2); the layer check
+  ran only in `dev/audit_doc.py`, which the commit did not run.  Now a
+  unit test runs it over the real tree (ed12e33a).
+- **A rename broke three tools silently.**  89a63183 renamed the C64's
+  build directory; `make size-trend`, `make size` and `dev/shoot.py`
+  kept the old path, and no test named them.  Tests now tie each tool
+  to the PRG the release links (37d4b1ba).
+- **A round agent edited a shared file.**  Round C's M1 rewrote
+  dev/hashes.py, shared unchanged with bbbc64; the brief listed it only
+  in the skill's project facts.  The commit was left on its branch.
+- **The lead's own process slipped earlier the same day** (the
+  operator: "There was no CDD discipline around any change"): a revert
+  without a delta, a design change inside a landed delta without a
+  feedback round.
+
+### Suggested amendments
+
+- **The brief names the cross-project files** (tier B): a round brief
+  lists the files shared with a sibling project as never edited
+  (dev/hashes.py), not only the project facts.  Motivating evidence:
+  325a3f84.
+- **A commit runs the gating audits** (tier B): `dev/audit_doc.py
+  --quiet` before every commit that touches `src/`, as the review's
+  per-item step already says.  Motivating evidence: d9016293.
+
+### Closing summary
+
+Landed on `dev` from 8f61d720 to the record: items 0 and 0b, the doc
+pass (17 commits), Round T (3), Rounds B, A, D, C (35), budgets and
+floors.  Not landed: M1 + M2 (filed, the way around hashes.py
+verified).  Open: the filed bugs, the suites over their budgets (next:
+the test cleanup), the v1.2 release.
+
+---
+
 ## The c128's colours and boot, the 6502 build retired, Code review 11 (2026-12-06)
 
 Item 5 (five theme nibbles on the c128, `C` raw per display), CONCRETE
