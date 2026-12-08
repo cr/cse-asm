@@ -19,7 +19,7 @@ import sys
 
 import pytest
 
-from test_m65_repl import M65Session
+from m65emu.session import M65Session
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "dev"))
@@ -251,10 +251,19 @@ def row_colours(s, r):
     return [s.e.memory.read_flat(COLOUR + r * s.width + x) for x in range(s.width)]
 
 
-def keys_through(s, data, steps=40):
+def keys_through(s, data, max_chunks=40):
+    """Type `data` while a question waits for its answer (the prompt's
+    `idle` is not where it polls): run until the typing queue and the
+    KERNAL's key buffer (`$D0`) are empty, then one chunk for the
+    redraw."""
     s.e.inject_keys(data)
-    for _ in range(steps):
+    for _ in range(max_chunks):
         s.e.run_steps(20_000)
+        if not s.e.keyboard.queue and s.e.memory.read_flat(0xD0) == 0:
+            break
+    else:
+        raise TimeoutError("the keys were not taken")
+    s.e.run_steps(20_000)
 
 
 def test_a_question_colours_its_text_and_its_cursor_only(s):

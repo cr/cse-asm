@@ -8,7 +8,7 @@ Contract source: [asm_line.md § Branches](../../doc/modules/asm_line.md#branche
 and [asm_src.md § _emit_byte](../../doc/modules/asm_src.md#_emit_byte)
 (the banks, slice 3 F5b).
 
-The debug m65 PRG, cold-started as in test_m65_repl.py (M65Session,
+The debug m65 PRG, cold-started by M65Session (tests/m65emu/session.py,
 asm_cpu = 4), its source typed into the editor's buffer and assembled
 with `a`.  A backward branch out of reach takes REL16 and a forward one
 REL, the same in both passes: every later address stays put, so pass 1
@@ -28,7 +28,7 @@ assembly where the error lines still tell them apart.
 """
 
 from m65emu.harness import flat
-from test_m65_repl import M65Session
+from m65emu.session import M65Session, assemble, fpeek, fpoke, prompt
 
 SOURCE = (b"\xa0.org $3000\r"
           b"start:\xa0nop\r"
@@ -61,21 +61,10 @@ import re                                        # noqa: E402
 
 import pytest                                    # noqa: E402
 
-from test_m65_repl import fpeek, fpoke, prompt  # noqa: E402
-
 
 @pytest.fixture
 def s(cse_m65_prg, m65_snapshot):
     return M65Session(cse_m65_prg, m65_snapshot)
-
-
-def assemble(s, text):
-    """`text` (a tab indents) into the buffer, then `a`."""
-    s.call("ed_ensure_init")
-    for ch in text.replace("\t", "\xa0").encode("latin-1").upper():
-        s.call("gb_insert", a=ch)
-    s.type("a", max_steps=6_000_000)
-    return s.w("asm_errors")
 
 
 def rows(s):

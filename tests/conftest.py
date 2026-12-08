@@ -1040,3 +1040,13 @@ def m65_snapshot():
 def m65_snapshot_each(request):
     """Every ROM's snapshot in turn."""
     return _m65_load(request.param)
+
+
+@pytest.fixture(scope="session")
+def m65_installed():
+    """`m65_installed(prg, snapshot)`: a copy of the m65 PRG installed on
+    the snapshot's machine (install_prg, not started), made once per
+    (PRG, snapshot).  M65Session's cold-started machine is made from the
+    same cache (tests/m65emu/session.py)."""
+    from m65emu.session import installed
+    return installed

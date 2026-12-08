@@ -56,12 +56,11 @@ import pytest
 
 from emu_base import decode_screen_codes
 from m65emu.harness import BANK_CSE, CSE_BP, flat, load_snapshot
+from m65emu.session import M65Session
 from xmega65 import CHIP_ROM, PER_ROM, XMega65, missing, snapshot_dir
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "integration"))
 sys.path.insert(0, str(ROOT / "dev"))
-from test_m65_repl import M65Session                            # noqa: E402
 import m65_autoboot                                             # noqa: E402
 
 STUB_THEME = "005"               # MATRIX: black, black, green

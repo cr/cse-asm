@@ -6,7 +6,7 @@ Contract source: [disk.md § On m65](../../doc/modules/disk.md#on-m65) and
 the Interface it keeps; [testing.md § The m65 PRG on M65Emu](../../doc/testing.md#the-m65-prg-on-m65emu)
 (*The disk on m65*).
 
-The debug m65 PRG, cold-started as in test_m65_repl.py (M65Session).
+The debug m65 PRG, cold-started by M65Session (tests/m65emu/session.py).
 M65Emu models no floppy controller, so the tests use an IEC unit, 10,
 where the virtual drive answers behind the KERNAL's jump table;
 units 8 and 9 (CBDOS's) are Tier X.  test_disk.py's contract, on m65:
@@ -30,7 +30,7 @@ the rest on the newest.
 import pytest
 
 from m65emu.harness import flat
-from test_m65_repl import M65Session
+from m65emu.session import M65Session, fill_user_bp, user_bp
 
 UNIT = 10
 COLOUR = 0xFF80000                 # the colour RAM
@@ -372,7 +372,6 @@ def test_the_disk_commands_leave_the_programs_base_page_alone(drv_each):
     """`s`, `$` and `l` call the KERNAL's file and disk routines, which
     write their own cells ($90-$FA) only: the program's $0A-$8F and
     $FB-$FF keep their bytes (userland_contract.md § 3 On m65)."""
-    from test_m65_repl import fill_user_bp, user_bp
     s, _ = drv_each
     pat = fill_user_bp(s)
     s.poke(0x3000, list(range(16)))

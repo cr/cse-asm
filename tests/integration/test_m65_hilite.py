@@ -15,8 +15,7 @@ hl_pal: after a load, after typing, after the view scrolls both ways
 import pytest
 
 from m65emu.harness import flat
-from test_m65_repl import M65Session
-from test_m65_source_editor import edit, leave, load_source
+from m65emu.session import M65Session, assemble, edit, leave, load_source
 
 COLOUR = 0xFF80000
 DEFAULT, LABEL, KEYWORD, NUMBER, STRING, COMMENT, SYMBOL = 0, 1, 2, 3, 4, 5, 6
@@ -263,7 +262,6 @@ def test_the_trace_is_coloured(s):
 
 
 def test_a_flat_rows_instruction_is_coloured_from_its_column(s):
-    from test_m65_asm_src import assemble
     assert assemble(s, "\t.org 4.2000\rmain:\tlda main\r\trts\r") == 0
     s.type("d")
     col = MNEMONIC_COL + len("4.2000:.") - len("2000:.")   # `4.2000:.` is wider

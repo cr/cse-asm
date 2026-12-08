@@ -17,7 +17,7 @@ import sys
 import pytest
 
 from m65emu.harness import TEXT_MODES as MODES, BANK_CSE, flat
-from test_m65_repl import M65Session
+from m65emu.session import M65Session
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "dev"))
 import help_text as H                            # noqa: E402

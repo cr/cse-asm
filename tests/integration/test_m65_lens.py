@@ -22,7 +22,7 @@ import pathlib
 import pytest
 
 from m65emu.harness import CSE_BP
-from test_m65_repl import M65Session
+from m65emu.session import M65Session
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GOLDEN = json.loads((ROOT / "tests" / "fixtures" / "golden" / "m65_mem.json").read_text())

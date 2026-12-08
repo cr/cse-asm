@@ -13,17 +13,16 @@ character ROM at $FF7E000 (M65Emu models no character ROM).
 
 import pathlib
 import shutil
-import sys
 
 import pytest
 
 from m65emu.harness import CSE_BP, load_snapshot
 from xmega65 import CHIP_ROM, NEWEST, XMega65, missing, snapshot_dir
 
+from m65emu.session import M65Session
+from test_m65_boot import geometry_of, screen_text
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "integration"))
-from test_m65_repl import M65Session                            # noqa: E402
-from test_m65_boot import geometry_of, screen_text              # noqa: E402
 
 WORK = ROOT / "build" / "m65_help"
 HELP = 0x84

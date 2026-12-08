@@ -7,9 +7,9 @@ Contract source: [doc/modules/editor.md § On m65 and c128: the layout follows t
 source region, `LINE_MAX`), [doc/modules/asm_src.md § Caveats](../../doc/modules/asm_src.md#caveats),
 [doc/platform_layer.md § Screen save](../../doc/platform_layer.md#screen-save).
 
-The debug m65 PRG, cold-started and driven through main_loop as in
-test_m65_repl.py; RUN/STOP ($03 in the typing queue) enters and leaves
-the editor.  The editor's logic is one source for both platforms: the
+The debug m65 PRG, cold-started and driven through main_loop by
+M65Session (tests/m65emu/session.py); RUN/STOP ($03 in the typing
+queue) enters and leaves the editor.  The editor's logic is one source for both platforms: the
 contract matrices (editor_cap.py, editor_clip.py) and the key sequences
 run in full on the c64 (test_editor.py); here run what m65 changes —
 the layout per mode, the source in bank 2, the 79 cap, the 47-row view,
@@ -26,10 +26,9 @@ import pytest
 import editor_clip
 from editor_cap import Ed, cases
 from m65emu.harness import TEXT_MODES as MODES, flat
-from test_m65_repl import M65Session
+from m65emu.session import ST_EDIT, M65Session, edit, leave, load_source, put_source
 
 STOP, ESC = 0x03, 0x1B
-ST_REPL, ST_EDIT = 1, 2
 SRC_LO, SRC_HI = 0x4000, 0xC000          # the source region's offsets, bank 2
 COLOUR = 0xFF80000                       # colour RAM, flat
 
@@ -53,16 +52,6 @@ def raw(s, r):
     return [s.e.memory.read_flat(base + c) for c in range(width)]
 
 
-def edit(s):
-    s.keys(bytes([STOP]))
-    assert s.v("state") == ST_EDIT
-
-
-def leave(s):
-    s.keys(bytes([STOP]))
-    assert s.v("state") == ST_REPL
-
-
 def source(s):
     """The buffer's text, pre-gap then post-gap, read in bank 2."""
     m = s.e.memory
@@ -70,24 +59,6 @@ def source(s):
     def span(a, b):
         return bytes(m.read_flat(flat(2, k)) for k in range(a, b))
     return span(s.w("buf_base"), s.w("gap_lo")) + span(s.w("gap_hi"), SRC_HI)
-
-
-def put_source(s, text):
-    """Lines into the buffer as a load inserts them (gb_insert), cursor at the end."""
-    s.call("ed_ensure_init")
-    for ch in text:
-        s.call("gb_insert", a=ch)
-
-
-def load_source(s, text):
-    """put_source, then rewound as ed_load_source leaves it: the gap at
-    the start, the view at the top."""
-    put_source(s, text)
-    for _ in text:
-        s.call("gb_cursor_left")
-    top = s.cell("ed_top_ptr")
-    s.e.memory[top], s.e.memory[top + 1] = s.e.memory[s.cell("buf_base")], \
-        s.e.memory[s.cell("buf_base") + 1]
 
 
 class M65Ed(Ed):

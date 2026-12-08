@@ -35,17 +35,15 @@ Not collected by a plain `pytest` (testpaths); run it by path:
 
 import pathlib
 import shutil
-import sys
 import time
 
 import pytest
 
 from m65emu import M65Emu
-from m65emu.harness import BANK_CSE, CSE_BP, CSE_MAP, flat, load_snapshot
+from m65emu.harness import BANK_CSE, CSE_BP, CSE_MAP, MAP_USER, flat, load_snapshot
+from m65emu import session as T
 from xmega65 import CHIP_ROM, DRIVER, NEWEST, XMega65, missing, snapshot_dir
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "integration"))
-import test_m65_debugger as T                                   # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORK = ROOT / "build" / "m65_break"
@@ -296,5 +294,5 @@ def test_a_program_in_the_vic_ii_personality_breaks_to_the_prompt(machine, name)
     reaches the prompt (it hung in the KERNAL without the knock) and
     um_map is the program's (the trap is the MEGA65 personality's: the
     $EE fill stayed when the trap came first)."""
-    a, x, y, z = T.MAP_USER
+    a, x, y, z = MAP_USER
     assert machine[name] == [x, a, z, y, 0, 0]

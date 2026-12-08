@@ -10,11 +10,8 @@ and § Break panel; [doc/platform_layer.md § Info map](../../doc/platform_layer
 
 The debug m65 PRG installed on the newest post-boot snapshot (the cold
 start, the ESC mode keys and the program's base page through the
-KERNAL on every ROM's) and started at `_main`, as the loader leaves it.  `M65Session` is the C64 suites'
-Session on M65Emu: a command is written after the 5-column prompt in
-the mode's screen and RETURN goes through the hardware typing queue;
-`idle()` runs until main_loop polls with no key waiting.  The screen
-is read where the VIC-IV shows it.
+KERNAL on every ROM's) and started at `_main`, as the loader leaves it,
+typed through `M65Session` (tests/m65emu/session.py).
 
 - T7: the cold start reaches main_loop_top with no cse_brk_handler and
   no cse_recover on the way (Principle 16's watchers); the splash and
@@ -37,152 +34,17 @@ the 65CE02's accumulator form (`inc a`), an undefined operand as
 `;?expr undef` (repl.md § The `.` command in detail).
 """
 
-import copy
 import re
 
 import pytest
 
-from m65emu import M65Emu
 from m65emu.harness import BANK_CSE, CSE_BP, flat
-from test_kernel_transition import _local_after, _scr, DBG_NMI
+from m65emu.session import (AT_A_BREAK, DBG_BRK, DBG_NMI, DBG_NONE, DBG_RTS, ESC, LOW_SP,
+                            M65Session, assemble, fill_user_bp, fpeek, fpoke,
+                            load_source, lowest_sp, prompt, put_source, ran_to_rts,
+                            user_bp)
 
-DBG_NONE, DBG_RTS, DBG_BRK = 0, 1, 2     # src/dbg_reason.inc
-ESC, RETURN = 0x1B, 0x0D
 USER = 0x3000                            # user code, bank 0
-
-
-class M65Session:
-    """Cold start from `_main`, then commands typed on the prompt row.
-    The cold start runs once per (PRG, snapshot); each session is a copy
-    of that booted machine (testing.md § The suite's budget)."""
-
-    _booted = {}
-
-    def __init__(self, prg, snapshot):
-        prg_path, map_path = prg
-        key = (str(prg_path), str(map_path), id(snapshot))
-        if key not in M65Session._booted:
-            e = self.e = M65Emu(snapshot)
-            e.install_prg(prg_path, map_path)
-            self.WAIT = _local_after(map_path, "main_loop", "@wait")
-            self.cold_hits = e.run_until_with_watch(
-                e.sym("main_loop_top"), [e.sym("cse_brk_handler"), e.sym("cse_recover")],
-                max_cycles=5_000_000)
-            self.idle()
-            M65Session._booted[key] = (snapshot, copy.deepcopy(e), self.WAIT,
-                                       list(self.cold_hits))
-        _, e, self.WAIT, hits = M65Session._booted[key]
-        self.e = copy.deepcopy(e)
-        self.cold_hits = list(hits)
-
-    # ── CSE's cells (under the CSE map) ──
-    def cell(self, name):
-        return self.e.cell(name)
-
-    def v(self, name):
-        return self.e.memory[self.cell(name)]
-
-    def w(self, name):
-        a = self.cell(name)
-        return self.e.memory[a] | self.e.memory[a + 1] << 8
-
-    def call(self, name, **regs):
-        """jsr a CSE routine from the idle main_loop (B = CSE_BP), then
-        put PC and SP back."""
-        cpu = self.e.cpu
-        pc, sp = cpu.pc, cpu.sp
-        self.e.jsr(self.e.sym(name), b=CSE_BP, **regs)
-        cpu.pc, cpu.sp = pc, sp
-
-    # ── the user's memory (bank 0) ──
-    def poke(self, addr, data):
-        for k, b in enumerate(data):
-            self.e.memory.write_flat(flat(0, addr + k), b)
-
-    def peek(self, addr, n=1):
-        return [self.e.memory.read_flat(flat(0, addr + k)) for k in range(n)]
-
-    # ── the screen ──
-    @property
-    def width(self):
-        return self.v("scr_width")
-
-    @property
-    def height(self):
-        return self.v("scr_height")
-
-    def row(self, r):
-        return self.e.screen_text(r)
-
-    def rows(self):
-        return [self.row(r) for r in range(self.height)]
-
-    def screen(self):
-        return "\n".join(self.rows())
-
-    def write_row(self, r, text, col=0):
-        base = flat(self.v("scr_bank"), 0x0800 + r * self.width)
-        for k in range(col, self.width):
-            self.e.memory.write_flat(base + k, 0x20)
-        for k, ch in enumerate(text):
-            self.e.memory.write_flat(base + col + k, _scr(ch))
-
-    # ── driving main_loop ──
-    def idle(self, max_steps=3_000_000):
-        """Run until main_loop polls with no key waiting — through the
-        harness's run loop, so its traps (the virtual drive's) serve."""
-        e, cpu = self.e, self.e.cpu
-        key = self.cell("io_key")
-        end = e._steps + max_steps
-        while not (cpu.pc == self.WAIT and not e.keyboard.queue and e.memory[key] == 0):
-            if e._steps >= end:
-                raise TimeoutError(f"main_loop not idle, pc=${cpu.pc:04X}")
-            if cpu.pc == self.WAIT:
-                e.run_steps(1)                  # on past the poll
-            try:
-                e.run_until(self.WAIT, max_cycles=max(1, end - e._steps))
-            except TimeoutError:
-                raise TimeoutError(f"main_loop not idle, pc=${cpu.pc:04X}") from None
-
-    def keys(self, data, **kw):
-        self.e.inject_keys(data)
-        self.idle(**kw)
-
-    def start(self, cmd):
-        """Write `cmd` after the prompt (where the cursor waits: `AAAA:`
-        or a flat `H.AAAA:`) and queue RETURN."""
-        r, c = self.v("io_cy"), self.v("io_cx")
-        self.write_row(r, cmd, col=c)
-        self.e.memory[self.cell("io_cx")] = c + len(cmd)
-        self.e.inject_key(RETURN)
-
-    def line(self, text, **kw):
-        """Write `text` over the whole prompt row — a row with its own
-        address prefix, as a recalled row is — and RETURN on it."""
-        r = self.v("io_cy")
-        self.write_row(r, text, col=0)
-        self.e.memory[self.cell("io_cx")] = len(text)
-        self.e.inject_key(RETURN)
-        self.idle(**kw)
-
-    def type(self, cmd, **kw):
-        self.start(cmd)
-        self.idle(**kw)
-
-    def enter_on(self, r):
-        """RETURN on screen row `r` (a row recalled by cursor-up)."""
-        self.e.memory[self.cell("io_cy")] = r
-        self.e.memory[self.cell("io_cx")] = 0
-        self.keys(bytes([RETURN]))
-
-    def mode(self, key):
-        self.keys(bytes([ESC, ord(key)]))
-
-    def find(self, pattern):
-        """The last row matching `pattern` (a regex), as (index, text)."""
-        hits = [(k, t) for k, t in enumerate(self.rows()) if re.search(pattern, t)]
-        assert hits, f"no row matches {pattern!r}:\n{self.screen()}"
-        return hits[-1]
 
 
 @pytest.fixture
@@ -640,21 +502,6 @@ def test_a_typed_branch_takes_the_usual_width(s):
 
 # ── the program's base page (userland_contract.md § 3 On m65: memory regions, Zero page) ──
 
-USER_BP = [*range(0x0A, 0x90), *range(0xFB, 0x100)]   # $0A-$8F, $FB-$FF
-
-
-def fill_user_bp(s):
-    """A pattern in the program's base-page cells; returns it."""
-    pat = {a: (a * 37 + 0x5B) & 0xFF for a in USER_BP}
-    for a, v in pat.items():
-        s.poke(a, [v])
-    return pat
-
-
-def user_bp(s):
-    return {a: s.peek(a)[0] for a in USER_BP}
-
-
 # A program's BSOUT output joins the REPL's (userland_contract.md § 6;
 # repl.md § hygiene_after_userland): three lines, from wherever the
 # command was typed.  The escape (the Maintenance pass, 2026-11-29): CSE
@@ -729,19 +576,6 @@ def test_a_session_leaves_the_programs_base_page_alone(s_each):
 
 
 # ── flat addresses (slice 3, F1: repl.md § Banks) ──────────────────
-
-def fpeek(s, bank, addr, n=1):
-    return [s.e.memory.read_flat(flat(bank, addr + k)) for k in range(n)]
-
-
-def fpoke(s, bank, addr, data):
-    for k, b in enumerate(data):
-        s.e.memory.write_flat(flat(bank, addr + k), b)
-
-
-def prompt(s):
-    return s.row(s.v("io_cy")).rstrip()
-
 
 def test_del_keeps_a_flat_prompt(s):
     """main.md § REPL mode keys: DEL deletes the command character after
@@ -1136,11 +970,6 @@ def far_prog(s, bank=4):
     fpoke(s, 0, 0x2000, [0xEA] * 8)         # bank 0: other bytes at $2000
 
 
-def ran_to_rts(s):
-    k, _ = s.find(r"^; rts")
-    return s.row(k + 1)
-
-
 def test_j_at_a_flat_address_starts_the_bank(s):
     """Bank 0 is the plain start; a bare `j` at a flat prompt starts that
     bank (bank 4 by `j 4.2000`: the far-bp tests)."""
@@ -1238,13 +1067,8 @@ def test_at_takes_an_expression_flat_when_its_width_is_far(s, expr, shown):
 
 # ── `a`, `g` and `.` in a bank (slice 3, F5b: repl.md § Banks) ──────
 
-def _assemble(s, text):
-    from test_m65_asm_src import assemble
-    return assemble(s, text)
-
-
 def test_g_far_starts_main_in_a_bank(s):
-    assert _assemble(s, "\t.org 4.2000\rmain:\tlda #$5a\r\trts\r") == 0
+    assert assemble(s, "\t.org 4.2000\rmain:\tlda #$5a\r\trts\r") == 0
     assert prompt(s) == "4.2000:"
     s.type("g")
     row = ran_to_rts(s)
@@ -1252,7 +1076,7 @@ def test_g_far_starts_main_in_a_bank(s):
 
 
 def test_g_with_main_outside_the_far_window_is_range(s):
-    assert _assemble(s, "\t.org 1.9000\rmain:\trts\r") == 0
+    assert assemble(s, "\t.org 1.9000\rmain:\trts\r") == 0
     s.type("g")
     s.find(r"^;\?range$")
 
@@ -1276,7 +1100,7 @@ def test_at_j_and_b_follow_a_flat_label(s):
     when their width is FAR; `m`'s first word is an address unless it
     is two hex digits (then the edit bytes) — `m 2000` is decimal, and a
     label of four hex letters needs no parentheses any more."""
-    assert _assemble(s, "\t.const buf $3000\r\t.const cafe $3000\r"
+    assert assemble(s, "\t.const buf $3000\r\t.const cafe $3000\r"
                         "\t.org 4.2000\rmain:\tlda #$5a\rloop:\trts\r") == 0
     s.type("@ $3000")
     s.type("@ main+3")
@@ -1430,7 +1254,6 @@ def test_break_path_stays_within_64_bytes(s):
     """userland_contract.md § Kernel stack budget: the break (its 8-byte
     frame) and the REPL commands typed at it stay within the 64 bytes
     below the user's SP — measured from `reg_sp`."""
-    from test_kernel_transition import AT_A_BREAK, LOW_SP, lowest_sp
     s.poke(USER, [0xA2, LOW_SP, 0x9A] + [0xEA] * 8)   # LDX #$A0 · TXS · NOPs
     s.type("b $3003")
 
@@ -1487,7 +1310,6 @@ def test_f1_assembles_and_runs_main(s):
     """F1 stops at an assembly error (no run); with the error gone it
     assembles and runs `main`.  `a`'s save line carries the project
     name (on m65 it was read in bank 3, slice 3 F0)."""
-    from test_m65_source_editor import put_source
     bad = b"\xa0LDX #\r"
     put_source(s, FK_PROG + bad)
     s.keys(F1, max_steps=8_000_000)
@@ -1516,7 +1338,6 @@ def test_f3_turns_quote_mode_on_and_off(s):
     """editor.md § Rendering: the editor shows `@[]` and a C= graphic
     as the REPL does (pet_to_scr).  F3 on: the status cell, and MEGA+K
     (a command), MEGA+A and MEGA+Z (Undo) type their graphics; F3 off."""
-    from test_m65_source_editor import load_source
     load_source(s, b"@[]\xb0\r")
     status = s.height - 3
     s.keys(b"\x03")

@@ -36,16 +36,14 @@ Not collected by a plain `pytest` (testpaths); run it by path:
 """
 
 import pathlib
-import sys
 
 import pytest
 
 from xmega65 import NEWEST, missing, snapshot_dir
 
+from test_m65_boot import assert_screens_are_m65emus, typed_run
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "integration"))
-sys.path.insert(0, str(ROOT / "tests" / "emulator"))
-from test_m65_boot import assert_screens_are_m65emus, typed_run  # noqa: E402
 
 WORK = ROOT / "build" / "m65_flat"
 _MISSING = missing()

@@ -30,8 +30,8 @@ import pathlib
 
 import pytest
 
-from m65emu import M65Emu
 from m65emu.harness import CSE_BP, TEXT_MODES as MODES, flat
+from m65emu.session import M65Session, installed
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EDITOR = json.loads((ROOT / "tests" / "fixtures" / "golden"
@@ -42,8 +42,7 @@ COLOUR = 0xFF80000
 def _emu(prg, snapshot):
     """The PRG installed, then theme_init as cold init runs it before any
     screen routine: the theme, and the DMA job's constant options."""
-    emu = M65Emu(snapshot)
-    emu.install_prg(*prg)
+    emu = installed(prg, snapshot)
     emu.rom = snapshot["state"]["rom"]
     call(emu, "theme_init")
     return emu
@@ -357,7 +356,6 @@ def test_cse_keeps_a_palette_bank_of_its_own(cse_m65_prg, m65_snapshot):
     bank 2, and CSE shows its text from bank 2 ($D070 $AA): a program's
     palette edits of bank 3 leave the REPL's colours alone.  The palette
     reads back per bank and the banks are apart (m65_machine.json)."""
-    from test_m65_repl import M65Session
     s = M65Session(cse_m65_prg, m65_snapshot)
     pal = s.e.palette
     assert s.e.memory[0xD070] == 0xAA

@@ -36,7 +36,6 @@ Not collected by a plain `pytest` (testpaths); run it by path:
 
 import pathlib
 import shutil
-import sys
 import time
 
 import pytest
@@ -44,11 +43,10 @@ import pytest
 from emu_base import decode_screen_codes
 from m65emu import M65Emu
 from m65emu.harness import BANK_CSE, CSE_BP, CSE_MAP, STACK_TOP, flat, load_snapshot
+from m65emu.session import M65Session
 from xmega65 import CHIP_ROM, PER_ROM, XMega65, missing, snapshot_dir
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "integration"))
-from test_m65_repl import M65Session                            # noqa: E402
 WORK = ROOT / "build" / "m65_boot"
 RESERVE = flat(BANK_CSE, 0xC000)       # 3.C000-3.CFFF, CSE's unused reserve
 # The ROM's parts CSE does not take (memory_design.md § Memory Map —

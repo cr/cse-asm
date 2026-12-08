@@ -43,41 +43,25 @@ import copy
 
 import pytest
 
-from m65emu import M65Emu
 from m65emu.harness import CSE_BP, CSE_MAP, KMAP_REC, MAP_CSE, MAP_USER, STACK_TOP, USER_MAP, flat
+from m65emu.session import (BANKINGS, CODE, DBG_BRK, DBG_NMI, DBG_RTS, MODE_JUMP, ST_REPL, STOP,
+                            UM_FILL, USER, M65Session, installed, program, ready, run_user,
+                            user_code, word)
 
-DBG_RTS, DBG_BRK, DBG_NMI = 1, 2, 3      # src/dbg_reason.inc
 STEP_INTO, STEP_OVER = 1, 2              # src/debugger.s
-ST_REPL = 1                              # src/run_state.inc
-STOP = 0x03                              # the STOP key's PETSCII (CH_STOP)
-USER = 0x3000                            # user code, bank 0 (flat)
 PREMISE_PORT = (0xFF, 0x85)              # the run premise's DDR, port
 PREMISE_D030 = 0x64
 
 
-_INSTALLED = {}
-
-
-def _installed(prg, snapshot):
-    """The PRG installed on the snapshot's machine: once per (PRG,
-    snapshot), copied (testing.md § The suite's budget)."""
-    key = (str(prg[0]), id(snapshot))
-    if key not in _INSTALLED:
-        e = M65Emu(snapshot)
-        e.install_prg(*prg)
-        _INSTALLED[key] = e
-    return copy.deepcopy(_INSTALLED[key])
+@pytest.fixture
+def emu(cse_m65_prg, m65_snapshot, m65_installed):
+    return m65_installed(cse_m65_prg, m65_snapshot)
 
 
 @pytest.fixture
-def emu(cse_m65_prg, m65_snapshot):
-    return _installed(cse_m65_prg, m65_snapshot)
-
-
-@pytest.fixture
-def emu_each(cse_m65_prg, m65_snapshot_each):
+def emu_each(cse_m65_prg, m65_snapshot_each, m65_installed):
     """Once per ROM: for the KERNAL's BRK and NMI entries and SYSFLAGS."""
-    return _installed(cse_m65_prg, m65_snapshot_each)
+    return m65_installed(cse_m65_prg, m65_snapshot_each)
 
 
 def petscii(text):
@@ -246,20 +230,6 @@ def test_emit_gate_is_the_write_guard(emu):
 
 # ── the debugger's setup, as _main leaves it ──────────────────────
 
-def ready(emu):
-    """setup_interrupts, dbg_init and the globals main_loop relies on."""
-    emu.jsr(emu.sym("setup_interrupts"), b=CSE_BP)
-    emu.jsr(emu.sym("dbg_init"), b=CSE_BP)
-    mem = emu.memory
-    mem[emu.cell("state")] = ST_REPL
-    mem[emu.cell("run_user_pending")] = 0
-    emu.write_word(emu.cell("cur_addr"), USER)
-
-
-def user_code(emu, code, at=USER):
-    emu.memory.load(at, bytes(code))          # flat bank 0: the user's
-
-
 def step_until(emu, done, limit, what):
     """Single-step (no interrupts dispatched) until `done(emu)`; return
     the step count.  A sweep's reference trace: fails after `limit`
@@ -269,25 +239,6 @@ def step_until(emu, done, limit, what):
             return k
         emu.cpu.step()
     raise AssertionError(f"{what}: not reached in {limit} steps, at {emu.cpu}")
-
-
-def word(emu, name):
-    a = emu.cell(name)
-    return emu.memory[a] | emu.memory[a + 1] << 8
-
-
-MODE_JUMP = 1                            # src/run_state.inc: run_user's A
-
-
-def run_user(emu, entry, *, start="run_user", stop="hygiene_after_userland",
-             nmi_after=None, max_cycles=300_000):
-    """Enter user code at `entry` the way main_loop does (a fresh start:
-    run_user with A = MODE_JUMP); run to `stop`."""
-    emu.write_word(emu.cell("brk_pc"), entry)
-    emu.a = MODE_JUMP
-    if nmi_after is not None:
-        emu.schedule_nmi(nmi_after)
-    emu.run_until(emu.sym(stop), start_at=emu.sym(start), max_cycles=max_cycles)
 
 
 def resume(emu, **kw):
@@ -514,35 +465,6 @@ def test_base_page_0_is_untouched_by_a_break(emu):
 
 # ── T9: the bank state ─────────────────────────────────────────────
 
-CODE = 0x1800        # the program's own code in block 0, never mapped
-
-
-def program(*, mapl=None, mb_lo=0, port=None, d030=None):
-    """Bank as asked, BRK, then store what it reads back at $1700-$1707:
-    the port (DDR, value), $D030, and $4000 as its map shows it."""
-    c = []
-    if mapl is not None:
-        c += [0xA9, mb_lo, 0xA2, 0x0F, 0xA0, 0x00, 0xA3, 0x0F, 0x5C,   # megabytes
-              0xA9, mapl & 0xFF, 0xA2, mapl >> 8, 0xA0, 0x00, 0xA3, 0x83, 0x5C, 0xEA]
-    if d030 is not None:
-        c += [0xA9, d030, 0x8D, 0x30, 0xD0]
-    if port is not None:
-        c += [0xA9, port, 0x85, 0x01]
-    c += [0x00, 0x00]                                                    # BRK
-    c += [0xA5, 0x00, 0x8D, 0x00, 0x17, 0xA5, 0x01, 0x8D, 0x01, 0x17]
-    if port is not None:
-        c += [0xA9, 0x35, 0x85, 0x01]                                    # I/O back in
-    c += [0xAD, 0x30, 0xD0, 0x8D, 0x02, 0x17,
-          0xAD, 0x00, 0x40, 0x8D, 0x03, 0x17, 0x60]
-    return c
-
-
-BANKINGS = {                                            # the MB corner; map, port, $D030
-    "attic megabyte": dict(mapl=0x4400, mb_lo=0x80),    # block 2 -> 804.4000
-    "all three": dict(mapl=0x4400, port=0x34, d030=0x00),
-}
-
-
 @pytest.mark.parametrize("name", BANKINGS)
 def test_a_programs_bank_state_survives_a_break(emu, name):
     ready(emu)
@@ -586,7 +508,7 @@ def _broken_program(cse_m65_prg, m65_snapshot):
     """A machine with the "all three" program stopped at its BRK, set up
     for `c` (SP at the user's, brk_pc past the BRK); the sweeps copy it
     for each step."""
-    emu = _installed(cse_m65_prg, m65_snapshot)
+    emu = installed(cse_m65_prg, m65_snapshot)
     ready(emu)
     emu.memory.write_flat(0x44000, 0xC7)
     user_code(emu, program(**BANKINGS["all three"]), at=CODE)
@@ -718,7 +640,7 @@ def test_an_nmi_anywhere_in_the_break_entry_is_resumable(cse_m65_prg, m65_snapsh
     end.  The stub's capture before its MAP is the documented limit.
     Where it breaks: exactly the steps before the reference trace's
     hold (the KERNAL's entry) nest a break."""
-    base = _installed(cse_m65_prg, m65_snapshot)
+    base = installed(cse_m65_prg, m65_snapshot)
     ready(base)
     base.memory.write_flat(0x44000, 0xC7)
     user_code(base, program(**BANKINGS["all three"]), at=CODE)
@@ -880,7 +802,6 @@ def copy_kmap_to_1700():
 def test_the_cold_start_records_the_cse_map(cse_m65_prg, m65_snapshot):
     """_main writes the CSE map into the KERNAL's record, so a KERNAL
     far call (CBDOS) returns to CSE's map."""
-    from test_m65_repl import M65Session
     s = M65Session(cse_m65_prg, m65_snapshot)
     assert kmap(s.e) == list(MAP_CSE)
 
@@ -1076,9 +997,6 @@ def test_o_runs_over_a_bsr(emu):
 # ── Phase S: the machine state across a break ───────────────────────
 # (userland_contract.md § 2 On m65; what M65Emu cannot show is Tier X:
 # tests/emulator/test_m65_break.py, `machine`)
-
-UM_FILL = [0xA2, 0x05, 0xA9, 0xEE, 0x9D, 0x00, 0x1F, 0xCA, 0x10, 0xFA]   # um_map := $EE
-
 
 @pytest.mark.parametrize("keys", [(0x00,), (0xA5, 0x96)], ids=["vic-ii", "vic-iii"])
 def test_a_program_in_the_vic_ii_personality_breaks_into_cse(emu, keys):
@@ -1288,7 +1206,6 @@ CLE, SEE, TYS = 0x02, 0x03, 0x2B
 
 @pytest.fixture
 def session(cse_m65_prg, m65_snapshot):
-    from test_m65_repl import M65Session
     return M65Session(cse_m65_prg, m65_snapshot)
 
 
