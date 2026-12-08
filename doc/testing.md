@@ -160,7 +160,9 @@ fixture per ROM that has an M65Emu snapshot):
 
 Tests live in `tests/emulator/`, outside pyproject.toml's
 `testpaths`, so a plain `pytest` never starts xmega65; they run by
-path (`pytest tests/emulator`), and are skipped, with the reason, when
+path (`pytest tests/emulator`) and in `make test`, which runs every
+tier — the main suite, `tests/c128`, Tier X — of every platform, or of
+`PLATFORM=x`'s (build_system.md § Build targets), and are skipped, with the reason, when
 `$(XMEGA65)` (the driver reads the `XMEGA65` environment variable) or
 the SD image is absent.  Boot to the prompt takes about 5–8 s, so
 Tier X holds end-to-end runs on the real machine and the recording of

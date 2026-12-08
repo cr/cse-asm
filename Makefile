@@ -62,6 +62,12 @@ ifeq ($(origin TARGET),command line)
   endif
   override PLATFORM := $(TARGET)
 endif
+# No PLATFORM (nor TARGET): `all`, `release`, `debug`, `disk` and `test`
+# take every platform (the operator, 2026-12-08); `run` and `size` the c64.
+ifeq ($(origin PLATFORM),undefined)
+  _ALL_PLATFORMS := 1
+endif
+PLATFORMS := c64 c128 m65
 PLATFORM ?= c64
 _NON_PRG_GOALS := help themes clean clean-tables tables m65-rom check-roms
 ifeq ($(PLATFORM),m65)
@@ -250,7 +256,10 @@ all: release
 # release — optimized builds + exomizer + distribution D64
 # -----------------------------------------------------------------------
 .PHONY: release
-ifeq ($(PLATFORM),m65)
+ifdef _ALL_PLATFORMS
+release:
+	@for p in $(PLATFORMS); do $(MAKE) --no-print-directory release PLATFORM=$$p || exit 1; done
+else ifeq ($(PLATFORM),m65)
 release:
 	@$(MAKE) --no-print-directory _one PLATFORM=m65 _PROFILE=release _LABEL="m65   cse-m65.prg"
 	@$(MAKE) --no-print-directory _d81
@@ -272,7 +281,10 @@ endif
 # typically ~2040 symbols vs ~410 without -g.
 # No exomizer step for debug builds.
 .PHONY: debug
-ifeq ($(PLATFORM),m65)
+ifdef _ALL_PLATFORMS
+debug:
+	@for p in $(PLATFORMS); do $(MAKE) --no-print-directory debug PLATFORM=$$p || exit 1; done
+else ifeq ($(PLATFORM),m65)
 debug:
 	@$(MAKE) --no-print-directory _one PLATFORM=m65 _PROFILE=debug _LABEL="m65   cse-m65.prg"
 else ifeq ($(PLATFORM),c128)
@@ -580,8 +592,22 @@ check-roms:
 m65-rom:
 	$(PYTHON) $(DEV)/find_m65_rom.py
 
+# test — every tier of the platforms asked for: the main suite (its
+# testpaths), tests/c128 (c128) and Tier X (tests/emulator: c128, m65);
+# PLATFORM=x also keeps the main suite's and Tier X's modules to x's and
+# the shared ones (conftest's --platform).  Each tier runs; the goal fails
+# if any did.
+_TEST_PLATS   := $(if $(_ALL_PLATFORMS),$(PLATFORMS),$(PLATFORM))
+_PLATFORM_OPT := $(if $(_ALL_PLATFORMS),,--platform=$(PLATFORM))
+_TEST_TIERS   := tests/unit+tests/integration
+ifneq ($(filter c128,$(_TEST_PLATS)),)
+  _TEST_TIERS += tests/c128
+endif
+ifneq ($(filter-out c64,$(_TEST_PLATS)),)
+  _TEST_TIERS += tests/emulator
+endif
 test: debug release check-roms
-	$(PYTEST) -v
+	@status=0; for t in $(_TEST_TIERS); do $(PYTEST) -v $(_PLATFORM_OPT) $$(echo $$t | tr + ' ') || status=1; done; exit $$status
 
 # -----------------------------------------------------------------------
 # size — exhaustive size breakdown of selected PRG (release profile)
@@ -668,14 +694,14 @@ themes:
 .PHONY: help
 help:
 	@printf "%-15s %s\n" "all"          "Build release (default)"
-	@printf "%-15s %s\n" "release"      "Build the C64 build, optimized + exomizer + D64 (PLATFORM=m65 / c128: theirs)"
+	@printf "%-15s %s\n" "release"      "Build every platform, optimized (+ exomizer) + disks (PLATFORM=x: one)"
 	@printf "%-15s %s\n" ""             "  build/release/<platform>/, the files in build/dist/"
-	@printf "%-15s %s\n" "debug"        "Build the C64 build with -g (full symbols; PLATFORM=m65 / c128: theirs)"
+	@printf "%-15s %s\n" "debug"        "Build every platform with -g (full symbols; PLATFORM=x: one)"
 	@printf "%-15s %s\n" ""             "  build/debug/<platform>/"
-	@printf "%-15s %s\n" "disk"         "Create D64 with the compressed PRG; PLATFORM=m65: the D81; c128: its D71 and D64"
+	@printf "%-15s %s\n" "disk"         "Same as release"
 	@printf "%-15s %s\n" "run"          "Build release + launch in VICE (ROMSET=cbm|mega); PLATFORM=m65: xmega65; c128: x128"
 	@printf "%-15s %s\n" "tables"       "Regenerate the generated tables in src/ (the three generators)"
-	@printf "%-15s %s\n" "test"         "Run all pytest tests (builds debug + release)"
+	@printf "%-15s %s\n" "test"         "Every tier of every platform: main, tests/c128, Tier X (PLATFORM=x: its)"
 	@printf "%-15s %s\n" "check-roms"   "Fail with copy instructions if rom/kernal_cbm.bin is missing"
 	@printf "%-15s %s\n" "size"         "Size breakdown of the platform's PRG"
 	@printf "%-15s %s\n" "size-trend"   "Every release build against dev/size_baseline.json (CDD Code Review)"
@@ -687,7 +713,7 @@ help:
 	@printf "%-15s %s\n" "themes"       "List available color themes"
 	@printf "%-15s %s\n" "help"         "Show this message"
 	@printf "\nOptions (prefix any target):\n"
-	@printf "  %-20s %s\n" "PLATFORM=c64|m65|c128" "platform (default: c64; m65, c128: one PRG, its disk)"
+	@printf "  %-20s %s\n" "PLATFORM=c64|m65|c128" "one platform (default: all three; run, size: c64)"
 	@printf "  %-20s %s\n" "CPU=6510"      "the C64 build's CPU (the only one; 6502 retired)"
 	@printf "  %-20s %s\n" "THEME=NAME|BGF"      "colour theme (default: CONCRETE)"
 	@printf "  %-20s %s\n" "TAB_WIDTH=N"         "editor tab width, 1|2|4|8|16|32 (default: 8)"

@@ -1644,14 +1644,15 @@ them again.
 
 ## Development
 
-    make                    # the C64 release: cse-c64.prg, cse-c64-exo.prg, cse-c64.d64
+    make                    # all three releases into build/dist/
+    make PLATFORM=c64       # the C64 release: cse-c64.prg, cse-c64-exo.prg, cse-c64.d64
     make PLATFORM=c128      # the C128 release: cse-c128.prg, cse-c128-exo.prg, its D71 and D64
     make PLATFORM=m65       # the MEGA65 release: cse-m65.prg, cse-m65.d81
     make bundle             # all three; every release writes to build/dist/
     make run                # build + launch in VICE
     make run PLATFORM=c128  # the C128 build in VICE's x128, its D71 on unit 8
     make run PLATFORM=m65   # the MEGA65 build in xemu's xmega65
-    make test               # run the test suite
+    make test               # every test of every platform (PLATFORM=… narrows it)
 
 All design documents, module specifications and project goals live
 in [`doc/`](doc/README.md): the assembler's full grammar

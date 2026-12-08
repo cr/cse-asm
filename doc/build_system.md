@@ -355,11 +355,12 @@ Exomizer serves the C64 builds only, with its default target (`-t
 
 | Target | Command | Output |
 |--------|---------|--------|
-| All (default) | `make` | Same as `release` |
+| All (default) | `make` | Same as `release`: without `PLATFORM`, every platform's (c64, c128, m65) |
 | Release | `make release` | The platform's build, optimized, and its distribution files in `build/dist/` ([§ The release bundle](#the-release-bundle)): `c64` the PRG, its exomizer SFX, the D64; `c128` the PRG, its SFX, the D71 and the D64; `m65` the PRG and the D81 |
 | Bundle | `make bundle` | `build/dist/` emptied, then the three platforms' releases into it: the release bundle |
 | Debug | `make debug` | The platform's builds with `-g` (full symbols in `.lbl`) |
 | Disk | `make disk` | Same as `release`, on every platform |
+| Test | `make test` | The debug and release builds, then every tier of the platforms asked for, each run whatever another did: the main suite (pyproject's testpaths), `tests/c128` (c128), Tier X (`tests/emulator`: c128, m65); `PLATFORM=x` keeps that platform's tiers and, in the main suite and Tier X, its modules and the shared ones (`--platform`, conftest: a module whose path names `m65` or `c128` is that platform's, any other the c64's or shared).  Plain `pytest` stays the quick loop (the main suite) |
 | Run | `make run` | Build release + launch in VICE (`c64`), xmega65 (`m65`) or VICE's `x128` (`c128`: the release PRG injected, a copy of its D71 that does not boot on unit 8; `X128=` names the binary) |
 | Tables | `make tables` | Run the generators, `dev/mnemonic_tables.py`, `dev/dasm_tables.py` and `dev/help_text.py`, when a generator or its input is newer than `build/.tables.stamp` ([§ Table generation](#table-generation)) |
 | Tests | `make test` | Build both debug + release, check the ROMs, then run pytest on its `testpaths` (Tier U and Tier I; Tier X runs by path, [§ Running tests](#running-tests)) |
@@ -395,7 +396,7 @@ absolute address.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `PLATFORM` | `c64` | Target platform (`c64` / `m65` / `c128`).  `c128` builds the C128 PRG ([§ The c128 builds](#the-c128-builds)): `release`, `debug`, `size`.  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
+| `PLATFORM` | every platform (`run`, `size`: `c64`) | Target platform (`c64` / `m65` / `c128`); unset, `make`, `release`, `debug`, `disk` and `test` take all three (the operator, 2026-12-08).  `c128` builds the C128 PRG ([§ The c128 builds](#the-c128-builds)): `release`, `debug`, `size`.  `m65` builds the MEGA65 PRG and D81 ([§ The m65 builds](#the-m65-builds)); the test bundles do not depend on it (`conftest.Bundle` builds every set's).  Every target works on m65 (`release`, `debug`, `disk`, `run`, `size`; `help`, `themes`, `clean`, `clean-tables`, `tables`, `m65-rom`, `check-roms`); an unknown platform is refused.  `TARGET=` on the command line is a synonym (`make run TARGET=m65`); giving both with different values is an error |
 | `XMEGA65` | `/Applications/xmega65.app/Contents/MacOS/xmega65` | The xmega65 executable: `make run PLATFORM=m65` starts it, and `tests/xmega65.py` reads the same environment variable (Tier X, the M65Emu recordings) |
 | `CPU` | `6510` on `c64`; `45gs02` on `m65` (fixed) | The C64 build's CPU, `6510` only (`6502`, the retired c64-6502 build, and any other are refused) |
 | `THEME` | `CONCRETE` | Named theme or hex code: five digits, the VIC's three and the VDC's two (`make themes` for list); the C64 and m65 builds read the first three and take three, the c128 build needs five |
@@ -457,7 +458,7 @@ Passed as `make OPTION=value`:
 
 | Option | Values | Default | Effect |
 |--------|--------|---------|--------|
-| `PLATFORM` | `c64` `m65` `c128` | `c64` | Selects the platform's builds ([§ Builds and CPU sets](#builds-and-cpu-sets)); sets `PLATFORM_C64`, `PLATFORM_M65` or `PLATFORM_C128` |
+| `PLATFORM` | `c64` `m65` `c128` | all three (`run`, `size`: `c64`) | Selects the platform's builds ([§ Builds and CPU sets](#builds-and-cpu-sets)); sets `PLATFORM_C64`, `PLATFORM_M65` or `PLATFORM_C128` |
 | `CPU` | `c64`: `6510`; `m65`: `45gs02`; `c128`: `6510` (each fixed; c64 `6502` retired) | `6510` / `45gs02` | The platform's build; sets its defines ([§ Builds and CPU sets](#builds-and-cpu-sets)) |
 | `ROMSET` | `cbm` `mega` | `cbm` | ROM set for `make run` (see below) |
 | `THEME` | name or hex | `CONCRETE` | Colour theme for the REPL |

@@ -965,6 +965,35 @@ def snapshot_skip_note(skipped):
             f"ROM): {CAPTURE}")
 
 
+def pytest_addoption(parser):
+    parser.addoption("--platform", choices=("c64", "c128", "m65"), default=None,
+                     help="keep the modules of this platform and the shared ones "
+                          "(`make test PLATFORM=x`)")
+
+
+def module_platform(path):
+    """The platform a test module belongs to by its path — "m65" or
+    "c128" where the path names it — or None: the c64's or shared."""
+    rel = str(pathlib.Path(path).resolve().relative_to(ROOT))
+    for p in ("m65", "c128"):
+        if p in rel:
+            return p
+    return None
+
+
+def pytest_collection_modifyitems(config, items):
+    """--platform: the other platforms' modules deselected."""
+    want = config.getoption("--platform")
+    if not want:
+        return
+    keep, drop = [], []
+    for it in items:
+        (keep if module_platform(it.path) in (None, want) else drop).append(it)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep
+
+
 def pytest_terminal_summary(terminalreporter):
     """Say once, at the end, when the m65 tests skipped for want of a
     snapshot (a `make clean` used to remove it with build/)."""

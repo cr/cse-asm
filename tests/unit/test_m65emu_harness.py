@@ -110,3 +110,15 @@ def test_a_missing_snapshot_is_said_once_at_the_end():
     assert note.startswith("2 tests skipped: no M65Emu post-boot snapshot in rom/m65_state/")
     assert "capture_m65_state.py" in note
     assert snapshot_skip_note([skip("no C128 ROMs")]) is None
+
+
+def test_a_modules_platform_by_its_path():
+    """conftest's --platform: a module whose path names m65 is the
+    m65's, c128 the c128's, any other the c64's or shared (kept for
+    every platform)."""
+    from conftest import ROOT, module_platform
+    assert module_platform(ROOT / "tests/integration/test_m65_repl.py") == "m65"
+    assert module_platform(ROOT / "tests/c128/test_c128_repl.py") == "c128"
+    assert module_platform(ROOT / "tests/emulator/test_c128_d71.py") == "c128"
+    assert module_platform(ROOT / "tests/unit/test_asm_m65.py") == "m65"
+    assert module_platform(ROOT / "tests/integration/test_repl.py") is None

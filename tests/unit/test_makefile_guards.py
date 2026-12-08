@@ -198,7 +198,7 @@ def test_an_unknown_c64_cpu_is_refused():
 
 
 def test_the_c64_build_is_the_6510s():
-    r = _make_n("release")
+    r = _make_n("release", "PLATFORM=c64")
     assert r.returncode == 0, r.stderr
     assert "-DPLATFORM_C64" in r.stdout and "-DPLATFORM_M65" not in r.stdout
     prgs = set(re.findall(r"build/(?:release|debug)/(\w+)/cse[\w-]*\.prg", r.stdout))
@@ -324,3 +324,37 @@ def test_clean_removes_build_and_nothing_under_rom():
     r = _make_n("clean")
     assert r.returncode == 0, r.stderr
     assert [ln for ln in r.stdout.splitlines() if ln.strip()] == [f"rm -rf {ROOT}/build"]
+
+
+# ── no PLATFORM: every platform (the operator, 2026-12-08) ──────────
+
+@pytest.mark.parametrize("goal", ["release", "debug", "disk"])
+def test_no_platform_builds_all_three(goal):
+    """build_system.md § Build targets: without PLATFORM (or TARGET) a
+    build goal runs for c64, c128 and m65; with one, for that one."""
+    r = _make_n(goal)
+    assert r.returncode == 0, r.stderr
+    prgs = set(re.findall(r"build/(?:release|debug)/(\w+)/cse-\w+\.prg", r.stdout))
+    assert prgs == {"c64", "c128", "m65"}, prgs
+    r = _make_n(goal, "PLATFORM=c128")
+    assert set(re.findall(r"build/(?:release|debug)/(\w+)/cse-\w+\.prg", r.stdout)) == {"c128"}
+
+
+def _test_line(*args):
+    r = _make_n("test", *args)
+    assert r.returncode == 0, r.stderr
+    line, = [ln for ln in r.stdout.splitlines() if "pytest" in ln and "for t in" in ln]
+    return line
+
+
+def test_make_test_runs_every_tier_of_every_platform():
+    """testing.md § Running the tests: `make test` runs the main suite,
+    tests/c128 and Tier X; `PLATFORM=x` keeps the tiers and modules of
+    that platform (conftest's --platform)."""
+    line = _test_line()
+    assert "tests/unit+tests/integration" in line and "tests/c128" in line
+    assert "tests/emulator" in line and "--platform" not in line
+    line = _test_line("PLATFORM=m65")
+    assert "--platform=m65" in line and "tests/emulator" in line and "tests/c128" not in line
+    line = _test_line("PLATFORM=c64")
+    assert "--platform=c64" in line and "tests/emulator" not in line and "tests/c128" not in line

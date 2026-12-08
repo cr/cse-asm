@@ -2574,7 +2574,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   80-column start).
 
 **From the operator's testing (2026-12-08):**
-- [ ] **`make` and `make test` cover every platform unless one is
+- [x] **`make` and `make test` cover every platform unless one is
   named** (the operator: *"a make all should build all platforms when
   no specific platform is given. Make test should behave the same and
   run all the tests for all the platforms unless explicitly
@@ -2627,6 +2627,19 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     release bundle), testing.md (how to run), README (§ Building),
     CI's comment.
   - **Cost:** 0 B.
+
+  **The operator: "Go as proposed."  Landed 2026-12-08:** `PLATFORM`
+  unset (and no `TARGET`) → `release` and `debug` loop over c64, c128,
+  m65 (`all`, `disk` follow); `run` and `size` stay on the c64.  `make
+  test` runs its tiers one pytest each (one run over all three trees
+  collides on the two conftest modules' `from conftest import`), each
+  whatever another did, failing if any did: main always, tests/c128 for
+  the c128, Tier X for the c128 and the m65; `PLATFORM=x` passes
+  `--platform=x` (conftest: a path naming `m65` / `c128` is that
+  platform's, any other the c64's or shared — the main suite has no c128
+  module, so `--platform=m65` keeps all of it; c64 and c128 drop its 574
+  m65 tests).  CI keeps its own steps (a romless runner fails
+  `check-roms`, which `make test` needs).  `make help` and the docs.
 - [ ] **Bug — a coloured prompt colours the rest of its line and the
   next** (the operator: *"After a colored prompt, the rest of the line
   and the next line are filled with the prompt's text color. It's nice
