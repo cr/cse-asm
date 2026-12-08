@@ -512,8 +512,8 @@ SCREEN          = $0400             ; the VIC's, bank 0
 COLOR_RAM       = $D800
 SCREEN_WIDTH_MAX = 80               ; the widest mode, the VDC's (line_buf)
 SCREEN_HEIGHT_MAX = 25              ; both displays' rows (scr_lo / scr_hi)
-SPLASH_INFO     = 7                 ; the splash's info rows (cmd_info's free ones:
-                                    ;   zp, low ×3, work, top, ext)
+SPLASH_INFO     = 6                 ; the splash's info rows (cmd_info's free ones:
+                                    ;   zp, low ×3, work, ext)
 MEM_ROW_MAX     = 16                ; an `m` row: 16 bytes in 80 columns (8 in 40)
 LINE_MAX        = 79                ; a source line: 80 columns' last column (the m65's)
 VDC_REG         = $D600             ; write: the register; read: the status (bit 7 ready)

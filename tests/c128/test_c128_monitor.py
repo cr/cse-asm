@@ -184,9 +184,9 @@ BANK0_MAP = [("cpu", 0x0000, 0x0001, "port"), ("zp", 0x0002, 0x008F, "free"),
              ("scr", 0x0400, 0x07FF, "scr"), ("low", 0x0800, 0x09FF, "free"),
              ("sys", 0x0A00, 0x0AFF, "kernal"), ("low", 0x0B00, 0x0FFF, "free"),
              ("sys", 0x1000, 0x10FF, "keys"), ("low", 0x1100, 0x1BFF, "free"),
-             ("work", 0x1C00, 0xFEFF, "free"), ("sys", 0xFF00, 0xFF44, "kernal"),
-             ("top", 0xFF45, 0xFFF9, "free"),              # the jump table's RAM copy
-             ("sys", 0xFFFA, 0xFFFF, "kernal")]
+             ("work", 0x1C00, 0xFEFF, "free"),
+             ("sys", 0xFF00, 0xFFFF, "kernal")]           # the MMU, the interrupt entries, the
+                                                          #   jump table, the vectors: none free
 ROW = re.compile(r"^; (\w+) +([0-9a-f]+)\.([0-9a-f]{4})-([0-9a-f]{4}) +(?:\d+b )?(\w+)$")
 
 

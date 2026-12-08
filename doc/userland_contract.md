@@ -575,12 +575,14 @@ that writes there only changes those), the
 and the **KERNAL's interrupt page** where its configuration takes the
 CPU's vectors from (`$FF05–$FF44` and `$FFFA–$FFFF` of RAM 0 or RAM 1
 in an all-RAM configuration: the KERNAL's own copy; RAM 1's is CSE's
-mirror).  Between them RAM 0's `$FF45–$FFF9` — 181 bytes, the RAM copy
-of the KERNAL's jump table, which no configuration runs — is the
-program's: room for its own interrupt trampoline in an all-RAM
-configuration (the write guard takes writes there, refuses them on
-`$FF05–$FF44` and `$FFFA–$FFFF`,
-[memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128)).  Every
+mirror).  Between them lie the KERNAL's jump table (`$FF47–$FFF5`) and
+its SYSTEM vector (`$FFF8`), in RAM 0 its own copy too: nothing in the
+page is free (`$FF45–$FF46` and `$FFF6–$FFF7`, 2 bytes each, are all).
+A program hooks interrupts through the vectors the KERNAL's entries jump
+through — `$0314` (IRQ) is the program's; CSE keeps `$0316` / `$0318`.
+The write guard refuses only what stops CSE (the entries, the vectors,
+[memory_design.md § The write guard (c128)](memory_design.md#the-write-guard-c128));
+a write to the jump table's copy is the program's own business.  Every
 configuration breaks and resumes, a RAM-1 one with common RAM's
 bottom off too; only a top-level `RTS` lands in common RAM
 (`brk_stub`), so a program that returns from RAM 1 with the bottom

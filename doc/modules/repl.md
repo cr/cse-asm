@@ -1289,7 +1289,7 @@ the C64:
     ; ext  4.0000-ffff 65536b free
     ; ext  5.0000-ffff 65536b free
 
-On c128 the splash's are all seven free rows (`SPLASH_INFO` 7, main.md
+On c128 the splash's are all six free rows (`SPLASH_INFO` 6, main.md
 § Layer 1 step 13: it ends one blank row above the prompt):
 
     ; zp   0.0002-008f   142b free
@@ -1297,7 +1297,6 @@ On c128 the splash's are all seven free rows (`SPLASH_INFO` 7, main.md
     ; low  0.0b00-0fff  1280b free
     ; low  0.1100-1bff  2816b free
     ; work 0.1c00-feff 58112b free
-    ; top  0.ff45-fff9   181b free
     ; ext  1.0400-XXXX NNNNNb free
 
 ### `B` — Block size (uppercase)
@@ -1452,9 +1451,7 @@ C64's manner, then bank 1 (the operator, 2026-12-05):
     ; sys  0.1000-10ff keys              the function keys
     ; low  0.1100-1bff  2816b free       BASIC's pages, its free area
     ; work 0.1c00-feff 58112b free       the program region
-    ; sys  0.ff00-ff44 kernal            the MMU, the interrupt entries
-    ; top  0.ff45-fff9   181b free       the jump table's RAM copy: never run
-    ; sys  0.fffa-ffff kernal            the vectors
+    ; sys  0.ff00-ffff kernal            the MMU, the interrupt entries, the jump table, the vectors
     ; ext  1.0400-XXXX NNNNNb free       up to the source
     ; src  1.XXXX-XXXX Nl NNb            the source text (only when loaded)
     ; cse  1.XXXX-ffff code              CSE: its state, image, mirror

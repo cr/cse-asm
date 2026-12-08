@@ -145,20 +145,19 @@ def test_an_interrupt_inside_the_scroll_comes_back_to_it(at_prompt, kind):
 
 def test_the_splash_ends_one_row_above_the_prompt(at_prompt):
     """main.md § Layer 1 step 13, repl.md § Splash screen (the operator,
-    2026-12-05): the splash shows every free row of `i`'s map — seven on
-    the c128, the top page's free patch among them (2026-12-06) —, not inverted, and starts at the last row less its own
+    2026-12-05): the splash shows every free row of `i`'s map — six on
+    the c128 —, not inverted, and starts at the last row less its own
     height (the info rows and five more), so it ends one blank row above
     the prompt, as on the C64."""
     rows = [at_prompt.screen_text(r).rstrip() for r in range(25)]
     top = next(r for r, t in enumerate(rows) if t.startswith("; cse v"))
     man = next(r for r, t in enumerate(rows) if t.startswith("; man:"))
-    assert (top, man) == (12, 22), rows
+    assert (top, man) == (13, 22), rows
     assert rows[23] == ""
     info = [t.split()[1:3] for t in rows[top + 2:man - 1]]
     assert info == [["zp", "0.0002-008f"], ["low", "0.0800-09ff"], ["low", "0.0b00-0fff"],
-                    ["low", "0.1100-1bff"], ["work", "0.1c00-feff"], ["top", "0.ff45-fff9"],
-                    ["ext", info[6][1]]], rows
-    assert info[6][1].startswith("1.0400-")
+                    ["low", "0.1100-1bff"], ["work", "0.1c00-feff"], ["ext", info[5][1]]], rows
+    assert info[5][1].startswith("1.0400-")
     assert all(t.endswith(" free") for t in rows[top + 2:man - 1])
     phys = at_prompt.memory.phys
     assert not any(phys[0x0400 + r * 40 + k] & 0x80 for r in range(top, man) for k in range(40))
