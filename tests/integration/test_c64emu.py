@@ -6,8 +6,8 @@ Contract source: [doc/testing.md § C64Emu](../../doc/testing.md#c64emu--emulato
 
 What a whole class of Tier I tests relies on and would not notice
 broken (testing.md § What earns a test, K5): a user program's CHROUT
-reaches the screen, and the empty IEC bus fails an OPEN at once.  Plus
-the VERSION the Makefile sets, as the PRG carries it.
+reaches the screen, and the empty IEC bus fails an OPEN at once.  (The
+VERSION the Makefile sets, as the PRG shows it: test_release_smoke.)
 """
 
 from c64emu import C64Emu
@@ -48,37 +48,3 @@ def test_open_on_serial_device_fails_with_device_not_present():
     assert emu.carry and emu.a == 5                 # ?DEVICE NOT PRESENT
     assert emu.memory[0x90] & 0x80                  # ST: device not present
 
-
-def _makefile_version():
-    import pathlib
-    import re
-    mk = pathlib.Path(__file__).parent.parent.parent / "Makefile"
-    for line in mk.read_text().splitlines():
-        m = re.match(r'\s*VERSION\s*\?=\s*(\S+)', line)
-        if m:
-            return m.group(1)
-    raise AssertionError("no VERSION line in Makefile")
-
-
-def test_version_str_contains_version(cse_prg):
-    """VERSION_STR bytes encode 'cse v<VERSION> by cr' in PETSCII.
-
-    ca65 -t c64 remaps ASCII a-z in string literals to PETSCII
-    $41-$5A, so the on-disk bytes match the ASCII *uppercase*
-    form of the source string even though the display shows
-    lowercase (charset 2).
-    """
-    emu = C64Emu()
-    emu.load_prg(*cse_prg)
-    addr = emu.sym("VERSION_STR")
-    buf = []
-    for i in range(64):
-        b = emu.memory[addr + i]
-        if b == 0:
-            break
-        buf.append(b)
-    s = bytes(buf).decode('latin1')
-    version = _makefile_version()
-    expected = f"cse v{version} by cr".upper()
-    assert s == expected, \
-        f"VERSION_STR = {s!r} (expected Makefile VERSION={version})"

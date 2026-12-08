@@ -24,6 +24,8 @@ import subprocess
 
 import pytest
 
+from conftest import VERSION
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "build" / "dist"
 REL = ROOT / "build" / "release"
@@ -47,10 +49,6 @@ DISKS = {
     "cse-m65.d81": {"autoboot.c65": REL / "m65" / "autoboot.prg",   # the boot stub, first
                     "cse": REL / "m65" / "cse-m65.prg"},
 }
-
-
-def version():
-    return re.search(r"^VERSION\s*\?=\s*(\S+)", (ROOT / "Makefile").read_text(), re.M).group(1)
 
 
 @pytest.fixture(scope="module")
@@ -77,7 +75,7 @@ def test_the_bundle_is_the_nine_release_files(bundle):
 @pytest.mark.parametrize("image", list(DISKS))
 def test_each_disk_holds_its_platforms_builds_without_the_platform(bundle, image, tmp_path):
     name, disk_id, files = listing(bundle / image)
-    assert (name, disk_id) == (f"cse {version()}", "01")
+    assert (name, disk_id) == (f"cse {VERSION}", "01")
     assert files == list(DISKS[image])
     for file, build in DISKS[image].items():
         out = tmp_path / f"{file}.prg"

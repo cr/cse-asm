@@ -68,16 +68,15 @@ def test_oplen_tbl_matches_instruction_set():
 def test_generation_does_not_depend_on_the_hash_seed(tmp_path):
     """Python randomises str hashes per process: a model built by iterating
     a set would number its profiles differently from run to run.  Both
-    generators, under two seeds, write the same files."""
+    generators, under a fixed seed, write the files committed in src/
+    (written under whatever seed `make tables` had) byte for byte — so
+    the committed tables are current, too."""
     import os
     import subprocess
-    dev = pathlib.Path(__file__).resolve().parents[2] / "dev"
-    outs = []
-    for seed in ("1", "2"):
-        out = tmp_path / seed
-        env = dict(os.environ, PYTHONHASHSEED=seed)
-        for gen in ("mnemonic_tables.py", "dasm_tables.py"):
-            subprocess.run([sys.executable, gen, "--out", str(out)], cwd=dev, env=env,
-                           check=True, capture_output=True)
-        outs.append({p.name: p.read_bytes() for p in sorted(out.iterdir())})
-    assert outs[0] == outs[1]
+    dev = ROOT / "dev"
+    env = dict(os.environ, PYTHONHASHSEED="2")
+    for gen in ("mnemonic_tables.py", "dasm_tables.py"):
+        subprocess.run([sys.executable, gen, "--out", str(tmp_path)], cwd=dev, env=env,
+                       check=True, capture_output=True)
+    out = {p.name: p.read_bytes() for p in sorted(tmp_path.iterdir())}
+    assert out and out == {name: (ROOT / "src" / name).read_bytes() for name in out}

@@ -8,7 +8,8 @@ Contract source: [doc/testing.md § C128Emu](../../doc/testing.md#c128emu--the-c
 `golden(name)` loads tests/fixtures/golden/<name>.json; `replay(case)`
 runs a recorded probe case on a copy of the booted C128Emu (skipped
 without the C128 ROMs) and returns what it recorded beside x128's.
-`c128_prg` / `c128_debug_prg` build the c128 PRGs once per session;
+`c128_prg` / `c128_debug_prg` are the c128 PRGs, built once per session
+by tests/conftest.py's `cse_c128_release_prg` / `cse_c128_prg`;
 `at_prompt()` is a copy of the booted C128Emu with the debug one installed (`install_prg()`)
 and run to the REPL's key wait; `idle()` runs a machine there.
 """
@@ -16,7 +17,6 @@ and run to the REPL's key wait; `idle()` runs a machine there.
 import copy
 import json
 import pathlib
-import subprocess
 
 import pytest
 
@@ -54,23 +54,17 @@ def ids(cases):
     return [c["name"] for c in cases]
 
 
-def _build(profile):
-    subprocess.run(["make", profile, "PLATFORM=c128"], cwd=ROOT,
-                   check=True, capture_output=True)
-    d = ROOT / "build" / profile / "c128"
-    return d / "cse-c128.prg", d / "cse.map"
+@pytest.fixture(scope="session")
+def c128_prg(cse_c128_release_prg):
+    """The c128 release PRG and its map, built once per session (the
+    tests/ conftest's memoised make)."""
+    return cse_c128_release_prg
 
 
 @pytest.fixture(scope="session")
-def c128_prg():
-    """The c128 release PRG and its map, built once per session."""
-    return _build("release")
-
-
-@pytest.fixture(scope="session")
-def c128_debug_prg():
+def c128_debug_prg(cse_c128_prg):
     """The c128 debug PRG (every label in its .lbl) and its map."""
-    return _build("debug")
+    return cse_c128_prg
 
 
 def idle(emu, max_steps=4_000_000):

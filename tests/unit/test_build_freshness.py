@@ -35,8 +35,9 @@ def test_prg_fixture_runs_make_although_the_prg_exists(monkeypatch):
 
 def test_makefile_rebuilds_the_includers_of_an_inc_file():
     """`make -W src/macros.inc` (what if macros.inc were new) rebuilds
-    the objects that include it, and only those."""
-    subprocess.run(["make", "debug"], cwd=ROOT, check=True, capture_output=True)
+    the objects that include it, and only those (the c64's debug build,
+    brought up to date first, is the one the dry run names)."""
+    conftest._ensure_debug_built()
     out = subprocess.run(
         ["make", "-n", "-W", str(SRC / "macros.inc"), "--no-print-directory",
          "_one", "CPU=6510", "_PROFILE=debug"],

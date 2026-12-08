@@ -1088,8 +1088,8 @@ The RAM installation places them in bank 1:
 The loader copies the whole page above the MMU in one run: CSE runs
 only its interrupt page and vectors from there, the rest of
 `1.FF05–1.FFFF` is unused.  The floor stays above the line at
-`1.8000` (the floor gate's c128 row, `tests/c128/test_c128_size.py`,
-holds its value; [build_system.md § Size gate](build_system.md#size-gate)).
+`1.8000` (the floor gate's c128 row, `RUNTIME_FLOOR` in
+`tests/integration/test_size_budget.py`, holds its value; [build_system.md § Size gate](build_system.md#size-gate)).
 Where the floor and each segment lie in a build is its map's
 (`make size PLATFORM=c128`); how they moved, change by change since
 C2's first link, is the records' (TODO's, the [CDD Log](cdd_log.md)).

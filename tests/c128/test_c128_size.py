@@ -7,28 +7,24 @@ Contract source: [doc/build_system.md § Size gate](../../doc/build_system.md#si
 K2: the c128 release PRG within its budget in 256-byte blocks; its
 floor (the lowest address of CSE's image in bank 1, KBSS's start) at
 or above its value, and never below the line at $8000 (memory_design.md
-§ Memory Map — c128).  A deliberate growth into a new block raises the
-budget and lowers the floor here, in the same commit.
+§ Memory Map — c128).  The budget and the floor are the c128 rows of
+the one size table, tests/integration/test_size_budget.py's `BUDGET`
+and `RUNTIME_FLOOR` (which the main suite checks too); this path runs
+them on its own.
 """
 
 import re
 
-BLOCK = 256
-BUDGET = 92                     # blocks (Code review 12, 2026-12-08; 93 since Code review 11)
-FLOOR = 0x8900                  # the floor (Code review 12 won a page; Code review 10 round A one, the name heap under the I/O nine, D and paging took one each)
-LINE = 0x8000
+from integration import test_size_budget as size_gate
 
 
 def test_the_c128_prg_within_its_budget(c128_prg):
-    prg, _ = c128_prg
-    size = prg.stat().st_size
-    assert -(-size // BLOCK) <= BUDGET, f"{size} B > {BUDGET} blocks"
+    size_gate.check_budget("c128-6510")
 
 
 def test_the_c128_floor(c128_prg):
-    _, map_path = c128_prg
-    floor = int(re.search(r"^KBSS\s+([0-9A-F]{6})", map_path.read_text(), re.M).group(1), 16)
-    assert floor >= FLOOR >= LINE
+    size_gate.check_floor("c128-6510")
+    assert size_gate.RUNTIME_FLOOR["c128-6510"][2] >= size_gate.RUNTIME_FLOOR_MIN
 
 
 def _imports(map_path, module):

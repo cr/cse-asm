@@ -1864,7 +1864,8 @@ session, copied into each test, not a cold start per test
     pinned by the generator's own checks, which raise;
     `tests/unit/test_mnemonic_tables.py` keeps each set's keys, the
     generated `oplen_tbl` against `instruction_set.py` and the
-    hash seed's independence.
+    hash seed's independence (a seeded run of both generators writes
+    the committed tables byte for byte).
 
     **TDD Maintenance rule.**  Axiomatic modules are not flagged
     as untested.  The per-module tier table below uses `—` in the
@@ -2927,9 +2928,12 @@ bytes `data` as a prefix of the output.  `ERROR_TESTS` is a list of
   build modes.  The asm_core bundle builds without `-t c64`.
 
 - **Auto-rebuild:** `conftest.py` runs `make debug` (or
-  `make release`) once per session, even when the PRG exists; make
+  `make release`) `PLATFORM=<platform>` once per session, even when
+  the PRG exists (`_make`, the one way a test brings a build up to
+  date: the PRG fixtures, the size gate, tests/c128's fixtures); make
   handles dependency tracking, includes included.  PRGs are
-  cached in `build/debug/` and `build/release/`.
+  cached in `build/<profile>/<platform>/`.  `conftest.VERSION` is the
+  Makefile's `VERSION`.
 
 - **xfail:** only `@pytest.mark.xfail(reason=…, strict=True)` on a
   test pinning a filed bug (Principle 9, *When to prefer `xfail`

@@ -7,10 +7,12 @@ every other Tier I test runs the debug PRG; this one boots the release
 6510 PRG (`cse_release_prg`) the way a user does — the unrelocated
 payload at $0801, started at its `SYS 2061` target ($080D, the
 loader), through the real loader and cold init up to `main_loop_top`
-— and checks the splash is on screen.
+— and checks the splash is on screen, with the VERSION the Makefile
+sets (`; cse v<VERSION> by cr`).
 """
 
 from c64emu import C64Emu
+from conftest import VERSION
 
 SYS_TARGET = 0x080D     # BASIC stub: SYS 2061 → loader_entry
 
@@ -25,4 +27,4 @@ def test_release_prg_boots_to_the_main_loop(cse_release_prg):
     emu.run_until(emu.sym("main_loop_top"), start_at=SYS_TARGET,
                   max_cycles=5_000_000)
     screen = [emu.screen_text(r) for r in range(25)]
-    assert "; cse v1.2 by cr" in screen, screen      # the version (build_system.md)
+    assert f"; cse v{VERSION} by cr" in screen, screen     # the version (build_system.md)

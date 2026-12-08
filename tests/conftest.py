@@ -25,6 +25,9 @@ log_syms        — log bundle            (test_log.py)
 gb_syms         — gap_buffer bundle     (test_gap_buffer.py)
 cse_prg         — debug 6510 PRG (prg, map) for C64Emu
 cse_release_prg — release 6510 PRG (prg, map)
+cse_m65_prg / cse_m65_release_prg, cse_c128_prg / cse_c128_release_prg
+                — the m65's and the c128's, the same way (`_prg`)
+VERSION         — the Makefile's VERSION
 
 Test bundle architecture
 ------------------------
@@ -857,20 +860,13 @@ def gb_syms():
 
 import subprocess
 
-# Debug 6510 PRG, the default build (default for most tests)
-_DBG_PRG = ROOT / "build" / "debug" / "c64" / "cse-c64.prg"
-_DBG_MAP = ROOT / "build" / "debug" / "c64" / "cse.map"
-
-# Release 6510 PRG (for E2E integration tests)
-_REL_PRG = ROOT / "build" / "release" / "c64" / "cse-c64.prg"
-_REL_MAP = ROOT / "build" / "release" / "c64" / "cse.map"
-
-
 # Profiles brought up to date in this session.  `make` is incremental
 # (object prerequisites include every `.include`d file, build_system.md
 # § Main build pipeline), so running it once per session costs ~0.2 s
 # when nothing changed and rebuilds exactly what a changed source
 # touched — a test never runs against a PRG older than its sources.
+# The one way a test brings a build up to date (the PRG fixtures, the
+# size gate, tests/c128's fixtures, test_build_freshness).
 _MADE = set()
 
 
@@ -883,62 +879,71 @@ def _make(profile, platform="c64"):
         _MADE.add((platform, profile))
 
 
+def _prg(profile, platform):
+    """(prg, map) of build/<profile>/<platform>/, brought up to date."""
+    _make(profile, platform)
+    d = BUILD / profile / platform
+    return d / f"cse-{platform}.prg", d / "cse.map"
+
+
 def _ensure_debug_built():
-    """Bring the debug PRGs up to date."""
+    """Bring the debug C64 PRG up to date."""
     _make("debug")
 
 
 def _ensure_release_built():
-    """Bring the release PRGs up to date."""
+    """Bring the release C64 PRG up to date."""
     _make("release")
+
+
+# The release's VERSION, as the Makefile sets it (`VERSION ?= …`): what
+# the release PRG shows and the bundle's disks are named.
+VERSION = re.search(r"^VERSION\s*\?=\s*(\S+)", (ROOT / "Makefile").read_text(),
+                    re.M).group(1)
 
 
 @pytest.fixture(scope="session")
 def cse_prg():
     """Session-scoped: debug 6510 PRG — used by most C64Emu tests."""
-    _ensure_debug_built()
-    return _DBG_PRG, _DBG_MAP
+    return _prg("debug", "c64")
 
 
 @pytest.fixture(scope="session")
 def cse_release_prg():
     """Session-scoped: release 6510 PRG — for E2E integration tests."""
-    _ensure_release_built()
-    return _REL_PRG, _REL_MAP
+    return _prg("release", "c64")
 
 
 
-# ── The m65 PRG (testing.md § The m65 PRG on M65Emu, *Fixtures*) ──────────
-# `make debug PLATFORM=m65` / `make release PLATFORM=m65`, once per
-# session, as the C64 fixtures.
-
-_M65_DIR = {p: ROOT / "build" / p / "m65" for p in ("debug", "release")}
-
-
-def _m65_prg(profile):
-    _make(profile, "m65")
-    return _M65_DIR[profile] / "cse-m65.prg", _M65_DIR[profile] / "cse.map"
-
+# ── The m65 and c128 PRGs (testing.md § The m65 PRG on M65Emu, *Fixtures*) ──
+# `make debug|release PLATFORM=m65|c128`, once per session, as the C64
+# fixtures.
 
 @pytest.fixture(scope="session")
 def cse_m65_prg():
     """Session-scoped: the debug m65 PRG (prg, map), full labels."""
-    return _m65_prg("debug")
+    return _prg("debug", "m65")
 
 
 @pytest.fixture(scope="session")
 def cse_m65_release_prg():
     """Session-scoped: the release m65 PRG (prg, map)."""
-    return _m65_prg("release")
+    return _prg("release", "m65")
 
 
 @pytest.fixture(scope="session")
 def cse_c128_release_prg():
     """Session-scoped: the release c128 PRG (prg, map) — for the
-    static checks of its link (tests/c128 runs it on C128Emu)."""
-    _make("release", "c128")
-    d = ROOT / "build" / "release" / "c128"
-    return d / "cse-c128.prg", d / "cse.map"
+    static checks of its link and the size gate; tests/c128's
+    `c128_prg` is this one."""
+    return _prg("release", "c128")
+
+
+@pytest.fixture(scope="session")
+def cse_c128_prg():
+    """Session-scoped: the debug c128 PRG (prg, map) — tests/c128's
+    `c128_debug_prg`."""
+    return _prg("debug", "c128")
 
 
 # ── M65Emu's post-boot snapshots, one per ROM ─────────────────────────────
