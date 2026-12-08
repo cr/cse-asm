@@ -311,7 +311,7 @@ c128 `asm_cb`, `asm_spc`), asm_line (`asm_line`,
 `in_common`, `ram_at_view`, `ram_cfg`), main
 (`cse_refresh`, `cse_end_debug`, `end_debug_body`), editor (`ed_save_source`, `ed_load_source`,
 `enter_editor`, `ed_new`, `ed_save_lines`, `ed_save_bytes`, `ed_go_line`, `ed_here`, `ed_cur_line` — on the c128 zp's), gap_buffer
-(`ed_ensure_init`, `ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
+(`ed_read_rewind`, `ed_read_byte`, `gb_insert`, `gb_backspace`; m65
 `ed_total_lines`, `clip_base`), disk
 (`list_directory`, `disk_prg_start`, `dir_pat`, `dir_quiet`, `dir_n`, `disk_load_prg`, `disk_save_prg`, `disk_read_prg`, `fs_type`, `disk_seq_bytes`,
 `floppy_cmd`, `fl_buf`, `fs_name`, `fs_unit`, `fs_key`; c128 `callback`), mem (c64

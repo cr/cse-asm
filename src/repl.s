@@ -162,7 +162,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
 ; ── Imports: editor ────────────────────────────────────────
         .import ed_save_source, ed_load_source
         .import ed_save_bytes, ed_save_lines
-        .import ed_ensure_init, ed_new
+        .import ed_new
         .import enter_editor, ed_go_line        ; editor.s: `e`
         .import ed_here                         ; editor.s: `D`
 .ifdef PLATFORM_ZP_ROOM
@@ -5775,33 +5775,6 @@ wl_line: .res 2                 ; 1-based line number
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
-; io_err_load / io_err_save — emit ";?fail" and fall into
-; disk_done (drive status + clear prompt row).  Callers
-; branch here on disk error; no need for an explicit
-; disk_done after.
-; ═══════════════════════════════════════════════════════════
-io_err_load:
-io_err_save:
-        lda #<str_fail
-        ldx #>str_fail
-        jsr log_err
-        ; (falls into disk_done)
-
-; ═══════════════════════════════════════════════════════════
-; disk_done — shared exit for l/s: drive status + clear prompt row.
-; Prints the status the transfer itself read into fl_buf (every
-; disk.s transfer leaves it there; reading it again would show
-; "00, ok" — the drive clears its message once read).
-; Callers must leave the cursor on a fresh row (prg_line, log_err,
-; etc. all end with a newline already).
-; ═══════════════════════════════════════════════════════════
-disk_done:
-        lda #<fl_buf
-        ldx #>fl_buf
-        jsr log_info
-        jmp io_clear_eol
-
-; ═══════════════════════════════════════════════════════════
 ; parse_ls_args — shared l/s entry point.
 ;
 ;   Parses (in order):
@@ -6090,14 +6063,6 @@ prg_ok_done:
 .endif
         jmp disk_done
 
-; too_large — `;?too big`, then the status: a source load's and `D`'s
-; full buffer.
-too_large:
-        lda #<str_too_big
-        ldx #>str_too_big
-        jsr log_err
-        jmp disk_done
-
 ; seq_ok_done — print "; Nl Mb" (N lines, M bytes), long-line warnings, done.
 seq_ok_done:
         ldy #LOG_INFO
@@ -6106,6 +6071,41 @@ seq_ok_done:
         jsr log_close
         jsr warn_long_lines
         jmp disk_done
+
+; too_large — `;?too big`, then the status: a source load's and `D`'s
+; full buffer.
+too_large:
+        lda #<str_too_big
+        ldx #>str_too_big
+        bne io_err_x            ; always (a RODATA address)
+
+; ═══════════════════════════════════════════════════════════
+; io_err_load / io_err_save — emit ";?fail" and fall into
+; disk_done (drive status + clear prompt row).  Callers
+; branch here on disk error; no need for an explicit
+; disk_done after.
+; ═══════════════════════════════════════════════════════════
+io_err_load:
+io_err_save:
+        lda #<str_fail
+        ldx #>str_fail
+io_err_x:                       ; A/X the error's text
+        jsr log_err
+        ; (falls into disk_done)
+
+; ═══════════════════════════════════════════════════════════
+; disk_done — shared exit for l/s: drive status + clear prompt row.
+; Prints the status the transfer itself read into fl_buf (every
+; disk.s transfer leaves it there; reading it again would show
+; "00, ok" — the drive clears its message once read).
+; Callers must leave the cursor on a fresh row (prg_line, log_err,
+; etc. all end with a newline already).
+; ═══════════════════════════════════════════════════════════
+disk_done:
+        lda #<fl_buf
+        ldx #>fl_buf
+        jsr log_info
+        jmp io_clear_eol
 
 ; ═══════════════════════════════════════════════════════════
 ; cmd_write — 's' command (save/write)
@@ -6144,10 +6144,9 @@ seq_ok_done:
         beq @save_prg
 
         ; ── SEQ save ──
-        jsr ed_ensure_init
-        jsr ed_save_source     ; A=error
+        jsr ed_save_source      ; A=error (its rewind: ed_ensure_init)
         beq seq_ok_done
-        jmp io_err_save         ; tail-jumps to disk_done
+        bne io_err_save         ; (always) tail-jumps to disk_done
 
 @save_prg:
         ; ── end argument semantics ─────────────────────────
