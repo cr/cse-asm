@@ -168,20 +168,16 @@ fs_unit:
         cmp #','
         bne @add_full           ; no comma → full suffix needed
         lda open_buf-1,x        ; the last char
-        cmp #'r'
-        beq @whole
-        cmp #'w'
-        beq @whole
-        cmp #'s'
-        beq @typed
-        cmp #'p'
-        beq @typed
-        cmp #'u'
-        bne @add_full
-@typed: sta fs_type             ; the name's own type
-        beq @add_mode           ; (always: the compare matched)
-@whole: sta fs_type             ; ,r / ,w: no PRG
-        beq @done               ; (always)
+        ldy #5 - 1              ; the five suffixes, @sufs
+@suf:   cmp @sufs,y
+        beq @own
+        dey
+        bpl @suf
+        bmi @add_full           ; (always) none of them
+@own:   sta fs_type             ; the name's own type (,r / ,w: no PRG)
+        cpy #2
+        bcc @done               ; ,r / ,w: whole
+        bcs @add_mode           ; (always) ,s / ,p / ,u: the mode
 
 @add_full:                      ; ,<type> — then ,<mode> below
         lda #','
@@ -222,6 +218,8 @@ fs_unit:
 @fail:  jsr _close2
         jmp _disk_fail          ; C = 1, A = 1, X = 0
 
+@sufs:  .byte $52, $57, $53, $50, $55     ; r w (whole), s p u (typed)
+        .assert * - @sufs = 5, error, "fs_open: five suffixes, ,r ,w whole first"
         .segment "BSS"      ; CODE stays read-only
 @mode:  .res 1
         .segment "CODE"

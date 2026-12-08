@@ -20,7 +20,8 @@ virtual 1541 on the bus
 every export runs its transfer through the KERNAL for real:
 the stream layer (`fs_name`'s prefixes and its bound, `fs_getc`'s
 bytes, end and missing file, `fs_put`, `fs_close`'s rule, the unit of
-the open and of the status), a PRG load (`disk_prg_start`, `disk_load_prg`: header and given address, a header-only file, file not found),
+the open and of the status, `fs_open`'s open string by the name's
+suffix — none, `,r` `,w`, `,s` `,p` `,u`, another), a PRG load (`disk_prg_start`, `disk_load_prg`: header and given address, a header-only file, file not found),
 `disk_save_prg` (header + payload, `@:` replace), `disk_load_seq` /
 `disk_save_seq` (bytes, line and byte counts, missing and empty
 files), `floppy_read_status`, `floppy_cmd`, `list_directory`

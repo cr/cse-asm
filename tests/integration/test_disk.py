@@ -520,6 +520,27 @@ class TestTypes:
         e.jsr(e.sym("fs_close"))
         assert d.find("FOO").type == "USR" and d.get("FOO") == b"A"
 
+    @pytest.mark.parametrize("name,opened", [
+        (b"FOO", b"FOO,S,R"),               # none: the caller's type, the mode
+        (b"FOO,R", b"FOO,R"),               # ,r ,w: whole
+        (b"FOO,W", b"FOO,W"),
+        (b"FOO,S", b"FOO,S,R"),             # ,s ,p ,u: the name's type, the mode
+        (b"FOO,P", b"FOO,P,R"),
+        (b"FOO,U", b"FOO,U,R"),
+        (b"FOO,X", b"FOO,X,S,R")])          # another: a part of the name
+    def test_the_open_string_by_the_names_suffix(self, drv, name, opened):
+        """disk.md § fs_open: the open string the drive gets, by what
+        the name ends with."""
+        e, d = drv
+        names = []
+        real = d.open
+        d.open = lambda ch, nm: (ch != 15 and names.append(bytes(nm)),
+                                 real(ch, nm))[1]
+        _set_name(e, name)
+        e.jsr(e.sym("fs_open"), a=ord("R"), x=ord("S"))
+        e.jsr(e.sym("fs_close"))
+        assert names == [opened]
+
     @pytest.mark.parametrize("name,type_,data", [
         (b"FOO", "PRG", b"\x00\x40\x01\x02"),
         (b"FOO,S", "SEQ", b"\x01\x02"),
