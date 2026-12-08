@@ -1251,7 +1251,7 @@ cse_brk_handler:
         sta brk_pc+1
         lda #DBG_RTS
         sta dbg_reason
-@fin:   jmp handler_finalize
+        bne handler_finalize    ; (always: DBG_RTS)
 
 @not_clean:
         ; User-visible bp hit?  (A = its slot, $FF on a miss.)
@@ -1266,7 +1266,7 @@ cse_brk_handler:
         jsr dbg_bp_find
 .endif
         sta dbg_bp_hit
-        bcc @fin
+        bcc handler_finalize
 
 @not_bp:
         ; Step BRK match?  (c64: step_bp = bp_table + 32; last 2 slots.)
@@ -1281,10 +1281,10 @@ cse_brk_handler:
         ldx brk_pc+1            ;   step slots' (breakpoints.md)
   .ifdef PLATFORM_BP_RAW
         jsr ram_at_view         ; c128: its RAM first (rp_ptr)
-        bcs @fin
+        bcs handler_finalize
   .endif
         jsr dbg_step_find
-        bcs @fin                ; not a step slot's
+        bcs handler_finalize    ; not a step slot's
 .else
         ldx #4                  ; the two step slots, 4 bytes apart
 @slot:  lda step_bp,x
@@ -1330,64 +1330,7 @@ cse_brk_handler:
         ; step_state bit 7 tells post_run_cleanup to print ";!range"
         ; with the panel (step_cleanup clears it).
         sec
-        ror step_state
-        jmp handler_finalize
-
-; ── take_break — the handlers' userland path into save_userland_state
-; (jsr'd: the frame lies above one return address, as save_userland_state
-; expects; it is tail-called).  m65: the handlers have checked the
-; stack's page before the jsr (a frame outside page 1 cannot be read,
-; nor a return address pushed onto it: take_break_off); then E set
-; (CSE runs on the 8-bit stack whatever the program left; the program's
-; E is in the frame's P); then the capture: block 6's mask bit still
-; set in um_map + 2, the stub's miss marker, means the program's MAP
-; hid the I/O and hyppo_get_mapping did not run.  Either break ends
-; the session — SP back to STACK_TOP in page 1, CSE's bank state, the
-; hygiene, ";!stk 0" or ";!map" (userland_contract.md § 4, § 5.4).
-; c64: the same label as save_userland_state.
-.ifdef PLATFORM_BANK_STATE
-take_break:
-        M45_SEE
-        bit um_map + 2          ; V: block 6's bit, the stub's marker
-        bvs @no_map
-        jmp save_userland_state
-@no_map:
-        lda #VIC4_KEY0          ; the stub's knock missed too: CSE's
-        sta VIC_KEY             ;   registers are the VIC-IV's
-        lda #VIC4_KEY1
-        sta VIC_KEY
-        lda #<(str_map_warn - str_stk_0)   ; ";!map": the row as its offset
-        .byte $2C               ;   from str_stk_0 (bit abs: skips the lda)
-take_break_off:                 ; from the handlers: SPH not 1 (E as the
-        lda #0                  ;   program left it) ";!stk 0"
-        M45_SEE                 ; (the ;!map path's SEE again: idempotent)
-        ldy #1                  ; the stack back in page 1, at the top
-        M45_TYS
-        ldx #STACK_TOP
-        txs
-        pha                     ; the row
-        jsr seed_bank_state     ; CSE's map record, $D030, vectors in place
-                                ;   (its bank_state_swap), the saved bank
-                                ;   state the premise's: not the aborted
-                                ;   capture's (m, the lens, the next c)
-        jsr end_debug_body      ; the session is over
-        inc stop_cooldown       ; (0 from end_debug_body) the STOP still
-                                ;   held is not a new press: the hygiene's
-                                ;   arming needs DBG_NMI, never stored here
-        jsr hygiene_after_userland
-        pla                     ; the row's offset: its address, wherever
-        clc                     ;   the link put the two strings
-        adc #<str_stk_0
-        ldx #>str_stk_0
-        bcc :+
-        inx
-:       jsr log_warn
-        jmp main_loop_top
-.else
-  .ifdef PLATFORM_C64
-take_break = save_userland_state
-  .endif
-.endif
+        ror step_state          ; on into handler_finalize
 
 ; ── handler_finalize ─────────────────────────────────────────
 ; All non-chain userland-exit paths converge here.  Unpatch BRKs,
@@ -1532,7 +1475,63 @@ cse_nmi_handler:
 
         lda #DBG_NMI
         sta dbg_reason
-        jmp handler_finalize
+        bne handler_finalize    ; (always: DBG_NMI)
+
+; ── take_break — the handlers' userland path into save_userland_state
+; (jsr'd: the frame lies above one return address, as save_userland_state
+; expects; it is tail-called).  m65: the handlers have checked the
+; stack's page before the jsr (a frame outside page 1 cannot be read,
+; nor a return address pushed onto it: take_break_off); then E set
+; (CSE runs on the 8-bit stack whatever the program left; the program's
+; E is in the frame's P); then the capture: block 6's mask bit still
+; set in um_map + 2, the stub's miss marker, means the program's MAP
+; hid the I/O and hyppo_get_mapping did not run.  Either break ends
+; the session — SP back to STACK_TOP in page 1, CSE's bank state, the
+; hygiene, ";!stk 0" or ";!map" (userland_contract.md § 4, § 5.4).
+; c64: the same label as save_userland_state.
+.ifdef PLATFORM_BANK_STATE
+take_break:
+        M45_SEE
+        bit um_map + 2          ; V: block 6's bit, the stub's marker
+        bvs @no_map
+        jmp save_userland_state
+@no_map:
+        lda #VIC4_KEY0          ; the stub's knock missed too: CSE's
+        sta VIC_KEY             ;   registers are the VIC-IV's
+        lda #VIC4_KEY1
+        sta VIC_KEY
+        lda #<(str_map_warn - str_stk_0)   ; ";!map": the row as its offset
+        .byte $2C               ;   from str_stk_0 (bit abs: skips the lda)
+take_break_off:                 ; from the handlers: SPH not 1 (E as the
+        lda #0                  ;   program left it) ";!stk 0"
+        M45_SEE                 ; (the ;!map path's SEE again: idempotent)
+        ldy #1                  ; the stack back in page 1, at the top
+        M45_TYS
+        ldx #STACK_TOP
+        txs
+        pha                     ; the row
+        jsr seed_bank_state     ; CSE's map record, $D030, vectors in place
+                                ;   (its bank_state_swap), the saved bank
+                                ;   state the premise's: not the aborted
+                                ;   capture's (m, the lens, the next c)
+        jsr end_debug_body      ; the session is over
+        inc stop_cooldown       ; (0 from end_debug_body) the STOP still
+                                ;   held is not a new press: the hygiene's
+                                ;   arming needs DBG_NMI, never stored here
+        jsr hygiene_after_userland
+        pla                     ; the row's offset: its address, wherever
+        clc                     ;   the link put the two strings
+        adc #<str_stk_0
+        ldx #>str_stk_0
+        bcc :+
+        inx
+:       jsr log_warn
+        jmp main_loop_top
+.else
+  .ifdef PLATFORM_C64
+take_break = save_userland_state
+  .endif
+.endif
 
 ; ═════════════════════════════════════════════════════════════
 ; Body subroutines (called by the warmstart entry points above —

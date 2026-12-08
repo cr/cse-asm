@@ -769,6 +769,13 @@ so its `jsr`s cannot overwrite the user's stack above `reg_sp`, and
 it runs here, on every return from user code, before `main_loop_top`'s
 `post_run_cleanup`.
 
+Layout: every way in is a branch or a fall-through, no `jmp` — the
+chain's range stop (`@chain_oor`'s `ror step_state`) falls into
+`handler_finalize`; the clean-RTS exit and the NMI handler's userland
+exit reach it by `bne` (`DBG_RTS`, `DBG_NMI` ≠ 0), the hit and the
+misses by `bcc` / `bcs` / `beq`; the m65's `take_break` lies below
+the NMI handler, out of the way.
+
 **On m65** the sequence is the same; the differences are below it:
 A path that leaves without the capture — a kernel fault, a kernel-mode
 NMI, a transition's NMI — first ends the stub's `MAP` hold with `EOM`;
