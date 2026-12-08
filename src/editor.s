@@ -1061,10 +1061,7 @@ line_vwidth:
         pla                     ; A = the byte, X = its column
         pha
         jsr next_col            ; X = the column after the byte
-        lda gap_lo              ; the rest of the line: from the cursor
-        sta ed_scr              ;   (skip_gap_scr takes gap_lo to gap_hi)
-        lda gap_lo+1
-        sta ed_scr+1
+        jsr _ed_scr_ghi         ; the rest of the line: from the cursor's byte
         jsr line_vwidth_from    ; A = the line's width after the insert
         cmp WIDTH
         bcs @over               ; wider than LAST_COL
@@ -1187,10 +1184,7 @@ line_vwidth:
         pha
         jsr gb_home             ; then left over the CR before (line > 0)
         jsr gb_cursor_left
-        lda ed_cur_line         ; --ed_cur_line
-        bne :+
-        dec ed_cur_line+1
-:       dec ed_cur_line
+        jsr _cur_prev           ; --ed_cur_line
         jsr ed_home
 aim:    pla                     ; ed_cursor_down's too
         jsr advance_to_vcol
@@ -1203,13 +1197,8 @@ noop:   clc                     ; refused
 ; ── ed_cursor_down ────────────────────────────────────────────
 ; Output: C=1 if cursor moved, C=0 if no-op (already on last line).
 .proc ed_cursor_down
-        lda ed_cur_line         ; ed_cur_line + 1 >= ed_total_lines →
-        clc                     ;   refused
-        adc #1
-        tax
-        lda ed_cur_line+1
-        adc #0
-        cpx ed_total_lines
+        jsr _cur_next           ; ed_cur_line + 1 >= ed_total_lines →
+        cpx ed_total_lines      ;   refused
         sbc ed_total_lines+1
         bcs ed_cursor_up::noop
         lda ed_cur_col          ; the column aimed for
@@ -1223,6 +1212,25 @@ noop:   clc                     ; refused
         sta ed_cur_col
         jmp ed_cursor_up::aim
 .endproc
+
+; ── _cur_next — the line after the cursor's, ed_cur_line + 1: X its low
+; byte, A its high byte (ed_cursor_down's, C=+D's and C=+B's).
+_cur_next:
+        lda ed_cur_line
+        clc
+        adc #1
+        tax
+        lda ed_cur_line+1
+        adc #0
+        rts
+
+; ── _cur_prev — ed_cur_line - 1.  Clobbers A; C kept.
+_cur_prev:
+        lda ed_cur_line
+        bne :+
+        dec ed_cur_line+1
+:       dec ed_cur_line
+        rts
 
 ; ── The clipboard and the line moves (editor.md § Clipboard and line
 ; moves) ─────────────────────────────────────────────────────────────
@@ -1452,9 +1460,7 @@ _view_walk:
 ; rows it puts before that line (repl.md § `D`).  Clobbers as
 ; ed_go_line.
 ed_here:
-        lda #0
-        sta ed_mark1
-        sta ed_mark1+1
+        jsr _mark_clear
         lda ed_cur_line
         ldx ed_cur_line+1
         jsr _to_line
@@ -1569,12 +1575,7 @@ _view_mid:
         .hibytes @find-1, @goto-1, @pgup-1, @pgdn-1, @top-1, @end-1, @undo-1
 
         ; ── C=+B: the mark on the cursor's line, or cleared there
-@mark:  lda ed_cur_line
-        clc
-        adc #1
-        tax
-        lda ed_cur_line+1
-        adc #0
+@mark:  jsr _cur_next
         cpx ed_mark1
         bne @set
         cmp ed_mark1+1
@@ -1610,7 +1611,7 @@ _view_mid:
         ora sel_lo+1
         beq @c_rec
         jsr gb_backspace
-        jsr @prev
+        jsr _cur_prev
         jsr gb_home
 @c_rec: plp                     ; ed_undo = 2, 3 at the end (after the
         lda #1                  ;   backspace's 1)
@@ -1692,7 +1693,10 @@ _view_mid:
         lda #5                  ; the undo: a move up
         sta ed_undo
         jsr _here
-        jsr @dec_sl             ; the cursor's line: one up
+        lda cb_sl               ; the cursor's line: one up
+        bne :+
+        dec cb_sl+1
+:       dec cb_sl
         lda ed_mark1            ; the mark too, when set (≥ 2: no wrap)
         ora ed_mark1+1
         beq :++
@@ -1810,17 +1814,6 @@ _view_mid:
         lda cb_s+1
         sta save_ptr+1
         rts
-@dec_sl:
-        lda cb_sl
-        bne :+
-        dec cb_sl+1
-:       dec cb_sl
-        rts
-@prev:  lda ed_cur_line         ; ed_cur_line - 1
-        bne :+
-        dec ed_cur_line+1
-:       dec ed_cur_line
-        rts
 
         ; ── C=+Z: the last cut, paste or move undone (§ Clipboard and line
         ; moves, Undo), once: ed_undo 0 after it; refused, ed_undo kept
@@ -1848,12 +1841,11 @@ _view_mid:
         bcc @r0
 @u_at:  jsr @u_line             ; the cursor on the first, col 0
         jmp _view_fix
-@u_eof: lda #$FF                ; the last lines: at the text's end,
-        tax                     ;   a CR, the lines, their last CR off
-        jsr _to_line
-        jsr _line_end
-        jsr @u_rec0
-        beq @u_put              ; all of them: no CR before
+@u_eof: jsr @last_end           ; the last lines: at the text's end,
+                                ;   a CR, the lines, their last CR off
+        lda UNDO_REC            ; their line is line 1: no CR before
+        ora UNDO_REC+1
+        beq @u_put
         ; The room first (gb_clip_put's: the gap and the pages the text
         ; can grow) for the CR and the clipboard both — else the CR's
         ; insert could drop the clipboard: refused, nothing changed.
@@ -1885,7 +1877,7 @@ _view_mid:
 @u_put: jsr @put                ; (after the CR: it fits)
         bcc @r0
         jsr gb_backspace        ; their last CR off
-        jsr @prev
+        jsr _cur_prev
         jmp @u_at
 @r0:    jsr _goto               ; nothing to undo, or refused: the cursor back
         clc
@@ -1904,10 +1896,6 @@ _view_mid:
         lda UNDO_REC
         ldx UNDO_REC+1
         jmp _to_line
-@u_rec0:                        ; Z = UNDO_REC's line is line 1
-        lda UNDO_REC
-        ora UNDO_REC+1
-        rts
 
         ; ── C=+F / C=+G: open the find / go-to prompt (§ Find and go-to)
 @find:  lda #P_FIND
@@ -1925,12 +1913,7 @@ _view_mid:
         rts
 
         ; ── C=+D / C=+U: page down / up (§ Page, top and end)
-@pgdn:  lda ed_cur_line         ; the last line?
-        clc
-        adc #1
-        tax
-        lda ed_cur_line+1
-        adc #0
+@pgdn:  jsr _cur_next           ; the last line?
         cpx ed_total_lines
         sbc ed_total_lines+1
         bcs @no2
@@ -1992,12 +1975,14 @@ _view_mid:
         tax
         jsr _to_line
         jmp _view_fix
-@end:   lda #$FF
-        tax
-        jsr _to_line            ; the last line
-        jsr _line_end
+@end:   jsr @last_end
         jsr _cap_col            ; a long last line: its '>'
         jmp _view_fix
+@last_end:                      ; the cursor to the last line's end
+        lda #$FF
+        tax
+        jsr _to_line
+        jmp _line_end
 .endproc
 
 ; ── ed_prompt_key — A = the key, while a prompt is open.  A refusal
@@ -2191,8 +2176,11 @@ _view_mid:
         lda cb_s
         sta ed_scr
         lda cb_s+1
+.ifndef PLATFORM_SRC_FAR
         sta ed_scr+1
-        FAR_BANK ed_scr, BANK_SRC
+.else
+        jsr _ed_scr_src         ; (m65: and its bank)
+.endif
         ldx #0
 @lp:    cpx PR_LEN
         bcs @r                  ; all of it (C = 1)
@@ -2251,10 +2239,7 @@ _view_mid:
         FAR_LDA gap_hi          ; the byte crossed
         cmp #$0D
         bne @left
-        lda ed_cur_line
-        bne :+
-        dec ed_cur_line+1
-:       dec ed_cur_line
+        jsr _cur_prev
         bcs @left               ; (always: the cmp's C, a CR)
 .endproc
 ; _find_here — the find position := the cursor's byte (gap_hi): the
@@ -2377,11 +2362,7 @@ SEG_XCODE
 @del_join:
         ; Delete at col 0, line > 0 → join with previous line.
         jsr gb_backspace
-        ; --ed_cur_line
-        lda ed_cur_line
-        bne :+
-        dec ed_cur_line+1
-:       dec ed_cur_line
+        jsr _cur_prev           ; --ed_cur_line
         jsr _cap_col            ; the join point, at most the last column
                                 ;   (a wider previous line: editor.md
                                 ;   § Long lines, *The capped column*)
@@ -2822,7 +2803,7 @@ SEG_XCODE
         lda #<ed_read_byte
         ldx #>ed_read_byte
         jsr disk_save_seq      ; A = error, X = 0 (Z is X's: test A)
-        cmp #0
+        tay
         bne @err
         sta ed_dirty            ; success: A = X = 0, Z = 1
 @err:   rts                     ; A = error code (Z=0), X = 0
@@ -2839,8 +2820,7 @@ SEG_XCODE
         bne @noop
         jsr gb_insert
         bcs @noop               ; C=1 → success
-        lda #1
-        sta _load_overflow
+        inc _load_overflow      ; (0 here: 1)
 @noop:  clc                     ; go on (disk.md § disk_load_seq)
         rts
 .endproc

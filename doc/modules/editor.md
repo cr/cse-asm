@@ -229,6 +229,8 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `find_line_start` | — | `ed_scr` = start of the cursor's line | does not move the gap (`_ed_scr_back` from `gap_lo`); clobbers A, Y, preserves X; its tail `_line_back` takes `ed_scr` back to its line's start |
 | `ed_home` | — | — | `gb_home`, `ed_cur_col` = 0 |
 | `ed_cursor_up` / `ed_cursor_down` | — | C=1 moved; C=0 on line 0 / the last line (nothing moved) | |
+| `_cur_prev` | — | `ed_cur_line` − 1 | the one decrement (up, DEL's join, the cut and undo at the text's end, `_to_match`'s CRs); clobbers A, C kept (`_to_match`'s `bcs`) |
+| `_cur_next` | — | X = (`ed_cur_line` + 1)'s low byte, A = its high byte | down's, page down's and C=+B's line after the cursor's, for their own compare; `ed_cur_line` unchanged |
 | `ed_sync_cursor` | — | — | the KERNAL's cursor to the editor's; a cursor row off the screen is ignored |
 | `_at_eol` | — | Z=1 at the line's end (EOF or a CR at `gap_hi`); else A = the byte at `gap_hi` | |
 | `_line_end` | — | — | the cursor right to its line's end (`_at_eol`) |
