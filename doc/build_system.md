@@ -111,7 +111,8 @@
 | [`dev/audit_doc_structure.py`](../dev/audit_doc_structure.py) | implementation — doc audit: tone and structure (CDD Maintenance item 1) |
 | [`dev/audit_doc_symbols.py`](../dev/audit_doc_symbols.py) | implementation — doc audit: code symbols named in docs exist |
 | [`dev/audit_phase_markers.py`](../dev/audit_phase_markers.py) | implementation — historical-marker sweep (CDD Maintenance item 9) |
-| [`dev/audit_test_only.py`](../dev/audit_test_only.py) | implementation — exported symbols no product source names, with the exemption list (CDD Maintenance item 7; [testing.md § Test-only surface](testing.md#test-only-surface)); gating audit 7 of `dev/audit_doc.py` |
+| [`dev/audit_test_only.py`](../dev/audit_test_only.py) | implementation — exported symbols no product source names, with the exemption list (CDD Maintenance item 7; [testing.md § Test-only surface](testing.md#test-only-surface)); gating audit 7 of `dev/audit_doc.py`; it also reports (not gating) the exports no other source names — unread exports, each kept or dropped by judgment |
+| [`tests/unit/test_audit_test_only.py`](../tests/unit/test_audit_test_only.py) | test contract — the report of an export only its own module names |
 | [`dev/probe_chrout_repeated.py`](../dev/probe_chrout_repeated.py) | implementation — investigation probe, run by hand against the real KERNAL (not a test): where CHROUT lands output rows after an `LDTB1` reset |
 | [`dev/probe_chrout_zp.py`](../dev/probe_chrout_zp.py) | implementation — investigation probe, run by hand against the real KERNAL (not a test): which KERNAL ZP bytes CHROUT mutates |
 | [`dev/probe_ldtb1_encoding.py`](../dev/probe_ldtb1_encoding.py) | implementation — investigation probe, run by hand against the real KERNAL (not a test): what the KERNAL puts in `LDTB1` after its init |

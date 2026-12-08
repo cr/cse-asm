@@ -96,12 +96,40 @@ def exempt(name):
     return None
 
 
+IMPORT = re.compile(r"^\s*\.(?:import|importzp|global|globalzp)\s+(.*)$",
+                    re.IGNORECASE)
+
+
+def self_only(files, names):
+    """Exported names no other source imports or names: the export is
+    unread (its own module uses the symbol, so references() counts it).
+    Report-only: a test that reads a release build's .lbl, a name a
+    macro builds and an interrupt entry are reasons to keep one — each
+    a judgment (doc pass ruling 8, 2026-12-08: dec_pow_lo/hi)."""
+    outside = {n: 0 for n in names}
+    word = re.compile(r"[A-Za-z_][\w]*")
+    for p in files:
+        for line in p.read_text(errors="replace").splitlines():
+            code = strip_comment(line)
+            if EXPORT.match(code):
+                continue
+            for tok in set(word.findall(code)):
+                if tok in outside and names[tok] != p.name:
+                    outside[tok] += 1
+    return sorted(n for n, c in outside.items() if c == 0 and not exempt(n))
+
+
 def main():
     files = sources()
     names = exported(files)
     refs = references(files, names)
     found = sorted(n for n, c in refs.items() if c == 0 and not exempt(n))
     print(f"Audited {len(names)} exported symbols in src/.")
+    lone = [n for n in self_only(files, names) if n not in found]
+    if lone:
+        print(f"  (report) {len(lone)} exported symbols no other source names:")
+        for n in lone:
+            print(f"     {n:<28s} {names[n]}")
     if not found:
         print("✓ No test-only surface.")
         return 0

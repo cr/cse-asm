@@ -2299,7 +2299,11 @@ Maintenance item 7 reads.
 
 `dev/audit_test_only.py` finds exported symbols no source in `src/`
 names besides their definition (gated by `dev/audit_doc.py`,
-audit 7).  Return values, flags and
+audit 7), and reports, without gating, the exports no *other* source
+names — its own module uses the symbol, so the gate counts it, yet the
+export is unread (`dec_pow_lo` / `dec_pow_hi`, found by the 2026-12-08
+doc pass); a release `.lbl` a test reads, a name a macro builds or an
+interrupt entry keeps one, each by judgment.  Return values, flags and
 counts are not mechanically visible: the TDD Analysis and the
 [CDD Code Review](README.md#cdd-code-review)'s *who reads this?* lens
 find them.  Cautionary examples from the 2026-11 code review:
