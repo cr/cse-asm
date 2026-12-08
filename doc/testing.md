@@ -977,24 +977,20 @@ machine they check is
   saved from the editor, both files read back with `c1541` (a SEQ as
   `name,s`), and `j 4.2000` of a program poked into bank 4: the record
   holds the far map, a CBDOS call returns into bank 4, `r` shows
-  `ml:e400`; after `a` (the premise's map again: a raw `j` would run
-  in the far map the far start left), `j` at a break goes on without a
-  question (C8b).  CBDOS's status has no
+  `ml:e400`.  CBDOS's status has no
   space after the code: `00,ok,00,00`.  The release D81 and the
   README's two starts (reset boot, `DLOAD "AUTOBOOT.C65"`) are left
   manual.
-- **Tier X, the 45GS02 step** (`tests/emulator/test_m65_step.py`, the
-  newest ROM): a program poked into memory (a Q load, a far load, a
-  16-bit `BRA`, `JMP ($30FF)`) stepped with `t` from a cold preview;
-  the screen after every key equals M65Emu's, and M65Emu stops at
-  $3400 (no page wrap).
 - **Tier X, the banks session** (`tests/emulator/test_m65_flat.py`,
   the newest ROM; the contracts are the owning docs'): flat addresses
   at the prompt, the monitor reading through the program's map, a
   breakpoint on a physical byte and the highlighted rows' colour RAM,
   in one typed session; the HELP popup (`test_m65_help.py`, the newest
-  ROM); and, untyped, `JSRFAR` keeping the KERNAL's map record for
-  bank 4 (`test_m65_map_record.py`, each ROM).  The typed Tier X
+  ROM).  The 45GS02's own answers (a Q load, a far load, a 16-bit
+  `BRA`, `JMP ($xxFF)` without a page wrap) are golden-file rows
+  (Tier U, `test_m65_mpu45gs02.py`); `JSRFAR` keeping the KERNAL's map
+  record is a ROM fact recorded in xmega65 on each verified ROM, CSE's
+  far start through it `test_m65_d81.py`'s.  The typed Tier X
   tests but the HELP and the D81 tests share `test_m65_boot.typed_run`.
 - **Which ROMs.**  A Tier X test runs on each ROM (`PER_ROM`) where the
   ROM's code is its subject — the boot and quit, the base page, CBDOS,

@@ -1030,7 +1030,7 @@ A program that changes the map and calls the KERNAL **must**:
 2. **Run code in another bank through `JSRFAR`** (`$FF6E`).  It writes
    its map into the record for the call and restores the caller's on
    return, so the code it calls may use the whole KERNAL API, the disk
-   included (recorded: `test_m65_map_record.py`).  The window is
+   included (recorded in xmega65 on each verified ROM).  The window is
    `X.2000–X.7FFF`; the called code does not run `MAP` itself.
 3. **Keep a map of its own across KERNAL calls only** by switching to
    the record's map around each call — through a trampoline in

@@ -219,6 +219,9 @@ def sweeps():
     add(case("TYS Y=02", [0x2B], y=0x02))
     add(case("TSY", [0x0B], sp=0x0280))
     add(case("BRA16 backwards", [0x83, 0xF0, 0xFF]))
+    # the vector's high byte from the next page: no 6502 page wrap
+    add(case("JMP ($1AFF) does not wrap", [0x6C, 0xFF, 0x1A],
+             mem={0x1AFF: 0x30, 0x1B00: 0x18, 0x1A00: 0x1A}))
     add(case("BSR backwards", [0x63, 0xF0, 0xFF]))
     add(case("INW $FF wraps in the base page", [0xE3, 0xFF],
              mem={0x19FF: 0xFF, 0x1900: 0x12}))

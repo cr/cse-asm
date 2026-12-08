@@ -11,7 +11,6 @@
 | [`tests/integration/test_kernel_transition.py`](../../tests/integration/test_kernel_transition.py) | test contract — tier I tests: cold init, kernel↔user transitions, step chains, `arm_step_bp`'s un-armed slot (c64), the command matrix, the warm starts, the no-self-modifying-code guard ([main.md](main.md)) |
 | [`tests/integration/test_step_rom.py`](../../tests/integration/test_step_rom.py) | test contract — tier I tests: step-into-ROM fallback (RAM, `$DFFF`, `$E000`) |
 | [`tests/emulator/test_m65_break.py`](../../tests/emulator/test_m65_break.py) | test contract — tier X tests (xmega65): a user BRK's snapshot equals M65Emu's; a program's bank state survives a break and a resume; the machine state M65Emu does not model (a program in VIC bank 1, one with its IRQ handler in its region, one each in the VIC-III and VIC-II personality, its map in `um_map`) |
-| [`tests/emulator/test_m65_step.py`](../../tests/emulator/test_m65_step.py) | test contract — tier X tests (xmega65, the newest ROM): a poked 45GS02 program (Q, far, a 16-bit `BRA`, `JMP ($30FF)`) stepped with `t`, each screen M65Emu's |
 | [`tests/integration/test_m65_debugger.py`](../../tests/integration/test_m65_debugger.py) | test contract — tier I tests on the m65 PRG, on the newest ROM — the KERNAL's BRK and NMI entries and SYSFLAGS on each: `far_user` (each row's edges), the workspace bound, the line parser in bank 3, the user-ZP view, the transitions (an NMI at every instruction of a resume) and the bank state (with the KERNAL's map record), the machine state across a break (the I/O personality, the IRQ vector, the display's selection, the stack's page and `E`), the swapped cells as `m` and the step see them (`swap_image`), the 45GS02 step at `asm_cpu` 0 (§ Next-PC, On m65) |
 
 **Test coverage** — also in Tier X ([`tests/emulator/test_m65_flat.py`](../../tests/emulator/test_m65_flat.py), owned by repl.md): the banks session, the newest ROM: a bank-4 and a bank-0 breakpoint set and listed flat, a far start hits only bank 4's, both banks restored, each screen M65Emu's.
@@ -197,8 +196,8 @@ seed is the run premise's bank state and then, when
 `MAP`'s X = `$E0` with `run_bank` in its low nibble (`$2000–$7FFF` →
 `run_bank.2000`), the same X in the KERNAL's map record image
 (`um_kmap`), the rest as the premise — what `JSRFAR` installs for the
-call (book I-31; recorded for banks 1, 4 and 5,
-`test_m65_map_record.py`).  The REPL sets `run_bank` for every start
+call (book I-31; recorded in xmega65 for banks 1, 4 and 5 on each
+verified ROM; CSE's far start through it: `test_m65_d81.py`).  The REPL sets `run_bank` for every start
 it seeds: the bank of a flat start address, 0 for a CPU one; a flat
 `j` at a break writes the far start's map alone, `far_map`, the seed's
 tail as an entry of its own

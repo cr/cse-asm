@@ -155,7 +155,7 @@ def _quit(xm, sym, snap):
         ready = decode_screen_codes(xm.read(0x0800, 80 * 25))
         if "ready." in ready or time.time() > deadline:
             break
-        time.sleep(0.5)
+        time.sleep(0.1)
     xm.cmd("t1")                # read in trace mode: in t0 the monitor answers once a frame
     return dict(ready=ready, banks_ok=xm.read(0x20000, 0x20000) == snap["chip"][CHIP_ROM])
 
