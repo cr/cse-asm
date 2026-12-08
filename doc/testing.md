@@ -1268,8 +1268,10 @@ start reaches the prompt in 40 columns; a typed `? 1+1`, a scroll at
 the last row (`test_c128_repl.py`); `ConfigTear` silent throughout;
 the size gate and no unused thunk or cell entry (`test_c128_size.py`).
 Tier X: the release PRG, `RUN` on `x128`, shows the same splash and
-prompt as on C128Emu (`tests/emulator/test_c128_boot.py`); there too,
-since C8a, the raw window on x128 itself — a raw write and read of
+prompt as on C128Emu (`tests/emulator/test_c128_boot.py`, the first
+screen of one typed session, each key typed through
+`x128.type_key()` and run on until CSE waits for the next); in that
+session, since C8a, the raw window on x128 itself — a raw write and read of
 RAM 1's page 2 and of the RAM beneath RAM 0's MMU registers, the
 KERNAL's bank 1 beside them, `M 15`'s rows, the MMU left as CSE runs;
 since C8b `j 0f.2000` running in bank 15 and `g` giving bank 1's view

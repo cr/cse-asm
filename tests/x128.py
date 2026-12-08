@@ -72,6 +72,7 @@ EVENT_ID = 0xFFFFFFFF
 OP_LOAD, OP_STORE, OP_EXEC = 1, 2, 4
 
 READY = bytes([0x12, 0x05, 0x01, 0x04, 0x19, 0x2E])   # "READY." in screen codes
+NDX = 0x00D0                    # the KERNAL's keyboard buffer count (RAM 0)
 
 # A keymap with no keys: the host's keystrokes must never reach the
 # emulated keyboard (the probes type through the monitor's feed, which
@@ -446,22 +447,54 @@ class X128:
     def screen40(self):
         return self.read(0x0400, 1000, bank="ram00")
 
-    def wait_for_screen(self, codes, timeout=30, poll=0.25):
-        """Run until the 40-column screen holds `codes` (screen codes);
-        the row it is on.  The machine is left stopped."""
+    def screen80(self):
+        """The VDC's 80 x 25 screen RAM."""
+        return self.read(0x0000, 2000, bank="vdc")
+
+    def wait_for_screen(self, codes, timeout=30, poll=0.1, vdc=False):
+        """Run until the 40-column screen (the VDC's: `vdc`) holds
+        `codes` (screen codes); the row it is on.  The machine is left
+        stopped."""
         end = time.time() + timeout
         while True:
-            screen = self.screen40()
+            screen = self.screen80() if vdc else self.screen40()
             at = screen.find(codes)
             if at >= 0:
-                return at // 40
+                return at // (80 if vdc else 40)
             if time.time() > end:
                 raise TimeoutError(f"{codes.hex()} not on the screen")
             self.resume()
             time.sleep(poll)
 
-    def wait_for_ready(self, timeout=30):
-        return self.wait_for_screen(READY, timeout)
+    def wait_for_ready(self, timeout=30, vdc=False):
+        return self.wait_for_screen(READY, timeout, vdc=vdc)
+
+    def type_key(self, key, loop, idle=(), timeout=30, tries=200):
+        """Type one key and run on to `loop` until it is taken: the
+        KERNAL's buffer empty (`NDX`) and every address in `idle` 0 (a
+        program's own lookahead) — xmega65.type_key's shape.  `loop` is
+        where the program waits for its next key, reached only after the
+        key before it is done.  The checkpoint is a lasting one, deleted
+        after: x128 runs on past a temporary one before it answers."""
+        cp = self.checkpoint(loop, temporary=False)
+        try:
+            self.feed(bytes([key]))
+            for _ in range(tries):
+                self.events.clear()
+                self.resume()
+                end_at = time.time() + timeout
+                while True:
+                    _, body = self.wait_event({EV_CHECKPOINT}, max(end_at - time.time(), 0.1))
+                    if struct.unpack_from("<I", body)[0] == cp:
+                        break
+                self.wait_event({EV_STOPPED}, timeout)
+                self.running = False
+                if self.read(NDX, 1, bank="ram00")[0] == 0 and \
+                        all(self.read(a, 1)[0] == 0 for a in idle):
+                    return
+            raise TimeoutError(f"key ${key:02X} not taken at ${loop:04X}")
+        finally:
+            self.delete_checkpoint(cp)
 
 
 @contextlib.contextmanager

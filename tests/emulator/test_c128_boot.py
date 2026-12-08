@@ -10,8 +10,12 @@ K5 for the c128 path: x128 started as tests/x128.py starts it — from
 rom/'s pinned ROMs, in console mode — reaches READY., and a three-line
 BASIC program typed through the KERNAL's buffer (x128's feed, C128Emu's
 inject_keys) runs to the same 40-column screen on both.  The c128
-release PRG (since C2), where LOAD puts it, `RUN` typed: its cold start
-shows the same screen — the splash and the prompt row — on both.
+release PRG (since C2; conftest's `cse_c128_release_prg`), where LOAD
+puts it, `RUN` typed: its cold start shows the same screen — the splash
+and the prompt row — on both, in 40 columns (the first screen of the
+raw-banks session) and in 80.  CSE's commands are typed one key at a
+time, each run on until CSE waits for the next (x128.type_key at
+main_loop_top's loop).
 Skipped, with the reason, where x128 cannot run (x128.missing()).
 
 Not collected by a plain `pytest` (testpaths); run it by path:
@@ -20,7 +24,6 @@ Not collected by a plain `pytest` (testpaths); run it by path:
 """
 
 import pathlib
-import subprocess
 import time
 
 import pytest
@@ -72,11 +75,13 @@ def test_a_typed_program_leaves_the_same_screen_on_x128_and_c128emu():
     assert got == want
 
 
-def c128_prg():
-    subprocess.run(["make", "release", "PLATFORM=c128"], cwd=ROOT,
-                   check=True, capture_output=True)
-    d = ROOT / "build" / "release" / "c128"
-    return d / "cse-c128.prg", d / "cse.map"
+def sym(map_path, name):
+    """A label of the build, from the .lbl beside its map."""
+    for line in pathlib.Path(map_path).with_suffix(".lbl").read_text().splitlines():
+        p = line.split()
+        if len(p) == 3 and p[2] == "." + name:
+            return int(p[1], 16)
+    raise KeyError(name)
 
 
 def emu_cse_screen(prg, map_path):
@@ -91,20 +96,6 @@ def emu_cse_screen(prg, map_path):
             break
     emu.run_steps(100_000)
     return text(bytes(c for r in range(25) for c in emu.screen_row(r)))
-
-
-def x128_cse_screen(prg):
-    data = prg.read_bytes()
-    with x128.X128() as vc:
-        vc.wait_for_ready()
-        vc.write(data[0] | data[1] << 8, data[2:], bank="ram00")
-        vc.write(TEXT_TOP, bytes([ENTRY & 0xFF, ENTRY >> 8]), bank="ram00")
-        vc.feed(b"RUN\r")
-        vc.resume()
-        vc.wait_for_screen(PROMPT)
-        vc.resume()
-        time.sleep(0.3)
-        return text(vc.screen40())
 
 
 def emu_cse_screen_80(prg, map_path):
@@ -129,45 +120,35 @@ def text80(row):
     return decode_screen_codes(bytes(c & 0x7F for c in row)).rstrip()
 
 
+def run_cse(vc, prg, vdc=False):
+    """READY., the PRG where LOAD puts it, `RUN`: on until CSE's prompt
+    shows on the bottom row, the last thing its cold start draws."""
+    data = prg.read_bytes()
+    vc.wait_for_ready(vdc=vdc)
+    vc.write(data[0] | data[1] << 8, data[2:], bank="ram00")
+    vc.write(TEXT_TOP, bytes([ENTRY & 0xFF, ENTRY >> 8]), bank="ram00")
+    vc.feed(b"RUN\r")
+    assert vc.wait_for_screen(PROMPT, vdc=vdc) == 24
+
+
 def x128_cse_screen_80(prg):
     """x128 -80col (the 40/80 key down): the PRG RUN, the VDC's rows."""
-    data = prg.read_bytes()
     with x128.X128(columns=80) as vc:
-        vc.resume()
-        time.sleep(2)                                    # READY. on the VDC
-        vc.write(data[0] | data[1] << 8, data[2:], bank="ram00")
-        vc.write(TEXT_TOP, bytes([ENTRY & 0xFF, ENTRY >> 8]), bank="ram00")
-        vc.feed(b"RUN\r")
-        end = time.time() + 30
-        while time.time() < end:
-            vc.resume()
-            time.sleep(0.25)
-            screen = vc.read(0x0000, 2000, bank="vdc")
-            if screen[24 * 80:24 * 80 + 5] == PROMPT:
-                break
-        vc.resume()
-        time.sleep(0.3)
-        screen = vc.read(0x0000, 2000, bank="vdc")
+        run_cse(vc, prg, vdc=True)
+        screen = vc.screen80()
         d030 = vc.read(0xD030, 1, bank="io")[0]
     return [text80(screen[r * 80:r * 80 + 80]) for r in range(25)], d030
 
 
-def test_the_c128_prg_starts_in_80_columns_on_x128_as_on_c128emu():
+def test_the_c128_prg_starts_in_80_columns_on_x128_as_on_c128emu(cse_c128_release_prg):
     """C6: the KERNAL's display kept — the splash and the prompt on the
     VDC's rows, through the VDC body's ready-bit waits on x128's busy
     VDC; 2 MHz."""
-    prg, map_path = c128_prg()
+    prg, map_path = cse_c128_release_prg
     (want, d030), got = x128_cse_screen_80(prg), emu_cse_screen_80(prg, map_path)
     assert want[24] == "1c00:"
     assert got == want
     assert d030 & 1
-
-
-def test_the_c128_prg_shows_the_same_prompt_on_x128_and_c128emu():
-    prg, map_path = c128_prg()
-    got, want = emu_cse_screen(prg, map_path), x128_cse_screen(prg)
-    assert want[24] == "1c00:"
-    assert got == want
 
 
 # ── C8a: the raw banks and `M` on x128 (the model's raw window is x128's) ──
@@ -193,35 +174,46 @@ RAW_LINES = [b"M 11.0200 01 02 03 04\r",                # RAM 1's own page 2 (ra
              b"M 11.2400\r"]
 
 
-def x128_cse_rows(prg, lines):
-    """Every row x128's screen showed while CSE ran `lines`."""
-    data = prg.read_bytes()
+def main_loop_return(vc, top):
+    """main_loop_top's `@loop: jsr main_loop · jmp @loop` (a release
+    build exports no local): where CSE is once a key is handled — its
+    command run, a program's run included — and the next one is
+    awaited."""
+    code = vc.read(top, 64)                 # as the CPU sees it (CSE: RAM 1)
+    for k in range(len(code) - 5):
+        if code[k] == 0x20 and code[k + 3] == 0x4C and code[k + 4] | code[k + 5] << 8 == top + k:
+            return top + k
+    raise LookupError("no `jsr main_loop · jmp` after main_loop_top")
+
+
+def x128_cse_rows(prg, map_path, lines):
+    """CSE's first screen, and every row x128's screen showed while CSE
+    ran `lines`, typed one key at a time."""
     seen = []
     with x128.X128() as vc:
-        vc.wait_for_ready()
-        vc.write(data[0] | data[1] << 8, data[2:], bank="ram00")
-        vc.write(TEXT_TOP, bytes([ENTRY & 0xFF, ENTRY >> 8]), bank="ram00")
-        vc.feed(b"RUN\r")
-        vc.resume()
-        vc.wait_for_screen(PROMPT)
+        run_cse(vc, prg)
+        loop = main_loop_return(vc, sym(map_path, "main_loop_top"))
+        first = text(vc.screen40())
         for line in lines:
-            vc.feed(line)
-            vc.resume()
-            time.sleep(0.4)
+            for key in line:
+                vc.type_key(key, loop)
             seen += text(vc.screen40())
         mmu = vc.read(0xD506, 5, bank="io")
-    return seen, mmu
+    return first, seen, mmu
 
 
-def test_the_raw_banks_and_m_work_on_x128():
-    """The raw window on x128 itself: a raw write and read of RAM 1's
-    page 2 and of the RAM beneath RAM 0's MMU registers, the KERNAL's
-    bank 1 beside them, `M 15`'s rows — and the MMU left as CSE runs.
-    C8b's two states: `j 0f.2000` runs in bank 15, `g` gives the view
-    back (debugger.md § `j` / `g`); C8c: a breakpoint on RAM 1's byte,
-    hit and put back."""
-    prg, _ = c128_prg()
-    rows, mmu = x128_cse_rows(prg, RAW_LINES)
+def test_the_raw_banks_and_m_work_on_x128(cse_c128_release_prg):
+    """CSE's cold start shows C128Emu's 40-column screen (the splash and
+    the prompt row).  The raw window on x128 itself: a raw write and
+    read of RAM 1's page 2 and of the RAM beneath RAM 0's MMU registers,
+    the KERNAL's bank 1 beside them, `M 15`'s rows — and the MMU left
+    as CSE runs.  C8b's two states: `j 0f.2000` runs in bank 15, `g`
+    gives the view back (debugger.md § `j` / `g`); C8c: a breakpoint on
+    RAM 1's byte, hit and put back."""
+    prg, map_path = cse_c128_release_prg
+    first, rows, mmu = x128_cse_rows(prg, map_path, RAW_LINES)
+    assert first[24] == "1c00:"
+    assert first == emu_cse_screen(prg, map_path)
     assert any(r.startswith("11.0200:m 01 02 03 04") for r in rows)
     assert any(r.startswith("10.ff00:m a1 a2 a3") for r in rows)
     assert not any(r.startswith("1.0200:m 01 02 03 04") for r in rows)   # RAM 0's page 2 there
