@@ -25,7 +25,7 @@ Each item is < 1 minute.  Tick through linearly; any RED fails
 the candidate.
 
 **Build under test:** the release candidate — write its tag and its
-`cse.prg` sizes (unpacked, exomizer SFX; `make size`) here when
+`cse-c64.prg` sizes (unpacked, exomizer SFX; `make size`) here when
 the walk starts.
 
 ## A. Boot smoke (2 variants)

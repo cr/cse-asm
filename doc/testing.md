@@ -7,7 +7,7 @@
 CSE tests fall into four explicit tiers that reflect the module
 architecture.  A test lives in exactly one tier; the tier is
 determined by the module's dependency profile, not by the test's
-size or shape.  Tier I runs the C64 builds on `C64Emu` and the m65
+size or shape.  Tier I runs the C64 build on `C64Emu` and the m65
 build on `M65Emu` ([§ M65Emu](#m65emu--the-m65-integration-harness)).
 Tier X runs the m65 build in xmega65: what M65Emu does not model (the
 boot, the Hypervisor, the disk drive), typed sessions whose screens
@@ -111,7 +111,7 @@ A test graduates to Tier I when any of the following holds:
   dispatch, command prompts, disk I/O through KERNAL).
 
 Tests live in `tests/integration/`.  All go through the
-`C64Emu` harness (C64 builds) or the `M65Emu` harness (m65 build)
+`C64Emu` harness (C64 build) or the `M65Emu` harness (m65 build)
 + production/debug PRG fixture; no per-test build systems, no stubs
 beyond what the harness provides (real KERNAL, real memory map).
 
@@ -249,7 +249,7 @@ Per-module assignment is enumerated in the
 ## M65Emu — the m65 integration harness
 
 `tests/m65emu/` runs the m65 build on the real MEGA65 KERNAL inside
-py65, as `C64Emu` runs the C64 builds on the real C64 KERNAL.  It is
+py65, as `C64Emu` runs the C64 build on the real C64 KERNAL.  It is
 built in three layers.
 
 **Layer 1 — the CPU, `MPU45GS02`** (`tests/m65emu/mpu45gs02.py`).
@@ -768,7 +768,7 @@ machine they check is
   with the reason, when no snapshot is present (they hold the ROM and are
   never committed).
 - **The loader runs for real** (`tests/integration/test_loader.py`,
-  as for the C64 builds).  The PRG is placed at `$2001` in the
+  as for the C64 build).  The PRG is placed at `$2001` in the
   post-boot state and entered with the run premise of the newest ROM
   (`m65_premise.json`: the registers, the user map, the stack bytes
   above SP), and the real `loader_entry` runs until `_main`'s first
@@ -1468,8 +1468,8 @@ when the v1.2 features stand), Tier X (`pytest tests/emulator`) in under 60 s, a
 the c128 path (`pytest tests/c128`: C128Emu's own tests, the c128
 build's Tier U and Tier I) in under 75 s (60 s until C8b, 2026-12-04:
 its transit sweeps are the emulated CPU's own time), the session's
-one boot included.  At the port's C7 the operator decides whether the budgets
-stay per path.
+one boot included.  The budgets stay per path: C7c's rulings (2026-12-04)
+raised the main suite's and kept the three paths' budgets apart.
 A change that pushes either over thins tests by § What earns a test in
 the same change; the TDD Analysis states a new test's cost when it is
 over 0.5 s.  The harness keeps setup cheap: one booted machine per
@@ -1838,8 +1838,9 @@ session, copied into each test, not a cold start per test
     **Transitive coverage is the contract.**  Every bundled test
     that links an axiomatic module is a data-integrity test for
     that module.  A corrupt `oplen_tbl[$A9]` fails the oplen oracle
-    (`test_mnemonic_tables.py`, which reads the table out of the 6502
-    PRG — no bundle links it); a
+    (`test_mnemonic_tables.py`, which reads the generated
+    `src/oplen_tbl.s` — its bytes are `CPU_6502`'s, which no build
+    has, and no bundle links it); a
     misaligned ZP slot crashes any bundle that uses it; a wrong
     `mn_modes` bit fails `test_addr_mode`.  Axiomatic-module bugs
     can't hide — they manifest in every bundle that links the
@@ -2090,11 +2091,12 @@ session, copied into each test, not a cold start per test
     caught the 6510 timeout on day one regardless of which
     contract specifically broke.
 
-    **CSE implementation:** [conftest.py](
-    ../tests/conftest.py)'s `cse_prg_per_cpu` fixture
-    (params=`["6510", "6502"]`) yields the per-variant
-    PRG; `test_kernel_transition.py::test_cold_init`
-    consumes it.
+    **CSE implementation:** one C64 build since 2026-12-06
+    (the c64-6502 build retired): [conftest.py](
+    ../tests/conftest.py)'s `cse_prg` fixture, which
+    `test_kernel_transition.py::test_cold_init` consumes; the
+    other platforms' cold starts are their own harnesses'
+    (`cse_m65_prg`, tests/c128).
 
 19. **Probe before you pin.**  *Applies to low-level projects
     whose values pass through several encoding or layout layers
@@ -2403,7 +2405,7 @@ exports.  For build details see
 
 ### C64Emu — emulator class
 
-`C64Emu` is the C64 builds' harness.  What it shares
+`C64Emu` is the C64 build's harness.  What it shares
 with `M65Emu` — the run loops, the interrupt scheduler and jiffy tick,
 the keyboard matrix, `load_prg()`, `set_cursor()`, `init_cse()` — lives
 in `tests/emu_base.py`
@@ -2734,7 +2736,7 @@ Every bundle links with `dev/test.cfg` (ZP at `$0000`, the rest at
 **Variants (Principle 10).**  A bundle ships one variant per CPU
 set whose build-time code paths differ in its modules: `asm_core` and
 `dasm` — `6502`, `6510`, `65c02` (the CMOS mode), `45gs02` (on
-M65Emu), the classifier's keys tested through `asm_core`; `asm_src` — `65c02` (on the C64 builds and m65 the
+M65Emu), the classifier's keys tested through `asm_core`; `asm_src` — `65c02` (on the C64 build and m65 the
 source assembler is tested on the PRG too).  The `65c02` variants are
 the CMOS mode's only build: no PRG has the set, so they are what
 keeps it supported.  Each variant is named after its CPU set (the

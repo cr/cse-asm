@@ -610,8 +610,9 @@ needs their count); a placed file is read once, by the emitting pass.
 .bas "my program"   ; emit "0 SYS <addr>:REM my program"
 ```
 
-`.bas` is an implicit `.org $0801` (the start of BASIC; on m65 `$2001`
-in bank 0, whatever bank the segment before it was in): it sets the
+`.bas` is an implicit `.org $0801` (the start of BASIC; on m65 `$2001`,
+on the c128 `$1C01`, each in bank 0, whatever bank the segment before
+it was in): it sets the
 program counter to $0801 and emits a single-line BASIC program that
 calls the code immediately following the stub via `SYS`.  Makes the
 assembled PRG auto-runnable: `LOAD "FILE",8,1` then `RUN`.
@@ -620,8 +621,10 @@ On m65 the start of BASIC is `$2001` (BASIC 65's, `BASIC_START` in
 [platform_layer.md § Constants](platform_layer.md#constants)): `.bas`
 is an implicit `.org $2001`, and the same line — BASIC 65 has the
 C64's `SYS` and `REM` tokens and line layout — is a program `RUN`
-starts in MEGA65 mode.  The link pointer is computed from the PC, so
-the layout below holds on both platforms.
+starts in MEGA65 mode.  On the c128 it is `$1C01` (BASIC 7's text
+start, `BASIC_START`), the same line BASIC 7 `RUN`s.  The link
+pointer is computed from the PC, so the layout below holds on every
+platform.
 
 The SYS address (always 5 characters: decimal, space-padded on the
 left) is the first byte after
