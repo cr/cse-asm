@@ -229,9 +229,9 @@ def test_c128_disk_writes_its_d71_and_d64_from_the_exomized_prg():
     """build_system.md § The c128 builds: `make disk PLATFORM=c128`
     exomizes the release PRG with the C128's decruncher
     (cse-c128-exo.prg) and writes it as `cse` to build/release/c128/
-    cse.d71 (beside the boot) and to build/dist/cse-c128.d64 (alone,
-    the 1541 owner's disk) — the C64's shape (the operator,
-    2026-12-06)."""
+    cse.d71 (beside the boot) and to build/dist/cse-c128.d64 (the 1541
+    owner's disk, with autoboot.c128 but no boot sector: the theme
+    stays the owner's to edit — the operator, 2026-12-09)."""
     r = _make_n("disk", "PLATFORM=c128")
     assert r.returncode == 0, r.stderr
     out = r.stdout.replace("\\\n", " ")
@@ -243,6 +243,8 @@ def test_c128_disk_writes_its_d71_and_d64_from_the_exomized_prg():
     assert [w for w in writes if w[1] == "cse"] == \
         [(str(ROOT / "build/release/c128/cse-c128-exo.prg"), "cse")] * 2
     assert not any(w[0].endswith("/cse-c128.prg") for w in writes)
+    assert [w for w in writes if w[1] == "autoboot.c128"] == \
+        [(str(ROOT / "build/release/c128/autoboot.prg"), "autoboot.c128")] * 2
 
 
 def test_c128_run_starts_x128_with_the_release_prg_and_a_d71_that_does_not_boot():

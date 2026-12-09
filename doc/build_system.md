@@ -778,8 +778,11 @@ about a quarter smaller), and writes two images with it as `cse`, as the
 C64's D64 holds its `-exo.prg`: `build/dist/cse-c128.d71` — a 1571
 image, double-sided — with its boot (the C128 boots the disk at
 power-on, RESET or `BOOT`), and `build/dist/cse-c128.d64` — a 1541's
-image, the PRG alone, for the C128 owners with a 1541 (`LOAD"CSE",8`
-and `RUN`, on either disk).  `dev/c128_autoboot.py`
+image for the C128 owners with a 1541: the PRG and `autoboot.c128`
+without the boot sector, so it does not boot, but `RUN
+"AUTOBOOT.C128"` starts CSE in the stub's colours, the theme a 1541
+owner edits too (the operator, 2026-12-09); `LOAD"CSE",8` and `RUN`
+on either disk.  `dev/c128_autoboot.py`
 writes the two parts:
 
 - the **boot sector**, track 1 sector 0 (the KERNAL reads it into
@@ -1149,7 +1152,7 @@ nine files, which CI uploads.
 | `cse-m65.prg` | `release/m65/cse-m65.prg` (the m65 ships raw: [§ The m65 builds](#the-m65-builds)) |
 | `cse-c64.d64` | `cse` (the C64's exomizer build; the 6502's `cse-6502` through v1.1.1, retired 2026-12-06) |
 | `cse-c128.d71` | its boot sector, `autoboot.c128` (the boot stub) and `cse` (the c128's exomizer build) |
-| `cse-c128.d64` | `cse` (the c128's exomizer build) alone, a 1541's |
+| `cse-c128.d64` | `autoboot.c128` (the boot stub, no boot sector) and `cse` (the c128's exomizer build), a 1541's |
 | `cse-m65.d81` | `cse` (the m65 PRG), `autoboot.c65` (its boot stub) |
 
 The names on a disk carry no platform part.  The c64's image holds

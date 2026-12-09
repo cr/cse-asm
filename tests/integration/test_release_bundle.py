@@ -45,7 +45,8 @@ DISKS = {
     "cse-c64.d64": {"cse": REL / "c64" / "cse-c64-exo.prg"},
     "cse-c128.d71": {"autoboot.c128": REL / "c128" / "autoboot.prg",  # the boot stub, first
                      "cse": REL / "c128" / "cse-c128-exo.prg"},
-    "cse-c128.d64": {"cse": REL / "c128" / "cse-c128-exo.prg"},       # a 1541's
+    "cse-c128.d64": {"autoboot.c128": REL / "c128" / "autoboot.prg",  # a 1541's: the stub,
+                     "cse": REL / "c128" / "cse-c128-exo.prg"},       #   no boot sector
     "cse-m65.d81": {"autoboot.c65": REL / "m65" / "autoboot.prg",   # the boot stub, first
                     "cse": REL / "m65" / "cse-m65.prg"},
 }

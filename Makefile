@@ -476,8 +476,9 @@ _d71:
 	@echo "  disk  build/dist/cse-c128.d71"
 	@rm -f $(C128_D64)
 	$(C1541) -format "cse $(VERSION),01" d64 $(C128_D64) \
+	  -write $(_REL)/c128/autoboot.prg autoboot.c128 \
 	  -write $(_REL)/c128/cse-c128-exo.prg cse
-	@echo "  disk  build/dist/cse-c128.d64 (a 1541's)"
+	@echo "  disk  build/dist/cse-c128.d64 (a 1541's: the stub, no boot)"
 
 .PHONY: _dist
 _dist:
@@ -505,7 +506,7 @@ bundle:
 # disk — the release, on every platform: its disk images are in build/dist/
 # (c64: cse-c64.d64; m65: cse-m65.d81; c128: the PRG exomized with the
 # C128's decruncher on cse-c128.d71, with its boot, and cse-c128.d64,
-# alone, a 1541's — build_system.md § The c128 builds)
+# a 1541's, with the stub but no boot — build_system.md § The c128 builds)
 # -----------------------------------------------------------------------
 C128_D71 = $(DIST)/cse-c128.d71
 C128_D64 = $(DIST)/cse-c128.d64

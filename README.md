@@ -109,7 +109,7 @@ platform:
 | C64 | `cse-c64.d64` | Disk image for VICE or a real 1541: `cse`, compressed |
 | C64 | `cse-c64.prg`, `cse-c64-exo.prg` | CSE for the C64 — it knows the illegal opcodes too — raw and exomizer-compressed |
 | C128 | `cse-c128.d71` | Disk image for x128 or a real 1571: it boots CSE; `cse`, compressed |
-| C128 | `cse-c128.d64` | Disk image for a 1541: `cse`, compressed |
+| C128 | `cse-c128.d64` | Disk image for a 1541: `cse`, compressed, and `autoboot.c128` (no boot: `RUN "AUTOBOOT.C128"` starts CSE in your colours) |
 | C128 | `cse-c128.prg`, `cse-c128-exo.prg` | The C128 build, raw and exomizer-compressed |
 | MEGA65 | `cse-m65.d81` | Disk image for the MEGA65's drive, its SD card or xemu: `cse`, and `autoboot.c65`, which the MEGA65 boots and which starts `cse` in your colours |
 | MEGA65 | `cse-m65.prg` | The MEGA65 build |
@@ -1562,7 +1562,8 @@ file `NAME`, until `; file` names your project again.
 CSE runs in C128 mode (not C64 mode: there the C64 build runs).  The
 disk is a D71, the 1571's, and holds the release's PRG, compressed, as
 `cse`, and a boot stub, `autoboot.c128` (with a 1541, take
-`cse-c128.d64`: `cse` alone, `LOAD "CSE",8` and `RUN`): switch the C128 on (or
+`cse-c128.d64`: `cse` and `autoboot.c128`, but no boot sector — `LOAD
+"CSE",8` and `RUN`, or `RUN "AUTOBOOT.C128"` for your colours): switch the C128 on (or
 press RESET, or type `BOOT`) with the disk in the drive and it prints
 `BOOTING CSE` and its version (`BOOTING CSE 1.2...`) and starts CSE; `LOAD "CSE",8` and `RUN` work too.
 
