@@ -6682,8 +6682,11 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   holds nothing — or what a `.bas` assembly put there, which `RUN`
   runs as today.
 
-- [ ] **Behavioural — after `Q`, BASIC 7's `RUN` fails on code at
-  `workstart`** (item 4 Part B, 2026-12-06).  The C64's exit clears
+- [x] **Behavioural — after `Q`, BASIC 7's `RUN` fails on code at
+  `workstart`** (item 4 Part B, 2026-12-06) — **closed 2026-12-09 by the
+  operator** after the final walk on the MEGA65's C128 core: after `Q`,
+  `LIST` shows no program and `RUN` runs nothing — no failure to see;
+  the proposed `stx BASIC_START − 1` not taken.  The C64's exit clears
   `BASIC_START − 1` (main.s's c64 path), the c128's leaves `0.1C00` as
   the user left it: `@ 0.1C00`, `. lda #$01`, `Q`, then `RUN` — `?syntax
   error`, also with `10 PRINT 42` typed (with `00` there: ` 42`).
