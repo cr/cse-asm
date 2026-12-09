@@ -31,7 +31,7 @@ BLOCK = 256
 BUDGET = {
     "c64-6510":   (ROOT / "build/release/c64/cse-c64.prg",   81),   # ≤ 20 736 B (2026-12-09: the paging's switch, F7)
     "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  118),   # ≤ 30 208 B (2026-12-09: the 80 x 50 layout across a resume)
-    "c128-6510":  (ROOT / "build/release/c128/cse-c128.prg", 92),   # ≤ 23 552 B (2026-12-08: Code review 12; 93 since Code review 11)
+    "c128-6510":  (ROOT / "build/release/c128/cse-c128.prg", 93),   # ≤ 23 808 B (2026-12-09: the 40/80 key; 92 from Code review 12)
 }
 
 
