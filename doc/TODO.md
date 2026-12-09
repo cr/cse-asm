@@ -603,6 +603,19 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   the 8 MB at `$8000000` (where present) as a space for `m`, `l`, `s`,
   `.bin` and the assembler's output; its speed through DMA; what
   xmega65 and M65Emu model; the source or symbols there.
+- [ ] **v1.3 — review the repeat design** (the operator, 2026-12-09,
+  after the hardware walk: "keep as is, make reviewing that design for
+  1.3 a TODO item").  Today `last_cmd` is set by `.`, `d`, `m`, `t`,
+  `o` and cleared only by a `;` line, an empty RETURN with nothing to
+  repeat and a step that ends the session (repl.md § Repeat; repl.c did
+  the same); every other command — `$`, `?`, `a`, `i`, … — leaves it,
+  so an empty RETURN after `$` repeats the last `d`.  The operator
+  expected the non-repeatable commands to clear it.  To decide with
+  the kept prompt row (c83aa112: RETURN on a kept row runs that row's
+  command, an empty RETURN the repeat): which commands set, keep or
+  clear it; whether the repeat survives a command that printed rows in
+  between.  (Kept 2026-12-09: NO SCROLL / F7 at a page stop switches
+  paging off and the rows run on, as documented.)
 - [ ] **v1.3 — basic file operations as `$` keywords** (the operator,
   2026-12-09, after the hardware walk's W6: "File basic file ops as
   future v1.3 feature. Suggestion: as $ keywords like `$ copy "8:name1"
