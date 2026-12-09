@@ -1,5 +1,6 @@
 """
-test_paging.py — the REPL's paging: a stop after a screenful of rows.
+test_paging.py — the REPL's paging: a stop after a screenful of rows,
+switched on and off by F7 on the C64 (off at start), `q` as RUN/STOP.
 
 Owner: doc/modules/screen.md
 
@@ -34,6 +35,7 @@ def emu(cse_prg):
     e.write_word(e.sym("cur_addr"), 0x3000)
     e.memory[0x2000:0x2400] = [0] * 0x400
     e.write_word(e.sym("block_size"), 240)          # `m`: 30 rows of 8
+    e.memory[e.sym("pg_on")] = 0x80                 # the stops on (F7)
     e.set_cursor(ROWS - 1, 0)
     e.jsr(e.sym("show_prompt"))                     # a prompt: a page starts
     return e
@@ -96,6 +98,7 @@ class TestTheStop:
         s = Session(cse_prg)
         emu = s.e
         emu.write_word(emu.sym("block_size"), 240)
+        emu.memory[emu.sym("pg_on")] = 0x80                  # the stops on (F7)
         s.start("m $2000")
         to_stop(emu)
         assert emu._cpu.p & 0x04 == 0                        # interrupts on
@@ -115,6 +118,7 @@ class TestTheStop:
         s = Session(cse_prg)
         emu = s.e
         emu.write_word(emu.sym("block_size"), 240)
+        emu.memory[emu.sym("pg_on")] = 0x80                  # the stops on (F7)
         emu.memory[0x2000:0x2100] = [0xEA] * 0x100           # nop: one byte a row
         s.start(f"{cmd} $2000")
         to_stop(emu)
@@ -132,6 +136,62 @@ class TestTheStop:
         for _ in range(4):
             start(emu, "m $2000")
             to_end(emu)                                      # never a stop
+
+
+class TestTheSwitch:
+    """repl.md § Paging: the paging is off at start; F7 switches it (the
+    C64's key, read from CIA1's matrix); each switch flashes `>` in the
+    corner, inverted for on, plain for off; `q` at a stop is RUN/STOP."""
+
+    F7 = (3, 0)                                     # $DC01 bit 3, $DC00 bit 0
+
+    def press_f7(self, s):
+        """F7 down and up, through the flash: the corner's codes seen."""
+        emu, seen = s.e, set()
+        emu._keys.pressed.add(self.F7)
+        for _ in range(400):
+            emu.run_steps(500)
+            seen.add(corner(emu))
+            if len(seen) > 1:
+                break
+        emu._keys.pressed.discard(self.F7)
+        for _ in range(400):
+            emu.run_steps(500)
+            seen.add(corner(emu))
+        s.idle()
+        return seen
+
+    def test_the_rows_run_through_by_default(self, cse_prg):
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        assert emu.memory[emu.sym("pg_on")] & 0x80 == 0
+        s.type("m $2000")
+        assert m_rows(emu)[-1] == 0x2000 + 8 * 29 and corner(emu) != MARK
+
+    def test_f7_switches_the_stops_and_flashes_the_corner(self, cse_prg):
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        before = corner(emu)
+        assert MARK | 0x80 in self.press_f7(s)           # inverted: on
+        assert emu.memory[emu.sym("pg_on")] & 0x80 and corner(emu) == before
+        s.start("m $2000")
+        to_stop(emu)
+        assert corner(emu) == MARK
+        emu.inject_key(0x51)                             # `q`: as RUN/STOP
+        s.idle()
+        assert PROMPT.match(emu.screen_text(ROWS - 1).rstrip())
+        assert corner(emu) != MARK
+        seen = self.press_f7(s)
+        assert MARK in seen and MARK | 0x80 not in seen  # plain: off
+        assert emu.memory[emu.sym("pg_on")] & 0x80 == 0
+
+    def test_f7s_code_types_nothing(self, cse_prg):
+        s = Session(cse_prg)
+        row = s.e.screen_text(ROWS - 1)
+        s.keys(bytes([0x88]))
+        assert s.e.screen_text(ROWS - 1) == row
 
 
 class TestWhereItStops:

@@ -1320,33 +1320,52 @@ def test_d_puts_a_file_into_the_source_as_rows(cse_m65_prg, m65_snapshot):
     assert s.w("asm_errors") == 0 and s.w("asm_size") == 10
 
 
-def test_paging_stops_a_screenful_and_no_scroll_switches_it(cse_m65_prg, m65_snapshot):
-    """screen.md § Paging on the m65: the stop's `>` in the bottom right
-    corner of the mode's screen, a key going on; NO SCROLL (the
-    hardware's modifier bit, $D611 bit 5) switches the free run on and
-    off at the prompt."""
+def test_paging_is_off_until_no_scroll_switches_it(cse_m65_prg, m65_snapshot):
+    """screen.md § Paging on the m65: the rows run through at start;
+    NO SCROLL (the hardware's modifier bit, $D611 bit 5) switches the
+    stops on — `>` flashed inverted in the corner — and off — flashed
+    plain; at a stop `>` in the bottom right corner of the mode's
+    screen, a key going on, `q` ending the command as RUN/STOP."""
     s = M65Session(cse_m65_prg, m65_snapshot)
     e, kb = s.e, s.e.keyboard
+
+    def corner():
+        a = flat(s.v("scr_bank"), 0x0800 + s.height * s.width - 1)
+        return e.memory.read_flat(a)
+
+    def no_scroll():
+        seen = set()
+        kb.held = 0x20
+        for _ in range(200):
+            e.run_steps(500)
+            seen.add(corner())
+        kb.held = 0
+        for _ in range(400):
+            e.run_steps(500)
+            seen.add(corner())
+        s.idle()
+        return seen
+
+    assert s.v("pg_on") & 0x80 == 0
+    e.memory[s.cell("pg_rows")] = 3
+    s.type("i", max_steps=6_000_000)            # free run: no stop
+    assert corner() != 0x3E
+    assert 0xBE in no_scroll()                  # `>` inverted: the stops on
+    assert s.v("pg_on") & 0x80
     e.memory[s.cell("pg_rows")] = 3
     s.start("i")
     e.run_until(e.sym("pg_wait"), max_cycles=6_000_000)
-    assert s.row(s.height - 1).ljust(s.width)[s.width - 1] == ">"
+    assert corner() == 0x3E
     assert e._cpu.p & 0x04 == 0                 # interrupts on
-    s.keys(b" ", max_steps=6_000_000)
-    assert s.row(s.height - 1).ljust(s.width)[s.width - 1] != ">"
-    kb.held = 0x20                              # NO SCROLL down, up
-    e.run_steps(2000)
-    kb.held = 0
-    e.run_steps(2000)
-    assert s.v("pg_off") & 0x80
+    s.keys(b" ", max_steps=6_000_000)           # a key: the next screenful
     e.memory[s.cell("pg_rows")] = 3
-    s.type("i", max_steps=6_000_000)            # free run: no stop
-    kb.held = 0x20
-    e.run_steps(2000)
-    kb.held = 0
-    e.run_steps(2000)
-    assert s.v("pg_off") & 0x80 == 0
-
+    s.start("i")
+    e.run_until(e.sym("pg_wait"), max_cycles=6_000_000)
+    s.keys(bytes([0x51]), max_steps=6_000_000)  # `q`: the command ends
+    assert corner() != 0x3E
+    seen = no_scroll()
+    assert 0x3E in seen and 0xBE not in seen    # plain: off
+    assert s.v("pg_on") & 0x80 == 0
 
 
 def test_the_prompt_lets_go_of_a_programs_cia2_nmi(s):

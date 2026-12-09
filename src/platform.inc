@@ -35,6 +35,7 @@ PLATFORM_HEAP_UNDER_IO  = 1     ; the symbol-name heap under the I/O, beside the
                                 ;   all RAM — symtab.md § Name heap)
 PLATFORM_LOADER_STEPS   = 1     ; cold init's one-time steps in the loader's page, which
                                 ;   _main then clears (main.md § Layer 1)
+PLATFORM_NOSCROLL       = 1     ; a key switches the paging: F7 (screen.md § Paging)
 .endif
 .ifdef PLATFORM_M65
 PLATFORM_BASE_PAGE      = 1     ; CSE's cells on a page of its own (B)
@@ -64,7 +65,7 @@ PLATFORM_HELP           = 1     ; the help popup
 PLATFORM_HILITE         = 1     ; syntax highlighting
 PLATFORM_THEMES         = 1     ; the 32-colour themes
 PLATFORM_ESC_MODES      = 1     ; the ESC modes
-PLATFORM_NOSCROLL       = 1     ; NO SCROLL: the paging's switch (screen.md § Paging)
+PLATFORM_NOSCROLL       = 1     ; NO SCROLL switches the paging (screen.md § Paging)
 PLATFORM_80X50          = 1     ; the 80 x 50 screen
 .endif
 .ifdef PLATFORM_C128
@@ -99,7 +100,7 @@ PLATFORM_HEAP_UNDER_IO  = 1     ; the symbol-name heap under bank 1's I/O, besid
                                 ;   save (symtab.md § Name heap)
 PLATFORM_HEAP_MMU       = 1     ;   in view inside HEAP_IN / HEAP_OUT: $FF00 $7E <-> $7F
 PLATFORM_ESC_MODES      = 1     ; ESC X / 4 / 8: the display switched at the prompt (C6)
-PLATFORM_NOSCROLL       = 1     ; NO SCROLL: the paging's switch (screen.md § Paging)
+PLATFORM_NOSCROLL       = 1     ; NO SCROLL switches the paging (screen.md § Paging)
 .endif
 
 ; ═════════════════════════════════════════════════════════════════════
@@ -786,6 +787,7 @@ KC_THUNK_SIZE = 5                       ; a thunk but the last (loader.s's gate)
 ; CIA2's interrupt control, on every platform (the same chip): a read
 ; clears its flags and lets go of /NMI (main.md § NMI dispatch).
 CIA2_ICR        = $DD0D
+VIC_RASTER      = $D012             ; the raster line's low byte (pg_flash's clock)
 
 ; STOP_KEY_UP (c64) — C = 1 while RUN/STOP is up, read from the
 ; keyboard itself (CIA1's matrix: column 7 on port A, row 7 = bit 7 of
@@ -1183,9 +1185,22 @@ IU_TRANSIT      = $40
   .endif
 .endmacro
 
-; NOSCROLL_UP — A = 0 while the NO SCROLL key is down (PLATFORM_NOSCROLL:
-; c128 the KERNAL scan's key, m65 the hardware's modifier bit).
+; NOSCROLL_UP — A = 0 while the paging's key is down (PLATFORM_NOSCROLL:
+; c64 F7 from CIA1's matrix, column 0 row 3 — the I/O in view, $DC00
+; put back, the KERNAL's scan kept out; c128 the KERNAL scan's NO
+; SCROLL, m65 the hardware's modifier bit).  c64: clobbers X.
 .macro NOSCROLL_UP
+  .ifdef PLATFORM_C64
+        php
+        sei
+        ldx CIA1_PRA
+        lda #$FE                ; column 0
+        sta CIA1_PRA
+        lda CIA1_PRB
+        stx CIA1_PRA
+        plp
+        and #$08                ; row 3: F7
+  .endif
   .ifdef PLATFORM_C128
         lda SFDX
         eor #KEY_NOSCROLL

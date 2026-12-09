@@ -1,5 +1,5 @@
-"""test_c128_paging.py — the paging on the c128: the stop, NO SCROLL
-as its switch, LINE FEED.
+"""test_c128_paging.py — the paging on the c128: off at start, NO
+SCROLL as its switch (the corner's flash), the stop, `q`, LINE FEED.
 
 Owner: doc/modules/screen.md
 
@@ -39,6 +39,7 @@ def corner(emu):
 
 def test_a_screenful_stops_and_a_key_goes_on(at_prompt):
     emu = at_prompt
+    tap(emu, NO_SCROLL)                         # the stops on
     soon(emu)
     emu.inject_keys(b"I\r")
     emu.run_until(emu.sym("pg_wait"), max_cycles=40_000_000)
@@ -49,30 +50,34 @@ def test_a_screenful_stops_and_a_key_goes_on(at_prompt):
     assert corner(emu) != MARK
 
 
-def test_no_scroll_switches_the_free_run_and_the_kernals_pause_is_off(at_prompt):
-    """NO SCROLL is CSE's switch: the KERNAL's own pause, which would
-    hold CSE's scroll in the editor, is locked (LOCKS bit 6) and its
-    flag clear."""
+def test_no_scroll_switches_the_stops_and_the_kernals_pause_is_off(at_prompt):
+    """The rows run through at start; NO SCROLL is CSE's switch, the
+    stops on and off again: the KERNAL's own pause, which would hold
+    CSE's scroll in the editor, is locked (LOCKS bit 6) and its flag
+    clear."""
     emu = at_prompt
     phys = emu.memory.phys
-    tap(emu, NO_SCROLL)
-    assert emu.memory[emu.sym("pg_off")] & 0x80
-    assert phys[PAUSE] == 0 and phys[LOCKS] & 0x40
+    assert emu.memory[emu.sym("pg_on")] & 0x80 == 0
     soon(emu)
     type_line(emu, "I", 40_000_000)             # its rows: no stop
     assert corner(emu) != MARK
     tap(emu, NO_SCROLL)
-    assert emu.memory[emu.sym("pg_off")] & 0x80 == 0
+    assert emu.memory[emu.sym("pg_on")] & 0x80
+    assert phys[PAUSE] == 0 and phys[LOCKS] & 0x40
+    tap(emu, NO_SCROLL)
+    assert emu.memory[emu.sym("pg_on")] & 0x80 == 0
 
 
 def test_no_scroll_at_a_stop_goes_on(at_prompt):
     emu = at_prompt
+    tap(emu, NO_SCROLL)                         # the stops on
     soon(emu)
     emu.inject_keys(b"I\r")
     emu.run_until(emu.sym("pg_wait"), max_cycles=40_000_000)
     tap(emu, NO_SCROLL)                          # its steps run on to the prompt, free
+    idle(emu, 40_000_000)                        #   (after the corner's flash)
     assert PROMPT.match(emu.screen_text(24).rstrip())
-    assert corner(emu) != MARK and emu.memory[emu.sym("pg_off")] & 0x80
+    assert corner(emu) != MARK and emu.memory[emu.sym("pg_on")] & 0x80 == 0
 
 
 def test_line_feed_types_nothing_at_the_prompt(at_prompt):

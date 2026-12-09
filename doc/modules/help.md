@@ -157,7 +157,9 @@ sections, each under a header that ends in a colon (`repl:`, `keys:`,
 `directives:`, `expressions:` — the colon marks it as a header to the
 eye; its name is in the numbers' amber, § The window) — the REPL commands (every command of
 [repl.md § Commands](repl.md#commands--memory), with its parameters),
-the keys (RUN/STOP, ESC 4 / 5 / 8, SHIFT+CLR, HELP, NO SCROLL, the
+the keys (RUN/STOP, ESC 4 / 5 / 8, SHIFT+CLR, HELP, NO SCROLL — written
+`no-scroll`, one token for the positional colours (the operator,
+2026-12-09: a second word `scroll` would read as an argument) —, the
 editor's MEGA keys, F1–F3), the directives (every one of
 [assembler_syntax.md § Summary](../assembler_syntax.md#summary), with
 its arguments), the expression syntax (number formats, flat

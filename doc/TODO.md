@@ -19841,6 +19841,30 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
     (`bank_state_swap`, `um_layout_live`) are candidates for one
     shared loop; the next code review.
 
+- [x] (done 2026-12-09) **The paging's switch: off at start, its
+  state flashed, `q` at a stop** (the operator: "NO SCROLL active means
+  we're paging"; "f7 only on the c64. c128 and m65 use the dedicated key
+  only. Freerun is the default everywhere"; "q during paging acts like
+  run/stop"; the help's key written `no-scroll`).  `pg_off` became
+  `pg_on` (bit 7: the stops; BSS zero, the free run, the default);
+  `PLATFORM_NOSCROLL` on the c64 too, its `NOSCROLL_UP` F7 from CIA1's
+  matrix (column 0 row 3, the KERNAL's scan kept out, `$01` at `$x6`
+  around `pg_poll` — not `$x7`: BASIC over CSE's code), main.s's key
+  wait dropping F7's `$88`; `pg_flash`: `>` and the corner's own
+  character four times, six frames each by `$D012`, inverted for on,
+  plain for off; `pg_wait`: `q` (`$51`) as RUN/STOP; the stop's exit by
+  `rti` with `pg_vec` pushed (the c128's link refused `jmp (pg_vec)`
+  across a page edge).  C64Emu models `$D012` by its steps, as M65Emu
+  and C128Emu.  Tests: test_paging.py `TestTheSwitch` (the default, F7
+  and its flash, `q`, F7's code), test_m65_repl.py
+  `test_paging_is_off_until_no_scroll_switches_it`, test_c128_paging.py
+  (paging switched on first).  Sizes +160 / +75 / +75 (the estimate,
+  made for `q` alone on the c64, missed): c64 budget 80 → 81 blocks and
+  its floor `$9700` → `$9600` (263a3124, the operator's ruling).
+  - [ ] **Cleanup (filed with the raise):** win the c64's page back — the
+    next code review: `pg_flash`'s frame wait beside the other raster
+    waits, the `$01` bracket shared with `pg_stop`'s.
+
 - [x] (done 2026-12-09) **REPL rows: the new prompt row is kept**
   (the operator, the same day: "not clearing the line for the next
   prompt should become the default … it improves the repl usability

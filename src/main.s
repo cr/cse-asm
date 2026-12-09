@@ -702,6 +702,10 @@ main_loop:
         jsr io_getc
         cmp #$0A                ; LINE FEED (c128; CTRL+J): the paging's
         beq @wait               ;   key, nothing here
+.ifdef PLATFORM_C64
+        cmp #$88                ; F7: the paging's switch (pg_poll reads
+        beq @wait               ;   it from the matrix), nothing here
+.endif
         sta main_key
         jsr cursor_hide
 @key:

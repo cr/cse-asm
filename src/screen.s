@@ -8,7 +8,7 @@
         .export newline
         .export pg_rows, pg_vec, pg_wait        ; the paging (screen.md § Paging)
 .ifdef PLATFORM_NOSCROLL
-        .export pg_poll, pg_off
+        .export pg_poll, pg_on
 .endif
         .export cursor_show, cursor_hide
         .export theme_border, theme_bg, theme_fg
@@ -107,7 +107,7 @@ pg_rows:      .res 1            ; paging: the rows left before a stop (the
 pg_vec:       .res 2            ; the stop's RUN/STOP exit (main.s cse_stop)
 pg_key:       .res 1            ; the stop's key
 .ifdef PLATFORM_NOSCROLL
-pg_off:       .res 1            ; bit 7: free run, no stop (NO SCROLL)
+pg_on:        .res 1            ; bit 7: the stops (paging); 0, the free run (the default)
 pg_up:        .res 1            ; NOSCROLL_UP at the last poll (0: down)
 .endif
 theme_border: .res 1
@@ -1068,15 +1068,15 @@ cursor_row:
 ; leaves through pg_vec (main.s cse_stop: the command ends).  The key
 ; is the keyboard's whatever the input channel (KBD_IN), and read with
 ; the KERNAL in whatever the caller holds (c64: cold rows).  With NO
-; SCROLL's free run on (pg_off) no stop; switched on at the stop, it
-; goes on.  Clobbers A, X, Y, _io_scr.
+; SCROLL's free run (pg_on clear) no stop; switched there at the stop,
+; it goes on.  RUN/STOP and `q` alike end the command.  Clobbers A, X, Y, _io_scr.
 ; ═════════════════════════════════════════════════════════
 pg_stop:
         lda LAST_ROW
         sta pg_rows
 .ifdef PLATFORM_NOSCROLL
-        bit pg_off
-        bmi pg_ret                  ; free run
+        bit pg_on
+        bpl pg_ret                  ; free run
 .endif
         jsr pg_cell
         SCR_LDA _io_scr         ; the corner's character, kept
@@ -1094,8 +1094,8 @@ pg_wait:
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll
         lda #0                  ; (no key)
-        bit pg_off
-        bmi pg_got                ; switched to free run: on
+        bit pg_on
+        bpl pg_got                ; switched to free run: on
 .endif
         KCALL GETIN
         beq pg_wait
@@ -1113,9 +1113,16 @@ pg_got:   sta pg_key
         bne :+
         lda #1
         sta pg_rows
-:       cmp #$03                ; RUN/STOP: the command ends
+:       cmp #$03                ; RUN/STOP or `q`: the command ends
+        beq :+
+        cmp #$51
         bne pg_ret
-        jmp (pg_vec)
+:       lda pg_vec + 1          ; to pg_vec by rti (its exact address, no
+        pha                     ;   jmp (abs): the vector may lie across
+        lda pg_vec              ;   a page edge)
+        pha
+        php
+        rti
 pg_ret:     rts
 ; the corner's cell: _io_scr the last row's, Y the last column
 pg_cell:
@@ -1125,12 +1132,26 @@ pg_cell:
         rts
 
 .ifdef PLATFORM_NOSCROLL
-; pg_poll — NO SCROLL, the paging's switch: a press (NOSCROLL_UP 0 after
-; nonzero) turns the free run on or off; off again, the next row is a
-; stop.  Polled by newline, the stop's wait and main.s's key wait.
+; pg_poll — the paging's switch (NO SCROLL; c64 F7): a press (NOSCROLL_UP
+; 0 after nonzero) turns the stops on or off — on, the next row is a
+; stop — and flashes the corner (pg_flash).  Polled by newline, the
+; stop's wait and main.s's key wait.  c64: the I/O in view for it,
+; $01 put back.
 ; c128: the KERNAL's own pause is locked and off — its editor would
 ; hold CSE's scroll (ESC V) while PAUSE is set.  Clobbers A, X.
 pg_poll:
+  .ifdef PLATFORM_C64
+        lda CPU_PORT            ; the I/O in: a caller may hold it out
+        pha                     ;   (cold rows, $34); BASIC stays out
+        and #%11111110          ;   (CSE's code lies under it): $x6
+        ora #%00000110
+        sta CPU_PORT
+        jsr @poll
+        pla
+        sta CPU_PORT
+        rts
+@poll:
+  .endif
   .ifdef PLATFORM_C128
         lda LOCKS
         ora #$40
@@ -1140,17 +1161,54 @@ pg_poll:
   .endif
         NOSCROLL_UP
         cmp pg_up
-        beq @r
+        beq pg_ret
         sta pg_up
         tax
-        bne @r                  ; released, or another key
-        lda pg_off
+        bne pg_ret              ; released, or another key
+        lda pg_on
         eor #$80
-        sta pg_off
-        bmi @r
-        lda #1                  ; paged again: the next row stops
+        sta pg_on
+        bpl pg_flash
+        lda #1                  ; paged: the next row stops
         sta pg_rows
+; pg_flash — the switch's new state in the corner: `>` and the cell's
+; own character in turn, four times, six frames each ($D012 past line
+; $80: ~1 s at 50 Hz); `>` inverted when the stops are on, plain when
+; off; the cell as it was after.  Clobbers A, X, Y, _io_scr.
+pg_flash:
+        jsr pg_cell
+        SCR_LDA _io_scr
+        pha                     ; the cell's own character
+        lda #4
+@lp:    pha                     ; the flashes left
+        lda #$3E                ; `>`
+        bit pg_on
+        bpl :+
+        ora #$80                ; inverted: the stops on
+:       jsr @put
+        tsx
+        lda $0102,x             ; the cell's own (under the count)
+        jsr @put
+        pla
+        sec
+        sbc #1
+        bne @lp
+        pla
 @r:     rts
+@put:   pha
+        jsr pg_cell
+        pla
+        SCR_STA _io_scr
+        ldx #6                  ; six frames
+@f1:    lda VIC_RASTER
+        cmp #$80
+        bne @f1
+@f2:    lda VIC_RASTER
+        cmp #$80
+        beq @f2
+        dex
+        bne @f1
+        rts
 .endif
 
 ; ═════════════════════════════════════════════════════════

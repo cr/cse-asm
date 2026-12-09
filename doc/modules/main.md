@@ -389,8 +389,9 @@ repeat is no RUN/STOP of the REPL's); then `main_loop_top`, which
 shows the prompt.  The screen is kept: no `reset_screen`.
 
 The key wait (`main_loop`'s `@wait`) drops LINE FEED (`$0A`: the
-paging's key) and, on the c128 and the m65, polls NO SCROLL
-(`pg_poll`).
+paging's key) and, on the c64, F7's code (`$88`: the paging's switch,
+read from the matrix), and polls the switch (`pg_poll`: NO SCROLL on
+the c128 and the m65, F7 on the c64).
 
 ### refresh_body
 `abandon`, then `reset_screen` and `prompt_row`.

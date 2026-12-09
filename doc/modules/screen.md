@@ -454,18 +454,26 @@ at 0, before the row advances, `pg_stop`:
   the wait whatever the caller holds (cold rows print with it out) and
   `$01` put back.  The wait is `pg_wait`: `GETIN` until a key.
 - **What the key does**: LINE FEED (`$0A`: the c128's key; CTRL+J
-  elsewhere) — one more row (`pg_rows` := 1); RUN/STOP — the command
-  ends: `jmp (pg_vec)`, main.s's `cse_stop` (the vector is `_main`'s:
+  elsewhere) — one more row (`pg_rows` := 1); RUN/STOP or `q` (`$51`)
+  — the command ends: to `pg_vec`, main.s's `cse_stop`, by `rti` with
+  the vector's address pushed (no `jmp (abs)`: the vector may lie on a
+  page's last byte; the vector is `_main`'s:
   screen.s does not import upward); any other key — the next
   screenful.
-- **NO SCROLL** (`PLATFORM_NOSCROLL`: c128, m65) is the paging's
-  switch, `pg_off` bit 7 — set, no stop (the free run).  `pg_poll`
-  toggles it on a press (`NOSCROLL_UP`: 0 while the key is down — the
-  c128's scanned key `SFDX` = `$57`, the m65's modifier bit `$D611`
-  bit 5; `pg_up` the last poll's value), polled by `newline`, by the
-  stop's wait and by main.s's key wait.  Switched on while rows run,
-  the next row is a stop (`pg_rows` := 1): the key pauses at once.
-  Switched off at a stop, the rows go on.  On the c128 the KERNAL's
+- **The switch** (`PLATFORM_NOSCROLL`: every platform) is `pg_on`
+  bit 7 — set, the stops (paging); clear, no stop (the free run), the
+  cold start's (BSS zero).  `pg_poll` toggles it on a press
+  (`NOSCROLL_UP`: 0 while the key is down — the c128's scanned key
+  `SFDX` = `$57`, the m65's modifier bit `$D611` bit 5, the c64's F7
+  read from CIA1's matrix, column 0 row 3, the I/O banked in for the
+  read and `$DC00` and `$01` put back; `pg_up` the last poll's value),
+  polled by `newline`, by the stop's wait and by main.s's key wait.
+  Switched on while rows run, the next row is a stop (`pg_rows` := 1):
+  the key pauses at once.  Switched off at a stop, the rows go on.
+  Every switch flashes the corner (`pg_flash`): `>` and the cell's own
+  character in turn, eight phases of six frames (`$D012` wrapping past
+  line `$80`; ~1 s at 50 Hz), `>` inverted (bit 7) when the stops are
+  now on, plain when off; the cell as it was after.  On the c128 the KERNAL's
   own pause — NO SCROLL toggles `PAUSE` (`$0A21`), and the editor
   holds every `BSOUT` while it is set: CSE's scroll, `ESC V`, froze
   with it — is locked (`LOCKS` bit 6) and its flag cleared, at every
@@ -537,7 +545,7 @@ and c128) — the `newline` scroll's source row pointer (c128: its 40
 columns' copy); the destination row pointer is cse_io's transient
 `_io_scr`.  The m65 scroll copies by DMA: no `scr_src` there.
 
-**BSS (7 bytes; 37 on m65, 11 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1) and, with NO SCROLL (m65, c128), `pg_off` (1), `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
+**BSS (9 bytes; 37 on m65, 11 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1), its switch's `pg_on` (1) and `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
 `theme_fg` (1), c128 then `theme_vbg` (1), `theme_vfg` (1) — in this
 order (the REPL's `C` indexes them; screen.s and repl.s assert it) —
 runtime color theme, set by `theme_init`, rewritten

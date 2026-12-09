@@ -2085,7 +2085,8 @@ row is 37 columns: it fits 40.
 
 ### Paging
 
-A command's rows stop after a screenful — counted from the prompt, so a
+Paging is a switch, off at start: the rows run through.  Switched on,
+a command's rows stop after a screenful — counted from the prompt, so a
 full screen of them is there to read — with `>` in the bottom right
 corner ([screen.md § Paging](screen.md#paging); `show_prompt` starts
 the count).  At the stop:
@@ -2094,13 +2095,18 @@ the count).  At the stop:
 |---|---|
 | any key | the next screenful |
 | LINE FEED (C128; CTRL+J elsewhere) | one more row |
-| RUN/STOP | the command ends: a prompt on the next row.  What it was doing is abandoned as RUN/STOP+RESTORE abandons it — an assembly, a listing, a file it had open — but the screen stays.  `d` and `m` leave the current address after the last row shown (they store it at every row), so the prompt, and RETURN on it ([§ Repeat](#repeat)), go on from there |
-| NO SCROLL (C128, MEGA65) | paging off: the rows run on |
+| RUN/STOP, or `q` | the command ends: a prompt on the next row.  What it was doing is abandoned as RUN/STOP+RESTORE abandons it — an assembly, a listing, a file it had open — but the screen stays.  `d` and `m` leave the current address after the last row shown (they store it at every row), so the prompt, and RETURN on it ([§ Repeat](#repeat)), go on from there |
+| NO SCROLL (C128, MEGA65), F7 (C64) | paging off: the rows run on |
 
-NO SCROLL switches the paging off and on at any time — at the prompt,
-at a stop, while rows run (switched on again there, the rows stop at
-once: the key is a pause).  The C64 has no such key: paging is always
-on there.  LINE FEED at the prompt and in the editor does nothing.
+The switch is NO SCROLL on the C128 and the MEGA65, F7 on the C64 (the
+operator, 2026-12-09: "NO SCROLL active means we're paging"; "f7 only
+on the c64").  It switches the paging on and off at any time — at the
+prompt, at a stop, in the editor, while rows run (switched on there,
+the rows stop at once: the key is a pause).  Each press shows the new
+state in the bottom right corner: `>` flashes four times in about a
+second, inverted when paging is now on, plain when the rows now run
+through; then the corner is as it was.  LINE FEED at the prompt and in
+the editor does nothing, nor does F7's code on the C64.
 
 ### `D` — a file as data rows
 

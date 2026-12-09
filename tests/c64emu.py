@@ -106,6 +106,7 @@ class BankedMemory:
         'external_01',
         'keys',                    # KeyMatrix: the held keys
         'cia2_nmi_latch',          # bit 4 of $DD0D — RESTORE-key latch
+        'emu',                     # the C64Emu: $D012 its steps' raster line
     )
 
     # External pin state for input bits on $01 (bits configured as
@@ -126,6 +127,7 @@ class BankedMemory:
         self.external_01 = self.DEFAULT_EXTERNAL_01
         self.keys = KeyMatrix()         # set via C64Emu.press_key
         self.cia2_nmi_latch = 0         # set when RESTORE triggers NMI
+        self.emu = None                 # set by C64Emu ($D012: the I/O's byte till then)
 
     def __len__(self):
         return 65536
@@ -182,6 +184,10 @@ class BankedMemory:
             # unpressed = 1).  Only when the I/O is mapped.
             if addr == 0xDC01:
                 return self.keys.rows(self.io[0xC00])
+            # The raster line ($D012) advances with the steps, as
+            # M65Emu's and C128Emu's (no timing: a line is a few steps).
+            if addr == 0xD012 and self.emu is not None:
+                return (self.emu._steps // 8) & 0xFF
             # CIA2 ICR read — bit 4 = RESTORE-latched NMI.  Reading ICR
             # clears all latched bits (real-hardware semantics).
             if addr == 0xDD0D:
@@ -357,6 +363,7 @@ class C64Emu(EmuBase):
         cpu.memory = mem
         EmuBase.__init__(self, cpu, mem)
         self._keys = mem.keys            # the held keys
+        mem.emu = self                   # $D012 by the steps (deepcopy-safe)
         self._ram = mem.ram              # load_prg() writes RAM under any ROM
 
         # -- processor port --
