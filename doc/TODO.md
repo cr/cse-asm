@@ -19808,6 +19808,24 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (done 2026-12-09) **c128: the 40/80 key switches CSE's display,
+  in the REPL and the editor** (the final walk on the MEGA65's C128
+  core, whose one picture follows the key: CSE kept drawing on the
+  other display; the operator: "the editor must be following as
+  well").  The key wait reads `$D505` bit 7 against `key_4080` (the
+  cold start's); on a change, when the display is not the key's,
+  `screen_mode_set` with `X` — then the REPL's `cse_refresh`, or the
+  editor's `ed_relayout` (the REPL's save marked stale, `_cap_col`,
+  `ed_render`); leaving the editor with the save stale clears the
+  screen and returns C=1, and the RUN/STOP path prints the prompt.
+  A change, not the level: ESC X stays free with two monitors.
+  README § On the C128, main.md, editor.md.  Tests: test_c128_4080.py
+  (3; the key and the editor red before).  c128 +96 B (23 559), budget
+  92 → 93 blocks.
+  - [ ] **Cleanup (filed with the raise):** win the c128's block back —
+    the next code review: the key read without its mask, `ed_stale` by
+    `ror`, the `leave_editor` / RUN/STOP path's C handling.
+
 - [x] (fixed 2026-12-09) **A bank address as the prompt prints it**
   (the final walk, the C128 core: `m f.d505` was `;?expr undef`, only
   `0f.d505` worked; the operator: "It is unconceivable that f.0000 is

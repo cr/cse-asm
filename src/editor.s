@@ -15,6 +15,10 @@
         .export ed_here                 ; repl.s: `D` (KCODE: CCALL)
         .export ed_handle_key
         .export ed_render_status        ; main.s: F3's marker
+.ifdef PLATFORM_C128
+        .export ed_relayout             ; main.s: the 40/80 key under the editor
+        .import reset_screen            ; screen.s: leave_editor, the save stale
+.endif
         .export ed_new
         ; ed_init is internal only; called by ed_new and ed_load_source.
         .export ed_save_source, ed_load_source
@@ -154,6 +158,9 @@ _load_overflow: .res 1         ; sticky: set if any insert during load
                                 ; (file > workspace).  Read by
                                 ; ed_load_source after the disk loop.
 repl_cur_x:     .res 1          ; saved REPL cursor X
+.ifdef PLATFORM_C128
+ed_stale:       .res 1          ; nonzero: the REPL's save is the other display's
+.endif
 repl_cur_y:     .res 1          ; saved REPL cursor Y
 rl_row:         .res 1          ; ed_render_line: its row
 .ifdef PLATFORM_HILITE
@@ -2760,6 +2767,20 @@ SEG_XCODE
 
 ; ── leave_editor — switch from editor to REPL ─────────────────
 .proc leave_editor
+.ifdef PLATFORM_C128
+        lda ed_stale            ; the display switched under the editor:
+        beq @restore            ;   the save is the other display's —
+        lda #0                  ;   cleared instead, the prompt on the
+        sta ed_stale            ;   last row (editor.md § The display
+        sta repl_cur_x          ;   under the editor)
+        lda LAST_ROW
+        sta repl_cur_y
+        jsr reset_screen
+        jsr @cursor             ; C=1: a fresh prompt wanted (main.s)
+        sec
+        rts
+@restore:
+.endif
 .ifdef PLATFORM_SAVE_UNDER_IO
         ; Restore REPL screen from REPL_SCREEN, under the I/O
         lda #<REPL_SCREEN
@@ -2777,6 +2798,7 @@ SEG_XCODE
 .endif
 
         ; Restore REPL cursor position
+@cursor:
         lda repl_cur_x
         sta IO_CX
         lda repl_cur_y
@@ -2785,8 +2807,23 @@ SEG_XCODE
 
         lda #ST_REPL
         sta state
-        rts
+        clc                     ; C=0: the REPL's screen back, its prompt
+        rts                     ;   on it (c128: C=1 above)
 .endproc
+
+.ifdef PLATFORM_C128
+; ── ed_relayout — the display switched under the editor (main.s's 40/80
+; key, editor.md § The display under the editor): the REPL's save
+; stale, the cursor inside the new width, the rows and the bar drawn.
+; Clobbers A, X, Y.
+.proc ed_relayout
+        lda #1
+        sta ed_stale
+        jsr _cap_col
+        jsr ed_render
+        jmp ed_sync_cursor
+.endproc
+.endif
 
 ; ── File I/O ─────────────────────────────────────────────────
 

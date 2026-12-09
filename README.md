@@ -619,6 +619,7 @@ stopped.
 | RUN/STOP+RESTORE | Break into running code; at the prompt, redraw |
 | RESTORE alone | Nothing, anywhere — it is easy to hit by accident; RUN/STOP+RESTORE breaks and redraws |
 | ESC (C128) | Then `x` switches to the other display, `4` to the VIC-II's 40 columns, `8` to the VDC's 80; ESC alone leaves the screen as it is |
+| 40/80 (C128) | Pressed or released: CSE switches to that display (down 80 columns, up 40), at the prompt and in the editor |
 | ESC (MEGA65) | Then `4`, `5` or `8` switches to 40 × 25, 80 × 50 or 80 × 25; ESC alone leaves the screen as it is |
 | HELP (MEGA65) | The cheat sheet, over the REPL or the editor; cursor keys scroll, HELP, ESC or RUN/STOP close |
 | F1 | Assemble and run: types `a`, then `g` when it assembled without error — from the editor too |
@@ -1589,9 +1590,14 @@ press RESET, or type `BOOT`) with the disk in the drive and it prints
 - **Two displays.**  CSE starts on the display the C128 shows — the
   VIC-II's 40 columns, or the VDC's 80 when the 40/80 key was down at
   power-on — and ESC then `x` switches to the other at the REPL prompt
-  (ESC `4`, ESC `8` pick one), clearing the screen.  The editor uses
-  the display you entered it in; a source line may be 79 columns wide
-  in both, and in 40 columns a longer one shows `>` at its edge.
+  (ESC `4`, ESC `8` pick one), clearing the screen.  A source line may
+  be 79 columns wide in both, and in 40 columns a longer one shows `>`
+  at its edge.  Pressing or releasing the 40/80 key switches too —
+  down the VDC's 80 columns, up the VIC-II's 40 — at the prompt and in
+  the editor, which redraws itself in the new width (back at the
+  prompt, the screen is cleared).  On the MEGA65's C128 core, whose one
+  picture follows that key, CSE so follows the picture; on a C128 with
+  two monitors ESC X still switches alone.
 - **Speed.**  With the VDC CSE runs at 2 MHz (the VIC-II's picture
   does not survive that); with the VIC-II at 1 MHz.  Your program
   starts at 1 MHz and keeps what it sets.

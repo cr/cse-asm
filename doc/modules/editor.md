@@ -661,6 +661,16 @@ mode's width × height
 ESC is ignored there and the digit is typed ([main.md § REPL mode
 keys](main.md#repl-mode-keys)).
 
+**The display under the editor (c128).**  The 40/80 key switches the
+display in the editor too ([main.md § REPL mode keys](main.md#repl-mode-keys)):
+`ed_relayout` then marks the REPL's saved screen stale (`ed_stale`:
+it is the other display's), puts the cursor inside the new width
+(`_cap_col`) and redraws the source rows and the status bar
+(`ed_render`, `ed_sync_cursor`).  Leaving the editor with the save
+stale, `leave_editor` clears the screen instead of restoring it, puts
+the cursor on the last row and returns C=1 (else C=0), and main.s's
+RUN/STOP path prints the prompt there (`show_prompt`), as after ESC X.
+
 **Line length on m65:** [`LINE_MAX`](../platform_layer.md#display)
 (79 on m65) is a platform constant, not the width.  Typing is
 refused at `LINE_MAX` and at the screen's last column, whichever is

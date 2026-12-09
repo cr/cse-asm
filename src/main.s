@@ -125,6 +125,9 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .import unpatch_all
         .import step_next_pc, arm_step_bp
         .importzp step_state, step_remaining    ; zp.s
+.ifdef PLATFORM_C128
+        .import ed_relayout             ; editor.s: the 40/80 key under the editor
+.endif
 .ifdef PLATFORM_BANK_STATE
         .import seed_bank_state         ; debugger.s: take_break's session end
         .import um_layout_live          ; debugger.s: a mode switch's layout
@@ -193,6 +196,9 @@ CH_ESC       = $1B
 
 ; ── BSS ──────────────────────────────────────────────────────
 .segment "BSS"
+.ifdef PLATFORM_C128
+key_4080:       .res 1          ; $D505 bit 7 as the key wait saw it last
+.endif
 
 ; warm_guard, run_user_pending, main_key and stop_cooldown are zp.s's
 ; (c64: the old ZP holes; m65: its BSS) — main.md § State.  The RUN/STOP
@@ -430,6 +436,11 @@ _main:                          ; In: A = Y = 0
 .endif                          ;   copy, before vic_reset selects it
         jsr hw_reinit_body
         jsr reset_screen
+.ifdef PLATFORM_C128
+        lda MMU_MCR             ; the 40/80 key as it is: only a change
+        and #$80                ;   switches (main.md § REPL mode keys)
+        sta key_4080
+.endif
 
         ; ── 13. Splash: from the last row less its own height — the
         ;       version, a blank, the info rows, a blank, the manual, a
@@ -694,6 +705,24 @@ main_loop:
         bit CIA2_ICR            ; a program's CIA2 NMI acknowledged: CIA2
                                 ;   lets go of /NMI, RESTORE makes its edge
                                 ;   (main.md § NMI dispatch)
+.ifdef PLATFORM_C128
+        lda MMU_MCR             ; the 40/80 key (bit 7, 0 down): on a
+        and #$80                ;   change, the key's display (main.md
+        cmp key_4080            ;   § REPL mode keys) — down the VDC,
+        beq @key_same           ;   up the VIC
+        sta key_4080
+        eor MODE_80             ; bit 7 set: the display is the key's
+        bmi @key_same
+        lda #$58                ; 'X': the other display, as ESC X
+        jsr screen_mode_set
+        lda state
+        cmp #ST_EDIT
+        beq :+
+        jmp cse_refresh         ; the REPL: cleared, the prompt below
+:       jsr ed_relayout         ; the editor: redrawn in the new width
+        jmp main_loop
+@key_same:
+.endif
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll             ; NO SCROLL: the paging's switch
         lda LAST_ROW            ; switched on here: the prompt's count
@@ -760,6 +789,12 @@ main_loop:
 @stop_edit:                     ; state = ST_EDIT (0 left in main_loop)
         lda ed_prompt           ; a prompt open: RUN/STOP is the editor's,
         bne @to_editor          ;   which ends it (editor.md § Find and go-to)
+.ifdef PLATFORM_C128
+        jsr leave_editor        ; C=1: the screen cleared (the display
+        bcc :+                  ;   switched under the editor): a prompt
+        jmp show_prompt
+:       rts
+.endif
         jmp leave_editor
 .ifdef PLATFORM_HELP
 @done:  rts                     ; (in the keys' branch range; c64: DEL's)

@@ -452,6 +452,7 @@ BASIC_WARM_VEC  = $0A00             ; BASIC 7's warm start (record)
 KEYS_MAX        = 10                ; PFKEY's keys
 
 ; ── The bank state (platform_layer.md § User transitions) ─────────────
+MMU_MCR         = $D505             ; the mode configuration: bit 7 the 40/80 key (0 down)
 MMU_RCR         = $D506             ; the RAM configuration register
 MMU_P0L         = $D507             ; the page-0 pointer: page (commits),
 MMU_P0H         = $D508             ;   bank (latched until P0L: c128_mem.json)
