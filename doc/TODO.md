@@ -7396,23 +7396,6 @@ bugs filed before are in [§ Pre-release](#pre-release)'s Bugs lists
 (2026-11-29 on).  A fixed entry moves to
 [§ Records › Fixed bugs](#fixed-bugs).
 
-- [ ] **m65, medium — RESTORE dead at the prompt while a program's
-  CIA2 timer runs** (the hardware walk's W8, 2026-12-09, the MEGA65).
-  *Reproduction:* `nmis` (a 1 kHz CIA2 timer NMI, its own serving hook),
-  RUN/STOP+RESTORE: the break; at the prompt RUN/STOP+RESTORE does not
-  redraw, nor in the editor, until `c`.  CSE's vectors are in place at
-  the prompt (`um_vec`), so the program's handler is not called: CIA2's
-  next NMI reaches CSE's own entry, which does not read `$DD0D`, and
-  CIA2 then holds /NMI low — RESTORE makes no edge — until the resume's
-  read.  *Promise:* README § Recovering the display and repl.md (RUN/STOP+RESTORE
-  at the prompt redraws, a session kept); userland_contract.md § 5.1
-  covers only the program's side of the stall.  *Fix (own CDD loop,
-  after the walk):* CSE's NMI entry, while CSE has the machine, reads
-  `$DD0D` before it tests RUN/STOP (as the KERNAL's handler does) — the
-  program's timer events during a break are dropped, as the resume
-  already drops one; masking CIA2 at the break is no option (its mask
-  does not read back).  Test: a line-level CIA2 in M65Emu, or Tier X.
-
 - [ ] **c128, high — the write guard ignores the program's common
   RAM** (the doc pass's P5, 2026-12-08, typed input only, 40 and 80
   columns).  *Reproduction:* `M cr:bf rc:0b` (RAM 2 everywhere, the
@@ -19811,6 +19794,23 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
   Fixed 2026-11-18: `audit_doc_depends_on.py` check (c) names every imported-from module in the Depends-on block; `dev/check_deps.py` parses the layers from architecture.md § Modules and refuses upward imports; both run in `dev/audit_doc.py`, test `test_check_deps.py`.
 
 ### Fixed bugs
+
+- [x] (fixed 2026-12-09) **RESTORE dead at the prompt while a program's
+  CIA2 timer runs** (the hardware walk's W8, the MEGA65).  At a break of
+  `nmis` (a 1 kHz CIA2 timer NMI, its own serving hook)
+  RUN/STOP+RESTORE did not redraw, at the prompt nor in the editor,
+  until `c`: CSE's vectors are in place there, so the timer's next NMI
+  reached CSE's own entry, which returns without reading `$DD0D`, and
+  CIA2 then held /NMI low — RESTORE made no edge — until the resume's
+  read.  The m65 stub's page is full (the NMI path could not take the
+  read), so `main_loop`'s key wait reads `$DD0D` at every poll, on every
+  platform (the same CIA): the line is let go within a poll; the
+  program's CIA2 events while CSE has the machine are dropped, its mask
+  kept.  Docs: main.md § NMI dispatch, userland_contract.md § 5.1.
+  Tests: test_kernel_transition.py and test_m65_repl.py
+  `test_the_prompt_lets_go_of_a_programs_cia2_nmi` (red before; the
+  emulators deliver edges only, so the redraw itself is the hardware's
+  to show — W8 again).  +3 B each build.
 
 - [x] (fixed 2026-12-09) **m65, severe: a slow program in 80 × 50
   crashed the MEGA65 at its resume** (the hardware walk's W3: random

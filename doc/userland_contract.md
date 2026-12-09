@@ -840,7 +840,11 @@ the KERNAL's own does — serve its own sources, pass the rest on:
   1 kHz, serving or chaining alike, stalled until a read; the
   emulators deliver edges only and cannot show it).  CSE's own case
   of the same stall — an NMI CIA2 raised while CSE had the machine —
-  is the `$DD0D` read every resume makes (§ 2 On m65, *Compromised*).
+  is the `$DD0D` read every resume makes (§ 2 On m65, *Compromised*),
+  and while CSE has the machine its key wait reads `$DD0D` at every
+  poll, so RUN/STOP+RESTORE redraws at the prompt and in the editor
+  with the program's timer still running; the timer's events in that
+  time are dropped ([main.md § NMI dispatch](modules/main.md#nmi-dispatch)).
 - **Keep the path reachable** while the program runs: the NMI cannot
   be masked, so `sei` protects nothing.  With the KERNAL banked out
   the CPU takes `$FFFA` in RAM, CSE's entry (§ 5.3): a program that

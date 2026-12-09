@@ -1796,3 +1796,14 @@ def test_no_self_modifying_code(session, cse_prg):
     for (name, a, b), old, new in zip(spans, before, image()):
         diff = [f"${a + i:04X}" for i in range(b - a) if old[i] != new[i]]
         assert diff == [], f"{name} written at {diff[:8]}"
+
+
+def test_the_prompt_lets_go_of_a_programs_cia2_nmi(cse_prg):
+    """main.md § NMI dispatch (a program's CIA2 at the prompt): a CIA2
+    interrupt raised while CSE has the machine — a program's timer —
+    is acknowledged by the key wait, so CIA2 lets go of /NMI and
+    RESTORE can make its edge (the hardware walk's W8, 2026-12-09)."""
+    s = Session(cse_prg)
+    s.e._mem.cia2_nmi_latch = 0x81          # timer A, its NMI raised
+    s.e.run_steps(2000)                     # the idle key wait
+    assert s.e._mem.cia2_nmi_latch == 0, "CIA2 still holds the NMI line"

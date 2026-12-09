@@ -821,7 +821,19 @@ no Hypervisor trap is made.  The handler is reached only with STOP
 held at that read; it does not read the key again.  The handler
 cannot tell RESTORE from an NMI a program's own handler passed on:
 with RUN/STOP held, a passed-on CIA2 timer NMI breaks as RESTORE
-would (a MEGA65, 2026-11-29).  What a program must
+would (a MEGA65, 2026-11-29).
+
+**A program's CIA2 at the prompt.**  A CIA2 interrupt a program left
+enabled (a timer NMI) keeps firing while CSE has the machine; it
+reaches CSE's entry, which returns as for RESTORE alone, without
+reading `$DD0D` — so CIA2 would hold /NMI low and RESTORE make no edge
+until the resume's read (the hardware walk's W8, a MEGA65,
+2026-12-09).  `main_loop`'s key wait (`@wait`, the REPL and the
+editor alike) therefore reads `$DD0D` at every poll: CIA2 lets go of
+the line, RUN/STOP+RESTORE redraws.  The program's CIA2 events while
+CSE has the machine are dropped (the resume already drops one); its
+interrupt mask is kept (a read does not change it).  On every
+platform: the CIA is the same chip.  What a program must
 leave in place for this —
 and how its own NMI handler keeps it by chaining — is the userland
 contract's ([§ 5.1](../userland_contract.md#51-nmi-vector-03180319-ram-fffa-ram-under-kernal-out),

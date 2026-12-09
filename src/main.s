@@ -691,6 +691,9 @@ main_loop:
         lda #0
         sta stop_cooldown
 @still_down:
+        bit CIA2_ICR            ; a program's CIA2 NMI acknowledged: CIA2
+                                ;   lets go of /NMI, RESTORE makes its edge
+                                ;   (main.md § NMI dispatch)
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll             ; NO SCROLL: the paging's switch
 .endif

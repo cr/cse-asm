@@ -1347,3 +1347,13 @@ def test_paging_stops_a_screenful_and_no_scroll_switches_it(cse_m65_prg, m65_sna
     e.run_steps(2000)
     assert s.v("pg_off") & 0x80 == 0
 
+
+
+def test_the_prompt_lets_go_of_a_programs_cia2_nmi(s):
+    """main.md § NMI dispatch (a program's CIA2 at the prompt): the key
+    wait reads $DD0D, so a CIA2 interrupt a program's timer raised while
+    CSE has the machine does not hold /NMI (the stub cannot read it: its
+    page is full) — the hardware walk's W8, a MEGA65, 2026-12-09."""
+    s.e.cia2_icr.latch(0x81)                # timer A, its NMI raised
+    s.e.run_steps(2000)                     # the idle key wait
+    assert s.e.cia2_icr.latched == 0, "CIA2 still holds the NMI line"

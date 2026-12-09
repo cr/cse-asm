@@ -297,8 +297,6 @@ PAL_PREMISE     = $FF               ; every select bank 3: the boot colours, a
                                     ;   fresh start's (the KERNAL's, recorded)
 PAL_CSE         = $AA               ; every select bank 2: CSE's own copy (M5)
 PAL_EDIT2       = $BF               ; the CPU's bank 2, the rest bank 3 (pal_own)
-CIA2_ICR        = $DD0D             ; interrupt control: a read clears the
-                                    ;   flags and lets go of /NMI
 ZP_SAVE_LEN     = 2                 ; the user-ZP view's image: the CPU
                                     ;   port, $00-$01 (userland_zp_buf)
 MAP_MB          = $0F               ; MAP's X / Z for the megabyte form
@@ -784,6 +782,10 @@ KC_THUNK_SIZE = 5                       ; a thunk but the last (loader.s's gate)
 ; ── Terminal (§ Terminal) ────────────────────────────────────────────
 ; The inline keyboard sites outside cse_io.s.  m65: SCANSTOPKEY and
 ; cse_io.s's one-key lookahead.
+
+; CIA2's interrupt control, on every platform (the same chip): a read
+; clears its flags and lets go of /NMI (main.md § NMI dispatch).
+CIA2_ICR        = $DD0D
 
 ; STOP_KEY_UP (c64) — C = 1 while RUN/STOP is up, read from the
 ; keyboard itself (CIA1's matrix: column 7 on port A, row 7 = bit 7 of
