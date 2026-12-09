@@ -616,6 +616,16 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   clear it; whether the repeat survives a command that printed rows in
   between.  (Kept 2026-12-09: NO SCROLL / F7 at a page stop switches
   paging off and the rows run on, as documented.)
+- [ ] **v1.3 — the c128's 40 columns: an optimization investigation**
+  (the operator, 2026-12-09, after the final walk: a `$800`-byte `m`
+  takes ~6 s on the C64, ~8 s on the C128's 40 columns — "acceptable",
+  the rest of the UI snappy).  What remains of § Pre-release's
+  40-column entry (closed with this filing): the cell entries outside
+  the bracket — the REPL's characters, the status bar, `m`'s rows —
+  each through `cell_sta` → `far_sta` (~60 cycles a character against
+  the C64's ~6); option (a) there, the cell entries inside the `$D506`
+  bracket (~30 cycles), measured first on C128Emu against the C64 with
+  `m $0800` (`$800` bytes) and a full editor screen.
 - [ ] **v1.3 — basic file operations as `$` keywords** (the operator,
   2026-12-09, after the hardware walk's W6: "File basic file ops as
   future v1.3 feature. Suggestion: as $ keywords like `$ copy "8:name1"
@@ -6470,7 +6480,10 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   arming needs DBG_NMI, never stored here").  Desired: the same
   `inc` before the hygiene.
 
-- [ ] **The 40-column display is half the C64's speed** — *the editor's
+- [x] **The 40-column display is half the C64's speed** — **closed
+  2026-12-09** (the operator, the final walk: the REPL as fast as the
+  C64's, `m` over `$800` bytes ~8 s against ~6 s, acceptable; what is
+  left is § v1.3's optimization investigation) — *the editor's
   render fixed 2026-12-05* (the operator: "fix it first"): its rows
   store their cells inside `copy_1000`'s `$D506` bracket when the
   source lies at `$1000` or above (`row_at` / `row_end`, `row_dir`
