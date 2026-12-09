@@ -19823,18 +19823,20 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
     switches to the VIC-II's 40 columns, but `$D505` still reads `$37`
     (read blind with the picture on the other display, then the key
     pressed again to see the output).  Bit 7 stays 0 whatever the key
-    does.
-  - *Recovery:* after one display switch by software — the KERNAL's
-    SWAPPER (`$FF5F`, the screen editor's ESC X) — the register reports
-    the key live again, both ways, until the next reset.
+    does, for the whole session: a software display switch (the
+    KERNAL's SWAPPER, `$FF5F`, the screen editor's ESC X) does not
+    bring it back; only a reset with the key up does.
+  - *Asymmetry:* booted with the key up, bit 7 follows the key live,
+    both ways, the whole session.
   - *Not the cause:* CSE's own state — its `key_4080` read `00` and the
     KERNAL's `MODE_80` (`$D7`) `80` before and after the key, as they
     should with bit 7 stuck at 0; the 40-column boot works both ways.
-  - *Unverified guess:* the core latches the key's bit at a reset with
-    the key down and re-reads it only once something on SWAPPER's path
-    (its VDC or VIC-II writes) touches the core's picture select.
+  - *Unverified guess, fitting every reading:* bit 7 is the key as
+    latched at reset ANDed with the live key — latched 1 (a 40-column
+    boot) it is the live key; latched 0 (an 80-column boot) it is 0.
   - *Effect on software:* a program that follows the key (CSE's 40/80
-    follow, 26d683b5) cannot, after an 80-column boot, until a SWAPPER.
+    follow, 26d683b5) cannot after an 80-column boot; the user switches
+    by hand (ESC X) after each press of the key.
   - [ ] File it (the operator), then note the issue link here and in
     README § On the C128.
 
