@@ -1400,6 +1400,7 @@ cmd_map_list:                   ; (m_encode's tail)
         puts str_d030
         lda um_d030
         jsr io_puthex2
+        jsr io_clear_eol        ; the row's own rest (an output row)
         ; the instructions that install the map (M5): the megabytes'
         ; MAP when one is set, then the offsets' and EOM — `.` rows,
         ; which assemble at @ when RETURN is pressed on them
@@ -1412,7 +1413,7 @@ cmd_map_list:                   ; (m_encode's tail)
         jsr m_ins
         ldx #m_eom - m_mnem     ; eom
         jsr m_row
-        jmp nl_clear
+        jmp newline             ; the new prompt's row kept
 
 ; m_ins — four `. ldR #$xx` rows and `. map`: Y = 0 the offsets
 ; (um_map's A X Y Z by m_src), 4 the megabytes ($0F for X and Z).  The
@@ -1864,7 +1865,8 @@ cmd_map:
         ldx rp_save
         dex
         bpl @fld
-        jmp nl_clear
+        jsr io_clear_eol        ; the row's own rest; the next row kept
+        jmp newline
 
 ; bank_set — the program's state := bank A's ($00-$13), as `M N`: a
 ; KERNAL bank's $FF00 value over common RAM's bottom 1 K, a raw bank's
@@ -3139,7 +3141,7 @@ c_val = rp_tmp2                         ;   the byte read
         cpx #12
         bcc @cmd
         jsr io_clear_eol
-        jmp nl_clear            ; the prompt's row clean
+        jmp newline             ; the new prompt's row kept
 
 ; A = the colour in effect at position c_k: a theme byte, or hl_pal's
 ; class c_k - 2 as a palette index (bold + n is 16 + n).  X = c_k.
@@ -3838,7 +3840,7 @@ show_break_result:
         beq @end
         jsr newline             ; the lookahead disas at brk_pc
         jsr emit_dot
-@end:   jmp nl_clear
+@end:   jmp newline             ; the new prompt's row kept
 
 ; The break panel's tags, by dbg_reason; then the cold preview's.
 .segment "RODATA"
@@ -3998,15 +4000,10 @@ direct:
         jsr dot_assemble::poke  ;   the run checked whole; refused, it
                                 ;   returns past this handler)
 
-@show:  ; emit_dot, advance cur_addr, newline
-        ; rp_cnt > 0 (bytes, or an assembled instruction: an argument)
-        ; keeps the next row (block edit); the bare redisplay clears it
+@show:  ; emit_dot, advance cur_addr, newline: the next row kept
         jsr emit_dot            ; A = the length
         jsr cur_after           ; the current address past it
-        jsr newline
-        lda rp_cnt
-        jeq io_clear_eol        ; nbytes == 0 → clear; else skip
-        rts
+        jmp newline
 
 @try_mne:
         ; Input-shape gate (repl.md § `.` command input-shape matrix):
@@ -4045,8 +4042,7 @@ direct:
 .else
         jsr dot_assemble        ; Z from A
 .endif
-        sta rp_cnt              ; (Z kept) an argument: the next row is
-        bne @show               ;   kept, as for bytes; success → show
+        bne @show               ; success → show result
         ; Dispatch error category (asm_err.s § asm_err_code):
         ;   0 = syntax  → ;?syntax
         ;   1 = expr    → ;?expr <detail>
@@ -4127,8 +4123,7 @@ rp_brk:
         RP_CARRY                ; wrapped: a flat address carries into its bank
 
 @done:
-        jsr store_curaddr
-        jmp io_clear_eol
+        jmp store_curaddr       ; (the new prompt's row kept)
 @r:     rts
 .endproc
 
@@ -4237,8 +4232,7 @@ rp_brk:
         RP_CARRY                ; wrapped: a flat address carries
 
 @d_done:
-        jsr store_curaddr
-        jmp io_clear_eol
+        jmp store_curaddr       ; (the new prompt's row kept)
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
@@ -4486,7 +4480,7 @@ dest_ok:
 
 ; hft_open — h's and f's start: the command's row stays, rp_addr := START.
 hft_open:
-        jsr nl_clear
+        jsr newline
         ldx #HFT_SRC
 ; rec_ld / rec_st — rp_addr (m65, c128: and its space) from / to the record
 ; at X (HFT_SRC, HFT_DST).  Preserve X, Y.
@@ -4577,7 +4571,7 @@ hunt:
         bcc @cmp
         lda #0                  ; a hit: its row
         jsr emit_mem
-        jsr nl_clear            ; the next row clean: a hit or the prompt
+        jsr newline             ; the next row: a hit, or the prompt's (kept)
 @next:  jsr rp_inc
         jsr cnt_next
         bcc @lp
@@ -4610,7 +4604,7 @@ fill:
 ; addresses by the whole address, one linear space (repl.md § `h`,
 ; `f`, `T`) ──
 transfer:
-        jsr nl_clear            ; the command's row stays
+        jsr newline             ; the command's row stays
         ldx #HFT_DST
         jsr rec_ld              ; rp = DEST
         lda hft_rec + HFT_SRC   ; START - DEST: C=0 when DEST is above
@@ -4807,7 +4801,7 @@ debug_ask:
         jmp cse_end_debug
 @cancel:
         jsr cur_unstash         ; nothing changes (repl.md § `j`)
-        jmp nl_clear
+        jmp newline
 .endproc
 
 .ifdef PLATFORM_VIEW
@@ -5155,7 +5149,7 @@ set_run_mode:
         inx
         cpx #8
         bcc @list
-        jmp io_clear_eol
+        rts                     ; (the new prompt's row kept)
 @arg:   cmp #'*'
         beq @clear_all
         cmp #'-'
@@ -5280,8 +5274,7 @@ set_run_mode:
         jsr dbg_bp_clear
         lda #<str_bp_clr
         ldx #>str_bp_clr
-        jsr log_info
-        jmp io_clear_eol
+        jmp log_info
 
 @delete_one:
         iny
@@ -5347,10 +5340,10 @@ set_run_mode:
         jsr reg_fields
 @show:  ; emit_reg already sets IO_CX=0, so it overwrites the
         ; current row — the edited `r …` line is replaced in place
-        ; with the authoritative formatted register state.  nl_clear
-        ; then advances to a fresh row for the next prompt.
+        ; with the authoritative formatted register state, then the
+        ; next row, kept, for the prompt (repl.md § Row ownership).
         jsr emit_reg
-        jmp nl_clear
+        jmp newline
 @syntax:
         jmp _syntax_err
 .endproc
@@ -5989,7 +5982,7 @@ print_op_name:
         ldx #>str_load
         jsr query_user
         bcs @do_load
-@no:    jmp nl_clear            ; (`l`'s every no)
+@no:    jmp newline             ; (`l`'s every no)
 
 @do_load:
 
@@ -6101,8 +6094,7 @@ io_err_x:                       ; A/X the error's text
 disk_done:
         lda #<fl_buf
         ldx #>fl_buf
-        jsr log_info
-        jmp io_clear_eol
+        jmp log_info
 
 ; ═══════════════════════════════════════════════════════════
 ; cmd_write — 's' command (save/write)
@@ -6422,7 +6414,7 @@ mmu_gate:
         bcs @r
         pla                     ; no: the command ends
         pla
-        jmp nl_clear
+        jmp newline
 @yes:   pla
         pla
 @r:     rts
@@ -6637,7 +6629,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda #0
         sta info_bank                   ; the other range rows: CPU addresses
 .endif
-        jmp io_clear_eol
+        rts                             ; (the new prompt's row kept)
 .endproc
 
 ; ═══════════════════════════════════════════════════════════
@@ -6830,7 +6822,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 
 @h_k:   ; k — delete source (warn + confirm)
         jsr del_src_q
-        jmp nl_clear
+        jmp newline
 
 @h_at:  ; @ — set address.  Parse+EOI-check → apply.
         ; Apply only after the EOI check so garbage input leaves
@@ -6838,7 +6830,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr try_addr_or_err     ; an address, m65 / c128 flat or CPU
         bcc @nl                 ;   (repl.md § Banks); empty/error → skip apply
         jsr store_curaddr
-@nl:    jmp nl_clear
+@nl:    jmp newline
 
 .ifndef PLATFORM_KERNAL_BANKED
 @h_cold = cold_cmd              ; h f T, in the open
@@ -6888,7 +6880,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         bcs @pm_st
         jsr rp_borrow           ; a flat address borrows from its bank
 @pm_st: jsr store_curaddr
-        jmp nl_clear
+        jmp newline
 @pm_none:
         beq @pm_blk             ; empty: block_size
         rts                     ; an error: nothing
@@ -6910,7 +6902,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda cur_addr+1
         adc expr_val+1
         sta cur_addr+1
-        jmp nl_clear
+        jmp newline
 @pm_none:
         beq @pm_blk             ; empty: block_size
         rts                     ; an error: nothing
@@ -6970,8 +6962,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         lda expr_val+1
         sta block_size+1
 @B_show:
-        jsr show_block_size
-        jmp io_clear_eol
+        jmp show_block_size
 
 @h_col: ; C (PETSCII $C3) — color
 .ifdef PLATFORM_THEMES
@@ -7003,8 +6994,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         bne @C_lp
         jsr restore_colors
 @C_show:
-        jsr show_theme_colors
-        jmp io_clear_eol
+        jmp show_theme_colors
 .endif
 
 @h_a:   ; a — assemble source.  Per debugger.md § dbg_reason ×
@@ -7059,8 +7049,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         jsr log_info            ; "; ok" on its own line
         ; Print executable save command (handles its own newline)
         jsr seg_print_save
-        jsr sym_set_curaddr     ; cur_addr := main
-        jmp @a_tail
+        jmp sym_set_curaddr     ; cur_addr := main (the next row kept)
 @a_errors:
         ldy #LOG_INFO
         jsr log_open
@@ -7068,9 +7057,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ldx rp_cnt+1
         jsr io_putdec
         puts str_errors
-        jsr log_close
-@a_tail:
-        jmp io_clear_eol
+        jmp log_close           ; (the new prompt's row kept)
 @h_calc:; ? — calculator
 .ifdef PLATFORM_WIDE
         lda rp_ptr
@@ -7276,8 +7263,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 @d_end: jmp disk_done
 @d_syn: jmp _syntax_err
 @h_x:   ; x — clear screen
-        jsr reset_screen
-        jmp io_clear_eol
+        jmp reset_screen
 
 @h_c:   ; c — continue debugger.  Only resumable sessions (DBG_BRK
         ; and DBG_NMI) accept continue; DBG_NONE (never started) and
@@ -7529,7 +7515,7 @@ cmd_edit:
 @line:  lda expr_val
         ldx expr_val+1
 @go:    CCALL ed_go_line        ; the cursor at line N, centred
-@enter: jsr nl_clear
+@enter: jsr newline
         jsr show_prompt
         pla                     ; run_line's return: its show_prompt
         pla                     ;   skipped, enter_editor's rts is the

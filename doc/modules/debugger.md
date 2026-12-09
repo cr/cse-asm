@@ -438,7 +438,7 @@ program's bank state (`step_bp_arm`), on c128 the RAM byte
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (10 bytes; 57 on m65):** the c64 and the c128 add
+**State** — **BSS (10 bytes; 75 on m65):** the c64 and the c128 add
 `um_font`; the m65 adds `um_kmap`,
 `um_sysflags`, `um_vic`, `um_aud`, `um_spd`, `um_vec`, `run_bank`, and with the c128 the
 view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's

@@ -41,9 +41,9 @@ before its clear ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)).
 
 ### log_close
 **In:**  none
-**Out:** clears to end of line, advances to the next row and clears
-it too — a log row leaves the row after it clean, the next row's or
-the prompt's ([repl.md § Row ownership](repl.md#row-ownership)); on
+**Out:** clears to end of line, then advances to the next row, which
+it leaves as it is — the next output row clears itself, a prompt row
+is kept ([repl.md § Row ownership](repl.md#row-ownership)); on
 m65 `io_colour` = the base again (`io_colour_base`, before the clear:
 the row's blanks are the base colour)
 **Clobbers:** A, X, Y, `_io_scr` (m65: also `_io_col`), newline's clobbers
@@ -189,8 +189,7 @@ Three log levels distinguished by the first column of the line:
 Contract: **enter anywhere, exit at col 0.** `log_open` (and
 `info_line_head`) auto-advance to a fresh row when `IO_CX != 0`,
 so callers never need a defensive `jsr newline` before opening a
-log line.  `log_close` then does `io_clear_eol + newline +
-io_clear_eol`, so
+log line.  `log_close` then does `io_clear_eol + newline`, so
 output flows line-by-line without explicit newlines at call
 sites.
 
@@ -201,7 +200,7 @@ individual function:
 | Entry point | Enter-anywhere | Exit-at-col-0 | How |
 |---|---|---|---|
 | `log_open` | yes | no (leaves cursor after `;X`) | auto-advance if `IO_CX` != 0 |
-| `log_close` | n/a (called mid-line) | yes, on a cleared row | `io_clear_eol + newline + io_clear_eol` |
+| `log_close` | n/a (called mid-line) | yes | `io_clear_eol + newline` |
 | `log_open_puts` | yes | no (leaves cursor after the content) | `log_open` |
 | `log_line` / `log_err` / `log_warn` / `log_info` | yes | yes | log_open_puts + log_close |
 | `info_line_head` | yes | no (leaves cursor mid-line) | `log_open` (`LOG_INFO`) |

@@ -5,14 +5,15 @@ Owner: doc/modules/repl.md
 Contract source: [repl.md § Row ownership](../../doc/modules/repl.md#row-ownership)
 (and § Command handler principles 3–5, § Block-edit workflow): a
 command keeps or rewrites its own row, its output rows are cleared, and
-it ends on the new prompt row, cleared — but for `.` and `m` with
-arguments, which keep the next row (block edit); `j`, `g`, `c` start
-the program's output on a fresh row.  [log.md § log_close](../../doc/modules/log.md#log_close):
-a log row leaves the row after it clean.
+it ends on the new prompt row, which keeps what it held (the screen as
+a scratchpad; SHIFT+CLR clears it); `j`, `g`, `c` start the program's
+output on a fresh, cleared row.  [log.md § log_close](../../doc/modules/log.md#log_close):
+a log row clears itself, not the row after it.
 
 Each case clears the screen, fills every row below the prompt with
-stale text, types the command and reads: its own row, every row down
-to the new prompt (no stale text), the prompt row (cleared, or kept).
+older text, types the command and reads: its own row, every row down
+to the new prompt (no older text), the prompt row (the older text
+kept after `AAAA:`).
 On C64Emu (the 6510 PRG) and M65Emu (the m65 PRG): one handler code,
 two platforms' screens.
 """
@@ -29,27 +30,27 @@ BRKP = [0x00, 0x42, 0x4C, 0x00, None]
 
 # (command, what happens to its own row, the new prompt row), by the table
 #   own: "kept" (the typed row stays) or "rewritten"
-#   next: "clear" or "kept" (block edit: the stale text after the prompt)
+#   next: "kept" (the older text after the prompt; "clear" for none since 2026-12-09)
 CASES = [
-    (".", "rewritten", "clear"),
+    (".", "rewritten", "kept"),
     (". a9 01", "rewritten", "kept"),
     (". lda #$01", "rewritten", "kept"),
-    ("m", "rewritten", "clear"),
+    ("m", "rewritten", "kept"),
     ("m 01 02", "rewritten", "kept"),
-    ("d", "rewritten", "clear"),
-    ("r", "rewritten", "clear"),
-    ("h {w} {w}+$10 a2", "kept", "clear"),
-    ("f $3000 $3010 00", "kept", "clear"),
-    ("? 1", "kept", "clear"),
-    ("u", "kept", "clear"),
-    ("b {w}", "kept", "clear"),
-    ("B", "kept", "clear"),
-    ("w", "kept", "clear"),                 # ;?cmd
-    ("j nosuch", "kept", "clear"),          # ;?expr undef
-    ("g", "kept", "clear"),
-    ("C", "kept", "clear"),
+    ("d", "rewritten", "kept"),
+    ("r", "rewritten", "kept"),
+    ("h {w} {w}+$10 a2", "kept", "kept"),
+    ("f $3000 $3010 00", "kept", "kept"),
+    ("? 1", "kept", "kept"),
+    ("u", "kept", "kept"),
+    ("b {w}", "kept", "kept"),
+    ("B", "kept", "kept"),
+    ("w", "kept", "kept"),                 # ;?cmd
+    ("j nosuch", "kept", "kept"),          # ;?expr undef
+    ("g", "kept", "kept"),
+    ("C", "kept", "kept"),
 ]
-M65_ONLY = [("M", "kept", "clear")]
+M65_ONLY = [("M", "kept", "kept")]
 
 
 class C64:

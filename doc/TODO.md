@@ -7378,6 +7378,23 @@ bugs filed before are in [§ Pre-release](#pre-release)'s Bugs lists
 (2026-11-29 on).  A fixed entry moves to
 [§ Records › Fixed bugs](#fixed-bugs).
 
+- [ ] **m65, medium — RESTORE dead at the prompt while a program's
+  CIA2 timer runs** (the hardware walk's W8, 2026-12-09, the MEGA65).
+  *Reproduction:* `nmis` (a 1 kHz CIA2 timer NMI, its own serving hook),
+  RUN/STOP+RESTORE: the break; at the prompt RUN/STOP+RESTORE does not
+  redraw, nor in the editor, until `c`.  CSE's vectors are in place at
+  the prompt (`um_vec`), so the program's handler is not called: CIA2's
+  next NMI reaches CSE's own entry, which does not read `$DD0D`, and
+  CIA2 then holds /NMI low — RESTORE makes no edge — until the resume's
+  read.  *Promise:* README § Recovering the display and repl.md (RUN/STOP+RESTORE
+  at the prompt redraws, a session kept); userland_contract.md § 5.1
+  covers only the program's side of the stall.  *Fix (own CDD loop,
+  after the walk):* CSE's NMI entry, while CSE has the machine, reads
+  `$DD0D` before it tests RUN/STOP (as the KERNAL's handler does) — the
+  program's timer events during a break are dropped, as the resume
+  already drops one; masking CIA2 at the break is no option (its mask
+  does not read back).  Test: a line-level CIA2 in M65Emu, or Tier X.
+
 - [ ] **c128, high — the write guard ignores the program's common
   RAM** (the doc pass's P5, 2026-12-08, typed input only, 40 and 80
   columns).  *Reproduction:* `M cr:bf rc:0b` (RAM 2 everywhere, the
@@ -19805,6 +19822,22 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
     resume's two speed `eor` sequences and the two `vic_sel` loops
     (`bank_state_swap`, `um_layout_live`) are candidates for one
     shared loop; the next code review.
+
+- [x] (done 2026-12-09) **REPL rows: the new prompt row is kept**
+  (the operator, the same day: "not clearing the line for the next
+  prompt should become the default … it improves the repl usability
+  as a history scratchpad when re-running the same sequence of
+  commands"; SHIFT+CLR gives an empty prompt anywhere).  repl.md
+  § Row ownership's last column is "kept" for every command; the one
+  row still cleared ahead of its output is a program's first
+  (`pre_userland_run`: the KERNAL's `CHROUT` clears no row); every
+  output row clears itself.  `log_close` is back to `io_clear_eol +
+  newline` (the entry below had it clear the next row too); about
+  twenty `nl_clear` / `io_clear_eol` tails became `newline` or nothing;
+  `.` and `m` with arguments are no exception any more (`cmd_dot`'s
+  rp_cnt test gone); `M`'s `M mb:` (m65) and `M cr:` (c128) rows clear
+  their own rest.  Test: test_rows.py, the prompt row "kept" (29 red
+  before).
 
 - [x] (fixed 2026-12-09) **REPL rows: the new prompt row left
   uncleared, `c`'s output on its own row** (the hardware walk's W1 on

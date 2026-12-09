@@ -477,12 +477,12 @@ command character, no arguments.
    [§ Row ownership](#row-ownership).  What is on screen is the truth.
 
 5. **Commands own the new prompt line.**  A command ends with the
-   cursor at column 0 of a fresh row, cleared, so `show_prompt`
-   writes `AAAA:` onto a clean row — the row after its last output
-   (`nl_clear`, or a log row's `log_close`, which leaves the row
-   after it clean).  Exception: `.` and `m` with arguments leave the
-   next row intact — the block-edit workflow (cursor up, modify,
-   RETURN again).
+   cursor at column 0 of the row after its last output and leaves
+   that row as it is: `show_prompt` writes `AAAA:` over its first
+   columns, the rest stays — a recalled command to run again, as the
+   block-edit workflow (cursor up, modify, RETURN again) runs on
+   ([§ Row ownership](#row-ownership)).  SHIFT+CLR gives a fresh,
+   empty prompt.
 
 6. **Non-executable output starts with `;`.**  Info, status and
    error rows are inert when RETURN is pressed on them.
@@ -509,28 +509,37 @@ the new prompt row, the row after its last output.  The main loop
 owns neither; it prints `AAAA:` at column 0 of the row the command
 leaves the cursor on.
 
+**The new prompt row is kept.**  Whatever the row held stays after the
+`AAAA:` the prompt writes over its first columns — an older command,
+an older output row — so the screen is a scratchpad: RETURN on a kept
+command runs it again, and RETURN, RETURN, … replays a sequence of
+commands written one below the other, wherever each leaves the next
+row alone (`@`, `+`, `.` and `m` edits, `r` fields, the `t` trace).
+SHIFT+CLR clears the row after its prompt for a fresh one.  A command
+whose output reaches the row overwrites it with that output, as every
+output row is cleared to its end (§ Command handler principles, 3).
+
 | Command | Its own row | The new prompt row |
 |---|---|---|
-| `.` bare (or `.` and a comment) | rewritten: the instruction at `cur_addr` | the next row, cleared |
-| `.` with arguments (bytes, or a mnemonic) | rewritten: the result | the next row, **kept** (block edit) |
-| `m` bare | rewritten: the first dump row | after the last dump row, cleared |
-| `m` with bytes | rewritten: the row from memory | the next row, **kept** (block edit) |
-| `d` | rewritten: the first instruction | after the last instruction, cleared |
-| `r` bare or with fields | rewritten: the register row (m65 in 40 columns two rows) | after it, cleared |
-| `t` / `o` in a session, a step that runs | rewritten, with the panel above it: the instruction that ran three rows up, then the new panel ([§ Command → userland dispatch](#command--userland-dispatch)) | after the panel, cleared |
+| `.` (bare, a comment, bytes or a mnemonic) | rewritten: the instruction at `cur_addr`, or the result | the next row, kept |
+| `m` bare | rewritten: the first dump row | after the last dump row, kept |
+| `m` with bytes | rewritten: the row from memory | the next row, kept |
+| `d` | rewritten: the first instruction | after the last instruction, kept |
+| `r` bare or with fields | rewritten: the register row (m65 in 40 columns two rows) | after it, kept |
+| `t` / `o` in a session, a step that runs | rewritten, with the panel above it: the instruction that ran three rows up, then the new panel ([§ Command → userland dispatch](#command--userland-dispatch)) | after the panel, kept |
 | RETURN on an empty row, `last_cmd` set ([§ Repeat](#repeat)) | rewritten: `AAAA:c`, then as that command | as that command |
 | `x` | the screen cleared | the top row |
-| `t` / `o` with no session (the cold preview), `t` on a `brk` (it stays) | kept | the panel below it; after the panel, cleared |
-| `j`, `g`, `c` | kept | the program's output from the next row, cleared (`pre_userland_run`); after it the break panel; after the panel, cleared |
-| A query (`;!… y/n`) | kept | the question's row is output; after the answer as the command, a `no` a cleared row |
-| An error (`;?…`) or a warning | kept | after the log row, cleared |
-| Every other command | kept | after its last output row, cleared |
+| `t` / `o` with no session (the cold preview), `t` on a `brk` (it stays) | kept | after the panel below it, kept |
+| `j`, `g`, `c` | kept | the program's output from the next row, **cleared** (`pre_userland_run`: the KERNAL's `CHROUT` clears no row); after it the break panel; after the panel, kept |
+| A query (`;!… y/n`) | kept | the question's row is output; after the answer as the command, a `no` the next row kept |
+| An error (`;?…`) or a warning | kept | after the log row, kept |
+| Every other command | kept | after its last output row, kept |
 
-A log row (`log_close`) leaves the row after it cleared, so a command
-that ends with one ends on a clean row; one that ends with an emitter
-row (`emit_dot`, `emit_mem`, an `M` or `C` row) ends with `nl_clear`.
-Pinned by `tests/integration/test_rows.py` on C64Emu and M65Emu: every
-command typed over rows of stale text.
+The one row cleared ahead of its output is a program's first: the rows
+a command writes clear themselves (`log_close`, the emitters, `m_row`,
+the `M` and `C` rows), the program's `CHROUT` does not.  Pinned by
+`tests/integration/test_rows.py` on C64Emu and M65Emu: every command
+typed over rows of older text.
 
 ### Error reporting
 
@@ -596,8 +605,9 @@ columns and recalled in 40 still executes.  `zp_stage_buf` holds 16
 bytes on m65 and c128.  The
 other emitters do not change with the width.
 
-The block command clears the final prompt row and stops.  The screen
-is now a buffer of editable commands.
+The block command stops on the row after its last; that row is kept,
+as every new prompt row is ([§ Row ownership](#row-ownership)).  The
+screen is now a buffer of editable commands.
 
 **Edit phase** — the user cursors to any row:
 
@@ -609,15 +619,14 @@ is now a buffer of editable commands.
 With arguments, `.` and `m`:
 1. Execute the edit (assemble / write bytes).
 2. Rewrite their own row to the new state.
-3. Do **not** clear the next row.
-4. Leave `cur_addr` at the continuation address.
+3. Leave `cur_addr` at the continuation address.
 
 The prompting loop then writes `AAAA:` over the first five columns of
-the next row (a flat `H.AAAA:`, 2–4 columns more, on m65) without
-clearing the rest — the dump content after the prefix stays
-editable.  Without arguments the same commands are in dump
-mode (`.` shows one instruction, `m` dumps `block_size` bytes) and
-clear the prompt row normally.
+the next row (a flat `H.AAAA:`, 2–4 columns more, on m65) and leaves
+the rest — the dump content after the prefix stays editable, as after
+every command ([§ Row ownership](#row-ownership)).  Without arguments
+the same commands are in dump mode (`.` shows one instruction, `m`
+dumps `block_size` bytes).
 
 ### The `.` command in detail
 
