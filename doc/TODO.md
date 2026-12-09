@@ -19808,6 +19808,15 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-09) **C64: F7 while rows run ran on a page** (the
+  final walk on the C64 core: the flash, then a whole page more before
+  the stop; the C128's NO SCROLL stopped at once).  The C64 KERNAL's
+  scan puts F7's code (`$88`) in the key buffer as well; the stop's
+  wait took it for "any key".  `pg_wait` now drops `$88` on the C64, as
+  `main_loop`'s key wait does.  screen.md § Paging.  Test:
+  test_paging.py `test_f7_while_rows_run_stops_at_the_next_row` (red
+  before).
+
 - [x] (done 2026-12-09) **c128: the 40/80 key switches CSE's display,
   in the REPL and the editor** (the final walk on the MEGA65's C128
   core, whose one picture follows the key: CSE kept drawing on the

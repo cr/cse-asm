@@ -471,7 +471,10 @@ at 0, before the row advances, `pg_stop`:
   `SFDX` = `$57`, the m65's modifier bit `$D611` bit 5, the c64's F7
   read from CIA1's matrix, column 0 row 3, the I/O banked in for the
   read and `$DC00` and `$01` put back; `pg_up` the last poll's value),
-  polled by `newline`, by the stop's wait and by main.s's key wait.
+  polled by `newline`, by the stop's wait and by main.s's key wait —
+  which, as the stop's wait, drop F7's own code (`$88`, which the c64
+  KERNAL's scan puts in the key buffer too: at a stop it would be the
+  next screenful's key; the final walk, 2026-12-09).
   Switched on while rows run, the next row is a stop (`pg_rows` := 1):
   the key pauses at once.  Switched on at the prompt, the prompt's
   count stands (main.s's key wait puts `LAST_ROW` back after its poll):

@@ -1108,6 +1108,10 @@ pg_wait:
 .endif
         KCALL GETIN
         beq pg_wait
+.ifdef PLATFORM_C64
+        cmp #$88                ; F7's code: the switch (pg_poll reads it
+        beq pg_wait             ;   from the matrix), no key here
+.endif
 pg_got:   sta pg_key
         KBD_BACK
 .ifdef PLATFORM_COLOUR_CELLS

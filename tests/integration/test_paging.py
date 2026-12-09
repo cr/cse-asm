@@ -237,6 +237,27 @@ class TestTheSwitch:
         assert emu.memory[emu.sym("pg_on")] == 0
         assert m_rows(emu)[-1] == 0x2000 + 8 * 29 and corner(emu) != MARK
 
+    def test_f7_while_rows_run_stops_at_the_next_row(self, cse_prg):
+        """F7 pressed while rows run: the stops on, the next row a stop —
+        and F7's code, which the KERNAL's scan buffers too, is no key
+        at the stop (the final walk, 2026-12-09: the C64 ran on a page)."""
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        s.start("m $2000")
+        emu.run_steps(3000)                              # the rows running
+        emu._keys.pressed.add(self.F7)
+        emu.inject_key(0x88)                             # as the KERNAL's scan buffers it
+        for _ in range(200):                             # held till a row's poll sees it
+            emu.run_steps(1000)
+            if emu.memory[emu.sym("pg_on")] & 0x80:
+                break
+        emu._keys.pressed.discard(self.F7)
+        to_stop(emu)
+        first = m_rows(emu)[-1]
+        emu.run_steps(200_000)                           # it waits: no further rows
+        assert m_rows(emu)[-1] == first and corner(emu) == MARK
+
     def test_f7s_code_types_nothing(self, cse_prg):
         s = Session(cse_prg)
         row = s.e.screen_text(ROWS - 1)
