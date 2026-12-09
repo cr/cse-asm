@@ -19808,6 +19808,36 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [ ] **Upstream (to file): the MEGA65's C128 core does not report the
+  40/80 key after a boot with the key down** (the final walk, 2026-12-09;
+  CSE's side documented: README § On the C128, the keys table).  The
+  report, for the C128 core's issue tracker:
+  - *Machine:* MEGA65 (the walk's unit), the C128 core v2.0, its own
+    C128 ROMs; CSE 1.2 at 03366e02 (`CSE-C128.D71`) as the probe — any
+    monitor that reads `$D505` with the I/O in shows the same.
+  - *Expected (a real C128, and this core after a 40-column boot):* MMU
+    mode configuration register `$D505` bit 7 is the 40/80 key, live:
+    `$B7` with the key up, `$37` with it down.
+  - *Seen:* power on (or reset) with 40/80 down: the core boots into
+    80 columns, `$D505` reads `$37`.  Release the key: the picture
+    switches to the VIC-II's 40 columns, but `$D505` still reads `$37`
+    (read blind with the picture on the other display, then the key
+    pressed again to see the output).  Bit 7 stays 0 whatever the key
+    does.
+  - *Recovery:* after one display switch by software — the KERNAL's
+    SWAPPER (`$FF5F`, the screen editor's ESC X) — the register reports
+    the key live again, both ways, until the next reset.
+  - *Not the cause:* CSE's own state — its `key_4080` read `00` and the
+    KERNAL's `MODE_80` (`$D7`) `80` before and after the key, as they
+    should with bit 7 stuck at 0; the 40-column boot works both ways.
+  - *Unverified guess:* the core latches the key's bit at a reset with
+    the key down and re-reads it only once something on SWAPPER's path
+    (its VDC or VIC-II writes) touches the core's picture select.
+  - *Effect on software:* a program that follows the key (CSE's 40/80
+    follow, 26d683b5) cannot, after an 80-column boot, until a SWAPPER.
+  - [ ] File it (the operator), then note the issue link here and in
+    README § On the C128.
+
 - [x] (fixed 2026-12-09) **C64: F7 while rows run ran on a page** (the
   final walk on the C64 core: the flash, then a whole page more before
   the stop; the C128's NO SCROLL stopped at once).  The C64 KERNAL's
