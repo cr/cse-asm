@@ -4,6 +4,7 @@ Owner: doc/build_system.md
 
 Contract source: [doc/modules/repl.md § The MMU in `M` (c128)](../../doc/modules/repl.md#the-mmu-in-m-c128),
 [doc/platform_layer.md § Far memory](../../doc/platform_layer.md#far-memory),
+[doc/modules/repl.md § User-ZP view](../../doc/modules/repl.md#user-zp-view) (*On c128, the program's page-0 pointer*),
 [doc/testing.md § The c128 PRG on C128Emu](../../doc/testing.md#c128emu--the-c128-harness).
 
 Needs the C128 ROMs.  From the installed debug PRG at the prompt
@@ -22,7 +23,9 @@ by its start's rule, never at a break.  The assembler: bank 0 after
 `a`'s reset, `.org H.AAAA` that bank for its segment.  K2: `M`'s
 refusals apply nothing; a RESTORE inside a raw access returns into it,
 RUN/STOP+RESTORE ends it, and either leaves the page-1 pointer and
-common RAM as they were.
+common RAM as they were.  K3: a program that moved its zero page
+(P0) or its stack page (P1) is shown at a CPU address as its CPU sees
+it — `m`'s reads and writes, the step's operands.
 
 CSE's letters are typed as ASCII capitals; `M` is SHIFT+M (`$CD`),
 `R` SHIFT+R (`$D2`).
@@ -353,3 +356,72 @@ def test_the_assembler_keeps_out_of_the_source(at_prompt):
     type_line(emu, "A")
     assert any(r.startswith(";?") and r.endswith("range") for r in screen(emu))
     assert bytes(phys[0x10000 + clip:0x10000 + floor]) == before
+
+
+# ── K3: the program's page-0 and page-1 pointers ─────────────────────
+
+def moved_p0(bank):
+    """lda #bank; sta $d508; lda #$13; sta $d507 (P0 -> bank.13); nop;
+    nop; at $200C jmp ($0010) — the breakpoint's; brk at $2040, $2080."""
+    return bytes([0xA9, bank, 0x8D, 0x08, 0xD5, 0xA9, 0x13, 0x8D, 0x07, 0xD5,
+                  0xEA, 0xEA, 0x6C, 0x10, 0x00])
+
+
+def run_moved_p0(emu, bank):
+    mem = emu.memory
+    mem.load(0, 0x2000, moved_p0(bank))
+    mem.load(0, 0x2040, bytes([0x00, 0x00]))
+    mem.load(0, 0x2080, bytes([0x00, 0x00]))
+    mem.load(0, 0x1310, bytes([0x40, 0x20]))                # the program's $10/$11 after the move
+    mem.load(1, 0x1310, bytes([0x99, 0x99]))
+    type_line(emu, "M $0010 80 20")                         # page 0's, before the move
+    type_line(emu, "B $200C")
+    type_line(emu, "@ $2000")
+    type_line(emu, "G")
+    assert pc(emu) == 0x200C
+
+
+def pc(emu):
+    return emu.memory[emu.sym("brk_pc")] | emu.memory[emu.sym("brk_pc") + 1] << 8
+
+
+def test_a_moved_zero_page_is_the_programs_for_m_and_the_step(at_prompt):
+    """P0 at 0.13: the CPU's $0010 is 0.1310, its $1310 physical page 0
+    (the swap's image); a write lands where the program's CPU writes;
+    `t` over `jmp ($0010)` follows the program's pointer."""
+    emu = at_prompt
+    run_moved_p0(emu, 0)
+    assert mem_row(emu, "M $0010", "0010").startswith("40 20")
+    assert mem_row(emu, "M $1310", "1310").startswith("80 20")
+    type_line(emu, "M $0010 41")
+    assert emu.memory.phys[0x1310] == 0x41
+    type_line(emu, "M $0010 40")
+    type_line(emu, "T")
+    assert pc(emu) == 0x2040
+
+
+def test_a_zero_page_moved_to_bank_1_under_common_ram(at_prompt):
+    """P0 at 1.13 while the program has common RAM's bottom on: the
+    MMU puts its zero page in bank 0's $13xx (c128_mem.json, P0 -> 1.CF),
+    and the CPU's $1310 (bank 0, not the pointer's) is plain 0.1310."""
+    emu = at_prompt
+    run_moved_p0(emu, 1)
+    assert mem_row(emu, "M $0010", "0010").startswith("40 20")
+    assert mem_row(emu, "M $1310", "1310").startswith("40 20")
+
+
+def test_a_moved_stack_page_reads_live(at_prompt):
+    """P1 at 0.14: a break leaves it, so the CPU's page 1 is 0.14xx and
+    its $14xx physical page 1."""
+    emu = at_prompt
+    mem = emu.memory
+    mem.load(0, 0x2000, bytes([0xA9, 0x00, 0x8D, 0x0A, 0xD5,  # lda #0; sta $d50a
+                               0xA9, 0x14, 0x8D, 0x09, 0xD5,  # lda #$14; sta $d509
+                               0x00, 0x00]))                  # brk
+    mem.load(0, 0x1400, bytes(range(0x60, 0x68)))
+    page1 = bytes(emu.memory.phys[0x0100:0x0108])
+    type_line(emu, "@ $2000")
+    type_line(emu, "G")
+    assert pc(emu) == 0x200A
+    assert mem_row(emu, "M $0100", "0100") == hexrow(range(0x60, 0x68))
+    assert mem_row(emu, "M $1400", "1400") == hexrow(page1)

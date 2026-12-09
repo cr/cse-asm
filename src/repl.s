@@ -240,6 +240,7 @@ ERR_RANGE = 7                   ; expr.s's rc 7
         .import str_tag_cpu, str_tag_stk, str_tag_sys, str_tag_scr   ; i's bank-0 rows
         .import __KBSS_RUN__, __COMMON_RUN__, __COMMON_SIZE__   ; i, the guard
         .import reg_cfg, um_rcr                         ; debugger.s: the program's $FF00, $D506
+        .import p0_space, acc_flat                      ; debugger.s: a byte's space (zp_ea)
         .import seed_c128, c128_premise                 ; debugger.s: `R`, `a`, the gate
         .import in_common, ram_at_view, ram_cfg         ; debugger.s: the RAM an address shows (C8c)
         .import str_save                                ; strings.s
@@ -599,7 +600,8 @@ io_addr_cmd:
 acc_space:
         sta raw_page
         stx raw_idx
-        lda rp_flat
+        .assert SPC_FLAT | $10 = $90, error, "debugger.s's ACC_RAW_10 is raw 10.'s space"
+        lda acc_flat            ; the byte's space (zp_ea)
         bpl @cpu
         and #$1F
         cmp #$10
@@ -3335,12 +3337,19 @@ zp_ea:
         tax                             ; effective lo
         lda rp_ptr2+1
         adc #0                          ; effective hi ($00 also after
-        cmp #1                          ;   a wrap past $FFFF): C=1 live
+  .ifdef PLATFORM_C128                  ;   a wrap past $FFFF)
+        pha                             ; the byte's space: the command's,
+        lda rp_flat                     ;   a CPU address through the
+        sta acc_flat                    ;   program's page-0 pointer
+        pla                             ;   (§ User-ZP view)
+        jsr p0_space
+  .endif
+        cmp #1                          ; C=1 live
         bcs @r
         cpx #<(ZP_SAVE_LO + ZP_SAVE_LEN)
   .ifdef PLATFORM_C128
         bcs @r
-        lda rp_flat                     ; raw 11.-13.: their own page 0
+        lda acc_flat                    ; raw 11.-13.: their own page 0
         cmp #SPC_FLAT | $11
         lda #0                          ; (the page again; C kept)
   .endif

@@ -449,7 +449,10 @@ neither the KERNAL's cells nor the user's page would be reachable
 (the operator, 2026-12-02: the swap stays).  The pointer is the
 program's, part of its bank state: CSE sets it to physical page 0 at a
 break, before its first zero-page access, and installs the program's
-at the resume ([§ User transitions](#user-transitions)).
+at the resume ([§ User transitions](#user-transitions)); in between the
+REPL shows a CPU address through the program's pointer
+([repl.md § User-ZP view](modules/repl.md#user-zp-view), *On c128,
+the program's page-0 pointer*).
 
 ### Stack
 

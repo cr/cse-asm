@@ -6723,8 +6723,22 @@ delta](#the-reviews-severe-bugs--the-delta-2026-12-03).
   `$D506` = `$04` and cannot see it).  Fix: the NMI's read its own byte
   (`nmi_rcr`), `@back128` restores from it, the userland NMI's path
   copies it to `irq_rcr` before `take_break`: ~+8 B.
-- [ ] **Behavioural — `m` and the step read the zero page from physical
-  page 0 when the program moved it** (item 4 Part B).  `take_break`
+- [x] **Behavioural — `m` and the step read the zero page from physical
+  page 0 when the program moved it** (item 4 Part B) — **fixed
+  2026-12-09** (the operator: "against a very essential guarantee"; Go
+  on the proposal): a CPU address goes through the program's page-0
+  pointer as its MMU maps it (C128Emu's model of `c128_mem.json`'s P0
+  cases) — the CPU's page 0 is page p of raw bank (B ? 0 : b), the
+  pointer's own page (k = b) page 0 of raw bank k — in debugger.s's
+  `p0_space` (KCODE), the byte's space into `acc_flat`: `zp_ea` /
+  `acc_space` for `m` / `.` / `h` / `f` / `T`, `peek_p0` for the step's
+  `JMP (ind)`.  The bank prefixes stay physical; P1 stays live at a
+  break, nothing to do (pinned by a test); the write guard judges the
+  CPU address as typed.  repl.md § User-ZP view, debugger.md,
+  platform_layer.md.  Tests: test_c128_mmu.py K3 (3; the two P0 ones
+  red on 7889b410).  c128 23 559 → 23 689 B (+130), the floor kept at
+  1.8900 by putting `peek_p0` / `p0_space` in KCODE (12 B left there);
+  the others byte-identical.  `take_break`
   puts P0 back at page 0 (debugger.s), `peek_user` reads
   `userland_zp_buf`: with P0 at `0.13`, the program's `$10/$11` =
   `$2040` (`0.1310`) and `0.0010` = `$2080`, `m $0010` shows `80 20`

@@ -360,10 +360,15 @@ port, every other byte translated by itself (`far_user`, so a vector
 across a block edge reads each byte through its own block, and a
 vector in a block mapped onto `0.0000` reads RAM, not the port) and
 through `swap_image` — a vector at a swapped cell (`JMP ($0314)`):
-the program's, which the resume installs, not CSE's.  On c128 the
-c64's: `$00–$8F` from the image, every other byte through
-`FAR_USER rp_ptr` — the `JMP (ind)` vector's pointer is set with it as
-well — and the instruction's `rp_ptr2`, which `dasm_insn` reads, with
+the program's, which the resume installs, not CSE's.  On c128 each
+byte goes through the program's page-0 pointer (`peek_user` jumps to
+`peek_p0`, in KCODE): `p0_cpu` maps the CPU's page 0 and the pointer's
+own page as the program's MMU does ([repl.md § User-ZP
+view](repl.md#user-zp-view), *On c128, the program's page-0
+pointer*), a translated byte is read raw (`raw_acc`), raw `10.`'s
+page 0 below `$90` from the image; every other byte through
+`FAR_USER rp_ptr` (`peek_live`) — the `JMP (ind)` vector's pointer is
+set with it as well — and the instruction's `rp_ptr2`, which `dasm_insn` reads, with
 `FAR_USER` too; `_dasm_ptr` is the plain CPU address (branch
 targets).  Callers: `repl.s::cmd_step` (first step)
 and `cse_brk_handler` (each chained step).
@@ -450,6 +455,7 @@ bank state cells are § dbg_init's).
 | `step_rom` | 1 | yes (repl.s) | bit 7: a `t` stepped over a call into ROM — `step_next_pc` sets it (`ror` of its C = 1), sticky over a chain; `post_run_cleanup` prints `;!rom`, `step_cleanup` clears it (L4) |
 | `step_next_lo` | 2 | yes (repl.s) | `step_next_pc` result, first stop |
 | `step_next_hi` | 2 | yes (repl.s) | `step_next_pc` result, second stop |
+| `acc_flat` | 1 (c128 only) | yes (repl.s) | one byte's space for `acc_space`: the command's (`rp_flat`), or a raw bank's (`$90` \| the bank) where `p0_space` translated a CPU address through the program's page-0 pointer (repl.md § User-ZP view); `zp_ea` and `peek_p0` set it |
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
 | `um_vic` | 24 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070`, `$D068–$D06A`, `$D058–$D05C`, `$D05E–$D065`, `$D06C–$D06E`, `$D07B` and `$D05D` (`vic_sel`'s order), captured with the bank state; the resume writes them after its `$D031` write, `$D05D` first |

@@ -800,6 +800,37 @@ page 0 and `ZP_SAVE_LO` = 0 (the lower-bound test is elided); the
 `INTROSPECT` build compiles them to plain live access (not built for
 c128, where they decide each byte's space).
 
+**On c128, the program's page-0 pointer.**  A program may move its
+zero page with the MMU's page-0 pointer (P0, `$D507` / `$D508`);
+`take_break` puts it back at physical page 0 for CSE and keeps the
+program's in `um_p0` (page `p`, bank `b`).  A CPU address (no bank
+prefix) still shows and writes what the program's CPU sees, as the
+MMU maps it for the program (`c128_mem.json`'s *P0* cases, C128Emu's
+model of them), with `k` the RAM bank of the program's configuration
+(`reg_cfg` bits 6–7) and `B` common RAM's bottom in the program's
+RAM configuration (`um_rcr` bit 2):
+
+- the CPU's page 0 is physical page `p` of bank 0 when `B`, else of
+  bank `b`, read and written raw;
+- the CPU's page `p` (not 0, not `$FF`), when `k` = `b`, is physical
+  page 0 of bank `k` — RAM 0's `$00–$8F` the swap's image as above,
+  its `$90–$FF` and the other banks' page 0 raw.
+
+With the pointer at page 0 of bank 0 (or of any bank under `B`) —
+every program that does not move it — nothing is translated.
+`zp_ea` does the translation (debugger.s's `p0_space`, the byte's
+space into `acc_flat`, which `acc_space` reads) for `zp_peek` /
+`zp_poke` (`m`, `.`, `h`, `f`, `T`), and the step
+reads its operands through the same path (`peek_user`), so `t` over
+`JMP ($0010)` follows the program's `$10/$11`.  The bank prefixes keep
+their meaning: `0.`–`f.` the KERNAL's banks and `10.`–`13.` raw RAM,
+physical, as the KERNAL's own `FETCH` sees them with the pointer at
+page 0.  The stack pointer P1 needs nothing: a break leaves the
+program's P1 in place, so page 1 and the program's stack page read
+live as its CPU sees them.  The write guard judges the CPU address as
+typed (`span_ok`): a write through a moved pointer reaches the page
+the program's own zero-page writes reach.
+
 **On m65** the save range is the CPU port, `$00–$01`
 (`ZP_SAVE_LEN` = 2): the transitions swap the port and nothing else
 of base page 0, which CSE never writes
@@ -1908,7 +1939,9 @@ evaluator is the C64's:
 At a CPU address, in a KERNAL bank and in raw `10.` the user's zero
 page `$00–$8F` is the swap's image (§ User-ZP view) — RAM 0's page 0
 holds CSE's own cells while CSE runs; raw `11.`–`13.` show their own
-page 0.  A write the
+page 0.  A program that moved its zero page (the page-0 pointer) is
+shown through it at a CPU address (§ User-ZP view, *On c128, the
+program's page-0 pointer*).  A write the
 c128 write guard refuses ([memory_design.md § The write guard
 (c128)](../memory_design.md#the-write-guard-c128)) is `;?range`,
 nothing written; reads are never refused.  A write run — `m`'s and
