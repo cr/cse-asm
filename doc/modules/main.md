@@ -8,6 +8,7 @@
 |------|------|
 | [`src/main.s`](../../src/main.s) | implementation (6502 assembly) |
 | [`src/run_state.inc`](../../src/run_state.inc) | the run states (`ST_STOP`, `ST_REPL`, `ST_EDIT`) and `run_user_pending`'s modes (`MODE_NONE`, `MODE_JUMP`, `MODE_RESUME`), the one definition, included by main.s, debugger.s, editor.s and repl.s |
+| [`tests/c128/test_c128_4080.py`](../../tests/c128/test_c128_4080.py) | test contract — the c128's 40/80 key: the display follows a change of the key at the prompt and in the editor, ESC X alone stays, the editor's way back to a cleared prompt |
 
 **Test coverage** — skip-reason pattern A (out-of-tier) per
 [testing.md § Principles](../testing.md#principles), item 9.  No dedicated test file

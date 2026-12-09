@@ -28,8 +28,21 @@ def soon(emu):
 
 
 def tap(emu, cell):
+    """A press as a person makes it: NO SCROLL held till the switch
+    turns, then let go, and the next press after its flash (~1 s, longer
+    than a fixed tap: a second tap inside it went by unseen, and the
+    test's outcome followed the code's layout)."""
     kb = emu.cia1
     kb.extra.add(cell)
+    if cell == NO_SCROLL:
+        was = emu.memory[emu.sym("pg_on")] & 0x80
+        for _ in range(30):
+            emu.run_steps(10_000)
+            if emu.memory[emu.sym("pg_on")] & 0x80 != was:
+                break
+        kb.extra.discard(cell)
+        emu.run_steps(400_000)                  # the flash, to its end
+        return
     emu.run_steps(60_000)
     kb.extra.discard(cell)
     emu.run_steps(60_000)
