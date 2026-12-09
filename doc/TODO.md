@@ -603,6 +603,24 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   the 8 MB at `$8000000` (where present) as a space for `m`, `l`, `s`,
   `.bin` and the assembler's output; its speed through DMA; what
   xmega65 and M65Emu model; the source or symbols there.
+- [ ] **v1.3 — basic file operations as `$` keywords** (the operator,
+  2026-12-09, after the hardware walk's W6: "File basic file ops as
+  future v1.3 feature. Suggestion: as $ keywords like `$ copy "8:name1"
+  "9:name2"`. There we can put convenience keywords for del, ren, fmt
+  as well.").  Today a copy between units goes through memory by hand
+  (`l` then `s`, the PRG's end address known, the source's text
+  replaced), and the DOS commands are typed in the drive's own syntax
+  (`$ "s:old"`, `$ "r:new=old"` — CBDOS wants `r0:`, the walk's
+  xmega65 answer `79,single drive d0 only`; `$ "n:name,id"`).  To
+  design (its own CDD delta): `$ copy "8:a" "9:b"` — any file type,
+  any size, streamed through a buffer between two open channels (the
+  file family's unit prefixes and `fs_` reading, no load into the
+  workspace or the editor); within one unit the drive's own `c:`;
+  `$ del "name"` / `ren "old" "new"` / `fmt "name,id"` writing the
+  drive's command with the drive number its DOS wants (`r0:` on
+  CBDOS); the question before a scratch or a format (L3 ruled none
+  for the raw `$ "…"`: keep the raw form as it is); the keywords'
+  parse beside `$ [DEV] ["TEXT"]`; the size on each platform (C64 floor).
 
 - [x] **`make clean` must not cost the tests their M65Emu snapshots**
   (the operator, 2026-12-06: *"A make clean breaks make tests? That's not
