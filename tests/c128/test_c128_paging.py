@@ -21,8 +21,10 @@ PAUSE, LOCKS = 0x0A21, 0xF7
 
 
 def soon(emu):
-    """The next stop after three rows (the page's count, CSE's cell)."""
-    emu.memory[emu.sym("pg_rows")] = 3
+    """`d`'s block 64 bytes: more rows than a screenful (the prompt's
+    count stands at the prompt, screen.md § Paging)."""
+    emu.memory[emu.sym("block_size")] = 0x40
+    emu.memory[emu.sym("block_size") + 1] = 0
 
 
 def tap(emu, cell):
@@ -41,7 +43,7 @@ def test_a_screenful_stops_and_a_key_goes_on(at_prompt):
     emu = at_prompt
     tap(emu, NO_SCROLL)                         # the stops on
     soon(emu)
-    emu.inject_keys(b"I\r")
+    emu.inject_keys(b"D $2000\r")
     emu.run_until(emu.sym("pg_wait"), max_cycles=40_000_000)
     assert corner(emu) == MARK
     assert emu._cpu.p & 0x04 == 0               # interrupts on: the keys' scan runs
@@ -59,7 +61,7 @@ def test_no_scroll_switches_the_stops_and_the_kernals_pause_is_off(at_prompt):
     phys = emu.memory.phys
     assert emu.memory[emu.sym("pg_on")] & 0x80 == 0
     soon(emu)
-    type_line(emu, "I", 40_000_000)             # its rows: no stop
+    type_line(emu, "D $2000", 40_000_000)       # its rows: no stop
     assert corner(emu) != MARK
     tap(emu, NO_SCROLL)
     assert emu.memory[emu.sym("pg_on")] & 0x80
@@ -72,7 +74,7 @@ def test_no_scroll_at_a_stop_goes_on(at_prompt):
     emu = at_prompt
     tap(emu, NO_SCROLL)                         # the stops on
     soon(emu)
-    emu.inject_keys(b"I\r")
+    emu.inject_keys(b"D $2000\r")
     emu.run_until(emu.sym("pg_wait"), max_cycles=40_000_000)
     tap(emu, NO_SCROLL)                          # its steps run on to the prompt, free
     idle(emu, 40_000_000)                        #   (after the corner's flash)

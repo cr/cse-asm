@@ -469,7 +469,11 @@ at 0, before the row advances, `pg_stop`:
   read and `$DC00` and `$01` put back; `pg_up` the last poll's value),
   polled by `newline`, by the stop's wait and by main.s's key wait.
   Switched on while rows run, the next row is a stop (`pg_rows` := 1):
-  the key pauses at once.  Switched off at a stop, the rows go on.
+  the key pauses at once.  Switched on at the prompt, the prompt's
+  count stands (main.s's key wait puts `LAST_ROW` back after its poll):
+  the next command's first stop comes after a screenful, not after its
+  first row (the hardware walk, 2026-12-09).  Switched off at a stop,
+  the rows go on.
   Every switch flashes the corner (`pg_flash`): `>` and the cell's own
   character in turn, eight phases of six frames (`$D012` wrapping past
   line `$80`; ~1 s at 50 Hz), `>` inverted (bit 7) when the stops are

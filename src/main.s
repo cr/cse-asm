@@ -84,7 +84,7 @@
 .endif
         .import pg_vec                  ; screen.s: the page stop's RUN/STOP exit
 .ifdef PLATFORM_NOSCROLL
-        .import pg_poll                 ; screen.s: NO SCROLL, the paging's switch
+        .import pg_poll, pg_rows        ; screen.s: NO SCROLL, the paging's switch
 .endif
         .import cursor_row              ; screen.s: splash_row
 .ifdef PLATFORM_KERNAL_CHARSET
@@ -696,6 +696,8 @@ main_loop:
                                 ;   (main.md § NMI dispatch)
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll             ; NO SCROLL: the paging's switch
+        lda LAST_ROW            ; switched on here: the prompt's count
+        sta pg_rows             ;   stands, no pause (screen.md § Paging)
 .endif
         IO_KBHIT                ; kb buffer count (non-blocking kbhit)
         beq @wait

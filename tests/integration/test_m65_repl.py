@@ -1347,22 +1347,23 @@ def test_paging_is_off_until_no_scroll_switches_it(cse_m65_prg, m65_snapshot):
         return seen
 
     assert s.v("pg_on") & 0x80 == 0
-    e.memory[s.cell("pg_rows")] = 3
-    s.type("i", max_steps=6_000_000)            # free run: no stop
+    s.type("B $40")                            # 64 one-byte rows
+    s.type("d $2000", max_steps=20_000_000)     # free run: no stop
     assert corner() != 0x3E
     assert 0xBE in no_scroll()                  # `>` inverted: the stops on
     assert s.v("pg_on") & 0x80
-    e.memory[s.cell("pg_rows")] = 3
-    s.start("i")
-    e.run_until(e.sym("pg_wait"), max_cycles=6_000_000)
+    assert s.v("pg_rows") == s.height - 1       # the prompt's count stands
+    s.start("d $2000")
+    e.run_until(e.sym("pg_wait"), max_cycles=20_000_000)
     assert corner() == 0x3E
+    assert sum(":." in s.row(r) for r in range(s.height)) >= s.height - 2
     assert e._cpu.p & 0x04 == 0                 # interrupts on
-    s.keys(b" ", max_steps=6_000_000)           # a key: the next screenful
-    e.memory[s.cell("pg_rows")] = 3
-    s.start("i")
-    e.run_until(e.sym("pg_wait"), max_cycles=6_000_000)
+    e.inject_keys(b" ")                         # a key: the next screenful
+    e.run_steps(1)                              # (off pg_wait)
+    e.run_until(e.sym("pg_wait"), max_cycles=20_000_000)
     s.keys(bytes([0x51]), max_steps=6_000_000)  # `q`: the command ends
     assert corner() != 0x3E
+    s.type("B $10")
     seen = no_scroll()
     assert 0x3E in seen and 0xBE not in seen    # plain: off
     assert s.v("pg_on") & 0x80 == 0

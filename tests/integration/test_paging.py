@@ -187,6 +187,19 @@ class TestTheSwitch:
         assert MARK in seen and MARK | 0x80 not in seen  # plain: off
         assert emu.memory[emu.sym("pg_on")] & 0x80 == 0
 
+    def test_switched_on_at_the_prompt_the_first_stop_is_a_screenful(self, cse_prg):
+        """The switch at the prompt keeps the prompt's count: the next
+        command stops after a screenful, not after its first row (the
+        hardware walk, 2026-12-09: `$` stopped right after RETURN)."""
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        s.type("x")
+        self.press_f7(s)
+        s.start("m $2000")
+        to_stop(emu)
+        assert len(m_rows(emu)) >= ROWS - 2, m_rows(emu)
+
     def test_f7s_code_types_nothing(self, cse_prg):
         s = Session(cse_prg)
         row = s.e.screen_text(ROWS - 1)
