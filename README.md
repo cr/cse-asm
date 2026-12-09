@@ -614,8 +614,8 @@ stopped.
 | HOME | Cursor to the start of the row, after its `AAAA:` prompt |
 | SHIFT+CLR/HOME | Clear the row after its prompt, which stays (cursor up to an old `0820:.  a9 01     lda #$01`, CLR, retype); on a row without one, an empty prompt of the current address.  A new prompt keeps what its row held — RETURN runs an older command again, so a sequence of commands one below the other replays with RETURN, RETURN, …; SHIFT+CLR first gives an empty prompt, or what you type is followed by the old row's rest |
 | RUN/STOP | Switch to the editor |
-| Any key at a `>` | A command's rows stop after a screenful, with `>` in the bottom right corner: any key shows the next screenful, LINE FEED (C128; CTRL+J elsewhere) one more row, RUN/STOP ends the command — after `d` or `m` the prompt's address is the one after the last row shown, so RETURN goes on from there |
-| NO SCROLL (C128, MEGA65) | Paging off and on — off, the rows run through; switched on while they run, they stop at once |
+| Any key at a `>` | With paging on, a command's rows stop after a screenful, with `>` in the bottom right corner: any key shows the next screenful, LINE FEED (C128; CTRL+J elsewhere) one more row, RUN/STOP or `q` ends the command — after `d` or `m` the prompt's address is the one after the last row shown, so RETURN goes on from there |
+| NO SCROLL (C128, MEGA65), F7 (C64) | Paging on and off — off at start: the rows run through; on, they stop after a screenful, and switched on while they run, at once.  The bottom right corner shows the new state: `>` flashes four times, inverted for paging on, plain for off |
 | RUN/STOP+RESTORE | Break into running code; at the prompt, redraw |
 | RESTORE alone | Nothing, anywhere — it is easy to hit by accident; RUN/STOP+RESTORE breaks and redraws |
 | ESC (C128) | Then `x` switches to the other display, `4` to the VIC-II's 40 columns, `8` to the VDC's 80; ESC alone leaves the screen as it is |
@@ -1297,7 +1297,7 @@ whole map, your source text and CSE included.
     ; zp   0002-007f   126b free
     ; low  02a7-02ff    89b free
     ; low  0334-03ff   204b free
-    ; work 0800-96ff 36608b free
+    ; work 0800-95ff 36352b free
 
 | Region | Address | Use |
 |--------|---------|-----|

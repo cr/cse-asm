@@ -29,7 +29,7 @@ BLOCK = 256
 
 # build → (release PRG, budget in whole 256-byte blocks)
 BUDGET = {
-    "c64-6510":   (ROOT / "build/release/c64/cse-c64.prg",   80),   # ≤ 20 480 B (2026-12-08: Code review 12)
+    "c64-6510":   (ROOT / "build/release/c64/cse-c64.prg",   81),   # ≤ 20 736 B (2026-12-09: the paging's switch, F7)
     "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  118),   # ≤ 30 208 B (2026-12-09: the 80 x 50 layout across a resume)
     "c128-6510":  (ROOT / "build/release/c128/cse-c128.prg", 92),   # ≤ 23 552 B (2026-12-08: Code review 12; 93 since Code review 11)
 }
@@ -64,7 +64,7 @@ def test_release_prg_within_budget(release_built, build):
 # page raises the floor at a round's close; lowering it is a commit of
 # its own.
 RUNTIME_FLOOR = {
-    "c64-6510":  (ROOT / "build/release/c64/cse.map",  "BORDER", 0x9700),  # Code review 12 (was $9600)
+    "c64-6510":  (ROOT / "build/release/c64/cse.map",  "BORDER", 0x9600),  # the paging's switch, 2026-12-09 (was $9700)
     "c128-6510": (ROOT / "build/release/c128/cse.map", "KBSS",   0x8900),  # 1.8900: Code review 12 won a page; Code review 10 round A one, the name heap under the I/O nine, D and paging took one each
 }
 
