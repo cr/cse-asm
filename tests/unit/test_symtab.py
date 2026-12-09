@@ -168,13 +168,13 @@ class TestNameMatching:
         assert not _lookup(symt, mpu, mem, "foobarx")[0]
 
     def test_a_dotted_name_is_its_own(self, symt):
-        """Local labels: `.loop`, and `main.loop` is neither `main` nor `.loop`."""
+        """Local labels: `.loop`, and `main@loop` is neither `main` nor `.loop`."""
         mpu, mem = _setup_cpu(symt)
         _clear(symt, mpu, mem)
         _define(symt, mpu, mem, ".loop", 0x1020)
-        _define(symt, mpu, mem, "main.loop", 0xC010)
+        _define(symt, mpu, mem, "main@loop", 0xC010)
         assert _lookup(symt, mpu, mem, ".loop")[:2] == (True, 0x1020)
-        assert _lookup(symt, mpu, mem, "main.loop")[:2] == (True, 0xC010)
+        assert _lookup(symt, mpu, mem, "main@loop")[:2] == (True, 0xC010)
         assert not _lookup(symt, mpu, mem, "main")[0]
 
     def test_colliding_names_are_each_found(self, symt):

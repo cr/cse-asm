@@ -112,7 +112,7 @@ ignored.  The classes are the palette's indices:
 Letters are the screen codes `$01–$1A` and `$41–$5A`, digits
 `$30–$39`.  So `main: lda #$01 ; go` is a label (`main:`), a mnemonic
 (`lda`), the rest (a blank), a number (`#$01`) and a comment; `.org`
-first on a line is a directive, `.loop:` a label, `jmp main.loop`'s
+first on a line is a directive, `.loop:` a label, `jmp main@loop`'s
 operand a symbol, `sta $d020,x`'s `x` the rest.  A one-letter symbol
 (`ldx i`) reads as a register: the rest — unless a prefix precedes
 it: `lda #i` is a token of two cells and a symbol.  A symbol has a

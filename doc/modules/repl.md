@@ -1610,9 +1610,9 @@ commands.
 
 **Writing a flat address.**  At a line's start the prefix is
 recognised by its shape — hex digits, a dot, four hex digits, a
-colon.  In an argument a flat literal begins with a digit `0`–`9`
-(`0ffd.3000`), so that a dotted label (`a.beef`) stays a label; it is
-an expression factor of width FAR
+colon.  In an argument a flat literal is read by the same shape,
+whatever its first digit (`ffd.3000`, `800.0000`; a local label is
+`scope@name`, never dotted); it is an expression factor of width FAR
 ([expr.md § 32-bit values](expr.md#32-bit-values-m65)), so it combines
 with operators (`4.2000+$10`).  Only a row's prefix is read by shape,
 before the evaluator (`parse_flat_ptr1`).  CSE prints a
@@ -1833,9 +1833,9 @@ pointer put back first (`raw_p1 + 1` non-zero, [main.md § cse_nmi_handler](main
 
 **Writing a bank address** — the m65's rule.  At a line's start the
 prefix is recognised by its shape: hex digits, a dot, four hex digits,
-a colon (`f.e000:m` is a row, not a fill).  In an argument a bank
-address begins with a digit `0`–`9` (`m 0f.e000`, `@ 11.0200`), so
-that a dotted label (`a.beef`) stays a label.  CSE prints it in lower
+a colon (`f.e000:m` is a row, not a fill).  In an argument (`addr_arg`)
+and in `.org` a bank address is read by the same shape, whatever its
+first digit (`m f.e000`, `@ 11.0200`; `bank_lit`).  CSE prints it in lower
 case with the fewest digits before the dot.
 
 What differs from the m65 — the c128's values are 16-bit

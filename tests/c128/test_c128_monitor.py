@@ -416,8 +416,9 @@ def test_a_raw_access_reads_the_page_it_runs_in(at_prompt):
 
 
 def test_a_bank_literal_has_two_shapes(at_prompt):
-    """A row's prefix by its shape; an argument's begins with a digit,
-    so that a dotted label stays a label."""
+    """A row's prefix by its shape, and an argument's by the same shape:
+    `m f.e000` as printed (local labels are `scope@name`, the operator,
+    2026-12-09)."""
     emu = setup(at_prompt)
     kernal = bytes(emu._kernal_byte(0xE000 + k) for k in range(8))
     phys = emu.memory.phys
@@ -431,9 +432,9 @@ def test_a_bank_literal_has_two_shapes(at_prompt):
     type_line(emu, "\x91\x91")                             # RETURN on `11.2000:m 40 41 ...`
     assert bytes(phys[0x12000:0x12008]) == BANK1[:8]
     type_line(emu, "X")
-    type_line(emu, "M F.E000")                             # a label `f`, a local `e000`
-    assert any(r.startswith(";?expr") for r in screen(emu))
-    type_line(emu, "@ 0F.E000")
+    assert mem_row(emu, "M F.E000", "f.e000") == hexrow(kernal)   # as the prompt prints it
+    type_line(emu, "X")
+    type_line(emu, "@ F.E000")
     assert prompt(emu) == "f.e000:"
     type_line(emu, "X")
     type_line(emu, "M 14.0000")                            # no such bank: 14, and text after it

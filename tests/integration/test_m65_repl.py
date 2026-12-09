@@ -1405,3 +1405,14 @@ def test_no_scrolls_flash_keeps_the_corners_character_and_colour(s):
     assert colours == {base & 0x0F}, colours
     assert e.memory.read_flat(cell) == 0x1A
     assert e.memory.read_flat(col) & 0x0F == (base + 1) & 0x0F
+
+
+def test_a_flat_address_as_printed_parses_letter_first(s):
+    """repl.md § Banks (m65): a flat literal by its shape whatever its
+    first digit — `ffd.3000` as the prompt prints it, the attic's
+    `800.0000`, `0800.0000` (the operator, 2026-12-09; local labels are
+    `scope@name`)."""
+    for expr, val in (("ffd.3000", "$0ffd3000"), ("800.0000", "$08000000"),
+                      ("0800.0000", "$08000000"), ("a.beef", "$000abeef")):
+        s.type(f"? {expr}")
+        s.find("^; " + re.escape(val) + " ")

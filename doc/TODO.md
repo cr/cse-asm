@@ -19808,6 +19808,22 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-09) **A bank address as the prompt prints it**
+  (the final walk, the C128 core: `m f.d505` was `;?expr undef`, only
+  `0f.d505` worked; the operator: "It is unconceivable that f.0000 is
+  what the prompt says, but it fails parsing").  Local labels' join is
+  `@` now (`main@loop`; the operator chose it), so a dot between hex
+  digits is always an address: `x.yyyy` / `xx.yyyy` (m65 up to
+  `xxxx.yyyy`, the attic's `800.0000` included) whatever the first
+  digit — the REPL's arguments and the assembler alike (m65: `_ex_flat`
+  before the label path; c128: `bank_lit` takes a letter first).
+  `main.loop` no longer names a local.  README, assembler_syntax.md,
+  asm_src.md, expr.md, symtab.md, repl.md, hilite.md, glossary.md.
+  Tests: test_asm_src.py (`scope@name`), test_symtab.py,
+  test_m65_hilite.py, test_m65_repl.py
+  `test_a_flat_address_as_printed_parses_letter_first`,
+  test_c128_monitor.py (`m f.e000`) — red before.  Sizes +14 / +27 / +7.
+
 - [x] (fixed 2026-12-09) **A held RUN/STOP redrew at every NMI** (the
   final walk's M3, the MEGA65).  At a break of `nmis` (a 1 kHz CIA2
   timer), RUN/STOP+RESTORE broke in and at once redrew again and

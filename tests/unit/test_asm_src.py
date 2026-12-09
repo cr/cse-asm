@@ -139,8 +139,8 @@ MANUAL_TESTS = [
         0xC000, [0xA5, 0x10, 0x4C, 0x02, 0xC0]),
     _ok(".const from a label", ".org $c000\nstart: nop\n.const here start+1\n jmp here",
         0xC000, [0xEA, 0x4C, 0x01, 0xC0]),
-    _ok("qualified local from another scope",
-        ".org $c000\nmain:\n.loop: nop\nother:\n.loop: jmp main.loop\n jmp other.loop",
+    _ok("qualified local from another scope (scope@name)",
+        ".org $c000\nmain:\n.loop: nop\nother:\n.loop: jmp main@loop\n jmp other@loop",
         0xC000, [0xEA, 0x4C, 0x00, 0xC0, 0x4C, 0x01, 0xC0]),
     _ok(".db byte range edges", ".org $c000\n.db 255, -1, -128, 0\n.dw 256",
         0xC000, [0xFF, 0xFF, 0x80, 0x00, 0x00, 0x01]),
@@ -261,8 +261,8 @@ def test_label_after_branch(as_syms):
     wrong values for every later label."""
     cpu, mem = _assemble(as_syms, ".org $8000\nmain: ldx #20\n.l: dex\n  bne .l\n.b: rts")
     assert list(mem[0x8000:0x8006]) == [0xA2, 0x14, 0xCA, 0xD0, 0xFD, 0x60]
-    assert _lookup(as_syms, cpu, mem, "main.l") == 0x8002
-    assert _lookup(as_syms, cpu, mem, "main.b") == 0x8005
+    assert _lookup(as_syms, cpu, mem, "main@l") == 0x8002
+    assert _lookup(as_syms, cpu, mem, "main@b") == 0x8005
 
 
 # ── Direct asm_line calls (single-line REPL `.` command path) ───────────────
@@ -401,7 +401,7 @@ _G24 = _G23 + "x"                           # 24 chars
 def test_a_23_char_global_and_local_are_taken(as_syms):
     cpu, mem = _assemble(as_syms, f".org $c000\n{_G23}:\n.{_G23}: nop\n jmp .{_G23}")
     assert list(mem[0xC000:0xC004]) == [0xEA, 0x4C, 0x00, 0xC0]
-    assert _lookup(as_syms, cpu, mem, f"{_G23}.{_G23}") == 0xC000
+    assert _lookup(as_syms, cpu, mem, f"{_G23}@{_G23}") == 0xC000
 
 
 def test_a_24_char_global_is_too_long_and_not_defined(as_syms):

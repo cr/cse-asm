@@ -867,10 +867,18 @@ _ex_ovfl:
         ; is_ident's other characters are no start: a digit went to
         ; parse_decimal, and '.' is below 'A'.
 @chk_label:
-        jsr is_ident            ; letters (folded), digits, '.': C = 0
+        jsr is_ident            ; letters (folded), digits, '@': C = 0
         bcs @err_expected
         cmp #$41
         bcc @err_expected
+.ifdef PLATFORM_WIDE
+        jsr _ex_flat            ; a flat literal by its shape, a letter
+        bcs :+                  ;   first too (ffd.3000: expr.md)
+        rts
+:       ldy #0                  ; not one: the label, its letter again
+        lda (expr_ptr),y
+        jsr is_ident
+.endif
 
 ; ── label ─────────────────────────────────────────────
         ldx expr_ptr            ; (A = the letter)
@@ -1025,7 +1033,8 @@ _ex_ovfl:
 ; hex digits valued up to $FFF (the bank word), a dot, exactly four
 ; hex digits.  C=0: parsed — expr_val = the 28-bit address, FAR,
 ; expr_ptr past it.  C=1: not that shape (expr_ptr kept; the caller
-; reads a decimal).  The first character is a digit (the caller's).
+; reads a decimal or a label).  The first character a hex digit or a
+; letter (the callers': parse_decimal, the label path).
 ; ═══════════════════════════════════════════════════════════
 .proc _ex_flat
         jsr _ex_zero
@@ -1101,7 +1110,8 @@ _ex_ovfl:
 
 ; ═══════════════════════════════════════════════════════════
 ; is_ident — C=0 iff A (folded by symtab.s's fold_char_a, returned in
-; A) is an identifier character: a letter, a digit or '.'.  Keeps X, Y.
+; A) is an identifier character: a letter, a digit or '@' (a local's
+; join, scope@name).  Keeps X, Y.
 ; ═══════════════════════════════════════════════════════════
 is_ident:
         jsr fold_char_a
@@ -1113,7 +1123,7 @@ is_ident:
         bcc @chkp
         cmp #$3A
         bcc @yes
-@chkp:  cmp #$2E
+@chkp:  cmp #'@'
         beq @yes
         sec
         rts

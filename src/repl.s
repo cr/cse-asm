@@ -2737,16 +2737,13 @@ empty:  lda #0                  ; Z=1: empty
 
 .ifdef PLATFORM_C128
 ; bank_lit — a bank literal at rp_ptr (repl.md § Banks (c128)), blanks
-; first: hex digits beginning with 0-9 (`a.beef` stays a label), a
-; dot, four hex digits.  C=1 taken: rp_addr the offset, rp_flat $80 |
+; first: hex digits (a letter first too: `f.e000`, as printed; local
+; labels are scope@name), a dot, four hex digits.  C=1 taken: rp_addr the offset, rp_flat $80 |
 ; the bank, rp_ptr past it; C=0 none.  `addr_arg`'s and the assembler's
 ; `.org` (asm_lit).  Clobbers A, X, Y.
 bank_lit:
         jsr skip_sp_ptr1
         ldy #0
-        jsr hex_val_at_ptr1
-        cmp #10
-        bcs @no
         jsr parse_flat_ptr1     ; rp_addr, rp_flat; Y = its length
         bcs @no
         tya

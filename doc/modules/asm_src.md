@@ -278,7 +278,7 @@ open; then `process_line` runs for each line `ed_read_line` returns.
 
 **Pass 0:** collect labels and constants, compute sizes.
 - Labels: `name:` → `sym_define(name, asm_pc)` (through `_sym_def`); `.name:` → stored as
-  `scope.name`.  Constants: `.const name expr`.
+  `scope@name`.  Constants: `.const name expr`.
 - Instructions: rebuilt as PETSCII in `_insn_buf`, assembled by
   `asm_line` into the scratch `_insn_out`; the bytes go through
   `_emit_byte`, which on pass 0 only advances `asm_pc`.
@@ -431,7 +431,8 @@ after a `.const` name) is not restored.
 3. **Instruction.**  Otherwise the mnemonic word (at most 8
    characters) and, after one space, the operand are copied into
    `_insn_buf`, each local reference `.name` in the operand expanded
-   to `scope.name` (a dot inside a name — `main.loop` — is left
+   to `scope@name` (a dot after a name's character — `f.d505`, an
+   address — is left
    alone).  Inside quotes nothing is expanded and a `;` is a
    character, not the comment: the copy keeps a quote state
    (`_as_q`), and the first character after an opening quote is
@@ -494,7 +495,7 @@ shared scratch `asm_tmp`/`asm_tmp2` (the complement of the count
 | `_out_lo`, `_out_hi` | 2 + 2 | `.out`: the file's lowest byte and the end of its highest (exclusive; 0: no byte yet), from its segments; directly after `_min_pc` / `_max_pc` (asserted) |
 | `_line_buf` | 40 | the line `ed_read_line` returns ([`LINE_MAX`](../platform_layer.md#display) + 1; 80 on m65) |
 | `_scope_name` | 24 | last global label (≤ 23 chars + NUL) |
-| `_full_label` | 48 | `scope.local` (≤ 23 + `.` + ≤ 23 + NUL); also `_insn_out`, `asm_line`'s output scratch |
+| `_full_label` | 48 | `scope@local` (≤ 23 + `@` + ≤ 23 + NUL); also `_insn_out`, `asm_line`'s output scratch |
 | `_insn_buf` | 58 | instruction text: mnemonic word ≤ 8 + space + operand with locals expanded, NUL — `@put` refuses the 58th byte with `too long` |
 | `_eb_idx` | 1 | `.bas` string length; `.bin` reuses it as `_bin_m`, its type and placing ([§ `.out` and `.bin`](#out-and-bin); never live at once) |
 | `_eb_end` | 1 | `.bas`: the string's closing quote, 0 when the line ends inside it, $FF without a string; an instruction's operand copy reuses it as `_as_q`, its quote state (never live at once) |

@@ -47,14 +47,17 @@ Local labels (dot prefix) are scoped to the last preceding global
 label and stored as `global.local` in the symbol table.  A reference
 to a local label with no global label above it is `;?N: exp val`;
 start the source with a global label before the first local one.  A
-label that breaks the grammar — `a_b:`, `5x:`, `a.b:`, `.:` — is
+label that breaks the grammar — `a_b:`, `5x:`, `a.b:`, `a@b:`, `.:` — is
 `;?N: exp id` and is not defined.
 
 **References.**  In an operand or expression a name is a global
 (`main`), a local of the current scope (`.loop` — the assembler
 prefixes the current global), or a *qualified* local of any scope
-(`main.loop`).  Only a dot that starts a name gets the scope prefixed;
-a dot inside a name never does.
+(`main@loop`, the scope and the local joined by `@`).  Only a dot that
+starts a name gets the scope prefixed; a dot between hex digits —
+`f.d505`, `4.2000`, `800.0000` — is a bank or flat address (the
+operator, 2026-12-09: the prompt's spelling is an address everywhere;
+local labels moved from `.` to `@`, so `main.loop` no longer names one).
 
 **One definition.**  A name is defined once in a source: a second
 definition of it — a label, a local label in the same scope, a

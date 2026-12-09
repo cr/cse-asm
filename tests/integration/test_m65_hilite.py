@@ -119,7 +119,7 @@ SOURCE = (b"main:\xa0lda #$01\xa0; a comment\r"
           b".loop:\xa0sta $d020,x\r"
           b"\xa0.org $c000\r"
           b"msg:\xa0.str \"hi; there\"\xa0// two\r"
-          b"\xa0jmp main.loop\r"
+          b"\xa0jmp main@loop\r"
           b"\xa0lda msg,y\xa0; sym, reg\r"
           b"\xa0lda #<$2233\xa0+ #>msg\r"
           b"\xa0// note\r"
@@ -151,7 +151,7 @@ def test_the_model_reads_hilite_mds_examples():
     assert classes(num) == [KEYWORD] * 3 + [DEFAULT] + [NUMBER] * 7
     sym = [0x0C, 0x04, 0x01, 0x20, 0x23, 0x3E, 0x06, 0x0F, 0x0F]
     assert classes(sym) == [KEYWORD] * 3 + [DEFAULT] + [SYMBOL] * 5
-    # `jmp main.loop`'s operand a symbol, `sta $d020,x`'s `x` the rest (a
+    # `jmp main@loop`'s operand a symbol, `sta $d020,x`'s `x` the rest (a
     # one-cell word: a register)
     jmp = [0x0A, 0x0D, 0x10, 0x20, 0x0D, 0x01, 0x09, 0x0E, 0x2E, 0x0C, 0x0F, 0x0F, 0x10]
     assert classes(jmp) == [KEYWORD] * 3 + [DEFAULT] + [SYMBOL] * 9

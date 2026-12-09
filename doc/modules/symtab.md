@@ -379,7 +379,7 @@ documented limit, [assembler_syntax.md § `.inc`](../assembler_syntax.md#inc--in
 
 Local labels are handled by `asm_src.s`, not by `symtab.s`.  The
 assembler concatenates the scope prefix: `.loop` under `main:` is
-stored as `main.loop` in the symbol table.  From symtab's perspective,
+stored as `main@loop` in the symbol table.  From symtab's perspective,
 it's just a longer name — no special scoping logic.
 
 The scope byte's bits 5-0 are reserved but unused.

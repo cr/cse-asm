@@ -857,7 +857,8 @@ A label ends with `:`.  A global label is a letter followed by
 letters and digits; a local label is a dot followed by letters and
 digits.  At most 23 characters (for a local, after the dot); no
 underscore — the keyboard has none.  Refer to another global's local
-as `main.loop`.  Put a global label before the first local one: a
+as `main@loop` (the `@` joins a local to its global; a dot between hex
+digits is an address: `f.d505`, `4.2000`).  Put a global label before the first local one: a
 reference to a local with no global above it is `;?N: exp val`.
 
 A name is defined once: a second label or constant of the same name
@@ -1187,8 +1188,9 @@ are the KERNAL's own, with four more:
 | `10.2000` … `13.2000` | RAM 0–3 raw: each bank's own bytes, with nothing in the way — `11.0200` is RAM 1's own page 2, which no KERNAL bank shows |
 
 - Bank numbers are hex.  A row's prefix is as CSE prints it
-  (`f.e000:m`); in an argument a bank address begins with a digit, so
-  that it is not taken for a label: `m 0f.e000`, `@ 11.0200`.
+  (`f.e000:m`), and an argument takes it as printed: `m f.e000`,
+  `@ 11.0200` — hex digits, a dot, four hex digits are always an
+  address (a local label is `main@loop`).
 - `m`, `d`, `.`, `h`, `f` and `T` work at either kind; the prompt and
   every row show the kind (`1.2000:`), and `+` / `-` run on into the
   next bank.

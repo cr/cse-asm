@@ -1710,7 +1710,8 @@ BASIC_REM = $8F
 ; C=0 iff (sym_name) is a valid label: a letter then letters/digits
 ; (global), or '.' then one or more letters/digits (local).  The name is
 ; already folded to $41-$5A (_name_cut), so is_ident's letters are
-; these; its '.' is refused past the first.  Clobbers A, Y.
+; these; a '.' past the first and an '@' (the local join, is_ident's)
+; are refused.  Clobbers A, Y.
 .proc _name_ok
         ldy #0
         lda (sym_name),y
@@ -1726,6 +1727,8 @@ BASIC_REM = $8F
         beq @r                  ; the end: good (C=0 from is_ident)
         cmp #'.'
         beq @r                  ; a dot inside: bad (C=1 from the cmp)
+        cmp #'@'
+        beq @r                  ; the join typed: bad (C=1 from the cmp)
         jsr is_ident
         bcs @r                  ; not a letter or digit: bad
         iny
@@ -1756,7 +1759,7 @@ BASIC_REM = $8F
         lda #0                  ; 24th char copied → too long:
         sta _scope_name         ; drop the scope, define nothing
 @long:  jmp _too_long_err
-@local: ; Local label: build "scope.name" in _full_label
+@local: ; Local label: build "scope@name" in _full_label
         ldx #0
 @sc:    lda _scope_name,y
         beq @sc_done
@@ -1765,8 +1768,8 @@ BASIC_REM = $8F
         iny
         bne @sc
 @sc_done:
-        lda #'.'
-        sta _full_label,x
+        lda #'@'                ; the join (a dot between hex digits is an
+        sta _full_label,x       ;   address: assembler_syntax.md § Labels)
         inx
         ldy #1                  ; skip the '.' prefix in sym_name
 @lc:    lda (sym_name),y
@@ -1870,7 +1873,7 @@ BASIC_REM = $8F
         beq @asm_insn
 
         ; Operand: copy into _insn_buf after a space, expanding each
-        ; local reference `.name` to `scope.name` — outside quotes: in
+        ; local reference `.name` to `scope@name` — outside quotes: in
         ; them `;` and `.` are characters, and the first character
         ; after the opening quote is taken whatever it is (`"""` is the
         ; quote; expr.md § Character literals).  @put bounds every
@@ -1893,8 +1896,8 @@ BASIC_REM = $8F
         bne @ecp                ; (always)
 @dot:   cmp #'.'
         bne @ecp
-        ldx _ib_idx             ; a dot inside a name (main.loop) is
-        lda _insn_buf-1,x       ; qualified: no scope prefix
+        ldx _ib_idx             ; a dot after a name's character (f.d505,
+        lda _insn_buf-1,x       ;   an address) is no local: as it is
         jsr is_ident
         bcc @ecp
         iny
@@ -1903,10 +1906,14 @@ BASIC_REM = $8F
         bcs @ecp
         ldy #0
 @sc2:   lda _scope_name,y
-        beq @ecp
+        beq @join
         jsr @put
         iny
         bne @sc2                ; (always: a scope name is short)
+@join:  lda #'@'                ; scope@name: the join for the dot
+        jsr @put
+        jsr expr_adv            ; past the dot (Z = 0)
+        bne @exp
 @inq:   dex                     ; 2 → 1: the first character, taken
         bne @q1
         cmp #'"'                ; 1: a quote closes them (X = 0)

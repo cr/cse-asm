@@ -225,9 +225,10 @@ below the c64's 8 bytes a pending operator
 
 The flat literal is the REPL's ([repl.md § Banks](repl.md#banks-m65)): one to four hex
 digits with a value up to $FFF, a dot, exactly four hex digits — `4.2000`,
-`0ffd.3000` (a leading digit, so `ffd.3000` stays a label).  Digits
-not in that shape are a decimal number (`4.200` is `4`,
-the parse stopping at the dot).
+`ffd.3000`, `800.0000` (the attic), `0800.0000` — read by its shape
+whether it begins with a digit or a letter (`_ex_flat`, tried before a
+decimal and before a label).  Digits not in that shape are a decimal
+number (`4.200` is `4`, the parse stopping at the dot).
 
 `expr_wide` has a third value: 0 ZP, 1 ABS, 3 **FAR** (bit 1: the
 value, or a factor it came from, is above $FFFF; FAR implies ABS, so
@@ -366,8 +367,9 @@ operator peek fails, `expr_ptr` stays where `skip_sp` last parked it.
 - `expr_wide` is reset to 0 at the start of each `expr_eval` call.
   No contamination from previous calls.
 - Label characters: a label starts with a letter and continues with
-  letters, digits and `.`.  A `.name` local reference reaches expr
-  already rewritten to `scope.name` by asm_src (`_insn_buf` rebuild); a
+  letters, digits and `@` (a local's join, `scope@name`).  A `.name`
+  local reference reaches expr already rewritten to `scope@name` by
+  asm_src (`_insn_buf` rebuild); a
   `.` at the start of a factor is `ERR_EXPECTED`.  Letters are PETSCII
   $41–$5A (the unshifted letter keys); a shifted letter ($C1–$DA) is
   folded to $41–$5A **in the input text** and then matches.  No
