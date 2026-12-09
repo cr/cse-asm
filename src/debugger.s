@@ -44,7 +44,7 @@
         .export save_userland_state, restore_userland_state
         .export run_user
 .ifdef PLATFORM_BANK_STATE
-        .export run_bank, seed_bank_state, bank_state_swap
+        .export run_bank, seed_bank_state, bank_state_swap, um_layout_live
         .export far_map, seed_rest
 .endif
 .ifdef PLATFORM_ZP_SWAP
@@ -205,8 +205,9 @@ um_view:        .res VIEW_LEN
 um_kmap:        .res 4          ; the program's KERNAL map record and
 um_sysflags:    .res 1          ;   its SYSFLAGS: its bank state
 um_vec:         .res 6          ; its IIRQ, IBRK and INMI (0.0314-0319)
-um_vic:         .res 6          ; its $D020 $D021 $D070 and its character
-                                ;   pointer $D068-$D06A (vic_sel)
+um_vic:         .res 24         ; its $D020 $D021 $D070, its character
+                                ;   pointer $D068-$D06A and its text
+                                ;   layout and HOTREG (vic_sel)
 um_aud:         .res 1          ; its $D711: the audio DMA, paused while CSE
                                 ;   has the machine (bank_state_swap)
 um_spd:         .res 2          ; its $D031 and $D054: bit 6 of each, FAST and
@@ -402,9 +403,17 @@ kmap_cse_rec:
 vic_sel:                        ; the display's selection, um_vic's order
         .byte $20, $21, $70     ;   (VIC_BASE offsets: border, background,
         .byte $68, $69, $6A     ;   palette banks; the character pointer —
-VIC_SEL_LEN = * - vic_sel       ;   not $D018, a hot register: its write
+                                ;   not $D018, a hot register: its write
                                 ;   would re-derive the screen pointer too,
-                                ;   which 80 x 50 keeps in bank 4)
+                                ;   which 80 x 50 keeps in bank 4); the
+        .byte $58, $59, $5A, $5B, $5C   ; text layout a $D031 write with
+        .byte $5E, $5F, $60, $61, $62, $63, $64, $65  ; HOTREG on re-derives:
+        .byte $6C, $6D, $6E     ;   line step, counts, scales, the screen,
+        .byte $7B               ;   colour and sprite pointers, the rows;
+        .byte $5D               ;   last, HOTREG: the resume writes it first
+VIC_SEL_LEN = * - vic_sel
+        .assert VIC_SEL_LEN = 24, error, "um_vic: one byte per vic_sel entry"
+        .assert * - vic_sel = 24, error, "si_img: the layout runs at um_vic + 6, 11, 19, 22, 23"
 .segment "CODE"
 
 .endif
@@ -811,6 +820,22 @@ bank_state_swap:
         sec
         KCALL SYSFLAGS
         sta um_sysflags
+        rts
+
+; ── um_layout_live (m65) ─────────────────────────────────────────────
+; The program's saved text layout := the live one (vic_sel's layout
+; entries, not HOTREG): a mode switch at the prompt (ESC 4 / 5 / 8) is
+; the machine's, so the next start or resume is in the new mode, not
+; in the layout the last break captured (debugger.md § run_user).
+; Clobbers: A, X, Y.
+um_layout_live:
+        ldx #VIC_SEL_LEN - 2    ; from $D07B down to $D058 (index 6)
+@l:     ldy vic_sel,x
+        lda VIC_BASE,y
+        sta um_vic,x
+        dex
+        cpx #6 - 1
+        bne @l
         rts
 .endif
 
@@ -1318,12 +1343,16 @@ peek_far:
 ; the resume installs; else C=0, the pointer as it was (debugger.md
 ; § swap_image).  Clobbers: A, Y.
 .segment "RODATA"
-SI_RUNS = 6                     ; runs 0-1 in bank 0, 2-5 in the I/O (FFD.3xxx)
+SI_RUNS = 11                    ; runs 0-1 in bank 0, 2-10 in the I/O (FFD.3xxx)
 si_hi:   .byte $01, $03, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI
+         .byte IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI, IO_FLAT_HI
 si_lo:   .byte $1C, $14, $20, $70, $30, $68   ; 0.011C 0.0314 $D020 $D070 $D030 $D068
-si_n:    .byte 4, 6, 2, 1, 1, 3
+         .byte $58, $5E, $6C, $7B, $5D        ; the layout (vic_sel's order)
+si_n:    .byte 4, 6, 2, 1, 1, 3, 5, 8, 3, 1, 1
 si_img:  .byte <um_kmap, <um_vec, <um_vic, <(um_vic + 2), <BP_ABS(um_d030), <(um_vic + 3)
+         .byte <(um_vic + 6), <(um_vic + 11), <(um_vic + 19), <(um_vic + 22), <(um_vic + 23)
 si_imh:  .byte >um_kmap, >um_vec, >um_vic, >(um_vic + 2), >BP_ABS(um_d030), >(um_vic + 3)
+         .byte >(um_vic + 6), >(um_vic + 11), >(um_vic + 19), >(um_vic + 22), >(um_vic + 23)
 .segment "CODE"
 swap_image:
         ldy #SI_RUNS - 1

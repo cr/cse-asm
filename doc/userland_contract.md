@@ -216,7 +216,13 @@ The four tiers, for a program run under CSE on the MEGA65
   its own copy of the boot colours, meanwhile); its **character set**
   — the character pointer `$D068–$D06A`, wherever a `$D018` write (the
   KERNAL's `$0E` / `$8E` among them) or a store of its own put it —
-  likewise, so a font of its own at any address survives; `$D018`
+  likewise, so a font of its own at any address survives; its **text
+  layout** — what a `$D031` write with HOTREG on re-derives: the line
+  step, the character count and scales (`$D058–$D05C`, `$D05E`), the
+  screen and colour pointers (`$D060–$D065`), the sprite pointer
+  (`$D06C–$D06E`), the display rows (`$D07B`) — and HOTREG itself
+  (`$D05D`), likewise, so 80 × 50's screen in bank 4 comes back where
+  it was; `$D018`
   itself is not written back (a hot register: its write would
   re-derive the screen pointer too, which 80 × 50 keeps in bank 4),
   so a program that later writes another hot register re-derives the
@@ -229,10 +235,10 @@ The four tiers, for a program run under CSE on the MEGA65
   premise's); the **CPU speed bits** — `$D031` bit 6 (FAST) and `$D054`
   bit 6 (VFAST), likewise, CSE running at 40 MHz meanwhile: `$D054`'s
   bit merged back at every resume, `$D031`'s only when it differs from
-  CSE's (a `$D031` write re-derives the display, recorded: so a program
-  that runs with FAST off resumes in a re-derived text mode — in 80 × 50
-  on a real MEGA65 that shows 25 of its 50 rows until the program sets
-  its own display or the next break); a speed set with `POKE 0,64` /
+  CSE's, and before the text layout goes back: a `$D031` write with
+  HOTREG on re-derives the layout from the legacy registers (recorded),
+  which the layout's restore then overwrites, so a program that runs
+  with FAST off resumes in its own display, 80 × 50 included; a speed set with `POKE 0,64` /
   `POKE 0,65` shows in no register CSE can read (`m65_machine.json`)
   and is left as it is; the **interrupt vectors** `IIRQ`, `IBRK` and `INMI`
   (`$0314–$0319`), likewise: while CSE has the machine the KERNAL's

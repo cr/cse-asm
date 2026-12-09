@@ -1199,6 +1199,30 @@ def session(cse_m65_prg, m65_snapshot):
     return M65Session(cse_m65_prg, m65_snapshot)
 
 
+def test_a_slow_program_resumes_in_its_80x50_layout(session):
+    """userland_contract.md § 2 On m65 (the text layout): in 80 × 50
+    a program that clears FAST with HOTREG off (README's rule) breaks
+    and resumes with its screen still in bank 4: the resume writes
+    $D031 (FAST differs from CSE's) before it puts the layout back, and
+    HOTREG is the program's again — not the re-derived $0800 under the
+    KERNAL's pages (the hardware walk's W3, 2026-12-09)."""
+    s = session
+    s.mode("5")
+    assert s.e.memory[0xD062] == 0x04, "not in 80 x 50"
+    code = [0xAD, 0x5D, 0xD0, 0x29, 0x7F, 0x8D, 0x5D, 0xD0]   # HOTREG off
+    code += [0xAD, 0x31, 0xD0, 0x29, 0xBF, 0x8D, 0x31, 0xD0]  # FAST off
+    code += [0x00, 0x42]                                       # BRK
+    for k, reg in enumerate((0xD060, 0xD061, 0xD062, 0xD05D)):  # LDA reg · STA $1700+k
+        code += [0xAD, reg & 0xFF, reg >> 8, 0x8D, k, 0x17]
+    s.poke(USER, code + [0x60])
+    s.type(f"j ${USER:04x}")
+    assert s.v("dbg_reason") == DBG_BRK
+    s.type("c")
+    assert s.v("dbg_reason") == DBG_RTS
+    assert s.peek(0x1700, 3) == [0x00, 0x08, 0x04], "the screen re-derived out of bank 4"
+    assert s.peek(0x1703)[0] & 0x80 == 0, "HOTREG not the program's"
+
+
 def test_cse_runs_with_e_set_after_a_break_with_e_clear(session):
     """main.md § cse_brk_handler: take_break sets E (`see`) whatever
     the program left; the program's E is in reg_p."""

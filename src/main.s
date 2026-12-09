@@ -127,6 +127,7 @@ set_charset = vic_reset                 ;   whole text mode (main.md § Layer 1)
         .importzp step_state, step_remaining    ; zp.s
 .ifdef PLATFORM_BANK_STATE
         .import seed_bank_state         ; debugger.s: take_break's session end
+        .import um_layout_live          ; debugger.s: a mode switch's layout
         .import log_warn, str_stk_0, str_map_warn ; take_break's rows
         .importzp um_map                ; zp.s: the stub's miss marker
         .import expr_reset              ; expr.s: no bank, no 32-bit opt-in
@@ -721,6 +722,9 @@ main_loop:
         cmp #'8'
         bne @no_esc
 @mode:  jsr screen_mode_set
+  .ifdef PLATFORM_BANK_STATE
+        jsr um_layout_live      ; the program's layout follows the mode
+  .endif
         jmp cse_refresh         ; (SP reset: this frame is dropped)
 @no_esc:                        ; A = main_key
   .ifdef PLATFORM_HELP

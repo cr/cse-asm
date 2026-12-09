@@ -1461,6 +1461,15 @@ the map it was started in.  The simple ways to use other banks need
 none of that: 32-bit pointers (`lda [$fb],z`) and DMA for data, the
 KERNAL's `JSRFAR` for code.
 
+**On the MEGA65 in 80 × 50, a program writes `$D031` only with
+HOTREG off** (`$D05D` bit 7 clear) and leaves it off — a speed change
+through FAST included.  With HOTREG on, a `$D031` write (and turning
+HOTREG on) re-derives the text layout from the VIC-II registers:
+80 × 50's screen moves from bank 4 to `$0800`, and the KERNAL's next
+output runs over its own pages — the machine crashes, under BASIC 65
+as under CSE.  CSE puts the layout back at every resume, so the speed
+round trip itself is safe.
+
 ## Error and warning messages
 
 CSE uses a BASIC-style `;?<tag>` for errors and `;!<tag>` for

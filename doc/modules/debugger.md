@@ -140,10 +140,14 @@ cold start's from `vec_buf` in their place: the KERNAL's IRQ handler,
 CSE's BRK and NMI entries) and, for the loop's last four bytes, the
 KERNAL's map record `0.011C–011F` (`um_kmap`, the CSE map written in
 its place); then `$D030` (`um_d030`, the premise's `$64` in its
-place); the display's selection — `$D020`, `$D021`, `$D070` and the
-character pointer `$D068–$D06A` (`um_vic`, in `vic_sel`'s order; not
-`$D018`, a hot register) — before the hygiene's `vic_reset` and `theme_apply`
-write CSE's; the audio DMA's control `$D711` (`um_aud`), then its
+place); the display's selection and layout — `$D020`, `$D021`,
+`$D070`, the character pointer `$D068–$D06A`, and the layout a
+`$D031` write with HOTREG on re-derives: `$D058–$D05C`, `$D05E–$D065`
+(the line step, the character count and scales, the screen and colour
+pointers), the sprite pointer `$D06C–$D06E`, the display rows `$D07B`,
+and HOTREG's own `$D05D` (`um_vic`, in `vic_sel`'s order; no hot
+register) — before the hygiene's `vic_reset` and `theme_apply` write
+CSE's; the audio DMA's control `$D711` (`um_aud`), then its
 `AUDEN` (bit 7) cleared — the DMA paused while CSE has the machine (M5;
 the enable reads back, `m65_machine.json`); the speed registers
 `$D031` and `$D054` (`um_spd`: their bit 6, FAST and VFAST), before
@@ -252,12 +256,16 @@ has pushed the mode on the kernel's stack):
    `rti`, from which `c` enters the program; on m65
    `reg_a`, `reg_x`, `reg_y`, `reg_z`, `reg_b` pushed and `jmp
    stub_user`, which installs the user's map and restores them;
-   before it, inside its `MAP` hold, `$D030`, the character pointer,
-   `$D070`, the background and the border (`um_vic`, last to first;
-   no hot register), the audio DMA's `$D711`
-   (`um_aud`), the speed — `$D054`'s VFAST merged back, `$D031`'s
-   FAST only when it differs (`um_spd`; a `$D031` write re-derives the
-   display) —, the CPU port, the
+   before it, inside its `MAP` hold, `$D030`; the speed — `$D054`'s
+   VFAST merged back, `$D031`'s FAST only when it differs (`um_spd`)
+   —, first, because a `$D031` write with HOTREG on re-derives the
+   layout from the legacy registers (in 80 × 50 the screen pointer
+   to bank 0, under the KERNAL's pages: its next `BSOUT` writes
+   80 × 50 rows over them; xmega65 and the MEGA65, 2026-12-09); then
+   the display's selection and layout (`um_vic`, last to first:
+   `$D05D` first, so what a HOTREG write re-derives is overwritten
+   by the layout after it; no hot register), the audio DMA's `$D711`
+   (`um_aud`), the CPU port, the
    KERNAL's map record (`um_kmap`) and `IIRQ`, `IBRK` and `INMI`
    (`um_vec`) are the user's again — the vectors inside the hold, so no IRQ finds
    the program's handler under CSE's map — and `E` is cleared (`cle`)
@@ -378,13 +386,25 @@ program's copy); `lens_ptr` the far pointer.  Y kept.
 `peek_user`'s tail (it copies `rp_ptr` into `lens_ptr` and falls in)
 and `repl.s::lens_peek`'s (the REPL's CPU lens, [repl.md § Banks](repl.md#banks-m65)).
 
+### um_layout_live (m65)
+**In:** none
+**Out:** `um_vic`'s text layout (`$D058–$D065`, `$D06C–$D06E`,
+`$D07B`; not HOTREG) := the live registers.  Called by `main_loop`
+after a mode switch (ESC 4 / 5 / 8): the mode is the machine's, so a
+start or resume after it uses the new mode's layout, not the one the
+last break captured — in 80 × 50 that one could point the screen at
+`$0800`, under the KERNAL's pages.
+**Clobbers:** A, X, Y.
+
 ### swap_image (m65)
 **In:** X = a far pointer's base-page offset, translated by
 `far_user` / `far_user_w` (its `lens_kind`).
 **Out:** C=1 when the translated address — offset, bank and megabyte,
 so a `MAP`ped alias counts as the cell it reaches — is a cell the bank
 state swaps; the pointer then addresses that cell's copy: `FFD.3020`,
-`FFD.3021`, `FFD.3070` (`um_vic`) and `FFD.3030` (`um_d030`);
+`FFD.3021`, `FFD.3070`, `FFD.3058–3065`, `FFD.3068–306A`,
+`FFD.306C–306E`, `FFD.307B` (`um_vic`) and
+`FFD.3030` (`um_d030`);
 `0.0314–0319` (`um_vec`) and `0.011C–011F` (`um_kmap`); else C=0 and
 the pointer as it was.  The lens kind is not consulted: a flat address
 never passes through `swap_image`.
@@ -396,10 +416,10 @@ REPL's CPU lens ([repl.md § Banks](repl.md#banks-m65), *The swapped
 cells*) and `peek_user` read and write through it, so a break's
 `m` shows the value the program had and an edit there is the value
 the resume installs.  `$00` / `$01` are the lens's own redirect
-(`userland_zp_buf`).  A table of six runs (RODATA, 30 bytes, five
-columns of six): the offset's high and low byte, the length, the
+(`userland_zp_buf`).  A table of eleven runs (RODATA, 55 bytes, five
+columns of eleven): the offset's high and low byte, the length, the
 copy's address low and high; the bank and megabyte are the run's
-place in it — runs 0–1 in bank 0, 2–5 in the I/O (`BANK_IO`,
+place in it — runs 0–1 in bank 0, 2–10 in the I/O (`BANK_IO`,
 `MB_IO`).
 
 ### arm_step_bp
@@ -432,7 +452,7 @@ bank state cells are § dbg_init's).
 | `step_next_hi` | 2 | yes (repl.s) | `step_next_pc` result, second stop |
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
-| `um_vic` | 6 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070` and `$D068–$D06A` (`vic_sel`'s order), captured with the bank state |
+| `um_vic` | 24 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070`, `$D068–$D06A`, `$D058–$D05C`, `$D05E–$D065`, `$D06C–$D06E`, `$D07B` and `$D05D` (`vic_sel`'s order), captured with the bank state; the resume writes them after its `$D031` write, `$D05D` first |
 | `um_font` | `FONT_LEN`: 3 (c64), 4 (c128) | no (debug labels: tests) | the program's font selection, swapped with the live one at every transition (CSE's while the program runs): c64 `$D018`, `$DD00` (bits 1–0 used), `$0291` (`font_swap`); c128 VM1 `$0A2C`, LOCKS `$F7` and COLOR `$F1` (bit 7 of these two), `$DD00` (bits 1–0 used; `c128_swap`); on c128 right after `um_d030`, as `font_premise` after `c128_premise`, so `seed_port` seeds the rest state and the font in `seed_c128`'s one loop |
 | `um_spd` | 2 (m65 only) | no (debug labels: tests) | the program's `$D031` and `$D054` (bit 6 of each: FAST, VFAST), captured at a break, put back by every resume (M5) |
 | `um_aud` | 1 (m65 only) | no (debug labels: tests) | the program's `$D711` (the audio DMA's control), captured at a break with its `AUDEN` then cleared, written back by every resume (M5) |

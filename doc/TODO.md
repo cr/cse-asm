@@ -19777,6 +19777,35 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-09) **m65, severe: a slow program in 80 × 50
+  crashed the MEGA65 at its resume** (the hardware walk's W3: random
+  colours, garbage in the screen's lower half, RUN/STOP+RESTORE dead).
+  With HOTREG on a `$D031` write — even of the same value — or turning
+  HOTREG on re-derives the VIC-IV's text layout from the legacy
+  registers; in 80 × 50 the screen pointer goes from `4.0800` to
+  `0.0800`, and the KERNAL's next output runs 80 × 50 rows over its own
+  pages (xmega65: `slowed 0036` at `0.16B0`, the function-key strings
+  at `0.0F80` overwritten).  Two causes: the walk's program wrote
+  `$D031` with HOTREG on (the program's: the README now states the
+  rule, HOTREG off and left off); and CSE's resume wrote `$D031` (FAST
+  differing from CSE's) with HOTREG on — `vic_reset` had set it — so a
+  correct program crashed too, at every `c`, `t`, `o`.  Fixed: the
+  resume writes the speed bits first, then `um_vic` — now 24 bytes, the
+  text layout `$D058–$D065`, `$D06C–$D06E`, `$D07B` and `$D05D` (HOTREG,
+  written first) added —, so the restore overwrites the re-derivation;
+  `swap_image` gets the five new runs (the monitor shows the program's
+  copies); a mode switch at the prompt (ESC 4 / 5 / 8) seeds the saved
+  layout from the live one (`um_layout_live`), or a start after ESC 5
+  installed the stale 80 × 25 layout.  Test: test_m65_debugger.py
+  `test_a_slow_program_resumes_in_its_80x50_layout` (red before: the
+  pointer `$000800`).  xmega65: W3's corrected program in 80 × 50
+  breaks, resumes slow (`after c 0036`) and returns, the screen in bank
+  4.  m65 +63 B (29 994), budget 117 → 118 blocks (e0ac2cd8).
+  - [ ] **Cleanup (filed with the raise):** win the block back — the
+    resume's two speed `eor` sequences and the two `vic_sel` loops
+    (`bank_state_swap`, `um_layout_live`) are candidates for one
+    shared loop; the next code review.
+
 - [x] (fixed 2026-12-09) **REPL rows: the new prompt row left
   uncleared, `c`'s output on its own row** (the hardware walk's W1 on
   the MEGA65: `11111c`; then the operator: "a matter of ownership").

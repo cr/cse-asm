@@ -793,7 +793,7 @@ user's registers, P and SP, in the user machine of
 | Platform | `PLAT_TO_USER` | User → kernel |
 |---|---|---|
 | c64 (the `BORDER` segment, below `$A000`: the user's `$01` is live here, [build_system.md § Main build pipeline](build_system.md#main-build-pipeline)) | `ldx reg_x` · `ldy reg_y` · `lda reg_a` · `asl in_userland` (the transition's `$40` → `$80`, A kept: an NMI before it is ignored, one at the `rti` breaks with the user's whole state) · `rti` | the vectors reach the handlers directly; `in_userland` = `$40` from their entry to `handler_finalize` (an NMI is ignored meanwhile) |
-| m65 | a `MAP` of the CSE map onto itself (the hold, below); a read of CIA2's `$DD0D` (an NMI CIA2 raised while CSE had the machine lets go of the NMI line: [userland_contract.md § 2 On m65](userland_contract.md#on-m65)); `in_userland`; `$D030`, the display's selection, the audio DMA's `$D711`, the speed bits (`$D054`'s VFAST merged, `$D031`'s FAST only when it differs), the CPU port, the KERNAL's map record and `IIRQ`, `IBRK`, `INMI` back to the program's; push `reg_a`, `reg_x`, `reg_y`, `reg_z`, `reg_b` and the program's `MAP` operands (offsets and masks) above the RTI frame; `E` (`cle` when `reg_p`'s bit 5 is clear); load the megabyte operands; `jmp stub_user` | the vectors reach the resident stub's BRK and NMI entries, which capture the user's bank state, restore the CSE map and base page and jump to the handlers |
+| m65 | a `MAP` of the CSE map onto itself (the hold, below); a read of CIA2's `$DD0D` (an NMI CIA2 raised while CSE had the machine lets go of the NMI line: [userland_contract.md § 2 On m65](userland_contract.md#on-m65)); `in_userland`; `$D030`, the speed bits (`$D054`'s VFAST merged, `$D031`'s FAST only when it differs: before the layout, which a `$D031` write with HOTREG on re-derives), the display's selection and text layout (`$D05D`, HOTREG, first), the audio DMA's `$D711`, the CPU port, the KERNAL's map record and `IIRQ`, `IBRK`, `INMI` back to the program's; push `reg_a`, `reg_x`, `reg_y`, `reg_z`, `reg_b` and the program's `MAP` operands (offsets and masks) above the RTI frame; `E` (`cle` when `reg_p`'s bit 5 is clear); load the megabyte operands; `jmp stub_user` | the vectors reach the resident stub's BRK and NMI entries, which capture the user's bank state, restore the CSE map and base page and jump to the handlers |
 
 **The user's bank state (m65).**  The debugger is transparent to the
 program's banking as it is to its registers: a break captures the
@@ -802,7 +802,9 @@ masks and megabytes), the CPU port (`$00`, `$01`) and `$D030` — and
 the resume installs exactly that state again; with it travel the
 display's selection (`$D020`, `$D021`, `$D070`) and the character
 pointer (`$D068–$D06A`: the font; `$D018`, a hot register, is not
-written back), the audio DMA's
+written back), the text layout a `$D031` write with HOTREG on
+re-derives (`$D058–$D065`, `$D06C–$D06E`, `$D07B`) and HOTREG
+(`$D05D`), the audio DMA's
 control (`$D711`, paused while CSE has the machine), the speed bits
 (`$D031` FAST, `$D054` VFAST) and the interrupt
 vectors `IIRQ`, `IBRK` and `INMI`, which CSE replaces by the cold

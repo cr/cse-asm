@@ -629,8 +629,19 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         sta in_userland
         lda um_d030
         sta D030_ROMBANK
-        ldx #VIC_SEL_LEN - 1        ; the display's selection, the font's
-                                    ;   pointer in it (no hot register)
+        lda VIC4_CTRL_C             ; its speed: VFAST ($D054 bit 6) merged
+        eor um_spd + 1              ;   in; FAST ($D031 bit 6) only when it
+        and #$40                    ;   differs — first: a $D031 write with
+        eor VIC4_CTRL_C             ;   HOTREG on re-derives the layout
+        sta VIC4_CTRL_C             ;   (m65_machine.json), which the
+        lda VIC3_CTRL_B             ;   program's, next, overwrites (80 x
+        eor um_spd                  ;   50's screen in bank 4, not $0800)
+        and #$40
+        beq :+
+        eor VIC3_CTRL_B
+        sta VIC3_CTRL_B
+:       ldx #VIC_SEL_LEN - 1        ; the display's selection and layout,
+                                    ;   HOTREG first (no hot register)
 :       ldy vic_sel,x
         lda um_vic,x
         sta VIC_BASE,y
@@ -638,18 +649,6 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         bpl :-
         lda um_aud                  ; the audio DMA as the program left it
         sta AUD_CTRL
-        lda VIC4_CTRL_C             ; its speed: VFAST ($D054 bit 6) merged
-        eor um_spd + 1              ;   in; FAST ($D031 bit 6) only when it
-        and #$40                    ;   differs — a $D031 write re-derives
-        eor VIC4_CTRL_C             ;   the display (m65_machine.json)
-        sta VIC4_CTRL_C
-        lda VIC3_CTRL_B
-        eor um_spd
-        and #$40
-        beq :+
-        eor VIC3_CTRL_B
-        sta VIC3_CTRL_B
-:
         lda userland_zp_buf + CPU_DDR
         sta a:CPU_DDR
         lda userland_zp_buf + CPU_PORT
