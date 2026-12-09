@@ -4106,7 +4106,8 @@ rp_brk:
         adc #0
         sta rp_addr+1
         php                     ; C: wrapped past $FFFF
-        jsr newline
+        jsr store_curaddr       ; the row's next: a RUN/STOP at the
+        jsr newline             ;   page stop leaves the prompt there
         lda rp_cnt              ; count -= olen, at least 0
         sec
         sbc rp_tmp2
@@ -4222,7 +4223,8 @@ rp_brk:
         sta rp_cnt
         bcs :+
         dec rp_cnt+1
-:       jsr newline
+:       jsr store_curaddr       ; the row's next: a RUN/STOP at the
+        jsr newline             ;   page stop leaves the prompt there
         ; check addr wrap (addr < cols means wrapped)
         lda rp_addr
         cmp rp_save

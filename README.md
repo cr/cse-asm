@@ -614,7 +614,7 @@ stopped.
 | HOME | Cursor to the start of the row, after its `AAAA:` prompt |
 | SHIFT+CLR/HOME | Clear the row after its prompt, which stays (cursor up to an old `0820:.  a9 01     lda #$01`, CLR, retype); on a row without one, an empty prompt of the current address.  A new prompt keeps what its row held — RETURN runs an older command again, so a sequence of commands one below the other replays with RETURN, RETURN, …; SHIFT+CLR first gives an empty prompt, or what you type is followed by the old row's rest |
 | RUN/STOP | Switch to the editor |
-| Any key at a `>` | A command's rows stop after a screenful, with `>` in the bottom right corner: any key shows the next screenful, LINE FEED (C128; CTRL+J elsewhere) one more row, RUN/STOP ends the command |
+| Any key at a `>` | A command's rows stop after a screenful, with `>` in the bottom right corner: any key shows the next screenful, LINE FEED (C128; CTRL+J elsewhere) one more row, RUN/STOP ends the command — after `d` or `m` the prompt's address is the one after the last row shown, so RETURN goes on from there |
 | NO SCROLL (C128, MEGA65) | Paging off and on — off, the rows run through; switched on while they run, they stop at once |
 | RUN/STOP+RESTORE | Break into running code; at the prompt, redraw |
 | RESTORE alone | Nothing, anywhere — it is easy to hit by accident; RUN/STOP+RESTORE breaks and redraws |

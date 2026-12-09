@@ -2094,7 +2094,7 @@ the count).  At the stop:
 |---|---|
 | any key | the next screenful |
 | LINE FEED (C128; CTRL+J elsewhere) | one more row |
-| RUN/STOP | the command ends: a prompt on the next row.  What it was doing is abandoned as RUN/STOP+RESTORE abandons it — an assembly, a listing, a file it had open — but the screen stays |
+| RUN/STOP | the command ends: a prompt on the next row.  What it was doing is abandoned as RUN/STOP+RESTORE abandons it — an assembly, a listing, a file it had open — but the screen stays.  `d` and `m` leave the current address after the last row shown (they store it at every row), so the prompt, and RETURN on it ([§ Repeat](#repeat)), go on from there |
 | NO SCROLL (C128, MEGA65) | paging off: the rows run on |
 
 NO SCROLL switches the paging off and on at any time — at the prompt,

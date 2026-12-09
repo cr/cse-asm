@@ -106,6 +106,27 @@ class TestTheStop:
         assert PROMPT.match(emu.screen_text(ROWS - 1).rstrip())
         assert s.v("state") == 1                             # ST_REPL
 
+    @pytest.mark.parametrize("cmd", ["m", "d"])
+    def test_run_stop_leaves_the_address_after_the_last_row(self, cse_prg, cmd):
+        """repl.md § Paging: `d` and `m` stopped by RUN/STOP leave the
+        current address after the last row shown, so the prompt — and
+        RETURN on it, § Repeat — goes on from there (the hardware walk's
+        W9: it went back to the block's start)."""
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        emu.memory[0x2000:0x2100] = [0xEA] * 0x100           # nop: one byte a row
+        s.start(f"{cmd} $2000")
+        to_stop(emu)
+        rows = [emu.screen_text(r).rstrip() for r in range(ROWS)]
+        last = [r for r in rows if re.match(r"^[0-9a-f]{4}:[.m] ", r)][-1]
+        size = 8 if cmd == "m" else 1
+        after = int(last[:4], 16) + size
+        emu.inject_key(STOP)
+        s.idle()
+        assert emu.read_word(emu.sym("cur_addr")) == after
+        assert emu.screen_text(ROWS - 1).startswith(f"{after:04x}:")
+
     def test_every_prompt_starts_a_page(self, emu):
         emu.write_word(emu.sym("block_size"), 80)            # 10 rows a command
         for _ in range(4):
