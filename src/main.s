@@ -1414,7 +1414,22 @@ cse_nmi_handler:
         bvs @held               ; a transition (the hold delivered it at
 .endif                          ;   its EOM, or the tail): as RESTORE alone
         bmi @userland_nmi
-        ; Kernel mode: RUN/STOP+RESTORE wants the view back (m65: the
+        ; Kernel mode: one redraw per RUN/STOP press — while the key
+        ; is still held from the last (stop_cooldown, cleared by
+        ; main_loop's key wait), an NMI is RESTORE alone: a program's
+        ; CIA2 timer reaches the prompt again (main.md § NMI dispatch).
+        lda stop_cooldown
+.ifdef PLATFORM_C64
+        bne @back
+.endif
+.ifdef PLATFORM_C128
+        bne @back128
+.endif
+.ifdef PLATFORM_M65
+        bne @held
+.endif
+        inc stop_cooldown       ; this press is spent
+        ; RUN/STOP+RESTORE wants the view back (m65: the
         ; resident stub's stub_nmi read STOP for every NMI already).
         ; The NMI frame on stack is discarded by cse_refresh's
         ; `ldx reg_sp / txs`; debug context (if any) is preserved.

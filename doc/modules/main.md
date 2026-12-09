@@ -826,6 +826,15 @@ cannot tell RESTORE from an NMI a program's own handler passed on:
 with RUN/STOP held, a passed-on CIA2 timer NMI breaks as RESTORE
 would (a MEGA65, 2026-11-29).
 
+**One redraw per press.**  In kernel mode an NMI with RUN/STOP held
+redraws only when `stop_cooldown` is clear, and sets it: until the key
+is up (`main_loop`'s key wait clears it) a further NMI does nothing, as
+RESTORE alone — a program's CIA2 timer, whose NMIs reach the prompt
+again (below), would otherwise redraw at every tick while the user's
+finger is still on RUN/STOP (the hardware walk's M3, a MEGA65,
+2026-12-09).  An NMI break arms it the same way (repl.md §
+post_run_cleanup).
+
 **A program's CIA2 at the prompt.**  A CIA2 interrupt a program left
 enabled (a timer NMI) keeps firing while CSE has the machine; it
 reaches CSE's entry, which returns as for RESTORE alone, without

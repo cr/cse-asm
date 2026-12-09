@@ -766,6 +766,13 @@ pattern.  The drive is the unit prefix inside the quotes
 current one — and becomes the current one when it answers `00, ok`
 (a scratch answers `01`: done on that drive, the current one kept).
 
+On the MEGA65 the drives' DOS wants the drive number in a command:
+`$ "n0:name,id"` formats, `$ "r0:new=old"` renames (without the `0`
+the answer is `30,syntax error`).  A format works on the internal
+3.5" drive (about a minute); formatting a mounted D81 image hangs the
+machine — under BASIC 65 too: the core's, not CSE's — and only a reset
+gets out.
+
 ## Editor
 
 Press RUN/STOP to enter the editor from the REPL and back, or type

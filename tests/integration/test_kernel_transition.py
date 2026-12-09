@@ -1160,6 +1160,7 @@ class TestRefreshInEditor:
         s, e = session, session.e
         s.keys(b"\x03")                     # RUN/STOP → editor
         assert s.v("state") == 2
+        e.run_steps(40000)                  # the key up: its cooldown over
         self._stop(e, True)
         dirty = s.v("ed_dirty")
         e.press_restore()
@@ -1807,3 +1808,28 @@ def test_the_prompt_lets_go_of_a_programs_cia2_nmi(cse_prg):
     s.e._mem.cia2_nmi_latch = 0x81          # timer A, its NMI raised
     s.e.run_steps(2000)                     # the idle key wait
     assert s.e._mem.cia2_nmi_latch == 0, "CIA2 still holds the NMI line"
+
+
+def test_a_held_run_stop_redraws_once(session):
+    """main.md § NMI dispatch (one redraw per press): a redraw arms
+    stop_cooldown, and while it is armed — RUN/STOP still held — a
+    further NMI (a program's CIA2 timer, as on the MEGA65: the hardware
+    walk's M3, 2026-12-09) does nothing."""
+    s, e = session, session.e
+    s.type("x")
+    e.press_stop()
+    e.memory[0x91] = 0x7F                   # STKEY: the KERNAL scan's STOP down
+    e.press_restore()                       # the redraw
+    e.run_steps(200)
+    assert s.v("stop_cooldown"), "the redraw did not arm the cooldown"
+    s.idle()
+    e.memory[e.sym("stop_cooldown")] = 1    # the key still held (C64Emu does
+    e.memory[0x91] = 0x7F                   #   not keep STKEY across its idle)
+    for k, ch in enumerate(b"\x1a\x1a\x1a"):  # `zzz` on row 5
+        e.memory[0x0400 + 5 * 40 + k] = ch
+    e.press_restore()                       # STOP still held: nothing
+    e.run_steps(20000)
+    assert e.screen_text(5).startswith("zzz"), "a second redraw"
+    e.release_stop()
+    e.memory[0x91] = 0xFF
+    s.idle()

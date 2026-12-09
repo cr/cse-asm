@@ -19808,6 +19808,22 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-09) **A held RUN/STOP redrew at every NMI** (the
+  final walk's M3, the MEGA65).  At a break of `nmis` (a 1 kHz CIA2
+  timer), RUN/STOP+RESTORE broke in and at once redrew again and
+  again: since 031237b0's `$DD0D` poll the timer's NMIs reach CSE's
+  entry at the prompt, and with the user's finger still on RUN/STOP
+  each one counted as RUN/STOP+RESTORE.  The kernel-mode NMI now
+  honours `stop_cooldown` (one redraw per press; the redraw arms it,
+  the key wait clears it when the key is up).  main.md § NMI dispatch.
+  Test: test_kernel_transition.py `test_a_held_run_stop_redraws_once`
+  (red: the cooldown never armed); the editor's RUN/STOP+RESTORE test
+  lets the key come up first.  Hardware facts from the same walk (M4,
+  README § Files and disks): the MEGA65's DOS wants the drive number
+  (`n0:`, `r0:`; `n:` answers `30,syntax error`); formatting a mounted
+  D81 image hangs the machine for good, under BASIC 65 too (the
+  core's); the internal 3.5" drive formats in about a minute.
+
 - [x] (fixed 2026-12-09) **RESTORE dead at the prompt while a program's
   CIA2 timer runs** (the hardware walk's W8, the MEGA65).  At a break of
   `nmis` (a 1 kHz CIA2 timer NMI, its own serving hook)
