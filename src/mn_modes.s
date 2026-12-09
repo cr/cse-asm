@@ -12,7 +12,7 @@
 
 .segment "KDATA"
 
-.ifdef CPU_6502
+.ifdef CSET_6502
 ; ── CPU set 6502 ────────────────────────────────────────
 mn_modes_lo:
         .byte   $01,$00,$DC,$DA,$48,$4C,$D8,$40
@@ -22,7 +22,7 @@ mn_modes_hi:
         .byte   $00,$01,$00,$0D,$00,$00
 .endif
 
-.ifdef CPU_6510
+.ifdef CSET_6510
 ; ── CPU set 6510 ────────────────────────────────────────
 mn_modes_lo:
         .byte   $01,$00,$04,$68,$DC,$00,$DA,$D8
@@ -34,7 +34,7 @@ mn_modes_hi:
         .byte   $01,$00,$00,$00,$00,$00
 .endif
 
-.ifdef CPU_65C02
+.ifdef CSET_65C02
 ; ── CPU set 65c02 ────────────────────────────────────────
 mn_modes_lo:
         .byte   $01,$00,$08,$00,$DC,$DC,$48,$DC
@@ -46,7 +46,7 @@ mn_modes_hi:
         .byte   $00,$01,$00,$00,$00,$00
 .endif
 
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 ; ── CPU set 45gs02 ────────────────────────────────────────
         .export mn_modes_x
 mn_modes_lo:

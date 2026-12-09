@@ -335,7 +335,7 @@ the 6510, m65 and c128 builds the disassembler decodes the instruction
 in the view of the CPU that runs the program — the 6510, the 45GS02 —
 (`dasm_insn`, X = that view, `asm_cpu` untouched), and the operands are
 read from its copy, `_dasm_in` (c64: a branch's offset through
-`rp_ptr2`, as a `CPU_6502` build reads it).
+`rp_ptr2`, as a `CSET_6502` build reads it).
 **Out:** `step_next_lo` = where the step stops, `step_next_hi` = a
 second stop for a branch under STEP_INTO; 0 = none (both 0 for BRK).
 **Clobbers:** A, X, Y, `rp_ptr`, `rp_ptr2`; on the 6510, m65
@@ -458,7 +458,7 @@ breakpoints (`patch_all`, `step_bp`, `dbg_step_clear`, `dbg_bp_hit`;
 `ram_at_view`'s page), dasm (`dasm_insn`, `_dasm_in`), zp (`rp_ptr`, `rp_ptr2`, `lens_ptr` and `rp_tmp` on m65,
 `in_userland`, `dbg_reason`, `step_state`, `step_remaining`; `_dasm_ptr`, `_dasm_pfx` on m65; on m65
 `userland_zp_buf`, `um_map`, `um_d030`, `vec_buf`); `.include`s `bp.inc`, and
-`cpu_set.inc` but on a `CPU_6502` build (`ASM_CPU_6510`, `ASM_CPU_45GS02`)
+`cpu_set.inc` but on a `CSET_6502` build (`ASM_CPU_6510`, `ASM_CPU_45GS02`)
 and `run_state.inc` (`MODE_JUMP`, `MODE_RESUME`)
 
 ## Debug session

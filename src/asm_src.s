@@ -521,13 +521,13 @@ _fill:
 SEG_XDATA
 cpu_names:
         .byte 0, "6502", 0
-.ifdef CPU_6510
+.ifdef CSET_6510
         .byte 1, "6510", 0
 .endif
-.ifdef CPU_65C02
+.ifdef CSET_65C02
         .byte 2, "65c02", 0
 .endif
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         .byte 3, "4510", 0
         .byte 4, "45gs02", 0
 .endif

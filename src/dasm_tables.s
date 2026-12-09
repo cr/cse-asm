@@ -16,7 +16,7 @@
         .export dasm_mne_str, dasm_mode_len, dasm_mode_fmt
         .export dasm_cpu_map_lo, dasm_cpu_map_hi
 
-.ifdef CPU_6502
+.ifdef CSET_6502
 ; ── CPU set 6502 ────────────────────────────────────────
 SEG_COLD_DATA
 dasm_cpu_map_lo:
@@ -114,7 +114,7 @@ dasm_mne_str:
         .byte   $A6,$42    ;  56 TYA
 .endif
 
-.ifdef CPU_6510
+.ifdef CSET_6510
 ; ── CPU set 6510 ────────────────────────────────────────
 SEG_COLD_DATA
 dasm_cpu_map_lo:
@@ -243,7 +243,7 @@ dasm_mne_str:
         .byte   $C0,$66    ;  82 XAS
 .endif
 
-.ifdef CPU_65C02
+.ifdef CSET_65C02
 ; ── CPU set 65c02 ────────────────────────────────────────
 SEG_COLD_DATA
 dasm_cpu_map_lo:
@@ -358,7 +358,7 @@ dasm_mne_str:
         .byte   $A6,$42    ;  68 TYA
 .endif
 
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 ; ── CPU set 45gs02 ────────────────────────────────────────
 .segment "KDATA"
 dasm_cpu_map_lo:

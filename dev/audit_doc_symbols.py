@@ -161,7 +161,7 @@ def load_build_time_macros():
         pass
     # Conventional build-time constants always considered known.
     macros |= {
-        "CMOS_SUPPORT", "CPU_6502", "CPU_6510", "CPU_65C02",
+        "CMOS_SUPPORT", "CSET_6502", "CSET_6510", "CSET_65C02",
         "CPU_CEIL", "USE_MN6",
         "THEME_BOR", "THEME_BG", "THEME_FG",
         "DEBUG", "NDEBUG", "RELEASE",

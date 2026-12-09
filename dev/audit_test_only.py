@@ -25,7 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # name or prefix → why it stays exported with no product reference
 EXEMPT = {
-    "oplen_tbl": "the pure-6502 target's length table (CPU_6502), kept with "
+    "oplen_tbl": "the pure-6502 target's length table (CSET_6502), kept with "
                  "the portable assembler and disassembler for projects that "
                  "need one (the operator, 2026-12-08); no CSE build links it",
     "kc_": "the KERNAL-call thunks (m65, c128): KCALL / KJMP build the name "

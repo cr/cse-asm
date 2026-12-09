@@ -207,10 +207,10 @@ the module ships as distinct binaries, each with its own contract.
 
 | Variant | Feature `-D` flags | Classifier | Gate (`SET_EXT`: extension / `cat` 11) | Illegal gate | Fixed zones (`HAS_ZONE_D`) | Accepts |
 |---|---|---|---|---|---|---|
-| **the plain 6502** (bundles only) | `CPU_6502` `USE_MN6` | mn6 (56 legal only) | — (not compiled) | — (not compiled) | A B | legal NMOS |
-| **c64-6510** | `CPU_6510` | mn7 (102: legal + illegal) | — (not compiled) | **compiled in** | A B | legal + illegals |
-| **the CMOS mode** (bundles only) | `CPU_65C02` `CMOS_SUPPORT` | mn7 (68: legal + CMOS) | compiled in | — (not compiled) | A B D E | legal + CMOS |
-| **m65-45gs02** | `CPU_45GS02` `MEGA_SUPPORT` | mn7gs, m65 keys (98) | compiled in, with the Q names | — | A B D E | legal + 4510 (the 65C02's instructions among them); Q and far forms at `asm_cpu=4` |
+| **the plain 6502** (bundles only) | `CSET_6502` `USE_MN6` | mn6 (56 legal only) | — (not compiled) | — (not compiled) | A B | legal NMOS |
+| **c64-6510** | `CSET_6510` | mn7 (102: legal + illegal) | — (not compiled) | **compiled in** | A B | legal + illegals |
+| **the CMOS mode** (bundles only) | `CSET_65C02` `CMOS_SUPPORT` | mn7 (68: legal + CMOS) | compiled in | — (not compiled) | A B D E | legal + CMOS |
+| **m65-45gs02** | `CSET_45GS02` `MEGA_SUPPORT` | mn7gs, m65 keys (98) | compiled in, with the Q names | — | A B D E | legal + 4510 (the 65C02's instructions among them); Q and far forms at `asm_cpu=4` |
 
 Every build also passes `DEFAULT_CPU`, `CPU_CEIL` and `TAB_WIDTH`
 (Makefile `_<cpu>_DEFS`); asm_line reads none of them.

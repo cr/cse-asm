@@ -14,7 +14,7 @@ Generates into src/:
     mn6_tables.s    – mn6 classifier: hash T, fp_c2, fp / base_op / profile
     mn7_tables.s    – mn7 classifier: hash T, fp / base_op / profile (and on
                       m65 the mn7gs keys)
-    oplen_tbl.s     – packed opcode → length, for a pure-6502 target (CPU_6502):
+    oplen_tbl.s     – packed opcode → length, for a pure-6502 target (CSET_6502):
                       kept with the portable assembler and disassembler for
                       projects that need one; no CSE build links it (the
                       debugger steps by the disassembler's length)
@@ -125,10 +125,10 @@ class mn7_cmos(mn7):
 # Each set's classifier holds exactly its keys (D-P4b-4).  '65c02' is the
 # CMOS mode: no build, its test bundles only (D-P4b-2).
 CPU_SETS = {
-    '6502':  ('CPU_6502',  ('6502',),                 mn6),
-    '6510':  ('CPU_6510',  ('6502', '6510'),          mn7_6510),
-    '65c02': ('CPU_65C02', ('6502', '65c02'),         mn7_cmos),
-    '45gs02': ('CPU_45GS02', ('6502', '4510', '45gs02'), mn7gs),
+    '6502':  ('CSET_6502',  ('6502',),                 mn6),
+    '6510':  ('CSET_6510',  ('6502', '6510'),          mn7_6510),
+    '65c02': ('CSET_65C02', ('6502', '65c02'),         mn7_cmos),
+    '45gs02': ('CSET_45GS02', ('6502', '4510', '45gs02'), mn7gs),
 }
 M65_SETS = frozenset({'45gs02'})      # the m65 platform's (D-P4-10)
 
@@ -771,7 +771,7 @@ def write_oplen_table():
     """oplen_tbl.s — packed opcode → length, 2 bits per opcode, 64 bytes.
 
     Packing: byte[opc >> 2], bits (opc & 3) * 2; lengths from
-    oplen_lengths(), the 6510 view's.  For a pure-6502 target (CPU_6502):
+    oplen_lengths(), the 6510 view's.  For a pure-6502 target (CSET_6502):
     kept with the portable assembler and disassembler for projects that
     need one (the operator, 2026-12-08); no CSE build links it — the
     debugger steps by the disassembler's 6510 / 45GS02 length
@@ -783,11 +783,11 @@ def write_oplen_table():
     lines = _header('oplen_tbl.s', [
         'Packed opcode → instruction length, 64 bytes: 256 opcodes × 2 bits.',
         'byte = opcode >> 2; position = opcode & 3 (pos 0 = bits 1:0 … pos 3 = bits 7:6).',
-        'The 6510 view\'s lengths, for a pure-6502 target (CPU_6502): kept with',
+        'The 6510 view\'s lengths, for a pure-6502 target (CSET_6502): kept with',
         'the portable assembler and disassembler for projects that need one;',
         'no CSE build links it (the debugger steps by the disassembler\'s',
         '6510 / 45GS02 length).'])
-    lines += ['.ifdef CPU_6502', '        .export oplen_tbl', '', '.segment "RODATA"', '']
+    lines += ['.ifdef CSET_6502', '        .export oplen_tbl', '', '.segment "RODATA"', '']
     lines += _bytes('oplen_tbl', pack(oplen_lengths())) + ['.endif']
     path = _write('oplen_tbl.s', lines)
     print(f'wrote {path}  (64 bytes)')

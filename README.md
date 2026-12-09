@@ -1679,9 +1679,9 @@ user needs; this manual does not depend on them.
 
 ### Build requirements
 
-- [cc65](https://cc65.github.io/) -- provides `ca65` (assembler)
-  and `ld65` (linker).  CSE is pure 6502 assembly; the cc65
-  C compiler is not used.
+- [cc65](https://cc65.github.io/) 2.19 or its development
+  version -- provides `ca65` (assembler) and `ld65` (linker).  CSE
+  is pure 6502 assembly; the cc65 C compiler is not used.
 - [exomizer](https://bitbucket.org/magli143/exomizer) -- PRG
   compressor used by the C64 release build.
 - [VICE](https://vice-emu.sourceforge.io/) -- C64 and C128 emulator.

@@ -1188,18 +1188,18 @@ cse_brk_handler:
         bmi @userland_brk
         ; Kernel fault — BRK in kernel code (or in a transition, $40,
         ; where no user code runs).
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         M45_EOM                 ; the stub's MAPs opened a hold: not for CSE
 .endif
         jmp cse_recover
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 @off:   jmp take_break_off      ; the stack outside page 1: no jsr onto it
 .endif
 
 @userland_brk:
         lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
         sta in_userland         ;   (m65: the one the hold delivers at its EOM)
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         M45_TSY                 ; the stack's page first: a jsr with SPH
         dey                     ;   outside page 1 would write CSE's bank 3
         bne @off
@@ -1415,7 +1415,7 @@ cse_nmi_handler:
         sta raw_p1 + 1
 :
 .endif
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         M45_EOM                 ; the stub's MAPs opened a hold: not for CSE
 .endif
         jmp cse_refresh
@@ -1430,7 +1430,7 @@ cse_nmi_handler:
         ; c64: pushed above.
         lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
         sta in_userland
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         M45_TSY                 ; the stack's page first (as the BRK's)
         dey
         bne take_break_off      ; outside page 1: no jsr onto it

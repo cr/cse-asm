@@ -121,7 +121,7 @@ str_tag_stk:    .byte "stk", 0
 str_tag_sys:    .byte "sys", 0
 .segment "RODATA"
 .endif
-.ifndef CPU_45GS02
+.ifndef CSET_45GS02
 str_flag_ch:        .byte "nv-bdizc"
 .else
 str_flag_ch:        .byte "nvebdizc"    ; bit 5 the 45GS02's E (debugger.md § `r`)

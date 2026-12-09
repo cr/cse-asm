@@ -6,18 +6,18 @@
 ; only in sets where one CPU view is a subset bitmap over a map.
 ; DASM_BUF_LEN: dasm_buf's size, the longest listing and its NUL.
 
-.ifdef CPU_6502
+.ifdef CSET_6502
 MNE_UNK = 0
 DASM_BUF_LEN = 12               ; the longest listing + its NUL
 .endif
 
-.ifdef CPU_6510
+.ifdef CSET_6510
 MNE_UNK = 0
 DASM_BUF_LEN = 12               ; the longest listing + its NUL
 DASM_SUBSET_CPU = 0             ; its view is the subset bitmap dasm_view_bm
 .endif
 
-.ifdef CPU_65C02
+.ifdef CSET_65C02
 MNE_UNK = 0
 DASM_BUF_LEN = 15               ; the longest listing + its NUL
 DASM_SUBSET_CPU = 0             ; its view is the subset bitmap dasm_view_bm
@@ -25,7 +25,7 @@ MNE_DIGIT_LO = 1
 MNE_DIGIT_HI = 4
 .endif
 
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 MNE_UNK = 0
 DASM_BUF_LEN = 16               ; the longest listing + its NUL
 DASM_SUBSET_CPU = 0             ; its view is the subset bitmap dasm_view_bm

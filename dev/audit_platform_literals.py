@@ -177,7 +177,7 @@ _ID = r"([A-Za-z_]\w*)"
 # which lines a platform assembles.
 
 MACHINES = ("PLATFORM_C64", "PLATFORM_M65", "PLATFORM_C128")
-CPU_DEFINES = {"c64": set(), "m65": {"CPU_45GS02", "MEGA_SUPPORT"}, "c128": set()}
+CPU_DEFINES = {"c64": set(), "m65": {"CSET_45GS02", "MEGA_SUPPORT"}, "c128": set()}
 _HEAD = re.compile(r"^\s*\.(ifdef|ifndef|if|elseif|else|endif)\b\s*(.*)$", re.I)
 _DEFINED = re.compile(r"\.defined\s*\(\s*(\w+)\s*\)", re.I)
 _TRAIT_DEF = re.compile(r"^\s*(PLATFORM_\w+)\s*=\s*1\b")

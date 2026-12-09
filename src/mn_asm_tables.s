@@ -16,7 +16,7 @@
 
 .segment "KDATA"
 
-.ifdef CPU_6502
+.ifdef CSET_6502
 ; ── CPU set 6502 ────────────────────────────────────────
 ASM_ZONE_G = 2
 asm_row:
@@ -30,7 +30,7 @@ asm_oplen:
         .byte   $00,$00,$01,$01,$01,$01,$02,$02,$02,$02,$01,$01,$01
 .endif
 
-.ifdef CPU_6510
+.ifdef CSET_6510
 ; ── CPU set 6510 ────────────────────────────────────────
 ASM_ZONE_G = 2
 asm_row:
@@ -46,7 +46,7 @@ asm_oplen:
         .byte   $00,$00,$01,$01,$01,$01,$02,$02,$02,$02,$01,$01,$01
 .endif
 
-.ifdef CPU_65C02
+.ifdef CSET_65C02
 ; ── CPU set 65c02 ────────────────────────────────────────
 ASM_ZONE_G = 4
 ASM_ZONE_D = 2
@@ -65,7 +65,7 @@ asm_oplen:
         .byte   $00,$00,$01,$01,$01,$01,$02,$02,$02,$02,$01,$01,$01,$01,$02,$02
 .endif
 
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 ; ── CPU set 45gs02 ────────────────────────────────────────
 ASM_ZONE_G = 6
 ASM_ZONE_D = 4

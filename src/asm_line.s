@@ -43,7 +43,7 @@
         .import asm_error, asm_cpu_error   ; asm_err.s
         .import asm_expr_error, last_err, expr_fwd           ; asm_err.s, expr.s
         .export reg_a, reg_x, reg_y, reg_sp, reg_p
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         .export reg_z, reg_b
 .endif
 
@@ -109,7 +109,7 @@ reg_x:         .res 1          ; saved X
 reg_y:         .res 1          ; saved Y
 reg_sp:        .res 1          ; saved SP
 reg_p:         .res 1          ; saved P (status flags)
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 reg_z:         .res 1          ; saved Z  } the KERNAL's frame carries them on
 reg_b:         .res 1          ; saved B  } m65; reg_a + 5 / + 6 for `r` (repl.s)
 .endif
@@ -394,7 +394,7 @@ _asm_line_core:
         lda mn_base_op,x
         sta asm_base
         lda mn_profile,x
-.if .defined(SET_EXT) .or .defined(CPU_6510) .or .defined(MEGA_SUPPORT)
+.if .defined(SET_EXT) .or .defined(CSET_6510) .or .defined(MEGA_SUPPORT)
         sta asm_prof            ; (read by the CPU-mode gate's sets below;
 .endif                          ;   the plain 6502 reads it on no path)
         and #$3F
@@ -437,7 +437,7 @@ _asm_line_core:
         ora #PFX_Q
         sta asm_pfx
 .endif
-.elseif .defined(CPU_6510)
+.elseif .defined(CSET_6510)
         lda asm_prof
         and #$C0
         beq @no_upgrade         ; cat 00

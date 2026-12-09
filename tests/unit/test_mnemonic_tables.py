@@ -44,7 +44,7 @@ def test_each_set_holds_exactly_its_keys(cpu_set, n):
 # ── oplen_tbl: the 6502 set's lengths against instruction_set.py (D-P4b-5) ──
 
 def test_oplen_tbl_matches_instruction_set():
-    """`oplen_tbl`, the pure-6502 target's length table (`CPU_6502`: kept
+    """`oplen_tbl`, the pure-6502 target's length table (`CSET_6502`: kept
     with the portable assembler and disassembler for projects that need
     one; no CSE build links it).  Read the generated table from src/oplen_tbl.s and hold
     every opcode to dev/instruction_set.py, the independent source: each

@@ -10,7 +10,7 @@
 
         .export mn6_hash_t, mn6_fp_c2, mn6_fp, mn6_base_op, mn6_profile
 
-.ifdef CPU_6502
+.ifdef CSET_6502
 ; ── CPU set 6502 ────────────────────────────────────────
 SEG_COLD_DATA
 mn6_hash_t:

@@ -14,6 +14,9 @@ of the m65 config stays below what lies above it.  (The D64, the D81 and
 the bundle themselves are test_release_bundle.py's.)
 [build_system.md § Introspection builds](../../doc/build_system.md#introspection-builds-introspect1):
 only `INTROSPECT=1` passes `-DINTROSPECT`.
+[build_system.md § Toolchain](../../doc/build_system.md#toolchain) (*cc65
+versions*): no symbol or define of CSE's takes a name ca65 predefines
+after 2.19.
 """
 
 import functools
@@ -55,11 +58,11 @@ def test_m65_prg_targets_build_the_m65_45gs02_prg(profile):
     r = _make_n(profile, "PLATFORM=m65", "CPU=65c02")
     assert r.returncode == 0, r.stderr
     ca65 = [ln for ln in r.stdout.splitlines() if ln.startswith("ca65 ")]
-    assert ca65 and all("-DPLATFORM_M65" in ln and "-DCPU_45GS02" in ln
+    assert ca65 and all("-DPLATFORM_M65" in ln and "-DCSET_45GS02" in ln
                         and "-DMEGA_SUPPORT" in ln and "-DDEFAULT_CPU=4" in ln
                         and "-DCPU_CEIL=4" in ln and "-DUSE_MN6" not in ln
                         and "-DPLATFORM_C64" not in ln
-                        and "-DCPU_65C02" not in ln for ln in ca65)
+                        and "-DCSET_65C02" not in ln for ln in ca65)
     assert all((" -g " in ln) == (profile == "debug") for ln in ca65)
     ld65 = [ln for ln in r.stdout.splitlines() if ln.startswith("ld65 ")]
     assert len(ld65) == 1, "one link, no trial pass"
@@ -207,7 +210,7 @@ def test_the_c64_build_is_the_6510s():
     assert "-DPLATFORM_C64" in r.stdout and "-DPLATFORM_M65" not in r.stdout
     prgs = set(re.findall(r"build/(?:release|debug)/(\w+)/cse[\w-]*\.prg", r.stdout))
     assert prgs == {"c64"}
-    assert "-DCPU_6502" not in r.stdout and "-DUSE_MN6" not in r.stdout
+    assert "-DCSET_6502" not in r.stdout and "-DUSE_MN6" not in r.stdout
     assert "CMOS_SUPPORT" not in r.stdout and "cse-cmos" not in r.stdout
 
 
@@ -413,3 +416,30 @@ def test_a_three_digit_theme_without_platform_is_refused_up_front(goal):
     assert "ca65" not in r.stdout
     assert _make_n("run", "THEME=fc0").returncode == 0
     assert _make_n(goal, "THEME=fc0", "PLATFORM=c64").returncode == 0
+
+
+# What ca65 predefines after 2.19 (cc65 HEAD 0264732, 2026-12): a symbol
+# per CPU it knows, CPU_ISET_* and CPU_HAS_* — true under `.ifdef` in
+# every build (build_system.md § Toolchain, *cc65 versions*).
+CA65_RESERVED = re.compile(
+    r"\bCPU_(?:6502|6502X|6502DTV|65SC02|65C02|65816|SWEET16|HUC6280|M740"
+    r"|4510|45GS02|65CE02|W65C02|ISET_\w+|HAS_\w+)\b")
+
+
+def test_no_name_of_cses_is_one_ca65_predefines():
+    """The sources, the generators that write them and every `-D` the
+    Makefile and the test builds pass: none uses a ca65-reserved name."""
+    files = [*sorted((ROOT / "src").glob("*.s")), *sorted((ROOT / "src").glob("*.inc")),
+             *sorted((ROOT / "src").glob("*.cfg")), *sorted((ROOT / "dev").glob("*.s")),
+             *sorted((ROOT / "dev").glob("*.py")), ROOT / "Makefile",
+             ROOT / "tests" / "conftest.py", *sorted((ROOT / "tests").rglob("test_*.py"))]
+    hits = []
+    for f in files:
+        for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
+            if f.suffix == ".py" and "-D" not in line and f.parent.name != "dev":
+                continue                    # a test's own Python names are not ca65's
+            if f.name == pathlib.Path(__file__).name:
+                continue
+            for m in CA65_RESERVED.finditer(line):
+                hits.append(f"{f.relative_to(ROOT)}:{n}: {m.group()}")
+    assert not hits, "\n".join(hits)

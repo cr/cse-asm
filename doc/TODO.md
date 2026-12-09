@@ -19777,6 +19777,21 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-09) **Toolchain: nothing built with cc65 HEAD.**
+  Homebrew's cc65 HEAD (0264732, installed 2026-12-08) predefines a
+  symbol per CPU it knows (`CPU_6502`, `CPU_65C02`, `CPU_45GS02`, …,
+  `CPU_ISET_*`, `CPU_HAS_*`), so every `.ifdef CPU_*` of CSE's was
+  true in every build: `make` stopped at `'CPU_45GS02' is already
+  defined` (m65) and on `M45_EOM` in the c64 build.  The CPU-set
+  defines are now `CSET_6502`, `CSET_6510`, `CSET_65C02`,
+  `CSET_45GS02` (sources, generators and their tables, the Makefile,
+  the test builds, the docs; the records above keep the old names).
+  Every PRG byte-identical to fd4202e3's 2.19 build, on 2.19 (built
+  from its tag) and on HEAD; the main suite and tests/c128 green on
+  both.  Docs: build_system.md § Toolchain (*cc65 versions*), README's
+  build requirements.  Test: test_makefile_guards.py — no name of
+  CSE's is one ca65 reserves.
+
 - [x] (fixed 2026-11-28) **m65: a break with the stack in `$2000–$BFFF`
   wrote into CSE's bank 3.**  The stub carried its entry index on the
   stack (`pha` / `pla`) across its `MAP`s and the handlers' `jsr

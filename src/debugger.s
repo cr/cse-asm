@@ -224,7 +224,7 @@ um_spd:         .res 2          ; its $D031 and $D054: bit 6 of each, FAST and
 ; it survives cse_recover (memory_design.md § Breakpoint invariant).
 ; Clobbers: A, X (m65: and Y, seed_bank_state's).
 ;
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 REG_SHADOWS = 7
         .assert reg_z = reg_a + 5 && reg_b = reg_a + 6, error, "dbg_init: the shadows are one block"
 .else
@@ -245,7 +245,7 @@ dbg_init:
 @r:     sta reg_a,x
         dex
         bpl @r
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         ldx #$20                ; P: E set, as a run starts on m65
         stx reg_p               ; (userland_contract.md § 3 On m65)
 .endif
@@ -628,7 +628,7 @@ save_userland_state:
         lda _SUS_P - 4,x        ; the KERNAL's frame: CFG above Y X A
         sta reg_cfg
 .endif
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         lda _SUS_P - 4,x        ; the KERNAL's frame: B Z above Y X A
         sta reg_z
         lda _SUS_P - 5,x
@@ -641,7 +641,7 @@ save_userland_state:
         dey
         bpl @yxa                ; X: SP + 3, past them
         lda _SUS_P - 3,x
-.ifndef CPU_45GS02
+.ifndef CSET_45GS02
         and #%11011111          ; bit 5: transport (m65: E, kept)
 .endif
         sta reg_p

@@ -29,7 +29,7 @@
 | [`tests/unit/test_clean_build.py`](../tests/unit/test_clean_build.py) | test contract — no pattern rule's order-only directory ends in `/` (the cause of a second `make` on make 3.81; the fresh-worktree build is a [Release pre-flight](#release-pre-flight) item) |
 | [`tests/integration/test_release_bundle.py`](../tests/integration/test_release_bundle.py) | test contract — the release bundle as `make bundle` builds it: the nine files, each PRG its release build, each disk's name, id and files, the boot stub first on the D71 (`autoboot.c128`) and the D81 (`autoboot.c65`) ([§ The release bundle](#the-release-bundle)) |
 | [`tests/integration/test_release_smoke.py`](../tests/integration/test_release_smoke.py) | test contract — the release 6510 PRG boots from `SYS 2061` to the main loop and shows its splash with the Makefile's `VERSION` |
-| [`tests/unit/test_makefile_guards.py`](../tests/unit/test_makefile_guards.py) | test contract — `make release` / `debug PLATFORM=m65` build the m65-45gs02 PRG through `src/m65_cse.cfg` in one link, `CPU` ignored, the D81 with the release; `make run TARGET=m65` starts `$(XMEGA65)` with the release PRG and the D81 on unit 8, not VICE; an unknown platform is refused, and the 65C02 as a C64 CPU; each m65 region below what lies above it; the C64 config's KHIGH area (KDATA then KCODE, to the vectors) above the KBSS blocks, which do not overlap, and `REPL_SCREEN` under the I/O; `-DINTROSPECT` only with `INTROSPECT=1` |
+| [`tests/unit/test_makefile_guards.py`](../tests/unit/test_makefile_guards.py) | test contract — `make release` / `debug PLATFORM=m65` build the m65-45gs02 PRG through `src/m65_cse.cfg` in one link, `CPU` ignored, the D81 with the release; `make run TARGET=m65` starts `$(XMEGA65)` with the release PRG and the D81 on unit 8, not VICE; an unknown platform is refused, and the 65C02 as a C64 CPU; each m65 region below what lies above it; the C64 config's KHIGH area (KDATA then KCODE, to the vectors) above the KBSS blocks, which do not overlap, and `REPL_SCREEN` under the I/O; `-DINTROSPECT` only with `INTROSPECT=1`; no symbol or define of CSE's takes a name `ca65` predefines after 2.19 (`CPU_<cpu>`, `CPU_ISET_*`, `CPU_HAS_*`) |
 | [`tests/integration/test_m65_roms.py`](../tests/integration/test_m65_roms.py) | test contract — the verified MEGA65 ROMs (§ MEGA65 ROM): with any M65Emu snapshot present, each verified ROM has one, of the current snapshot format |
 | [`tests/emulator/test_m65_boot.py`](../tests/emulator/test_m65_boot.py) | test contract (Tier X) — the m65 PRG boots to `_main` in xmega65 on each ROM, the installed machine M65Emu's `install_prg()` makes; `typed_run`, the typed-key loop most typed Tier X tests share |
 | [`tests/unit/test_build_parity.py`](../tests/unit/test_build_parity.py) | test contract — bundle `PROD_DEFS` equal the Makefile's `-D` sets (the CMOS mode and the plain 6502 have no Makefile build) |
@@ -139,6 +139,19 @@
 | `x64sc` / `xmega65` | VICE's C64 / Xemu's MEGA65 emulator — `make run`; xmega65 also runs Tier X and the M65Emu recordings |
 | `pytest` | Test runner (via pipenv virtualenv) |
 | `py65` | Python 6502 CPU emulator, used by `C64Emu` and the bundles; `MPU45GS02` subclasses its MPU |
+
+**cc65 versions.**  CSE builds with cc65 2.19, the stable release
+(Debian's and Ubuntu's, the CI's), and with its development version
+(Homebrew's `HEAD`), byte for byte the same.  After 2.19 `ca65`
+predefines a symbol for every CPU it knows and its features —
+`CPU_6502`, `CPU_65C02`, `CPU_4510`, `CPU_45GS02` and the others,
+`CPU_ISET_*`, `CPU_HAS_*` — so an `.ifdef` on such a name is true in
+every build.  CSE's own names stay out of that space: the CPU sets are
+`CSET_6502`, `CSET_6510`, `CSET_65C02` and `CSET_45GS02`
+([§ Builds and CPU sets](#builds-and-cpu-sets)), and no symbol or
+define of CSE's takes a name ca65 reserves
+(`tests/unit/test_makefile_guards.py`).  (2.19's tag still reports
+itself as `V2.18`.)
 
 ## Main build pipeline
 
@@ -488,11 +501,11 @@ refused, naming the retirement).
 
 | Build | `PLATFORM` / `CPU` | Defines | CPU set (`asm_cpu`) | Default `asm_cpu` | Classifier |
 |---|---|---|---|---|---|
-| c64-6510 | `c64` / `6510` | `PLATFORM_C64` `CPU_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
-| m65-45gs02 | `m65` / `45gs02` | `PLATFORM_M65` `CPU_45GS02` `MEGA_SUPPORT` `CPU_CEIL=4` | 6502, 4510, 45GS02 (0, 3, 4) | 4 | `mn7gs` (the m65 keys) |
-| c128-6510 | `c128` / `6510` | `PLATFORM_C128` `CPU_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
-| *the CMOS mode* (no build) | — | `CPU_65C02` `CMOS_SUPPORT` `CPU_CEIL=2` | 6502, 65C02 (0, 2) | 2 | `mn7` |
-| *the plain 6502* (no build: c64-6502 retired 2026-12-06) | — | `CPU_6502` `USE_MN6` `CPU_CEIL=0` | 6502 (0) | 0 | `mn6` |
+| c64-6510 | `c64` / `6510` | `PLATFORM_C64` `CSET_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
+| m65-45gs02 | `m65` / `45gs02` | `PLATFORM_M65` `CSET_45GS02` `MEGA_SUPPORT` `CPU_CEIL=4` | 6502, 4510, 45GS02 (0, 3, 4) | 4 | `mn7gs` (the m65 keys) |
+| c128-6510 | `c128` / `6510` | `PLATFORM_C128` `CSET_6510` `CPU_CEIL=1` | 6502, 6510 (0, 1) | 0 | `mn7` |
+| *the CMOS mode* (no build) | — | `CSET_65C02` `CMOS_SUPPORT` `CPU_CEIL=2` | 6502, 65C02 (0, 2) | 2 | `mn7` |
+| *the plain 6502* (no build: c64-6502 retired 2026-12-06) | — | `CSET_6502` `USE_MN6` `CPU_CEIL=0` | 6502 (0) | 0 | `mn6` |
 
 No target has a 65C02.  The assembler and the disassembler keep a
 **CMOS mode** for a later port to a 65C02 machine: the CPU set
@@ -720,7 +733,7 @@ as above, and its size is in `BUDGET` ([§ Size gate](#size-gate)).
 ### The c128 builds
 
 One build, **c128-6510**: `PLATFORM=c128`, `CPU=6510` — the defines
-`PLATFORM_C128` `CPU_6510` `CPU_CEIL=1`, the CPU set {6502, 6510},
+`PLATFORM_C128` `CSET_6510` `CPU_CEIL=1`, the CPU set {6502, 6510},
 the classifier `mn7`.  The 8502 is a 6510, so there is no 6502-only
 c128 build, and no universal C64 / C128 binary: the c128 build is a
 build of its own, as m65 is.  Its product is the **RAM installation**
@@ -985,7 +998,7 @@ byte-wide dasm modes, and its tables in KDATA.  The debugger's step
 takes the disassembler's 6510 / 45GS02 length on every build (the
 plain-6502 debugger path retired 2026-12-08).  `oplen_tbl.s`, one 64-byte
 table (2 bits per opcode, the 6510's lengths), stays generated for a
-pure-6502 target (`CPU_6502`), with the portable assembler and
+pure-6502 target (`CSET_6502`), with the portable assembler and
 disassembler, for projects that need one; no CSE build links it.  A set is validated derive-or-die: the tables must reproduce
 every row of every view of the set (on m65 the prefixed rows too) and
 mask out everything else.

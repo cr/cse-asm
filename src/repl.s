@@ -400,7 +400,7 @@ zp_stage_buf:   .res MEM_ROW_MAX ; staging buffer for the user-ZP
 
 ; r command field labels: reg_a / reg_x / reg_y / reg_sp order, then pc
 reg_labels:      .byte "axysp"      ; reg_a + index; 'p' is pc:
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
                  .byte "zb"         ; m65: reg_z, reg_b (asm_line.s order)
 REG_LABEL_LAST = 6
 REG_ROW = 3                         ; emit_reg: a x y, then (80 columns) z b, s
@@ -3681,7 +3681,7 @@ mem_row:
 @reg:   jsr put_reg             ; " a:xx x:xx y:xx s:xx" (X = the next)
         cpx #REG_ROW
         bcc @reg
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         bit scr_width           ; V = bit 6: 80 ($50) set, 40 ($28) clear
         bvc :+                  ; 40 columns: z and b on a row of their own
         jsr @zb
@@ -3709,7 +3709,7 @@ mem_row:
         inx
         cpx #8
         bcc @fl
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         bit scr_width
         bvs @eol
         jsr log_close           ; 40 columns: "r z:xx b:xx ml:… mh:…" below
@@ -3719,7 +3719,7 @@ mem_row:
 @eol:   jsr put_map_regs        ; " ml:XXXX mh:XXXX" (repl.md § Banks)
 .endif
         jmp io_clear_eol
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 @zb:    ldx #5                  ; " z:xx b:xx"
         jsr put_reg
         jmp put_reg
@@ -5070,7 +5070,7 @@ cmd_step_into:
         cmp #2
         bcs @skip_log
         ; IO_CY := max(IO_CY - panel height, 0)
-.ifndef CPU_45GS02
+.ifndef CSET_45GS02
         lda IO_CY
         sec
         sbc #3
@@ -5396,7 +5396,7 @@ set_run_mode:
         tya
         jsr adv_ptr1
         lda rp_tmp
-.ifndef CPU_45GS02
+.ifndef CSET_45GS02
         and #%11011111          ; keep bit 5 = 0 invariant (matches
                                 ; the capture-time mask in main.s);
                                 ; lets emit_reg skip its '-' guard.
@@ -5466,7 +5466,7 @@ set_run_mode:
         lda rp_tmp
 .endif
         cpx #4
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
         beq @pc                 ; 5-6 are z b, stored as the others
 .else
         bcs @pc

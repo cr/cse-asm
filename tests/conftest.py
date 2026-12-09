@@ -242,10 +242,10 @@ PLATFORM_DEFS = {"c64": ["-DPLATFORM_C64"], "m65": ["-DPLATFORM_M65"],
                  "c128": ["-DPLATFORM_C128"]}
 
 PROD_DEFS = {
-    "6502":  ["-DCPU_6502", "-DUSE_MN6", "-DDEFAULT_CPU=0", "-DCPU_CEIL=0"],
-    "6510":  ["-DCPU_6510", "-DDEFAULT_CPU=0", "-DCPU_CEIL=1"],
-    "65c02": ["-DCPU_65C02", "-DCMOS_SUPPORT", "-DDEFAULT_CPU=2", "-DCPU_CEIL=2"],
-    "45gs02": ["-DCPU_45GS02", "-DMEGA_SUPPORT", "-DDEFAULT_CPU=4", "-DCPU_CEIL=4"],
+    "6502":  ["-DCSET_6502", "-DUSE_MN6", "-DDEFAULT_CPU=0", "-DCPU_CEIL=0"],
+    "6510":  ["-DCSET_6510", "-DDEFAULT_CPU=0", "-DCPU_CEIL=1"],
+    "65c02": ["-DCSET_65C02", "-DCMOS_SUPPORT", "-DDEFAULT_CPU=2", "-DCPU_CEIL=2"],
+    "45gs02": ["-DCSET_45GS02", "-DMEGA_SUPPORT", "-DDEFAULT_CPU=4", "-DCPU_CEIL=4"],
 }
 
 # The m65 set's bundles are assembled for the m65 platform and linked by

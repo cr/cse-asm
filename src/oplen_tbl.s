@@ -3,12 +3,12 @@
 ;
 ; Packed opcode → instruction length, 64 bytes: 256 opcodes × 2 bits.
 ; byte = opcode >> 2; position = opcode & 3 (pos 0 = bits 1:0 … pos 3 = bits 7:6).
-; The 6510 view's lengths, for a pure-6502 target (CPU_6502): kept with
+; The 6510 view's lengths, for a pure-6502 target (CSET_6502): kept with
 ; the portable assembler and disassembler for projects that need one;
 ; no CSE build links it (the debugger steps by the disassembler's
 ; 6510 / 45GS02 length).
 
-.ifdef CPU_6502
+.ifdef CSET_6502
         .export oplen_tbl
 
 .segment "RODATA"

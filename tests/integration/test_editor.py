@@ -535,7 +535,7 @@ def test_tab_width_must_be_power_of_two(tmp_path, width, ok):
     the column modulo, so any other value must not assemble: the top
     of the range, a non-power inside it, the next power above it."""
     r = _subprocess.run(["ca65", "-t", "c64", *_PLATFORM_DEFS["c64"],
-                         "-DCPU_6510", f"-DTAB_WIDTH={width}", str(_SRC / "editor.s"),
+                         "-DCSET_6510", f"-DTAB_WIDTH={width}", str(_SRC / "editor.s"),
                          "-o", str(tmp_path / "editor.o")],
                         capture_output=True, text=True)
     assert (r.returncode == 0) == ok, r.stderr

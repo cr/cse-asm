@@ -97,8 +97,8 @@ endif
 # CPU=6510 (the C64's one) → mn7 classifier; CPU set 6502, 6510; starts
 #                   as 6502
 # Any other CPU is refused.  The c64-6502 build (mn6, the legal set) is
-# retired (2026-12-06): its code (CPU_6502, USE_MN6) stays, built only as
-# test bundles, as the assembler's CMOS mode (CPU_65C02, CMOS_SUPPORT) is.
+# retired (2026-12-06): its code (CSET_6502, USE_MN6) stays, built only as
+# test bundles, as the assembler's CMOS mode (CSET_65C02, CMOS_SUPPORT) is.
 CPU ?= 6510
 
 # ── ROM set selection ────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ _m65_PDEFS    = -DPLATFORM_M65
 _c128_PDEFS   = -DPLATFORM_C128
 PLATFORM_DEFS = $(_$(PLATFORM)_PDEFS)
 
-_6510_DEFS    = -DCPU_6510 -DDEFAULT_CPU=0 -DCPU_CEIL=1 -DTAB_WIDTH=$(TAB_WIDTH)
+_6510_DEFS    = -DCSET_6510 -DDEFAULT_CPU=0 -DCPU_CEIL=1 -DTAB_WIDTH=$(TAB_WIDTH)
 _6510_MN      = mn7 mn7_tables
 _6510_SUBDIR  = c64
 _6510_PRG     = cse-c64.prg
@@ -149,7 +149,7 @@ ifeq ($(PLATFORM),c64)
 endif
 
 # the m65 build (PLATFORM=m65 sets CPU): 6502, 4510, 45GS02 at run time
-_45gs02_DEFS  = -DCPU_45GS02 -DMEGA_SUPPORT -DDEFAULT_CPU=4 -DCPU_CEIL=4 -DTAB_WIDTH=$(TAB_WIDTH)
+_45gs02_DEFS  = -DCSET_45GS02 -DMEGA_SUPPORT -DDEFAULT_CPU=4 -DCPU_CEIL=4 -DTAB_WIDTH=$(TAB_WIDTH)
 _45gs02_MN    = mn7 mn7_tables
 
 # Resolve selected CPU (and platform: the m65 and c128 builds have their

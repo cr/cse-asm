@@ -10,7 +10,7 @@
 
         .export mn7_hash_t, mn7_fp, mn7_base_op, mn7_profile
 
-.ifdef CPU_6510
+.ifdef CSET_6510
 ; ── CPU set 6510 ────────────────────────────────────────
 SEG_COLD_DATA
 mn7_hash_t:
@@ -71,7 +71,7 @@ mn7_profile:
         .byte   $00,$00,$01,$87,$00,$85,$00,$00  ; DEY --- BMI RRA --- SXA --- ---
 .endif
 
-.ifdef CPU_65C02
+.ifdef CSET_65C02
 ; ── CPU set 65c02 ────────────────────────────────────────
 SEG_COLD_DATA
 mn7_hash_t:
@@ -132,7 +132,7 @@ mn7_profile:
         .byte   $00,$00,$01,$00,$00,$00,$00,$00  ; DEY --- BMI --- --- --- --- ---
 .endif
 
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 ; ── CPU set 45gs02 ────────────────────────────────────────
 SEG_COLD_DATA
 mn7_hash_t:

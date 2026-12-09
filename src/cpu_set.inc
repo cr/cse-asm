@@ -34,24 +34,24 @@ ASM_CPU_65C02  = 2
 ASM_CPU_4510   = 3
 ASM_CPU_45GS02 = 4
 
-.ifdef CPU_6502
+.ifdef CSET_6502
 ; ── CPU set 6502 ────────────────────────────────────────
 INSN_MAX = 3            ; the longest instruction, prefixes included
 .endif
 
-.ifdef CPU_6510
+.ifdef CSET_6510
 ; ── CPU set 6510 ────────────────────────────────────────
 INSN_MAX = 3            ; the longest instruction, prefixes included
 .endif
 
-.ifdef CPU_65C02
+.ifdef CSET_65C02
 ; ── CPU set 65c02 ────────────────────────────────────────
 INSN_MAX = 3            ; the longest instruction, prefixes included
 SET_EXT = 1             ; a CPU past the NMOS: extension profiles, cat 11 keys
 HAS_ZONE_D = 1          ; the fixed zone D (and E)
 .endif
 
-.ifdef CPU_45GS02
+.ifdef CSET_45GS02
 ; ── CPU set 45gs02 ────────────────────────────────────────
 INSN_MAX = 5            ; the longest instruction, prefixes included
 SET_EXT = 1             ; a CPU past the NMOS: extension profiles, cat 11 keys

@@ -154,7 +154,7 @@ platform define, and a site tests the trait:
   `PLATFORM_M65` / `PLATFORM_C128`, and has **no `.else`** and is never
   an `.ifndef`: an unknown platform does not assemble there, it does
   not fall into another machine's body.
-- `CPU_45GS02`, not a trait, selects the 45GS02's own instructions
+- `CSET_45GS02`, not a trait, selects the 45GS02's own instructions
   and registers ([§ Raw-byte instructions](#raw-byte-instructions)).
 - A trait's name begins `PLATFORM_`, so the literal audit counts its
   blocks as platform blocks ([§ The rule](#the-rule)).
