@@ -133,7 +133,7 @@ def test_a_module_of_the_m65s_tools_alone_names_m65():
     import re
     from conftest import ROOT, module_platform
     m65_only = re.compile(r"^\s*(from|import)\s+(m65emu|xmega65|mpu45gs02)\b", re.M)
-    other = re.compile(r"^\s*(from|import)\s+(c64emu|c128emu)\b", re.M)
+    other = re.compile(r"^\s*(from|import)\s+(c64emu|c128emu|sessions)\b", re.M)  # sessions: C64Emu's
     stray = [p.relative_to(ROOT) for d in ("unit", "integration")
              for p in sorted((ROOT / "tests" / d).glob("test_*.py"))
              if m65_only.search(t := p.read_text()) and not other.search(t)

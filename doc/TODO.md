@@ -19777,6 +19777,23 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-09) **REPL rows: the new prompt row left
+  uncleared, `c`'s output on its own row** (the hardware walk's W1 on
+  the MEGA65: `11111c`; then the operator: "a matter of ownership").
+  repl.md § Row ownership now states, per command, its own row (kept
+  or rewritten) and the new prompt row (cleared, or kept by `.` and
+  `m` with arguments) — both the command's, not the main loop's.  A
+  probe over stale rows found, on the C64 and the m65 alike: `?`,
+  `u`, `b ADDR`, `h` and every error ending left the prompt row
+  uncleared; `. MNEM` cleared the row block edit keeps (`cmd_dot` keyed
+  it on typed bytes); `c` gave the program no fresh row (`pre_userland_run`
+  skipped: the c64 appended `0830:cout`, the m65 overwrote, `out0:c`);
+  m65: `C`'s last row and `M`'s `M mb:` row.  Fixed: `log_close`
+  leaves the row after a log row cleared (log.md); `hunt` and m65 `C`
+  end with `nl_clear`; `cmd_dot` keeps the next row for an assembled
+  instruction too; `c` goes through `pre_userland_run`.  Test:
+  test_rows.py (37 cases, 18 red before).  Sizes +4 / +3 / +4.
+
 - [x] (fixed 2026-12-09) **Toolchain: nothing built with cc65 HEAD.**
   Homebrew's cc65 HEAD (0264732, installed 2026-12-08) predefines a
   symbol per CPU it knows (`CPU_6502`, `CPU_65C02`, `CPU_45GS02`, …,

@@ -3139,7 +3139,7 @@ c_val = rp_tmp2                         ;   the byte read
         cpx #12
         bcc @cmd
         jsr io_clear_eol
-        jmp newline
+        jmp nl_clear            ; the prompt's row clean
 
 ; A = the colour in effect at position c_k: a theme byte, or hl_pal's
 ; class c_k - 2 as a palette index (bold + n is 16 + n).  X = c_k.
@@ -3999,7 +3999,8 @@ direct:
                                 ;   returns past this handler)
 
 @show:  ; emit_dot, advance cur_addr, newline
-        ; if rp_cnt (nbytes) > 0, skip clear_eol
+        ; rp_cnt > 0 (bytes, or an assembled instruction: an argument)
+        ; keeps the next row (block edit); the bare redisplay clears it
         jsr emit_dot            ; A = the length
         jsr cur_after           ; the current address past it
         jsr newline
@@ -4044,7 +4045,8 @@ direct:
 .else
         jsr dot_assemble        ; Z from A
 .endif
-        bne @show               ; success → show result
+        sta rp_cnt              ; (Z kept) an argument: the next row is
+        bne @show               ;   kept, as for bytes; success → show
         ; Dispatch error category (asm_err.s § asm_err_code):
         ;   0 = syntax  → ;?syntax
         ;   1 = expr    → ;?expr <detail>
@@ -4575,7 +4577,7 @@ hunt:
         bcc @cmp
         lda #0                  ; a hit: its row
         jsr emit_mem
-        jsr newline
+        jsr nl_clear            ; the next row clean: a hit or the prompt
 @next:  jsr rp_inc
         jsr cnt_next
         bcc @lp
@@ -7295,9 +7297,9 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; BRK forever.  See brk_skip_user docstring + debugger.md
         ; § user BRK workflow.
         jsr brk_skip_user
-        ; Drain KERNAL keyboard buffer.
-        lda #0
-        IO_KBD_FLUSH
+        ; A fresh row for the program's output, the keys drained (as
+        ; j, g, t and o: repl.md § Row ownership).
+        jsr pre_userland_run
         ; Resume (reuse the sentinel from the session's fresh start),
         ; or a fresh start if a cold preview set the session up.
         jmp set_run_mode

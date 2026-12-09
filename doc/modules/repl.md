@@ -12,6 +12,7 @@
 | [`tests/emulator/test_m65_flat.py`](../../tests/emulator/test_m65_flat.py) | test contract (Tier X) — the banks session, the newest ROM: flat addresses typed in xmega65: `@ 4.2000`, `m` and `.` into bank 4, `d`, a refused write into bank 3; the monitor through a remapped map (mem.md), flat breakpoints (debugger.md), the rows' colour RAM (hilite.md); the bytes and every screen M65Emu's |
 | [`tests/integration/test_m65_repl.py`](../../tests/integration/test_m65_repl.py) | test contract — Tier I on the m65 PRG: the cold start, the REPL and the debugger typed |
 | [`tests/integration/test_repl_disk.py`](../../tests/integration/test_repl_disk.py) | test contract — Tier I disk-command paths (`l`, `s`, `$` and its DOS commands and pattern listings) routed through `exec_line`, on C64Emu with a virtual 1541 |
+| [`tests/integration/test_rows.py`](../../tests/integration/test_rows.py) | test contract — [§ Row ownership](#row-ownership) on C64Emu and M65Emu: every command typed over rows of stale text — its own row kept or rewritten, its output rows and the new prompt row cleared, the next row kept by `.` and `m` with arguments; `c`'s program output on a fresh row |
 | [`tests/integration/test_repl_edit.py`](../../tests/integration/test_repl_edit.py) | test contract — `e [LINE]` through `run_line` on C64Emu: the line centred and clamped, bare `e` at a failed assembly's first error and forgotten after an entry, the REPL's row and prompt ([§ `e`](#e--edit-at-line)) |
 | [`tests/integration/test_repl_data.py`](../../tests/integration/test_repl_data.py) | test contract — `D "name"` through `exec_line` on C64Emu with a virtual 1541: the rows of eight, a PRG's load address left out, the name's type, the rows assembled back; before the cursor's line, the cursor's line and the mark; the REPL's rows and refusals; a full buffer's whole rows |
 
@@ -338,8 +339,10 @@ and `macros.inc`
 
 ### Prompting loop
 
-The main loop ([main.md § Keyboard](main.md#keyboard)) owns the
-prompt; command handlers never write it.  On RETURN it calls
+The main loop ([main.md § Keyboard](main.md#keyboard)) prints the
+prompt, `AAAA:`, on the row the command left the cursor on; the rows
+themselves — the command's own and the new prompt's — are the
+command's ([§ Row ownership](#row-ownership)).  On RETURN it calls
 `read_line` (the cursor row → `line_buf`), clears
 `run_user_pending`, calls `exec_line`, then either jumps to the
 userland gate (`run_user_pending` set) or calls `show_prompt` and
@@ -468,15 +471,18 @@ command character, no arguments.
 3. **Commands own their output lines.**  Every row a handler writes
    is `io_clear_eol`'d — no leftover characters.
 
-4. **Commands own their prompt line.**  In block-edit mode (`.` with
-   arguments, `m` with hex bytes) the handler rewrites its own row
-   to show the edited state.  What is on screen is the truth.
+4. **Commands own their prompt line.**  RETURN leaves the cursor on
+   the command's row; the command keeps it and writes below it, or
+   rewrites it — the commands that rewrite it are listed in
+   [§ Row ownership](#row-ownership).  What is on screen is the truth.
 
-5. **Commands own the next line's clearing.**  Before returning,
-   handlers clear the row the prompt will go on, so `show_prompt`
-   writes `AAAA:` onto a clean row.  Exception: `.` and `m` in edit
-   mode leave the next row intact — the block-edit workflow (cursor
-   up, modify, RETURN again).
+5. **Commands own the new prompt line.**  A command ends with the
+   cursor at column 0 of a fresh row, cleared, so `show_prompt`
+   writes `AAAA:` onto a clean row — the row after its last output
+   (`nl_clear`, or a log row's `log_close`, which leaves the row
+   after it clean).  Exception: `.` and `m` with arguments leave the
+   next row intact — the block-edit workflow (cursor up, modify,
+   RETURN again).
 
 6. **Non-executable output starts with `;`.**  Info, status and
    error rows are inert when RETURN is pressed on them.
@@ -495,6 +501,36 @@ command character, no arguments.
     and the next prompt is a bug.  The commands' screen tests see it
     where they read the rows; layouts (row counts, cursor arithmetic)
     are checked on real hardware / VICE, not pinned by unit contracts.
+
+### Row ownership
+
+A command owns two rows: its own, where RETURN left the cursor, and
+the new prompt row, the row after its last output.  The main loop
+owns neither; it prints `AAAA:` at column 0 of the row the command
+leaves the cursor on.
+
+| Command | Its own row | The new prompt row |
+|---|---|---|
+| `.` bare (or `.` and a comment) | rewritten: the instruction at `cur_addr` | the next row, cleared |
+| `.` with arguments (bytes, or a mnemonic) | rewritten: the result | the next row, **kept** (block edit) |
+| `m` bare | rewritten: the first dump row | after the last dump row, cleared |
+| `m` with bytes | rewritten: the row from memory | the next row, **kept** (block edit) |
+| `d` | rewritten: the first instruction | after the last instruction, cleared |
+| `r` bare or with fields | rewritten: the register row (m65 in 40 columns two rows) | after it, cleared |
+| `t` / `o` in a session, a step that runs | rewritten, with the panel above it: the instruction that ran three rows up, then the new panel ([§ Command → userland dispatch](#command--userland-dispatch)) | after the panel, cleared |
+| RETURN on an empty row, `last_cmd` set ([§ Repeat](#repeat)) | rewritten: `AAAA:c`, then as that command | as that command |
+| `x` | the screen cleared | the top row |
+| `t` / `o` with no session (the cold preview), `t` on a `brk` (it stays) | kept | the panel below it; after the panel, cleared |
+| `j`, `g`, `c` | kept | the program's output from the next row, cleared (`pre_userland_run`); after it the break panel; after the panel, cleared |
+| A query (`;!… y/n`) | kept | the question's row is output; after the answer as the command, a `no` a cleared row |
+| An error (`;?…`) or a warning | kept | after the log row, cleared |
+| Every other command | kept | after its last output row, cleared |
+
+A log row (`log_close`) leaves the row after it cleared, so a command
+that ends with one ends on a clean row; one that ends with an emitter
+row (`emit_dot`, `emit_mem`, an `M` or `C` row) ends with `nl_clear`.
+Pinned by `tests/integration/test_rows.py` on C64Emu and M65Emu: every
+command typed over rows of stale text.
 
 ### Error reporting
 
@@ -1252,9 +1288,9 @@ from inside their own `jsr` frame.  Each stages state and sets
 [debugger.md](debugger.md)).  Control returns through the BRK / NMI
 handler's longjmp to `main_loop_top`, not to the command.
 
-`pre_userland_run` (shared by `j`/`g`/`t`/`o`) moves to a fresh row
-and drains the keyboard buffer (`$C6` = 0) so the user's first CHROUT
-and GETIN start clean; `c` drains the buffer itself.
+`pre_userland_run` (shared by `j`/`g`/`t`/`o`/`c`) moves to a fresh
+row and drains the keyboard buffer (`$C6` = 0) so the user's first
+CHROUT and GETIN start clean ([§ Row ownership](#row-ownership)).
 `hygiene_after_userland` runs on every return from user code
 ([§ hygiene_after_userland](#hygiene_after_userland)).
 

@@ -344,13 +344,16 @@ info_line_tail:
         ; fall through: pad and newline (the cursor is past the range)
 
 ; ── log_close — close an open log line ───────────────────
-; Clears to end of line, then advances to next row.
+; Clears to end of line, advances to the next row and clears it: a log
+; row leaves the row after it clean, for the next row or the prompt
+; (repl.md § Row ownership).
 log_close:
 .ifdef PLATFORM_COLOUR_CELLS
         jsr io_colour_base      ; the row's colour ends with its text
 .endif
         jsr io_clear_eol
-        jmp newline
+        jsr newline
+        jmp io_clear_eol
 
 ; ── _range_core — info_line_head + right-aligned size + 'b' ──
 _range_core:
