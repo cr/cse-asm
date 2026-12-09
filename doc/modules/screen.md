@@ -443,8 +443,12 @@ prompt (repl.s `show_prompt`) and by every stop, counted down a row;
 at 0, before the row advances, `pg_stop`:
 
 - **The mark**: `>` in the screen's bottom right cell (`_io_row_x` with
-  `LAST_ROW`, the last column), the cell's character kept on the stack
-  and put back after the key.
+  `LAST_ROW`, the last column) — the cell's character kept on the
+  stack and put back after the key (`pg_get` / `pg_put` / `pg_set`).
+  On the m65, whose cells have colours, `>` is in the base colour
+  (`hl_pal`) and the cell's own colour (`_io_col`) comes back with its
+  character; the c64 and the c128 are monochrome (the operator,
+  2026-12-09): the character alone.
 - **The key** is the keyboard's: `KBD_IN` / `KBD_BACK` (platform.inc)
   around the wait — a row may come while a file is the input channel
   (`$`'s listing, an included file's assembly): where the KERNAL's
@@ -474,10 +478,15 @@ at 0, before the row advances, `pg_stop`:
   the next command's first stop comes after a screenful, not after its
   first row (the hardware walk, 2026-12-09).  Switched off at a stop,
   the rows go on.
-  Every switch flashes the corner (`pg_flash`): `>` and the cell's own
-  character in turn, eight phases of six frames (`$D012` wrapping past
-  line `$80`; ~1 s at 50 Hz), `>` inverted (bit 7) when the stops are
-  now on, plain when off; the cell as it was after.  On the c128 the KERNAL's
+  Every switch at the prompt or while rows run flashes the corner
+  (`pg_flash`): the cell's character (m65: and colour) saved, then `>`
+  and a space in turn, eight phases of six frames (`$D012` wrapping
+  past line `$80`; ~1 s at 50 Hz), m65 in the base colour, `>` inverted
+  (bit 7) when the stops are now on, plain when off; the cell restored
+  after.  At a stop the switch can only turn the stops off and the rows
+  run on at once: no flash there (`pg_wait` sets `pg_on` bit 6 around
+  its poll; the operator, 2026-12-09 — the hardware walk had found the
+  stop's flash alternating `>` with the stop's own `>`).  On the c128 the KERNAL's
   own pause — NO SCROLL toggles `PAUSE` (`$0A21`), and the editor
   holds every `BSOUT` while it is set: CSE's scroll, `ESC V`, froze
   with it — is locked (`LOCKS` bit 6) and its flag cleared, at every

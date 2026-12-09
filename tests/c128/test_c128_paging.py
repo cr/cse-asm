@@ -76,8 +76,7 @@ def test_no_scroll_at_a_stop_goes_on(at_prompt):
     soon(emu)
     emu.inject_keys(b"D $2000\r")
     emu.run_until(emu.sym("pg_wait"), max_cycles=40_000_000)
-    tap(emu, NO_SCROLL)                          # its steps run on to the prompt, free
-    idle(emu, 40_000_000)                        #   (after the corner's flash)
+    tap(emu, NO_SCROLL)                          # its rows run on to the prompt, free
     assert PROMPT.match(emu.screen_text(24).rstrip())
     assert corner(emu) != MARK and emu.memory[emu.sym("pg_on")] & 0x80 == 0
 

@@ -1377,3 +1377,31 @@ def test_the_prompt_lets_go_of_a_programs_cia2_nmi(s):
     s.e.cia2_icr.latch(0x81)                # timer A, its NMI raised
     s.e.run_steps(2000)                     # the idle key wait
     assert s.e.cia2_icr.latched == 0, "CIA2 still holds the NMI line"
+
+
+def test_no_scrolls_flash_keeps_the_corners_character_and_colour(s):
+    """screen.md § Paging on the m65: the flash shows `>` and a space in
+    the base colour (hl_pal), then puts the corner's character and its
+    own colour back (the hardware walk, 2026-12-09)."""
+    e, kb = s.e, s.e.keyboard
+    off = s.height * s.width - 1
+    cell = flat(s.v("scr_bank"), 0x0800 + off)
+    col = 0xFF80000 + off                       # the colour RAM's cell
+    base = e.memory[e.sym("hl_pal")]
+    e.memory.write_flat(cell, 0x1A)             # `z`
+    e.memory.write_flat(col, (base + 1) & 0x0F)
+    seen, colours = set(), set()
+    kb.held = 0x20
+    for k in range(800):
+        e.run_steps(250)
+        ch = e.memory.read_flat(cell)
+        seen.add(ch)
+        if ch != 0x1A:
+            colours.add(e.memory.read_flat(col) & 0x0F)
+        if k == 10:
+            kb.held = 0
+    s.idle()
+    assert {0xBE, 0x20} <= seen, seen
+    assert colours == {base & 0x0F}, colours
+    assert e.memory.read_flat(cell) == 0x1A
+    assert e.memory.read_flat(col) & 0x0F == (base + 1) & 0x0F

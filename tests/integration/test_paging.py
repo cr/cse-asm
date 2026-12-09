@@ -200,6 +200,43 @@ class TestTheSwitch:
         to_stop(emu)
         assert len(m_rows(emu)) >= ROWS - 2, m_rows(emu)
 
+    def test_the_flash_keeps_the_corners_character(self, cse_prg):
+        """screen.md § Paging: the flash saves the corner's character,
+        shows `>` and a space in turn, then restores it (the C64 is
+        monochrome: the character alone)."""
+        s = Session(cse_prg)
+        emu = s.e
+        cell = 0x0400 + 999                              # the corner
+        emu.memory[cell] = 0x1A                          # `z`
+        seen = set()
+        emu._keys.pressed.add(self.F7)
+        for _ in range(800):
+            emu.run_steps(250)
+            seen.add(emu.memory[cell])
+            if _ == 10:
+                emu._keys.pressed.discard(self.F7)
+        s.idle()
+        assert {MARK | 0x80, 0x20} <= seen, seen         # `>` inverted, a space
+        assert emu.memory[cell] == 0x1A
+
+    def test_at_a_stop_the_switch_runs_on_without_a_flash(self, cse_prg):
+        """At a stop the switch can only turn the stops off: the rows run
+        on at once, no flash (the operator, 2026-12-09: the rows running
+        on are feedback enough); the corner is the stop's `>` till then."""
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        emu.memory[emu.sym("pg_on")] = 0x80
+        s.start("m $2000")
+        to_stop(emu)
+        assert corner(emu) == MARK
+        emu._keys.pressed.add(self.F7)
+        emu.run_steps(3000)
+        emu._keys.pressed.discard(self.F7)
+        s.idle(max_steps=200_000)                        # no second of flashing
+        assert emu.memory[emu.sym("pg_on")] == 0
+        assert m_rows(emu)[-1] == 0x2000 + 8 * 29 and corner(emu) != MARK
+
     def test_f7s_code_types_nothing(self, cse_prg):
         s = Session(cse_prg)
         row = s.e.screen_text(ROWS - 1)

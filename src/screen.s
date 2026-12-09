@@ -1078,21 +1078,30 @@ pg_stop:
         bit pg_on
         bpl pg_ret                  ; free run
 .endif
-        jsr pg_cell
-        SCR_LDA _io_scr         ; the corner's character, kept
-        pha
-        lda #$3E                ; `>`
-        SCR_STA _io_scr
-        KBD_IN
 .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT            ; the KERNAL in for GETIN: a caller may
         pha                     ;   hold it out
         ora #$02
         sta CPU_PORT
 .endif
+        jsr pg_get              ; the corner's character (m65: and colour),
+        pha                     ;   kept
+.ifdef PLATFORM_COLOUR_CELLS
+        txa
+        pha
+.endif
+        lda #$3E                ; `>` (m65: in the foreground)
+        jsr pg_put
+        KBD_IN
 pg_wait:
 .ifdef PLATFORM_NOSCROLL
+        lda pg_on               ; the switch at a stop: no flash, the rows
+        ora #$40                ;   running on are the sign (pg_on bit 6)
+        sta pg_on
         jsr pg_poll
+        lda pg_on
+        and #$BF
+        sta pg_on
         lda #0                  ; (no key)
         bit pg_on
         bpl pg_got                ; switched to free run: on
@@ -1100,14 +1109,17 @@ pg_wait:
         KCALL GETIN
         beq pg_wait
 pg_got:   sta pg_key
+        KBD_BACK
+.ifdef PLATFORM_COLOUR_CELLS
+        pla                     ; the corner as it was: its colour,
+        tax
+.endif
+        pla                     ;   its character
+        jsr pg_set
 .ifdef PLATFORM_KERNAL_BANKED
         pla
         sta CPU_PORT
 .endif
-        KBD_BACK
-        jsr pg_cell
-        pla
-        SCR_STA _io_scr         ; the corner as it was
         lda pg_key
         cmp #$0A                ; LINE FEED: one more row
         bne :+
@@ -1124,11 +1136,49 @@ pg_got:   sta pg_key
         php
         rti
 pg_ret:     rts
-; the corner's cell: _io_scr the last row's, Y the last column
+; the corner's cell: _io_scr (m65: and _io_col) the last row's, Y the
+; last column.  Clobbers A, X.
 pg_cell:
         ldx LAST_ROW
         jsr _io_row_x
         ldy LAST_COL
+        rts
+; pg_get — A the corner's character; m65: X its colour.  Clobbers Y.
+; pg_put — A into the corner (m65: in the base colour); pg_set — A into
+; the corner (m65: X its colour).  Clobbers A, X, Y.  The c64 and the
+; c128 are monochrome: the character alone.
+pg_get:
+        jsr pg_cell
+.ifdef PLATFORM_COLOUR_CELLS
+        FAR_LDA _io_col
+        pha
+        SCR_LDA _io_scr
+        tax
+        pla                     ; (A the colour: swapped below)
+        stx pg_key              ; (the stop's key cell, free till the key)
+        tax
+        lda pg_key
+        rts
+pg_put:
+        ldx hl_pal              ; the base colour
+pg_set:
+        pha
+        txa
+        pha
+        jsr pg_cell
+        pla
+        SCR_COL_STA _io_col
+        pla
+.else
+        SCR_LDA _io_scr
+        rts
+pg_put:
+pg_set:
+        pha
+        jsr pg_cell
+        pla
+.endif
+        SCR_STA _io_scr
         rts
 
 .ifdef PLATFORM_NOSCROLL
@@ -1171,14 +1221,21 @@ pg_poll:
         bpl pg_flash
         lda #1                  ; paged: the next row stops
         sta pg_rows
-; pg_flash — the switch's new state in the corner: `>` and the cell's
-; own character in turn, four times, six frames each ($D012 past line
-; $80: ~1 s at 50 Hz); `>` inverted when the stops are on, plain when
-; off; the cell as it was after.  Clobbers A, X, Y, _io_scr.
+; pg_flash — the switch's new state in the corner: the cell's character
+; and colour saved, `>` and a space in turn, four times, six frames each
+; ($D012 past line $80: ~1 s at 50 Hz), in the foreground colour; `>`
+; inverted when the stops are on, plain when off; the cell's character
+; and colour put back.  None at a stop (pg_on bit 6: the rows running
+; on are the sign).  Clobbers A, X, Y, _io_scr.
 pg_flash:
-        jsr pg_cell
-        SCR_LDA _io_scr
+        bit pg_on
+        bvs @r                  ; at a stop
+        jsr pg_get
         pha                     ; the cell's own character
+.ifdef PLATFORM_COLOUR_CELLS
+        txa
+        pha                     ;   and colour
+.endif
         lda #4
 @lp:    pha                     ; the flashes left
         lda #$3E                ; `>`
@@ -1186,19 +1243,20 @@ pg_flash:
         bpl :+
         ora #$80                ; inverted: the stops on
 :       jsr @put
-        tsx
-        lda $0102,x             ; the cell's own (under the count)
+        lda #$20                ; a space
         jsr @put
         pla
         sec
         sbc #1
         bne @lp
+.ifdef PLATFORM_COLOUR_CELLS
         pla
+        tax
+.endif
+        pla
+        jmp pg_set              ; the cell as it was
 @r:     rts
-@put:   pha
-        jsr pg_cell
-        pla
-        SCR_STA _io_scr
+@put:   jsr pg_put
         ldx #6                  ; six frames
 @f1:    lda VIC_RASTER
         cmp #$80
