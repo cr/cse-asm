@@ -7243,8 +7243,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
         bcs @d_u
         tax
 @d_u:   stx fs_key+1            ; the unit of the listing, the command
-        inc stop_cooldown       ;   and the status read; RUN/STOP the
-        jsr newline             ;   listing's own (list_directory)
+        jsr newline             ;   and the status read
         ldy #0
         lda (rp_ptr2),y
         cmp #'$'

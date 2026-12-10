@@ -19838,8 +19838,28 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
-- [x] (fixed 2026-12-10) **RUN/STOP on the C64 after the NMI test: four
-  faults** (the final walk on the C64 core, `nmis`: a 1 kHz CIA2 timer
+- [ ] **RUN/STOP, RESTORE and the NMI: the architecture, rethought**
+  (the operator, 2026-12-10: "Go back, but don't back out other fixes
+  along the way.  Then rethink the entire runstop/restore/nmi
+  architecture").  The code is back at the settled state (v1.1's: the
+  toggle arms `stop_cooldown`, the kernel-mode NMI redraws without
+  testing it; the two entries below reverted).  Open with it, known:
+  (a) a program's CIA2 timer left running: with RUN/STOP held at the
+  prompt every tick redraws (the MEGA65's M3), and a tick may turn a
+  plain RUN/STOP into a redraw (the C64 core); (b) a quick second
+  RUN/STOP inside the editor switch is lost; (c) RUN/STOP while a
+  free-running command's rows run does nothing until its end, then
+  toggles.  The rethink is a design first (its own CDD loop, the delta
+  reported), every piece checked on the hardware before it is
+  committed: C64Emu has no CIA2 timer and no keyboard scan at the
+  prompt, so the emulators cannot carry this.
+- [ ] (**reverted 2026-12-10**; was "fixed 2026-12-10", 8d9faa33) **RUN/STOP
+  on the C64 after the NMI test: four faults** — on the C64 core the
+  commit made RUN/STOP repeat (the C64's repeat is on for every key
+  under CSE: the KERNAL's delay counter was no filter there), a single
+  RESTORE stalled the program's timer NMIs, and RUN/STOP+RESTORE no
+  longer broke or redrew; none of it seen in the emulators.  The
+  record as written: (the final walk on the C64 core, `nmis`: a 1 kHz CIA2 timer
   left running at the prompt).  (1) RUN/STOP+RESTORE at the prompt did
   nothing: the key wait toggled with the STOP code first and armed
   `stop_cooldown`, which the NMI's redraw tested (381491ee).  (2) A
@@ -19966,7 +19986,10 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
   `test_a_flat_address_as_printed_parses_letter_first`,
   test_c128_monitor.py (`m f.e000`) — red before.  Sizes +14 / +27 / +7.
 
-- [x] (fixed 2026-12-09) **A held RUN/STOP redrew at every NMI** (the
+- [ ] (**reverted 2026-12-10**; was "fixed 2026-12-09", 381491ee: its
+  cooldown test made RUN/STOP+RESTORE at the prompt do nothing once
+  RUN/STOP had toggled; the hardware facts below stand) **A held
+  RUN/STOP redrew at every NMI** (the
   final walk's M3, the MEGA65).  At a break of `nmis` (a 1 kHz CIA2
   timer), RUN/STOP+RESTORE broke in and at once redrew again and
   again: since 031237b0's `$DD0D` poll the timer's NMIs reach CSE's

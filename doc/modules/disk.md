@@ -225,10 +225,7 @@ foreground, its `; N blocks` a trailing comment.
 
 A key in the keyboard buffer between entries is taken: RUN/STOP ends
 the listing early with `break` (no blocks-free line); any other key
-is dropped and the listing goes on.  The routine arms `stop_cooldown`
-first, so `newline`, which ends a command on a waiting STOP code
-([screen.md § Paging](screen.md#paging)), leaves that RUN/STOP to the
-listing.  With no device, or on an open
+is dropped and the listing goes on.  With no device, or on an open
 error (on m65 a `LOAD` error), nothing is printed; on c64 a read
 error ends the listing where it is, without the blocks-free line.  No
 file is left open.

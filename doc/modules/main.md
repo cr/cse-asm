@@ -384,12 +384,10 @@ RUN/STOP at a page stop ([screen.md § Paging](screen.md#paging)),
 reached through `pg_vec`, which cold init sets: SP := `reg_sp`, as
 `cse_refresh`; `abandon` — `refresh_body`'s first half: the state, the
 KERNAL in, the dispatch's and the key chain's flags, an assembly's CPU
-(`asm_abort`), a transfer's channel and file (`disk_abort`) —;
-`stop_cooldown` + 1 (the press is spent: its STOP code is no toggle,
-and `newline` reads no RUN/STOP while it is set); a fresh row
-(`newline`); then `main_loop_top`, which shows the prompt.  The same
-exit serves RUN/STOP while a command's rows run (screen.md § Paging,
-*RUN/STOP while rows run*).  The screen is kept: no `reset_screen`.
+(`asm_abort`), a transfer's channel and file (`disk_abort`) —; a fresh
+row (`newline`); `stop_cooldown` + 1 (the key is still down: its
+repeat is no RUN/STOP of the REPL's); then `main_loop_top`, which
+shows the prompt.  The screen is kept: no `reset_screen`.
 
 The key wait (`main_loop`'s `@wait`) drops LINE FEED (`$0A`: the
 paging's key) and, on the c64, F7's code (`$88`: the paging's switch,
@@ -829,31 +827,14 @@ cannot tell RESTORE from an NMI a program's own handler passed on:
 with RUN/STOP held, a passed-on CIA2 timer NMI breaks as RESTORE
 would (a MEGA65, 2026-11-29).
 
-**A program's CIA2 is not RESTORE.**  In kernel mode the handler
-reads `$DD0D` before it redraws: bit 7 set, the NMI was a program's
-CIA2 interrupt (the read acknowledges it) and the handler returns as
-for RESTORE alone; only an NMI without a CIA2 source — RESTORE — with
-RUN/STOP held redraws.  c64 and c128: read for every kernel-mode NMI,
-before the STOP test (c64: inside its I/O window), so CIA2 lets go of
-/NMI during a command too; m65: in the STOP-held path (`stub_nmi`
-returned the others already).  A program's CIA2 timer at the prompt
-would otherwise redraw at every tick while RUN/STOP is down, or turn a
-plain RUN/STOP into a redraw (the hardware walk's M3, a MEGA65; the
-final walk's C64, 2026-12-10).  The redraw arms `stop_cooldown`: the
-press is spent, its STOP code is no toggle (§ Keyboard).  Until
-2026-12-10 the redraw tested the cooldown instead — which a RUN/STOP
-the key wait had already toggled with had armed, so RUN/STOP+RESTORE
-at the prompt did nothing.
-
 **A program's CIA2 at the prompt.**  A CIA2 interrupt a program left
 enabled (a timer NMI) keeps firing while CSE has the machine; it
 reaches CSE's entry, which returns as for RESTORE alone, without
 reading `$DD0D` — so CIA2 would hold /NMI low and RESTORE make no edge
 until the resume's read (the hardware walk's W8, a MEGA65,
 2026-12-09).  `main_loop`'s key wait (`@wait`, the REPL and the
-editor alike) therefore reads `$DD0D` at every poll, and the handler at
-every kernel-mode NMI (above): CIA2 lets go of the line,
-RUN/STOP+RESTORE redraws.  The program's CIA2 events while
+editor alike) therefore reads `$DD0D` at every poll: CIA2 lets go of
+the line, RUN/STOP+RESTORE redraws.  The program's CIA2 events while
 CSE has the machine are dropped (the resume already drops one); its
 interrupt mask is kept (a read does not change it).  On every
 platform: the CIA is the same chip.  What a program must
@@ -993,7 +974,7 @@ end) · `lda #` the byte of `$0A04` the loader found · `sta $0A04` ·
 
 | Key | Action |
 |-----|--------|
-| RUN/STOP | Toggle REPL ↔ editor (repl.s's `edit_plain` → `enter_editor` / `leave_editor`; `edit_plain` forgets the last assembly's error line, [repl.md § `e`](repl.md#e--edit-at-line)).  In the editor with a prompt open (`ed_prompt` ≠ 0, [editor.md § Find and go-to](editor.md#find-and-go-to)) it goes to `ed_handle_key` instead, which ends the prompt; the editor stays.  Two filters.  **A press spent elsewhere**: `stop_cooldown`, armed where a press was used before its STOP code arrives — the RUN/STOP+RESTORE redraw, an NMI break (`hygiene_after_userland`), RUN/STOP at a page stop or while rows run (`cse_stop`), RUN/STOP closing HELP — swallows STOP codes while set; the `@wait` poll clears it when the key reads released (c64, c128 the KERNAL's STOP shadow `$91`, m65 `SCANSTOPKEY`).  **A repeat** (c64, c128: the KERNAL's repeat may cover every key — the c128's default, `$0A22` = `$80`): a STOP code counts only while the KERNAL's repeat delay (`KEY_DELAY`: c64 `$028C`, c128 `$0A24`) is not 0 — the scan sets it to `$10` at every change of key, a release included, and buffers a repeat only once it has run out (the ROMs' `$EAE9` / `$C65A`), so a fresh press counts and a held key's repeat does not.  The toggle itself arms nothing: two quick presses toggle twice (the final walk, 2026-12-10: a second press during the switch was lost).  m65: the toggle arms `stop_cooldown` as well (its ROM's repeat not read). |
+| RUN/STOP | Toggle REPL ↔ editor (repl.s's `edit_plain` → `enter_editor` / `leave_editor`; `edit_plain` forgets the last assembly's error line, [repl.md § `e`](repl.md#e--edit-at-line)).  In the editor with a prompt open (`ed_prompt` ≠ 0, [editor.md § Find and go-to](editor.md#find-and-go-to)) it goes to `ed_handle_key` instead, which ends the prompt; the editor stays.  Edge-filtered by `stop_cooldown`: a press sets it, and while it is set further STOPs are swallowed; the `@wait` poll clears it when the STOP key reads released (c64 the KERNAL's STOP shadow `$91`, m65 `SCANSTOPKEY`).  `hygiene_after_userland` sets it after an NMI break, so the STOP still held from RUN/STOP+RESTORE does not toggle. |
 | HELP (m65) | `help_popup` ([help.md](help.md)): the cheat sheet in a bordered window over the screen, in the REPL and in the editor, after an armed ESC sequence has ended (the key ends it) and before the state dispatch.  When RUN/STOP closed the window (C = 1), `main_loop` sets `stop_cooldown`. |
 | RUN/STOP+RESTORE | NMI — § NMI dispatch.  In userland: break into the debugger.  Otherwise `cse_refresh`, which always lands in the REPL (`state = ST_REPL`, the editor source kept), so the next keys are REPL keys, matching the screen. |
 | RESTORE alone | Nothing — at the prompt, in the editor, during a command and while a program runs (§ NMI dispatch). |
