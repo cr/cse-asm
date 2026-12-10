@@ -734,8 +734,11 @@ main_loop:
         cmp #$0A                ; LINE FEED (c128; CTRL+J): the paging's
         beq @wait               ;   key, nothing here
 .ifdef PLATFORM_C64
-        cmp #$88                ; F7: the paging's switch (pg_poll reads
-        beq @wait               ;   it from the matrix), nothing here
+        tax                     ; F7 ($88) and SHIFT+F7 ($8C): the paging's
+        and #%11111011          ;   switch (pg_poll reads its matrix cell),
+        cmp #$88                ;   nothing here
+        beq @wait
+        txa
 .endif
         sta main_key
         jsr cursor_hide

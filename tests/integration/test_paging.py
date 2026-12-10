@@ -279,10 +279,13 @@ class TestTheSwitch:
         emu.run_steps(200_000)                           # it waits: no further rows
         assert m_rows(emu)[-1] == first and corner(emu) == MARK
 
-    def test_f7s_code_types_nothing(self, cse_prg):
+    @pytest.mark.parametrize("code", [0x88, 0x8C], ids=["f7", "shift-f7"])
+    def test_f7s_code_types_nothing(self, cse_prg, code):
+        """F7 and SHIFT+F7 (F8: the same matrix cell, the switch too)
+        type nothing (Code review 13's A3: `$8C` typed an `l`)."""
         s = Session(cse_prg)
         row = s.e.screen_text(ROWS - 1)
-        s.keys(bytes([0x88]))
+        s.keys(bytes([code]))
         assert s.e.screen_text(ROWS - 1) == row
 
 

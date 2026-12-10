@@ -475,7 +475,12 @@ at 0, before the row advances, `pg_stop`:
   main.s's key wait, through `pg_toggle` alone by the stop's wait —
   which, as the stop's wait, drop F7's own code (`$88`, which the c64
   KERNAL's scan puts in the key buffer too: at a stop it would be the
-  next screenful's key; the final walk, 2026-12-09).
+  next screenful's key; the final walk, 2026-12-09) and SHIFT+F7's
+  (`$8C`, F8: the same matrix cell, so it switches too; it typed an `l`
+  until Code review 13).  A command that reads keys of its own after
+  printing rows (`$`'s key between entries, a y/n question) may still
+  find an F7 code pressed while its rows ran: `$` drops any key but
+  RUN/STOP, a question takes it for "no".
   Switched on while rows run, the next row is a stop (`pg_rows` := 1):
   the key pauses at once.  Switched on at the prompt, the prompt's
   count stands (main.s's key wait puts `LAST_ROW` back after its poll):

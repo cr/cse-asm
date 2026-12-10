@@ -1103,8 +1103,11 @@ pg_wait:
         KCALL GETIN
         beq pg_wait
 .ifdef PLATFORM_C64
-        cmp #$88                ; F7's code: the switch (pg_poll reads it
-        beq pg_wait             ;   from the matrix), no key here
+        tax                     ; F7's and SHIFT+F7's codes: the switch
+        and #%11111011          ;   (pg_toggle reads its matrix cell), no
+        cmp #$88                ;   key here
+        beq pg_wait
+        txa
 .endif
 pg_got:   sta pg_key
         KBD_BACK
