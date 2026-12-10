@@ -4279,7 +4279,26 @@ its KERNAL's tables).
 `oplen_tbl`, its own loop (its 64 B refuted: § The plain-6502 debugger
 path).
 
-### Code review 14 — the changes since Code review 13: the delta (2026-12-10, for the operator's Go)
+### Code review 14: the record (2026-12-10)
+
+The operator: "Go, all rounds."  Inline, by the lead (four small items,
+no worktree agents); each a commit, tests first where the contract
+moved.  A2 not ruled: kept as is (a recover keeps the current drive).
+
+| Item | Commit | c64 | m65 | c128 | |
+|---|---|---|---|---|---|
+| A1 the mark lifted after the thaw | 0acc7d5c | 0 | 0 | 0 | an NMI in the thaw is ignored; the sweep and both "start last" tests changed first (red: 13 instructions ran past the mark) |
+| B1 the smart colon as one scan | ab930e9a | 0 | −3 | 0 | one rule; `lda foo:`, a tab before the colon and a lone `:` are no labels; estimate −3 each, the c64 / c128 scan came out even |
+| B2 one vector-view helper | — | | | | **refuted**: the helper is 19 B, the sites it replaces give back 12 on the c64 (+7) and ~20 on the c128 (~−1); four short tests are the cheaper shape.  Its stale contract comment fixed in C |
+| B3 the m65's one mark | — | | | | **refuted**: `take_break_off` is entered past `take_break`'s head and needs its own mark — two stores either way, 0 B |
+| C comments | (this round's last) | 0 | 0 | 0 | `cia2_freeze`'s header at its code; `zp_ea`'s contract.  The `_printable` segment macro not taken: no macro names "c128: KHIGH code", and one site does not earn one |
+
+Sizes 20 752 / 30 185 / 23 817; budgets 82 / 118 / 94 unchanged; the
+floors unchanged.  The estimates were high (−16 / −15 / −13 against
+0 / −3 / 0): the two refuted items were the bytes.  No escape analysis:
+nothing over 5 % of a module.
+
+### Code review 14 — the changes since Code review 13: the delta (2026-12-10, Go given, done: the record above)
 
 Scope: f543fe3d..2258cb23, `src/` only (debugger, main, repl, editor,
 mem, platform.inc: +248 / −71 lines) — the border's B3–B5, the c128's
