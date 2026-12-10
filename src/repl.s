@@ -3783,7 +3783,8 @@ put_reg:
 ;
 ; Then the registers, cur_addr := brk_pc, and the lookahead disas at
 ; it — none for DBG_RTS (the program ended; nothing to step to); the
-; panel ends with nl_clear so show_prompt lands on a fresh row.
+; panel ends with newline so show_prompt lands on a fresh row (its row
+; kept: repl.md § Row ownership).
 ;
 ; Colours/VIC state are already restored by hygiene_after_userland
 ; in handler_finalize (called before main_loop_top → post_run_cleanup
@@ -4733,8 +4734,8 @@ hygiene_after_userland:
         ; If the break was an NMI (canonical trigger: RUN/STOP+
         ; RESTORE), arm stop_cooldown so main_loop's edge-filter
         ; swallows any STOPs still in flight from the held key.
-        ; The cooldown clears automatically once KERNAL STOP
-        ; ($FFE1) reports the key released.
+        ; The cooldown clears once main_loop's key wait reads the
+        ; key released (IO_STOP_DOWN: the KERNAL's STOP cell).
         lda dbg_reason
         cmp #DBG_NMI
         bne @drain
@@ -6404,7 +6405,7 @@ sv_byte:
 ; mmu_gate — `s` / `l`'s question: at a 16-bit address (rp_flat) off
 ; the rest state mmu_warn, then query_user with the stem A/X; returns
 ; to go on (a bank address, the rest state, a yes); a no ends the
-; command (the pop-trick: past the caller, nl_clear).  Clobbers A, X, Y.
+; command (the pop-trick: past the caller, newline).  Clobbers A, X, Y.
 mmu_gate:
         bit rp_flat             ; a bank address: no question
         bmi @r
@@ -6794,7 +6795,7 @@ cmd_info_full:                  ; `i`: C=0, the full map
 
 ; ── Handlers ──────────────────────────────────────────────
 ; (dispatch is table-driven: the order is free.  The handlers that end
-; in nl_clear — a cancel, a `;` line — sit next to its one jmp, @nl.)
+; in newline — a cancel, a `;` line — sit next to its one jmp, @nl.)
 @h_quit:; Q (PETSCII $D1) — quit (warn + confirm)
         jsr warn_if_unsaved
         lda #<str_quit

@@ -600,8 +600,9 @@ run_line:
 ; trailing `jmp`).
 ; ── cse_stop — RUN/STOP at a page stop (screen.s pg_stop, through
 ; pg_jmp): the command ends where it is — abandoned as a redraw abandons
-; it (abandon), the screen kept —, a fresh row, the prompt.  The key is
-; still down: stop_cooldown, so its repeat is no RUN/STOP of the REPL's.
+; it (abandon), the screen kept —, a fresh row, the prompt.  The key may
+; still be down (RUN/STOP; after `q` the cooldown is armed harmlessly):
+; stop_cooldown, so its repeat is no RUN/STOP of the REPL's.
 cse_stop:
         ldx reg_sp
         txs
@@ -672,8 +673,8 @@ main_loop_top:
 ; a single `stop_cooldown` flag covers both the post-NMI stale-STOP
 ; case and the post-toggle bounce case.  Set to 1 whenever we ignore
 ; a STOP we've already consumed (or hygiene_after_userland on an NMI
-; break).  Cleared by the poll at @wait as soon as KERNAL STOP ($FFE1)
-; reports the key released (Z=0).  Any STOP received while the flag is
+; break).  Cleared by the poll at @wait as soon as IO_STOP_DOWN (the
+; KERNAL's STOP cell, not STOP $FFE1: below) reads the key released.  Any STOP received while the flag is
 ; set is silently swallowed; once the user releases, the next fresh
 ; press is honoured.  No wait loops, no buffer drain.
 main_loop:

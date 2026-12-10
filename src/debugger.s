@@ -167,7 +167,7 @@ STEP_STATE_SIZE = _step_state_end - brk_pc
 ; reg_cfg the frame's $FF00, um_p0 its page-0 pointer (page, bank),
 ; um_rcr its RAM configuration; um_d030 and um_fkeys swap with the live
 ; ones (c128_swap): the program's while CSE runs, CSE's while it runs
-        .export reg_cfg, um_p0, um_rcr, c128_swap, fkey_swap
+        .export reg_cfg, um_p0, um_rcr, fkey_swap
         .export seed_c128, c128_premise                 ; repl.s: `R`, ;!mmu (`M` reaches
                                                         ;   um_d030 as the block's fifth byte)
         .export irq_rcr, take_break
@@ -868,7 +868,10 @@ um_layout_live:
 ;     existing sentinel from the prior fresh start is still valid;
 ;     pushing another would creep the stack by 2 bytes per resume.
 ; Complete userland reinstall:
+;   * cia2_thaw (a resume's CIA2 timers back, in the transition).
 ;   * patch_all (breakpoints active while user runs).
+;   * c64 font_swap, c128 c128_swap (the program's font, $D030, keys);
+;     m65 the program's SYSFLAGS.
 ;   * c64: live ZP ⇄ userland_zp_buf (zp_exchange): the kernel's ZP
 ;     into the buffer until the next save_userland_state, the user's
 ;     live.
@@ -1329,8 +1332,8 @@ brk_stub:
 .endproc
 
 ; ── peek_user ───────────────────────────────────────────────────────
-; A := the byte at CPU address rp_ptr as user code sees it: $00-$7F
-; come from the user's ZP image (userland_zp_buf — the live ZP is the
+; A := the byte at CPU address rp_ptr as user code sees it: the save
+; range ($00-$7F; c128 $00-$8F, m65 the port) comes from the user's ZP image (userland_zp_buf — the live ZP is the
 ; kernel's while CSE runs), everything else is read live.  Clobbers: Y
 ; (m65: X, Z, lens_ptr and rp_tmp too: far_user, peek_far; c128: X).
 ;

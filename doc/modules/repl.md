@@ -385,8 +385,9 @@ exec_line`:
 handler's address − 1 and `rts`es to it (the RTS dispatch: the handler
 runs at exec_line's level, no frame of its own); no match is
 `;?cmd`.  The table fixes no order on the `@h_…` bodies: the ones
-that end in `nl_clear` (a `;` line, the cancels of `k`, `Q`, `R`,
-`@`) sit next to their one shared `jmp nl_clear`.  The keys before `@cmd_rep` — `.` `d` `m` `t` `o` — are the
+that end in `newline` (a `;` line, the cancels of `k`, `Q`, `R`,
+`@`: the new prompt's row kept) sit next to their one shared `jmp
+newline` (`@nl`).  The keys before `@cmd_rep` — `.` `d` `m` `t` `o` — are the
 repeatable ones ([§ Repeat](#repeat)).
 
 **Adding a command:** add the key byte to `@cmd_chars` and the
@@ -1286,7 +1287,7 @@ string is just the verb stem (`"del src"`, `"quit"`, `"init"`,
 
 **The end-debug gate** — one copy, `cmd_jmp::debug_ask`: the
 `query_user` (A/X = the stem), `warm_cont` := 1 and `cse_end_debug`
-on yes, `cur_unstash` + `nl_clear` on no.  `g` and `a` each make the
+on yes, `cur_unstash` + `newline` on no.  `g` and `a` each make the
 session check (`dbg_reason` ≥ `DBG_BRK`) and `warn_if_debug` and
 enter it, `g` with `"go"`, `a` with `"asm"`; both stash the current
 address first (`cur_stash`: the cancel's `cur_unstash` then changes
