@@ -382,7 +382,16 @@ $(BUILD)/src:
 # is rebuilt once and gets one.  ca65 writes the .d after the .o, so the
 # recipe touches the .o last: GNU make 4 compares sub-second times and
 # would otherwise find every .d newer than its object, every time.
-$(BUILD)/src/%.o: $(SRC)/%.s $(BUILD)/src/%.d $(FLAGS_STAMP) $(BUILD)/version.inc | $(BUILD)/src
+# (defined here, before the rule that names it: a prerequisite list is
+# expanded when it is read; its own rule is § tables, below)
+TABLES_STAMP = $(ROOT)build/.tables.stamp
+
+# The tables' stamp is an order-only prerequisite: in a fresh checkout no
+# .d says yet which objects include a generated file (cpu_set.inc), and
+# an object assembled before the generators ran would be older than the
+# file they then touch — rebuilt by every later make (CI's
+# test_build_freshness, asm_line).
+$(BUILD)/src/%.o: $(SRC)/%.s $(BUILD)/src/%.d $(FLAGS_STAMP) $(BUILD)/version.inc | $(BUILD)/src $(TABLES_STAMP)
 	$(CA65) $(AFLAGS) --create-dep $(@:.o=.d) -o $@ $<
 	@touch $@
 
@@ -524,7 +533,6 @@ TABLE_OUTS = $(SRC)/mn_modes.s \
              $(SRC)/mn6_tables.s $(SRC)/mn7_tables.s \
              $(SRC)/mn_asm_tables.s $(SRC)/oplen_tbl.s $(SRC)/cpu_set.inc \
              $(SRC)/dasm_tables.s $(SRC)/dasm_mne_idx.s $(SRC)/help_text.s
-TABLES_STAMP = $(ROOT)build/.tables.stamp
 
 .PHONY: tables
 tables: $(TABLES_STAMP)

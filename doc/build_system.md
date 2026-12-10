@@ -236,6 +236,12 @@ named without a trailing slash: with a trailing slash, GNU make 3.81
 (macOS's `/usr/bin/make`) stops matching the pattern rule once the
 first object's recipe has created the directory, and every later
 object fails with "No rule to make target".
+The generated tables' stamp (`build/.tables.stamp`) is an order-only
+prerequisite of every object too: on a fresh checkout no `.d` says yet
+which objects include a generated file (`cpu_set.inc`), and one
+assembled before the generators ran would be older than the file they
+then touch — rebuilt by every later `make` (CI's
+`test_build_freshness`, 2026-12-10: `asm_line`).
 `tests/unit/test_clean_build.py` reads the Makefile for a pattern
 rule whose order-only directory ends in `/`; the fresh `git worktree`
 build itself is a [Release pre-flight](#release-pre-flight) item.
