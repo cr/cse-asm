@@ -86,7 +86,18 @@ doc pass (the operator's ruling 2).
   `w:` (9240d087) and CONCRETE's border (bddfaad9); the C64's
   `img/splash.png` / `img/info.png` show the old map (M1's *Open*).
 - [ ] **The hardware walk** below, as far as the hardware at hand
-  allows (v1.1 shipped over its open walks).
+  allows (v1.1 shipped over its open walks).  *The final round,
+  2026-12-10, on dev at 6ba5dc19* (the points changed since their last
+  check): **MEGA65** all OK — `nmis` counts, RUN/STOP+RESTORE breaks,
+  `c`, `q`, NO SCROLL, the RUN/STOP toggle without strays, `Q`;
+  **C64 core** OK — paging, the RUN/STOP toggle, RUN/STOP+RESTORE
+  redraws, no status-bar flicker, a clean `Q`; **C128 core** OK in
+  light use — `m $0314` shows the program's vectors (IRQ `FA65`), `c`,
+  `q`, RUN/STOP+RESTORE redraws, NO SCROLL, the 40/80 key; the core's
+  NMI death under hammering as filed below.  Notes from it: v1.3's
+  "RUN/STOP stops a long listing" and the MEGA65's freezer.  (`Q`
+  then `RUN` does not start CSE again, by design: BASIC's program
+  start is cleared.)
 
 ### The hardware walk
 
@@ -650,6 +661,22 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   clear it; whether the repeat survives a command that printed rows in
   between.  (Kept 2026-12-09: NO SCROLL / F7 at a page stop switches
   paging off and the rows run on, as documented.)
+- [ ] **v1.3 — RUN/STOP stops a long listing** (the operator,
+  2026-12-10, after the final round: "we never implemented that
+  runstop stops long scrolling tasks").  Today a long `d`, `m`, `$`
+  or assembly listing runs to its end unless paged (NO SCROLL / F7)
+  or ended by RUN/STOP+RESTORE.  With it, from the same round (c64 and
+  c128 cores): **RUN/STOP+RESTORE during a long listing breaks it, the
+  prompt is redrawn, and CSE goes straight on into the editor** — the
+  RUN/STOP still held is read as the editor toggle after the redraw.
+  Both belong to the RUN/STOP rethink's part A (what a held RUN/STOP
+  means on arrival at the prompt).
+- [ ] **For a later follow-up, if it becomes a problem — the MEGA65's
+  freezer under RESTORE hammering** (the operator, 2026-12-10): on the
+  MEGA65 hammering RESTORE opens the freezer now and then (the
+  machine's own long-press / double-tap), and about one in ten of
+  those freezer starts crashed the computer.  Not CSE's key; noted,
+  not investigated.
 - [ ] **v1.3 — the c128's 40 columns: an optimization investigation**
   (the operator, 2026-12-09, after the final walk: a `$800`-byte `m`
   takes ~6 s on the C64, ~8 s on the C128's 40 columns — "acceptable",
