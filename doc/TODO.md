@@ -4201,6 +4201,49 @@ reads of `$DD0D` for one job, a freeze placed late and a thaw early)
 and `stop_cooldown` (armed in six places for four reasons).  Two real
 bugs and two contract gaps besides.
 
+**The border matrix (2026-12-10, the operator's ruling).**  "The
+entire table is actually a matrix, left order of backup steps, top
+platforms … Restore works the matrix backwards"; the timers' racy half
+split off and lifted; "Pin this matrix down in the borderland
+documentation in the level of technical detail its ownership
+requires … The userland contract must be kept in sync … Link the
+matrix and the contract in a way that alignment is guaranteed by the
+CDD Quality pass."  Done as the docs' desired state (CDD step 1):
+[platform_layer.md § The border](platform_layer.md#the-border) owns
+the matrix (rows B1–B14, the cells `kept` / `reset` / `action` / `—`,
+the detail by reference to its owners);
+[userland_contract.md § The border ledger](userland_contract.md#the-border-ledger)
+is its declared dependant; `dev/audit_border.py` (gating audit 8,
+`tests/unit/test_audit_border.py`, CDD Maintenance item 12 and the
+Quality Sweep's Contract lens) keeps the two tables identical.  The
+contract's text was brought in line with the matrix where it said
+otherwise (the CIAs' timers, the vectors on c64 and c128).
+
+**The code's delta against the matrix** (replaces rounds A1 and B1
+below; each its own loop, a test first, the hardware check before the
+round closes):
+- [ ] **B3 at its place** (all three): the timers stopped as soon as
+  B2 has the I/O in view — m65 inside the stub's hold, c128 at
+  `take_break`'s head, c64 inside the NMI entry's port bracket and one
+  of the BRK entry's own — and started again as the last act of a
+  resume, after B1's mark is lifted.  Today: stopped after B8, started
+  before B14.
+- [ ] **B4 after B3**: one acknowledgement there; the transition's
+  `$DD0D` read of 6bb74836 goes (no tick can land in a transition);
+  the key wait's read stays for the sources that cannot be stopped.
+- [ ] **B5 on c64 and c128**: `$0314–$0319` out at a break, CSE's in
+  (the KERNAL's IRQ handler, CSE's BRK and NMI entries), the program's
+  back at a resume, a fresh start the premise's — as the m65 does.
+  Today: the program's hooks stay in while CSE has the machine
+  (confirmed on C64Emu: a breakpoint in the program's NMI hook and a
+  tick in the resume — `cse_recover`).  ~+25 B each.
+- [ ] **Rows B9–B13 read against the code**, a row at a time: the
+  cells were written from the contract's tiers, not from a fresh
+  trace.  With them: CIA1's timers and the raster interrupt — which
+  row each belongs to (a stoppable source: B3; else an explicit
+  `reset`).
+- [ ] A2, A3, A4, B3 (small), B4, B6, D below, as corrected.
+
 **The integrator's second check (2026-12-10, the operator: "Double
 check those results.  Are they accurate?  Are the suggested fixes
 optimal in relation to our simplicity goals?").**  Corrections to the

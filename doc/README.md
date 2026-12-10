@@ -392,6 +392,22 @@ alongside the [CDD Code Review](#cdd-code-review) gate.
     Cautionary example: between Phase 8 and v1.1 the 6510 grew from
     21 077 to 24 540 B with no review; the one that came took 4 112 B
     back ([CDD Log](cdd_log.md), 2026-11-26).
+12. **The border and the contract** — the border matrix
+    ([platform_layer.md § The border](platform_layer.md#the-border):
+    which state changes hands, in which order, on which platform) and
+    the userland contract's border ledger
+    ([userland_contract.md § 2](userland_contract.md#the-border-ledger):
+    the same rows as a program sees them) are one table in two
+    places, the ledger the declared dependant.
+    `dev/audit_border.py` (gating audit 8 of `dev/audit_doc.py`, and
+    in the suite) fails on any difference in a row, a step's wording
+    or a platform's cell.  The mechanical check covers the tables;
+    the reading covers the rest: every tier, hazard and "must" of the
+    contract agrees with its ledger row, and every routine the
+    matrix's owners name does its row's step at its row's place — a
+    disagreement is a bug of the code or the contract, filed, never
+    a quiet edit of the matrix.  A [CDD Quality Sweep](#cdd-quality-sweep)
+    takes the same pair as one of its lenses (*Contract/perf*).
 
 **Output:** a CDD Maintenance Report listing findings by category.
 Mechanical corrections (broken links, stale comments, formatting)
@@ -682,7 +698,10 @@ far (a menu, not a fixed list — grow it):
   integrity of diagrams, tables and maps, tests-as-corpus, stated
   limits and invariants.
 - *Contract/perf* — error semantics, seam and ABI contracts,
-  performance claims, build-variant claims.
+  performance claims, build-variant claims; the border: each row of
+  the border matrix against the code that does it and against the
+  userland contract's ledger row and tiers
+  ([CDD Maintenance](#cdd-maintenance), item 12).
 - *Meta/process + deep-read* — the process corpus, its ledgers and
   the ownership graph, plus one **depth-first** adversarial read of a
   single load-bearing doc to counter the breadth passes.

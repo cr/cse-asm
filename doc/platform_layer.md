@@ -785,6 +785,82 @@ it — `far_lda` stays in common RAM.
 
 ### User transitions
 
+#### The border
+
+The border is the one place where the machine changes hands between
+CSE and the program it runs.  This section owns its **order**: which
+state is taken, in which sequence, on which platform.  It does not
+own what each state consists of or how a step is coded — each row
+names the owner of that.
+
+**The ways across.**  *In* (program → CSE) only by interrupt: a BRK —
+a breakpoint, a step's stop, the program's own `brk`, or its last
+`RTS` reaching CSE's stub — or an NMI with RUN/STOP held.  An IRQ is
+never a way in, and a program cannot call CSE.  *Out* (CSE → program)
+through one door, `run_user`, which ends in an `rti`: as a **resume**
+(the stopped program goes on) or as a **fresh start** (a program
+begins).  `Q` leaves CSE for BASIC; it is not part of the border.
+
+**The matrix.**  The way in works the rows top to bottom; the way out
+works them bottom to top, so what is taken first is given back last.
+A cell says what becomes of that state on that platform:
+
+- `kept` — saved on the way in, given back exactly on the way out;
+- `reset` — set to CSE's on the way in and not given back: a loss the
+  program must expect;
+- `action` — a step that holds none of the program's state;
+- `—` — the platform has no such state;
+- a trailing `*` — the platform's own variant of the step.
+
+<!-- border-matrix:begin -->
+| Row | Step (the way in) | c64 | c128 | m65 | Owner of the detail |
+|---|---|---|---|---|---|
+| B1 | The transition marked: a second way in cannot begin | action | action | action* | [main.md § NMI dispatch](modules/main.md#nmi-dispatch) |
+| B2 | Memory view, the entry's part: CSE's code and the I/O in view | action* | action* | action* | [memory_design.md](memory_design.md), [mem.md](modules/mem.md) |
+| B3 | Interrupt timers stopped where they stand | kept | kept | kept | [debugger.md § The program's CIA2 timers](modules/debugger.md#the-programs-cia2-timers) |
+| B4 | Interrupt events already pending | reset | reset | reset | [debugger.md § The program's CIA2 timers](modules/debugger.md#the-programs-cia2-timers) |
+| B5 | Interrupt vectors: the program's out, CSE's in | kept | kept | kept | [§ Vectors](#vectors) |
+| B6 | CPU state: registers, flags, program counter, stack pointer | kept | kept* | kept* | [debugger.md § save_userland_state](modules/debugger.md#save_userland_state), [§ Interrupt frame](#interrupt-frame) |
+| B7 | Memory view, the program's: its banking as it left it | kept* | kept* | kept* | [§ Banking](#banking), [memory_design.md](memory_design.md) |
+| B8 | Zero page | kept | kept | — | [§ Base page](#base-page), [mem.md § zp_exchange](modules/mem.md#zp_exchange) |
+| B9 | CPU speed | — | kept* | kept* | [debugger.md](modules/debugger.md) |
+| B10 | Video state | reset | reset* | kept* | [screen.md § vic_reset](modules/screen.md#vic_reset), [debugger.md](modules/debugger.md) |
+| B11 | Font state | kept | kept | kept* | [debugger.md](modules/debugger.md) |
+| B12 | Keyboard state | reset | kept* | kept* | [repl.md § hygiene_after_userland](modules/repl.md#hygiene_after_userland), [debugger.md](modules/debugger.md) |
+| B13 | Sound state | reset | reset | kept* | [repl.md § hygiene_after_userland](modules/repl.md#hygiene_after_userland), [debugger.md](modules/debugger.md) |
+| B14 | Breakpoints out of the program's memory | action | action* | action | [breakpoints.md § unpatch_all](modules/breakpoints.md#unpatch_all) |
+<!-- border-matrix:end -->
+
+**The rules of the matrix.**
+
+1. **The mirror.**  The way out undoes the rows in reverse: B14 first
+   (the breakpoints back in), B1 last (the mark lifted).  B3's timers
+   therefore start again as the last act of a resume, B5's vectors
+   just before them.
+2. **The gate.**  B1–B5 are the gate.  Nothing below them runs before
+   they are done, and from B5 on the way in until B5 on the way out no
+   code and no timer of the program's runs: its handlers and timers
+   run only while the program has the machine.
+3. **As early as the machine allows.**  B3 has a deadline: every tick
+   before it lands in the transition.  It comes as soon as B2 has put
+   the I/O in view.  B4 has none: with the timers stopped nothing new
+   arrives, and one acknowledgement after B3 also lets go of a line an
+   ignored tick left held.
+4. **A fresh start** takes the way out with each `kept` row's value
+   from the run's start premise in place of a saved one
+   ([debugger.md § `j` / `g`](modules/debugger.md#j--g)); B3's timers
+   stay stopped.
+5. **What the matrix does not reach** stays a loss or a hazard of the
+   program's, and the contract names it: interrupt sources that cannot
+   be stopped or read back, and state the hygiene resets.
+
+**Dependants:** [userland_contract.md § 2, *The border ledger*](userland_contract.md#the-border-ledger)
+— the same rows as the program sees them; `dev/audit_border.py` (gating
+audit 8 of `dev/audit_doc.py`) keeps the two tables' rows and cells
+identical.
+
+#### PLAT_TO_USER
+
 `PLAT_TO_USER` (macro) is the kernel → user transition, the tail of
 `_rtu_body` ([debugger.md](modules/debugger.md)).  **In:** the RTI
 frame (PC, P) on the stack, the user's registers in the snapshot

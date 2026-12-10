@@ -51,6 +51,8 @@ AUDITS = [
      "audit_doc_structure.py", True),
     ("7",  "test-only surface (exports no product source names)",
      "audit_test_only.py", True),
+    ("8",  "border matrix = the contract's border ledger",
+     "audit_border.py", True),
 ]
 
 

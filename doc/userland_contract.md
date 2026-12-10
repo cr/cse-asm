@@ -97,6 +97,38 @@ See [memory_design.md § Warmstart entry points](memory_design.md#warmstart-entr
 
 ## 2. State contract
 
+### The border ledger
+
+Every way between the program and CSE takes the same steps in the same
+order; [platform_layer.md § The border](platform_layer.md#the-border)
+owns that order (the border matrix).  This ledger is its other face:
+the same rows and the same cells, each with what the program may rely
+on and what it must do.  The cells' meaning for a program: `kept` —
+it comes back exactly as the program left it; `reset` — CSE's value
+replaces it and does not come back; `action` — nothing of the
+program's is involved; `—` — the platform has no such state; `*` —
+in the platform's own form.  The tiers below this ledger give each
+row's detail and are bound by it.
+
+<!-- border-ledger:begin -->
+| Row | Step (the way in) | c64 | c128 | m65 | For the program |
+|---|---|---|---|---|---|
+| B1 | The transition marked: a second way in cannot begin | action | action | action* | RUN/STOP+RESTORE during a transition is ignored; press again (§ 5.1) |
+| B2 | Memory view, the entry's part: CSE's code and the I/O in view | action* | action* | action* | **Must** leave CSE's entry reachable: its stubs, vectors and the regions of § 3 (§ 5.3; m65 § 5.4; c128 § 3 On c128) |
+| B3 | Interrupt timers stopped where they stand | kept | kept | kept | The program's NMI timers stop at a break and go on at `c`, `t`, `o` from where they stopped; a fresh start finds them stopped (§ 5.1) |
+| B4 | Interrupt events already pending | reset | reset | reset | An event pending at the break is dropped; sources that cannot be stopped lose theirs while CSE has the machine (*Compromised*) |
+| B5 | Interrupt vectors: the program's out, CSE's in | kept | kept | kept | The program's IRQ, BRK and NMI handlers run only while the program runs; **must** hook, not rewrite, every other vector (§ 5, *The compliance principle*) |
+| B6 | CPU state: registers, flags, program counter, stack pointer | kept | kept* | kept* | *Preserved*; **must** keep the stack contract (§ 4) |
+| B7 | Memory view, the program's: its banking as it left it | kept* | kept* | kept* | *Preserved*; on m65 a program that changes the map and calls the KERNAL **must** keep the KERNAL's map record true (§ 5.5) |
+| B8 | Zero page | kept | kept | — | *Preserved* (§ 3) |
+| B9 | CPU speed | — | kept* | kept* | *Preserved* |
+| B10 | Video state | reset | reset* | kept* | *Clobbered*: `c` resumes in CSE's text mode; what each platform keeps of it is listed there |
+| B11 | Font state | kept | kept | kept* | *Preserved* (the program's character set) |
+| B12 | Keyboard state | reset | kept* | kept* | Typed keys are dropped at every change of hands; the rest per platform (*Clobbered*, *Preserved*) |
+| B13 | Sound state | reset | reset | kept* | *Clobbered*: voices are silenced at a break; m65 sample playback pauses and resumes |
+| B14 | Breakpoints out of the program's memory | action | action* | action | The program's memory holds its own bytes while CSE has the machine |
+<!-- border-ledger:end -->
+
 User code's view of CPU and memory state, by tier:
 
 ### Preserved — the kernel guarantees these survive every user run
@@ -178,23 +210,28 @@ User code's view of CPU and memory state, by tier:
 - **IEC bus state** — CSE uses the disk for `l`/`s` and the
   directory; any in-flight user disk operation is forfeit.
 - **Tape / RS-232 state** — same.
-- **Interrupt-timing-sensitive behaviour** — CIA timers, user raster
-  IRQs, anything that depends on cycle-precise IRQ delivery.  The
+- **Interrupt-timing-sensitive behaviour** — anything that depends on
+  cycle-precise interrupt delivery.  The program's NMI timers stand
+  still while CSE has the machine and go on from where they stopped
+  (ledger B3); events pending at the break are dropped (B4); the
   KERNAL's IRQ keeps running while the kernel is active, and user
-  raster IRQs are switched off at every return.
+  raster IRQs are switched off at every return.  Interrupt sources
+  that cannot be stopped (CIA2's serial port, its FLAG line, the
+  time-of-day alarm) and interrupt masks, which cannot be read back,
+  are not saved: what they raise while CSE has the machine is lost.
 
 ### Untouched — the kernel does not write these
 
 - **SID registers** ($D400–$D41C) other than those named above.
 - **Sprite registers** other than the enable register `$D015`:
   positions, colours, expansion and priority survive.
-- **CIAs** beyond what the KERNAL's IRQ handling perturbs and the
-  VIC bank bits of `$DD00` (§ Clobbered).
-- **The KERNAL's vectors other than the break's and the NMI's**
-  (c64 `$0314`, `$031A–$0333`; m65 everything in the table but
-  `IIRQ`, `IBRK`, `INMI`): CSE neither saves nor restores them, and
-  calls the KERNAL through them while it has the machine (§ 5, *The
-  compliance principle*).
+- **CIAs** beyond what the KERNAL's IRQ handling perturbs, the VIC
+  bank bits of `$DD00` (§ Clobbered), CIA2's two timer start bits
+  (ledger B3) and its pending interrupt flags (B4).
+- **The KERNAL's vectors other than the IRQ's, the break's and the
+  NMI's** (everything in the table but `$0314–$0319`: ledger B5):
+  CSE neither saves nor restores them, and calls the KERNAL through
+  them while it has the machine (§ 5, *The compliance principle*).
 
 ### On m65
 
@@ -288,19 +325,12 @@ The four tiers, for a program run under CSE on the MEGA65
   registers CSE's own jobs write (`$D701`, `$D702`, `$D705`; `$D704`
   changes as `$D705`'s side effect; `$D700` and `$D703` kept); the stack below the user's SP (§ 4).
 - **Compromised:** the IEC and disk state, interrupt timing — as on
-  c64: the CIAs' timers and time-of-day clocks run on through a break
-  (their latches and interrupt masks are write-only, so CSE writes
-  none of them), and a raster compare a program set stays set while
-  the KERNAL's IRQ serves it; and CIA2's interrupt flags: every way
-  into the program (`c`, `t`, `o`, `j`, `g`) reads CIA2's interrupt
-  control register (`$DD0D`) once, inside `PLAT_TO_USER`'s hold.  An
-  NMI CIA2 raised while CSE had the machine went to CSE's NMI entry
-  (`INMI` is CSE's then), which does not read the register, so CIA2
-  holds the NMI line low — no NMI reaches anyone, RUN/STOP+RESTORE at
-  the prompt included — until that read releases it: the event is
-  lost, the program's next one reaches its handler (recorded in
-  xmega65, a CIA2 timer at 1 kHz, 2026-11-28; without the read the
-  program's NMIs stopped for good after its first break).
+  c64 (ledger B3, B4): CIA2's timers stand still through a break, the
+  time-of-day clocks run on, the interrupt masks are write-only and
+  not saved, and a raster compare a program set stays set while the
+  KERNAL's IRQ serves it; an event CIA2 raises from a source that
+  cannot be stopped while CSE has the machine is acknowledged by CSE
+  and lost to the program ([main.md § NMI dispatch](modules/main.md#nmi-dispatch)).
 - **Untouched:** the palette RAM's banks 0, 1 and 3 (`$D100–$D3FF`):
   a program's colours survive a break.  **Clobbered:** bank 2, which
   CSE takes for itself — the cold start copies bank 3's colours (the
@@ -313,7 +343,8 @@ The four tiers, for a program run under CSE on the MEGA65
   `$D022–$D02E`, `$D06F` (PAL / NTSC), `$D072–$D07A`, `$D07C`, the
   sprite positions, the legacy VIC bank in `$DD00` (CSE writes its
   pointers outright, so the bank does not move its screen); the CIAs'
-  registers; the math unit, the UART
+  registers but for CIA2's timer start bits and pending flags (ledger
+  B3, B4); the math unit, the UART
   and the RTC; everything above `$D02F` that this list does not name;
   bank 1, banks 4–5 (but for the 80 × 50 screen at
   `4.0800–4.179F`) and the Attic RAM.
@@ -342,7 +373,7 @@ what the start began with;
 | Stack page | $0100–$01FF | Yes — see § 4 (Stack contract) |
 | KERNAL editor state | $0200–$02A6 | **No** |
 | Free | $02A7–$02FF | Yes (89 B) |
-| KERNAL vectors | $0300–$0333 | **No**, but by hooking (§ 5, *The compliance principle*): `$0314` is the program's; `$0316` / `$0318` chain to CSE's entries (§ 5.1, § 5.2) |
+| KERNAL vectors | $0300–$0333 | **No**, but by hooking (§ 5, *The compliance principle*): `$0314–$0319` are the program's while it runs and CSE's while CSE has the machine (ledger B5); `$0316` / `$0318` chain to CSE's entries (§ 5.1, § 5.2) |
 | Free (incl. tape buffer) | $0334–$03FF | Yes (204 B; the tape buffer $033C–$03FB is inside it — restore it if the program uses tape) |
 | Screen + sprite ptrs | $0400–$07FF | Clobbered by the REPL (§ 2) |
 | Workspace | $0800–workend | Yes — the user's; CSE writes it only when asked (`a`, `m`, `.`, `l`, `f`, `T`) |
@@ -814,10 +845,11 @@ the KERNAL's own does — serve its own sources, pass the rest on:
 
 - **Install by chaining.**  Keep the vector found at `$0318/$0319`,
   write the new one with interrupts off, and put the old one back
-  before the program ends.  On c64 a break leaves the program's
-  handler in place, and the handler keeps working from the prompt as
-  long as its code stays in memory; on m65 the vector is the
-  program's only while it runs (§ 5.4).
+  before the program ends.  The vector is the program's only while
+  the program runs: a break takes it out with the IRQ's and the
+  BRK's and puts CSE's in, the resume gives it back (ledger B5; m65
+  § 5.4), so at the prompt RESTORE reaches CSE whatever the program
+  installed.
 - **Serve its own, pass on the rest.**  An NMI from the program's own
   source — CIA2 (`$DD0D` bit 7 set; reading `$DD0D` acknowledges it)
   — the handler serves and ends with `rti`.  Any other NMI — the
@@ -838,13 +870,11 @@ the KERNAL's own does — serve its own sources, pass the rest on:
   cost of the one event the poll takes), or its NMIs stop at the
   first RESTORE tap (seen on a MEGA65, 2026-11-29: a CIA2 timer at
   1 kHz, serving or chaining alike, stalled until a read; the
-  emulators deliver edges only and cannot show it).  CSE's own case
-  of the same stall — an NMI CIA2 raised while CSE had the machine —
-  is the `$DD0D` read every resume makes (§ 2 On m65, *Compromised*),
-  and while CSE has the machine its key wait reads `$DD0D` at every
-  poll, so RUN/STOP+RESTORE redraws at the prompt and in the editor
-  with the program's timer still running; the timer's events in that
-  time are dropped ([main.md § NMI dispatch](modules/main.md#nmi-dispatch)).
+  emulators deliver edges only and cannot show it).  While CSE has
+  the machine the stall cannot come from the program's timers — they
+  stand still (ledger B3) — and what another CIA2 source raises CSE
+  acknowledges itself, so RUN/STOP+RESTORE redraws at the prompt and
+  in the editor ([main.md § NMI dispatch](modules/main.md#nmi-dispatch)).
 - **Keep the path reachable** while the program runs: the NMI cannot
   be masked, so `sei` protects nothing.  With the KERNAL banked out
   the CPU takes `$FFFA` in RAM, CSE's entry (§ 5.3): a program that
@@ -871,20 +901,13 @@ A, X, Y already pushed).  One that takes the RAM `$FFFE` with the
 KERNAL banked out sees IRQs and BRKs alike: it passes BRK frames
 (B=1) on to the vector it found there (`cse_brk_handler_early`) and
 serves IRQ frames (B=0) itself.  Otherwise it accepts the loss of
-debugger support.  The IRQ vector `$0314` is the program's: CSE
-leaves it alone, and the KERNAL's IRQ entry never sends a BRK there.
-It stays the program's at a break: on c64 and c128 a handler the
-program installed keeps running while CSE has the machine, on CSE's
-zero page and with CSE's screen (c128: the KERNAL's interrupt entry
-switches to `$FF00` = `$00` before it jumps through `$0314`, so the
-handler runs in bank 15's view, RAM 0 below `$4000`, whatever CSE's
-configuration) — so a handler that is to survive a break (or is left
-behind by a program that ends without restoring `$0314`) chains to
-the KERNAL's handler, uses no cell of the swapped zero page
-(`$00–$7F`; c128 `$00–$8F`), and touches nothing of the screen
-(*The compliance principle*, above).
-On m65 `IIRQ` is swapped with the bank state (§ 5.4) and a program's
-IRQ handler stands still at the prompt.
+debugger support.  The IRQ vector `$0314` is the program's while it
+runs, and the KERNAL's IRQ entry never sends a BRK there.  A break
+takes it out with the BRK's and the NMI's (ledger B5): while CSE has
+the machine the KERNAL's own IRQ handler is in place, a program's IRQ
+handler stands still at the prompt, and the resume gives the vector
+back (m65: with the bank state, § 5.4).  A program that ends without
+restoring `$0314` leaves it to the next fresh start's premise.
 
 ### 5.3 ROM banking ($01)
 
@@ -950,10 +973,11 @@ stated in its terms.
   screen's charset, among others), so a program that rewrites
   one of them must keep the code it points at reachable and correct
   under the CSE map, or restore the vector before a break (*The
-  compliance principle*).  A program's CIA2 NMIs resume after a
-  break with the next one CIA2 raises (§ 2 On m65, *Compromised*);
-  after a RESTORE tap they resume with the program's own next read of
-  `$DD0D` (§ 5.1, *Expect RESTORE to stall CIA2*).
+  compliance principle*).  A program's CIA2 timer NMIs stop at a
+  break and go on at the resume from where the timers stood (ledger
+  B3); after a RESTORE tap while the program runs they resume with the
+  program's own next read of `$DD0D` (§ 5.1, *Expect RESTORE to stall
+  CIA2*).
   An NMI handler chains
   to `INMI` as § 5.1 describes, with the KERNAL's frame in place — its interrupt entry
   pushed A, X, Y, Z, B above P, PCL, PCH and set `B` = 0 — and the
