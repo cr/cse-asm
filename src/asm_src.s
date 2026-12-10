@@ -1725,9 +1725,7 @@ BASIC_REM = $8F
         bcc @bad                ;   digit, not the NUL)
 @lp:    lda (sym_name),y
         beq @r                  ; the end: good (C=0 from is_ident)
-        cmp #'.'
-        beq @r                  ; a dot inside: bad (C=1 from the cmp)
-        cmp #'@'
+        cmp #'@'                ; (a dot inside: is_ident refuses it)
         beq @r                  ; the join typed: bad (C=1 from the cmp)
         jsr is_ident
         bcs @r                  ; not a letter or digit: bad
