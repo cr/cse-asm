@@ -4180,6 +4180,124 @@ its KERNAL's tables).
 `oplen_tbl`, its own loop (its 64 B refuted: § The plain-6502 debugger
 path).
 
+### Code review 13 — the changes since Code review 12: the delta (2026-12-10, for the operator's Go)
+
+The operator, 2026-12-10: "Put all the changes since the last review
+through a review … I have a suspicion that there are botches piled up
+on botches."  Scope: `git diff bf9abe5f` with the working tree (the
+CIA2 timer freeze, uncommitted, its hardware check pending).  The size
+trend at the survey: +257 / +265 / +381 B (c64 / m65 / c128) since
+b71fa057; it fires on screen (+184 B, 60 % on the c64; +133 m65; +105
+c128) and debugger (+166 B, 21 % on the c128).  Survey: two read-only
+reviewers (screen / main / repl; debugger / editor / gap_buffer / expr /
+asm_src), every item below checked against the live code by the
+integrator.  Estimates are hand counts (c64 / m65 / c128).
+
+**The verdict.**  The suspicion holds in places: three fixes in this
+stretch were shaped around earlier fixes or around a space squeeze
+rather than around the problem — `pg_rows`' three writers, `pg_on` bit 6
+set around a call so the callee changes its behaviour, and the CIA2
+thaw peeking the run mode off the stack to fit the c128's packed area —
+and two of them hide a bug (A1, A2).  No code of the reverted
+8d9faa33 / 381491ee is left; one doc leftover is (D).
+
+**Round A — bugs (a test first for each)**
+- **A1. `pg_on` bit 6 left set** (screen.s `pg_wait`): bit 6 is set
+  around `jsr pg_poll` so the poll skips its flash; RUN/STOP+RESTORE at
+  a page stop leaves through `cse_refresh` with it set, and nothing but
+  a later stop clears it — the switch's flash is gone at the prompt and
+  while rows run.  Fix by shape: `pg_poll` split into the press/toggle
+  part (the stop's wait calls it) and the flash (the others), the
+  bracket and the `bvs` gone.  −10 / −10 / −10.
+- **A2. `ed_stale` survives a RESTORE** (c128, editor.s): set by
+  `ed_relayout`, cleared only in `leave_editor`; RUN/STOP+RESTORE out
+  of the editor (`abandon`) keeps it, so after 40/80 in the editor,
+  RESTORE, `e`, RUN/STOP the valid save is thrown away and the screen
+  cleared.  Fix: cleared where the save is made (`enter_editor`), not
+  in `leave_editor`.  0 / 0 / 0.
+- **A3. The F7 codes elsewhere** (c64): the KERNAL buffers `$88` too,
+  dropped only by the key wait and `pg_wait`; an F7 while rows run
+  can leave it for `query_user` or a `$`'s own key reads; SHIFT+F7
+  (`$8C`, the same matrix cell) toggles and its code is not dropped.
+  To check on C64Emu first; fix where a reader takes it.  ~0.
+- **A4. The step and `m` disagree in a program's wider common RAM**
+  (c128, pre-existing): the step's vector read (`peek_p0` →
+  `peek_live`: `FAR_USER`, the configuration alone) lacks `acc_space`'s
+  common-RAM lens, which `m` has.  To check reachability; the fix is
+  one read path for both (`zp_ea` / `acc_space` taking the pointer as a
+  parameter), most of `peek_p0` gone.  c128 ~−30.
+
+**Round B — structure: the fix-on-fix shapes**
+- **B1. `pg_rows`: one owner.**  Three writers undo each other —
+  `pg_poll` (1: the next row stops), the key wait (back to `LAST_ROW`,
+  31ed3e22's fix of the first), `show_prompt`.  One store in `run_line`
+  before `exec_line` (every command, the key chains and `warm_cont`'s
+  replays go through it); the key wait's and `show_prompt`'s go.
+  −6 / −6 / −6.
+- **B2. The CIA2 thaw takes the mode as a parameter** (the uncommitted
+  freeze, before its commit): `_rtu_body` has the mode in A — `lsr`
+  it first, one `jsr cia2_thaw` testing C; `_THAW_MODE`'s stack peek,
+  the three per-platform calls and `c128_resume` go.  −4 / −4 / −7
+  (c128's packed area +4: its 2 B of slack — `c128_break` stays in
+  XCODE, or the room comes from B3 / A4 first).
+- **B3. c128 `peek_user` = `peek_p0`**: the `jmp` bounce, a dead `ldy
+  #0`, the `bmi`/`jmp` to `peek_live` and `p0_cpu`'s `pha`/`pla` go
+  (`p0_cpu` inlined: one caller, Y = 0 there).  c128 −11.  (Subsumed
+  by A4 if that lands.)
+- **B4. c128 40/80 in the REPL reuses ESC X's tail** (`lda #$58` into
+  `@mode`), and `leave_editor`'s stale path ends in `show_prompt`
+  itself — its C contract and main.s's bracket go (layering checked
+  first).  c128 −8.
+- **B5. c64: one `$01` bracket** around `pg_poll` + `pg_stop` in
+  `newline` instead of one in each (`pg_wait` nests them).  c64 −10.
+
+**Round C — size, byte for byte**
+- C1. m65 `pg_get` without the swap through `pg_key` (`FAR_LDA` keeps
+  X); the `SCR_LDA … , rts` / `SCR_STA … , rts` tails.  0 / −11 / −2.
+- C2. asm_src's `@join` into `@ecp`'s `jsr @put` (`bne @cput`).
+  −6 / −6 / −6.
+- C3. `_name_ok`'s `cmp #'.'` inside the name: `is_ident` refuses '.'
+  since a0ae330d.  −4 / −4 / −4.
+- C4. `ed_render` falls into `ed_render_status` (`ed_render_rows`'
+  one caller).  −3 / −3 / −3.
+- C5. m65 expr's label path keeps the letter across `_ex_flat` (no
+  re-read, no second `is_ident`).  0 / −3 / 0.
+- C6. `pg_vec`'s exit by a `jmp` cell instead of push + `rti`.
+  −2 / −2 / −2 (low).
+- C7. m65 `um_layout_live` and `bank_state_swap`'s vector loop share a
+  tail.  0 / −3 / 0 (low).
+
+**Round D — stale comments and docs (0 B)**: screen.md § Paging's
+"as `KEY_DELAY`'s read" (KEY_DELAY reverted); `nl_clear` tails now
+`jmp newline` (repl.md:389–390, :1290; repl.s:3788, :6409, :6797); the
+cooldown "cleared … as KERNAL STOP ($FFE1)" (main.s:673, repl.s:4739:
+the key wait reads STKEY); `cse_stop`'s "the key is still down" (not
+after `q`); expr.s:868 / :886 ('.' → '@'); `peek_user`'s "$00–$7F"
+(c128 $8F); `restore_userland_state`'s header (the swaps, the thaw);
+`c128_swap`'s unused export; the doubled `VIC_SEL_LEN` assert; the
+unreferenced `_rtu_body` label (B2 uses it).
+
+**For the operator's ruling (not in the rounds)**
+- The key wait's `bit CIA2_ICR` (031237b0) is superseded for timers by
+  the freeze; it still serves a FLAG-pin NMI or a timer started by `m`
+  at the prompt.  Drop it (−3 each) or keep it — with the RUN/STOP /
+  RESTORE / NMI rethink.
+- m65 also freezes at every seed (`bank_state_swap` runs there: cold
+  start, `R`, `a`, the far `j`): a timer started by `m` before `g` is
+  stopped on the m65, running on the c64 / c128.  Harmless; align or
+  document.
+- `stop_cooldown`'s six writers for four reasons — the rethink's.
+- `PLATFORM_NOSCROLL` is set on all three: its ~10 `.ifdef`s could go
+  (0 B, readability).
+
+**Refused (recorded)**: drawing `workend` on every edit to drop
+`ws_moved` (c64 −13 B) — the operator's ruling of 2026-12-10, each field
+drawn by its event.
+
+**Totals if all rounds land**: about −45 / −53 / −60 B (c128 −90 with
+A4); A1, A2 fix bugs.  Order: A and B first (B2 inside the freeze's
+commit), C and D after; each item its own commit with the three sizes.
+
 ### Code review 12 — the whole code base: the delta (2026-12-08, Go given, done: the record below)
 
 *The operator, 2026-12-08: "Activate the cse code review skill and
