@@ -1153,36 +1153,29 @@ pg_cell:
 pg_get:
         jsr pg_cell
 .ifdef PLATFORM_COLOUR_CELLS
-        FAR_LDA _io_col
-        pha
+        FAR_LDA _io_col         ; (both reads keep X)
+        tax
+.endif
         SCR_LDA _io_scr
-        tax
-        pla                     ; (A the colour: swapped below)
-        stx pg_key              ; (the stop's key cell, free till the key)
-        tax
-        lda pg_key
         rts
 pg_put:
+.ifdef PLATFORM_COLOUR_CELLS
         ldx hl_pal              ; the base colour
+.endif
 pg_set:
         pha
+.ifdef PLATFORM_COLOUR_CELLS
         txa
         pha
         jsr pg_cell
         pla
         SCR_COL_STA _io_col
-        pla
-.else
-        SCR_LDA _io_scr
-        rts
-pg_put:
-pg_set:
-        pha
-        jsr pg_cell
-        pla
 .endif
-        SCR_STA _io_scr
-        rts
+.ifndef PLATFORM_COLOUR_CELLS
+        jsr pg_cell
+.endif
+        pla
+        SCR_STA _io_scr, rts
 
 .ifdef PLATFORM_NOSCROLL
 ; pg_poll — the paging's switch (NO SCROLL; c64 F7): a press (NOSCROLL_UP
