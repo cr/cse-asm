@@ -4222,7 +4222,17 @@ otherwise (the CIAs' timers, the vectors on c64 and c128).
 **The code's delta against the matrix** (replaces rounds A1 and B1
 below; each its own loop, a test first, the hardware check before the
 round closes):
-- [x] (done 2026-12-10, the hardware check pending) **B3 at its place**
+- [x] (done 2026-12-10; **hardware check passed** the same day, the
+  operator on the MEGA65 and its C64 and C128 cores, 96d7d18f's images:
+  C64 core with `nmis` — at a break `$DD0E` reads `00`, RUN/STOP+RESTORE
+  at the prompt redraws every time, a held RUN/STOP toggles once with no
+  redraw, the count goes on after every `c` with the revives at `00`,
+  `q` and a redraw after; a RESTORE tap while the program runs counts
+  three or four revives — the hardware's stall for as long as the key
+  is down, the program's own to revive; C128 core and MEGA65: break and
+  `c` fine.  Seen once on the MEGA65: RUN/STOP+RESTORE ended in the
+  editor — RUN/STOP's code taken by the key wait before the RESTORE, or
+  jitter: the RUN/STOP rethink's part A) **B3 at its place**
   — `cia2_freeze` the capture's first call (c64 in BORDER with its own
   port bracket, c128 `take_break`'s head, m65 inside the hold before
   the `EOM`), `CIA2_THAW` the way out's last act after the lifted mark
