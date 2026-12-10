@@ -63,6 +63,17 @@ What the tag waits on beyond § Pre-release's open bugs (the operator
 decides which of them gate it, as for v1.1); filed 2026-12-08 by the
 doc pass (the operator's ruling 2).
 
+- [x] (2026-12-10, the operator) **The open GitHub issues against
+  v1.1.1, answered in v1.2**: #7 (booting from another unit) fixed in
+  350cbba2 — the cold start takes the KERNAL's FA as the current
+  drive, both boot stubs load from the unit booted; #8 (editor
+  suggestions) filed for v1.3 (a96b81d0); #9 (units) answered by
+  655a42e6 (the `9:` prefix), 43fcb0f8 and 9240d087; #10 (a status
+  read) by 125b228e (DOS commands under `$`) and `$ ""`, the status
+  alone (`$` tells `""` from no text, `@d_pf`).  `$ ""` cost the C64
+  14 resident bytes with 2 left: **the C64 floor lowered to `$9500`**
+  (the operator's ruling, 2026-12-10; the workspace `$0800–$94ff`,
+  36 096 B); the C64 PRG 1 B under its 81 blocks.
 - [ ] **Merge `dev` → `main` by pull request** and tag `v1.2`
   (`main` is at v1.1.1; [build_system.md § Release
   pre-flight](build_system.md#release-pre-flight)).

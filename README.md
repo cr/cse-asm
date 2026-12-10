@@ -566,7 +566,7 @@ How a run, a break and a step behave: [Debugging](#debugging).
 | `l` | `l "proj"` / `l "proj" 0` / `l "proj" $2000` / `l "proj,p"` / `l "9:proj"` | Load source (SEQ) or binary (PRG); `0` uses the PRG's own load address; `9:` reads from unit 9.  A binary that might land on CSE asks `;!sure? y/n` first, one that might land on your source `;!del src? y/n` |
 | `s` | `s "proj"` / `s "proj" $end` / `s "proj" $start $end` / `s "9:proj"` | Save source (SEQ) or binary (PRG); `9:` writes to unit 9 |
 | `D` | `D "sprites"` / `D "table,s"` / `D "9:sprites"` | A file's bytes into the source as `.db` rows, eight a row, before the cursor's line; a PRG's load address is left out |
-| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30; another number lists the current drive), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when the drive answers `00, ok`.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`) |
+| `$` | `$ [DEVICE] ["TEXT"]` | Directory listing; DEVICE (an expression, 4–30; another number lists the current drive), or a unit prefix in TEXT (`$ "9:$"`), also becomes the current drive (default 8) when the drive answers `00, ok`.  With a quoted TEXT: a DOS command sent to the drive (`$ "s:old"`, `$ "9:s:old"`), or, when it begins with `$`, a listing by pattern (`$ "$:a*"`); `$ ""` reads the status alone |
 
 The names and the address arguments: [Files and disks](#files-and-disks).
 
@@ -765,7 +765,9 @@ The text goes to the drive as you typed it — scratch (`s:`), rename
 (`v`), and on an SD2IEC or a CMD drive the directories (`cd:name`) —
 and the row printed is the drive's answer.  CSE does not ask before a
 scratch or a format.  A text that begins with `$` is a listing by
-pattern.  The drive is the unit prefix inside the quotes
+pattern.  An empty text, `$ ""` (the current drive) or `$ 9 ""`, sends
+nothing and reads the drive's status alone: the message a program's own disk access left
+there, or a drive's power-on message.  The drive is the unit prefix inside the quotes
 (`$ "9:i"`), else the one in front of them (`$ 9 "i"`), else the
 current one — and becomes the current one when it answers `00, ok`
 (a scratch answers `01`: done on that drive, the current one kept).
@@ -1310,7 +1312,7 @@ whole map, your source text and CSE included.
     ; zp   0002-007f   126b free
     ; low  02a7-02ff    89b free
     ; low  0334-03ff   204b free
-    ; work 0800-95ff 36352b free
+    ; work 0800-94ff 36096b free
 
 | Region | Address | Use |
 |--------|---------|-----|

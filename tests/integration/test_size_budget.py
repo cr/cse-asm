@@ -64,7 +64,7 @@ def test_release_prg_within_budget(release_built, build):
 # page raises the floor at a round's close; lowering it is a commit of
 # its own.
 RUNTIME_FLOOR = {
-    "c64-6510":  (ROOT / "build/release/c64/cse.map",  "BORDER", 0x9600),  # the paging's switch, 2026-12-09 (was $9700)
+    "c64-6510":  (ROOT / "build/release/c64/cse.map",  "BORDER", 0x9500),  # `$ ""`, 2026-12-10 (the operator; was $9600)
     "c128-6510": (ROOT / "build/release/c128/cse.map", "KBSS",   0x8900),  # 1.8900: Code review 12 won a page; Code review 10 round A one, the name heap under the I/O nine, D and paging took one each
 }
 

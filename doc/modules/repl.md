@@ -1469,6 +1469,16 @@ typed, in `line_buf`, so it is as long as the row holds:
   repeat `$`.  A command that takes long (a format) holds the prompt
   until the drive answers; RUN/STOP+RESTORE ends the wait
   (`disk_abort`).
+- **An empty text, `$ ""`**, is the status alone: no command is sent,
+  the row is the message the drive holds — one a program's own disk
+  access left, or a drive's power-on `73` (a command would replace it;
+  CSE's own operations read theirs already, and a drive clears its
+  message once it is read, so after them it is `00, ok`).  Without a
+  unit it is the current drive's, like every `$`; `$ 9 ""` reads unit
+  9's; a prefix needs a name after it, so `$ "9:"` is the
+  command `9:`.  `parse_filename` answers `""` as no name (the
+  default of `l` and `s`); `$`'s `@d_pf` tells the two apart by the
+  quote (issue #10).
 
 Tests: `TestDirDevice`, `TestDirPattern`, `TestDosCommand`
 (`tests/integration/test_repl_disk.py`).

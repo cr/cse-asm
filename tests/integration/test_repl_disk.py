@@ -466,6 +466,34 @@ class TestDosCommand:
     command, sent as written on the command channel; the one row is the
     drive's answer."""
 
+    @pytest.mark.parametrize("cmd,unit", [('$ ""', 8), ('$ 9 ""', 9)])
+    def test_an_empty_text_reads_the_status_alone(self, emu, cmd, unit):
+        """repl.md § Directory listing: `$ ""` sends no command — the
+        row is the message the drive holds (a command would replace
+        it), here a program's failed open; no listing (issue #10)."""
+        emu.drive(8).put("KEEP", b"x")
+        drv = emu.drive(8) if unit == 8 else emu.attach_drive(9)
+        drv.set_status(62)
+        run(emu, cmd)
+        assert rows(emu) == ["; 62,file not found,00,00"]
+        assert drv.status.startswith("00,"), "the message was read"
+        assert emu.memory[emu.sym("cur_device")] == 8     # not 00: the default kept
+
+    def test_an_empty_text_goes_to_the_current_drive(self, emu):
+        """`$ ""` without a unit reads the current drive's status, not
+        unit 8's: here the current drive is 9 (as `$ 9` or the cold
+        start's unit leaves it)."""
+        eight, nine = emu.drive(8), emu.attach_drive(9)
+        eight.set_status(62)
+        nine.set_status(73)
+        emu.memory[emu.sym("cur_device")] = 9
+        run(emu, '$ ""')
+        got = rows(emu)
+        assert len(got) == 1 and got[0].startswith("; 73,")   # unit 9's message, nothing listed
+        assert eight.status.startswith("62,"), "unit 8 untouched"
+        assert nine.status.startswith("00,"), "unit 9's message read"
+        assert emu.memory[emu.sym("cur_device")] == 9
+
     def test_scratch_goes_without_a_question(self, emu):
         d = emu.drive(8)
         d.put("OLD", b"x")

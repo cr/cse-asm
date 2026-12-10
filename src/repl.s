@@ -7236,6 +7236,17 @@ cmd_info_full:                  ; `i`: C=0, the full map
         inx
         bne @u_ent              ; always (the table ends before X wraps)
 
+; `$`'s text: parse_filename, but `""` is a text too — the empty
+; command, the status alone (repl.md § Directory listing).  Z = 0 for
+; it: rp_ptr2 points into line_buf, never page 0.
+@d_pf:  lda #0
+        sta rp_ptr2+1           ; no quote: stays 0
+        jsr parse_filename
+        bcs :+
+        bne :+                  ; a name
+        lda rp_ptr2+1           ; "": Z = 0 (C = 0 kept)
+:       rts
+
 @h_dir: ; $ [DEV] ["text"] — the directory, or a DOS command (repl.md
         ; § Directory listing).  DEV the expression every argument is
         ; (an error, printed, does nothing).  A text that begins with
@@ -7246,14 +7257,14 @@ cmd_info_full:                  ; `i`: C=0, the full map
         ; are `;?syntax`, before anything is sent.
         lda #$FF
         sta expr_val+1          ; no DEV: the device kept
-        jsr parse_filename      ; rp_ptr2 = a text
+        jsr @d_pf               ; rp_ptr2 = a text
         bcs @d_syn
         bne @d_txt              ; a text, no DEV
         jsr try_expr
         bcs @d_dev              ; a value
         beq @d_all              ; nothing: the plain listing
         rts                     ; an error, printed
-@d_dev: jsr parse_filename
+@d_dev: jsr @d_pf
         bcs @d_syn
         bne @d_txt
 @d_all: lda #<dir_name          ; the plain `$`
