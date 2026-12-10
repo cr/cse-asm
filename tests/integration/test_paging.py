@@ -49,6 +49,15 @@ def start(e, line):
     e._cpu.pc = e.sym("run_line")
 
 
+def start_paged(e, line, rows):
+    """`start`, run to past exec_line's count (screen.md § Paging: its
+    one owner), then the count set to `rows`: an early stop."""
+    start(e, line)
+    e.run_until(e.sym("exec_line"), max_cycles=2_000_000)
+    e.run_steps(2)                                  # lda LAST_ROW · sta pg_rows
+    e.memory[e.sym("pg_rows")] = rows
+
+
 def to_stop(e):
     e.run_until(e.sym("pg_wait"), max_cycles=20_000_000)
 
@@ -294,8 +303,7 @@ class TestWhereItStops:
     def test_in_cold_rows_the_kernal_out(self, emu):
         """`i`'s rows come from cold code, the KERNAL banked out: the
         stop banks it in for its key and puts $01 back."""
-        emu.memory[emu.sym("pg_rows")] = 3
-        start(emu, "i")
+        start_paged(emu, "i", 3)
         to_stop(emu)
         assert corner(emu) == MARK
         key(emu, 0x20)
@@ -309,8 +317,7 @@ class TestWhereItStops:
         d = emu.attach_drive(8)
         d.put("LIB", src(" lda nosuch", " lda nosuch", " lda nosuch", "ok: rts"), type="SEQ")
         emu.insert_text(src(".org $3000", '.inc "lib"', " jsr ok"))
-        emu.memory[emu.sym("pg_rows")] = 4
-        start(emu, "a")
+        start_paged(emu, "a", 4)
         to_stop(emu)
         key(emu, 0x20)
         to_end(emu)

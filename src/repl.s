@@ -66,7 +66,7 @@
 
 ; ── Imports: screen.s ──────────────────────────────────────
         .import newline, restore_colors, reset_screen, vic_reset
-        .import pg_rows                 ; screen.s: the paging's count
+        .import pg_rows                 ; screen.s: exec_line sets the paging's count
         .import kernal_screen_reset
 .ifdef PLATFORM_KERNAL_CHARSET
         .import quote_off               ; screen.s: ESC O, the hygiene's first
@@ -3216,8 +3216,6 @@ c_k:    .res 1                          ;   the position shown
 ; := the current address.  Clobbers A, X, Y.
 ; ═══════════════════════════════════════════════════════════
 show_prompt:
-        lda LAST_ROW            ; a prompt: the paging's count from here
-        sta pg_rows             ;   (screen.md § Paging)
         jsr load_curaddr
 io_addr:
         lda #0
@@ -6705,6 +6703,8 @@ cmd_info_full:                  ; `i`: C=0, the full map
 ; exec_line — parse line_buf and execute command
 ; ═══════════════════════════════════════════════════════════
 .proc exec_line
+        lda LAST_ROW            ; a command: the paging's count from here,
+        sta pg_rows             ;   its one owner (screen.md § Paging)
         lda #<line_buf
         sta rp_ptr
         lda #>line_buf

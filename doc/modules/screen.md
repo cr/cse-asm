@@ -438,8 +438,10 @@ a test uses ([testing.md § Test-only surface](../testing.md#test-only-surface))
 ### Paging
 
 A command's rows stop after a screenful.  Every row of the REPL ends in
-`newline`, so the count is there: `pg_rows`, set to `LAST_ROW` by every
-prompt (repl.s `show_prompt`) and by every stop, counted down a row;
+`newline`, so the count is there: `pg_rows`, set to `LAST_ROW` before
+every command (repl.s `exec_line`, `run_line`'s: every typed command,
+the F-keys' chains and a gate's replay pass through it) and by every stop, counted
+down a row;
 at 0, before the row advances, `pg_stop`:
 
 - **The mark**: `>` in the screen's bottom right cell (`_io_row_x` with
@@ -482,10 +484,11 @@ at 0, before the row advances, `pg_stop`:
   find an F7 code pressed while its rows ran: `$` drops any key but
   RUN/STOP, a question takes it for "no".
   Switched on while rows run, the next row is a stop (`pg_rows` := 1):
-  the key pauses at once.  Switched on at the prompt, the prompt's
-  count stands (main.s's key wait puts `LAST_ROW` back after its poll):
-  the next command's first stop comes after a screenful, not after its
-  first row (the hardware walk, 2026-12-09).  Switched off at a stop,
+  the key pauses at once.  Switched on at the prompt, the next
+  command's count is `exec_line`'s: its first stop comes after a
+  screenful, not after its first row (the hardware walk, 2026-12-09;
+  until Code review 13 the key wait put `LAST_ROW` back after every
+  poll and `show_prompt` set it too — three writers).  Switched off at a stop,
   the rows go on.
   Every switch at the prompt or while rows run flashes the corner
   (`pg_flash`): the cell's character (m65: and colour) saved, then `>`

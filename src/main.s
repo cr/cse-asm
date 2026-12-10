@@ -725,8 +725,6 @@ main_loop:
 .endif
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll             ; NO SCROLL: the paging's switch
-        lda LAST_ROW            ; switched on here: the prompt's count
-        sta pg_rows             ;   stands, no pause (screen.md § Paging)
 .endif
         IO_KBHIT                ; kb buffer count (non-blocking kbhit)
         beq @wait

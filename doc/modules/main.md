@@ -392,9 +392,10 @@ shows the prompt.  The screen is kept: no `reset_screen`.
 The key wait (`main_loop`'s `@wait`) drops LINE FEED (`$0A`: the
 paging's key) and, on the c64, F7's code (`$88`: the paging's switch,
 read from the matrix), and polls the switch (`pg_poll`: NO SCROLL on
-the c128 and the m65, F7 on the c64), then puts the prompt's page count
-back (`pg_rows` := `LAST_ROW`: a switch to paging at the prompt is no
-pause of running rows).
+the c128 and the m65, F7 on the c64).  `exec_line` sets the page count
+(`pg_rows` := `LAST_ROW`) before each command, its one owner besides
+the paging's own stores ([screen.md § Paging](screen.md#paging)): a
+switch to paging at the prompt is no pause of the next command's rows.
 
 ### refresh_body
 `abandon`, then `reset_screen` and `prompt_row`.

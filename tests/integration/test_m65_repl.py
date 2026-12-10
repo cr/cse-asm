@@ -1352,8 +1352,7 @@ def test_paging_is_off_until_no_scroll_switches_it(cse_m65_prg, m65_snapshot):
     assert corner() != 0x3E
     assert 0xBE in no_scroll()                  # `>` inverted: the stops on
     assert s.v("pg_on") & 0x80
-    assert s.v("pg_rows") == s.height - 1       # the prompt's count stands
-    s.start("d $2000")
+    s.start("d $2000")                          # the count exec_line's: a screenful
     e.run_until(e.sym("pg_wait"), max_cycles=20_000_000)
     assert corner() == 0x3E
     assert sum(":." in s.row(r) for r in range(s.height)) >= s.height - 2

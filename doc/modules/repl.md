@@ -101,8 +101,7 @@ changes (clearing the row is the previous handler's job,
 [§ Command handler principles](#command-handler-principles)).
 `rp_addr` (on m65 also `rp_flat` / `rp_bank`, on c128 `rp_flat`) =
 the current address: the row is `io_addr_cmd`'s writer, the command's
-`AAAA:` prefix.  `pg_rows` = `LAST_ROW`: the paging count starts at
-the prompt ([screen.md § Paging](screen.md#paging)).  On
+`AAAA:` prefix.  On
 m65 it writes in `io_colour`, which is the base: every coloured span
 ends with its text ([cse_io.md § Colour on m65](cse_io.md#colour-on-m65)).
 **Clobbers:** A, X, Y (and cse_io's screen pointer).
