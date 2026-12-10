@@ -456,9 +456,11 @@ at 0, before the row advances, `pg_stop`:
   (`$`'s listing, an included file's assembly): where the KERNAL's
   input device is a cell (`DFLTN`: c64, c128) it is zeroed and put
   back, the drive left the talker; on the m65 `CLRCHN`, then `CHKIN`
-  of the stream's file again.  On the c64 the KERNAL is banked in for
-  the wait whatever the caller holds (cold rows print with it out) and
-  `$01` put back.  The wait is `pg_wait`: `GETIN` until a key.
+  of the stream's file again.  On the c64 `newline` banks the KERNAL
+  and the I/O in (BASIC out: `$x6`) around the switch's poll and the
+  stop, whatever the caller holds (cold rows print with them out), and
+  puts `$01` back — one bracket for both (Code review 13's B5).  The
+  wait is `pg_wait`: `GETIN` until a key.
 - **What the key does**: LINE FEED (`$0A`: the c128's key; CTRL+J
   elsewhere) — one more row (`pg_rows` := 1); RUN/STOP or `q` (`$51`)
   — the command ends: to `pg_vec`, main.s's `cse_stop`, by `rti` with
@@ -471,8 +473,9 @@ at 0, before the row advances, `pg_stop`:
   cold start's (BSS zero).  `pg_toggle` toggles it on a press
   (`NOSCROLL_UP`: 0 while the key is down — the c128's scanned key
   `SFDX` = `$57`, the m65's modifier bit `$D611` bit 5, the c64's F7
-  read from CIA1's matrix, column 0 row 3, the I/O banked in for the
-  read and `$DC00` and `$01` put back; `pg_up` the last poll's value),
+  read from CIA1's matrix, column 0 row 3, `$DC00` put back — the I/O
+  in view: `newline`'s bracket, the kernel's port at the key wait;
+  `pg_up` the last poll's value),
   through `pg_poll` (the toggle, then the flash) by `newline` and by
   main.s's key wait, through `pg_toggle` alone by the stop's wait —
   which, as the stop's wait, drop F7's own code (`$88`, which the c64

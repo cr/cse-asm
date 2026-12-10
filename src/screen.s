@@ -978,13 +978,25 @@ NL_W      = SCR_W
 NL_H      = SCR_H
 .endif
 .proc newline
+.ifdef PLATFORM_KERNAL_BANKED
+        lda CPU_PORT            ; the switch and the stop: the I/O and the
+        pha                     ;   KERNAL in, BASIC out (CSE's code lies
+        and #%11111110          ;   under it): $x6 — a caller may hold
+        ora #%00000110          ;   them out (cold rows, $34); $01 put
+        sta CPU_PORT            ;   back after
+.endif
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll             ; NO SCROLL: paged <-> free run
 .endif
-        dec pg_rows             ; a screenful of rows since the prompt or
-        bne :+                  ;   the last stop: the page stop
+        dec pg_rows             ; a screenful of rows since the command's
+        bne :+                  ;   start or the last stop: the page stop
         jsr pg_stop
-:       lda IO_CY
+:
+.ifdef PLATFORM_KERNAL_BANKED
+        pla
+        sta CPU_PORT
+.endif
+        lda IO_CY
         cmp LAST_ROW
         bcc @no_scroll          ; at the bottom row: up one row
 .ifdef PLATFORM_DMA
@@ -1078,12 +1090,6 @@ pg_stop:
         bit pg_on
         bpl pg_ret                  ; free run
 .endif
-.ifdef PLATFORM_KERNAL_BANKED
-        lda CPU_PORT            ; the KERNAL in for GETIN: a caller may
-        pha                     ;   hold it out
-        ora #$02
-        sta CPU_PORT
-.endif
         jsr pg_get              ; the corner's character (m65: and colour),
         pha                     ;   kept
 .ifdef PLATFORM_COLOUR_CELLS
@@ -1117,10 +1123,6 @@ pg_got:   sta pg_key
 .endif
         pla                     ;   its character
         jsr pg_set
-.ifdef PLATFORM_KERNAL_BANKED
-        pla
-        sta CPU_PORT
-.endif
         lda pg_key
         cmp #$0A                ; LINE FEED: one more row
         bne :+
@@ -1185,24 +1187,12 @@ pg_set:
 .ifdef PLATFORM_NOSCROLL
 ; pg_poll — the paging's switch (NO SCROLL; c64 F7): a press (NOSCROLL_UP
 ; 0 after nonzero) turns the stops on or off — on, the next row is a
-; stop — and flashes the corner (pg_flash).  Polled by newline, the
-; stop's wait and main.s's key wait.  c64: the I/O in view for it,
-; $01 put back.
+; stop — and flashes the corner (pg_flash).  Polled by newline (c64:
+; inside its $01 bracket) and main.s's key wait (the kernel's port);
+; the stop's wait calls pg_toggle alone.  The I/O in view.
 ; c128: the KERNAL's own pause is locked and off — its editor would
 ; hold CSE's scroll (ESC V) while PAUSE is set.  Clobbers A, X.
 pg_poll:
-  .ifdef PLATFORM_C64
-        lda CPU_PORT            ; the I/O in: a caller may hold it out
-        pha                     ;   (cold rows, $34); BASIC stays out
-        and #%11111110          ;   (CSE's code lies under it): $x6
-        ora #%00000110
-        sta CPU_PORT
-        jsr @poll
-        pla
-        sta CPU_PORT
-        rts
-@poll:
-  .endif
         jsr pg_toggle
         bcc pg_ret              ; no press
 ; pg_flash — the switch's new state in the corner: the cell's character
