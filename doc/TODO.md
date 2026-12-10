@@ -4180,6 +4180,134 @@ its KERNAL's tables).
 `oplen_tbl`, its own loop (its 64 B refuted: § The plain-6502 debugger
 path).
 
+### The userland border, third review: the delta (2026-12-10, for the operator's Go)
+
+The operator: "review the entire userland border, again.  I'm afraid
+that there is still workarounds around workarounds.  It all needs to be
+lean and simple, and of course correct."  Three read-only reviewers on
+Opus, one per machine, each tracing every path (a BRK, a breakpoint,
+RUN/STOP+RESTORE, RESTORE alone, an NMI or IRQ in each transition, the
+step chain, `c`, a fresh `g` / `j`, `Q`), given the earlier reviews
+(Phase U, its re-review) but not the integrator's reading.  Every item
+below checked against the code by the integrator; the ones marked
+*to confirm* get an emulator test first, in the round.
+
+**The verdict.**  The core holds on all three: nothing reads CSE's
+state from the program's zero page before the swap, the code that runs
+under the program's port or map is where it can be seen, P / SP / PC
+come back by RTI, IRQs are masked across both transitions, the stubs
+are small.  What is not lean is the newest layer: the CIA2 work (five
+reads of `$DD0D` for one job, a freeze placed late and a thaw early)
+and `stop_cooldown` (armed in six places for four reasons).  Two real
+bugs and two contract gaps besides.
+
+**Round A — correctness**
+- **A1. The program's CIA2 timers run inside both transitions** (all
+  three; the freeze of 6bb74836).  The freeze comes at the end of the
+  capture (after the ZP exchange), the thaw at the start of the resume
+  (before `patch_all`, the swaps and the exchange: ~3 000 cycles).  On
+  the c64 and c128 `$0318` is the program's while CSE has the machine
+  (only the m65 swaps the vectors), so a tick there runs the program's
+  NMI hook in the middle of the swap — its zero-page writes into CSE's
+  or a half-exchanged page, a breakpoint in it a kernel fault
+  (`cse_recover`); on the c128 a tick inside `patch_all`'s raw window
+  pushes the KERNAL's frame into the page being patched (seven bytes
+  of the program's code).  **Fix**: freeze first, thaw last — c128
+  `cia2_freeze` as `take_break`'s first instruction, `cia2_thaw` inside
+  `PLAT_TO_USER` before the RCR write (C is still the mode); m65 freeze
+  inside the hold before its EOM, thaw inside `PLAT_TO_USER`'s hold;
+  c64 both in BORDER with their own `$01` bracket (the program's port
+  may hide the I/O at both ends).  The transition's `$DD0D` read stays
+  for the few cycles left.  ~+8 / 0 / −1 B.
+- **A2. m65: a stack near its floor overwrites the KERNAL's map record**
+  (*to confirm*).  `;!stk 0`'s test (`cpx #STACK_FLOOR − 7`) counts the
+  break's frame only; at a resume with SP `$29`/`$2A` `PLAT_TO_USER`
+  restores the record (`$011C–$011F`), then pushes nine bytes down onto
+  it; at a break the `jsr`s and `KCALL SYSFLAGS` reach it too.  **Fix**:
+  the record and vector loop after the nine pushes (inside the hold,
+  0 B), and the floor test at the break path's real depth (a constant).
+- **A3. c64 `Q`: an NMI during the ZP restore redraws on a half-BASIC
+  zero page.**  `RESTOR` runs first, then `BANK_FORCE_OUT` hides the
+  KERNAL, so for the ~1 100-cycle copy the NMI comes through RAM
+  `$FFFA` to CSE's handler, `in_userland` 0: RUN/STOP+RESTORE there is
+  `cse_refresh`.  **Fix**: `in_userland := IU_TRANSIT` instead of the
+  `RESTOR` (the KERNAL's warm start runs `RESTOR` itself).  +2 B.
+- **A4. c128 contract gaps (docs).**  The page-1 pointer must stay in
+  RAM 0 and off pages 2–3 (else the KERNAL's frame or the stubs are
+  not where CSE reads them); `brk_stub` needs common RAM or RAM 0 at the
+  top-level `RTS`; a nested NMI inside RESTORE-alone's short path
+  overwrites `irq_rcr` (a limit, as the m65's nested-NMI line).  0 B.
+
+**Round B — the workarounds, one rule each**
+- **B1. CIA2: one read per reason.**  Today `$DD0D` is read by the key
+  wait (031237b0, before the freeze), by the NMI handler in a
+  transition (c64, c128), by the freeze, and by the m65's
+  `PLAT_TO_USER`.  After A1: the freeze (what the program left
+  pending); the NMI handler whenever CSE has the machine (kernel or
+  transition: `bmi` instead of `bvc` — any CIA2 event at the prompt or
+  in a busy command, not only at the next key-wait pass); the m65's
+  resume read.  The key wait's read goes on the c64 and c128 (the m65
+  keeps its: the stub filters NMIs before CSE's entry).  −3 / 0 / −3.
+  *Ruling*: a behaviour change for a program's FLAG / serial NMI at the
+  prompt (acknowledged at the NMI instead of at the next poll).
+- **B2. `stop_cooldown`: one arming rule** — every arrival at the
+  prompt from the program arms it (the hygiene, unconditionally),
+  replacing the `DBG_NMI` test, `take_break_off`'s re-arm after
+  `end_debug_body` zeroes it, and its peers.  ~−8 per build.  *Ruling*:
+  a RUN/STOP held at a BRK / RTS return is swallowed until released
+  (today it toggles); this is the RUN/STOP rethink's part A — decide
+  here or there.
+- **B3. One `in_userland := IU_TRANSIT`**, not one in each handler:
+  c64 / c128 in `save_userland_state`'s head (`take_break`'s on the
+  c128), m65 in one shared prologue of the two handlers (with the stack
+  checks and one EOM for the kernel and transition paths).
+  −5 / ~−12 / −5.
+- **B4. c64 `PLAT_HYGIENE`'s `CHARSET_LOCK := $80`** repeats
+  `font_swap`, which always ran before it.  −5 / 0 / 0.
+- **B5. c64 IRQ early entry**: the IRQ path and `bank_out_stub` placed
+  so the BRK path falls into `cse_brk_handler` (the header says it
+  does; the code jumps), and the pushed A / X kept on the stack instead
+  of `_irq_saved_a` (*to confirm*: the stack layout).  −9 / 0 / 0.
+- **B6. c128 NMI handler tests `in_userland` twice**: the transition
+  first (to the `$DD0D` read, falling into the RESTORE-alone exit).
+  0 / 0 / −2.
+
+**For the operator's ruling (contract; not in the rounds)**
+- c64: an IRQ while the KERNAL is out goes to `$EA31` directly, past
+  `$0314`; userland_contract § 5.2 says `$0314` is the program's while
+  CSE has the machine — `jmp ($0314)` (same bytes) or document.
+- m65: `$D031`'s mode bits (H640, V400) are never the program's at a
+  resume (by the "the mode is the machine's" ruling?) — confirm or fix.
+- m65: `stub_nmi` reads STOP under the program's `$D030`; with bit 0
+  (colour RAM over `$DC00`) set the read and its column write hit
+  colour RAM — *to confirm*, then document.
+- m65: the step's RTS/RTI peek wraps in page 1; with E = 0 the CPU
+  carries into page 2 — *to confirm*.
+- m65: the FAST bit merged "only when it differs" (M5) — the VFAST
+  rule for both (−2 B) needs an xmega65 recording first.
+
+**Round D — docs and comments (0 B)**: userland_contract.md's "the
+CIAs' timers run on through a break … CSE writes none of them" (§ 2,
+c64 :181 and m65 :291–302), the CIA2 NMIs resuming "with the next one"
+(:953), "CIAs untouched" (:191, :315, :844); platform_layer.md's c128
+User → CSE / CSE → user lists (no freeze / thaw, no font; P0's write is
+inside `PLAT_TO_USER`); main.md § NMI dispatch's CIA2 story told as
+history ("Since 2026-12-10") instead of the rule; debugger.md / .s's
+reason for the freeze's placement on the m65 ("no deeper stack" — the
+`KCALL` before it is deeper; the constraint is CSE's `$D030`);
+`bank_state_swap`'s tail described as SYSFLAGS; `abandon`'s comments
+("micro-race, closed 2026-11-29", "_rtu_body, before the hold");
+`stop_cooldown` described twice in main.s; `SEG_BORDER`'s "to the
+step-chain helpers"; the early entry's "fall into"; history tags in
+debugger.s comments (C4, C7b, C8b).
+
+**Totals if A, B and D land**: about −15 / −20 / −10 B, A1–A3 fix
+bugs, the CIA2 and RUN/STOP rules each one sentence.  Order: A1 with
+B1 (they share the reads), A2, A3, B3, then the rest; each item its own
+commit, a test first for every behaviour; the hardware check (the C64
+core with `nmis`, the MEGA65 with a stack near its floor) before the
+round closes.
+
 ### Code review 13 — the changes since Code review 12: the delta (2026-12-10, Go given, done: the record below)
 
 The operator, 2026-12-10: "Put all the changes since the last review
