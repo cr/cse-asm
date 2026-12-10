@@ -83,6 +83,19 @@ def test_no_scroll_switches_the_stops_and_the_kernals_pause_is_off(at_prompt):
     assert emu.memory[emu.sym("pg_on")] & 0x80 == 0
 
 
+def test_the_pause_cleared_is_the_kernals_in_bank_0(at_prompt):
+    """screen.md § Paging: the poll clears bank 0's PAUSE, the KERNAL's;
+    RAM 1's $0A21 — the source buffer's area — is not written (found
+    2026-12-10: the store reached RAM 1 under CSE's 1 K common bottom)."""
+    emu = at_prompt
+    phys = emu.memory.phys
+    phys[0x10000 + PAUSE] = 0x5A                # a source byte in RAM 1
+    phys[PAUSE] = 0x01                          # the KERNAL's pause set
+    tap(emu, NO_SCROLL)
+    assert phys[0x10000 + PAUSE] == 0x5A, "RAM 1 written"
+    assert phys[PAUSE] == 0, "the KERNAL's PAUSE not cleared"
+
+
 def test_no_scroll_at_a_stop_goes_on(at_prompt):
     emu = at_prompt
     tap(emu, NO_SCROLL)                         # the stops on

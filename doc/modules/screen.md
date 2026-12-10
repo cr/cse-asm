@@ -504,7 +504,11 @@ at 0, before the row advances, `pg_stop`:
   own pause — NO SCROLL toggles `PAUSE` (`$0A21`), and the editor
   holds every `BSOUT` while it is set: CSE's scroll, `ESC V`, froze
   with it — is locked (`LOCKS` bit 6) and its flag cleared, at every
-  poll.  `pg_poll` clobbers A and X.
+  poll: bank 0's `$0A21`, which CSE's 1 K common bottom does not reach
+  — the store inside `copy_1000`'s bracket (`$D506` + 1: the bottom
+  4 K), as `KEY_DELAY`'s read; without it the store landed in RAM 1's
+  `$0A21`, the source buffer's area (found 2026-12-10).  `pg_poll`
+  clobbers A and X.
 
 A stop comes at a row's end and nowhere else: the editor never calls
 `newline`, a user program's output is not CSE's.

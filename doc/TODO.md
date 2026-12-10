@@ -19863,8 +19863,11 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
   The harness: C64Emu's and C128Emu's typed key sets the KERNAL's
   DELAY as the scan does.  c128 `pg_poll` / `pg_flash` to XCODE (the
   floor kept at 1.8900).  +40 / +22 / +46 B → 20 675 / 30 179 / 23 752.
-- [ ] **c128: `pg_poll` writes RAM 1's `$0A21`, not the KERNAL's PAUSE**
-  (found 2026-12-10 while moving it to XCODE): `sta PAUSE` runs under
+- [x] **c128: `pg_poll` writes RAM 1's `$0A21`, not the KERNAL's PAUSE**
+  — **fixed 2026-12-10** (the `inc MMU_RCR` bracket around the store;
+  test_c128_paging.py `test_the_pause_cleared_is_the_kernals_in_bank_0`,
+  red before; c128 +6 B, 23 758; screen.md § Paging) (found 2026-12-10
+  while moving it to XCODE): `sta PAUSE` runs under
   CSE's `$7E` with the 1 K common bottom, so it reaches 1.0A21 — inside
   the source buffer's floor (1.0400) — and the KERNAL's 0.0A21 stays as
   it was.  Fix: the `inc MMU_RCR` bracket around the store, as

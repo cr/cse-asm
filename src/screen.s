@@ -1236,8 +1236,10 @@ pg_poll:
         lda LOCKS
         ora #$40
         sta LOCKS
-        lda #0
-        sta PAUSE
+        inc MMU_RCR             ; common RAM's bottom 4 K: bank 0's PAUSE
+        lda #0                  ;   (the 1 K bottom reaches RAM 1's, the
+        sta PAUSE               ;   source buffer's area)
+        dec MMU_RCR
   .endif
         NOSCROLL_UP
         cmp pg_up
