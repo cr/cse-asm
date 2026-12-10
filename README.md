@@ -23,6 +23,31 @@ sixteen colours — and each uses what its machine adds.
 This page is the manual.  It is what `man: github.com/cr/cse-asm` on
 CSE's start screen points to.
 
+## Contents
+
+- [Who it's for](#who-its-for)
+- [The platforms](#the-platforms)
+- [Quick start](#quick-start) — [get it](#get-it), [start it](#start-it),
+  [your first program](#your-first-program)
+- [A look](#a-look) — screenshots and [themes](#themes)
+
+The manual:
+
+- [Concepts](#concepts)
+- [REPL commands](#repl-commands)
+- [Debugging](#debugging)
+- [Files and disks](#files-and-disks)
+- [Editor](#editor)
+- [Assembler](#assembler)
+- [Banks and flat addresses](#banks-and-flat-addresses) (C128, MEGA65)
+- [Memory](#memory) and [your program's rules](#your-programs-rules)
+- [Error and warning messages](#error-and-warning-messages)
+- [On the C64](#on-the-c64)
+- [On the C128](#on-the-c128)
+- [On the MEGA65](#on-the-mega65)
+- [Development](#development)
+- [License](#license)
+
 ## Who it's for
 
 CSE is built for two kinds of programmer, and it refuses to compromise
@@ -71,29 +96,6 @@ where the builds differ:
 Throughout this manual, a statement that names no platform holds on
 all of them, and a difference names each platform.  The example
 addresses (`$2000`, `$3000`) are in the workspace on every platform.
-
-## Contents
-
-- [Quick start](#quick-start) — [get it](#get-it), [start it](#start-it),
-  [your first program](#your-first-program)
-- [A look](#a-look) — screenshots and [themes](#themes)
-
-The manual:
-
-- [Concepts](#concepts)
-- [REPL commands](#repl-commands)
-- [Debugging](#debugging)
-- [Files and disks](#files-and-disks)
-- [Editor](#editor)
-- [Assembler](#assembler)
-- [Banks and flat addresses](#banks-and-flat-addresses) (C128, MEGA65)
-- [Memory](#memory) and [your program's rules](#your-programs-rules)
-- [Error and warning messages](#error-and-warning-messages)
-- [On the C64](#on-the-c64)
-- [On the C128](#on-the-c128)
-- [On the MEGA65](#on-the-mega65)
-- [Development](#development)
-- [License](#license)
 
 ## Quick start
 
