@@ -4255,8 +4255,18 @@ round closes):
 - [x] (done 2026-12-10, with B3) **B4 after B3**: one acknowledgement there; the transition's
   `$DD0D` read of 6bb74836 goes (no tick can land in a transition);
   the key wait's read stays for the sources that cannot be stopped.
-- [x] (done 2026-12-10, the hardware check pending; the operator's "1":
-  in full, offset by the removals) **B5 on c64 and c128.**  As built:
+- [x] (done 2026-12-10; the operator's "1": in full, offset by the
+  removals.  *Hardware check, C64 core, passed 2026-12-10* with `nmis`:
+  premise vector `$96C2`, `m $0314` shows the program's hook `$207C` at
+  a break, `$DD0E` = `00`, resume and `q` clean, `j` after `g` the same
+  vector.  Two notes, neither a B5 fault: with RUN/STOP held and RESTORE
+  hammered, a key repeat now and then slips through and opens the
+  editor — the operator: "not a biggie we need to spend lots of bytes
+  and complexity on" (for the RUN/STOP rethink's part A, no fix asked);
+  and with the program's hook edited out through the view, its timer
+  NMIs reach CSE's handler, so RUN/STOP alone breaks — by design, an
+  NMI with RUN/STOP down is a break whatever raised it.  c128 core
+  pending) **B5 on c64 and c128.**  As built:
   `brd_in` (B1, B3, B4, B5 in one call: c64 BORDER, c128 XCODE),
   `vec_swap` (C = 0 the swap, C = 1 the premise), `um_vec` behind
   `userland_zp_buf` (mem.s) so `zp_ea` and the step reach it with one
