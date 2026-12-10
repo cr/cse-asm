@@ -4255,7 +4255,44 @@ round closes):
 - [x] (done 2026-12-10, with B3) **B4 after B3**: one acknowledgement there; the transition's
   `$DD0D` read of 6bb74836 goes (no tick can land in a transition);
   the key wait's read stays for the sources that cannot be stopped.
-- [ ] **B5 on c64 and c128**: `$0314–$0319` out at a break, CSE's in
+- [ ] **B5 on c64 and c128 — the delta (2026-12-10, for the operator's
+  Go).**  The docs already state it (the matrix's B5, the contract's
+  § 5.1 / § 5.2); the code's part:
+  1. *The swap.*  `um_vec` (6 bytes) holds the other side's `$0314–$0319`
+     (IRQ, BRK, NMI): the program's while CSE has the machine, CSE's
+     while the program runs — one swap routine, as `font_swap`.  Way in:
+     right after `cia2_freeze` (B3, B4), before the frame is read (page
+     3 is plain RAM, in view under any port or configuration).  Way out:
+     after the RTI frame is built, before `PLAT_TO_USER` — c64 in
+     BORDER, c128 in XCODE.  CSE's set is the cold start's: the KERNAL's
+     IRQ handler, CSE's BRK and NMI entries.
+  2. *The premise.*  `g` seeds `um_vec` with CSE's own set (as `RUN`
+     finds the vectors); a plain `j` keeps what the last program left —
+     the m65's rule.
+  3. *The view.*  While CSE has the machine `m`, `.` and the step's
+     `JMP (ind)` read and write the program's copy at `$0314–$0319`
+     (the guarantee that a CPU address shows what the program's CPU
+     sees; the m65's `swap_image`).  c64: `um_vec` laid behind
+     `userland_zp_buf` in mem.s so `zp_ea` answers with one index;
+     c128: in `acc_space`'s path.
+  4. *A kernel fault* (`cse_recover`) puts all three of CSE's back, the
+     IRQ's too.
+  5. *Behaviour a user sees*: a program's IRQ or NMI hook stands still
+     at the prompt (today an IRQ-driven player keeps running there);
+     RESTORE at the prompt reaches CSE whatever the program installed.
+  6. *Room* (release maps, today): c64 resident 62 B free below `$D000`
+     (cold code 134 B); c128 packed 18 B, KCODE 11 B, XCODE 119 B.
+     Estimate +55…65 B each — the c64's in BORDER / CODE as little as
+     the swap and its two calls, the view in cold code; the c128's in
+     XCODE but for the calls.  A page or a block crossed: stop and ask.
+  7. *Tests, red first, on both*: a program hooks `$0314` (a counter)
+     and `$0318`, breaks — the live vectors are CSE's, the counter
+     stands at the prompt, `m $0314` shows the program's hook and
+     writes it; `c` — the hooks are back and counting; `g` after it —
+     the premise; a RESTORE in a transition with the program's NMI hook
+     in memory — ignored, no `cse_recover`.  Then the hardware check
+     (`nmis` on the C64 core: its hook no longer needed at the prompt).
+  *As first filed*: `$0314–$0319` out at a break, CSE's in
   (the KERNAL's IRQ handler, CSE's BRK and NMI entries), the program's
   back at a resume, a fresh start the premise's — as the m65 does.
   Today: the program's hooks stay in while CSE has the machine
