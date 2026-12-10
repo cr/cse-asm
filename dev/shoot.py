@@ -100,12 +100,13 @@ PAL64 = [(0, 0, 0), (255, 255, 255), (175, 60, 88), (124, 226, 214), (190, 76, 2
 def c64_build(theme):
     """build/shots/c64/<theme>/cse.prg: the c64 release build with the theme."""
     dst = HERE / "c64" / theme / "cse.prg"
-    if not dst.exists():
-        # the build's flags stamp (THEME among them) rebuilds a changed theme
-        subprocess.run(["make", "-s", "release", "PLATFORM=c64", f"THEME={theme}"],
-                       cwd=ROOT, check=True, capture_output=True)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / "build/release/c64/cse-c64.prg", dst)
+    # always made (incremental): a copy kept from an older source would
+    # show an older build; the flags stamp (THEME among them) rebuilds
+    # a changed theme
+    subprocess.run(["make", "-s", "release", "PLATFORM=c64", f"THEME={theme}"],
+                   cwd=ROOT, check=True, capture_output=True)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "build/release/c64/cse-c64.prg", dst)
     return dst
 
 
