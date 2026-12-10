@@ -4265,8 +4265,15 @@ round closes):
   and complexity on" (for the RUN/STOP rethink's part A, no fix asked);
   and with the program's hook edited out through the view, its timer
   NMIs reach CSE's handler, so RUN/STOP alone breaks — by design, an
-  NMI with RUN/STOP down is a break whatever raised it.  c128 core
-  pending) **B5 on c64 and c128.**  As built:
+  NMI with RUN/STOP down is a break whatever raised it.  *C128 core,
+  passed 2026-12-10* with the walk's own `nmis` (build/mwalk
+  `src/nmis128.asm`, disk `cse-nmi128.d64`: the hook takes the KERNAL's
+  frame and leaves through `$FF33`): premise vector `$0206`, RESTORE
+  hammered — the count runs on, no revives —, RUN/STOP+RESTORE breaks,
+  `c` continues.  A first run with a hand-edited hook died after a few
+  RESTORE taps; not reproduced in C128Emu or x128 with the hook as
+  given, and gone with the disk's source: the typed program, not CSE)
+  **B5 on c64 and c128.**  As built:
   `brd_in` (B1, B3, B4, B5 in one call: c64 BORDER, c128 XCODE),
   `vec_swap` (C = 0 the swap, C = 1 the premise), `um_vec` behind
   `userland_zp_buf` (mem.s) so `zp_ea` and the step reach it with one
