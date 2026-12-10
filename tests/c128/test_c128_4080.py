@@ -72,3 +72,21 @@ def test_the_editor_follows_the_key_and_the_prompt_comes_back_cleared(at_prompt)
     assert emu.memory.phys[emu.sym("state")] == 1
     text = rows(emu)
     assert text[24] == "1c00:" and not any(text[:24])
+
+
+def test_a_fresh_save_carries_no_stale_mark(at_prompt):
+    """The editor's stale mark is its save's: entering the editor makes
+    a fresh save, so a mark left over — RUN/STOP+RESTORE out of an
+    editor the key switched, its NMI before the scan's STOP code — does
+    not throw the next save away (Code review 13's A2)."""
+    emu = at_prompt
+    emu.inject_keys(b"? 42\r")
+    idle(emu, 40_000_000)
+    shown = [r for r in rows(emu) if r]
+    emu.memory[emu.sym("ed_stale")] = 1             # as the race leaves it
+    emu.inject_keys(bytes([STOP]))                  # the editor: a fresh save
+    idle(emu, 40_000_000)
+    emu.inject_keys(bytes([STOP]))                  # back: the rows restored
+    idle(emu, 40_000_000)
+    assert emu.memory.phys[emu.sym("state")] == 1
+    assert [r for r in rows(emu) if r][:len(shown) - 1] == shown[:-1]

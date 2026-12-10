@@ -2678,6 +2678,10 @@ SEG_XCODE
 .ifdef PLATFORM_SAVE_UNDER_IO
         ; Save REPL screen RAM to REPL_SCREEN, under the I/O
         lda #<SCREEN
+  .ifdef PLATFORM_C128
+        .assert <SCREEN = 0, error, "enter_editor: ed_stale cleared with <SCREEN"
+        sta ed_stale            ; a fresh save: not the other display's
+  .endif
         sta save_ptr
         lda #>SCREEN
         sta save_ptr+1
@@ -2800,8 +2804,9 @@ SEG_XCODE
         lda ed_stale            ; the display switched under the editor:
         beq @restore            ;   the save is the other display's —
         lda #0                  ;   cleared instead, the prompt on the
-        sta ed_stale            ;   last row (editor.md § The display
-        sta repl_cur_x          ;   under the editor)
+        sta repl_cur_x          ;   last row (editor.md § The display
+                                ;   under the editor; the mark is the
+                                ;   save's: enter_editor clears it)
         lda LAST_ROW
         sta repl_cur_y
         jsr reset_screen

@@ -686,6 +686,11 @@ it is the other display's), puts the cursor inside the new width
 stale, `leave_editor` clears the screen instead of restoring it, puts
 the cursor on the last row and returns C=1 (else C=0), and main.s's
 RUN/STOP path prints the prompt there (`show_prompt`), as after ESC X.
+The mark is the save's: `enter_editor` clears it where it makes the
+save, so a mark left over — RUN/STOP+RESTORE out of a switched editor,
+its NMI ahead of the scan's STOP code (`abandon` leaves the editor
+without `leave_editor`) — does not throw a later, fresh save away
+(Code review 13's A2).
 
 **Line length on m65:** [`LINE_MAX`](../platform_layer.md#display)
 (79 on m65) is a platform constant, not the width.  Typing is
