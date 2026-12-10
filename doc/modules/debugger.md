@@ -251,7 +251,8 @@ has pushed the mode on the kernel's stack):
 6. `in_userland := $80` (bit 7, for `cse_nmi_handler`'s `bit`/`bmi`):
    on c64 inside step 7, on m65 inside step 7 once its `MAP` holds the
    NMI off.
-7. `PLAT_TO_USER`: on c64 X, Y, A from `reg_*`, then `asl in_userland`
+7. `PLAT_TO_USER`: on c64 X, Y, A from `reg_*`, the timers' thaw
+   (`CIA2_THAW` in its port bracket), then `asl in_userland`
    (`$40` → `$80`, A kept), `rti` — an NMI at any instruction before
    the `asl` is ignored, one at the `rti` breaks with a whole user
    state (A, X, Y loaded, the user's ZP live) and `brk_pc` at the
@@ -294,7 +295,7 @@ lengths), `zp_exchange` (`$00–$8F`), steps 3–5, the program's page-0
 pointer (`um_p0`, high byte then low), and `PLAT_TO_USER`: `reg_a`,
 `reg_x`, `reg_y` and `reg_cfg` pushed (the KERNAL's frame above the
 RTI frame), `$D506` := `um_rcr` from the image, which no `$D506`
-moves, `asl in_userland`, `jmp $FF33` — the interrupt page's exit,
+moves, `CIA2_THAW`, `asl in_userland`, `jmp $FF33` — the interrupt page's exit,
 which every configuration shows: `$FF00`, Y, X, A pulled, `rti`.  An
 NMI before the `asl` is ignored; one after it breaks with `brk_pc` at
 the `jmp` or in the exit's pulls, the registers half pulled, and `c`
@@ -502,13 +503,17 @@ neither can happen.
   I/O); m65: in `bank_state_swap` before its `EOM`, inside the break's
   hold, under CSE's `$D030` (the cold start's seed runs it too,
   harmlessly).  Clobbers A, X.
-- **`CIA2_THAW`** (platform.inc) — the last act of the way out, in
-  `PLAT_TO_USER`, the transition's mark already lifted (`in_userland`
-  = `$80`): `um_cia` back into `$DD0E` / `$DD0F`; the timers go on
-  from where they stopped (the time in CSE is not counted).  c64: in
-  BORDER, the I/O banked in around it, A and `$01` on the stack — a
-  break inside it (RUN/STOP+RESTORE in those few instructions) resumes
-  into it and through it; c128: after the RAM configuration's write
+- **`CIA2_THAW`** (platform.inc) — the way out's last act but one, in
+  `PLAT_TO_USER`, still inside the transition (`in_userland` = `$40`;
+  the mark is lifted right after it, the matrix's mirror): `um_cia`
+  back into `$DD0E` / `$DD0F`; the timers go on from where they
+  stopped (the time in CSE is not counted).  An NMI inside it is
+  ignored — RUN/STOP+RESTORE in those few instructions does nothing —
+  where a break would show CSE's own exit code as the program and
+  could re-freeze a half-thawed pair (Code review 14, A1); a tick of
+  the just-started timer goes to the program's vector, in since B5.
+  c64: in BORDER, the I/O banked in around it, A and `$01` on the
+  stack; c128: after the RAM configuration's write
   (CODE and the I/O are in view under any), the registers in the
   KERNAL's frame; m65: inside the resume's hold, under CSE's `$D030`.
   Clobbers A.

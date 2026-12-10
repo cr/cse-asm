@@ -834,9 +834,9 @@ A cell says what becomes of that state on that platform:
 **The rules of the matrix.**
 
 1. **The mirror.**  The way out undoes the rows in reverse: B14 first
-   (the breakpoints back in), B1 last (the mark lifted).  B3's timers
-   therefore start again as the last act of a resume, B5's vectors
-   just before them.
+   (the breakpoints back in), B1 last (the mark lifted).  B5's vectors
+   go back, then B3's timers start again, then the mark is lifted:
+   nothing of the way out runs as "the program".
 2. **The gate.**  B1–B5 are the gate.  Nothing below them runs before
    they are done, and from B5 on the way in until B5 on the way out no
    code and no timer of the program's runs: its handlers and timers
@@ -871,7 +871,7 @@ user's registers, P and SP, in the user machine of
 
 | Platform | `PLAT_TO_USER` | User → kernel |
 |---|---|---|
-| c64 (the `BORDER` segment, below `$A000`: the user's `$01` is live here, [build_system.md § Main build pipeline](build_system.md#main-build-pipeline)) | `ldx reg_x` · `ldy reg_y` · `lda reg_a` · `asl in_userland` (the transition's `$40` → `$80`, A kept: an NMI before it is ignored, one after it breaks and resumes through what is left) · `CIA2_THAW` inside a port bracket, A and `$01` on the stack (row B3's last act) · `rti` | the vectors reach the handlers directly; the capture's first call (`brd_in`) marks the transition — `in_userland` = `$40` until `handler_finalize`, an NMI ignored meanwhile —, stops the timers and takes the vectors |
+| c64 (the `BORDER` segment, below `$A000`: the user's `$01` is live here, [build_system.md § Main build pipeline](build_system.md#main-build-pipeline)) | `ldx reg_x` · `ldy reg_y` · `lda reg_a` · `CIA2_THAW` inside a port bracket, A and `$01` on the stack (row B3) · `asl in_userland` (row B1, last: the transition's `$40` → `$80`, A kept: an NMI before it is ignored, one at the `rti` breaks with the program's whole state) · `rti` | the vectors reach the handlers directly; the capture's first call (`brd_in`) marks the transition — `in_userland` = `$40` until `handler_finalize`, an NMI ignored meanwhile —, stops the timers and takes the vectors |
 | m65 | a `MAP` of the CSE map onto itself (the hold, below); a read of CIA2's `$DD0D` (an NMI CIA2 raised while CSE had the machine lets go of the NMI line: [userland_contract.md § 2 On m65](userland_contract.md#on-m65)); `in_userland`; `$D030`, the speed bits (`$D054`'s VFAST merged, `$D031`'s FAST only when it differs: before the layout, which a `$D031` write with HOTREG on re-derives), the display's selection and text layout (`$D05D`, HOTREG, first), the audio DMA's `$D711`, the CPU port, the KERNAL's map record and `IIRQ`, `IBRK`, `INMI` back to the program's; push `reg_a`, `reg_x`, `reg_y`, `reg_z`, `reg_b` and the program's `MAP` operands (offsets and masks) above the RTI frame; `E` (`cle` when `reg_p`'s bit 5 is clear); load the megabyte operands; `jmp stub_user` | the vectors reach the resident stub's BRK and NMI entries, which capture the user's bank state, restore the CSE map and base page and jump to the handlers |
 
 **The user's bank state (m65).**  The debugger is transparent to the
@@ -1064,7 +1064,7 @@ state as it stands or in the bank its address names.
   lengths, `$D030`), `zp_exchange`, SP, the sentinel, PC and P; then
   the program's page-0 pointer, then `PLAT_TO_USER`: the KERNAL's
   frame completed above the RTI frame — `reg_a`, `reg_x`, `reg_y`,
-  `reg_cfg` pushed —, `$D506` := `um_rcr`, `asl in_userland`, `jmp
+  `reg_cfg` pushed —, `$D506` := `um_rcr`, `CIA2_THAW`, `asl in_userland`, `jmp
   $FF33`, the interrupt page's exit (`pla` · `sta $FF00` · `pla` ·
   `tay` · `pla` · `tax` · `pla` · `rti`), as the KERNAL leaves an
   interrupt.  The program's RAM configuration is written from CSE's

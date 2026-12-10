@@ -541,10 +541,9 @@ class TestNmiDuringATransition:
     def test_on_the_resume_path(self, session):
         """The NMI breaks exactly at the steps before the reference run
         first holds in_userland = $40 (refreshing the prompt, the
-        session kept) and from the lifted mark on — the timers' thaw,
-        the way out's last act (platform_layer.md § The border, B3),
-        and the `rti`: a break there resumes through them; between,
-        ignored."""
+        session kept) and from the lifted mark on — the `rti` alone,
+        every register the program's; between, the timers' thaw
+        included (platform_layer.md § The border, B3), ignored."""
         s, e = session, session.e
         self._broke(s)
         s.idle()
@@ -566,6 +565,7 @@ class TestNmiDuringATransition:
         lifted = iu.index(0x80, start)
         assert at == [k for k in ks if k < start or k >= lifted], \
             f"broke at {at}, $40 from step {start} to {lifted - 1}"
+        assert len([k for k in ks if k >= lifted]) <= 2, "more than the rti after the mark"
         self._check_breaks(s, broke)
 
 
@@ -1844,8 +1844,10 @@ def test_a_break_stops_the_programs_cia2_timers(session):
 def test_the_timers_stop_first_and_start_last(session):
     """platform_layer.md § The border, rows B3 and B14, rule 1: the
     program's timers stop before anything of the program's is swapped
-    — before the zero-page exchange — and start again as the last act of a resume, the
-    transition's mark lifted (in_userland $80)."""
+    — before the zero-page exchange — and start again as the last act of a resume but
+    one: still inside the transition (in_userland $40), the mark lifted
+    after them — an NMI in the thaw is ignored, not a break in CSE's own
+    exit code (Code review 14, A1)."""
     s, e = session, session.e
     m, io = e.memory, e._mem.io
     for i, b in enumerate(CIA_PROG):
@@ -1863,7 +1865,7 @@ def test_the_timers_stop_first_and_start_last(session):
         if io[0xD0E] & 1:
             break
     assert io[0xD0E] & 1, "never started again"
-    assert m[iu] == 0x80, "started inside the transition"
+    assert m[iu] == 0x40, "started with the mark lifted"
     s.idle()
 
 

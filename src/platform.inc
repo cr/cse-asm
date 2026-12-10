@@ -603,17 +603,17 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         ldx reg_x
         ldy reg_y
         lda reg_a
-        asl in_userland             ; IU_TRANSIT -> $80 (userland)
-        pha                         ; B3, last: the program's timers, the
-        lda CPU_PORT                ;   I/O in for it (the program's port);
-        pha                         ;   a break in here resumes into it
-        ora #%00000111              ;   (A and $01 are on the stack)
+        pha                         ; B3: the program's timers, the I/O in
+        lda CPU_PORT                ;   for it (the program's port) — still
+        pha                         ;   in the transition: an NMI in here
+        ora #%00000111              ;   is ignored, not a break in this code
         sta CPU_PORT
         CIA2_THAW
         pla
         sta CPU_PORT
         pla
-        rti
+        asl in_userland             ; B1, last: IU_TRANSIT -> $80 (userland);
+        rti                         ;   A X Y are the program's (asl keeps A)
   .endif
   .ifdef PLATFORM_C128              ; the program's page-0 pointer (high,
         ldx #1                      ;   then low: c128_mem.json); the
@@ -631,9 +631,9 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         pha
         lda um_rcr
         sta MMU_RCR
-        asl in_userland
-        CIA2_THAW                   ; B3, last (CODE and the I/O in view
-        jmp INT_EXIT                ;   under any RCR; A X Y are in the frame)
+        CIA2_THAW                   ; B3 (CODE and the I/O in view under any
+        asl in_userland             ;   RCR), then B1, last: the mark lifted;
+        jmp INT_EXIT                ;   A X Y are in the frame
   .endif
   .ifdef PLATFORM_M65
         lda #MAP_CSE_A              ; the hold: the CSE map onto itself

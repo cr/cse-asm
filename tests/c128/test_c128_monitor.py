@@ -680,8 +680,10 @@ def test_a_break_stops_the_programs_cia2_timers(at_prompt):
 def test_the_timers_stop_first_and_start_last(at_prompt):
     """platform_layer.md § The border, rows B3 and B14, rule 1: the
     program's timers stop before anything of the program's is swapped
-    — before the zero-page exchange — and start again as the last act of a resume, the
-    transition's mark lifted (in_userland $80)."""
+    — before the zero-page exchange — and start again as the last act of a resume but
+    one: still inside the transition (in_userland $40), the mark lifted
+    after them — an NMI in the thaw is ignored, not a break in CSE's own
+    exit code (Code review 14, A1)."""
     emu = at_prompt
     emu.memory.load(0, 0x3000, CIA_PROG)
     io, phys = emu.memory.io, emu.memory.phys
@@ -698,7 +700,7 @@ def test_the_timers_stop_first_and_start_last(at_prompt):
         if io[0xD0E] & 1:
             break
     assert io[0xD0E] & 1, "never started again"
-    assert phys[iu] == 0x80, "started inside the transition"
+    assert phys[iu] == 0x40, "started with the mark lifted"
     idle(emu, 40_000_000)
 
 
