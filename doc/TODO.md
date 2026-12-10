@@ -686,12 +686,26 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   `main`: the two agree only when `main:` is the first code after
   `.bas`, which v1.2's docs ask of the source (README § Directives,
   assembler_syntax.md § `.bas`, 09f36270).  The design: the `SYS`
-  address is `main`'s.  To decide at its Step 1: `main` undefined —
-  an error (`;?N: undef`, as a forward reference that never resolves),
-  or the byte after the stub as today; `main` in another bank (m65
-  `.org 4.2000`, c128 `.org` past bank 0) — `SYS` reaches bank 0 /
-  bank 15 only, so an error; the address field stays five characters
-  (a forward reference resolved in pass 2, the layout unchanged).
+  address is `main`'s.  Ruled (the operator, 2026-12-10):
+  - **`main` undefined is an error** at `.bas` (`;?N: undef`, as a
+    forward reference that never resolves) — no fallback to the byte
+    after the stub.
+  - **`main` in another bank is supported**: the stub sets the bank
+    first, `0 BANK n:SYS addr` — on the C128 BASIC 7's `BANK` (0–15,
+    the KERNAL's configurations: CSE's bank addresses `0f.` … map to
+    them), on the MEGA65 BASIC 65's `BANK` (the bank of a flat
+    address, `4.2000` → `BANK 4`); bank 0 / the default bank keeps
+    the plain `0 SYS addr`.  *To verify at Step 1, on the emulators
+    first*: what BASIC 65's `SYS` does with `BANK` set (a far call
+    into the bank, or only the address in bank 0's map), and where a
+    top-level `RTS` from there returns, on both machines; whether
+    BASIC 7's `BANK 1:SYS` reaches code in RAM 1 with its KERNAL and
+    I/O in view.
+  - The stub's length is no longer fixed: the `SYS` address and the
+    `BANK` digits are known only in pass 2, so the stub's field widths
+    must be fixed in pass 1 (five characters for the address, the
+    `BANK n:` part always or by the `.org` before `.bas` — Step 1),
+    or the code after it moves between passes.
   Then the v1.2 advice in both docs goes.
 - [ ] **v1.3 — RUN/STOP stops a long listing** (the operator,
   2026-12-10, after the final round: "we never implemented that
