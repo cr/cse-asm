@@ -29,9 +29,9 @@ BLOCK = 256
 
 # build → (release PRG, budget in whole 256-byte blocks)
 BUDGET = {
-    "c64-6510":   (ROOT / "build/release/c64/cse-c64.prg",   81),   # ≤ 20 736 B (2026-12-09: the paging's switch, F7)
+    "c64-6510":   (ROOT / "build/release/c64/cse-c64.prg",   82),   # ≤ 20 992 B (2026-12-10: the smart colon's name check, #8 item 6; the operator)
     "m65-45gs02": (ROOT / "build/release/m65/cse-m65.prg",  118),   # ≤ 30 208 B (2026-12-09: the 80 x 50 layout across a resume)
-    "c128-6510":  (ROOT / "build/release/c128/cse-c128.prg", 93),   # ≤ 23 808 B (2026-12-09: the 40/80 key; 92 from Code review 12)
+    "c128-6510":  (ROOT / "build/release/c128/cse-c128.prg", 94),   # ≤ 24 064 B (2026-12-10: the smart colon's name check, #8 item 6; the operator)
 }
 
 
