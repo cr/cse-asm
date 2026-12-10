@@ -694,18 +694,24 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
     first, `0 BANK n:SYS addr` — on the C128 BASIC 7's `BANK` (0–15,
     the KERNAL's configurations: CSE's bank addresses `0f.` … map to
     them), on the MEGA65 BASIC 65's `BANK` (the bank of a flat
-    address, `4.2000` → `BANK 4`); bank 0 / the default bank keeps
-    the plain `0 SYS addr`.  *To verify at Step 1, on the emulators
+    address, `4.2000` → `BANK 4`).  *To verify at Step 1, on the emulators
     first*: what BASIC 65's `SYS` does with `BANK` set (a far call
     into the bank, or only the address in bank 0's map), and where a
     top-level `RTS` from there returns, on both machines; whether
     BASIC 7's `BANK 1:SYS` reaches code in RAM 1 with its KERNAL and
     I/O in view.
-  - The stub's length is no longer fixed: the `SYS` address and the
-    `BANK` digits are known only in pass 2, so the stub's field widths
-    must be fixed in pass 1 (five characters for the address, the
-    `BANK n:` part always or by the `.org` before `.bas` — Step 1),
-    or the code after it moves between passes.
+  - **The stub's layout stays fixed** (the operator, 2026-12-10: "we
+    had the same issue with the SYS"): the `BANK` part is always
+    there, a fixed-width field padded with a space as the `SYS`
+    address is — `0 BANK 0:SYS  8193`, a two-digit bank overwriting
+    the space (`BANK15`).  Pass 1 lays the stub out whole, pass 2
+    fills both fields, the code after it never moves.  *Step 1 checks*
+    the value that stands for the machine's own map, which a 16-bit
+    `main` gets: on the C128 `BANK 15` (BASIC 7's default, `g`'s start
+    state), on the MEGA65 BASIC 65's default is `BANK 128` (the system
+    map) — a third digit there would widen the field, or `BANK 0`
+    gives the same map for a `SYS` (to verify); on the C64 there is no
+    `BANK`: the plain `0 SYS addr` as today.
   Then the v1.2 advice in both docs goes.
 - [ ] **v1.3 — RUN/STOP stops a long listing** (the operator,
   2026-12-10, after the final round: "we never implemented that
