@@ -603,10 +603,10 @@ run_line:
 cse_stop:
         ldx reg_sp
         txs
-        jsr abandon
+        inc stop_cooldown       ; the press is spent: its code no toggle,
+        jsr abandon             ;   and newline reads no RUN/STOP
         jsr newline
-        inc stop_cooldown
-        bne main_loop_top       ; (always)
+        jmp main_loop_top
 
 cse_refresh:
         ldx reg_sp
@@ -779,9 +779,25 @@ main_loop:
         cmp #CH_STOP
         bne @not_stop
         lda stop_cooldown
-        bne @read               ; cooldown active → swallow (a read key:
-                                ;   no chain runs)
+        bne @read               ; a press spent elsewhere → swallow (a read
+                                ;   key: no chain runs)
+.ifdef PLATFORM_KEY_CELLS
+        ldx fk_chain            ; a key chain's STOP: no key, no repeat
+        bne :+
+  .ifdef PLATFORM_C128
+        inc MMU_RCR             ; common RAM's bottom 4 K: RAM 0's $0A24
+  .endif
+        ldx KEY_DELAY           ; the KERNAL's repeat delay run out: a
+  .ifdef PLATFORM_C128          ;   held key's repeat, no press (§ Keyboard)
+        dec MMU_RCR
+  .endif
+        txa
+        beq @read
+:
+.endif
+.ifdef PLATFORM_M65
         inc stop_cooldown       ; 0 → 1: armed until the key is up
+.endif
         lda state
         cmp #ST_REPL
         bne @stop_edit
@@ -1415,7 +1431,11 @@ cse_nmi_handler:
         pha
         ora #%00000111
         sta CPU_PORT
-        STOP_KEY_UP
+        bit in_userland         ; kernel mode: a program's CIA2 NMI
+        bmi :+                  ;   acknowledged, Y bit 7 set when it was
+        bvs :+                  ;   one (main.md § NMI dispatch, a
+        ldy CIA2_ICR            ;   program's CIA2 is not RESTORE)
+:       STOP_KEY_UP
         pla
         sta CPU_PORT            ; (C kept)
         bcc @stop
@@ -1430,7 +1450,11 @@ cse_nmi_handler:
 .ifdef PLATFORM_C128
         ; the KERNAL's frame: CFG Y X A P PC.  RESTORE alone: left through
         ; the interrupt page's exit, the interrupted $FF00 put back
-        STOP_KEY_UP             ; (under $7E the I/O is in)
+        bit in_userland         ; kernel mode: a program's CIA2 NMI
+        bmi :+                  ;   acknowledged, Y bit 7 set when it
+        bvs :+                  ;   was one (as the c64's)
+        ldy CIA2_ICR
+:       STOP_KEY_UP             ; (under $7E the I/O is in)
         bcc @stop128
 @back128:
         lda irq_rcr             ; the interrupted RAM configuration back
@@ -1449,21 +1473,21 @@ cse_nmi_handler:
         bvs @held               ; a transition (the hold delivered it at
 .endif                          ;   its EOM, or the tail): as RESTORE alone
         bmi @userland_nmi
-        ; Kernel mode: one redraw per RUN/STOP press — while the key
-        ; is still held from the last (stop_cooldown, cleared by
-        ; main_loop's key wait), an NMI is RESTORE alone: a program's
-        ; CIA2 timer reaches the prompt again (main.md § NMI dispatch).
-        lda stop_cooldown
+        ; Kernel mode: a program's CIA2 NMI is not RESTORE (main.md
+        ; § NMI dispatch) — its timer at the prompt, RUN/STOP held
 .ifdef PLATFORM_C64
-        bne @back
+        tya                     ; (the ICR read above)
+        bmi @back
 .endif
 .ifdef PLATFORM_C128
-        bne @back128
+        tya
+        bmi @back128
 .endif
 .ifdef PLATFORM_M65
-        bne @held
+        lda CIA2_ICR            ; acknowledged; bit 7: it was one
+        bmi @held
 .endif
-        inc stop_cooldown       ; this press is spent
+        inc stop_cooldown       ; this press is spent: its STOP code no toggle
         ; RUN/STOP+RESTORE wants the view back (m65: the
         ; resident stub's stub_nmi read STOP for every NMI already).
         ; The NMI frame on stack is discarded by cse_refresh's

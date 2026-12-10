@@ -530,6 +530,7 @@ class C64Emu(EmuBase):
             raise OverflowError("Keyboard buffer full (10 keys)")
         self._mem.ram[KBD_BUF + count] = petscii
         self._mem.ram[KBD_COUNT] = count + 1
+        self._mem.ram[0x028C] = 0x10    # DELAY: the scan's at a new key ($EAE9)
 
     # ── Helpers ─────────────────────────────────────────────────
 

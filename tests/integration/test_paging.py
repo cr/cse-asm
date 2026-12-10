@@ -138,6 +138,29 @@ class TestTheStop:
             to_end(emu)                                      # never a stop
 
 
+def test_run_stop_ends_a_free_running_command(cse_prg):
+    """screen.md § Paging (RUN/STOP while rows run): in free run the
+    command ends at the next row, the prompt after the last row shown;
+    the key's STOP code is no toggle (the final walk's C64, 2026-12-10:
+    RUN/STOP during `d` opened the editor afterwards)."""
+    s = Session(cse_prg)
+    e = s.e
+    e.write_word(e.sym("block_size"), 240)
+    s.start("m $2000")
+    e.run_steps(3000)                                # the rows running
+    shown = m_rows(e)
+    e.memory[0x91] = 0x7F                            # RUN/STOP down
+    e.memory[0x028C] = 0x10
+    e.inject_key(0x03)                               # and its code
+    e.run_steps(60_000)
+    last = m_rows(e)[-1]
+    assert last - shown[-1] <= 16, "the rows ran on"
+    assert re.match(f"{last + 8:04x}:$", e.screen_text(ROWS - 1).rstrip())
+    e.memory[0x91] = 0xFF                            # up
+    e.run_steps(60_000)
+    assert e.memory[e.sym("state")] == 1, "the editor opened"
+
+
 class TestTheSwitch:
     """repl.md § Paging: the paging is off at start; F7 switches it (the
     C64's key, read from CIA1's matrix); each switch flashes `>` in the

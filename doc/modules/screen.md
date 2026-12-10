@@ -464,6 +464,17 @@ at 0, before the row advances, `pg_stop`:
   page's last byte; the vector is `_main`'s:
   screen.s does not import upward); any other key — the next
   screenful.
+- **RUN/STOP while rows run** (free run or paged): `newline` reads the
+  key (`IO_STOP_DOWN`) before each row while `stop_cooldown` is clear;
+  down, the command ends there as at a stop — `pg_vec`, main.s's
+  `cse_stop`, which arms the cooldown first (its own row and the held
+  key read no second stop) — and after `d` or `m` the prompt's address
+  is the one after the last row shown.  A break's panel and a redraw
+  print with the cooldown armed (the RUN/STOP of RUN/STOP+RESTORE is
+  still down), so they are not cut short; a directory listing arms it
+  too (disk.s's `list_directory`, and repl.s's `$` before its first
+  row): its RUN/STOP is its own — `break`, the drive left cleanly
+  ([disk.md § list_directory](disk.md#list_directory)).
 - **The switch** (`PLATFORM_NOSCROLL`: every platform) is `pg_on`
   bit 7 — set, the stops (paging); clear, no stop (the free run), the
   cold start's (BSS zero).  `pg_poll` toggles it on a press

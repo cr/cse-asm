@@ -161,6 +161,7 @@ KERNAL_WARM     = $FE66         ; warm start, STOP+RESTORE's (`Q`): RESTOR,
 ST              = $90           ; I/O status
 STKEY           = $91           ; the STOP row of the last scan ($7F = STOP down)
 NDX             = $C6           ; keyboard buffer count
+KEYD            = $0277         ; the keyboard buffer (NDX keys)
 DFLTN           = $99           ; the input device (0: the keyboard; KBD_IN)
 BLNSW           = $CC           ; cursor blink switch (0 = blinking)
 GDBLN           = $CE           ; the character under the cursor
@@ -172,6 +173,8 @@ INSRT           = $D8           ; insert count
 LDTB1           = $D9           ; the screen line-link table ($D9–$F1)
 CHRCOLOR        = $0286         ; the colour CHROUT writes
 KEY_REPEAT      = $028A         ; RPTFLG
+KEY_DELAY       = $028C         ; DELAY: $10 at a change of key, 0 once a
+                                ;   held key may repeat ($EAE9, $EB0D)
 CHARSET_LOCK    = $0291         ; MODE: $80 locks SHIFT+C= charset switching
 
 ; ── CSE's base page ──────────────────────────────────────────────────
@@ -434,6 +437,9 @@ CFG_SYSTEM      = $00               ; bank 15
 ST              = $90               ; I/O status
 STKEY           = $91               ; the STOP row of the last scan (record)
 NDX             = $D0               ; keyboard buffer count
+KEYD            = $034A             ; the keyboard buffer (NDX keys)
+KEY_DELAY       = $0A24             ; DELAY: $10 at a change of key, 0 once a
+                                    ;   held key may repeat ($C65A, $C67E)
 DFLTN           = $99               ; the input device (0: the keyboard; KBD_IN)
 SFDX            = $D4               ; the key down in the last scan ($58: none)
 KEY_NOSCROLL    = $57               ;   NO SCROLL's (recorded on the ROM, C128Emu)

@@ -149,3 +149,19 @@ def test_the_splash_ends_one_row_above_the_prompt(at_prompt):
     assert all(t.endswith(" free") for t in rows[top + 2:man - 1])
     phys = at_prompt.memory.phys
     assert not any(phys[0x0400 + r * 40 + k] & 0x80 for r in range(top, man) for k in range(40))
+
+
+def test_a_held_run_stop_toggles_once(at_prompt):
+    """main.md § Keyboard (RUN/STOP): the c128's KERNAL repeats every
+    key ($0A22 = $80); a held RUN/STOP toggles once, its repeats (the
+    repeat delay $0A24 run out) swallowed."""
+    emu = at_prompt
+    st = emu.sym("state")
+    seen = [emu.memory[st]]
+    emu.press_key(3)
+    for _ in range(300):
+        emu.run_steps(10_000)
+        if emu.memory[st] != seen[-1]:
+            seen.append(emu.memory[st])
+    emu.release_key(3)
+    assert seen == [1, 2]

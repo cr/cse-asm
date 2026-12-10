@@ -261,6 +261,7 @@ class C128Emu(EmuBase):
             raise OverflowError("Keyboard buffer full (10 keys)")
         mem[KEYD + count] = petscii
         mem[NDX] = count + 1
+        mem[0x0A24] = 0x10              # DELAY: the scan's at a new key ($C65A)
 
     def _iec_trap_live(self):
         """The KERNAL ROM is at the PC: $FF00's high-ROM bits 00 (every

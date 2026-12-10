@@ -1810,26 +1810,65 @@ def test_the_prompt_lets_go_of_a_programs_cia2_nmi(cse_prg):
     assert s.e._mem.cia2_nmi_latch == 0, "CIA2 still holds the NMI line"
 
 
-def test_a_held_run_stop_redraws_once(session):
-    """main.md § NMI dispatch (one redraw per press): a redraw arms
-    stop_cooldown, and while it is armed — RUN/STOP still held — a
-    further NMI (a program's CIA2 timer, as on the MEGA65: the hardware
-    walk's M3, 2026-12-09) does nothing."""
+def test_a_programs_cia2_nmi_with_run_stop_held_is_no_redraw(session):
+    """main.md § NMI dispatch (a program's CIA2 is not RESTORE): a CIA2
+    timer NMI at the prompt with RUN/STOP held — the program's, left
+    running — is acknowledged and returns as RESTORE alone: no redraw,
+    no cooldown (the final walk's C64, 2026-12-10: a plain RUN/STOP
+    sometimes redrew)."""
+    s, e = session, session.e
+    s.type("x")
+    for k, ch in enumerate(b"\x1a\x1a\x1a"):  # `zzz` on row 5
+        e.memory[0x0400 + 5 * 40 + k] = ch
+    e.press_stop()
+    e.memory[0x91] = 0x7F                   # STKEY: the KERNAL scan's STOP down
+    e._mem.cia2_nmi_latch = 0x81            # timer A, its NMI raised
+    e.schedule_nmi(0)
+    e.run_steps(150_000)
+    assert e.screen_text(5).startswith("zzz"), "a redraw"
+    assert e._mem.cia2_nmi_latch == 0, "CIA2 not acknowledged"
+    assert not s.v("stop_cooldown")
+    e.release_stop()
+    e.memory[0x91] = 0xFF
+    s.idle()
+
+
+def test_run_stop_then_restore_at_the_prompt_redraws(session):
+    """RUN/STOP+RESTORE at the prompt: the key wait may toggle with the
+    RUN/STOP first (its code comes before RESTORE); the RESTORE still
+    redraws the REPL (the final walk's C64: it did nothing)."""
     s, e = session, session.e
     s.type("x")
     e.press_stop()
-    e.memory[0x91] = 0x7F                   # STKEY: the KERNAL scan's STOP down
-    e.press_restore()                       # the redraw
-    e.run_steps(200)
+    e.memory[0x91] = 0x7F
+    e.memory[0x028C] = 0x10                 # the KERNAL's repeat delay: a fresh press
+    e.inject_key(0x03)                      # the scan's STOP code
+    e.run_steps(150_000)
+    assert s.v("state") == 2, "RUN/STOP did not toggle"
+    e.press_restore()
+    e.run_steps(150_000)
+    assert s.v("state") == 1, "RESTORE did not redraw the REPL"
     assert s.v("stop_cooldown"), "the redraw did not arm the cooldown"
-    s.idle()
-    e.memory[e.sym("stop_cooldown")] = 1    # the key still held (C64Emu does
-    e.memory[0x91] = 0x7F                   #   not keep STKEY across its idle)
-    for k, ch in enumerate(b"\x1a\x1a\x1a"):  # `zzz` on row 5
-        e.memory[0x0400 + 5 * 40 + k] = ch
-    e.press_restore()                       # STOP still held: nothing
-    e.run_steps(20000)
-    assert e.screen_text(5).startswith("zzz"), "a second redraw"
     e.release_stop()
+    e.memory[0x91] = 0xFF
+    s.idle()
+
+
+def test_two_quick_run_stops_toggle_twice_a_repeat_none(session):
+    """main.md § Keyboard (RUN/STOP): the toggle arms no cooldown — a
+    second press inside the switch, the key never seen up, toggles
+    again (the final walk's C64: it was swallowed); a STOP code after the
+    KERNAL's repeat delay has run out is a repeat, swallowed."""
+    s, e = session, session.e
+    e.memory[0x91] = 0x7F                   # held throughout: the key wait never
+    e.memory[0x028C] = 0x10                 #   sees it up; each code a fresh press
+    for want in (2, 1):
+        e.inject_key(0x03)
+        e.run_steps(150_000)
+        assert s.v("state") == want
+    e.inject_key(0x03)                      # held past the delay: a repeat,
+    e.memory[0x028C] = 0                    #   buffered with the delay run out
+    e.run_steps(150_000)
+    assert s.v("state") == 1, "a repeat toggled"
     e.memory[0x91] = 0xFF
     s.idle()

@@ -28,6 +28,15 @@
         .export set_charset             ; vic_reset's tail
 .endif
         .export cursor_row
+.ifdef PLATFORM_M65
+        .import io_kbhit                        ; cse_io.s: newline's RUN/STOP
+.endif
+.ifndef PLATFORM_CELLS_IN_BSS                   ; zp.s: newline's RUN/STOP
+        .importzp stop_cooldown                 ;   reads the spent-press
+.endif                                          ;   filter
+.ifdef PLATFORM_CELLS_IN_BSS
+        .import stop_cooldown
+.endif
 .ifdef PLATFORM_C128
         .export screen_mode_set
         .import io_geometry, vdc_put, vdc_blocks, vdc_fill
@@ -978,6 +987,20 @@ NL_W      = SCR_W
 NL_H      = SCR_H
 .endif
 .proc newline
+        lda stop_cooldown       ; RUN/STOP while rows run (screen.md
+        bne @go                 ;   § Paging): a STOP code waiting — a
+.ifdef PLATFORM_KEY_CELLS       ;   press since, the KERNAL's scan buffers
+        lda NDX                 ;   none for a key held from before — ends
+        beq @go                 ;   the command, as at a stop; not while a
+        lda KEYD                ;   spent press's code may still come
+.endif
+.ifdef PLATFORM_M65
+        jsr io_kbhit            ; the lookahead: the key, kept
+.endif
+        cmp #$03
+        bne @go
+        jmp pg_exit
+@go:
 .ifdef PLATFORM_NOSCROLL
         jsr pg_poll             ; NO SCROLL: paged <-> free run
 .endif
@@ -1130,10 +1153,11 @@ pg_got:   sta pg_key
         lda #1
         sta pg_rows
 :       cmp #$03                ; RUN/STOP or `q`: the command ends
-        beq :+
+        beq pg_exit
         cmp #$51
         bne pg_ret
-:       lda pg_vec + 1          ; to pg_vec by rti (its exact address, no
+pg_exit:
+        lda pg_vec + 1          ; to pg_vec by rti (its exact address, no
         pha                     ;   jmp (abs): the vector may lie across
         lda pg_vec              ;   a page edge)
         pha
@@ -1186,6 +1210,8 @@ pg_set:
         rts
 
 .ifdef PLATFORM_NOSCROLL
+        SEG_XCODE               ; KERNAL-free (c128: XCODE, the packed
+                                ;   area's room)
 ; pg_poll — the paging's switch (NO SCROLL; c64 F7): a press (NOSCROLL_UP
 ; 0 after nonzero) turns the stops on or off — on, the next row is a
 ; stop — and flashes the corner (pg_flash).  Polled by newline, the
@@ -1215,10 +1241,10 @@ pg_poll:
   .endif
         NOSCROLL_UP
         cmp pg_up
-        beq pg_ret
+        beq pp_ret
         sta pg_up
         tax
-        bne pg_ret              ; released, or another key
+        bne pp_ret              ; released, or another key
         lda pg_on
         eor #$80
         sta pg_on
@@ -1270,7 +1296,8 @@ pg_flash:
         beq @f2
         dex
         bne @f1
-        rts
+pp_ret: rts
+        .segment "CODE"
 .endif
 
 ; ═════════════════════════════════════════════════════════

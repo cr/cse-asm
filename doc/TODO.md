@@ -19838,6 +19838,39 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-10) **RUN/STOP on the C64 after the NMI test: four
+  faults** (the final walk on the C64 core, `nmis`: a 1 kHz CIA2 timer
+  left running at the prompt).  (1) RUN/STOP+RESTORE at the prompt did
+  nothing: the key wait toggled with the STOP code first and armed
+  `stop_cooldown`, which the NMI's redraw tested (381491ee).  (2) A
+  plain RUN/STOP sometimes redrew: a CIA2 NMI with the key down counted
+  as RESTORE.  (3) RUN/STOP during a free-running `d` opened the editor
+  afterwards: nothing read it while rows ran.  (4) Two quick RUN/STOPs
+  toggled once: the toggle's cooldown, cleared only when the key wait
+  saw the key up, swallowed the second press.  Now: the kernel-mode
+  NMI reads `$DD0D` — bit 7, a program's CIA2, acknowledged and no
+  redraw (c64, c128 every kernel-mode NMI; m65 the STOP-held path); the
+  redraw no longer tests the cooldown; `newline` ends a command on a
+  STOP code waiting (`pg_exit` → `cse_stop`, which arms the cooldown
+  first; `$` and `list_directory` arm it, their RUN/STOP their own);
+  the toggle arms nothing on c64 / c128 — a STOP code counts only while
+  the KERNAL's repeat delay (`KEY_DELAY`, c64 `$028C`, c128 `$0A24`
+  read in `copy_1000`'s bracket) is not 0, a repeat swallowed (the
+  c128 repeats every key: `$0A22` = `$80`); m65 as before.  main.md,
+  screen.md, disk.md, zp.md, README.  Tests: test_kernel_transition.py
+  (3, replacing 381491ee's), test_paging.py (1), all red before;
+  test_c128_repl.py (a held RUN/STOP toggles once, the c128's repeat).
+  The harness: C64Emu's and C128Emu's typed key sets the KERNAL's
+  DELAY as the scan does.  c128 `pg_poll` / `pg_flash` to XCODE (the
+  floor kept at 1.8900).  +40 / +22 / +46 B → 20 675 / 30 179 / 23 752.
+- [ ] **c128: `pg_poll` writes RAM 1's `$0A21`, not the KERNAL's PAUSE**
+  (found 2026-12-10 while moving it to XCODE): `sta PAUSE` runs under
+  CSE's `$7E` with the 1 K common bottom, so it reaches 1.0A21 — inside
+  the source buffer's floor (1.0400) — and the KERNAL's 0.0A21 stays as
+  it was.  Fix: the `inc MMU_RCR` bracket around the store, as
+  `KEY_DELAY`'s read and debugger.s's VM1 have; test: the source's byte
+  at 1.0A21 kept across a NO SCROLL press, 0.0A21 cleared.
+
 - [x] (fixed 2026-12-10) **The editor rebuilt the whole status bar on
   every edit** (the operator, the final walk: a flicker when typing or
   deleting, on longer lines; "that was fixed a very long while ago").

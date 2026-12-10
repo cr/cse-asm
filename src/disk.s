@@ -15,6 +15,12 @@
         .export list_directory, disk_abort
         .export disk_prg_start, dir_pat, dir_n
         .importzp dir_quiet             ; zp.s
+.ifndef PLATFORM_CELLS_IN_BSS
+        .importzp stop_cooldown         ; zp.s: the listing reads its RUN/STOP
+.endif
+.ifdef PLATFORM_CELLS_IN_BSS
+        .import stop_cooldown
+.endif
         .export disk_load_prg, disk_save_prg
         .export disk_read_prg, fs_type  ; repl.s: `D`'s read
 .ifdef PLATFORM_DISK_ACC
@@ -459,6 +465,9 @@ _probe_rts:
 ; caller's `asl dir_quiet` reads it and leaves 0 (disk_abort too).
 ; ═════════════════════════════════════════════════════════
 .proc list_directory
+        inc stop_cooldown       ; RUN/STOP is the listing's own (`break`,
+                                ;   the drive left cleanly): newline reads
+                                ;   none (screen.md § Paging)
         KCALL SETNAM            ; the caller's name: "$", "$:pattern"
 
 .ifndef PLATFORM_DIR_BUFFER
