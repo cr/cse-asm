@@ -247,7 +247,8 @@ row below that output ([userland_contract.md § 6](../userland_contract.md#6-ker
 - `cold_preview_done` (byte) — set by `t`/`o`'s cold preview,
   consumed by `set_run_mode`, cleared by `end_debug_body`.
 
-`cur_device` (default 8) and `cur_project_name` are REPL state kept
+`cur_device` (at the cold start the unit CSE was loaded from, else 8;
+main.md § Layer 1, step 3) and `cur_project_name` are REPL state kept
 in zp.s; see [zp.md](zp.md) — both in zero page on c64; on m65
 `cur_project_name` is zp.s's BSS
 ([zp.md § The m65 base page](zp.md#the-m65-base-page)).

@@ -57,8 +57,9 @@ def test_the_boot_sector():
     code = s[16:23]
     assert code[0] == 0xA2 and code[2] == 0xA0 and code[4:] == bytes([0x4C, 0xA5, 0xAF])
     cmd = (code[1] | code[3] << 8) + 1 - 0x0B00         # TXTPTR: CHRGET reads past it
-    assert s[cmd:cmd + 19] == b'RUN"AUTOBOOT.C128"' + b"\x00"
-    assert s[cmd + 19:] == bytes(256 - cmd - 19)
+    run = b'RUN"AUTOBOOT.C128",U(PEEK(186))'               # from the unit booted (issue #7)
+    assert s[cmd:cmd + len(run) + 1] == run + b"\x00"
+    assert s[cmd + len(run) + 1:] == bytes(256 - cmd - len(run) - 1)
 
 
 @pytest.mark.parametrize("message", ['say "hi"', "x" * 65])
@@ -69,14 +70,15 @@ def test_a_bad_message_is_refused(message):
 
 def test_the_stub_is_one_linear_program():
     lines = c128_autoboot.stub("fc1ef").strip().split("\n")
-    assert lines[0] == "10 rem cse's colours: edit the values, keep line 20"   # no version to go stale
-    assert lines[1] == "20 poke 656,197: rem marker ($0290): the values below are cse's"
-    assert lines[2:7] == ["30 poke 657,15: rem vic border: light grey",
+    assert lines[0] == "5 d=peek(186): rem the unit it booted from: cse loads from it"
+    assert lines[1] == "10 rem cse's colours: edit the values, keep line 20"   # no version to go stale
+    assert lines[2] == "20 poke 656,197: rem marker ($0290): the values below are cse's"
+    assert lines[3:8] == ["30 poke 657,15: rem vic border: light grey",
                           "40 poke 658,12: rem vic background: grey",
                           "50 poke 659,1: rem vic text: white",
                           "60 poke 660,14: rem vdc background: light grey",
                           "70 poke 661,15: rem vdc text: white"]
-    assert lines[7:] == ['80 run "cse"']
+    assert lines[8:] == ['80 run "cse",u(d)']
 
 
 # ── the D71 ──────────────────────────────────────────────────────────

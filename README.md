@@ -297,17 +297,19 @@ it are highlighted again.
 
 **Your own default on the MEGA65.**  The disk boots `autoboot.c65`, a
 small BASIC 65 program that hands CSE its twelve colours and then
-runs it — unless you just quit CSE (line 5).  Line 1000 is the
+runs it from the unit it booted from (line 1, `BOOT U9` works) —
+unless you just quit CSE (line 5).  Line 1000 is the
 `default` theme, one POKE a colour with a REM naming it (CONCRETE as
 shipped); every named theme follows as a short subroutine, and line
 40's GOSUB picks the one CSE starts with:
 
+    1 d=peek(186): rem the unit it booted from: cse loads from it
     5 if peek($1efd)=81 and peek($1efe)=174 then poke $1efd,0: end: rem q in cse ends here
     ...
     30 poke $1ef0,$c5: rem marker: the values below are cse's
     40 gosub 1000: rem default
     ...
-    70 run "cse"
+    70 run "cse",u(d)
     1000 rem default (concrete cbf): one poke a colour - edit the values here
     1010 poke $1ef1,$0c: rem border
     1020 poke $1ef2,$0b: rem background
@@ -739,7 +741,8 @@ columns on the C64, 79 on the C128 and the MEGA65).  Loading source over unsaved
 edits asks `;!load? y/n` first.  A source load that fails (no such
 file, a disk error, a file too big) leaves the editor empty.
 
-**Drives.**  `$` lists the current drive and shows its status; `$ 9`
+**Drives.**  CSE starts on the drive it was loaded from (`LOAD"CSE",9`,
+`BOOT U9`: unit 9; 8 when it came from elsewhere).  `$` lists the current drive and shows its status; `$ 9`
 (or `$ "9:$"`) lists device 9 and makes it the current drive — when
 the drive answers `00, ok`; after any other answer, and when no drive
 answers at all (`;?fail`), CSE stays where it was.  The editor's status bar shows the current drive in front of

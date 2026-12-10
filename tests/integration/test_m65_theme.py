@@ -223,13 +223,14 @@ def test_the_stub_gosubs_the_default_and_has_a_short_subroutine_a_theme():
     themes = theme_map()
     assert ("concrete", "cbf") in themes and len(themes) >= 18
     lines = m65_autoboot.stub("cbf", themes).strip().split("\n")
+    assert re.fullmatch(r"1 d=peek\(186\):.*", lines[0])   # the unit it booted from, first (issue #7)
     assert re.fullmatch(r"5 if peek\(\$1efd\)=81 and peek\(\$1efe\)=174 then poke \$1efd,0: end:.*",
-                        lines[0])                       # the quit check (main.md § Exit path)
+                        lines[1])                       # the quit check (main.md § Exit path)
     assert any(re.fullmatch(r"\d+ poke \$1ef0,\$c5: rem marker.*", ln) for ln in lines)
     gosub, = [ln for ln in lines if re.match(r"\d+ gosub ", ln)]
     assert re.fullmatch(r"\d+ gosub 1000: rem default", gosub)
     assert any(ln.startswith("1000 rem default (concrete cbf)") for ln in lines)
-    run, = [ln for ln in lines if ln.endswith('run "cse"')]
+    run, = [ln for ln in lines if ln.endswith('run "cse",u(d)')]   # from that unit
     assert int(run.split()[0]) < 1000                    # before the subroutines
     poke = re.compile(r"poke \$1ef([1-9a-c]),\$([0-9a-f]{2})")
     for k, (name, code) in enumerate(themes):

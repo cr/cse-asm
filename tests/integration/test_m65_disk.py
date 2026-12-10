@@ -379,3 +379,15 @@ def test_restore_during_a_seq_load_closes_the_file(drv):
     assert open_files(s) == 0
     s.e.run_steps(50_000)               # main_loop polls, no key typed
     assert not any("asm" in r or ";?" in r for r in s.rows())
+
+
+@pytest.mark.parametrize("fa,unit", [(9, 9), (8, 8), (0, 8), (31, 8)])
+def test_cse_starts_on_the_unit_it_was_loaded_from(cse_m65_prg, m65_snapshot, fa, unit):
+    """repl.md § Drives: the current drive at the cold start is the
+    unit CSE was loaded from — the KERNAL's FA at 0.00BA, below CSE's
+    base page; not a drive: 8 (issue #7: `BOOT U9`)."""
+    from m65emu.session import installed
+    e = installed(cse_m65_prg, m65_snapshot)
+    e.memory.write_flat(0xBA, fa)
+    e.run_until(e.sym("main_loop_top"), max_cycles=5_000_000)
+    assert e.memory[e.cell("cur_device")] == unit

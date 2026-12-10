@@ -84,7 +84,7 @@
 | [`dev/instruction_set.py`](../dev/instruction_set.py) | implementation — authoritative opcode database; back-link-exempt (shared verbatim with bbbc64) |
 | [`dev/hashes.py`](../dev/hashes.py) | implementation — hash function definitions; back-link-exempt (shared verbatim with bbbc64) |
 | [`dev/size_report.py`](../dev/size_report.py) | implementation — binary size analysis |
-| [`dev/c128_autoboot.py`](../dev/c128_autoboot.py) | implementation — the c128 D71's boot: its boot sector (`CBM`, the message `C128_BOOT_MSG`, `RUN"AUTOBOOT.C128"` through BASIC 7's direct mode at `$AFA5`) and `autoboot.bas` (BASIC 7 text): the marker and the theme's five POKEs to `$0290`, `run "cse"` ([§ The c128 builds](#the-c128-builds), *The disk image*) |
+| [`dev/c128_autoboot.py`](../dev/c128_autoboot.py) | implementation — the c128 D71's boot: its boot sector (`CBM`, the message `C128_BOOT_MSG`, `RUN"AUTOBOOT.C128",U(PEEK(186))` through BASIC 7's direct mode at `$AFA5`) and `autoboot.bas` (BASIC 7 text): the unit it booted from (`d=peek(186)`), the marker and the theme's five POKEs to `$0290`, `run "cse",u(d)` ([§ The c128 builds](#the-c128-builds), *The disk image*) |
 | [`dev/m65_autoboot.py`](../dev/m65_autoboot.py) | implementation — the m65 D81's boot stub: `autoboot.bas` (BASIC 65 text): a verbose `default` subroutine for `STUB_THEME` and a short one per named theme, the twelve colours by the palette's rules ([§ The m65 builds](#the-m65-builds), *Distribution*) |
 | [`dev/size_trend.py`](../dev/size_trend.py) | implementation — every release build, module by module, against the last CDD Code Review's baseline; its triggers ([§ Size gate](#size-gate), *Size trend*) |
 | [`dev/size_baseline.json`](../dev/size_baseline.json) | generated — the baseline, by `make size-baseline` at a Code Review round's close; back-link-exempt (JSON) |
@@ -672,12 +672,15 @@ uncompressed.
   `build/release/m65/autoboot.bas` from `STUB_THEME` (CONCRETE, the
   PRG's own default; a name of the map or a code, as `THEME`) and the
   Makefile's `_THEME_MAP` (every named theme), and `petcat -w65`
-  tokenises it.  Its lines: the quit check, the marker POKE, `gosub
-  1000`, `RUN "cse"`; at line 1000 the `default` subroutine — the
+  tokenises it.  Its lines: the unit it booted from (line 1, the
+  KERNAL's FA before any disk access moves it), the quit check, the
+  marker POKE, `gosub 1000`, `RUN "cse",U(D)` from that unit (issue
+  #7: `BOOT U9`); at line 1000 the `default` subroutine — the
   stub's theme, one POKE a line with a REM naming the colour, the place
   to edit one's own; from line 1200 one short subroutine per named
   theme — `rem name (code)`, its twelve POKEs six a line, RETURN:
 
+      1 d=peek(186): rem the unit it booted from: cse loads from it
       5 if peek($1efd)=81 and peek($1efe)=174 then poke $1efd,0: end: rem q in cse ends here
       10 rem cse's colours: the gosub picks a theme, a subroutine below -
       20 rem default (line 1000, a poke a colour, to edit) or a named one
@@ -685,7 +688,7 @@ uncompressed.
       40 gosub 1000: rem default
       50 rem the vic palette is the rom's: a palette statement here
       60 rem changes it (e.g. palette color 11,3,3,3)
-      70 run "cse"
+      70 run "cse",u(d)
       1000 rem default (concrete cbf): one poke a colour - edit the values here
       1010 poke $1ef1,$0c: rem border
       …
@@ -794,7 +797,8 @@ writes the two parts:
   `jmp $AFA5`: BASIC 7's jump table entry to its direct mode (`$4DCD`:
   Y:X into `TXTPTR`, then `CHRGET`, which reads past that byte, so the
   operands point one byte before the text), which crunches and executes
-  `RUN"AUTOBOOT.C128"`.  The message is the Makefile's
+  `RUN"AUTOBOOT.C128",U(PEEK(186))` — from the unit the KERNAL booted
+  (FA; issue #7).  The message is the Makefile's
   **`C128_BOOT_MSG`** (default `cse $(VERSION)`: `BOOTING CSE
   1.2...`; printable characters, no `"`, at most 64 — the script
   refuses others).  The sector is taken in the BAM (18/0: track 1's
@@ -805,6 +809,7 @@ writes the two parts:
   linear program from the c128 build's `THEME` (CONCRETE by default, so
   the stub starts as the built-in look and is the place to change it):
 
+      5 d=peek(186): rem the unit it booted from: cse loads from it
       10 rem cse's colours: edit the values, keep line 20
       20 poke 656,197: rem marker ($0290): the values below are cse's
       30 poke 657,12: rem vic border: grey
@@ -812,9 +817,9 @@ writes the two parts:
       50 poke 659,15: rem vic text: light grey
       60 poke 660,1: rem vdc background: dark grey
       70 poke 661,14: rem vdc text: light grey
-      80 run "cse"
+      80 run "cse",u(d)
 
-  `run "cse"` loads the PRG over the stub and runs it; its loader takes
+  `run "cse",u(d)` loads the PRG over the stub, from the unit it booted from, and runs it; its loader takes
   the five over the build's theme when the marker is there
   ([loader.md](modules/loader.md), *On c128*).  No quit check, as the
   c65's line 5 has: `Q` on the C128 ends at `READY.`, it does not

@@ -572,3 +572,17 @@ class TestReadPrg:
         e.jsr(e.sym("disk_read_prg"), a=LOAD_FN & 0xFF, x=LOAD_FN >> 8)
         assert e.memory[DST_IDX] == 3 and e.memory[e.sym("fs_type")] == ord("R")
 
+
+
+@pytest.mark.parametrize("fa,unit", [(9, 9), (8, 8), (30, 30), (0, 8), (1, 8), (7, 8), (31, 8)])
+def test_cse_starts_on_the_unit_it_was_loaded_from(cse_prg, fa, unit):
+    """repl.md § Drives: the current drive at the cold start is the
+    unit LOAD read CSE from (the KERNAL's FA, $BA) — a drive's 8-30;
+    anything else (tape, the keyboard, a bad value) gives 8.  (Issue
+    #7: `LOAD"CSE",9`, RUN, and every bare `l` went to unit 8.)"""
+    from c64emu import C64Emu
+    e = C64Emu()
+    e.load_prg(*cse_prg)
+    e.memory[0xBA] = fa
+    e.run_until(e.sym("main_loop_top"), start_at=e.sym("cold_steps"), max_cycles=3_000_000)
+    assert e.memory[e.sym("cur_device")] == unit

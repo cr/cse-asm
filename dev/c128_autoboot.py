@@ -17,11 +17,13 @@ sectors to load), the message and its NUL (the KERNAL prints `BOOTING
 then the code it calls: `ldx #<cmd-1` · `ldy #>cmd-1` · `jmp $AFA5`,
 BASIC 7's jump table entry to its direct mode ($4DCD: Y:X into TXTPTR,
 then CHRGET — which reads past the byte there —, the text crunched and
-executed) — `RUN"AUTOBOOT.C128"` and its NUL.
+executed) — `RUN"AUTOBOOT.C128",U(PEEK(186))` and its NUL: from the
+unit the KERNAL booted (FA; issue #7, `BOOT U9`).
 
-autoboot.c128 is BASIC 7 text for `petcat -w70 -l 1c01`: the marker
+autoboot.c128 is BASIC 7 text for `petcat -w70 -l 1c01`: the unit
+it booted from read first (`d=peek(186)`), the marker
 POKE to $0290 (THEME_HANDOFF, platform.inc), the theme's five values
-to $0291-$0295, a REM naming each colour, then `run "cse"`.  The
+to $0291-$0295, a REM naming each colour, then `run "cse",u(d)`.  The
 loader takes the five over the build's theme when the marker is there
 (loader.md).
 """
@@ -29,7 +31,7 @@ import sys
 
 BOOT_BASE = 0x0B00               # where the KERNAL reads the boot sector
 EXECUTE = 0xAFA5                 # BASIC 7: execute the command at Y:X
-COMMAND = b'RUN"AUTOBOOT.C128"'
+COMMAND = b'RUN"AUTOBOOT.C128",U(PEEK(186))'   # the unit booted (FA)
 MESSAGE_MAX = 64
 HANDOFF = 0x0290                 # platform.inc THEME_HANDOFF (c128)
 MARK = 0xC5                      # platform.inc THEME_MARK
@@ -68,11 +70,12 @@ def stub(code):
     values = [int(c, 16) for c in code.lower()]
     if len(values) != 5:
         raise ValueError(f"theme {code!r}: five hex digits")
-    lines = ["10 rem cse's colours: edit the values, keep line 20",
+    lines = ["5 d=peek(186): rem the unit it booted from: cse loads from it",
+             "10 rem cse's colours: edit the values, keep line 20",
              f"20 poke {HANDOFF},{MARK}: rem marker (${HANDOFF:04x}): the values below are cse's"]
     for k, (v, (what, names)) in enumerate(zip(values, NAMES)):
         lines.append(f"{30 + 10 * k} poke {HANDOFF + 1 + k},{v}: rem {what}: {names[v]}")
-    lines.append('80 run "cse"')
+    lines.append('80 run "cse",u(d)')
     return "\n".join(lines) + "\n"
 
 

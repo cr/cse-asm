@@ -333,7 +333,8 @@ interrupted), `Q`'s `TestExitToBasic`.
 | the REPL's CPU (`asm_abort`) | reset | reset | — | reset | — |
 | the KERNAL's channels, CSE's files (`disk_abort`) | reset | reset | — | reset | — |
 | the debug session (`end_debug_body`: `dbg_reason`, `in_userland`, `stop_cooldown`, `last_cmd`, `cold_preview_done`, `reg_sp`, `dbg_bp_hit`, the step state, and `run_user_pending` again; breakpoints unpatched) | reset | kept | reset | reset | — |
-| the REPL's globals (`cur_addr`, `block_size`, `cur_device`), vectors, theme, charset (`hw_reinit_body`) | reset | kept | kept | kept | vectors (RESTOR) |
+| the REPL's globals (`cur_addr`, `block_size`), vectors, theme, charset (`hw_reinit_body`) | reset | kept | kept | kept | vectors (RESTOR) |
+| the current drive (`cur_device`: the cold start's, then `$`'s) | kept | kept | kept | kept | — |
 | `$02–$7F`, `$028A`, `$0291`, `$0800` | — | — | — | — | BASIC's |
 | the source (gap buffer), `bp_table` | kept | kept | kept | kept | — |
 
@@ -347,7 +348,8 @@ missing (the channels, the REPL's CPU, `esc_armed`, `$028A`).
 `dbg_init` (step state, `reg_*`, `dbg_reason`; not the breakpoint
 table); the REPL's globals (`state = ST_REPL`, `cur_addr` = `workstart`
 (c64 `$0800`, m65 `$2000`; m65 and c128 also `cur_flat = 0`),
-`block_size = $10`, `cur_device = 8`, `run_user_pending = 0`);
+`block_size = $10`, `run_user_pending = 0`; not `cur_device`, the
+cold start's step 3, which a recover keeps);
 `io_init`, `theme_init`, `restore_colors`, `set_charset` (the
 lower/upper-case character set — on c64 the whole of `vic_reset`, so
 the cold start, like every return from the program, leaves the VIC in
@@ -531,7 +533,11 @@ steps 12–14.
    `$73–$8A`, the FP work area), and every cell starts at 0 as BSS
    does (the m65 loader clears CSE's base page the same way).
 3. **Unmap BASIC ROM** (`$01 &= ~1` → $36).  CSE owns $A000-$BFFF
-   from this point.
+   from this point.  Then **the current drive**: `cur_device` := the
+   KERNAL's FA (`$BA`; m65 `0.00BA`, read absolute past CSE's base
+   page), the unit CSE was loaded from, when it is a drive's 8–30;
+   else 8 (a load from tape, a bad value).  Cold start only: no
+   other path writes it but `$` (repl.md § Drives; issue #7).
 4. **`setup_interrupts`** — patch all four vectors.  Must happen
    before any bank-out so the KERNAL-out entries are reachable.
 5. **`bp_init` + `dbg_init`** — zero the breakpoint table (cold

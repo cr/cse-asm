@@ -448,3 +448,16 @@ def test_e_enters_the_editor_at_a_line_centred(emu, drive):
         else emu.memory.phys[BANK1 + emu.sym("scr_ed_rows")]
     assert word(emu, "ed_cur_line") == 39
     assert word(emu, "ed_top_line") == 39 - rows // 2
+
+
+@pytest.mark.parametrize("fa,unit", [(9, 9), (8, 8), (0, 8), (31, 8)])
+def test_cse_starts_on_the_unit_it_was_loaded_from(c128_debug_prg, fa, unit):
+    """repl.md § Drives: the current drive at the cold start is the
+    unit CSE was loaded from (the KERNAL's FA, $BA); not a drive: 8
+    (issue #7)."""
+    from c128emu.harness import booted
+    emu = booted()
+    emu.memory.phys[0xBA] = fa
+    emu.install_prg(*c128_debug_prg)
+    idle(emu)
+    assert emu.memory.phys[emu.sym("cur_device")] == unit

@@ -111,6 +111,7 @@ PLATFORM_NOSCROLL       = 1     ; NO SCROLL switches the paging (screen.md § Pa
 GETIN           = $FFE4
 PLOT            = $FFF0
 SETLFS          = $FFBA
+FA              = $BA           ; the KERNAL's current device (all three)
 SETNAM          = $FFBD
 OPEN            = $FFC0
 CLOSE           = $FFC3

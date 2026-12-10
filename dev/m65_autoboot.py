@@ -13,8 +13,10 @@ A code's first three digits are read: the map's five carry the c128's
 VDC pair after them.
 The stub is BASIC 65 text for `petcat -w65`: line 5 ends at READY when
 CSE's quit marker ($51 $AE at $1EFD, main.md § Exit path) is there,
-clearing it; then the marker POKE to $1EF0, `gosub 1000`, a note on the
-VIC palette, `RUN "cse"`.  Line 1000 is the `default` subroutine — the
+clearing it — after line 1, which reads the unit it booted from (the
+KERNAL's FA, 186) before any disk access can change it; then the marker
+POKE to $1EF0, `gosub 1000`, a note on the VIC palette, `RUN "cse",U(D)`
+from that unit (issue #7: `BOOT U9`).  Line 1000 is the `default` subroutine — the
 default theme's twelve POKEs to $1EF1-$1EFC one a line, each with a REM
 naming its colour, the place to edit one's own colours; from line 1200
 every named theme is a short subroutine (a REM with its name and code,
@@ -112,13 +114,15 @@ def subroutine(line, name, code):
 def stub(code, themes=()):
     """autoboot.bas: the quit check, the marker, `gosub 1000` (the
     `default` theme, a verbose copy of `code` — the Makefile's
-    STUB_THEME — to edit), `run "cse"`; then the named `themes`
+    STUB_THEME — to edit), `run "cse",u(d)` from the unit line 1 read
+    (issue #7); then the named `themes`
     ([(name, code)]) as short subroutines from line 1200, one a hundred
     lines, for a GOSUB to pick instead."""
     code = code.lower()[:3]
     themes = list(themes)
     name = next((n for n, c in themes if c == code), None)
-    head = ["5 if peek($1efd)=81 and peek($1efe)=174 then poke $1efd,0: end:"
+    head = ["1 d=peek(186): rem the unit it booted from: cse loads from it",
+            "5 if peek($1efd)=81 and peek($1efe)=174 then poke $1efd,0: end:"
             " rem q in cse ends here",
             "10 rem cse's colours: the gosub picks a theme, a subroutine below -",
             "20 rem default (line 1000, a poke a colour, to edit) or a named one",
@@ -126,7 +130,7 @@ def stub(code, themes=()):
             f"40 gosub {DEFAULT_LINE}: rem default",
             "50 rem the vic palette is the rom's: a palette statement here",
             "60 rem changes it (e.g. palette color 11,3,3,3)",
-            '70 run "cse"']
+            '70 run "cse",u(d)']
     lines = default_subroutine(code, name)
     lines += [ln for k, (n, c) in enumerate(themes)
               for ln in subroutine(THEME_LINE + THEME_STEP * k, n, c)]

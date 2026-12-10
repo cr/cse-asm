@@ -348,6 +348,17 @@ _main:
         jsr set_speed           ; the KERNAL's display kept: 2 MHz with
 .endif                          ;   the VDC (C6)
 
+        ; the current drive: the unit CSE was loaded from (the KERNAL's
+        ; FA, a drive's 8-30), else 8 (repl.md § Drives; issue #7).  Cold
+        ; start only: cse_recover keeps the current drive
+        lda a:FA                ; absolute: on m65 past CSE's base page
+        cmp #31
+        bcs :+
+        cmp #8
+        bcs :++
+:       lda #8
+:       sta cur_device
+
         lda #$4C                ; the page stop's RUN/STOP exit, `jmp
         sta pg_jmp              ;   cse_stop` (screen.md § Paging:
         lda #<cse_stop          ;   screen.s cannot import it)
@@ -1597,13 +1608,9 @@ hw_reinit_body:
 .ifdef PLATFORM_FLAT
         sta cur_flat            ; a CPU address (repl.md § Banks)
 .endif
-        lda #$08
-        sta cur_device
-.if >WORKSTART <> $08           ; c64's $0800: A is the device number already
         lda #>WORKSTART
-.endif
-        sta cur_addr+1          ; cur_addr = workstart ($0800: the device
-                                ;   number's value too; m65 $2000)
+        sta cur_addr+1          ; cur_addr = workstart (the current drive
+                                ;   is the cold start's: a recover keeps it)
         jsr io_init
         jsr theme_init
         jsr restore_colors
