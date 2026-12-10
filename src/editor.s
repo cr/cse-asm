@@ -1102,9 +1102,10 @@ line_vwidth:
         rts
 .endproc
 
-; ── _strip_label_tab — strip a leading tab if line is a label ──
+; ── _strip_label_tab — strip the leading tabs if line is a label ──
 ; Scans the line for ';'.  If found (comment), skips the strip.
-; Otherwise calls _strip_leading_tab.
+; Otherwise falls into _strip_leading_tab: every leading tab goes, the
+; label lands at column 0 (issue #8, item 5).
 ; Clobbers: A, Y, ed_scr
 .proc _strip_label_tab
         jsr find_line_start     ; ed_scr = line start
@@ -1122,9 +1123,9 @@ line_vwidth:
 @ok:                            ; falls into _strip_leading_tab
 .endproc
 
-; ── _strip_leading_tab — remove a first tab from current line ──
-; If the current line starts with a tab ($A0 or $09), delete it by shifting
-; content left and shrinking gap_lo.  Adjusts ed_cur_col.
+; ── _strip_leading_tab — remove the leading tabs from current line ──
+; While the current line starts with a tab ($A0 or $09), delete it by
+; shifting content left and shrinking gap_lo.  Adjusts ed_cur_col.
 ; Clobbers: A, Y, ed_scr
 .proc _strip_leading_tab
         jsr find_line_start     ; ed_scr = start of current line
@@ -1149,13 +1150,14 @@ line_vwidth:
         inc ed_scr+1
         bne @shift              ; always (a buffer address)
 @shifted:
-        ; Adjust visual column (lost TAB_WIDTH columns)
+        ; Adjust visual column (lost TAB_WIDTH columns): a leading tab
+        ; puts the cursor past it, so the column never runs below 0
         lda ed_cur_col
         sec
         sbc #TAB_WIDTH
-        bcs :+
-        lda #0                  ; clamp to 0
-:       sta ed_cur_col
+        bcc @done               ; (cannot: the column is past the tab)
+        sta ed_cur_col
+        bcs _strip_leading_tab  ; always: the next tab, if one leads still
 @done:  rts
 .endproc
 

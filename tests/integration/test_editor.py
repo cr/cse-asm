@@ -119,6 +119,19 @@ class TestSmartIndent:
         # Gutter should still be there — colon is not at EOL
         assert read_back(emu)[:1] == b"\xa0"
 
+    @pytest.mark.parametrize("tabs", [1, 2, 3])
+    def test_colon_takes_a_label_to_the_left_edge_from_any_gutter(self, cse_prg, tabs):
+        """editor.md § Smart colon: every leading tab goes, not one —
+        after two or three tabs the label lands at column 0 too
+        (issue #8, item 5)."""
+        emu = C64Emu.prepared(*cse_prg, editor=True)
+        type_keys(emu, [0xA0] * tabs)
+        type_keys(emu, b"MAIN:")
+        assert read_back(emu) == b"MAIN:"
+        assert emu.memory[emu.sym("ed_cur_col")] == 5
+        type_keys(emu, b"\r")
+        assert read_back(emu) == b"MAIN:\r\xa0"
+
     def test_colon_at_return(self, cse_prg):
         """RETURN after colon: label at col 0, new line gets tab."""
         emu = C64Emu.prepared(*cse_prg, editor=True)

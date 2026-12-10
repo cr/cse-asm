@@ -814,7 +814,7 @@ The command key is C= on the C64 and the C128 and MEGA on the MEGA65
 — the same key in the same place.
 
 **Smart indent.**  New lines start with a tab.  Typing `:` removes
-the line's leading tab, so a label moves to the left edge — labels are recognised by the colon
+the line's leading tabs, however many, so a label moves to the left edge — labels are recognised by the colon
 and move to the left edge automatically.  A colon after a `;` (in a
 comment) leaves the line where it is.  RETURN after a colon also
 strips the gutter from the label line.

@@ -623,9 +623,10 @@ DEL cross a tab in one keystroke.
    tab too (`ed_cur_col` = 0): the text then starts at col 0, no
    further right than it was.
 
-**Smart colon.**  `_strip_label_tab` removes **one** tab — the
-first byte of the line, if it is `$A0` or `$09` — so a label slides
-to column 0; it does nothing when the line has a `;` before the cursor
+**Smart colon.**  `_strip_label_tab` removes **every** leading tab —
+`$A0` or `$09`, one at a time while the line starts with one — so a
+label slides to column 0 from any gutter (issue #8: one tab only left
+a label typed after two at column 8); it does nothing when the line has a `;` before the cursor
 (a colon in a comment).  It runs when `:` is typed at the end of a
 line and in RETURN step 3.
 
@@ -769,7 +770,7 @@ invariant — so no other code needs to check it:
 | TAB | The same for the `$A0` or the `$09`. |
 | RETURN at col 0 | `$0D` only: the rest of the line keeps its columns. |
 | RETURN mid-line | Smart indent (§ Tab character): `$0D` + `$A0`.  When the tab would make the new line wider than 39 — the rest moves right to the tab stop: a 39-column line split at col 1 would become 46 — the new line opens without its tab (`ed_cur_col` = 0); the rest then starts at col 0, no further right than it was. |
-| Smart colon | Removes one tab: the line only narrows. |
+| Smart colon | Removes the leading tabs: the line only narrows. |
 | DEL inside a line | One byte goes: the line narrows or keeps its width (a tab after it absorbs the column). |
 | DEL at col 0 (join) | Always joins — no split, no blip (below); the joined line may be long.  The cursor goes to the join point, at most col 39 (the capped column, below). |
 | Find (a match) | The cursor goes to the match, at most col 39: a match in a long line's hidden part leaves the cursor on the line's `>` (col 39), which tells the user the match is there (§ Find and go-to). |

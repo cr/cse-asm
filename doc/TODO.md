@@ -688,7 +688,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 - [ ] **v1.3 — the source editor's suggestions, issue #8**
   (cr/cse-asm#8, filed 2026-12-02 against v1.1.1; the operator,
   2026-12-10: "We will not address all of them" — each to be weighed
-  at its own Step 1).  None is in v1.2; what each would touch:
+  at its own Step 1).  Item 5 went into v1.2; what each other would touch:
   1. *Tab stops set at run time* (`Z 10 18 1F`, the autoboot setting
      them as it sets the colours).  Today one width for every stop,
      fixed at build time: `make TAB_WIDTH=N` (e1297df5, 2026-04-07;
@@ -701,8 +701,9 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   4. *A remembered goal column* for UP / DOWN, changed only by LEFT /
      RIGHT; today the shorter line's column becomes the target
      (editor.md § Key dispatch: "there is no remembered goal column").
-  5. *The smart colon strips every leading tab*, not one
-     (`_strip_label_tab`; editor.md § Smart colon).
+  5. *The smart colon strips every leading tab*, not one — **done
+     2026-12-10 for v1.2** (the operator: "that was the intended
+     behavior from the start"; `_strip_leading_tab` repeats).
   6. *A label only when the name meets the colon* — `text :` (a
      mistyped `;`) is not a label; today any `:` typed at a line's end
      outside a comment runs the smart colon.
