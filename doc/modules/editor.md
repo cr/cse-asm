@@ -625,19 +625,18 @@ DEL cross a tab in one keystroke.
 
 **Smart colon.**  It runs when `:` is typed at the end of a line and
 in RETURN step 3 (a `:` left of the cursor).  `_strip_label_tab`
-takes the line for a label when
-1. the `:` ends a name — the byte before it (`gap_lo − 2`) a letter
-   or a digit (`is_ident`'s; also `@`, which a typed label cannot
-   hold): `text :`, a mistyped `;`, is none (issue #8, item 6) — and
-2. no `;` (a comment) and no `"` (a string) stands before the cursor
-   on the line;
-
-then it removes **every** leading tab — `$A0` or `$09`, one at a time
-while the line starts with one — so the label slides to column 0 from
-any gutter (issue #8, item 5: one tab only left a label typed after two
-at column 8).  `lda foo:` passes both tests and moves too: only the
-byte before the colon is looked at.  (c128: `_printable` sits in
-`KCODE`, KHIGH, to give the colon its room in the full `XCODE`.)
+takes the line for a label by one scan from the line's start to the
+colon: every byte is a tab, a `.` or a name's character (`is_ident`'s:
+a letter, a digit, also `@`, which a typed label cannot hold), and the
+byte before the colon is a name's.  So a `;` (a comment), a `"` (a
+string) or a blank before the colon — `text :`, a mistyped `;`;
+`lda foo:` — leaves the line where it is, and so does a tab right
+before the colon (issue #8, item 6; Code review 14, B1: one rule for
+what were three).  Then it removes **every** leading tab — `$A0` or
+`$09`, one at a time while the line starts with one — so the label
+slides to column 0 from any gutter (issue #8, item 5).  (c128:
+`_printable` sits in `KCODE`, KHIGH, to give the colon its room in
+the full `XCODE`.)
 
 So every new line gets a gutter tab when it fits, labels lose their
 gutter when they are typed (or when RETURN follows the colon), and

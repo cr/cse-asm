@@ -1104,33 +1104,35 @@ line_vwidth:
 .endproc
 
 ; ── _strip_label_tab — the smart colon (editor.md § Smart colon): the
-; ':' left of the cursor makes the line a label when it ends a name —
-; the byte before it (gap_lo - 2) a letter or a digit (is_ident's;
-; `text :`, a mistyped ';', is none: issue #8, item 6) — and no ';'
-; (a comment) and no '"' (a string) stands before it on the line.
-; Then falls into _strip_leading_tab: every leading tab goes, the label
-; lands at column 0 (issue #8, item 5).
-; Clobbers: A, Y, ed_scr
+; ':' left of the cursor makes the line a label when everything from
+; the line's start to it is a tab, a '.' or a name's character
+; (is_ident's), and the byte before it is a name's.  One scan says it
+; all: no ';' (a comment), no '"' (a string), no blank (`lda foo:`,
+; `text :`), no tab before the colon.  Then falls into
+; _strip_leading_tab: every leading tab goes, the label lands at
+; column 0.  X: $FF while the last byte read was a name's (FAR_LDA
+; ed_scr keeps X).  Clobbers: A, X, Y, ed_scr
 .proc _strip_label_tab
-        dec gap_lo+1            ; gap_lo - 2: the byte before the ':'
-        ldy #$FE
-        FAR_LDA gap_lo
-        inc gap_lo+1
-        jsr is_ident
-        bcs @skip               ; not a name's end: no label
         jsr find_line_start     ; ed_scr = line start
-@scan:  jsr _at_gap
-        beq @ok                 ; reached cursor → no semicolon
-        ldy #0
+        ldx #0
+@scan:  ldy #0
         FAR_LDA ed_scr
-        cmp #';'
-        beq @skip               ; comment → don't strip
-        cmp #'"'
-        beq @skip               ; a string → don't strip
-        inc ed_scr
+        cmp #':'                ; the colon (it is there: the caller's)
+        beq @end
+        ldx #0                  ; a tab, a dot: no name's end
+        jsr io_is_tab
+        beq @next
+        cmp #'.'
+        beq @next
+        jsr is_ident
+        bcs @skip               ; anything else: no label
+        dex                     ; a name's character: X = $FF
+@next:  inc ed_scr
         bne @scan
         inc ed_scr+1
         bne @scan               ; always (a buffer address)
+@end:   inx                     ; a name's character before the colon?
+        beq @ok
 @skip:  rts
 @ok:                            ; falls into _strip_leading_tab
 .endproc

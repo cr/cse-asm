@@ -133,7 +133,9 @@ class TestSmartIndent:
         assert read_back(emu) == b"MAIN:\r\xa0"
 
     @pytest.mark.parametrize("text,label", [(b"LOOP2:", True), (b".LOOP:", True),
-                                            (b"LDA #1 :", False), (b"X  :", False)])
+                                            (b"LDA #1 :", False), (b"X  :", False),
+                                            (b"LDA FOO:", False), (b"X\xa0:", False),
+                                            (b":", False), (b"A.B:", True)])
     def test_colon_makes_a_label_only_right_after_a_name(self, cse_prg, text, label):
         """editor.md § Smart colon: the ':' must end a name (a letter or
         a digit before it) — `text :`, a mistyped ';', keeps the gutter,
