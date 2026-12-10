@@ -73,7 +73,10 @@ doc pass (the operator's ruling 2).
   alone (`$` tells `""` from no text, `@d_pf`).  `$ ""` cost the C64
   14 resident bytes with 2 left: **the C64 floor lowered to `$9500`**
   (the operator's ruling, 2026-12-10; the workspace `$0800–$94ff`,
-  36 096 B); the C64 PRG 1 B under its 81 blocks.
+  36 096 B); the C64 PRG 1 B under its 81 blocks.  *Hardware, MEGA65, 2026-12-10*: `$ 8` on an empty drive prints
+  `74, drive not ready`, `$ 8 ""` after it `00, ok` — the first read
+  cleared the message, as a drive does; the operator: "consider it
+  confirmed working".
 - [ ] **Merge `dev` → `main` by pull request** and tag `v1.2`
   (`main` is at v1.1.1; [build_system.md § Release
   pre-flight](build_system.md#release-pre-flight)).
