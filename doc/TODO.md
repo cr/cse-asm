@@ -680,6 +680,19 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   clear it; whether the repeat survives a command that printed rows in
   between.  (Kept 2026-12-09: NO SCROLL / F7 at a page stop switches
   paging off and the rows run on, as documented.)
+- [ ] **v1.3 — `.bas` emits `SYS main`** (the operator, 2026-12-10: "a
+  design flaw.  In my head it was always `SYS main`").  Today the stub's
+  `SYS` calls the byte right after the BASIC line, while `g` starts at
+  `main`: the two agree only when `main:` is the first code after
+  `.bas`, which v1.2's docs ask of the source (README § Directives,
+  assembler_syntax.md § `.bas`, 09f36270).  The design: the `SYS`
+  address is `main`'s.  To decide at its Step 1: `main` undefined —
+  an error (`;?N: undef`, as a forward reference that never resolves),
+  or the byte after the stub as today; `main` in another bank (m65
+  `.org 4.2000`, c128 `.org` past bank 0) — `SYS` reaches bank 0 /
+  bank 15 only, so an error; the address field stays five characters
+  (a forward reference resolved in pass 2, the layout unchanged).
+  Then the v1.2 advice in both docs goes.
 - [ ] **v1.3 — RUN/STOP stops a long listing** (the operator,
   2026-12-10, after the final round: "we never implemented that
   runstop stops long scrolling tasks").  Today a long `d`, `m`, `$`
