@@ -139,6 +139,36 @@ worth — a check there is the core's answer, not a real C128's.  **This
 part gates nothing**: it is information for whoever has the
 hardware, and the core's answers are recorded as the core's.
 
+- [ ] **The C128 core's NMI dies under RESTORE hammering** (found
+  2026-12-10 with `nmis`; *the operator: "we may be chasing a core
+  issue"*; an upstream report for the MEGA65's C128 core, the
+  operator's to file).  **Setup**: MEGA65, C128 core v2.0, 40 columns;
+  a program in bank 15 with CIA2 timer A at 1 kHz raising NMIs
+  (`$DD04/05` = 1000, `$DD0D` = `$81`, `$DD0E` = `$11`), its hook in
+  `$0318` reading `$DD0D`, leaving through `$FF33` (build/mwalk
+  `src/nmis128.asm`, disk `cse-nmi128.d64`).  **Steps**: run it, tap
+  RESTORE repeatedly (some ten to forty taps; 43 in the recorded
+  run).  **Seen**: from one tap on no NMI is taken any more — the
+  timer's count stands, RUN/STOP+RESTORE does nothing — while the IRQ
+  and the keyboard work on.  The probe's readings after the death:
+  `$DD0E` = `01` (the timer runs), `$0318` = the hook, `$D506` = `04`,
+  `$FF00` = `00`, SP unchanged; the program reads `$DD0D` every frame
+  (which releases the CIA's hold of the line); writing `$DD0D` =
+  `$81`, `$DD0E` = `$11` again changes nothing.  The state survives
+  the program's end, a second start, and CSE's exit: at BASIC's
+  `READY.` RUN/STOP+RESTORE stays dead until a reset.  **Expected**:
+  the NMI line high again once RESTORE is up and `$DD0D` is read; the
+  next timer underflow or RESTORE an NMI.  **Reading**: the core's NMI
+  line or edge detector stuck from the RESTORE side — software reaches
+  that line only through CIA2, which the probe shows released.  The
+  C64 core's milder case (the probe of 2026-12-10): one RESTORE tap
+  with a timer NMI enabled stalls the line until `$DD0D` is read.
+  **Not CSE's change**: the builds before the border work (e0906be6)
+  die the same way; C128Emu and x128 (a real CIA model, the hook
+  passing NMIs on to CSE at 1 kHz) do not show it.  **Open for the
+  report**: a reproduction with CSE out of the NMI path (the probe's
+  `p` key: the hook swallows RESTORE itself; built, not yet run on the
+  hardware) — every recorded tap passed through CSE's handler.
 - [ ] **The keys the monitor cannot press** (C0, C6; Tier M on
   `x128` first): TAB, HELP, ESC and its sequences (ESC X / 4 / 8),
   the keypad, CAPS LOCK (ASCII/DIN), the 40/80 key at power-on.
@@ -4274,9 +4304,11 @@ round closes):
   `src/nmis128.asm`, disk `cse-nmi128.d64`: the hook takes the KERNAL's
   frame and leaves through `$FF33`): premise vector `$0206`, RESTORE
   hammered — the count runs on, no revives —, RUN/STOP+RESTORE breaks,
-  `c` continues.  A first run with a hand-edited hook died after a few
-  RESTORE taps; not reproduced in C128Emu or x128 with the hook as
-  given, and gone with the disk's source: the typed program, not CSE)
+  `c` continues.  *Corrected the same day*: the first run's death
+  (revives racing, RUN/STOP+RESTORE dead) was not the typed hook — the
+  disk's source died the same way under harder hammering; see "the
+  C128 core's NMI dies under RESTORE hammering" in § The hardware
+  walk: the machine's, not B5's)
   **B5 on c64 and c128.**  As built:
   `brd_in` (B1, B3, B4, B5 in one call: c64 BORDER, c128 XCODE),
   `vec_swap` (C = 0 the swap, C = 1 the premise), `um_vec` behind
