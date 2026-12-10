@@ -1865,3 +1865,45 @@ def test_the_timers_stop_first_and_start_last(session):
     assert io[0xD0E] & 1, "never started again"
     assert m[iu] == 0x80, "started inside the transition"
     s.idle()
+
+
+# sei · lda #$00 · sta $0314 · lda #$31 · sta $0315 · lda #$10 · sta $0318
+# · lda #$31 · sta $0319 · cli · brk · (pad) · rts
+VEC_PROG = bytes([0x78, 0xA9, 0x00, 0x8D, 0x14, 0x03, 0xA9, 0x31, 0x8D, 0x15, 0x03,
+                  0xA9, 0x10, 0x8D, 0x18, 0x03, 0xA9, 0x31, 0x8D, 0x19, 0x03,
+                  0x58, 0x00, 0x00, 0x60])
+# lda $0314 · sta $3210 · lda $0318 · sta $3211 · rts
+VEC_READ = bytes([0xAD, 0x14, 0x03, 0x8D, 0x10, 0x32, 0xAD, 0x18, 0x03, 0x8D, 0x11, 0x32, 0x60])
+VECS = slice(0x0314, 0x031A)
+
+
+def test_the_interrupt_vectors_are_the_programs_only_while_it_runs(session):
+    """platform_layer.md § The border, row B5 (userland_contract.md
+    § 5.1, § 5.2): a break takes the program's IRQ, BRK and NMI vectors
+    out and puts CSE's in; `m` shows and writes the program's; the
+    resume gives them back; `j` starts with what the last program left,
+    `g` with CSE's own set."""
+    s, e = session, session.e
+    m = e.memory
+    for i, b in enumerate(VEC_PROG):
+        m[0x3000 + i] = b
+    for i, b in enumerate(VEC_READ):
+        m[0x3300 + i] = b
+    cse = bytes(m[VECS])
+    s.type("j $3000")
+    assert s.v("dbg_reason") == DBG_BRK
+    assert bytes(m[VECS]) == cse, "the program's vectors are live at the prompt"
+    s.type("m $0314")
+    assert any(r.startswith("0314:m 00 31") for r in s.screen().splitlines()), s.screen()
+    s.type("m $0314 05")                    # its IRQ hook, edited
+    assert bytes(m[VECS]) == cse
+    s.start("c")
+    e.run_until(0x3018, max_cycles=4_000_000)   # the rts: the program runs
+    assert m[0x0314] == 0x05 and m[0x0315] == 0x31 and m[0x0318] == 0x10
+    s.idle()
+    assert s.v("dbg_reason") == DBG_RTS and bytes(m[VECS]) == cse
+    s.type("j $3300")                       # raw: what the last program left
+    assert (m[0x3210], m[0x3211]) == (0x05, 0x10)
+    s.type("@ $3300")
+    s.type("g")                             # the premise: CSE's own set
+    assert (m[0x3210], m[0x3211]) == (cse[0], cse[4])

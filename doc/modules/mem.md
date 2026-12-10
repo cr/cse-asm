@@ -238,14 +238,15 @@ and masks, one `EOM`), every register, P and SP the user's.
 exit ([debugger.md](debugger.md)).
 **Clobbers:** — (the BRK's own frame).
 
-**BSS (128 bytes; 6 on m65):** `userland_zp_buf` (c64), `far_user`'s six
-(m65), in the table below.
+**BSS (134 bytes; 6 on m65):** `userland_zp_buf` and `um_vec` (c64),
+`far_user`'s six (m65), in the table below.
 
 **State:**
 
 | Variable | Size | Segment | Purpose |
 |----------|------|---------|---------|
 | `userland_zp_buf` | `ZP_SAVE_LEN` | BSS | The `[ZP_SAVE_LO, ZP_SAVE_LO + ZP_SAVE_LEN)` zero page that is not live: the user's while CSE runs (captured at a break, installed at a resume), CSE's while the user's code runs (`zp_exchange`) |
+| `um_vec` | 6 (c64, c128) | BSS, right behind `userland_zp_buf` | the other side's interrupt vectors `$0314–$0319` (IRQ, BRK, NMI; the border's row B5): the program's while CSE has the machine, CSE's while the program runs (debugger.s's `vec_swap`).  Its place behind the ZP image is the contract of repl.s's `zp_ea` and the step's `peek_user`, which reach both with one index |
 | `stub_x` | 1 | CSE's base page (m65; zp.s) | the entry's index (0 BRK, 2 NMI, 4 cold) across the stub's `MAP`s — in the page, not on the stack, which a program may have left outside page 1 |
 | `stub_brk_target`, `stub_nmi_target`, `stub_cold_target` | 2 each | CSE's base page (m65; zp.s) | where the stub's CSE entries jump, indexed by X = 0, 2, 4 once the CSE map is back; written by `setup_interrupts` (main.s) and the loader.  Not in the stub: the dispatch runs under the CSE map, and the stub's area (`$60` bytes) is full |
 | `um_map` | 6 | CSE's base page, `$00–$05` (m65) | the user's `MAP` setting as `hyppo_get_mapping` writes it — the trap writes at a page start, so these are the page's first six bytes |

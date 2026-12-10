@@ -700,3 +700,39 @@ def test_the_timers_stop_first_and_start_last(at_prompt):
     assert io[0xD0E] & 1, "never started again"
     assert phys[iu] == 0x80, "started inside the transition"
     idle(emu, 40_000_000)
+
+
+# sei · lda #$00 · sta $0314 · lda #$31 · sta $0315 · lda #$10 · sta $0318
+# · lda #$31 · sta $0319 · cli · brk · (pad) · rts
+VEC_PROG = bytes([0x78, 0xA9, 0x00, 0x8D, 0x14, 0x03, 0xA9, 0x31, 0x8D, 0x15, 0x03,
+                  0xA9, 0x10, 0x8D, 0x18, 0x03, 0xA9, 0x31, 0x8D, 0x19, 0x03,
+                  0x58, 0x00, 0x00, 0x60])
+# lda $0314 · sta $3210 · lda $0318 · sta $3211 · rts
+VEC_READ = bytes([0xAD, 0x14, 0x03, 0x8D, 0x10, 0x32, 0xAD, 0x18, 0x03, 0x8D, 0x11, 0x32, 0x60])
+
+
+def test_the_interrupt_vectors_are_the_programs_only_while_it_runs(at_prompt):
+    """platform_layer.md § The border, row B5: a break takes the
+    program's IRQ, BRK and NMI vectors out and puts CSE's in; `m` shows
+    and writes the program's; the resume gives them back; `j` starts
+    with what the last program left, `g` with the premise's."""
+    emu = at_prompt
+    ram = emu.memory.phys
+    emu.memory.load(0, 0x3000, VEC_PROG)
+    emu.memory.load(0, 0x3300, VEC_READ)
+    cse = bytes(ram[0x0314:0x031A])
+    type_line(emu, "J 0F.3000")
+    assert bytes(ram[0x0314:0x031A]) == cse, "the program's vectors are live at the prompt"
+    assert mem_row(emu, "M $0314", "0314").startswith("00 31")
+    type_line(emu, "M $0314 05")
+    assert bytes(ram[0x0314:0x031A]) == cse
+    emu.inject_keys(b"C\r")
+    emu.run_until(0x3018, max_cycles=40_000_000)         # the rts: the program runs
+    assert (ram[0x0314], ram[0x0315], ram[0x0318]) == (0x05, 0x31, 0x10)
+    idle(emu, 40_000_000)
+    assert bytes(ram[0x0314:0x031A]) == cse
+    type_line(emu, "J 0F.3300")                            # raw: what the last program left
+    assert (ram[0x3210], ram[0x3211]) == (0x05, 0x10)
+    type_line(emu, "@ $3300")
+    type_line(emu, "G")                                    # the premise
+    assert (ram[0x3210], ram[0x3211]) == (cse[0], cse[4])

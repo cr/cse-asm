@@ -970,8 +970,8 @@ CIA1_PRB        = $DC01
   .ifdef PLATFORM_KERNAL_CURSOR
         lda #1
         sta BLNSW               ; KERNAL cursor off (cse_io invariant)
-        lda #$80
-        sta CHARSET_LOCK        ; lock SHIFT+C= charset toggle
+                                ; (the SHIFT+C= lock is CSE's again by the
+                                ;   capture's font_swap)
         lda #0                  ; SID voices 1–3: waveform + gate off
         sta SID_V1_CTRL         ;   (write-only registers: no RMW)
         sta SID_V2_CTRL

@@ -849,7 +849,10 @@ the KERNAL's own does — serve its own sources, pass the rest on:
   the program runs: a break takes it out with the IRQ's and the
   BRK's and puts CSE's in, the resume gives it back (ledger B5; m65
   § 5.4), so at the prompt RESTORE reaches CSE whatever the program
-  installed.
+  installed.  A `g` start finds the premise: the IRQ vector as the
+  KERNAL handed it to CSE, the BRK's and the NMI's CSE's entries — the
+  one deliberate change, without which there is no debugger; a plain
+  `j` finds what the last program left.
 - **Serve its own, pass on the rest.**  An NMI from the program's own
   source — CIA2 (`$DD0D` bit 7 set; reading `$DD0D` acknowledges it)
   — the handler serves and ends with `rti`.  Any other NMI — the

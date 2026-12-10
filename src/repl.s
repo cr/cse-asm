@@ -3328,6 +3328,10 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ; A its page; C=0 in the save range [ZP_SAVE_LO, ZP_SAVE_LO +
 ; ZP_SAVE_LEN) — the byte is userland_zp_buf - ZP_SAVE_LO,x —, C=1
 ; live (c128: also a raw bank 11.-13.'s page 0, their own).  Keeps Y.
+  .ifdef PLATFORM_C128
+        .pushseg
+        .segment "XCODE"                ; KERNAL-free: out of the packed area
+  .endif
 zp_ea:
         tya
         clc
@@ -3341,6 +3345,34 @@ zp_ea:
         sta acc_flat                    ;   program's page-0 pointer
         pla                             ;   (§ User-ZP view)
         jsr p0_space
+        cmp #>IBRK_VEC                  ; $0314-$0319: the program's
+        bne @zp                         ;   interrupt vectors (um_vec,
+        lda acc_flat                    ;   behind the ZP image: B5) —
+        cmp #SPC_FLAT | $11             ;   but raw 11.-13., their own
+        lda #>IBRK_VEC                  ;   page 3 (the page; C kept)
+        bcs @r
+        txa
+        sbc #<(IBRK_VEC - 2) - 1        ; (C = 0)
+        cmp #6
+        bcs @v3                         ; past them: live
+        adc #ZP_SAVE_LEN                ; (C = 0, and stays 0)
+        tax
+        rts
+@v3:    lda #>IBRK_VEC
+        rts
+@zp:
+  .endif
+  .ifdef PLATFORM_C64
+        cmp #>IBRK_VEC                  ; $0314-$0319: the program's
+        bne @zp                         ;   interrupt vectors — um_vec,
+        txa                             ;   right behind the ZP image:
+        sbc #<(IBRK_VEC - 2)            ;   the same index (B5; C = 1)
+        cmp #6
+        bcs @r                          ; past them: live (C = 1)
+        adc #ZP_SAVE_LEN                ; (C = 0, and stays 0)
+        tax
+        rts
+@zp:
   .endif
         cmp #1                          ; C=1 live
         bcs @r
@@ -3352,6 +3384,9 @@ zp_ea:
         lda #0                          ; (the page again; C kept)
   .endif
 @r:     rts
+  .ifdef PLATFORM_C128
+        .popseg
+  .endif
 .endif
 
 .proc zp_peek

@@ -871,7 +871,7 @@ user's registers, P and SP, in the user machine of
 
 | Platform | `PLAT_TO_USER` | User → kernel |
 |---|---|---|
-| c64 (the `BORDER` segment, below `$A000`: the user's `$01` is live here, [build_system.md § Main build pipeline](build_system.md#main-build-pipeline)) | `ldx reg_x` · `ldy reg_y` · `lda reg_a` · `asl in_userland` (the transition's `$40` → `$80`, A kept: an NMI before it is ignored, one after it breaks and resumes through what is left) · `CIA2_THAW` inside a port bracket, A and `$01` on the stack (row B3's last act) · `rti` | the vectors reach the handlers directly; `in_userland` = `$40` from their entry to `handler_finalize` (an NMI is ignored meanwhile) |
+| c64 (the `BORDER` segment, below `$A000`: the user's `$01` is live here, [build_system.md § Main build pipeline](build_system.md#main-build-pipeline)) | `ldx reg_x` · `ldy reg_y` · `lda reg_a` · `asl in_userland` (the transition's `$40` → `$80`, A kept: an NMI before it is ignored, one after it breaks and resumes through what is left) · `CIA2_THAW` inside a port bracket, A and `$01` on the stack (row B3's last act) · `rti` | the vectors reach the handlers directly; the capture's first call (`brd_in`) marks the transition — `in_userland` = `$40` until `handler_finalize`, an NMI ignored meanwhile —, stops the timers and takes the vectors |
 | m65 | a `MAP` of the CSE map onto itself (the hold, below); a read of CIA2's `$DD0D` (an NMI CIA2 raised while CSE had the machine lets go of the NMI line: [userland_contract.md § 2 On m65](userland_contract.md#on-m65)); `in_userland`; `$D030`, the speed bits (`$D054`'s VFAST merged, `$D031`'s FAST only when it differs: before the layout, which a `$D031` write with HOTREG on re-derives), the display's selection and text layout (`$D05D`, HOTREG, first), the audio DMA's `$D711`, the CPU port, the KERNAL's map record and `IIRQ`, `IBRK`, `INMI` back to the program's; push `reg_a`, `reg_x`, `reg_y`, `reg_z`, `reg_b` and the program's `MAP` operands (offsets and masks) above the RTI frame; `E` (`cle` when `reg_p`'s bit 5 is clear); load the megabyte operands; `jmp stub_user` | the vectors reach the resident stub's BRK and NMI entries, which capture the user's bank state, restore the CSE map and base page and jump to the handlers |
 
 **The user's bank state (m65).**  The debugger is transparent to the
@@ -1103,9 +1103,10 @@ state as it stands or in the bank its address names.
 Contract: afterwards a BRK and an NMI in user or kernel code reach
 `cse_brk_handler` and `cse_nmi_handler`, whatever the memory
 configuration at the moment; while CSE has the machine the IRQ runs
-through `$0314` on c64 — the program's, if it installed one
-([userland_contract.md § 5.2](userland_contract.md#52-irqbrk-vector-03160317-ram-fffe-ram-under-kernal-out)) — and the KERNAL's own handler on m65 (`IIRQ`, `IBRK` and `INMI`
-swapped at each break and resume, [§ User transitions](#user-transitions)); the exit puts
+through the vector CSE found at its own start — the KERNAL's handler —
+on every platform: `$0314–$0319` (IRQ, BRK, NMI) are swapped at each
+break and resume (the border's row B5, [§ The border](#the-border);
+c64 and c128 `vec_swap`, m65 `bank_state_swap`); the exit puts
 the KERNAL's defaults back.  c64: direct
 stores into the page-3 vectors and the RAM shadows, from `_main` with
 interrupts on.  m65: through `VECTOR`, no shadows, with interrupts

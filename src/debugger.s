@@ -74,6 +74,7 @@
         .import reg_a, reg_x, reg_y, reg_sp, reg_p
 .ifndef PLATFORM_BANK_STATE
         .import userland_zp_buf
+        .import um_vec                  ; mem.s: the other side's vectors (B5)
 .else
         .import reg_z, reg_b, stub_user, vec_buf
         .importzp userland_zp_buf, um_map, um_d030
@@ -287,6 +288,10 @@ dbg_init:
 ; state); c128: seed_c128's loop over the rest state and the font
 ; selection (um_font after um_d030, font_premise after c128_premise).
 seed_port:
+        sec                     ; the premise's interrupt vectors (B5): the
+        jsr vec_swap            ;   ones live while CSE has the machine —
+                                ;   the IRQ's as CSE found it at its start,
+                                ;   the BRK's and the NMI's CSE's entries
         lda #DDR_SEED
         sta userland_zp_buf + CPU_DDR
   .ifdef PLATFORM_C64
@@ -624,7 +629,7 @@ _SUS_P    = $0100 + 1 + _SUS_RET + FRAME_DEPTH  ; stacked P, indexed by SP
 ; then falls into save_userland_state (the frame one jsr deep).  Every
 ; configuration resumes (PLAT_TO_USER leaves through the KERNAL's $FF33).
 take_break:
-        jsr cia2_freeze         ; B3, B4: the program's timers first
+        jsr brd_in              ; the gate, B1 and B3-B5, first
         lda irq_rcr
         sta um_rcr
         ldx #1                  ; the pointer's bank (P0H), then its page
@@ -637,8 +642,8 @@ take_break:
 .endif
 save_userland_state:
 .ifdef PLATFORM_C64
-        jsr cia2_freeze         ; B3, B4: the program's timers first (its
-.endif                          ;   own port bracket: the program's $01)
+        jsr brd_in              ; the gate, B1 and B3-B5, first
+.endif
         ; 1. Extract CPU + KERNAL push frame.
         ; Called via jsr — 2 extra bytes (return addr) sit on top of
         ; the interrupt frame.  tsx gives SP at function entry (after
@@ -958,6 +963,10 @@ _rtu_body:                      ;   start's state is the REPL's to set:
 
         ; in_userland := $80 inside PLAT_TO_USER: c64 by its asl once A
         ; X Y are the user's, m65 once MAP holds the NMI off.
+.ifdef PLATFORM_ZP_SWAP
+        clc
+        jsr vec_swap            ; B5: the program's interrupt vectors back
+.endif
 
         PLAT_TO_USER            ; platform_layer.md § User transitions
 
@@ -974,6 +983,32 @@ _rtu_body:                      ;   start's state is the REPL's to set:
 ; stopped timers the premise.  c64: the I/O in for it, $01 put back.
 ; The way out's last act is its mirror, CIA2_THAW (platform.inc).
 ; Clobbers A, X.
+.ifdef PLATFORM_ZP_SWAP
+; ── brd_in — the border's gate on the way in (platform_layer.md § The
+; border): B1 the transition marked, B3 / B4 the program's timers
+; (cia2_freeze), B5 its interrupt vectors out (vec_swap, below).
+; Clobbers A, X, Y.
+brd_in: lda #IU_TRANSIT         ; until handler_finalize an NMI is ignored
+        sta in_userland
+        jsr cia2_freeze
+        clc
+; ── vec_swap — the border's row B5: $0314-$0319 (IRQ, BRK, NMI) with
+; um_vec.  C=0: swapped — the program's out and CSE's in at the capture,
+; the program's back at the way out.  C=1: um_vec := the live ones, the
+; live ones kept — the premise (seed_port).  Page 3 is plain RAM, in
+; view under any port or configuration.  Clobbers A, X, Y; keeps C.
+vec_swap:
+        ldx #5
+@v:     lda IBRK_VEC - 2,x
+        ldy um_vec,x
+        sta um_vec,x
+        bcs @n
+        tya
+        sta IBRK_VEC - 2,x
+@n:     dex
+        bpl @v
+        rts
+.endif
 cia2_freeze:
 .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT
@@ -1357,7 +1392,22 @@ peek_user = peek_p0             ; (KCODE: the packed area's room)
 peek_user:                      ; (c64, m65)
         ldy #0
         lda rp_ptr+1
+  .ifdef PLATFORM_C64
+        beq @zp
+        cmp #>IBRK_VEC          ; $0314-$0319: the program's vectors, their
+        bne @live               ;   image behind the ZP's (um_vec, B5)
+        lda rp_ptr
+        sbc #<(IBRK_VEC - 2)    ; (C = 1)
+        cmp #6
+        bcs @live
+        adc #ZP_SAVE_LEN        ; (C = 0)
+        tay
+        bcc @img                ; always
+@zp:
+  .endif
+  .ifdef PLATFORM_M65
         bne @live
+  .endif
         lda rp_ptr
   .if ZP_SAVE_LEN = $80
         bmi @live               ; $80-$FF: not in the save range
@@ -1366,7 +1416,7 @@ peek_user:                      ; (c64, m65)
         bcs @live               ; m65: past the port's image
   .endif
         tay
-        lda BP_ABS(userland_zp_buf),y
+@img:   lda BP_ABS(userland_zp_buf),y
         rts
 @live:
 .endif
@@ -1429,8 +1479,24 @@ peek_p0:
         tax
         clv
         jmp raw_acc
-@live:  FAR_USER rp_ptr
+@live:  jmp peek_live           ; (XCODE: KCODE's room)
+        .pushseg
+        .segment "XCODE"
+; peek_live — an untranslated CPU address (A its page, X its low byte):
+; $0314-$0319 from um_vec, the program's interrupt vectors (B5); else
+; the byte in the program's configuration.
+peek_live:
+        cmp #>IBRK_VEC
+        bne @far
+        cpx #<(IBRK_VEC - 2)
+        bcc @far
+        cpx #<(IBRK_VEC + 4)
+        bcs @far
+        lda um_vec - <(IBRK_VEC - 2),x
+        rts
+@far:   FAR_USER rp_ptr
         FAR_LDA rp_ptr, rts
+        .popseg
 
 ; ── p0_space — a CPU address through the program's page-0
 ; pointer (repl.md § User-ZP view, *On c128, the program's page-0

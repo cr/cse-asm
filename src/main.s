@@ -1247,10 +1247,10 @@ cse_brk_handler:
 @off:   jmp take_break_off      ; the stack outside page 1: no jsr onto it
 .endif
 
-@userland_brk:
-        lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
-        sta in_userland         ;   (m65: the one the hold delivers at its EOM)
+@userland_brk:                  ; (c64, c128: the capture marks the transition)
 .ifdef CSET_45GS02
+        lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
+        sta in_userland         ;   (the one the hold delivers at its EOM)
         M45_TSY                 ; the stack's page first: a jsr with SPH
         dey                     ;   outside page 1 would write CSE's bank 3
         bne @off
@@ -1478,10 +1478,10 @@ cse_nmi_handler:
 .endif
 @userland_nmi:
         ; m65: the KERNAL's NMI entry pushed A X Y Z B — the BRK shape;
-        ; c64: pushed above.
+        ; c64: pushed above.  (c64, c128: the capture marks the transition.)
+.ifdef CSET_45GS02
         lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
         sta in_userland
-.ifdef CSET_45GS02
         M45_TSY                 ; the stack's page first (as the BRK's)
         dey
         bne take_break_off      ; outside page 1: no jsr onto it

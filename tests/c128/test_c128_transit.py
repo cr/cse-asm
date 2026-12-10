@@ -163,28 +163,35 @@ def test_c_resumes_with_the_programs_p(at_prompt):
     assert emu.cpu.p & 0xCF == p & 0xCF
 
 
-def test_a_programs_irq_handler_runs_on_at_a_break(at_prompt):
-    """userland_contract.md § 5.2: `$0314` stays the program's at a
-    break — on c128 as on c64 a handler the program installed keeps
-    running while CSE has the machine (the KERNAL's entry switches to
-    `$FF00` = `$00` before it jumps through `$0314`, so the handler runs
-    in RAM 0 whatever CSE's configuration)."""
+def test_a_programs_irq_handler_stands_still_at_a_break(at_prompt):
+    """userland_contract.md § 5.2, the border's row B5: `$0314` is the
+    program's only while it runs — at a break the KERNAL's own handler
+    is in, a handler the program installed stands still while CSE has
+    the machine, and the resume gives the vector back."""
     emu = at_prompt
-    kernal = emu.memory.phys[0x0314] | emu.memory.phys[0x0315] << 8
+    ram = emu.memory.phys
+    kernal = ram[0x0314] | ram[0x0315] << 8
     handler = ORG + 0x100
     count = ORG + 0x200
     prog = asm(0x78, lda(handler & 0xFF), sta(0x0314), lda(handler >> 8), sta(0x0315),
-               0x58, [0x00, 0x00])                      # sei, $0314 -> handler, cli; brk
+               0x58, [0x00, 0x00],                      # sei, $0314 -> handler, cli; brk
+               [0x4C, (ORG + 14) & 0xFF, (ORG + 14) >> 8])   # then: jmp *
     run(emu, prog, BANK15)
     emu.memory.load(0, handler, asm([0xEE, count & 0xFF, count >> 8],    # inc count
                                     [0x4C, kernal & 0xFF, kernal >> 8]))  # jmp (the KERNAL's)
     idle(emu)
     assert any("brk" in emu.screen_text(r) for r in range(25))
-    n = emu.memory.phys[count]
+    assert ram[0x0314] | ram[0x0315] << 8 == kernal        # the KERNAL's is in
+    n = ram[count]
     emu.run_steps(3 * emu.JIFFY_INTERVAL)
-    assert emu.memory.phys[count] - n >= 2                  # it ran at the prompt
+    assert ram[count] == n                                  # it stands still
     type_line(emu, "? 1+1")                                 # and CSE is alive
     assert any(r.split()[:3] == [";", "$02", "2"] for r in screen(emu))
+    emu.inject_keys(b"C\r")                                 # the resume: back
+    emu.run_steps(40_000)
+    emu.run_steps(3 * emu.JIFFY_INTERVAL)
+    assert ram[0x0314] | ram[0x0315] << 8 == handler
+    assert ram[count] - n >= 2                              # and counting
 
 
 def test_an_rts_from_ram_1_without_common_ram_returns_into_ram_1(at_prompt):

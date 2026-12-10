@@ -54,6 +54,12 @@
 ; Upper half $80..$FF stays KERNAL-owned and is never touched.
 userland_zp_buf: .res ZP_SAVE_LEN ; the user's ZP while CSE runs, CSE's
                                   ;   while the user's code runs
+        .export um_vec
+um_vec:         .res 6          ; the other side's $0314-$0319 (IRQ, BRK,
+                                ;   NMI; the border's row B5): the program's
+                                ;   while CSE runs — right behind the ZP
+                                ;   image, so repl.s's zp_ea and the step
+                                ;   reach both with one index
 .endif ; PLATFORM_ZP_SWAP
 
 

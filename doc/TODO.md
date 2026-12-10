@@ -4255,8 +4255,26 @@ round closes):
 - [x] (done 2026-12-10, with B3) **B4 after B3**: one acknowledgement there; the transition's
   `$DD0D` read of 6bb74836 goes (no tick can land in a transition);
   the key wait's read stays for the sources that cannot be stopped.
-- [ ] **B5 on c64 and c128 — the delta (2026-12-10, for the operator's
-  Go).**  The docs already state it (the matrix's B5, the contract's
+- [x] (done 2026-12-10, the hardware check pending; the operator's "1":
+  in full, offset by the removals) **B5 on c64 and c128.**  As built:
+  `brd_in` (B1, B3, B4, B5 in one call: c64 BORDER, c128 XCODE),
+  `vec_swap` (C = 0 the swap, C = 1 the premise), `um_vec` behind
+  `userland_zp_buf` (mem.s) so `zp_ea` and the step reach it with one
+  index; c128 `zp_ea` and `peek_live` in XCODE.  The premise, in the
+  operator's words (2026-12-10): "the hw state that it captures or
+  knows … from when itself was started by the kernal (plus a few
+  deliberate minor changes)" — the IRQ vector as found, CSE's BRK and
+  NMI entries.  With it the removals: the transition's mark set once
+  (in `brd_in`; the m65's handlers keep theirs), `PLAT_HYGIENE`'s
+  charset lock.  Tests:
+  `test_the_interrupt_vectors_are_the_programs_only_while_it_runs`
+  (c64, c128; red before); c128
+  `test_a_programs_irq_handler_stands_still_at_a_break` (was "…runs on…":
+  the old contract).  Sizes +55 / 0 / +74 → 20 708 / 30 143 / 23 771.
+  **Room after it**: c64 resident 0 B below `$D000` (the floor `$9600`
+  kept by the premise reusing the swap's loop), cold 134 B; c128
+  packed 48 B, KCODE 16 B, XCODE 3 B.  *The delta as filed*
+  (2026-12-10, for the operator's Go).  The docs already state it (the matrix's B5, the contract's
   § 5.1 / § 5.2); the code's part:
   1. *The swap.*  `um_vec` (6 bytes) holds the other side's `$0314–$0319`
      (IRQ, BRK, NMI): the program's while CSE has the machine, CSE's

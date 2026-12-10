@@ -445,6 +445,41 @@ program's bank state (`step_bp_arm`), on c128 the RAM byte
 
 Callers: as `step_next_pc`.
 
+### The program's interrupt vectors (c64, c128)
+
+Row B5 of the border
+([platform_layer.md § The border](../platform_layer.md#the-border)):
+the IRQ, BRK and NMI vectors (`$0314–$0319`) are the program's only
+while the program has the machine.  `um_vec` (mem.s, six bytes) holds
+the other side's.
+
+- **`brd_in`** — the capture's first call on c64
+  (`save_userland_state`'s head, in BORDER) and c128 (`take_break`'s
+  head, in XCODE): the border's gate in one routine — `in_userland` :=
+  `IU_TRANSIT` (B1), `cia2_freeze` (B3, B4), then `vec_swap` with C
+  clear (B5).  Clobbers A, X, Y.
+- **`vec_swap`** — C = 0: `$0314–$0319` exchanged with `um_vec` (the
+  program's out and CSE's in at the capture; the program's back at the
+  way out, `run_user`'s call before `PLAT_TO_USER`).  C = 1: `um_vec`
+  := the live ones, the live ones kept — the premise.  Page 3 is plain
+  RAM, in view under any port or configuration.  Clobbers A, X, Y;
+  keeps C.
+- **The premise** (`seed_port`: the cold start, `cse_recover`, `g`'s
+  start): `um_vec` := the vectors live while CSE has the machine — the
+  IRQ's as the KERNAL handed it to CSE at its own start, the BRK's and
+  the NMI's CSE's entries, the one deliberate change (no debugger
+  without them).  A plain `j` starts with what the last program left.
+- **The view**: while CSE has the machine `m`, `.` and the step's
+  `JMP (ind)` read and write `um_vec` at `$0314–$0319`
+  ([repl.md § User-ZP view](repl.md#user-zp-view)); `peek_user` (c64)
+  and `peek_live` (c128, in XCODE) are the step's part.
+
+The swap is six single-byte stores: a RESTORE inside it (its ~20
+cycles) would find a half-written NMI vector — the hazard of every
+vector change on this CPU, the KERNAL's own included; the timers are
+stopped by then (B3), so only the key can do it.  m65: the same row is
+`bank_state_swap`'s, inside its hold.
+
 ### The program's CIA2 timers
 
 Rows B3 and B4 of the border

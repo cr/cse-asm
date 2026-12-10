@@ -800,6 +800,15 @@ page 0 and `ZP_SAVE_LO` = 0 (the lower-bound test is elided); the
 `INTROSPECT` build compiles them to plain live access (not built for
 c128, where they decide each byte's space).
 
+**The program's interrupt vectors (c64, c128).**  `$0314–$0319` have
+two images as the save range has: the live ones are CSE's while CSE
+has the machine, the program's wait in `um_vec` (the border's row B5,
+[debugger.md § The program's interrupt vectors](debugger.md#the-programs-interrupt-vectors-c64-c128)).
+`zp_ea` answers for them as for the save range — C = 0 and an index
+past the ZP image, where mem.s lays `um_vec` — so `m`, `.`, `h`, `f`
+and `T` show and write the program's vectors at their own address.
+c128: not at a raw `11.`–`13.` address (their own page 3).
+
 **On c128, the program's page-0 pointer.**  A program may move its
 zero page with the MMU's page-0 pointer (P0, `$D507` / `$D508`);
 `take_break` puts it back at physical page 0 for CSE and keeps the
