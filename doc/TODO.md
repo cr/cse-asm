@@ -1,7 +1,7 @@
 # CSE — TODO
 
 Open work first: § v1.2 — roadmap (the release in work: its
-milestones' records, [§ The v1.2 release](#the-v12-release-open) and
+milestones' records, [§ The v1.2 release](#the-v12-release-released-2026-12-10) and
 [§ The hardware walk](#the-hardware-walk)), § Next (the queue),
 § Pre-release (the open findings since v1.1), § Bugs (open bugs filed
 since 2026-12-08, and the open questions), § M65 (R7's open items),
@@ -57,7 +57,7 @@ room above it is `make size`'s; the RAM under the I/O is CSE's up to
 symbol-name heap and the REPL screen save
 ([memory_design.md](memory_design.md)), the rest of it the user's.
 
-### The v1.2 release (open)
+### The v1.2 release (released 2026-12-10)
 
 What the tag waits on beyond § Pre-release's open bugs (the operator
 decides which of them gate it, as for v1.1); filed 2026-12-08 by the
@@ -79,7 +79,7 @@ doc pass (the operator's ruling 2).
   confirmed working".  The same round, on 8eddc59b's images: `BOOT U9` works
   (#7), the smart colon OK (#8's items 5 and 6, Code review 14's B1),
   `nmis` OK (the resume after Code review 14's A1).
-- [ ] **Merge `dev` → `main` by pull request** and tag `v1.2`
+- [x] (done 2026-12-10: cr/cse-asm#11 merged as a fast-forward, `main` = `dev` at df49dfeb; the annotated tag `v1.2` on it; #7 and #10 closed by it) **Merge `dev` → `main` by pull request** and tag `v1.2`
   (`main` is at v1.1.1; [build_system.md § Release
   pre-flight](build_system.md#release-pre-flight)).
 - [x] (settled, checked 2026-12-10: `origin/dev` is 2e8d2904, an
@@ -93,7 +93,7 @@ doc pass (the operator's ruling 2).
 - [x] (done in 53d1ad09; checked 2026-12-10) **CI's Python raised to 3.15** before the next push (the doc
   pass's ruling 6): `.github/workflows/ci.yml` says `3.14`, the
   Pipfile 3.15.
-- [ ] **The release bundle**: `make bundle`, build/dist/'s nine files
+- [x] (done 2026-12-10: CI's draft of the tag, its nine files byte-identical to a fresh worktree's `make bundle` on make 3.81 and to the tested builds; published as the latest release) **The release bundle**: `make bundle`, build/dist/'s nine files
   (`cse-c64.prg`, `cse-c64-exo.prg`, `cse-c64.d64`, `cse-m65.prg`,
   `cse-m65.d81`, `cse-c128.prg`, `cse-c128-exo.prg`, `cse-c128.d64`,
   `cse-c128.d71`), on the GitHub release.
@@ -3968,7 +3968,7 @@ suite 1 796 in 66 s (of 70), tests/c128 304 in 71 s (of 75), Tier X
   status bar's drawing is resident on the C64 (`SEG_XCODE`); the
   editor's render path is a candidate for its cold half.
 - The README's screenshots: the bar's `8:` and `w:` (retake with
-  `shoot.py` at the release) *(moved to [§ The v1.2 release](#the-v12-release-open), 2026-12-08)*.
+  `shoot.py` at the release) *(moved to [§ The v1.2 release](#the-v12-release-released-2026-12-10), 2026-12-08)*.
 - The hardware walk: `$ "9:…"` with two real drives *(moved to [§ The hardware walk](#the-hardware-walk), 2026-12-08)*.
 
 ### The test suites' cleanup: the delta (2026-12-08, Go given, done: the record below)
