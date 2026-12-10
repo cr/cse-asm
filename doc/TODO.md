@@ -76,7 +76,9 @@ doc pass (the operator's ruling 2).
   36 096 B); the C64 PRG 1 B under its 81 blocks.  *Hardware, MEGA65, 2026-12-10*: `$ 8` on an empty drive prints
   `74, drive not ready`, `$ 8 ""` after it `00, ok` — the first read
   cleared the message, as a drive does; the operator: "consider it
-  confirmed working".
+  confirmed working".  The same round, on 8eddc59b's images: `BOOT U9` works
+  (#7), the smart colon OK (#8's items 5 and 6, Code review 14's B1),
+  `nmis` OK (the resume after Code review 14's A1).
 - [ ] **Merge `dev` → `main` by pull request** and tag `v1.2`
   (`main` is at v1.1.1; [build_system.md § Release
   pre-flight](build_system.md#release-pre-flight)).
