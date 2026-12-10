@@ -1908,10 +1908,8 @@ BASIC_REM = $8F
         jsr @put
         iny
         bne @sc2                ; (always: a scope name is short)
-@join:  lda #'@'                ; scope@name: the join for the dot
-        jsr @put
-        jsr expr_adv            ; past the dot (Z = 0)
-        bne @exp
+@join:  lda #'@'                ; scope@name: the join for the dot,
+        bne @cput               ;   then past the dot as any character
 @inq:   dex                     ; 2 → 1: the first character, taken
         bne @q1
         cmp #'"'                ; 1: a quote closes them (X = 0)
@@ -1920,7 +1918,7 @@ BASIC_REM = $8F
 @q1:    stx _as_q
 @ecp:   ldy #0
         lda (expr_ptr),y
-        jsr @put
+@cput:  jsr @put
         jsr expr_adv            ; (Z = 0)
         bne @exp
 
