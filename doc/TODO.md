@@ -688,7 +688,7 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
 - [ ] **v1.3 — the source editor's suggestions, issue #8**
   (cr/cse-asm#8, filed 2026-12-02 against v1.1.1; the operator,
   2026-12-10: "We will not address all of them" — each to be weighed
-  at its own Step 1).  Item 5 went into v1.2; what each other would touch:
+  at its own Step 1).  Items 5 and 6 went into v1.2; what each other would touch:
   1. *Tab stops set at run time* (`Z 10 18 1F`, the autoboot setting
      them as it sets the colours).  Today one width for every stop,
      fixed at build time: `make TAB_WIDTH=N` (e1297df5, 2026-04-07;
@@ -704,9 +704,11 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   5. *The smart colon strips every leading tab*, not one — **done
      2026-12-10 for v1.2** (the operator: "that was the intended
      behavior from the start"; `_strip_leading_tab` repeats).
-  6. *A label only when the name meets the colon* — `text :` (a
-     mistyped `;`) is not a label; today any `:` typed at a line's end
-     outside a comment runs the smart colon.
+  6. *A label only when the name meets the colon* — **done 2026-12-10
+     for v1.2** (the operator's design: the byte before the `:` an
+     identifier character, `is_ident`), with the colon in a string
+     (a `"` before it) ignored as one in a comment is; the c128's
+     `_printable` moved to KCODE for the room.
 - [ ] **For a later follow-up, if it becomes a problem — the MEGA65's
   freezer under RESTORE hammering** (the operator, 2026-12-10): on the
   MEGA65 hammering RESTORE opens the freezer now and then (the

@@ -132,6 +132,28 @@ class TestSmartIndent:
         type_keys(emu, b"\r")
         assert read_back(emu) == b"MAIN:\r\xa0"
 
+    @pytest.mark.parametrize("text,label", [(b"LOOP2:", True), (b".LOOP:", True),
+                                            (b"LDA #1 :", False), (b"X  :", False)])
+    def test_colon_makes_a_label_only_right_after_a_name(self, cse_prg, text, label):
+        """editor.md § Smart colon: the ':' must end a name (a letter or
+        a digit before it) — `text :`, a mistyped ';', keeps the gutter,
+        when typed and at RETURN (issue #8, item 6)."""
+        emu = C64Emu.prepared(*cse_prg, editor=True)
+        type_keys(emu, [0xA0])
+        type_keys(emu, text)
+        assert read_back(emu) == (text if label else b"\xa0" + text)
+        type_keys(emu, b"\r")
+        assert read_back(emu).split(b"\r")[0] == (text if label else b"\xa0" + text)
+
+    @pytest.mark.parametrize("text", [b'.STR "A:', b'.STR "X", "B:'])
+    def test_colon_in_a_string_no_strip(self, cse_prg, text):
+        """editor.md § Smart colon: a '"' before the ':' on the line —
+        the colon is in a string — keeps the gutter, as a ';' does."""
+        emu = C64Emu.prepared(*cse_prg, editor=True)
+        type_keys(emu, [0xA0])
+        type_keys(emu, text)
+        assert read_back(emu) == b"\xa0" + text
+
     def test_colon_at_return(self, cse_prg):
         """RETURN after colon: label at col 0, new line gets tab."""
         emu = C64Emu.prepared(*cse_prg, editor=True)

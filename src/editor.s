@@ -45,6 +45,7 @@
         .import io_sync, io_blip
         .import io_utoa, dec_buf        ; cse_io.s: the status bar's position
         .import parse_decimal           ; expr.s: the go-to's number
+        .import is_ident                ; expr.s: the smart colon's name
         .importzp expr_ptr, expr_val    ; zp.s: its pointer and value
         .import pet_to_scr              ; cse_io.s: the rows, the prompt field
 .ifdef PLATFORM_DMA
@@ -1102,12 +1103,21 @@ line_vwidth:
         rts
 .endproc
 
-; ── _strip_label_tab — strip the leading tabs if line is a label ──
-; Scans the line for ';'.  If found (comment), skips the strip.
-; Otherwise falls into _strip_leading_tab: every leading tab goes, the
-; label lands at column 0 (issue #8, item 5).
+; ── _strip_label_tab — the smart colon (editor.md § Smart colon): the
+; ':' left of the cursor makes the line a label when it ends a name —
+; the byte before it (gap_lo - 2) a letter or a digit (is_ident's;
+; `text :`, a mistyped ';', is none: issue #8, item 6) — and no ';'
+; (a comment) and no '"' (a string) stands before it on the line.
+; Then falls into _strip_leading_tab: every leading tab goes, the label
+; lands at column 0 (issue #8, item 5).
 ; Clobbers: A, Y, ed_scr
 .proc _strip_label_tab
+        dec gap_lo+1            ; gap_lo - 2: the byte before the ':'
+        ldy #$FE
+        FAR_LDA gap_lo
+        inc gap_lo+1
+        jsr is_ident
+        bcs @skip               ; not a name's end: no label
         jsr find_line_start     ; ed_scr = line start
 @scan:  jsr _at_gap
         beq @ok                 ; reached cursor → no semicolon
@@ -1115,6 +1125,8 @@ line_vwidth:
         FAR_LDA ed_scr
         cmp #';'
         beq @skip               ; comment → don't strip
+        cmp #'"'
+        beq @skip               ; a string → don't strip
         inc ed_scr
         bne @scan
         inc ed_scr+1
@@ -2287,6 +2299,10 @@ SEG_XCODE
 
 ; ── _printable — C=1 when A is a printable key, $20-$7E or $C1-$DA
 ; (ed_handle_key's and the find prompt's).  A, X, Y kept.
+.ifdef PLATFORM_C128
+        .pushseg
+        .segment "KCODE"        ; c128: KHIGH, KERNAL-free as XCODE, where
+.endif                          ;   the smart colon needed the room
 .proc _printable
         cmp #$7F
         bcs @hi
@@ -2299,6 +2315,9 @@ SEG_XCODE
 @no:    clc
         rts
 .endproc
+.ifdef PLATFORM_C128
+        .popseg
+.endif
 
 ; ── ed_handle_key — main keystroke dispatcher ─────────────────
 ; Input: A = PETSCII key code
