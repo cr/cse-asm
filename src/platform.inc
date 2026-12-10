@@ -788,6 +788,7 @@ KC_THUNK_SIZE = 5                       ; a thunk but the last (loader.s's gate)
 ; CIA2's interrupt control, on every platform (the same chip): a read
 ; clears its flags and lets go of /NMI (main.md § NMI dispatch).
 CIA2_ICR        = $DD0D
+CIA2_CRA        = $DD0E             ; timer A's control (CRB: + 1); bit 0 START
 VIC_RASTER      = $D012             ; the raster line's low byte (pg_flash's clock)
 
 ; STOP_KEY_UP (c64) — C = 1 while RUN/STOP is up, read from the

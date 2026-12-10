@@ -1807,3 +1807,32 @@ def test_the_prompt_lets_go_of_a_programs_cia2_nmi(cse_prg):
     s.e._mem.cia2_nmi_latch = 0x81          # timer A, its NMI raised
     s.e.run_steps(2000)                     # the idle key wait
     assert s.e._mem.cia2_nmi_latch == 0, "CIA2 still holds the NMI line"
+
+
+CIA_PROG = bytes([0xA9, 0x11, 0x8D, 0x0E, 0xDD,     # lda #$11 · sta $dd0e (timer a on)
+                  0xA9, 0x01, 0x8D, 0x0F, 0xDD,     # lda #$01 · sta $dd0f (timer b on)
+                  0x00, 0x00,                       # brk
+                  0xAD, 0x0E, 0xDD, 0x8D, 0x00, 0x31,   # lda $dd0e · sta $3100
+                  0xAD, 0x0F, 0xDD, 0x8D, 0x01, 0x31,   # lda $dd0f · sta $3101
+                  0x60])
+CIA_READ = bytes([0xAD, 0x0E, 0xDD, 0x8D, 0x02, 0x31,   # lda $dd0e · sta $3102
+                  0xAD, 0x0F, 0xDD, 0x8D, 0x03, 0x31, 0x60])
+
+
+def test_a_break_stops_the_programs_cia2_timers(session):
+    """debugger.md § The program's CIA2 timers: a break stops both
+    timers (START clear, the other bits kept), `c` starts them again,
+    and a fresh start after the program's end finds them stopped."""
+    s, e = session, session.e
+    m = e.memory
+    for i, b in enumerate(CIA_PROG):
+        m[0x3000 + i] = b
+    for i, b in enumerate(CIA_READ):
+        m[0x3200 + i] = b
+    s.type("j $3000")
+    assert (m[0xDD0E], m[0xDD0F]) == (0x10, 0x00), "the timers run at the break"
+    s.type("c")
+    assert (m[0x3100], m[0x3101]) == (0x11, 0x01), "not started again"
+    assert (m[0xDD0E], m[0xDD0F]) == (0x10, 0x00), "running after the program's end"
+    s.type("j $3200")
+    assert (m[0x3102], m[0x3103]) == (0x10, 0x00), "a fresh start inherited them"

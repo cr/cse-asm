@@ -157,6 +157,9 @@ run_kind:       .res 1          ; the running program's start (debugger.md
                                 ;   (run_over; dbg_init's sweep)
 .endif
 _step_state_end:
+um_cia:         .res 2          ; the program's CIA2 timer controls ($DD0E,
+                                ;   $DD0F; debugger.md § The program's CIA2
+                                ;   timers)
 STEP_STATE_SIZE = _step_state_end - brk_pc
         .assert STEP_STATE_SIZE <= 128, error, "dbg_init's sweep counts down with bpl"
 .ifdef PLATFORM_C128
@@ -683,7 +686,8 @@ save_userland_state:
         ; stub captured the port and the map; the rest of the bank
         ; state is the kernel's to swap (bank_state_swap, below).
 .ifdef PLATFORM_C64
-        jsr zp_exchange             ; then the program's font selection
+        jsr zp_exchange             ; then the program's CIA2 timers and
+        jsr cia2_freeze             ;   font selection
         ; fall into font_swap
 ; font_swap (c64) — the font selection: $D018, $DD00's VIC bank bits
 ; (bits 1-0; the serial lines kept) and the SHIFT+C= lock $0291, the
@@ -708,8 +712,8 @@ font_swap:
         rts
 .endif
 .ifdef PLATFORM_C128
-        jsr zp_exchange             ; then CSE's $D030, font and keys' lengths
-        jmp c128_swap
+        jsr zp_exchange             ; then the program's CIA2 timers, CSE's
+        jmp c128_break              ;   $D030, font and keys' lengths
         SEG_XCODE                   ; (KERNAL-free: XHIGH, out of the packed area)
 ; c128_swap — swap $D030, the font selection (um_font) and the function
 ; keys' ten lengths (bank 0's PKYBUF) with um_d030 / um_font / um_fkeys;
@@ -719,6 +723,8 @@ font_swap:
 ; CSE's $7E (c128_mem.json); an NMI inside is copy_1000's case (C4).
 ; Not through the screen cells' entries: in 80 columns they reach the
 ; VDC (C7b).  Entered with RCR_CSE.  Clobbers A, X, Y.
+c128_break:                     ; save_userland_state's tail
+        jsr cia2_freeze
 c128_swap:
         ldx um_d030
         lda CLK_D030
@@ -824,7 +830,9 @@ bank_state_swap:
         sec
         KCALL SYSFLAGS
         sta um_sysflags
-        rts
+        jmp cia2_freeze         ; the CIAs in view under CSE's $D030: the
+                                ;   program's CIA2 timers (no deeper stack:
+                                ;   a break's depth is counted)
 
 ; ── um_layout_live (m65) ─────────────────────────────────────────────
 ; The program's saved text layout := the live one (vic_sel's layout
@@ -890,10 +898,14 @@ _rtu_body:                      ;   start's state is the REPL's to set:
                                 ;   program's handler could hit a breakpoint:
                                 ;   a kernel fault); the rti loads the user's I
 .endif
+        lsr a                   ; C: MODE_JUMP (the mode still in A)
         lda #IU_TRANSIT         ; to PLAT_TO_USER's asl (m65: its hold): an
         sta in_userland         ;   NMI is ignored (the patches; c64 the ZP
                                 ;   swap, m65 the program's SYSFLAGS) — not
                                 ;   cse_refresh with the breakpoints patched
+        jsr cia2_thaw           ; a resume's CIA2 timers back (C = 0); a
+                                ;   tick in the transition is acknowledged
+                                ;   there (main.md § NMI dispatch)
         jsr patch_all
 .ifdef PLATFORM_C128
         jsr c128_swap           ; the program's $D030, keys' lengths, font
@@ -944,6 +956,36 @@ _rtu_body:                      ;   start's state is the REPL's to set:
         ; X Y are the user's, m65 once MAP holds the NMI off.
 
         PLAT_TO_USER            ; platform_layer.md § User transitions
+
+        .pushseg                ; (the kernel's port or map at both calls:
+        SEG_XCODE               ;   CODE; c128 XCODE, out of the packed area)
+; ── cia2_freeze / cia2_thaw — the program's CIA2 timers (debugger.md
+; § The program's CIA2 timers).  cia2_freeze, at every hand-over from
+; the program: $DD0E / $DD0F into um_cia, back with START clear, $DD0D
+; read once (what was pending dropped: CIA2 lets go of /NMI).  Clobbers
+; A, X.
+; cia2_thaw, run_user's, in the transition, C = MODE_JUMP: at a resume
+; (C = 0) um_cia back; a fresh start writes nothing — the timers stay
+; stopped.  The CIAs in view (the kernel's port or map).  Clobbers A, X.
+cia2_freeze:
+        ldx #1
+@f:     lda CIA2_CRA,x
+        sta um_cia,x
+        and #%11111110
+        sta CIA2_CRA,x
+        dex
+        bpl @f
+        bit CIA2_ICR
+        rts
+cia2_thaw:
+        bcs @r                  ; a fresh start: stopped
+        ldx #1
+@t:     lda um_cia,x
+        sta CIA2_CRA,x
+        dex
+        bpl @t
+@r:     rts
+        .popseg
 
 ; ── brk_stub ────────────────────────────────────────────────────────
 ; Fixed code address where user's top-level RTS lands after popping

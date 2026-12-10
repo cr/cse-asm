@@ -1432,6 +1432,11 @@ are doing.  The full table with the reasons:
 - **The stack** is yours to use normally; balance your pushes and
   pulls, and leave CSE 64 bytes below your stack pointer whenever a
   break can happen (`;!stk N` warns when there were fewer).
+- **CIA2's timers stop at a break** and go on at `c` or a step from
+  where they stopped; a fresh `g` starts with both stopped.  While
+  your program runs with a CIA2 timer NMI, a RESTORE can stall those
+  NMIs until your code reads `$DD0D` (the hardware's way) — and with
+  them RUN/STOP+RESTORE.
 - **The break and NMI vectors** lead to CSE's debugger.  A program
   that replaces them gives up breakpoints, the clean return to CSE
   and RUN/STOP+RESTORE for as long as its own handlers are in.

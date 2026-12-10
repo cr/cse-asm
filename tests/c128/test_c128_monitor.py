@@ -649,3 +649,29 @@ def test_no_image_writes(at_prompt, c128_debug_prg):
         diff = [f"1.{a - 0x10000 + i:04X}" for i in range(b - a) if old[i] != new[i]]
         assert diff == [], f"{name} written at {diff[:8]}"
     assert mmu() == regs
+
+
+CIA_PROG = bytes([0xA9, 0x11, 0x8D, 0x0E, 0xDD,     # lda #$11 · sta $dd0e (timer a on)
+                  0xA9, 0x01, 0x8D, 0x0F, 0xDD,     # lda #$01 · sta $dd0f (timer b on)
+                  0x00, 0x00,                       # brk
+                  0xAD, 0x0E, 0xDD, 0x8D, 0x00, 0x31,   # lda $dd0e · sta $3100
+                  0xAD, 0x0F, 0xDD, 0x8D, 0x01, 0x31,   # lda $dd0f · sta $3101
+                  0x60])
+CIA_READ = bytes([0xAD, 0x0E, 0xDD, 0x8D, 0x02, 0x31,   # lda $dd0e · sta $3102
+                  0xAD, 0x0F, 0xDD, 0x8D, 0x03, 0x31, 0x60])
+
+
+def test_a_break_stops_the_programs_cia2_timers(at_prompt):
+    """debugger.md § The program's CIA2 timers: a break stops both
+    timers (START clear, the other bits kept), `c` starts them again,
+    and a fresh start after the program's end finds them stopped."""
+    emu = at_prompt
+    emu.memory.load(0, 0x3000, CIA_PROG)
+    emu.memory.load(0, 0x3200, CIA_READ)
+    ram = emu.memory.phys
+    type_line(emu, "J 0F.3000")                            # bank 15: the I/O in
+    assert (emu.memory[0xDD0E], emu.memory[0xDD0F]) == (0x10, 0x00)
+    type_line(emu, "C")
+    assert (ram[0x3100], ram[0x3101]) == (0x11, 0x01)
+    type_line(emu, "J 0F.3200")
+    assert (ram[0x3102], ram[0x3103]) == (0x10, 0x00)

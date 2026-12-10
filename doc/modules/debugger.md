@@ -237,7 +237,9 @@ has pushed the mode on the kernel's stack):
    otherwise run — and hit a breakpoint — on a half-made transition;
    the step chain arrives with I set already); on both `in_userland :=
    $40` (the transition: an NMI is ignored until step 7's `asl`, on m65
-   until its hold, [main.md § NMI dispatch](main.md#nmi-dispatch)); `patch_all` — `$00` into
+   until its hold, [main.md § NMI dispatch](main.md#nmi-dispatch));
+   `cia2_thaw` — a resume's CIA2 timers back (the mode's `lsr` before
+   the store: C, § The program's CIA2 timers); `patch_all` — `$00` into
    every enabled breakpoint and step slot; c64: `font_swap` — the
    program's font selection live, CSE's in `um_font` (the kernel's
    port still: the I/O in).
@@ -443,7 +445,49 @@ program's bank state (`step_bp_arm`), on c128 the RAM byte
 
 Callers: as `step_next_pc`.
 
-**State** — **BSS (10 bytes; 75 on m65):** the c64 and the c128 add
+### The program's CIA2 timers
+
+A stopped program's CIA2 timers are stopped: they are part of the
+machine state CSE keeps across a break (the operator, 2026-12-10,
+after the probe on the C64 core: a RESTORE while a timer's NMI is
+enabled leaves CIA2 holding /NMI low until `$DD0D` is read — every
+tap stalled a 1 kHz timer — so a program's timer left running at the
+prompt could swallow RUN/STOP+RESTORE, and each of its NMIs with
+RUN/STOP down was a redraw).
+
+- **`cia2_freeze`** — at every hand-over from the program
+  (`save_userland_state`'s tail: a BRK, an NMI break, a step, the
+  program's last `RTS`; c64 after `zp_exchange`, c128 as `c128_break`
+  before `c128_swap`, m65 as
+  `bank_state_swap`'s tail — no deeper stack at a break; the cold
+  start's seed runs it too, harmlessly: the CIAs in view): `$DD0E` / `$DD0F` into
+  `um_cia`, written back with bit 0 (START) clear — both timers stop
+  where they are, every other bit kept —, then `$DD0D` read once (what
+  was pending is dropped, CIA2 lets go of /NMI).  Clobbers A, X.
+- **`cia2_thaw`** — `run_user`'s, once `in_userland` is `IU_TRANSIT`
+  (C = `MODE_JUMP`: the mode's `lsr` before it): at a resume (C = 0)
+  `um_cia` back into `$DD0E` / `$DD0F`, the CIAs in view (the kernel's
+  port or map).  A timer NMI between the thaw and the `rti` lands in
+  the transition, whose NMI path reads `$DD0D` (main.md § NMI
+  dispatch; m65: `PLAT_TO_USER`'s read after its hold): the tick is
+  dropped, the line not left low — the program's NMIs do not stall; the timers go
+  on from where they stopped (the time in CSE is not counted).
+  Clobbers A, X.
+- **A fresh start** (`MODE_JUMP`: `g`, `j` with nothing stopped, a
+  cold step) writes nothing: the timers stay stopped, the other
+  control bits and the interrupt mask as they are — a new program does
+  not inherit the last one's running timers.  A program that ended
+  with `RTS` is frozen for good.
+
+The interrupt mask (`$DD0D`, write-only) and CIA2's other sources (the
+FLAG line, the serial port, the alarm) are not touched: main.s's key
+wait still reads `$DD0D` for those (main.md § NMI dispatch).  While
+the program itself runs, a RESTORE can still stall its timer NMIs
+until its own code reads `$DD0D`: the hardware's, the userland
+contract's to know.  The same on every platform: the CIA is the same
+chip.
+
+**State** — **BSS (12 bytes; 77 on m65):** the c64 and the c128 add
 `um_font`; the m65 adds `um_kmap`,
 `um_sysflags`, `um_vic`, `um_aud`, `um_spd`, `um_vec`, `run_bank`, and with the c128 the
 view's `run_kind`, `um_found` and `um_view` (§ `j` / `g`; the c128's
@@ -459,6 +503,7 @@ bank state cells are § dbg_init's).
 | `um_kmap` | 4 (m65 only) | no (debug labels: tests) | the program's KERNAL map record `0.011C–011F` (its bank state) |
 | `um_sysflags` | 1 (m65 only) | no (debug labels: tests) | the program's `SYSFLAGS` (its bank state) |
 | `um_vic` | 24 (m65 only) | no (debug labels: tests) | the program's `$D020`, `$D021`, `$D070`, `$D068–$D06A`, `$D058–$D05C`, `$D05E–$D065`, `$D06C–$D06E`, `$D07B` and `$D05D` (`vic_sel`'s order), captured with the bank state; the resume writes them after its `$D031` write, `$D05D` first |
+| `um_cia` | 2 | no (debug labels: tests) | the program's CIA2 timer control registers `$DD0E` / `$DD0F` (§ The program's CIA2 timers): taken by `cia2_freeze` at every hand-over from the program, written back by `cia2_thaw` at a resume |
 | `um_font` | `FONT_LEN`: 3 (c64), 4 (c128) | no (debug labels: tests) | the program's font selection, swapped with the live one at every transition (CSE's while the program runs): c64 `$D018`, `$DD00` (bits 1–0 used), `$0291` (`font_swap`); c128 VM1 `$0A2C`, LOCKS `$F7` and COLOR `$F1` (bit 7 of these two), `$DD00` (bits 1–0 used; `c128_swap`); on c128 right after `um_d030`, as `font_premise` after `c128_premise`, so `seed_port` seeds the rest state and the font in `seed_c128`'s one loop |
 | `um_spd` | 2 (m65 only) | no (debug labels: tests) | the program's `$D031` and `$D054` (bit 6 of each: FAST, VFAST), captured at a break, put back by every resume (M5) |
 | `um_aud` | 1 (m65 only) | no (debug labels: tests) | the program's `$D711` (the audio DMA's control), captured at a break with its `AUDEN` then cleared, written back by every resume (M5) |

@@ -1415,7 +1415,10 @@ cse_nmi_handler:
         pha
         ora #%00000111
         sta CPU_PORT
-        STOP_KEY_UP
+        bit in_userland         ; a transition: a program's CIA2 NMI (its
+        bvc :+                  ;   timers just thawed) acknowledged — one
+        bit CIA2_ICR            ;   tick dropped, not the line held low
+:       STOP_KEY_UP             ;   (main.md § NMI dispatch)
         pla
         sta CPU_PORT            ; (C kept)
         bcc @stop
@@ -1430,7 +1433,10 @@ cse_nmi_handler:
 .ifdef PLATFORM_C128
         ; the KERNAL's frame: CFG Y X A P PC.  RESTORE alone: left through
         ; the interrupt page's exit, the interrupted $FF00 put back
-        STOP_KEY_UP             ; (under $7E the I/O is in)
+        bit in_userland         ; a transition: a program's CIA2 NMI
+        bvc :+                  ;   acknowledged (as the c64's)
+        bit CIA2_ICR
+:       STOP_KEY_UP             ; (under $7E the I/O is in)
         bcc @stop128
 @back128:
         lda irq_rcr             ; the interrupted RAM configuration back

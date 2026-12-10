@@ -19956,6 +19956,22 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (done 2026-12-10, its hardware check pending: § Code review 13's
+  images) **A break stops the program's CIA2 timers** (the rethink's
+  part B, the operator's Go on the delta): `cia2_freeze` at every
+  hand-over from the program saves `$DD0E` / `$DD0F` (`um_cia`), clears
+  START and reads `$DD0D`; `cia2_thaw` at a resume writes them back
+  (its one call in `run_user`, the mode as a parameter in C — Code
+  review 13's B2); a fresh start leaves them stopped.  The probe on the
+  C64 core showed why: each RESTORE with a timer NMI enabled left CIA2
+  holding /NMI low.  The same review found the resume's hazard: a tick
+  between the thaw and the `rti` lands in the transition, whose NMI path
+  returned unread — the program's NMIs stalled; the operator's (b): the
+  transition's NMI path reads `$DD0D` (c64, c128; m65's PLAT_TO_USER
+  does).  debugger.md § The program's CIA2 timers, main.md § NMI
+  dispatch, README.  Tests: test_kernel_transition.py,
+  test_m65_repl.py, test_c128_monitor.py
+  `test_a_break_stops_the_programs_cia2_timers` (red before).
 - [ ] **RUN/STOP, RESTORE and the NMI: the architecture, rethought**
   (the operator, 2026-12-10: "Go back, but don't back out other fixes
   along the way.  Then rethink the entire runstop/restore/nmi

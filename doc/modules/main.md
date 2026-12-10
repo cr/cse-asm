@@ -827,6 +827,17 @@ cannot tell RESTORE from an NMI a program's own handler passed on:
 with RUN/STOP held, a passed-on CIA2 timer NMI breaks as RESTORE
 would (a MEGA65, 2026-11-29).
 
+**A program's CIA2 in the transition.**  On c64 and c128 the handler
+reads `$DD0D` when it finds `in_userland` at `IU_TRANSIT` (V set),
+inside its I/O window, before the STOP test: a resume thaws the
+program's CIA2 timers early in the transition
+([debugger.md § The program's CIA2 timers](debugger.md#the-programs-cia2-timers)),
+and a timer NMI there, returned from unread, would leave CIA2 holding
+/NMI low — the program's timer NMIs stalled until its own code reads
+the register (the probe on the C64 core, 2026-12-10).  Read, the tick
+is dropped and the line let go.  m65: `PLAT_TO_USER` reads it after its
+hold (above).
+
 **A program's CIA2 at the prompt.**  A CIA2 interrupt a program left
 enabled (a timer NMI) keeps firing while CSE has the machine; it
 reaches CSE's entry, which returns as for RESTORE alone, without
@@ -836,7 +847,11 @@ until the resume's read (the hardware walk's W8, a MEGA65,
 editor alike) therefore reads `$DD0D` at every poll: CIA2 lets go of
 the line, RUN/STOP+RESTORE redraws.  The program's CIA2 events while
 CSE has the machine are dropped (the resume already drops one); its
-interrupt mask is kept (a read does not change it).  On every
+interrupt mask is kept (a read does not change it).  Since 2026-12-10
+a break stops the program's CIA2 timers
+([debugger.md § The program's CIA2 timers](debugger.md#the-programs-cia2-timers)),
+so the timers' NMIs no longer reach the prompt: the poll is for CIA2's
+other sources.  On every
 platform: the CIA is the same chip.  What a program must
 leave in place for this —
 and how its own NMI handler keeps it by chaining — is the userland

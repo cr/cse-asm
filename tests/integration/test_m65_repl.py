@@ -1416,3 +1416,29 @@ def test_a_flat_address_as_printed_parses_letter_first(s):
                       ("0800.0000", "$08000000"), ("a.beef", "$000abeef")):
         s.type(f"? {expr}")
         s.find("^; " + re.escape(val) + " ")
+
+
+CIA_PROG = bytes([0xA9, 0x11, 0x8D, 0x0E, 0xDD,     # lda #$11 · sta $dd0e (timer a on)
+                  0xA9, 0x01, 0x8D, 0x0F, 0xDD,     # lda #$01 · sta $dd0f (timer b on)
+                  0x00, 0x00,                       # brk
+                  0xAD, 0x0E, 0xDD, 0x8D, 0x00, 0x31,   # lda $dd0e · sta $3100
+                  0xAD, 0x0F, 0xDD, 0x8D, 0x01, 0x31,   # lda $dd0f · sta $3101
+                  0x60])
+CIA_READ = bytes([0xAD, 0x0E, 0xDD, 0x8D, 0x02, 0x31,   # lda $dd0e · sta $3102
+                  0xAD, 0x0F, 0xDD, 0x8D, 0x03, 0x31, 0x60])
+
+
+def test_a_break_stops_the_programs_cia2_timers(s):
+    """debugger.md § The program's CIA2 timers: a break stops both
+    timers (START clear, the other bits kept), `c` starts them again,
+    and a fresh start after the program's end finds them stopped."""
+    s.poke(0x3000, list(CIA_PROG))
+    s.poke(0x3200, list(CIA_READ))
+    s.type("j $3000")
+    assert s.v("dbg_reason") == DBG_BRK
+    io = s.e.memory.io
+    assert (io[0xD0E], io[0xD0F]) == (0x10, 0x00)
+    s.type("c")
+    assert list(s.peek(0x3100, 2)) == [0x11, 0x01]
+    s.type("j $3200")
+    assert list(s.peek(0x3102, 2)) == [0x10, 0x00]
