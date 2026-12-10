@@ -218,7 +218,7 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `ed_init` | — | — | full reset (see § Interface) |
 | `ed_render_line` | X = row, `ed_scr` = line start | `ed_scr` past the CR; X kept | § Rendering; at the text's end the row is all spaces; then `_sel_row` |
 | `ed_render_range` | X = from, Y = to (exclusive, ≤ `ED_ROWS`) | — | walks from `ed_top_ptr`; `ed_render_line` for each row, past the text's end too |
-| `ed_render` / `ed_render_rows` | — / X, Y | — | all `ED_ROWS` rows / a range, then the full status bar |
+| `ed_render` | — | — | all `ED_ROWS` rows (`ed_render_range`), then falls into `ed_render_status`: the full status bar |
 | `ed_status_edit` | — | `ed_scr` = the status row | an edit's part of the bar (§ Screen layout): the reversed `*` in col 0; c64: `ws_moved` shifted out and, when it was set, `workend` (`ed_status_free`, bracketed as `ed_render_status`'s); clobbers A, X, Y (c64: `ed_tmp`) |
 | `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one; the bar is the caller's (`ed_handle_key`: the position, or RETURN's `ed_status_edit`) |
 | `_copy_row` | X = source row, `ed_scr` = destination row | — | the whole width; X kept |

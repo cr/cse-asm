@@ -695,6 +695,13 @@ _line_back:                     ; ed_scr back to its line's start
 SEG_XCODE
 .endif
 
+; ── ed_render — full redraw (ED_ROWS lines + the status bar) ──
+.proc ed_render
+        ldx #0
+        ldy ED_ROWS
+        jsr ed_render_range
+.endproc                        ; fall through
+
 ; ── ed_render_status — full status bar rebuild ────────────────
 .proc ed_render_status
         ; Get screen pointer to status row
@@ -893,19 +900,6 @@ st_free_b:
 @from:   .res 1
 @to:     .res 1
         SEG_XCODE
-.endproc
-
-; ── ed_render — full redraw (ED_ROWS lines + status) ─────────
-.proc ed_render
-        ldx #0
-        ldy ED_ROWS
-.endproc                        ; fall through
-
-; ── ed_render_rows — render range + status ────────────────────
-; Input: X = from_row, Y = to_row (exclusive)
-.proc ed_render_rows
-        jsr ed_render_range
-        jmp ed_render_status
 .endproc
 
 ; ── _copy_row — screen row X copied to ed_scr's row, the whole width
