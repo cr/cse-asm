@@ -977,7 +977,7 @@ quad instructions `adcq` `andq` `aslq` `asrq` `bitq` `cmpq` `deq`
     .scr "hello"            ; screen codes, for writing to the screen
     .res 256, $ea           ; reserve 256 bytes, filled with $ea
     .align 256              ; pad with zeros to a multiple of 256
-    .bas                    ; a BASIC line that starts your code
+    .bas                    ; a BASIC line that starts your code: main: next
     .bas "title"            ; the same, with a REM
     .inc "lib"              ; assemble the source file lib here
     .brk $42                ; brk and its signature byte, a stop for the debugger
@@ -1003,7 +1003,10 @@ A directive's arguments end its line; only a comment may follow.
   and emits a one-line
   BASIC program, `0 SYS <address>`, that calls the code after it.
   The saved PRG then starts with `RUN`.  `.bas "text"` appends
-  `:REM text`.
+  `:REM text`.  Put `main:` on the first code after it (`.const`
+  lines between emit nothing), so that `g` and `RUN` start your
+  program at the same place: `g` starts at `main`, the `SYS` at the
+  byte after the BASIC line.
 - **`.out "name"`** starts a file: the code after it is assembled
   into memory as always and saved from there as the PRG `name` when the
   file ends — at the next `.out`, a bare `.out` or the end of the

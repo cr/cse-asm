@@ -618,7 +618,11 @@ on the c128 `$1C01`, each in bank 0, whatever bank the segment before
 it was in): it sets the
 program counter to $0801 and emits a single-line BASIC program that
 calls the code immediately following the stub via `SYS`.  Makes the
-assembled PRG auto-runnable: `LOAD "FILE",8,1` then `RUN`.
+assembled PRG auto-runnable: `LOAD "FILE",8,1` then `RUN`.  The `SYS`
+goes to the byte after the stub, not to `main`: the source puts
+`main:` on its first code after `.bas` (lines that emit nothing, such
+as `.const`, may stand between), so that the REPL's `g`, which starts
+at `main`, and `RUN` start the program at the same address.
 
 On m65 the start of BASIC is `$2001` (BASIC 65's, `BASIC_START` in
 [platform_layer.md § Constants](platform_layer.md#constants)): `.bas`
