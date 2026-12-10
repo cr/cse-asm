@@ -4201,6 +4201,49 @@ reads of `$DD0D` for one job, a freeze placed late and a thaw early)
 and `stop_cooldown` (armed in six places for four reasons).  Two real
 bugs and two contract gaps besides.
 
+**The integrator's second check (2026-12-10, the operator: "Double
+check those results.  Are they accurate?  Are the suggested fixes
+optimal in relation to our simplicity goals?").**  Corrections to the
+items below, which stand as first written for the record:
+- *A1 is real, and older than the freeze.*  Confirmed on C64Emu: a
+  program with its own `$0318` hook, a breakpoint in the hook, `c`, an
+  NMI 300 steps into the resume (after `patch_all`, `in_userland` =
+  `$40`) — the session is gone (`cse_recover`: a cleared screen,
+  `0800:`); the same NMI before `patch_all` or after the `rti` is fine.
+  Before the freeze the timers ran through every transition; the freeze
+  did not open the window, it fails to close it.  The c64's cost is
+  ~+35 B (two `$01` brackets in BORDER), not +8.
+- *A1's leanest form*: one rule — **the program's timers run only while
+  `in_userland` is `$80`** — the thaw after the flag's `asl`, the
+  freeze at the flag's `$40` store.  Then no tick can land in a
+  transition, and the transition's `$DD0D` read of 6bb74836 (the
+  operator's (b)) is dead: it goes.
+- *B1 as written is wrong in its reason.*  A read in the NMI handler
+  cannot replace the key wait's: the poll's case is a line CIA2 holds
+  low, where no NMI arrives at all.  With A1's rule the reads are: the
+  freeze (what the program left pending), the key wait (a stuck line at
+  the prompt), the m65's resume read (the same after a long command) —
+  three, one reason each, the handler's none.
+- *A2's leanest form* (if the emulator confirms it): the floor constant
+  alone, at the two paths' real depth — no code moved.
+- *B2 waits for the RUN/STOP rethink* (its part A replaces the cooldown;
+  one arming rule now would be reworked there).
+- *B3 in its small form only* (c64 / c128: the store into the capture's
+  head); the m65's merged prologue and *B5* (the c64 IRQ entry's stack
+  rewrite) touch the most delicate entries for 9–12 B: the operator's
+  call, not recommended.
+- *Accurate as written*: A3 (by the code's order; needs
+  RUN/STOP+RESTORE within ~1 ms of `Q`'s `y`: low severity, +2 B), A4,
+  B4, B6, D.
+- *A question the review did not ask* (the operator, 2026-12-09: "the
+  border should restore cse vectors until returning to userland"): the
+  m65 swaps `$0314–$0319` at a break, the c64 and c128 leave the
+  program's hooks in (userland_contract § 5.1: "On c64 a break leaves
+  the program's handler in place").  Swapping them there too would make
+  the three machines one rule and keep a program's hook from ever
+  running under CSE — but it is a contract change, ~+25 B each, and
+  with A1's rule not needed for the timers' case.  For the operator.
+
 **Round A — correctness**
 - **A1. The program's CIA2 timers run inside both transitions** (all
   three; the freeze of 6bb74836).  The freeze comes at the end of the
