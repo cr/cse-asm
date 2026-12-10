@@ -362,12 +362,12 @@ vector in a block mapped onto `0.0000` reads RAM, not the port) and
 through `swap_image` — a vector at a swapped cell (`JMP ($0314)`):
 the program's, which the resume installs, not CSE's.  On c128 each
 byte goes through the program's page-0 pointer (`peek_user` jumps to
-`peek_p0`, in KCODE): `p0_cpu` maps the CPU's page 0 and the pointer's
+`peek_p0`, in KCODE — `peek_user` is its other name there): `p0_space` maps the CPU's page 0 and the pointer's
 own page as the program's MMU does ([repl.md § User-ZP
 view](repl.md#user-zp-view), *On c128, the program's page-0
 pointer*), a translated byte is read raw (`raw_acc`), raw `10.`'s
 page 0 below `$90` from the image; every other byte through
-`FAR_USER rp_ptr` (`peek_live`) — the `JMP (ind)` vector's pointer is
+`FAR_USER rp_ptr` — the `JMP (ind)` vector's pointer is
 set with it as well — and the instruction's `rp_ptr2`, which `dasm_insn` reads, with
 `FAR_USER` too; `_dasm_ptr` is the plain CPU address (branch
 targets).  Callers: `repl.s::cmd_step` (first step)

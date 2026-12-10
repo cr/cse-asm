@@ -1292,20 +1292,20 @@ brk_stub:
 ; kernel's while CSE runs), everything else is read live.  Clobbers: Y
 ; (m65: X, Z, lens_ptr and rp_tmp too: far_user, peek_far; c128: X).
 ;
-; c128: through the program's page-0 pointer (p0_cpu): a translated
+; c128: peek_p0 itself (KCODE) — through the program's page-0 pointer: a translated
 ; byte is read raw, raw 10.'s page 0 below $90 from the image.
 ;
 ; m65: the image is the CPU port's two bytes (platform_layer.md
 ; § Base page), tested on the CPU address; every other byte is
 ; translated by itself (far_user, into lens_ptr: rp_ptr stays the CPU
 ; address) and read through swap_image.
-peek_user:
 .ifdef PLATFORM_C128
-        jmp peek_p0             ; (KCODE: the packed area's room)
+peek_user = peek_p0             ; (KCODE: the packed area's room)
 .endif
-        ldy #0
 .if .not (.defined(PLATFORM_FLAT) .and (.not .defined(PLATFORM_WIDE)))
-        lda rp_ptr+1            ; (c64, m65)
+peek_user:                      ; (c64, m65)
+        ldy #0
+        lda rp_ptr+1
         bne @live
         lda rp_ptr
   .if ZP_SAVE_LEN = $80
@@ -1317,8 +1317,8 @@ peek_user:
         tay
         lda BP_ABS(userland_zp_buf),y
         rts
-.endif
 @live:
+.endif
 .ifdef PLATFORM_WIDE
         lda rp_ptr              ; a copy: the step goes on from rp_ptr
         sta lens_ptr
@@ -1341,9 +1341,9 @@ peek_far:
         FAR_LDA lens_ptr
         ldy rp_tmp
         rts
-.else
-peek_live:
-        FAR_USER rp_ptr         ; c128: the program's configuration
+.endif
+.ifdef PLATFORM_C64
+        FAR_USER rp_ptr
         FAR_LDA rp_ptr, rts
 .endif
 
@@ -1351,17 +1351,17 @@ peek_live:
 .segment "KCODE"                ; KERNAL-free, in the open (repl.s's
                                 ;   acc_space beside it)
 ; peek_p0 — peek_user on c128: through the program's page-0 pointer
-; (p0_cpu); a translated byte read raw, raw 10.'s page 0 below $90
+; (p0_space); a translated byte read raw, raw 10.'s page 0 below $90
 ; from the image.  Clobbers X, Y.
 peek_p0:
         ldy #0
+        sty acc_flat            ; a CPU address
         ldx rp_ptr
         lda rp_ptr+1
-        jsr p0_cpu              ; A: the page, acc_flat: the space
+        jsr p0_space            ; A: the page, acc_flat: the space
         bit acc_flat
-        bmi :+
-        jmp peek_live           ; untranslated: the program's configuration
-:       cmp #0                  ; raw 10.'s page 0 below $90: the image
+        bpl @live               ; untranslated: the program's configuration
+        cmp #0                  ; raw 10.'s page 0 below $90: the image
         bne @raw
         lda acc_flat
         cmp #ACC_RAW_10
@@ -1378,21 +1378,19 @@ peek_p0:
         tax
         clv
         jmp raw_acc
+@live:  FAR_USER rp_ptr
+        FAR_LDA rp_ptr, rts
 
-; ── p0_cpu / p0_space — a CPU address through the program's page-0
+; ── p0_space — a CPU address through the program's page-0
 ; pointer (repl.md § User-ZP view, *On c128, the program's page-0
 ; pointer*; um_p0 the page p and bank b, reg_cfg's bank k, um_rcr's
 ; common RAM bottom B).  In: A the page, X the low byte, acc_flat the
-; space (p0_cpu: a CPU address).  A CPU address in the CPU's page 0
+; space (bit 7 clear: a CPU address).  A CPU address in the CPU's page 0
 ; leaves as page p of raw bank (B ? 0 : b), in page p (not 0, $FF) with
 ; k = b as page 0 of raw bank k: A the page, acc_flat that raw bank's
 ; space (ACC_RAW_10 | the bank); any other address as it came.  Keeps
 ; X, Y.
 ACC_RAW_10 = $90                ; repl.s's SPC_FLAT | $10: raw 10.
-p0_cpu: pha
-        lda #0                  ; a CPU address
-        sta acc_flat
-        pla
 p0_space:
         bit acc_flat
         bmi @r                  ; a bank address: physical
