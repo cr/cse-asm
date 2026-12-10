@@ -4279,6 +4279,74 @@ its KERNAL's tables).
 `oplen_tbl`, its own loop (its 64 B refuted: § The plain-6502 debugger
 path).
 
+### Code review 14 — the changes since Code review 13: the delta (2026-12-10, for the operator's Go)
+
+Scope: f543fe3d..2258cb23, `src/` only (debugger, main, repl, editor,
+mem, platform.inc: +248 / −71 lines) — the border's B3–B5, the c128's
+nested RESTORE, the boot unit (#7), `$ ""` (#10), the smart colon (#8).
+Read-only survey by the lead, no agents; each finding read against the
+live code, A1 reproduced.  Sizes at the survey 20 752 / 30 188 /
+23 817; budgets 82 / 118 / 94; C64 floor `$9500`, c128 `1.8900`.
+
+**Round A — correctness**
+- **A1. The way out lifts the mark before the timers' thaw** (c64,
+  c128; *reproduced on C64Emu*).  `PLAT_TO_USER` does `asl
+  in_userland`, then `CIA2_THAW` (c64: inside its port bracket), then
+  leaves.  A RUN/STOP+RESTORE inside is a break at CSE's own exit
+  code: the panel showed `pc:96d0 a:01 s:f8` — CSE's PC, CSE's A, two
+  of CSE's bytes on the program's stack; `c` resumes through it
+  correctly, but in the one instruction between the two control
+  stores the capture re-freezes a half-thawed pair and timer B loses
+  its START.  The order was right before B5 (a tick in a transition
+  reached CSE's handler unread); since B5 the program's vectors are
+  back before `PLAT_TO_USER`, and CSE's handler reads `$DD0D` in
+  neither state, so the mark's place no longer matters for a tick.
+  The matrix's own mirror rule wants B1 lifted last.  **Fix**: thaw,
+  then `asl in_userland`.  0 B.  *Contract*: an NMI during the thaw is
+  ignored, not a break — `test_on_the_resume_path`'s expectation and
+  `test_the_timers_stop_first_and_start_last`'s last clause change
+  first; debugger.md § The program's CIA2 timers, platform_layer.md
+  § PLAT_TO_USER.
+- **A2. `cse_recover` keeps the current drive** (350cbba2: `cur_device`
+  left `hw_reinit_body`).  After a kernel fault a damaged cell stays —
+  every bare `l` / `s` / `$` then `;?fail` until `$ 8`.  *For the
+  operator's ruling*: keep (a recover should not move the drive), or
+  range-check it there (8–30 else 8: the cold start's 9 bytes as a
+  routine both call, ~+4 B).
+
+**Round B — simpler**
+- **B1. The smart colon: three rules as one scan** (editor.s
+  `_strip_label_tab`; *second implementations*, today's own).  Now: the
+  byte before the `:` an identifier's, then a scan for `;`, and for
+  `"`.  One rule says all three and more: *every byte from the line's
+  start to the colon is a tab, a `.`, or an identifier's* — no `;`, no
+  `"`, no space, so `lda foo:` is no label either (today it is).  The
+  pre-check (13 B) and the two compares go, the scan tests each byte.
+  ~−3 B per build; the c128's `_printable` move stays.
+- **B2. The vector view: four range tests** (repl.s `zp_ea` c64 and
+  c128, debugger.s `peek_user` c64, `peek_live` c128; *second
+  implementations*).  Each asks "is this `$0314–$0319`" its own way.
+  One helper a platform (page in A, low byte in X → C = 0 and the
+  index behind the ZP image) for `m` and the step alike.  ~−8 c64
+  resident, ~−10 c128; with it the stale "C=1: live, A its page" (c64:
+  A is not the page past the vectors; no caller reads it).
+- **B3. m65: the transition's mark in both handlers** (main.s; the
+  border review's B3, its m65 half still open): one prologue.  ~−5 m65.
+
+**Round C — comments, layout (0 B)**
+- `cia2_freeze`'s header stands above `brd_in`'s block, not its code.
+- The c128's `_printable` segment switch by raw `.ifdef`: the segment
+  macro's idiom (`SEG_XDATA_K`'s kin) instead.
+
+**Read and found sound** (no finding): `brd_in` (one gate, both
+machines), `vec_swap`'s two modes on one loop, the c128 NMI handler's
+X on its own stack, the cold start's drive (C64: in the loader's
+segment, 0 resident bytes), `$ ""`'s `@d_pf` (no cheaper telling of
+`""` from none without changing `l ""` / `s ""`), the strip's loop at
+0 B.
+
+**Rulings asked**: Go for A1, B1, B2, B3, C; A2 keep or check.
+
 ### The userland border, third review: the delta (2026-12-10, for the operator's Go)
 
 The operator: "review the entire userland border, again.  I'm afraid
