@@ -361,7 +361,11 @@ depend on this to compose repeated reads into a stream walk.
 **Out:** `define_ws_syms` registers the `workstart` symbol at `$0800`
 (fixed) and falls through into `update_workend`, which (re)defines
 the `workend` symbol at `clip_base - 1` (dynamic — tracks buffer
-growth).  Both symbols are absolute (`sym_wide = 1`).
+growth).  Both symbols are absolute (`sym_wide = 1`).  On c64
+`update_workend` also raises `ws_moved` (1): `workend` moved — the
+event the editor's status bar draws the field on
+([editor.md § Screen layout](editor.md#screen-layout)); editor.s
+shifts it out (`lsr`), nothing here reads it.
 **Clobbers:** A, X, Y, symtab ZP.
 
 **On m65 and c128** (`PLATFORM_APART`): `workstart` and `workend`
@@ -381,12 +385,13 @@ every full editor reset.  It is **not** called by `gb_init` (see
 
 ### Memory
 
-**BSS (9 bytes; 13 on m65):** the line loop's byte source `ed_src`
+**BSS (10 bytes; 9 on c128, 13 on m65):** the line loop's byte source `ed_src`
 (2, first, 2-aligned: `jmp (ed_src)` must not read its vector across
 a page on the NMOS CPUs — disk.s's `callback` rule; exported, written
 by asm_src); the copier's count `cb_cnt` (2) and CRs
 `cb_crs` (2); `gb_clip_put`'s length `cb_len` (2); `gb_clip_copy`'s
-added-CR flag `cb_cr` (1); on m65 also `ed_total_lines` (2) and the
+added-CR flag `cb_cr` (1); on c64 `ws_moved` (1, exported: editor.s);
+on m65 also `ed_total_lines` (2) and the
 clipboard's start `clip_base` (2), which c64 and c128 keep in zp.s
 (the C64's held holes `$28` and `$21`: one byte shorter at each of
 their ~60 access sites).  Read elsewhere: `ed_total_lines` (editor.s,

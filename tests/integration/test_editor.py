@@ -634,6 +634,67 @@ class TestDirtyMarker:
         assert emu.memory[self._col0(emu)] == 0xAA
 
 
+class TestStatusFields:
+    """editor.md § Screen layout: each field of the bar is drawn by the
+    event that changes it — an edit its `*` and the position, the move
+    of `workend` its four digits; no rebuild in full (the operator,
+    2026-12-10: every edit refilled the bar, a flicker on longer lines)."""
+
+    ROW = 0x0400 + 22 * 40
+    EDIT = {0} | set(range(33, 40))
+    FREE = set(range(29, 33))
+
+    def written(self, emu, key):
+        """The bar's columns a key writes: the row zeroed first, the
+        cells it left put back."""
+        before = list(emu.memory[self.ROW:self.ROW + 40])
+        for c in range(40):
+            emu.memory[self.ROW + c] = 0
+        type_keys(emu, bytes([key]))
+        cols = {c for c in range(40) if emu.memory[self.ROW + c]}
+        for c in set(range(40)) - cols:
+            emu.memory[self.ROW + c] = before[c]
+        return cols
+
+    @staticmethod
+    def gap(emu):
+        return emu.read_word(emu.sym("gap_hi")) - emu.read_word(emu.sym("gap_lo"))
+
+    def test_an_edit_draws_its_own_fields_only(self, cse_prg):
+        emu = C64Emu.prepared(*cse_prg, editor=True)
+        type_keys(emu, b"A")                 # (a fresh buffer's first byte grows it)
+        for key in (0x41, 0x42, 0x14, 0x0D, 0x41):          # A B DEL RETURN A
+            assert self.written(emu, key) == self.EDIT, hex(key)
+        assert emu.memory[self.ROW] == 0xAA                  # the `*`
+
+    def test_the_edit_that_moves_workend_draws_it(self, cse_prg):
+        emu = C64Emu.prepared(*cse_prg, editor=True)
+        type_keys(emu, b"A")                 # the first page
+        assert self.gap(emu)
+        n = 1
+        while self.gap(emu):                                 # the gap used up
+            n += 1
+            type_keys(emu, b"\r" if n % 30 == 0 else b"A")
+        base = emu.read_word(emu.sym("clip_base"))
+        assert self.written(emu, 0x41) == self.EDIT | self.FREE
+        assert emu.read_word(emu.sym("clip_base")) == base - 0x100
+        digits = "".join("0123456789abcdef"[(base - 0x101) >> s & 15] for s in (12, 8, 4, 0))
+        shown = "".join(chr(c - 0xB0 + 0x30) if c >= 0xB0 else chr(c - 0x81 + 0x61)
+                        for c in emu.memory[self.ROW + 29:self.ROW + 33])
+        assert shown == digits
+        assert self.written(emu, 0x41) == self.EDIT          # and once only
+
+    def test_a_move_outside_an_edit_is_the_rebuilds(self, cse_prg):
+        """`l` grows the buffer with no bar on screen: the entry's
+        rebuild draws workend and takes the event with it."""
+        emu = C64Emu.prepared(*cse_prg, editor=True)
+        type_keys(emu, b"A")
+        emu.jsr(emu.sym("update_workend"))
+        assert emu.memory[emu.sym("ws_moved")]
+        emu.jsr(emu.sym("ed_render"))
+        assert self.written(emu, 0x41) == self.EDIT
+
+
 # ── The line cap: editor.md § Long lines and the overflow indicator, its
 # contract matrix (editor_cap.py; m65 runs four of its cases).  Escape
 # Analysis 2026-11-21 (TODO § Records › Fixed bugs): the width was checked

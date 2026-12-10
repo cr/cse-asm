@@ -104,6 +104,12 @@ clip_base:      .res 2          ; the clipboard's start: [clip_base, buf_base),
                                 ;   below the text (gap_buffer.md); the REPL
                                 ;   i command's lower bound (BUF_END the upper)
 .endif
+.ifndef PLATFORM_APART
+        .export ws_moved        ; editor.s: the status bar's workend
+ws_moved:       .res 1          ; 1: workend moved (update_workend) — the
+                                ;   event editor.s shifts out (editor.md
+                                ;   § Screen layout)
+.endif
 cb_cnt:         .res 2          ; _xfer / gb_clip_put: a byte count
 cb_crs:         .res 2          ; _xfer: the CRs it passed
 cb_len:         .res 2          ; gb_clip_put: the clipboard's length
@@ -186,6 +192,8 @@ gb_done:
 ; and also falls-into from define_ws_syms above.
 .proc update_workend
 .ifndef PLATFORM_APART
+        lda #1                  ; the event, for the editor's bar
+        sta ws_moved
         lda clip_base           ; below the text and its clipboard
         sec
         sbc #1

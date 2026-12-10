@@ -81,7 +81,8 @@ RUN/STOP, F1–F3 and (m65) HELP ([main.md §
 Keyboard](main.md#keyboard)); with a prompt open (`ed_prompt` ≠ 0)
 every key, RUN/STOP and F1–F3 included, but HELP
 **Out:** the key's edit or move applied (§ Keystroke dispatch), the
-affected rows and status bar redrawn, KERNAL cursor synced to the
+affected rows and their fields of the status bar redrawn (§ Screen
+layout), KERNAL cursor synced to the
 editor cursor.  A refused key blips (`io_blip`) and changes nothing.
 **Clobbers:** A, X, Y, `ed_tmp`, `ed_scr`, `read_ptr`, `rp_ptr2`
 (`ed_render_status`'s), `cb_line` / `cb_s` / `cb_t` (the C= keys),
@@ -218,7 +219,8 @@ KERNAL (§ Find and go-to, § Clipboard and line moves).
 | `ed_render_line` | X = row, `ed_scr` = line start | `ed_scr` past the CR; X kept | § Rendering; at the text's end the row is all spaces; then `_sel_row` |
 | `ed_render_range` | X = from, Y = to (exclusive, ≤ `ED_ROWS`) | — | walks from `ed_top_ptr`; `ed_render_line` for each row, past the text's end too |
 | `ed_render` / `ed_render_rows` | — / X, Y | — | all `ED_ROWS` rows / a range, then the full status bar |
-| `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one; the bar is the caller's (`ed_handle_key`: the position, or RETURN's full rebuild) |
+| `ed_status_edit` | — | `ed_scr` = the status row | an edit's part of the bar (§ Screen layout): the reversed `*` in col 0; c64: `ws_moved` shifted out and, when it was set, `workend` (`ed_status_free`, bracketed as `ed_render_status`'s); clobbers A, X, Y (c64: `ed_tmp`) |
+| `ed_scroll_up` / `ed_scroll_down` | — | — | § Rendering: `_copy_row` per row, then `ed_render_range` for the new one; the bar is the caller's (`ed_handle_key`: the position, or RETURN's `ed_status_edit`) |
 | `_copy_row` | X = source row, `ed_scr` = destination row | — | the whole width; X kept |
 | `skip_one_line` | `ed_scr` | `ed_scr` (advanced); C=1 | advance `ed_scr` past one line (C=1 at the text's end or from the CR's compare: `ed_render_line`'s overflow branches on it) |
 | `skip_gap_scr` | `ed_scr` | `ed_scr` = `gap_hi` when it was `gap_lo`; C=1 at the text's end | `ed_scr`'s high byte against `BUF_END`'s (page-aligned); clobbers A |
@@ -353,14 +355,28 @@ blank — the same columns on m65.  Drawn by
   blank below line 1000, so it doubles as the separator), clamped
   at 9999; the column as two digits in cols 38–39.
 
-The status bar is rebuilt in full (`ed_render_status`) by every
-redraw that goes through `ed_render` / `ed_render_rows` — mode
-entry and most edits.  Cursor moves update only cols 33–39
-(`ed_status_pos`).  Every edit ends in `ed_render_rows` (the
-key handler's `@rows`): the rows it changed and the bar rebuilt in
-full, the reversed `*` in col 0 with it (the edit's `gb_insert` /
-`gb_backspace` has set `ed_dirty`) — RETURN on the bottom row too,
-after its scroll.
+**Each field is drawn by the event that changes it**; nothing is
+rebuilt because something else changed, and no value is kept to
+compare (the operator, 2026-12-10: an edit rebuilt the whole bar, the
+fill first — a flicker on longer lines):
+
+| Field | Changed by | Drawn by |
+|---|---|---|
+| `*` (col 0) | an edit | the edit's tail, `ed_status_edit`: the one cell, written unconditionally (the edit's `gb_insert` / `gb_backspace` has set `ed_dirty`) |
+| the position (cols 33–39) | every key that moves the cursor, an edit | `ed_status_pos` |
+| `workend` (cols 29–32, c64) | a move of `clip_base`: the buffer's growth by a page, a clipboard dropped for room, the clipboard keys | the event itself — gap_buffer.s's `update_workend` raises `ws_moved` ([gap_buffer.md § define_ws_syms / update_workend](gap_buffer.md#define_ws_syms--update_workend)), the edit's tail shifts it out and draws the four digits (`ed_status_free`) only then; the clipboard keys redraw in full.  m65, c128: fixed, never drawn again |
+| the unit and the name | `s`, `l`, `n` at the REPL | the editor's entry (the full rebuild) |
+| `q` (col 20) | F3 | main.s's `ed_render_status` |
+| the prompt field | the find / go-to prompt | its own code; the full rebuild when it ends |
+
+The full rebuild (`ed_render_status`) is the entry's, F3's, a prompt's
+end and every `ed_render` (the clipboard keys, the page keys, a
+selection's redraw); it draws `workend` itself and takes `ws_moved`
+with it, so a growth during `l` leaves nothing behind.  Every edit
+ends in the key handler's `@rows`: the rows it changed
+(`ed_render_range`), `ed_status_edit`, the position — eight cells of
+the bar, four more on the edit that moved `workend` — RETURN on the
+bottom row too, after its scroll.
 Cols 22–28 (`w:`, `workstart`, `-`) are a constant field, one
 table (`st_free`) copied by `ed_render_status`.
 

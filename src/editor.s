@@ -38,6 +38,9 @@
         .import gb_cursor_left, gb_cursor_right, gb_home, gb_at_base
         .import gb_clip_copy, gb_delete, gb_clip_put, gb_rev, cb_len
         .import update_workend
+.ifndef PLATFORM_APART
+        .import ws_moved                ; gap_buffer.s: workend moved
+.endif
 
         .import io_sync, io_blip
         .import io_utoa, dec_buf        ; cse_io.s: the status bar's position
@@ -813,13 +816,7 @@ SEG_XCODE
         bcs @free
 .endif
 .ifndef PLATFORM_APART
-        ; cols 29-32 (ed_scr the status row), cold code.  Cold code calls
-        ; ed_render_status too: inside its CCALL the bank helpers are
-        ; no-ops, where a nested CCALL's cold_leave would bank the KERNAL
-        ; in under it
-        KERNAL_BANK out
-        jsr ed_status_free
-        KERNAL_BANK in
+        jsr st_free_b           ; cols 29-32, the event taken with it
 .endif
 .ifdef PLATFORM_GEOMETRY
         rts                     ; (the position went first)
@@ -827,6 +824,38 @@ SEG_XCODE
         jmp ed_status_pos       ; tail call
 .endif
 .endproc
+
+; ── ed_status_edit — an edit's fields of the bar (editor.md § Screen
+; layout: each field drawn by the event that changes it): the reversed
+; `*` in col 0, written unconditionally — the edit set ed_dirty —, and
+; on c64 workend's digits when update_workend raised ws_moved (the
+; buffer's growth, a clipboard dropped for room).  The position is the
+; caller's (ed_status_pos).  Clobbers A, X, Y, ed_scr (c64: ed_tmp).
+.proc ed_status_edit
+        ldx ED_STATUS_ROW
+        jsr _ed_scr_row
+        lda #($2A | $80)        ; '*' reversed
+        ldy #0
+        SCR_STA ed_scr
+.ifndef PLATFORM_APART
+        lsr ws_moved            ; the event, shifted out
+        bcs st_free_b
+.endif
+        rts
+.endproc
+
+.ifndef PLATFORM_APART
+; st_free_b — workend in cols 29-32 (ed_scr the status row), ws_moved
+; cleared: ed_status_free is cold code.  Cold code calls
+; ed_render_status too: inside its CCALL the bank helpers are no-ops,
+; where a nested CCALL's cold_leave would bank the KERNAL in under it.
+st_free_b:
+        lsr ws_moved
+        KERNAL_BANK out
+        jsr ed_status_free
+        KERNAL_BANK in
+        rts
+.endif
 
 ; ── ed_render_range — render screen rows from..to ─────────────
 ; Input: X = from_row, Y = to_row (exclusive, at most ED_ROWS); rows
@@ -2533,10 +2562,10 @@ SEG_XCODE
         txa
         tay
         iny                     ; to = from + 1
-; Every edit ends here: rows X .. Y-1 and the bar rebuilt in full (its
-; `*`: the edit's gb_insert / gb_backspace set ed_dirty).
-@rows:  jsr ed_render_rows      ; (then the position once more: the
-                                ;   same cells, 3 B less than a jmp)
+; Every edit ends here: rows X .. Y-1, then the edit's own fields of
+; the bar (ed_status_edit) and the position — never the bar in full.
+@rows:  jsr ed_render_range
+        jsr ed_status_edit
 @status_repos:
         jsr ed_status_pos
         jmp @repos

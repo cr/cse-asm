@@ -19838,6 +19838,23 @@ Stale against the code, by document (each item verified both ways).  **Closed 20
 
 ### Fixed bugs
 
+- [x] (fixed 2026-12-10) **The editor rebuilt the whole status bar on
+  every edit** (the operator, the final walk: a flicker when typing or
+  deleting, on longer lines; "that was fixed a very long while ago").
+  Every edit ended in `ed_render_rows` → `ed_render_status`: the fill,
+  then every field — 40 cells (80) for a change of one.  Now each field
+  is drawn by the event that changes it (editor.md § Screen layout, the
+  table): an edit's tail draws its rows, `ed_status_edit` (the `*`,
+  unconditionally) and the position; `workend` (c64) by its own event —
+  `update_workend` raises `ws_moved`, the edit's tail shifts it out and
+  draws the four digits only then (the buffer's growth by a page, a
+  clipboard dropped for room), a full rebuild takes it along.  No value
+  kept, none compared.  An edit writes 8 cells of the bar, 12 on the
+  one that moves `workend`.  Tests: test_editor.py `TestStatusFields`
+  (3, red before); the c128 checked by hand on C128Emu (40 and 80
+  columns: col 0 and the position).  +32 / +17 / +17 B → 20 635 /
+  30 157 / 23 706.
+
 - [ ] **Upstream (to file): the MEGA65's C128 core does not report the
   40/80 key after a boot with the key down** (the final walk, 2026-12-09;
   CSE's side documented: README § On the C128, the keys table).  The
