@@ -674,6 +674,27 @@ decided item by item at the cycle's Step 1 (the C64's bound, above).
   RUN/STOP still held is read as the editor toggle after the redraw.
   Both belong to the RUN/STOP rethink's part A (what a held RUN/STOP
   means on arrival at the prompt).
+- [ ] **v1.3 — the source editor's suggestions, issue #8**
+  (cr/cse-asm#8, filed 2026-12-02 against v1.1.1; the operator,
+  2026-12-10: "We will not address all of them" — each to be weighed
+  at its own Step 1).  None is in v1.2; what each would touch:
+  1. *Tab stops set at run time* (`Z 10 18 1F`, the autoboot setting
+     them as it sets the colours).  Today one width for every stop,
+     fixed at build time: `make TAB_WIDTH=N` (e1297df5, 2026-04-07;
+     editor.md § Tab character), shared by the editor and the
+     assembler's columns.
+  2. *A default stop for new lines* (`Z 10* 18 1F`): today a new line
+     opens with one tab (the smart indent).
+  3. *Word movement* — MEGA+A / MEGA+S suggested (C=+A / C=+S on the
+     C64 and C128); both free today.
+  4. *A remembered goal column* for UP / DOWN, changed only by LEFT /
+     RIGHT; today the shorter line's column becomes the target
+     (editor.md § Key dispatch: "there is no remembered goal column").
+  5. *The smart colon strips every leading tab*, not one
+     (`_strip_label_tab`; editor.md § Smart colon).
+  6. *A label only when the name meets the colon* — `text :` (a
+     mistyped `;`) is not a label; today any `:` typed at a line's end
+     outside a comment runs the smart colon.
 - [ ] **For a later follow-up, if it becomes a problem — the MEGA65's
   freezer under RESTORE hammering** (the operator, 2026-12-10): on the
   MEGA65 hammering RESTORE opens the freezer now and then (the
