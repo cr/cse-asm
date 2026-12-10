@@ -4222,13 +4222,27 @@ otherwise (the CIAs' timers, the vectors on c64 and c128).
 **The code's delta against the matrix** (replaces rounds A1 and B1
 below; each its own loop, a test first, the hardware check before the
 round closes):
-- [ ] **B3 at its place** (all three): the timers stopped as soon as
+- [x] (done 2026-12-10, the hardware check pending) **B3 at its place**
+  — `cia2_freeze` the capture's first call (c64 in BORDER with its own
+  port bracket, c128 `take_break`'s head, m65 inside the hold before
+  the `EOM`), `CIA2_THAW` the way out's last act after the lifted mark
+  (c64 a port bracket in BORDER, A and `$01` on the stack: a break
+  inside resumes through it; c128 after the RCR write; m65 in the
+  hold); a fresh start freezes once more — the premise — so the thaw
+  takes no mode; `cia2_thaw`, its stack peek's successor `lsr`, and
+  `c128_break` are gone.  Tests: `test_the_timers_stop_first_and_start_last`
+  on the three machines (red before); the c64's NMI sweep of the
+  resume now expects breaks from the lifted mark on, each resumed
+  through; test_repl_disk's `l … 1/0` no longer zeroes `$C000` (CSE's
+  code on the debug build: it passed by layout).  +14 / +1 / −8 B
+  (20 653 / 30 143 / 23 697).
+  *As first filed*: the timers stopped as soon as
   B2 has the I/O in view — m65 inside the stub's hold, c128 at
   `take_break`'s head, c64 inside the NMI entry's port bracket and one
   of the BRK entry's own — and started again as the last act of a
   resume, after B1's mark is lifted.  Today: stopped after B8, started
   before B14.
-- [ ] **B4 after B3**: one acknowledgement there; the transition's
+- [x] (done 2026-12-10, with B3) **B4 after B3**: one acknowledgement there; the transition's
   `$DD0D` read of 6bb74836 goes (no tick can land in a transition);
   the key wait's read stays for the sources that cannot be stopped.
 - [ ] **B5 on c64 and c128**: `$0314–$0319` out at a break, CSE's in

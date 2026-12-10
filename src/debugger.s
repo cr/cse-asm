@@ -624,6 +624,7 @@ _SUS_P    = $0100 + 1 + _SUS_RET + FRAME_DEPTH  ; stacked P, indexed by SP
 ; then falls into save_userland_state (the frame one jsr deep).  Every
 ; configuration resumes (PLAT_TO_USER leaves through the KERNAL's $FF33).
 take_break:
+        jsr cia2_freeze         ; B3, B4: the program's timers first
         lda irq_rcr
         sta um_rcr
         ldx #1                  ; the pointer's bank (P0H), then its page
@@ -635,6 +636,9 @@ take_break:
         bpl @p0
 .endif
 save_userland_state:
+.ifdef PLATFORM_C64
+        jsr cia2_freeze         ; B3, B4: the program's timers first (its
+.endif                          ;   own port bracket: the program's $01)
         ; 1. Extract CPU + KERNAL push frame.
         ; Called via jsr — 2 extra bytes (return addr) sit on top of
         ; the interrupt frame.  tsx gives SP at function entry (after
@@ -686,8 +690,7 @@ save_userland_state:
         ; stub captured the port and the map; the rest of the bank
         ; state is the kernel's to swap (bank_state_swap, below).
 .ifdef PLATFORM_C64
-        jsr zp_exchange             ; then the program's CIA2 timers and
-        jsr cia2_freeze             ;   font selection
+        jsr zp_exchange             ; then the program's font selection
         ; fall into font_swap
 ; font_swap (c64) — the font selection: $D018, $DD00's VIC bank bits
 ; (bits 1-0; the serial lines kept) and the SHIFT+C= lock $0291, the
@@ -712,8 +715,8 @@ font_swap:
         rts
 .endif
 .ifdef PLATFORM_C128
-        jsr zp_exchange             ; then the program's CIA2 timers, CSE's
-        jmp c128_break              ;   $D030, font and keys' lengths
+        jsr zp_exchange             ; then CSE's $D030, font and keys' lengths
+        jmp c128_swap
         SEG_XCODE                   ; (KERNAL-free: XHIGH, out of the packed area)
 ; c128_swap — swap $D030, the font selection (um_font) and the function
 ; keys' ten lengths (bank 0's PKYBUF) with um_d030 / um_font / um_fkeys;
@@ -723,8 +726,6 @@ font_swap:
 ; CSE's $7E (c128_mem.json); an NMI inside is copy_1000's case (C4).
 ; Not through the screen cells' entries: in 80 columns they reach the
 ; VDC (C7b).  Entered with RCR_CSE.  Clobbers A, X, Y.
-c128_break:                     ; save_userland_state's tail
-        jsr cia2_freeze
 c128_swap:
         ldx um_d030
         lda CLK_D030
@@ -823,6 +824,8 @@ bank_state_swap:
         sta um_spd              ;   before vic_reset sets CSE's
         lda VIC4_CTRL_C
         sta um_spd + 1
+        jsr cia2_freeze         ; B3, B4, inside the hold (CSE's $D030: the
+                                ;   CIAs in view): no tick reaches a transition
         M45_EOM                 ; the break's hold ends here (the stub's MAP
                                 ;   opened it): CSE's vectors, record and
                                 ;   $D030 are in place; the KERNAL call
@@ -830,9 +833,7 @@ bank_state_swap:
         sec
         KCALL SYSFLAGS
         sta um_sysflags
-        jmp cia2_freeze         ; the CIAs in view under CSE's $D030: the
-                                ;   program's CIA2 timers (no deeper stack:
-                                ;   a break's depth is counted)
+        rts
 
 ; ── um_layout_live (m65) ─────────────────────────────────────────────
 ; The program's saved text layout := the live one (vic_sel's layout
@@ -906,9 +907,9 @@ _rtu_body:                      ;   start's state is the REPL's to set:
         sta in_userland         ;   NMI is ignored (the patches; c64 the ZP
                                 ;   swap, m65 the program's SYSFLAGS) — not
                                 ;   cse_refresh with the breakpoints patched
-        jsr cia2_thaw           ; a resume's CIA2 timers back (C = 0); a
-                                ;   tick in the transition is acknowledged
-                                ;   there (main.md § NMI dispatch)
+        bcc :+                  ; a fresh start: the timers as they stand —
+        jsr cia2_freeze         ;   stopped — are its premise (um_cia); the
+:                               ;   way out's last act starts what um_cia holds
         jsr patch_all
 .ifdef PLATFORM_C128
         jsr c128_swap           ; the program's $D030, keys' lengths, font
@@ -960,17 +961,26 @@ _rtu_body:                      ;   start's state is the REPL's to set:
 
         PLAT_TO_USER            ; platform_layer.md § User transitions
 
-        .pushseg                ; (the kernel's port or map at both calls:
-        SEG_XCODE               ;   CODE; c128 XCODE, out of the packed area)
-; ── cia2_freeze / cia2_thaw — the program's CIA2 timers (debugger.md
-; § The program's CIA2 timers).  cia2_freeze, at every hand-over from
-; the program: $DD0E / $DD0F into um_cia, back with START clear, $DD0D
-; read once (what was pending dropped: CIA2 lets go of /NMI).  Clobbers
-; A, X.
-; cia2_thaw, run_user's, in the transition, C = MODE_JUMP: at a resume
-; (C = 0) um_cia back; a fresh start writes nothing — the timers stay
-; stopped.  The CIAs in view (the kernel's port or map).  Clobbers A, X.
+        .pushseg
+        SEG_XCODE               ; c128: XCODE (the stub's $7E shows it), m65: CODE
+.ifdef PLATFORM_C64
+        SEG_BORDER              ; c64: under the program's port
+.endif
+; ── cia2_freeze — the border's rows B3 and B4 (platform_layer.md § The
+; border; debugger.md § The program's CIA2 timers): $DD0E / $DD0F into
+; um_cia, back with START clear — the timers stop where they stand —,
+; then $DD0D read once (what was pending dropped, CIA2 lets go of
+; /NMI).  The first step of the capture; at a fresh start it makes the
+; stopped timers the premise.  c64: the I/O in for it, $01 put back.
+; The way out's last act is its mirror, CIA2_THAW (platform.inc).
+; Clobbers A, X.
 cia2_freeze:
+.ifdef PLATFORM_KERNAL_BANKED
+        lda CPU_PORT
+        pha
+        ora #%00000111
+        sta CPU_PORT
+.endif
         ldx #1
 @f:     lda CIA2_CRA,x
         sta um_cia,x
@@ -979,15 +989,11 @@ cia2_freeze:
         dex
         bpl @f
         bit CIA2_ICR
+.ifdef PLATFORM_KERNAL_BANKED
+        pla
+        sta CPU_PORT
+.endif
         rts
-cia2_thaw:
-        bcs @r                  ; a fresh start: stopped
-        ldx #1
-@t:     lda um_cia,x
-        sta CIA2_CRA,x
-        dex
-        bpl @t
-@r:     rts
         .popseg
 
 ; ── brk_stub ────────────────────────────────────────────────────────

@@ -1441,3 +1441,31 @@ def test_a_break_stops_the_programs_cia2_timers(s):
     assert list(s.peek(0x3100, 2)) == [0x11, 0x01]
     s.type("j $3200")
     assert list(s.peek(0x3102, 2)) == [0x10, 0x00]
+
+
+def test_the_timers_stop_first_and_start_last(s):
+    """platform_layer.md § The border, rows B3 and B14, rule 1: the
+    program's timers stop before anything of the program's is swapped
+    — inside the break's hold — and start again as the last act of a resume, the
+    transition's mark lifted (inside the resume's hold, in_userland $80)."""
+    e = s.e
+    io, cpu = e.memory.io, e._cpu
+    s.poke(0x3000, list(CIA_PROG))
+    s.start("j $3000")
+    seen = False
+    for _ in range(400_000):
+        e.run_steps(1)
+        seen = seen or bool(io[0xD0E] & 1)
+        if seen and not io[0xD0E] & 1:
+            break
+    assert seen and not io[0xD0E] & 1, "never stopped"
+    assert cpu.map_latch, "stopped after the break's hold"
+    s.idle()
+    s.start("c")
+    for _ in range(400_000):
+        e.run_steps(1)
+        if io[0xD0E] & 1:
+            break
+    assert io[0xD0E] & 1, "never started again"
+    assert cpu.map_latch and s.v("in_userland") == 0x80, "started outside the hold"
+    s.idle()

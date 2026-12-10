@@ -675,3 +675,28 @@ def test_a_break_stops_the_programs_cia2_timers(at_prompt):
     assert (ram[0x3100], ram[0x3101]) == (0x11, 0x01)
     type_line(emu, "J 0F.3200")
     assert (ram[0x3102], ram[0x3103]) == (0x10, 0x00)
+
+
+def test_the_timers_stop_first_and_start_last(at_prompt):
+    """platform_layer.md § The border, rows B3 and B14, rule 1: the
+    program's timers stop before anything of the program's is swapped
+    — before the zero-page exchange — and start again as the last act of a resume, the
+    transition's mark lifted (in_userland $80)."""
+    emu = at_prompt
+    emu.memory.load(0, 0x3000, CIA_PROG)
+    io, phys = emu.memory.io, emu.memory.phys
+    zp, iu = emu.sym("zp_exchange"), 0x10000 + emu.sym("in_userland")
+    emu.inject_keys(b"J 0F.3000\r")
+    emu.run_until(zp, max_cycles=40_000_000)         # the way out's exchange
+    emu.run_steps(1)
+    emu.run_until(zp, max_cycles=40_000_000)         # the break's
+    assert (io[0xD0E] & 1, io[0xD0F] & 1) == (0, 0), "the timers run into the swap"
+    idle(emu, 40_000_000)
+    emu.inject_keys(b"C\r")
+    for _ in range(400_000):
+        emu.run_steps(1)
+        if io[0xD0E] & 1:
+            break
+    assert io[0xD0E] & 1, "never started again"
+    assert phys[iu] == 0x80, "started inside the transition"
+    idle(emu, 40_000_000)

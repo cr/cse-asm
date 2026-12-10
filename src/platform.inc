@@ -587,12 +587,31 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
 ; and the second MAP's operands (offsets, masks) pushed for stub_user;
 ; E (cle) when reg_p's bit 5 is clear; the megabyte operands in A X Y
 ; Z; into the stub.
+; CIA2_THAW — the border's row B3 on the way out, its last act: the
+; program's timer controls back (um_cia, debugger.s; cia2_freeze's
+; mirror).  The CIAs in view.  Clobbers A.
+.macro CIA2_THAW
+        lda um_cia
+        sta CIA2_CRA
+        lda um_cia + 1
+        sta CIA2_CRA + 1
+.endmacro
+
 .macro PLAT_TO_USER
   .ifdef PLATFORM_C64
         ldx reg_x
         ldy reg_y
         lda reg_a
         asl in_userland             ; IU_TRANSIT -> $80 (userland)
+        pha                         ; B3, last: the program's timers, the
+        lda CPU_PORT                ;   I/O in for it (the program's port);
+        pha                         ;   a break in here resumes into it
+        ora #%00000111              ;   (A and $01 are on the stack)
+        sta CPU_PORT
+        CIA2_THAW
+        pla
+        sta CPU_PORT
+        pla
         rti
   .endif
   .ifdef PLATFORM_C128              ; the program's page-0 pointer (high,
@@ -612,7 +631,8 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
         lda um_rcr
         sta MMU_RCR
         asl in_userland
-        jmp INT_EXIT
+        CIA2_THAW                   ; B3, last (CODE and the I/O in view
+        jmp INT_EXIT                ;   under any RCR; A X Y are in the frame)
   .endif
   .ifdef PLATFORM_M65
         lda #MAP_CSE_A              ; the hold: the CSE map onto itself
@@ -627,6 +647,7 @@ ATTR_80         = $F1               ; the editor's current attribute: the colour
                                     ;   reaches CSE's INMI after it)
         lda #$80
         sta in_userland
+        CIA2_THAW                   ; B3, last, inside the hold (CSE's $D030)
         lda um_d030
         sta D030_ROMBANK
         lda VIC4_CTRL_C             ; its speed: VFAST ($D054 bit 6) merged

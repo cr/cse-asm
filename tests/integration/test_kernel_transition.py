@@ -541,8 +541,10 @@ class TestNmiDuringATransition:
     def test_on_the_resume_path(self, session):
         """The NMI breaks exactly at the steps before the reference run
         first holds in_userland = $40 (refreshing the prompt, the
-        session kept) and at the transition's last instruction, the
-        `rti` (a break there resumes through it); between, ignored."""
+        session kept) and from the lifted mark on — the timers' thaw,
+        the way out's last act (platform_layer.md § The border, B3),
+        and the `rti`: a break there resumes through them; between,
+        ignored."""
         s, e = session, session.e
         self._broke(s)
         s.idle()
@@ -561,8 +563,9 @@ class TestNmiDuringATransition:
                 at.append(k)
                 continue
             assert self._state(c) == want, f"NMI at step {k}"
-        assert at == [k for k in ks if k < start] + [len(pcs) - 1], \
-            f"broke at {at}, $40 from step {start} to {len(pcs) - 2}"
+        lifted = iu.index(0x80, start)
+        assert at == [k for k in ks if k < start or k >= lifted], \
+            f"broke at {at}, $40 from step {start} to {lifted - 1}"
         self._check_breaks(s, broke)
 
 
@@ -1836,3 +1839,29 @@ def test_a_break_stops_the_programs_cia2_timers(session):
     assert (m[0xDD0E], m[0xDD0F]) == (0x10, 0x00), "running after the program's end"
     s.type("j $3200")
     assert (m[0x3102], m[0x3103]) == (0x10, 0x00), "a fresh start inherited them"
+
+
+def test_the_timers_stop_first_and_start_last(session):
+    """platform_layer.md § The border, rows B3 and B14, rule 1: the
+    program's timers stop before anything of the program's is swapped
+    — before the zero-page exchange — and start again as the last act of a resume, the
+    transition's mark lifted (in_userland $80)."""
+    s, e = session, session.e
+    m, io = e.memory, e._mem.io
+    for i, b in enumerate(CIA_PROG):
+        m[0x3000 + i] = b
+    zp, iu = e.sym("zp_exchange"), e.sym("in_userland")
+    s.start("j $3000")
+    e.run_until(zp, max_cycles=4_000_000)            # the way out's exchange
+    e.run_steps(1)
+    e.run_until(zp, max_cycles=4_000_000)            # the break's
+    assert (io[0xD0E] & 1, io[0xD0F] & 1) == (0, 0), "the timers run into the swap"
+    s.idle()
+    s.start("c")
+    for _ in range(200_000):
+        e.run_steps(1)
+        if io[0xD0E] & 1:
+            break
+    assert io[0xD0E] & 1, "never started again"
+    assert m[iu] == 0x80, "started inside the transition"
+    s.idle()

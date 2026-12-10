@@ -546,8 +546,10 @@ class TestBadArguments:
         assert emu.drive(8).names() == []
 
     def test_load_reads_nothing(self, emu):
-        emu.drive(8).put("FOO.", b"\x00\xc0\x01\x02\x03")
-        emu.memory[0xC000:0xC003] = [0, 0, 0]
+        # (a workspace address: $C000, the file's old one, lies inside
+        # CSE's code on the debug build — zeroing it broke whatever ran there)
+        emu.drive(8).put("FOO.", b"\x00\x30\x01\x02\x03")
+        emu.memory[0x3000:0x3003] = [0, 0, 0]
         run(emu, 'l "foo" 1/0')
         assert any(r.startswith(";?expr div0") for r in rows(emu)), rows(emu)
-        assert emu.memory[0xC000:0xC003] == [0, 0, 0]
+        assert emu.memory[0x3000:0x3003] == [0, 0, 0]
