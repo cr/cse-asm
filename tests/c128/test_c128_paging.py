@@ -35,10 +35,11 @@ def tap(emu, cell):
     kb = emu.cia1
     kb.extra.add(cell)
     if cell == NO_SCROLL:
-        was = emu.memory[emu.sym("pg_on")] & 0x80
-        for _ in range(30):
+        on = 0x10000 + emu.sym("pg_on")             # RAM 1's cell: the CPU's
+        was = emu.memory.phys[on] & 0x80            #   view may be the KERNAL's
+        for _ in range(30):                         #   bank mid-call
             emu.run_steps(10_000)
-            if emu.memory[emu.sym("pg_on")] & 0x80 != was:
+            if emu.memory.phys[on] & 0x80 != was:
                 break
         kb.extra.discard(cell)
         emu.run_steps(400_000)                  # the flash, to its end
