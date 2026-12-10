@@ -66,7 +66,11 @@ doc pass (the operator's ruling 2).
 - [ ] **Merge `dev` → `main` by pull request** and tag `v1.2`
   (`main` is at v1.1.1; [build_system.md § Release
   pre-flight](build_system.md#release-pre-flight)).
-- [ ] **Reconcile `origin/dev`'s five old TODO commits before any
+- [x] (settled, checked 2026-12-10: `origin/dev` is 2e8d2904, an
+  ancestor of the local `dev` — the remote was replaced by the pushes
+  since; the five commits live only on the local branch
+  `dev-before-rebase-onto-1.1.1`, TODO-only, nothing to merge)
+  **Reconcile `origin/dev`'s five old TODO commits before any
   push**: 945caf5f, 2128953e, 7932a047, 7dee201b, fe62a30e (the v1.2
   roadmap's first drafts, 2026-11-29/30) are on `origin/dev` and not
   on the local `dev`; their content is in today's § v1.2 — roadmap.
