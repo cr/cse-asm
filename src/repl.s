@@ -3326,8 +3326,11 @@ zp_stage_prep_addr:                     ; convenience entry: load
 ; zp_ea — zp_peek / zp_poke's effective address rp_ptr2 + Y (16-bit,
 ; wrapping past $FFFF to $00xx as (rp_ptr2),y does): X its low byte,
 ; A its page; C=0 in the save range [ZP_SAVE_LO, ZP_SAVE_LO +
-; ZP_SAVE_LEN) — the byte is userland_zp_buf - ZP_SAVE_LO,x —, C=1
-; live (c128: also a raw bank 11.-13.'s page 0, their own).  Keeps Y.
+; ZP_SAVE_LEN) and for $0314-$0319, the program's interrupt vectors
+; (um_vec, behind the ZP image) — the byte is userland_zp_buf -
+; ZP_SAVE_LO,x —, C=1 live (c128: also a raw bank 11.-13.'s page 0 and
+; page 3, their own; c128 only: A and X still the address's, for
+; acc_space — on c64 A is not the page past the vectors).  Keeps Y.
   .ifdef PLATFORM_C128
         .pushseg
         .segment "XCODE"                ; KERNAL-free: out of the packed area
@@ -3398,7 +3401,7 @@ zp_ea:
         rts
 .else
 .ifndef INTROSPECT
-        jsr zp_ea                       ; C=1: live, A its page
+        jsr zp_ea                       ; C=1: live (c128: A its page)
         bcs @live
         lda userland_zp_buf - ZP_SAVE_LO,x
         rts
@@ -3457,7 +3460,7 @@ zp_ea:
 .endif
 .ifdef PLATFORM_ZP_SWAP
         pha
-        jsr zp_ea                       ; C=1: live, A its page
+        jsr zp_ea                       ; C=1: live (c128: A its page)
         bcs @pop
         pla
         sta userland_zp_buf - ZP_SAVE_LO,x

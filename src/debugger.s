@@ -975,14 +975,6 @@ _rtu_body:                      ;   start's state is the REPL's to set:
 .ifdef PLATFORM_C64
         SEG_BORDER              ; c64: under the program's port
 .endif
-; ── cia2_freeze — the border's rows B3 and B4 (platform_layer.md § The
-; border; debugger.md § The program's CIA2 timers): $DD0E / $DD0F into
-; um_cia, back with START clear — the timers stop where they stand —,
-; then $DD0D read once (what was pending dropped, CIA2 lets go of
-; /NMI).  The first step of the capture; at a fresh start it makes the
-; stopped timers the premise.  c64: the I/O in for it, $01 put back.
-; The way out's last act is its mirror, CIA2_THAW (platform.inc).
-; Clobbers A, X.
 .ifdef PLATFORM_ZP_SWAP
 ; ── brd_in — the border's gate on the way in (platform_layer.md § The
 ; border): B1 the transition marked, B3 / B4 the program's timers
@@ -1009,6 +1001,14 @@ vec_swap:
         bpl @v
         rts
 .endif
+; ── cia2_freeze — the border's rows B3 and B4 (platform_layer.md § The
+; border; debugger.md § The program's CIA2 timers): $DD0E / $DD0F into
+; um_cia, back with START clear — the timers stop where they stand —,
+; then $DD0D read once (what was pending dropped, CIA2 lets go of
+; /NMI).  The first step of the capture; at a fresh start it makes the
+; stopped timers the premise.  c64: the I/O in for it, $01 put back.
+; Its mirror on the way out is CIA2_THAW (platform.inc).
+; Clobbers A, X.
 cia2_freeze:
 .ifdef PLATFORM_KERNAL_BANKED
         lda CPU_PORT
