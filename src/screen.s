@@ -6,7 +6,7 @@
         .include "platform.inc"
         .export restore_colors, reset_screen
         .export newline
-        .export pg_rows, pg_vec, pg_wait        ; the paging (screen.md § Paging)
+        .export pg_rows, pg_jmp, pg_wait        ; the paging (screen.md § Paging)
 .ifdef PLATFORM_NOSCROLL
         .export pg_poll, pg_on
 .endif
@@ -104,7 +104,8 @@ SCR_H     = SCREEN_HEIGHT
         .segment "BSS"
 pg_rows:      .res 1            ; paging: the rows left before a stop (the
                                 ;   prompt and a stop set it; 0 counts 256)
-pg_vec:       .res 2            ; the stop's RUN/STOP exit (main.s cse_stop)
+pg_jmp:       .res 3            ; the stop's RUN/STOP exit: `jmp cse_stop`,
+                                ;   main.s's cold start writes it
 pg_key:       .res 1            ; the stop's key
 .ifdef PLATFORM_NOSCROLL
 pg_on:        .res 1            ; bit 7: the stops (paging); 0, the free run (the default)
@@ -1077,7 +1078,7 @@ cursor_row:
 ; pg_stop — the page stop (screen.md § Paging): `>` in the screen's
 ; bottom right corner, a key waited for, the corner as it was.  The
 ; next page is LAST_ROW rows; LINE FEED ($0A) makes it one; RUN/STOP
-; leaves through pg_vec (main.s cse_stop: the command ends).  The key
+; leaves through pg_jmp (main.s cse_stop: the command ends).  The key
 ; is the keyboard's whatever the input channel (KBD_IN), and read with
 ; the KERNAL in whatever the caller holds (c64: cold rows).  With NO
 ; SCROLL's free run (pg_on clear) no stop; switched there at the stop,
@@ -1132,12 +1133,8 @@ pg_got:   sta pg_key
         beq :+
         cmp #$51
         bne pg_ret
-:       lda pg_vec + 1          ; to pg_vec by rti (its exact address, no
-        pha                     ;   jmp (abs): the vector may lie across
-        lda pg_vec              ;   a page edge)
-        pha
-        php
-        rti
+:       jmp pg_jmp              ; main.s's cse_stop (screen.s cannot
+                                ;   import it: the cell's jmp)
 pg_ret:     rts
 ; the corner's cell: _io_scr (m65: and _io_col) the last row's, Y the
 ; last column.  Clobbers A, X.

@@ -463,10 +463,10 @@ at 0, before the row advances, `pg_stop`:
   wait is `pg_wait`: `GETIN` until a key.
 - **What the key does**: LINE FEED (`$0A`: the c128's key; CTRL+J
   elsewhere) — one more row (`pg_rows` := 1); RUN/STOP or `q` (`$51`)
-  — the command ends: to `pg_vec`, main.s's `cse_stop`, by `rti` with
-  the vector's address pushed (no `jmp (abs)`: the vector may lie on a
-  page's last byte; the vector is `_main`'s:
-  screen.s does not import upward); any other key — the next
+  — the command ends: `jmp pg_jmp`, a `jmp cse_stop` cell in this
+  module's BSS that `_main` writes (screen.s does not import upward;
+  until Code review 13 a vector pushed for an `rti`, which a `jmp
+  (abs)` on a page's last byte forbade); any other key — the next
   screenful.
 - **The switch** (`PLATFORM_NOSCROLL`: every platform) is `pg_on`
   bit 7 — set, the stops (paging); clear, no stop (the free run), the
@@ -579,7 +579,7 @@ and c128) — the `newline` scroll's source row pointer (c128: its 40
 columns' copy); the destination row pointer is cse_io's transient
 `_io_scr`.  The m65 scroll copies by DMA: no `scr_src` there.
 
-**BSS (9 bytes; 37 on m65, 11 on c128):** the paging's `pg_rows` (1), `pg_vec` (2), `pg_key` (1), its switch's `pg_on` (1) and `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
+**BSS (10 bytes; 38 on m65, 12 on c128):** the paging's `pg_rows` (1), `pg_jmp` (3: `jmp cse_stop`), `pg_key` (1), its switch's `pg_on` (1) and `pg_up` (1) ([§ Paging](#paging)); `theme_border` (1), `theme_bg` (1),
 `theme_fg` (1), c128 then `theme_vbg` (1), `theme_vfg` (1) — in this
 order (the REPL's `C` indexes them; screen.s and repl.s assert it) —
 runtime color theme, set by `theme_init`, rewritten

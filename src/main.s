@@ -82,7 +82,7 @@
 .ifdef PLATFORM_M65
         .import pal_own                 ; screen.s: CSE's palette bank (M5)
 .endif
-        .import pg_vec                  ; screen.s: the page stop's RUN/STOP exit
+        .import pg_jmp                  ; screen.s: the page stop's RUN/STOP exit
 .ifdef PLATFORM_NOSCROLL
         .import pg_poll, pg_rows        ; screen.s: NO SCROLL, the paging's switch
 .endif
@@ -348,10 +348,12 @@ _main:
         jsr set_speed           ; the KERNAL's display kept: 2 MHz with
 .endif                          ;   the VDC (C6)
 
-        lda #<cse_stop          ; the page stop's RUN/STOP exit (screen.md
-        sta pg_vec              ;   § Paging: screen.s cannot import it)
+        lda #$4C                ; the page stop's RUN/STOP exit, `jmp
+        sta pg_jmp              ;   cse_stop` (screen.md § Paging:
+        lda #<cse_stop          ;   screen.s cannot import it)
+        sta pg_jmp+1
         lda #>cse_stop
-        sta pg_vec+1
+        sta pg_jmp+2
 
         ; ── 4. Install interrupt hooks BEFORE any bank-out ──
         jsr setup_interrupts
@@ -597,7 +599,7 @@ run_line:
 ; kernel's calls.  Falls through into main_loop_top (saves the
 ; trailing `jmp`).
 ; ── cse_stop — RUN/STOP at a page stop (screen.s pg_stop, through
-; pg_vec): the command ends where it is — abandoned as a redraw abandons
+; pg_jmp): the command ends where it is — abandoned as a redraw abandons
 ; it (abandon), the screen kept —, a fresh row, the prompt.  The key is
 ; still down: stop_cooldown, so its repeat is no RUN/STOP of the REPL's.
 cse_stop:

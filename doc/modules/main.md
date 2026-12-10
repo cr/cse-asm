@@ -381,7 +381,7 @@ Callers: `cse_recover`, `cse_end_debug`, `repl.s`'s `R`, and on m65 `take_break_
 
 ### cse_stop
 RUN/STOP at a page stop ([screen.md § Paging](screen.md#paging)),
-reached through `pg_vec`, which cold init sets: SP := `reg_sp`, as
+reached through `pg_jmp` (a `jmp cse_stop` cell in screen.s's BSS), which cold init writes: SP := `reg_sp`, as
 `cse_refresh`; `abandon` — `refresh_body`'s first half: the state, the
 KERNAL in, the dispatch's and the key chain's flags, an assembly's CPU
 (`asm_abort`), a transfer's channel and file (`disk_abort`) —; a fresh
