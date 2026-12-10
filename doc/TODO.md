@@ -4221,11 +4221,22 @@ and two of them hide a bug (A1, A2).  No code of the reverted
   (`$8C`, the same matrix cell) toggles and its code is not dropped.
   To check on C64Emu first; fix where a reader takes it.  ~0.
 - **A4. The step and `m` disagree in a program's wider common RAM**
-  (c128, pre-existing): the step's vector read (`peek_p0` →
-  `peek_live`: `FAR_USER`, the configuration alone) lacks `acc_space`'s
-  common-RAM lens, which `m` has.  To check reachability; the fix is
-  one read path for both (`zp_ea` / `acc_space` taking the pointer as a
-  parameter), most of `peek_p0` gone.  c128 ~−30.
+  (c128, pre-existing) — **refuted 2026-12-10** on C128Emu: a program
+  with a 16 K common bottom in bank 1, stepped over `jmp ($2100)` from
+  RAM 1, follows RAM 0's vector as `m` shows it (`FAR_USER` applies the
+  program's common RAM).  Left: a vector in pages 2–3 while the program
+  has common RAM off, which only `acc_space`'s raw read reaches — a
+  corner, not worth moving `acc_space` below repl.s.  Found on the way:
+  the next bullet.
+
+- **A5 (new). A breakpoint in a program's wider common RAM fires again
+  on `t`** (c128, pre-existing; found 2026-12-10 testing A4): with the
+  program at `$D506` = `$07` (16 K common) and RAM 1 selected, `b
+  $200c` (stored as `10.200c`) breaks, and `t` from it breaks at once
+  again (`; brk 1 at $200c`) — stepping off the breakpoint never
+  happens.  The step's own-breakpoint match goes through the program's
+  configuration (RAM 1) without the common-RAM lens.  Not fixed in this
+  round: its own loop (the match, a test), for the operator.
 
 **Round B — structure: the fix-on-fix shapes**
 - **B1. `pg_rows`: one owner.**  Three writers undo each other —
