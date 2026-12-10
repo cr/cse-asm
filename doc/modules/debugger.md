@@ -94,7 +94,7 @@ the KERNAL's bank 0, `um_p0` the physical page 0 (its bank byte `$F0`, as
 `a` and `cse_recover` seed again (`seed_c128`, exported with
 `c128_premise` for repl.s).  The **start state** is the rest state
 with bank 15 set — `M N`'s setter, `reg_cfg` = `$00`
-(`c128_premise.json`: `RUN` leaves `$00`) — and the port's seed again;
+(`c128_premise.json`: `SYS` starts in `$00`) — and the port's seed again;
 `g` and a cold step at a 16-bit address set it — the REPL's work,
 before the start is requested — and keep the view they found in
 `um_view` (the five cells' copy) until the program is over (§ `j` /
@@ -217,7 +217,7 @@ the far start's `MAP` X in `um_map` and `um_kmap` (§ run_user).
 `um_vec` and `um_vic` keep what `bank_state_swap` captured: the
 cold start's vectors (CSE has the machine), the screen's border and
 background (CSE's theme) and `$D070` = `$FF` (every return's
-`vic_reset`) — what `RUN` would leave —, but for the character
+`vic_reset`) — what `SYS` from BASIC hands over —, but for the character
 pointer: CSE's with `$D069`'s bit 3 clear, `$0800` lower, the boot's
 upper-case/graphics set (`$0E` / `$8E` move it so:
 `m65_machine.json`).
@@ -282,7 +282,7 @@ goes back (`um_sysflags`): a KERNAL call, made before the hold and
 inside the transition.
 A fresh start (`MODE_JUMP`) installs the saved bank state as it
 finds it: `g`, a cold step and a far start have seeded it (§
-seed_bank_state) and begin as a `RUN` does, a plain `j` begins in
+seed_bank_state) and begin as `SYS` does, a plain `j` begins in
 what the last run or `M` left (§ `j` / `g`).
 
 **On c128** (C3a): as c64 — `sei`, `in_userland := $40`,

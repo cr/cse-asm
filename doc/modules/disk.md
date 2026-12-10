@@ -457,7 +457,7 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   the transfer: a drive that answers its fast-serial handshake, as a
   1571 in C128 mode does, gets the fast path, a 1541 the slow one; CSE's
   calls are the same either way.  C128Emu's virtual drive is a 1541
-  (the slow path, `$0A1C` as `RUN` leaves it, `$00`); `x128`'s
+  (the slow path, `$0A1C` as `SYS` hands it over, `$00`); `x128`'s
   true-drive 1571 with the D71 runs the KERNAL's fast one (Tier X).
 - **`ST`** is the KERNAL's cell `$90` in physical page 0, CSE's zero
   page as the KERNAL's (`PLATFORM_ST_CELL`,
@@ -497,8 +497,8 @@ The c64's bodies, on the C128 KERNAL's jump table through `KCALL`
   holds the space, `$00` a CPU address).
 - **The listing streams** (the c64's body: LFN 2, `fs_getc`): bank 0's
   program region and the source in bank 1 stay untouched.
-- **The KERNAL's messages** stay off: `RUN` leaves `$9D` at `$00`
-  (`c128_premise.json`), so `LOAD` prints no `SEARCHING FOR` and
+- **The KERNAL's messages** stay off: `SYS` from a program line leaves
+  `$9D` at `$00` (BASIC's program mode; `c128_premise.json`), so `LOAD` prints no `SEARCHING FOR` and
   `LOADING` onto CSE's screen.
 - **RUN/STOP+RESTORE** during `l`, `s` or `$` reaches `cse_refresh`
   through the NMI stub and `disk_abort`, as on c64.

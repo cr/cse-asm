@@ -95,7 +95,7 @@ sentinel.
 **On the MEGA65** the same primitive and the same dispatcher run in
 two-map terms.  The kernel runs under the [CSE map](memory_design.md#memory-map--m65-mega65-mode) (its code and data
 in bank 3) with its own base page (`B = $1F`); user code runs under
-the [user map](memory_design.md#memory-map--m65-mega65-mode) — the `SYS` map a `RUN`-started program finds — with
+the [user map](memory_design.md#memory-map--m65-mega65-mode) — the map `SYS` hands to machine code — with
 its own `B`.  The one piece of code both maps show, the [resident stub](modules/mem.md#the-resident-stub-m65-only)
 in CSE's page `0.1F00`, makes every switch: the primitive's last step
 pushes the user's A X Y Z B and jumps into the stub, which installs

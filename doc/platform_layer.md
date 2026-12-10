@@ -469,8 +469,8 @@ start pushes the `brk_stub` sentinel:
 | c64 | `$0100–$01FF` | `$FF` | `$FD`: the whole page below the sentinel |
 | m65 | `0.0100–0.01FF`, 8-bit (`E` = 1) | `$F1` | `$EF`, with the sentinel on top: the run premise's SP and return address |
 
-On m65 `$01F2–$01FF` stays unused, so that a program finds the SP a
-`RUN`-started PRG finds ([memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode)),
+On m65 `$01F2–$01FF` stays unused, so that a program finds the SP
+`SYS` from a program line hands it ([memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode)),
 its top-level return address in the same two bytes.  The page's
 bottom, `0.0100–0.0127`, holds KERNAL cells (the map record among
 them), so a fresh start's 200 bytes of stack end at `$0128`
@@ -479,8 +479,8 @@ On both platforms `r s:` moves `reg_sp`, and user code may reset SP and claim
 the whole page ([userland_contract.md § 4](userland_contract.md#4-stack-contract)).
 
 **c128.**  The stack is page 1 of common RAM, shared as on the other
-platforms; `STACK_TOP` is the run premise's SP at a `RUN`-started PRG's
-`SYS`: `$F6` (`c128_premise.json`).  The page-1 pointer is the
+platforms; `STACK_TOP` is the run premise's SP, `SYS`'s from a
+program line: `$F6` (`c128_premise.json`).  The page-1 pointer is the
 program's: the KERNAL's interrupt entry pushes the frame on the page it
 points at, CSE runs below the user's SP on that page, as on the other
 platforms, and never writes the pointer.
@@ -971,7 +971,7 @@ and the Hypervisor's `hyppo_get_mapping` does ([§ Constants](#constants)).
   ([debugger.md § `j` / `g`](modules/debugger.md#j--g)).  The seed, the
   **start state**, is the run premise's —
   the user map, the port `$FF` / `$85`, `$D030` = `$64`, `SYSFLAGS`
-  `$00`, the user map in the KERNAL's map record —, so `g`'s run starts as `RUN`
+  `$00`, the user map in the KERNAL's map record —, so `g`'s run starts as `SYS`
   starts a program whatever the last one left.
 
 **The entry hold.**  The break is held too: the stub's two `MAP`s
@@ -1083,8 +1083,8 @@ state as it stands or in the bank its address names.
   top-level `RTS` lands on it in the program's configuration.
 - **Fresh start** (`j`, `g`): the start itself seeds nothing — the
   REPL has set the state before it asks.  `g` (and a cold step at a
-  16-bit address): the start state, `reg_cfg` = `$00` (bank 15, as `RUN`
-  leaves it and `SYS` starts a program: `c128_premise.json`), the
+  16-bit address): the start state, `reg_cfg` = `$00` (bank 15, as `SYS`
+  starts a program: `c128_premise.json`), the
   page-0 pointer physical page 0, `um_rcr` = `$04`, `um_d030` = `$FC`.
   `j`: the bank state as it stands — the rest state, what a run or `M`
   left —, or the state of the bank its address names (`M N`'s).  The

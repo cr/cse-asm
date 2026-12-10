@@ -1396,7 +1396,7 @@ assembly, BASIC 65's `MONITOR` is gone until you leave CSE with `Q`.
 ### Your program's rules
 
 When you run code with `j`, `g`, `c`, `t`, or `o`, it runs on the
-real machine, in the state a `RUN` would give it: text mode, the
+real machine, in the state `SYS` from BASIC gives it: text mode, the
 KERNAL and its interrupt alive.  It may use the KERNAL (CHROUT,
 GETIN, the disk calls) normally, and a final `rts` returns to CSE.
 
@@ -1682,7 +1682,7 @@ them again.
   `$09`, SHIFT+SPACE `$a0`); in the REPL it does nothing.  MEGA is the
   editor's command key.  The function keys reach CSE raw: their BASIC
   macros are off while CSE reads keys; a program you run finds them
-  as `RUN` would, and what it sets stays its own across a break.
+  as `SYS` hands them over, and what it sets stays its own across a break.
   F9–F14 and the ALT combinations do nothing in CSE yet.
 - **The CPU.**  The assembler and the disassembler speak the 45GS02
   by default, and the 4510 or the plain 6502 on request
@@ -1690,7 +1690,7 @@ them again.
 - **Banks.**  Flat addresses reach all memory, and code can be
   assembled into and started in banks 1, 4 and 5
   ([Banks and flat addresses](#banks-and-flat-addresses)).
-- **`g` runs your program as `RUN` would start it**, in BASIC 65's
+- **`g` starts your program as `SYS` does**, in BASIC 65's
   memory map, and a break or a step keeps its own map; `j` starts in
   the map as it stands ([Banks and flat addresses](#banks-and-flat-addresses)).
 - **Quitting.**  `Q` resets the MEGA65 into BASIC 65, and stays there

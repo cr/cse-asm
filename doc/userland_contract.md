@@ -355,7 +355,7 @@ premise's — the user map, the port `$FF` / `$85`,
 `$D030` = `$64`, `SYSFLAGS` = `$00`, the KERNAL's map record the user
 map, `$D070` = `$FF`, the border and background the screen shows
 (CSE's theme), the KERNAL's `IIRQ` and CSE's `IBRK` and `INMI` —
-as `RUN` would; when `g`'s program is over the map is what it was
+as `SYS` hands it over; when `g`'s program is over the map is what it was
 before.  A plain `j` is the raw start: it takes the state as it
 stands — the last run's or `M`'s map, and with it the vectors and the
 display registers the last program left —, at a break it lets the
@@ -403,8 +403,8 @@ port: see § 5.3.
 
 ### On m65: memory regions
 
-A program run under CSE on the MEGA65 finds the machine a BASIC 65
-program finds when `RUN` starts it — the *run premise* of
+A program run under CSE on the MEGA65 finds the machine BASIC 65's
+`SYS` hands to machine code — the *run premise* of
 [memory_design.md § Memory Map — m65](memory_design.md#memory-map--m65-mega65-mode) —
 as far as CSE can leave it so: the KERNAL's `SYS` map, an 8-bit
 stack in page 1, and all memory the KERNAL does not use, except CSE's
@@ -499,7 +499,7 @@ returns to it) must leave them alone, and a later ROM may move the
 KERNAL's cells: the guaranteed free memory is `0.1600–0.1EFF`.  CSE
 never writes any of `0.0200–0.15FF` but the screen.
 
-**`g`'s run starts as `RUN` starts a program:** in the `SYS` map, with
+**`g`'s run starts as `SYS` starts a program:** in the `SYS` map, with
 the registers `r` shows (initially `A X Y Z B` = 0 and P = `$20`: the
 8-bit stack, interrupts on), and a return address on the stack that
 the program's final `RTS` takes back to CSE — to `brk_stub` in CSE's
@@ -550,8 +550,8 @@ memory by address, and `r` shows `B`.
 **Stack.**  Shared as on c64 (§ 4), with its top at `$01F1`
 (`STACK_TOP`, [platform_layer.md § Stack](platform_layer.md#stack)):
 a fresh start pushes the sentinel at `$01F1`/`$01F0`, and the program
-starts with SP = `$EF` — the SP and the return-address bytes a
-`RUN`-started PRG finds — and 200 bytes of stack below the sentinel,
+starts with SP = `$EF` — the SP and the return-address bytes `SYS`
+from a program line hands over — and 200 bytes of stack below the sentinel,
 to `$0128`: the bottom of the page holds KERNAL cells (`0.0100–0105`
 and `0.0110–0127` by the ROMs' code, the map record `0.011C–011F`
 among them; the C65's design reserves up to `0.015C`).  A break needs
@@ -569,8 +569,8 @@ map hazards [§ 5.4](#54-on-m65)'s.
 
 ### On c128: memory regions
 
-A program under the c128 build has **bank 0 whole**, as `RUN` leaves
-it — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
+A program under the c128 build has **bank 0 whole**, as `SYS` hands
+it over — the KERNAL's low memory, `workstart` at `$1C00`, the RAM beneath
 the ROMs in its all-RAM configurations — and **bank 1 below the
 source text**, which grows down from CSE's floor.  CSE hangs from the
 top of bank 1, and nothing of it but the source lies below `1.8000`
@@ -648,7 +648,7 @@ columns or the VDC's 80, and switches by ESC X / 4 / 8 at its prompt;
 a program that switches the display leaves CSE on the new one at its
 break.
 With the VDC it runs at 2 MHz; a fresh start gives the program 1 MHz
-(`$D030` = `$FC`, as `RUN` leaves it) and a break keeps the program's
+(`$D030` = `$FC`, as `SYS` starts a program) and a break keeps the program's
 `$D030` apart from CSE's.  CSE's 80 columns are the KERNAL's layout —
 the VDC's screen at `$0000`, its attributes at `$0800`, the character
 sets at `$2000` — and its own RAM at `$1000–$17FF` holds the editor's

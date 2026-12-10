@@ -662,12 +662,12 @@ carry 32-bit values
 and CSE's code and data — the cold code (KCODE) with the rest — fill
 one area of bank 3 across the code window and the data window, the
 help text the reserve above (below).
-Its premise is the machine a BASIC 65 program finds when `RUN` starts
-it through its `SYS` line; user programs run in that machine, and CSE
-keeps out of it.  The facts below that are not book citations were
+Its premise is the machine BASIC 65's `SYS` hands to machine code;
+user programs run in that machine, and CSE keeps out of it.  The facts below that are not book citations were
 recorded in xmega65 ([platform_layer.md § Platform references](platform_layer.md#platform-references)).
 
-**The run premise.**  At the `SYS` entry of a RUN-started PRG: `A X Y
+**The run premise.**  At a `SYS` entry (recorded from a program
+line, the SP's depth: a PRG's BASIC line run with `RUN`): `A X Y
 Z B` = 0; P = `$20` — `E` = 1 (an 8-bit stack in page 1), `I` = 0,
 `D` = 0; SP = `$01EF`, a return address on top that leads to the
 KERNAL's `SYS` return path in page 3, which restores BASIC's map; the
@@ -1006,7 +1006,7 @@ numbers** — its entries are
    cartridge*, [§ The virtual cartridge (c128)](#the-virtual-cartridge-c128)).
    *(planned)* The same image, linked at the function ROM's addresses,
    is a 32 K EPROM for bank 9.
-2. **The user gets bank 0 whole**, as `RUN` leaves it, and bank 1
+2. **The user gets bank 0 whole**, as `SYS` hands it over, and bank 1
    below CSE.  CSE hangs from the top of bank 1 and grows downward,
    as on the C64 ([§ Design Principles](#design-principles), 1): the
    source text grows down from its floor, everything below is the
@@ -1064,7 +1064,7 @@ numbers** — its entries are
 | **KERNAL call** (bank 13) | `$0A` | common RAM; RAM 0 `$0400–$7FFF`; the empty external socket `$8000–$BFFF`; KERNAL + editor at `$C000`; I/O | inside the KCALL trampoline |
 | **A cell** (bank 0) | `$3F` | RAM 0 | one instruction in a cell routine: the VIC's screen at `0.0400` |
 | **The interrupt's** (bank 15) | `$00` | the KERNAL's own machine | the mirrored entry to `$FF33`, the BRK / NMI stubs' first instruction |
-| **User** | the program's | the start state's `$00` at `g` — bank 15, as `RUN` leaves it (`c128_premise.json`) —, at `j` the state as it stands or its bank's; at rest CSE holds the rest state's `$3F`, bank 0, for its 16-bit addresses ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)) | user code runs |
+| **User** | the program's | the start state's `$00` at `g` — bank 15, as `SYS` starts a program (`c128_premise.json`) —, at `j` the state as it stands or its bank's; at rest CSE holds the rest state's `$3F`, bank 0, for its 16-bit addresses ([repl.md § The MMU in `M`](modules/repl.md#the-mmu-in-m-c128)) | user code runs |
 | **Far** | the pointer's: the program's (a CPU address; RAM 0 where its common RAM lies), a KERNAL bank's `GETCFG` value (`0.`–`f.`) | what the program's CPU sees, or what the KERNAL's bank shows | one instruction in a far routine (C3b, C8a, [platform_layer.md § Far memory](platform_layer.md#far-memory)) |
 | **Raw** | `$7E` (CSE's own) for RAM 0 and 2, `$3E` (RAM 0 with I/O) for RAM 1 and 3 — never the target's bank —, with `$D506`'s common RAM off and the page-1 pointer at the page | page 1 is the raw bank's page | one instruction in the raw routine (C8a) |
 | **The name heap** | `$7F` | common RAM; RAM 1 above it, the I/O out (`1.D000`: the heap) | symtab's name compare and copy, `HEAP_IN` / `HEAP_OUT` ([symtab.md § Name heap](modules/symtab.md#name-heap)) |
