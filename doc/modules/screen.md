@@ -466,12 +466,13 @@ at 0, before the row advances, `pg_stop`:
   screenful.
 - **The switch** (`PLATFORM_NOSCROLL`: every platform) is `pg_on`
   bit 7 — set, the stops (paging); clear, no stop (the free run), the
-  cold start's (BSS zero).  `pg_poll` toggles it on a press
+  cold start's (BSS zero).  `pg_toggle` toggles it on a press
   (`NOSCROLL_UP`: 0 while the key is down — the c128's scanned key
   `SFDX` = `$57`, the m65's modifier bit `$D611` bit 5, the c64's F7
   read from CIA1's matrix, column 0 row 3, the I/O banked in for the
   read and `$DC00` and `$01` put back; `pg_up` the last poll's value),
-  polled by `newline`, by the stop's wait and by main.s's key wait —
+  through `pg_poll` (the toggle, then the flash) by `newline` and by
+  main.s's key wait, through `pg_toggle` alone by the stop's wait —
   which, as the stop's wait, drop F7's own code (`$88`, which the c64
   KERNAL's scan puts in the key buffer too: at a stop it would be the
   next screenful's key; the final walk, 2026-12-09).
@@ -487,15 +488,17 @@ at 0, before the row advances, `pg_stop`:
   past line `$80`; ~1 s at 50 Hz), m65 in the base colour, `>` inverted
   (bit 7) when the stops are now on, plain when off; the cell restored
   after.  At a stop the switch can only turn the stops off and the rows
-  run on at once: no flash there (`pg_wait` sets `pg_on` bit 6 around
-  its poll; the operator, 2026-12-09 — the hardware walk had found the
-  stop's flash alternating `>` with the stop's own `>`).  On the c128 the KERNAL's
+  run on at once: no flash there — the stop's wait calls `pg_toggle`,
+  not `pg_poll` (the operator, 2026-12-09: the hardware walk had found
+  the stop's flash alternating `>` with the stop's own `>`; until Code
+  review 13 a `pg_on` bit 6 set around the poll did it, which a
+  RUN/STOP+RESTORE at the stop left set — no flash after).  On the c128 the KERNAL's
   own pause — NO SCROLL toggles `PAUSE` (`$0A21`), and the editor
   holds every `BSOUT` while it is set: CSE's scroll, `ESC V`, froze
   with it — is locked (`LOCKS` bit 6) and its flag cleared, at every
-  poll: bank 0's `$0A21`, which CSE's 1 K common bottom does not reach
-  — the store inside `copy_1000`'s bracket (`$D506` + 1: the bottom
-  4 K), as `KEY_DELAY`'s read; without it the store landed in RAM 1's
+  `pg_toggle`: bank 0's `$0A21`, which CSE's 1 K common bottom does not
+  reach — the store inside `copy_1000`'s bracket (`$D506` + 1: the
+  bottom 4 K), as `c128_swap`'s VM1; without it the store landed in RAM 1's
   `$0A21`, the source buffer's area (found 2026-12-10).  `pg_poll`
   clobbers A and X.
 

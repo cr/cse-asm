@@ -161,6 +161,27 @@ class TestTheSwitch:
         s.idle()
         return seen
 
+    def test_a_restore_inside_the_stops_poll_keeps_the_flash(self, cse_prg):
+        """RUN/STOP+RESTORE at a page stop, the NMI inside the stop's
+        poll of the switch: the switch still flashes afterwards (Code
+        review 13's A1: pg_on bit 6, set around that poll, stayed set
+        and silenced the flash until a later stop)."""
+        s = Session(cse_prg)
+        emu = s.e
+        emu.write_word(emu.sym("block_size"), 240)
+        emu.memory[emu.sym("pg_on")] = 0x80             # the stops on
+        s.start("m $2000")
+        to_stop(emu)
+        emu.run_until(emu.sym("pg_wait"), max_cycles=2_000_000)
+        emu.run_steps(6)                                # inside the switch's poll
+        emu.press_stop()
+        emu.press_restore()
+        emu.run_steps(200_000)
+        emu.release_stop()
+        s.idle()
+        assert PROMPT.match(emu.screen_text(ROWS - 1).rstrip())
+        assert MARK in self.press_f7(s)                 # plain: off, flashed
+
     def test_the_rows_run_through_by_default(self, cse_prg):
         s = Session(cse_prg)
         emu = s.e

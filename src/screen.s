@@ -1095,16 +1095,10 @@ pg_stop:
         KBD_IN
 pg_wait:
 .ifdef PLATFORM_NOSCROLL
-        lda pg_on               ; the switch at a stop: no flash, the rows
-        ora #$40                ;   running on are the sign (pg_on bit 6)
-        sta pg_on
-        jsr pg_poll
-        lda pg_on
-        and #$BF
-        sta pg_on
-        lda #0                  ; (no key)
+        jsr pg_toggle           ; the switch at a stop: no flash, the rows
+        lda #0                  ;   running on are the sign (no key)
         bit pg_on
-        bpl pg_got                ; switched to free run: on
+        bpl pg_got              ; switched to free run: on
 .endif
         KCALL GETIN
         beq pg_wait
@@ -1206,36 +1200,15 @@ pg_poll:
         rts
 @poll:
   .endif
-  .ifdef PLATFORM_C128
-        lda LOCKS
-        ora #$40
-        sta LOCKS
-        inc MMU_RCR             ; common RAM's bottom 4 K: bank 0's PAUSE
-        lda #0                  ;   (the 1 K bottom reaches RAM 1's, the
-        sta PAUSE               ;   source buffer's area)
-        dec MMU_RCR
-  .endif
-        NOSCROLL_UP
-        cmp pg_up
-        beq pg_ret
-        sta pg_up
-        tax
-        bne pg_ret              ; released, or another key
-        lda pg_on
-        eor #$80
-        sta pg_on
-        bpl pg_flash
-        lda #1                  ; paged: the next row stops
-        sta pg_rows
+        jsr pg_toggle
+        bcc pg_ret              ; no press
 ; pg_flash — the switch's new state in the corner: the cell's character
 ; and colour saved, `>` and a space in turn, four times, six frames each
 ; ($D012 past line $80: ~1 s at 50 Hz), in the foreground colour; `>`
 ; inverted when the stops are on, plain when off; the cell's character
-; and colour put back.  None at a stop (pg_on bit 6: the rows running
-; on are the sign).  Clobbers A, X, Y, _io_scr.
+; and colour put back.  pg_poll's only (a stop's wait calls pg_toggle:
+; the rows running on are the sign).  Clobbers A, X, Y, _io_scr.
 pg_flash:
-        bit pg_on
-        bvs @r                  ; at a stop
         jsr pg_get
         pha                     ; the cell's own character
 .ifdef PLATFORM_COLOUR_CELLS
@@ -1261,7 +1234,6 @@ pg_flash:
 .endif
         pla
         jmp pg_set              ; the cell as it was
-@r:     rts
 @put:   jsr pg_put
         ldx #6                  ; six frames
 @f1:    lda VIC_RASTER
@@ -1272,6 +1244,37 @@ pg_flash:
         beq @f2
         dex
         bne @f1
+        rts
+
+; pg_toggle — a press of the switch (NOSCROLL_UP 0 after nonzero) turns
+; the stops on or off; on, the next row stops (pg_rows := 1).  C=1: it
+; turned.  c128: the KERNAL's own pause locked and off first.  The I/O
+; in view.  Clobbers A, X.
+pg_toggle:
+  .ifdef PLATFORM_C128
+        lda LOCKS
+        ora #$40
+        sta LOCKS
+        inc MMU_RCR             ; common RAM's bottom 4 K: bank 0's PAUSE
+        lda #0                  ;   (the 1 K bottom reaches RAM 1's, the
+        sta PAUSE               ;   source buffer's area)
+        dec MMU_RCR
+  .endif
+        NOSCROLL_UP
+        cmp pg_up
+        beq @no
+        sta pg_up
+        tax
+        bne @no                 ; released, or another key
+        lda pg_on
+        eor #$80
+        sta pg_on
+        bpl @yes
+        lda #1                  ; paged: the next row stops
+        sta pg_rows
+@yes:   sec
+        rts
+@no:    clc
         rts
 .endif
 
