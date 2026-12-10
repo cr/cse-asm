@@ -74,14 +74,17 @@ doc pass (the operator's ruling 2).
   push**: 945caf5f, 2128953e, 7932a047, 7dee201b, fe62a30e (the v1.2
   roadmap's first drafts, 2026-11-29/30) are on `origin/dev` and not
   on the local `dev`; their content is in today's § v1.2 — roadmap.
-- [ ] **CI's Python raised to 3.15** before the next push (the doc
+- [x] (done in 53d1ad09; checked 2026-12-10) **CI's Python raised to 3.15** before the next push (the doc
   pass's ruling 6): `.github/workflows/ci.yml` says `3.14`, the
   Pipfile 3.15.
 - [ ] **The release bundle**: `make bundle`, build/dist/'s nine files
   (`cse-c64.prg`, `cse-c64-exo.prg`, `cse-c64.d64`, `cse-m65.prg`,
   `cse-m65.d81`, `cse-c128.prg`, `cse-c128-exo.prg`, `cse-c128.d64`,
   `cse-c128.d71`), on the GitHub release.
-- [ ] **README screenshots retaken** with `dev/shoot.py`: img/ was
+- [x] (done 2026-12-10: all 33 of img/ retaken from c5fbaec9's
+  builds — the C64, C128 40 / 80 and MEGA65 views in CONCRETE, the 18
+  theme splashes; `dev/shoot.py`'s m65 path had a dead import of a
+  removed test helper, dropped) **README screenshots retaken** with `dev/shoot.py`: img/ was
   last shot 2026-12-03 (ee0a1985), before the status bar's `8:` /
   `w:` (9240d087) and CONCRETE's border (bddfaad9); the C64's
   `img/splash.png` / `img/info.png` show the old map (M1's *Open*).

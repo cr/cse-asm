@@ -57,7 +57,6 @@ def m65(theme, view, out):
     import xmega65, m65_autoboot
     from xmega65 import XMega65, CHIP_ROM
     from m65emu.harness import load_snapshot, snapshot_dirs, CSE_BP
-    from test_m65_repl import _local_after  # noqa: F401 (import side effects none)
     orig = xmega65.start_args
     xmega65.start_args = lambda **kw: orig(**kw) + ["-screenshot", "shot.png"]
     work = HERE / "work" / f"m65-{theme}-{view}"
