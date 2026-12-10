@@ -865,19 +865,19 @@ _ex_ovfl:
         ; a label: a letter (a shifted one $C1-$DA folded in place, as
         ; in the rest of the name; a `.name` local arrives scoped).
         ; is_ident's other characters are no start: a digit went to
-        ; parse_decimal, and '.' is below 'A'.
+        ; parse_decimal, and '@' is below 'A'.
 @chk_label:
         jsr is_ident            ; letters (folded), digits, '@': C = 0
         bcs @err_expected
         cmp #$41
         bcc @err_expected
 .ifdef PLATFORM_WIDE
+        pha                     ; (the folded letter, for the label)
         jsr _ex_flat            ; a flat literal by its shape, a letter
-        bcs :+                  ;   first too (ffd.3000: expr.md)
+        pla                     ;   first too (ffd.3000: expr.md)
+        bcs :+
         rts
-:       ldy #0                  ; not one: the label, its letter again
-        lda (expr_ptr),y
-        jsr is_ident
+:       ldy #0                  ; not one: the label, its letter kept
 .endif
 
 ; ── label ─────────────────────────────────────────────
@@ -888,7 +888,7 @@ _ex_ovfl:
 @lscan: sta (expr_ptr),y        ; a shifted letter folded in place
         iny                     ; (Y = 0 at the first: skip_sp's)
         lda (expr_ptr),y
-        jsr is_ident            ; letters (folded), digits, '.'
+        jsr is_ident            ; letters (folded), digits, '@'
         bcc @lscan
         pha                     ; End of identifier — past it,
         jsr expr_add_y          ;   NUL-terminate, lookup, restore
