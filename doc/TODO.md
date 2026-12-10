@@ -4258,7 +4258,10 @@ and two of them hide a bug (A1, A2).  No code of the reverted
 - **B4. c128 40/80 in the REPL reuses ESC X's tail** (`lda #$58` into
   `@mode`), and `leave_editor`'s stale path ends in `show_prompt`
   itself — its C contract and main.s's bracket go (layering checked
-  first).  c128 −8.
+  first).  c128 −8.  *Done 2026-12-10 in part*: the 40/80 key's REPL
+  path is ESC X's tail (−3); `leave_editor` cannot reach `show_prompt`
+  (repl.s lies above editor.s: architecture.md § Modules) — its C
+  contract stays.
 - **B5. c64: one `$01` bracket** around `pg_poll` + `pg_stop` in
   `newline` instead of one in each (`pg_wait` nests them).  c64 −10.
 

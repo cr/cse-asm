@@ -714,12 +714,11 @@ main_loop:
         eor MODE_80             ; bit 7 set: the display is the key's
         bmi @key_same
         lda #$58                ; 'X': the other display, as ESC X
+        ldx state
+        cpx #ST_EDIT
+        bne @mode               ; the REPL: ESC X's own tail
         jsr screen_mode_set
-        lda state
-        cmp #ST_EDIT
-        beq :+
-        jmp cse_refresh         ; the REPL: cleared, the prompt below
-:       jsr ed_relayout         ; the editor: redrawn in the new width
+        jsr ed_relayout         ; the editor: redrawn in the new width
         jmp main_loop
 @key_same:
 .endif
