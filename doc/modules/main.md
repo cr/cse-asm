@@ -217,8 +217,8 @@ through `IBRK`, `$0316`) under `$7E`: SP+1..SP+7 = CFG, Y, X, A, P,
 PCL, PCH — the KERNAL's frame, `FRAME_DEPTH` 4
 ([platform_layer.md § Interrupt frame](../platform_layer.md#interrupt-frame));
 X = the interrupted RAM configuration (the stub's read of `$D506`),
-`$D506` = CSE's `$04`; `c_entry` has kept X in `irq_rcr` and branched
-on C (clear: the BRK's).
+`$D506` = CSE's `$04`; `c_entry` has branched on C (clear: the BRK's)
+and kept the BRK's X in `irq_rcr`.
 **Out:** a kernel fault → `cse_recover`, as on c64.  The userland path
 (C3a) is the c64's sequence ([§ BRK dispatch](#brk-dispatch)) with
 debugger.s's c128 `take_break`: before any zero-page access `um_rcr`
@@ -255,9 +255,11 @@ is kept only because it is the shared code.  **Clobbers:** everything.
 KERNAL's frame, SP+1..SP+7 = CFG, Y, X, A, P, PCL, PCH.  **Out:**
 RESTORE alone (the STOP key's matrix bit read on CIA1, as on c64), and
 an NMI in a transition (`in_userland` = `$40`): `$D506` put back from
-`irq_rcr`, the frame left through `$FF33`, which puts the interrupted
-`$FF00` back — no push between the stub and that exit, so it returns
-into a raw access too ([platform_layer.md § Far memory](../platform_layer.md#far-memory));
+the handler's own push of X (pulled again before the exit; not from
+`irq_rcr`, which a nested RESTORE would overwrite with CSE's `$04`),
+the frame left through `$FF33`, which puts the interrupted `$FF00`
+back — so it returns into a raw access too; a break pulls X into
+`irq_rcr` for the capture ([platform_layer.md § Far memory](../platform_layer.md#far-memory));
 with RUN/STOP held, kernel mode → `cse_refresh`, the page-1 pointer
 put back from `raw_p1` first when a raw access was open (its high byte non-zero); the
 userland path as the BRK's (C3a; `dbg_reason = DBG_NMI`).  X on entry
@@ -928,8 +930,7 @@ it) and `$0800 = 0` (the byte before BASIC's program start, so the
 program link chain is clean), one `lda #0`; KERNAL RESTOR (`$FF8A`:
 the $0314–$0333 vectors back to the KERNAL's — the $FFFA–$FFFF RAM
 shadows keep CSE's addresses but are not seen while the KERNAL is
-mapped), *before* the zero page: an NMI during the restore finds the
-KERNAL's vector, not CSE's handler on a half-restored page; KERNAL
+mapped), *before* the zero page; KERNAL
 out to read `COLD_ZP`; `$02–$7F` restored from it, then `$01`;
 `jmp KERNAL_WARM` (`$FE66`), the KERNAL's own warm start — the one
 RUN/STOP+RESTORE takes: RESTOR again, IOINIT (the CIAs' interrupt
@@ -937,6 +938,17 @@ masks, timers and ports, `$DD00`'s VIC bank, the SID's volume 0, `$01`
 the KERNAL's), CINT's body (the screen; `$0291` = 0, the charset
 toggle allowed again) and `jmp ($A002)` (BASIC's warm start, whose
 `cli` ends the `sei`).  A warm start, not a reset: memory stays.
+
+*The exit's NMI window (c64).*  `COLD_ZP` lies under the KERNAL, so
+the zero-page copy (~1 100 cycles) runs with the KERNAL out, and an
+NMI there comes through the RAM shadow at `$FFFA` to
+`cse_nmi_handler`, `in_userland` 0.  RESTORE alone returns into the
+copy (the handler touches no zero page before its STOP test).
+RUN/STOP+RESTORE inside the window is `cse_refresh` on a zero page
+half BASIC's: undefined — a reset recovers.  Kept as a limit: the
+window is a fiftieth of a second, entered by `Q` + RETURN and left
+before the keys can change, and closing it costs resident bytes the
+C64 does not have.
 
 **On m65:** `cse_exit_to_basic` writes the quit marker, `$51 $AE` at
 `0.1EFD–0.1EFE` (`QUIT_HANDOFF`), then `hyppo_reset`

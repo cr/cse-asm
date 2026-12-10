@@ -764,8 +764,8 @@ from then on — and a handler that leaves both registers alone returns
 into the window (`c128_irq.json`, *nmi … in the raw window*).  CSE's
 does for a RESTORE alone: `c_nmi_stub` puts common RAM back, which
 moves page 1 off the frame, but the kernel-mode path reads the STOP
-key and writes `$D506` back from `irq_rcr` without a push, and leaves
-through `$FF33` onto the frame again.  RUN/STOP+RESTORE does not
+key and writes `$D506` back from the one byte it pushed and pulled
+(the stub's X), and leaves through `$FF33` onto the frame again.  RUN/STOP+RESTORE does not
 return: finding the window open (`raw_p1 + 1` non-zero), `cse_nmi_handler` puts
 the pointer back from `raw_p1` before its first push and takes the
 warm start.
@@ -1041,9 +1041,11 @@ state as it stands or in the bank its address names.
   `clc`, `c_nmi_stub` `sec`, then one shared tail: `ldx $D506` (the
   program's RAM configuration) · `lda #$04` · `sta $D506` (CSE's:
   common RAM's bottom 1 K, `READY.`'s) · `lda #$7E` · `sta $FF00` ·
-  `jmp c_entry`, which keeps X (`irq_rcr`) and branches on C to the
-  BRK or the NMI handler — 19 B for both; X is the program's in the
-  frame.  The handler's userland path, before its first
+  `jmp c_entry`, which branches on C to the BRK or the NMI handler —
+  19 B for both; X is the program's in the frame.  The BRK's X goes
+  into `irq_rcr`; the NMI handler keeps its X on the stack and writes
+  `irq_rcr` only on its way into a break, because it nests: a RESTORE
+  inside it, or inside a break's capture, arrives with CSE's `$04`.  The handler's userland path, before its first
   zero-page access, takes `um_rcr` from it and `um_p0` from the
   pointer and sets the pointer to physical page 0 (high byte, then
   low: `c128_mem.json`); then the c64's `take_break` with
@@ -1052,7 +1054,7 @@ state as it stands or in the bank its address names.
   the function keys' lengths (CSE's: zeros, so a key gives its own
   code; the strings stay where they are; bank 0's `$1000–$1009` in view
   through an 8 K common bottom around the copy, in either display).  A RESTORE alone, and an NMI
-  in a transition, put `$D506` back from `irq_rcr` before they leave
+  in a transition, put `$D506` back from the handler's own push before they leave
   through `$FF33` — from CSE's image, which no `$D506` moves, onto a
   stack the page-1 pointer keeps in bank 0 (`c128_mem.json`: page 1
   is the pointer's page whatever `$FF00` selects, and RAM 0's under
@@ -1473,7 +1475,7 @@ in view); after the copy the two back in reverse order, `inc` / `dec`
 each (`c128_mem.json`, *common 4K bottom, RAM 1*).  An interrupt inside
 the bracket comes back to it: the IRQ through the mirror and
 `$FF33` restores the `$FF00` it interrupted, the NMI stub reads `$D506`
-into `irq_rcr` and RESTORE alone puts it back; RUN/STOP+RESTORE ends
+into X, which the handler pushes and RESTORE alone puts back; RUN/STOP+RESTORE ends
 in `cse_refresh` with CSE's `$7E` and `$04`, which the stub set.  The
 source editor's 40-column row copy (`_copy_row`, the scrolls' and the
 context strip's) takes the bracket's first half — `$D506` `$04` → `$05`

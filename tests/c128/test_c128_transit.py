@@ -448,3 +448,43 @@ def test_an_nmi_at_every_instruction_of_the_breaks_entry(at_prompt):
     run(emu, MACHINE, BANK15)
     emu.run_until(AFTER - 2, max_cycles=3_000_000)          # the BRK
     _sweep(emu, emu.sym("save_userland_state"), WANT)
+
+
+# A program with its own RAM configuration ($D506 = $05: 4 K of common
+# RAM at the bottom), looping (RCR_LOOP) or at a BRK (RCR_BRK).
+RCR_PROG = 0x05
+RCR_LOOP = asm(lda(RCR_PROG), sta(0xD506), [0x4C, (ORG + 5) & 0xFF, (ORG + 5) >> 8])
+RCR_BRK = asm(lda(RCR_PROG), sta(0xD506), [0x00, 0x00])
+
+
+@pytest.mark.parametrize("gap", range(1, 40, 4))
+def test_a_restore_inside_restore_alone_keeps_the_programs_rcr(at_prompt, gap):
+    """platform_layer.md § User transitions (c128): RESTORE alone puts
+    the interrupted `$D506` back from its own stack — a second RESTORE
+    inside its handler (a bouncing key) finds CSE's `$04` there and
+    must not hand that to the program."""
+    emu = at_prompt
+    run(emu, RCR_LOOP, BANK15)
+    emu.run_steps(300_000)
+    assert emu.memory.rcr == RCR_PROG and ORG <= emu.pc < ORG + 8
+    emu.press_restore()
+    emu.run_steps(gap)
+    emu.press_restore()
+    emu.run_steps(2_000)
+    assert ORG <= emu.pc < ORG + 8
+    assert emu.memory.rcr == RCR_PROG
+
+
+@pytest.mark.parametrize("gap", range(1, 60, 6))
+def test_a_restore_inside_a_breaks_capture_keeps_the_programs_rcr(at_prompt, gap):
+    """A BRK's capture reads the program's `$D506` from `irq_rcr`; a
+    RESTORE tap before that read leaves the cell alone."""
+    emu = at_prompt
+    emu.memory.load(0, ORG, RCR_BRK)
+    emu.inject_keys(BANK15)
+    emu.run_until(ORG + 5, max_cycles=40_000_000)          # the BRK
+    emu.run_steps(1)
+    emu.schedule_nmi(gap)
+    idle(emu)
+    assert any("brk" in emu.screen_text(r) for r in range(25))
+    assert emu.memory.phys[0x10000 + emu.sym("um_rcr")] == RCR_PROG

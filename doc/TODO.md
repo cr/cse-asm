@@ -4408,8 +4408,9 @@ items below, which stand as first written for the record:
   it; at a break the `jsr`s and `KCALL SYSFLAGS` reach it too.  **Fix**:
   the record and vector loop after the nine pushes (inside the hold,
   0 B), and the floor test at the break path's real depth (a constant).
-- **A3. c64 `Q`: an NMI during the ZP restore redraws on a half-BASIC
-  zero page.**  `RESTOR` runs first, then `BANK_FORCE_OUT` hides the
+- **A3. c64 `Q`** (*documented 2026-12-10, the operator's "do the Q
+  documentation": a limit, main.md § Exit path; not fixed*)**: an NMI
+  during the ZP restore redraws on a half-BASIC zero page.**  `RESTOR` runs first, then `BANK_FORCE_OUT` hides the
   KERNAL, so for the ~1 100-cycle copy the NMI comes through RAM
   `$FFFA` to CSE's handler, `in_userland` 0: RUN/STOP+RESTORE there is
   `cse_refresh`.  **Fix**: `in_userland := IU_TRANSIT` instead of the
@@ -4419,6 +4420,19 @@ items below, which stand as first written for the record:
   not where CSE reads them); `brk_stub` needs common RAM or RAM 0 at the
   top-level `RTS`; a nested NMI inside RESTORE-alone's short path
   overwrites `irq_rcr` (a limit, as the m65's nested-NMI line).  0 B.
+  *The `irq_rcr` part fixed 2026-12-10, not a limit* (the operator:
+  "file that RAM configuration bug and fix it"): a second RESTORE
+  inside RESTORE alone, or a RESTORE inside a break's capture, entered
+  `c_entry` with X = CSE's `$04` and overwrote the cell — the program
+  got `$D506` = `$04` back (a program with the default `$04` never saw
+  it).  Now the NMI handler keeps X on its stack (`txa` · `pha`; `pla`
+  at the exit) and writes `irq_rcr` only into a break; `c_entry` stores
+  the BRK's.  c128 +4 B (23 775).  Tests (red first):
+  `test_a_restore_inside_restore_alone_keeps_the_programs_rcr`,
+  `test_a_restore_inside_a_breaks_capture_keeps_the_programs_rcr`.
+  Left: a RUN/STOP+RESTORE bouncing inside the ~40 cycles before the
+  capture marks the transition is a nested break (every platform; an
+  NMI cannot be masked).
 
 **Round B — the workarounds, one rule each**
 - **B1. CIA2: one read per reason.**  Today `$DD0D` is read by the key
@@ -4450,7 +4464,9 @@ items below, which stand as first written for the record:
   so the BRK path falls into `cse_brk_handler` (the header says it
   does; the code jumps), and the pushed A / X kept on the stack instead
   of `_irq_saved_a` (*to confirm*: the stack layout).  −9 / 0 / 0.
-- **B6. c128 NMI handler tests `in_userland` twice**: the transition
+- **B6** (*moot 2026-12-10: the second test went with the transition's
+  `$DD0D` read in 96d7d18f; the handler tests the
+  cell once*)**. c128 NMI handler tests `in_userland` twice**: the transition
   first (to the `$DD0D` read, falling into the RESTORE-alone exit).
   0 / 0 / −2.
 

@@ -1228,9 +1228,9 @@ bank_out_stub:
 ; ═════════════════════════════════════════════════════════════
 .ifdef PLATFORM_C128
 c_entry:
-        stx irq_rcr             ; the stub's read of $D506, for both
-        bcc cse_brk_handler     ; C: the stub's, 0 a BRK, 1 an NMI
-        jmp cse_nmi_handler
+        bcc :+                  ; C: the stub's, 0 a BRK, 1 an NMI — which
+        jmp cse_nmi_handler     ;   keeps X on its own stack: it nests
+:       stx irq_rcr             ; the stub's read of $D506, for the capture
 .endif
 cse_brk_handler:
         cld                     ; user code may have left D set; every
@@ -1432,11 +1432,16 @@ cse_nmi_handler:
 .endif
 .ifdef PLATFORM_C128
         ; the KERNAL's frame: CFG Y X A P PC.  RESTORE alone: left through
-        ; the interrupt page's exit, the interrupted $FF00 put back
+        ; the interrupt page's exit, the interrupted $FF00 put back.  X,
+        ; the stub's read of $D506, waits on the stack, not in irq_rcr:
+        ; a RESTORE inside this handler or inside a break's capture (a
+        ; bouncing key) comes with CSE's and would overwrite the program's
+        txa
+        pha
         STOP_KEY_UP             ; (under $7E the I/O is in)
         bcc @stop128
 @back128:
-        lda irq_rcr             ; the interrupted RAM configuration back
+        pla                     ; the interrupted RAM configuration back
         sta MMU_RCR
         jmp INT_EXIT
 @stop128:
@@ -1479,6 +1484,10 @@ cse_nmi_handler:
 @userland_nmi:
         ; m65: the KERNAL's NMI entry pushed A X Y Z B — the BRK shape;
         ; c64: pushed above.  (c64, c128: the capture marks the transition.)
+.ifdef PLATFORM_C128
+        pla                     ; a break: the program's $D506 for the
+        sta irq_rcr             ;   capture (the KERNAL's frame on top again)
+.endif
 .ifdef CSET_45GS02
         lda #IU_TRANSIT         ; until handler_finalize: an NMI is ignored
         sta in_userland
