@@ -34,6 +34,40 @@ is per-session, the project's working state recap.
 
 ---
 
+## Code review 13 — the changes since Code review 12 (2026-12-10)
+
+The operator: "I have a suspicion that there are botches piled up on
+botches."  Two read-only reviewers over `git diff bf9abe5f`, every
+finding checked by the integrator, the delta Go'd, done in-session one
+item a commit (TODO § Code review 13: the record).
+
+### What worked
+- **Independent readers.**  The reviewers, given the code and not my
+  conclusions, found two bugs I had built (`pg_on` bit 6, `ed_stale`)
+  and the shapes that hid them — a context bit set around a call, a
+  flag cleared by the wrong owner, a parameter peeked off the stack.
+- **Checking a finding before acting on it.**  A4 ("the step lacks
+  the common-RAM lens") would have moved `acc_space` across a layer; one
+  C128Emu run refuted it and found A5 instead.
+
+### What didn't work
+- **The freeze's first shape** thawed before the C64's 3 000-cycle ZP
+  exchange: a timer tick in the transition, returned from unread,
+  stalls the program's NMIs.  Neither the delta nor B2's proposal saw
+  it; the C64's port constraint (the program's `$01` after the
+  exchange) did, through two failing tests.
+- **A test helper reading through the CPU's view.**  `tap()` watched a
+  RAM 1 cell with `emu.memory[]`, which mid-KERNAL-call shows ROM; the
+  test passed or failed with the code's layout.
+
+### Amendments
+- A C128 test reads CSE's cells from RAM 1 (`phys[0x10000 + sym]`)
+  when the CPU may be in a KERNAL call.
+- A change to a transition (break, resume) names its interrupt window
+  and what an NMI inside it does, in the delta.
+
+---
+
 ## The test suites' cleanup (2026-12-08)
 
 Operator-invoked: "Clean up the tests … Report what changes, including

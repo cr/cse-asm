@@ -4180,7 +4180,7 @@ its KERNAL's tables).
 `oplen_tbl`, its own loop (its 64 B refuted: § The plain-6502 debugger
 path).
 
-### Code review 13 — the changes since Code review 12: the delta (2026-12-10, for the operator's Go)
+### Code review 13 — the changes since Code review 12: the delta (2026-12-10, Go given, done: the record below)
 
 The operator, 2026-12-10: "Put all the changes since the last review
 through a review … I have a suspicion that there are botches piled up
@@ -4311,6 +4311,57 @@ drawn by its event.
 **Totals if all rounds land**: about −45 / −53 / −60 B (c128 −90 with
 A4); A1, A2 fix bugs.  Order: A and B first (B2 inside the freeze's
 commit), C and D after; each item its own commit with the three sizes.
+
+### Code review 13: the record (2026-12-10)
+
+The operator's "Go, all rounds"; done in this session, one item a
+commit, each against the full suites (main, tests/c128, Tier X) and the
+doc audits; the C128 floor 1.8900 held throughout.  The freeze (the
+RUN/STOP / RESTORE / NMI rethink's part B) went in first with B2
+folded in, its hardware check still pending (the round's images).
+
+| Item | Commit | c64 | m65 | c128 | What |
+|---|---|---|---|---|---|
+| B3 | d9ddbf3e | 0 | 0 | −12 | c128 `peek_user` is `peek_p0`; the bounce, a dead `ldy`, `p0_cpu` gone |
+| freeze + B2 | 6bb74836 | +49 | +40 | +49 | a break stops the program's CIA2 timers; the thaw takes the mode in C, one call; the transition's NMI path reads `$DD0D` (the operator's (b)) |
+| A1 | 6e73c20a | −13 | −13 | −13 | `pg_poll` = `pg_toggle` + the flash; `pg_on` bit 6 and its bracket gone (the RESTORE-at-a-stop bug) |
+| A2 | 8b0aba8b | 0 | 0 | 0 | c128 `ed_stale` cleared by `enter_editor` (the save's mark) |
+| A3 | 6f33a155 | +8 | 0 | 0 | c64 SHIFT+F7's `$8C` dropped as F7's (it typed an `l`) |
+| A4 | — | | | | refuted on C128Emu (the step already reads through the program's common RAM); A5 found |
+| B1 | 5c1180d7 | −5 | −6 | −6 | `pg_rows`: one owner, `exec_line` |
+| B4 | 195869b9 | 0 | 0 | −3 | c128 40/80 in the REPL takes ESC X's tail; `leave_editor`'s C contract kept (layering) |
+| B5 | d68bec7b | −14 | 0 | 0 | c64: one `$01` bracket in `newline` |
+| C3 | 6e8f5eb6 | −4 | −4 | −4 | `_name_ok`'s dead `.` test |
+| C2 | a22d7477 | −6 | −6 | −6 | asm_src's `@join` through `@ecp`'s put |
+| C4 | 0b6e9e14 | −3 | −3 | −3 | `ed_render` falls into `ed_render_status` |
+| C1 | 8fe0cda6 | 0 | −10 | −1 | m65 `pg_get` keeps the colour in X; `pg_set`'s tail call |
+| C5 | ccea6550 | 0 | −3 | 0 | m65 expr: the label's letter kept across `_ex_flat` |
+| C6 | 122026bb | −2 | −2 | −2 | the page stop's exit a `jmp` cell (61b2a68e before it: the c128 paging test's tap read `pg_on` through the CPU's view) |
+| C7 | — | | | | not taken: the two loops' ranges differ, a shared tail costs its stop in memory |
+| D | 8de7c53e | 0 | 0 | 0 | stale comments and docs |
+| **review** | | **−39** | **−47** | **−50** | (the freeze apart; estimated −45 / −53 / −60 with A4) |
+
+Sizes: 20 629 / 30 149 / 23 706 at c3c80013 → **20 639 / 30 142 /
+23 705** (the freeze's +49 / +40 / +49 paid for).  Budgets unchanged
+(81 / 118 / 93 blocks).
+
+**Bugs fixed**: A1 (the flash silenced by a RESTORE at a stop), A2
+(c128: a fresh editor save thrown away), A3 (c64: SHIFT+F7 typed an
+`l`), and on the way the freeze's resume hazard (a timer tick in the
+transition stalled the program's NMIs).  **Found, filed**: A5 (c128: a
+breakpoint in a program's wider common RAM fires again on `t`).
+**Refuted**: A4.  **Not taken**: B4's second half (layering), C7.
+**The rulings still open** (§ the delta's list): the key wait's CIA2
+read, the m65's freeze at seeds, `stop_cooldown`'s writers (the
+rethink's), `PLATFORM_NOSCROLL`'s switches.
+
+**Lessons** (for the CDD Log): a reviewer's "the step lacks the lens"
+was refuted by one emulator run — check before moving code across
+layers; B2 as proposed (thaw before `patch_all`) would have widened the
+resume's stall window — a size item can carry a hardware hazard; and a
+C128 test helper read a RAM 1 cell through the CPU's current view
+(`emu.memory[]`), which mid-KERNAL-call shows ROM: its outcome followed
+the code's layout.
 
 ### Code review 12 — the whole code base: the delta (2026-12-08, Go given, done: the record below)
 
